@@ -36,6 +36,7 @@ class const PregoAnimatedList<T>({
           itemKey: itemKey,
           itemBuilder: itemBuilder,
           slidesWhenMoved: (_) => false,
+          slidesBehind: (_) => false,
         ),
       ],
     );

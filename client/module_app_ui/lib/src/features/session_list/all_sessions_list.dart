@@ -923,6 +923,7 @@ class _SessionsState() extends State<_Sessions> with TickerProviderStateMixin {
                 SessionListItemEntry(item: _SessionItem(:final row)) => row.session.pinned,
                 _ => false,
               },
+              slidesBehind: (_) => false,
               itemKey: (entry) => switch (entry) {
                 final SessionListHeadingEntry<_Item> heading => heading.key,
                 SessionListItemEntry(item: _LaunchItem(:final launch)) => ValueKey<Object>(launch.launchId),

@@ -250,8 +250,12 @@ class _PullRequestWatchesSliverState() extends State<PullRequestWatchesSliver> {
         PregoAnimatedSliverList<_Entry>(
           items: entries,
           // Rows move only when the list regroups; they slide there, and the
-          // headings they pass slide with them.
+          // headings they pass slide under them.
           slidesWhenMoved: (_) => true,
+          slidesBehind: (entry) => switch (entry) {
+            _HeadingEntry() => true,
+            _RowEntry() => false,
+          },
           itemKey: (entry) => switch (entry) {
             _HeadingEntry(:final group) => ValueKey(group),
             _RowEntry(:final item) => ValueKey(item.key),

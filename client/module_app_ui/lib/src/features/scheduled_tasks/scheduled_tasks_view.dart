@@ -157,6 +157,7 @@ class const _TaskList({
   Widget build(BuildContext context) => PregoAnimatedSliverList<_Entry>(
     items: entries,
     slidesWhenMoved: (_) => false,
+    slidesBehind: (_) => false,
     itemKey: (entry) => switch (entry) {
       // A task moving between headings is a new row there.
       _HeadingEntry(:final heading) => ValueKey("heading-$heading"),
