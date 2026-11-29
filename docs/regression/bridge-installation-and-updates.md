@@ -267,6 +267,6 @@ macOS signing are material failures.
   `client/module_core/lib/src/cubits/desktop_restart_offer/`,
   `client/module_app_ui/lib/src/features/settings/widgets/desktop_restart_row.dart`,
   `client/module_app_ui/lib/src/widgets/settings_gear_button.dart`, their focused tests, and
-  `.plan/active/desktop-remote-restart/PLAN.md`
+  `.plan/completed/desktop-remote-restart/PLAN.md`
 - Tests: `bridge/app/test/updater/`, notably policy and release-contract suites;
   `bridge/app/test/tool/installers_test.dart`
