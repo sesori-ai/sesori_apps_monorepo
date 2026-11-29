@@ -77,6 +77,9 @@ void main() {
     return MultiBlocProvider(
       providers: [
         BlocProvider<ConnectionOverlayCubit>.value(value: overlayCubit),
+        BlocProvider<DesktopRestartOfferCubit>(
+          create: (_) => testDesktopRestartOfferCubit(state: const DesktopRestartOfferState.hidden()),
+        ),
       ],
       child: MaterialApp(
         theme: ThemeData(extensions: [PregoDesignSystem.light]),

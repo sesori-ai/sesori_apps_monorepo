@@ -314,6 +314,9 @@ class AdaptiveSessionRouterTestHarness() {
     return MultiBlocProvider(
       providers: [
         BlocProvider<ConnectionOverlayCubit>(create: (_) => StubConnectionOverlayCubit()),
+        BlocProvider<DesktopRestartOfferCubit>(
+          create: (_) => testDesktopRestartOfferCubit(state: const DesktopRestartOfferState.hidden()),
+        ),
         BlocProvider<ChatInputModeCubit>(create: (_) => StubChatInputModeCubit()),
       ],
       child: MaterialApp.router(

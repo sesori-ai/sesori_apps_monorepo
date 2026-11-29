@@ -602,6 +602,90 @@
   "@settingsBridgeOffline": {
     "description": "One line above the bridge settings group while no bridge is connected; the rows below it are dimmed."
   },
+  "settingsDesktopRestartTitle": "Restart to update",
+  "@settingsDesktopRestartTitle": {
+    "description": "Bridge settings row that restarts the connected computer's Sesori Desktop into an update it has already downloaded."
+  },
+  "settingsDesktopRestartReady": "Sesori Desktop {version} is ready",
+  "@settingsDesktopRestartReady": {
+    "description": "Subtitle of the restart-to-update row: the downloaded update's version waits for a restart.",
+    "placeholders": {"version": {"type": "String"}}
+  },
+  "settingsDesktopRestartScheduled": "Restarts after 15 quiet minutes",
+  "@settingsDesktopRestartScheduled": {
+    "description": "Subtitle of the restart-to-update row while a restart waits until no session has run for 15 minutes."
+  },
+  "settingsDesktopRestartRestarting": "Restarting Sesori Desktop…",
+  "@settingsDesktopRestartRestarting": {
+    "description": "Subtitle of the restart-to-update row after the computer accepted a restart now."
+  },
+  "settingsDesktopRestartCancel": "Cancel",
+  "@settingsDesktopRestartCancel": {
+    "description": "Small button on the restart-to-update row that withdraws a restart waiting for the computer to be idle."
+  },
+  "settingsDesktopRestartSheetTitle": "Restart Sesori Desktop?",
+  "@settingsDesktopRestartSheetTitle": {
+    "description": "Title of the sheet that confirms restarting the connected computer's Sesori Desktop into its update."
+  },
+  "settingsDesktopRestartSheetScheduledTitle": "Restart scheduled",
+  "@settingsDesktopRestartSheetScheduledTitle": {
+    "description": "Title of the restart sheet while a restart waits for the computer to be idle."
+  },
+  "settingsDesktopRestartSheetReady": "Sesori Desktop {version} is downloaded and ready to install.",
+  "@settingsDesktopRestartSheetReady": {
+    "description": "First sentence of the restart sheet.",
+    "placeholders": {"version": {"type": "String"}}
+  },
+  "settingsDesktopRestartSheetScheduled": "Sesori Desktop restarts into {version} once no session has run for 15 minutes.",
+  "@settingsDesktopRestartSheetScheduled": {
+    "description": "First sentence of the restart sheet while a restart waits for the computer to be idle.",
+    "placeholders": {"version": {"type": "String"}}
+  },
+  "settingsDesktopRestartSheetRunning": "{count, plural, =0{No sessions are running.} =1{Restarting now interrupts 1 running session.} other{Restarting now interrupts {count} running sessions.}}",
+  "@settingsDesktopRestartSheetRunning": {
+    "description": "How many running sessions a restart now would interrupt on the connected computer; updates live.",
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "settingsDesktopRestartSheetIdleRule": "Restart when idle waits until no session has run for 15 minutes.",
+  "@settingsDesktopRestartSheetIdleRule": {
+    "description": "Explains the Restart when idle button in the restart sheet."
+  },
+  "settingsDesktopRestartNow": "Restart now",
+  "@settingsDesktopRestartNow": {
+    "description": "Restart sheet button that restarts the connected computer's Sesori Desktop at once."
+  },
+  "settingsDesktopRestartWhenIdle": "Restart when idle",
+  "@settingsDesktopRestartWhenIdle": {
+    "description": "Restart sheet button that restarts Sesori Desktop once no session has run for 15 minutes."
+  },
+  "settingsDesktopRestartCancelScheduled": "Cancel scheduled restart",
+  "@settingsDesktopRestartCancelScheduled": {
+    "description": "Restart sheet button that withdraws a restart waiting for the computer to be idle."
+  },
+  "settingsDesktopRestartSheetCancel": "Cancel",
+  "@settingsDesktopRestartSheetCancel": {
+    "description": "Closes the restart sheet without restarting."
+  },
+  "settingsDesktopRestartSheetClose": "Close",
+  "@settingsDesktopRestartSheetClose": {
+    "description": "Closes the restart sheet while a restart waits, keeping it scheduled."
+  },
+  "settingsDesktopRestartFailed": "Couldn't reach Sesori Desktop. Try again.",
+  "@settingsDesktopRestartFailed": {
+    "description": "Error toast when a restart request didn't reach the connected computer's Sesori Desktop."
+  },
+  "settingsDesktopRestartCancelFailed": "Couldn't cancel the scheduled restart. Try again.",
+  "@settingsDesktopRestartCancelFailed": {
+    "description": "Error toast when withdrawing a scheduled restart failed."
+  },
+  "settingsDesktopRestartUpdateGone": "This update is no longer ready to install.",
+  "@settingsDesktopRestartUpdateGone": {
+    "description": "Toast when Sesori Desktop no longer has the update a restart was asked for."
+  },
+  "settingsUpdateReadySemantics": "Settings, a Sesori Desktop update is ready",
+  "@settingsUpdateReadySemantics": {
+    "description": "Screen reader label of the Settings button while the connected computer's Sesori Desktop has an update ready."
+  },
   "settingsSectionAccount": "Account",
   "settingsNotificationsTitle": "Notifications",
   "settingsHarnessesTitle": "Harnesses",

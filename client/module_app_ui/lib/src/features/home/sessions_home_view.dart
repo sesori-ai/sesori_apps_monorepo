@@ -9,6 +9,7 @@ import "../../extensions/build_context_x.dart";
 import "../../platform/external_link_opener.dart";
 import "../../widgets/catalog_scan_row.dart";
 import "../../widgets/computer_menu.dart";
+import "../../widgets/settings_gear_button.dart";
 import "../project_list/project_path_labels.dart";
 import "../project_picker/project_picker.dart";
 import "../pull_request_watches/pull_request_watches_button.dart";
@@ -229,9 +230,8 @@ class const SessionsHomeView({
           ),
         ),
         _HomeComputerButton(onSwitchComputer: page.onSwitchComputer, onManageComputers: page.onManageComputers),
-        PregoButtonsIconGlass(
-          icon: VESPRSolid.gear,
-          semanticLabel: loc.settingsTitle,
+        SettingsGearButton(
+          size: PregoButtonsIconGlassSize.lg,
           onPressed: () => page.onOpenSettings(context: context),
         ),
       ],

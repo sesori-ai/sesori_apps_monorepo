@@ -11,6 +11,7 @@ import "../../../widgets/computer_menu.dart";
 import "../../session_detail/widgets/yolo_chip.dart";
 import "agent_tools_settings_section.dart";
 import "computer_settings_entry.dart";
+import "desktop_restart_row.dart";
 import "settings_section.dart";
 
 /// How far the rows dim while no bridge is connected.
@@ -73,7 +74,10 @@ class const BridgeSettingsSection({
     final onOpenScheduled = this.onOpenScheduled;
     // Keyed, so a row that comes with the loaded settings, such as Internal
     // builds, opens in place instead of snapping in.
+    final desktopRestart = context.watch<DesktopRestartOfferCubit>().state;
     final bridgeRows = <(String, Widget)>[
+      if (desktopRestart is! DesktopRestartOfferHidden)
+        ("desktop_restart", DesktopRestartRow(offer: desktopRestart, offline: offline)),
       if (onOpenHarnesses != null)
         (
           "harnesses",

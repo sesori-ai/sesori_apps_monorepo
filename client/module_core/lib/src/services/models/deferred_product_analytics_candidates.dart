@@ -90,7 +90,8 @@ final class DeferredProductAnalyticsCandidates {
     SessionMessageEditedEvent() ||
     SessionForkedEvent() ||
     SessionSentToSessionEvent() ||
-    QuestionPageFinishedEvent() => DeferredProductAnalyticsRetention(candidates: this, retained: false),
+    QuestionPageFinishedEvent() ||
+    DesktopRestartRequestedEvent() => DeferredProductAnalyticsRetention(candidates: this, retained: false),
   };
 
   DeferredProductAnalyticsDrain drainNext() {

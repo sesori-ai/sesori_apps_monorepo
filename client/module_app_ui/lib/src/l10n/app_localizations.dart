@@ -1159,6 +1159,126 @@ abstract class AppLocalizations {
   /// **'Connect to a bridge to change these settings.'**
   String get settingsBridgeOffline;
 
+  /// Bridge settings row that restarts the connected computer's Sesori Desktop into an update it has already downloaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart to update'**
+  String get settingsDesktopRestartTitle;
+
+  /// Subtitle of the restart-to-update row: the downloaded update's version waits for a restart.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori Desktop {version} is ready'**
+  String settingsDesktopRestartReady(String version);
+
+  /// Subtitle of the restart-to-update row while a restart waits until no session has run for 15 minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Restarts after 15 quiet minutes'**
+  String get settingsDesktopRestartScheduled;
+
+  /// Subtitle of the restart-to-update row after the computer accepted a restart now.
+  ///
+  /// In en, this message translates to:
+  /// **'Restarting Sesori Desktop…'**
+  String get settingsDesktopRestartRestarting;
+
+  /// Small button on the restart-to-update row that withdraws a restart waiting for the computer to be idle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get settingsDesktopRestartCancel;
+
+  /// Title of the sheet that confirms restarting the connected computer's Sesori Desktop into its update.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart Sesori Desktop?'**
+  String get settingsDesktopRestartSheetTitle;
+
+  /// Title of the restart sheet while a restart waits for the computer to be idle.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart scheduled'**
+  String get settingsDesktopRestartSheetScheduledTitle;
+
+  /// First sentence of the restart sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori Desktop {version} is downloaded and ready to install.'**
+  String settingsDesktopRestartSheetReady(String version);
+
+  /// First sentence of the restart sheet while a restart waits for the computer to be idle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori Desktop restarts into {version} once no session has run for 15 minutes.'**
+  String settingsDesktopRestartSheetScheduled(String version);
+
+  /// How many running sessions a restart now would interrupt on the connected computer; updates live.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No sessions are running.} =1{Restarting now interrupts 1 running session.} other{Restarting now interrupts {count} running sessions.}}'**
+  String settingsDesktopRestartSheetRunning(int count);
+
+  /// Explains the Restart when idle button in the restart sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart when idle waits until no session has run for 15 minutes.'**
+  String get settingsDesktopRestartSheetIdleRule;
+
+  /// Restart sheet button that restarts the connected computer's Sesori Desktop at once.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart now'**
+  String get settingsDesktopRestartNow;
+
+  /// Restart sheet button that restarts Sesori Desktop once no session has run for 15 minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart when idle'**
+  String get settingsDesktopRestartWhenIdle;
+
+  /// Restart sheet button that withdraws a restart waiting for the computer to be idle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel scheduled restart'**
+  String get settingsDesktopRestartCancelScheduled;
+
+  /// Closes the restart sheet without restarting.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get settingsDesktopRestartSheetCancel;
+
+  /// Closes the restart sheet while a restart waits, keeping it scheduled.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get settingsDesktopRestartSheetClose;
+
+  /// Error toast when a restart request didn't reach the connected computer's Sesori Desktop.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach Sesori Desktop. Try again.'**
+  String get settingsDesktopRestartFailed;
+
+  /// Error toast when withdrawing a scheduled restart failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t cancel the scheduled restart. Try again.'**
+  String get settingsDesktopRestartCancelFailed;
+
+  /// Toast when Sesori Desktop no longer has the update a restart was asked for.
+  ///
+  /// In en, this message translates to:
+  /// **'This update is no longer ready to install.'**
+  String get settingsDesktopRestartUpdateGone;
+
+  /// Screen reader label of the Settings button while the connected computer's Sesori Desktop has an update ready.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings, a Sesori Desktop update is ready'**
+  String get settingsUpdateReadySemantics;
+
   /// No description provided for @settingsSectionAccount.
   ///
   /// In en, this message translates to:

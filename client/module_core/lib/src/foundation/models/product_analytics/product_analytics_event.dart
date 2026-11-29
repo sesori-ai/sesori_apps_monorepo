@@ -339,6 +339,17 @@ enum AnalyticsScheduledTaskMissedRunPolicy({required final String wireValue}) {
   waitForNext(wireValue: "wait_for_next"),
 }
 
+/// When the user asked Sesori Desktop to restart into its update.
+enum AnalyticsDesktopRestartTiming({required final String wireValue}) {
+  now(wireValue: "now"),
+  whenIdle(wireValue: "when_idle");
+
+  static AnalyticsDesktopRestartTiming of({required DesktopRestartTiming timing}) => switch (timing) {
+    DesktopRestartTiming.now => now,
+    DesktopRestartTiming.whenIdle => whenIdle,
+  };
+}
+
 /// How the user settled an agent's question page.
 enum AnalyticsQuestionPageOutcome({required final String wireValue}) {
   answered(wireValue: "answered"),
@@ -473,6 +484,7 @@ sealed class const ProductAnalyticsEvent() {
     required AnalyticsQuestionCountBucket questionCount,
     required bool hasImages,
   }) = QuestionPageFinishedEvent;
+  const factory desktopRestartRequested({required AnalyticsDesktopRestartTiming timing}) = DesktopRestartRequestedEvent;
 
   String get wireName;
   Map<String, String> get parameters;
@@ -1017,6 +1029,18 @@ final class const QuestionPageFinishedEvent({
     "question_count": questionCount.wireValue,
     "has_images": hasImages.toString(),
   };
+}
+
+/// A Desktop-supervised bridge accepted a request to restart Sesori Desktop
+/// into its ready update. The version, the computer and the running sessions
+/// stay off the wire.
+final class const DesktopRestartRequestedEvent({required final AnalyticsDesktopRestartTiming timing})
+    extends ProductAnalyticsEvent {
+  @override
+  String get wireName => "desktop_restart_requested";
+
+  @override
+  Map<String, String> get parameters => {"timing": timing.wireValue};
 }
 
 final class ProductAnalyticsEnvelope({required final ProductAnalyticsEvent event, required DateTime occurredAtUtc}) {

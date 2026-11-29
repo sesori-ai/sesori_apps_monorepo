@@ -67,7 +67,7 @@ Desktop does not use Singular; the bridge is excluded, and the warehouse is exte
 - The desktop sends `computer_switched`, `computer_managed`, `session_pin_changed`, `side_question_asked`,
   `harness_install_finished`, `transcript_prompts_opened`, `voice_transcription_completed`, `session_message_edited`,
   `session_sent_to_session`, `session_forked`, `scheduled_task_saved` and `question_page_finished` to the auth server with the same pinned parameters as the
-  phone. It never sends the desktop-link or CEO-call events, which only the phone shows.
+  phone. It never sends the desktop-link, CEO-call or Desktop-restart events, which only the phone sends.
 - A side question reports `side_question_asked` once per ask, when the bridge's result arrives, even if the side chat
   has closed meanwhile. It carries the session's pinned `harness` and an `outcome`: `answered` when the bridge stored
   an answer, `no_answer` when the model gave no usable one or repeated its running reply, `unavailable` for any other
@@ -117,6 +117,10 @@ Desktop does not use Singular; the bridge is excluded, and the warehouse is exte
 - The CEO call invitation reports `founder_call_shown` and `founder_call_declined` with `surface`
   `computer_connected_sheet`, and `founder_call_link_opened` with `computer_connected_sheet` or `settings`; see
   [founder call](founder-call.md).
+- Restarting a remote Sesori Desktop into its ready update from the phone's Bridge settings reports
+  `desktop_restart_requested` with a pinned `timing` (`now`, `when_idle`) once the bridge accepts the request. It never
+  carries the version, the computer, or the running-session count; a refused, failed or cancelled request reports
+  nothing.
 - `session_created_with_message` and `session_creation_failed` report a pinned `workspace_kind`: `no_project` for a
   session started in "No project", otherwise `dedicated_worktree` or `project`. It never carries the project or its
   folder.
@@ -201,6 +205,7 @@ account against a real property.
 
 ## Failure Signals
 
+- `desktop_restart_requested` is reported before the bridge accepts the restart, for a cancel, or from the desktop app.
 - Any event carries a prohibited field, a free-form string, or an entity identifier including a hashed one; or a login
   event carries a user key.
 - An Android production submission reaches stable tagging without publishing its exact Remote Config cutoff; a beta,

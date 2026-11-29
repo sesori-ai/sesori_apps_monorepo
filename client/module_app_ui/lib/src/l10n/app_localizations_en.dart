@@ -619,6 +619,81 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsBridgeOffline => 'Connect to a bridge to change these settings.';
 
   @override
+  String get settingsDesktopRestartTitle => 'Restart to update';
+
+  @override
+  String settingsDesktopRestartReady(String version) {
+    return 'Sesori Desktop $version is ready';
+  }
+
+  @override
+  String get settingsDesktopRestartScheduled => 'Restarts after 15 quiet minutes';
+
+  @override
+  String get settingsDesktopRestartRestarting => 'Restarting Sesori Desktop…';
+
+  @override
+  String get settingsDesktopRestartCancel => 'Cancel';
+
+  @override
+  String get settingsDesktopRestartSheetTitle => 'Restart Sesori Desktop?';
+
+  @override
+  String get settingsDesktopRestartSheetScheduledTitle => 'Restart scheduled';
+
+  @override
+  String settingsDesktopRestartSheetReady(String version) {
+    return 'Sesori Desktop $version is downloaded and ready to install.';
+  }
+
+  @override
+  String settingsDesktopRestartSheetScheduled(String version) {
+    return 'Sesori Desktop restarts into $version once no session has run for 15 minutes.';
+  }
+
+  @override
+  String settingsDesktopRestartSheetRunning(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Restarting now interrupts $count running sessions.',
+      one: 'Restarting now interrupts 1 running session.',
+      zero: 'No sessions are running.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsDesktopRestartSheetIdleRule => 'Restart when idle waits until no session has run for 15 minutes.';
+
+  @override
+  String get settingsDesktopRestartNow => 'Restart now';
+
+  @override
+  String get settingsDesktopRestartWhenIdle => 'Restart when idle';
+
+  @override
+  String get settingsDesktopRestartCancelScheduled => 'Cancel scheduled restart';
+
+  @override
+  String get settingsDesktopRestartSheetCancel => 'Cancel';
+
+  @override
+  String get settingsDesktopRestartSheetClose => 'Close';
+
+  @override
+  String get settingsDesktopRestartFailed => 'Couldn\'t reach Sesori Desktop. Try again.';
+
+  @override
+  String get settingsDesktopRestartCancelFailed => 'Couldn\'t cancel the scheduled restart. Try again.';
+
+  @override
+  String get settingsDesktopRestartUpdateGone => 'This update is no longer ready to install.';
+
+  @override
+  String get settingsUpdateReadySemantics => 'Settings, a Sesori Desktop update is ready';
+
+  @override
   String get settingsSectionAccount => 'Account';
 
   @override
