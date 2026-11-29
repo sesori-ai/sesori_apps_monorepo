@@ -83,10 +83,14 @@ class const PullRequestWatchesList({
         primary: false,
         shrinkWrap: true,
         slivers: [
-          PullRequestWatchesSliver(
-            sessionId: sessionId,
-            openExternalLink: openExternalLink,
-            onOpenSession: onOpenSession,
+          // Like the other modals' bodies, the list ends clear of the edge.
+          SliverPadding(
+            padding: const EdgeInsetsDirectional.only(bottom: PregoSpacing.xl),
+            sliver: PullRequestWatchesSliver(
+              sessionId: sessionId,
+              openExternalLink: openExternalLink,
+              onOpenSession: onOpenSession,
+            ),
           ),
         ],
       ),
