@@ -52,6 +52,14 @@ ControlMessage _$ControlMessageFromJson(
           return ControlRegistered.fromJson(
             json
           );
+                case 'update_availability':
+          return ControlUpdateAvailability.fromJson(
+            json
+          );
+                case 'restart_to_update':
+          return ControlRestartToUpdate.fromJson(
+            json
+          );
         
           default:
             throw CheckedFromJsonException(
@@ -719,6 +727,132 @@ as String,
 
 
 }
+
+/// @nodoc
+@JsonSerializable()
+
+class ControlUpdateAvailability implements ControlMessage {
+  const ControlUpdateAvailability({required this.ready,  String? $type}): $type = $type ?? 'update_availability';
+  factory ControlUpdateAvailability.fromJson(Map<String, dynamic> json) => _$ControlUpdateAvailabilityFromJson(json);
+
+ final  DesktopUpdateVersion? ready;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+/// Create a copy of ControlMessage
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$ControlUpdateAvailabilityCopyWith<ControlUpdateAvailability> get copyWith => _$ControlUpdateAvailabilityCopyWithImpl<ControlUpdateAvailability>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$ControlUpdateAvailabilityToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ControlUpdateAvailability&&(identical(other.ready, ready) || other.ready == ready));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,ready);
+}
+
+@override
+String toString() {
+    return 'ControlMessage.updateAvailability(ready: $ready)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $ControlUpdateAvailabilityCopyWith<$Res> implements $ControlMessageCopyWith<$Res> {
+  factory $ControlUpdateAvailabilityCopyWith(ControlUpdateAvailability value, $Res Function(ControlUpdateAvailability) _then) = _$ControlUpdateAvailabilityCopyWithImpl;
+@useResult
+$Res call({
+ DesktopUpdateVersion? ready
+});
+
+
+$DesktopUpdateVersionCopyWith<$Res>? get ready;
+
+}
+/// @nodoc
+class _$ControlUpdateAvailabilityCopyWithImpl<$Res>
+    implements $ControlUpdateAvailabilityCopyWith<$Res> {
+  _$ControlUpdateAvailabilityCopyWithImpl(this._self, this._then);
+
+  final ControlUpdateAvailability _self;
+  final $Res Function(ControlUpdateAvailability) _then;
+
+/// Create a copy of ControlMessage
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? ready = freezed,}) {
+  return _then(ControlUpdateAvailability(
+ready: freezed == ready ? _self.ready : ready // ignore: cast_nullable_to_non_nullable
+as DesktopUpdateVersion?,
+  ));
+}
+
+/// Create a copy of ControlMessage
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$DesktopUpdateVersionCopyWith<$Res>? get ready {
+    if (_self.ready == null) {
+    return null;
+  }
+
+  return $DesktopUpdateVersionCopyWith<$Res>(_self.ready!, (value) {
+    return _then(_self.copyWith(ready: value));
+  });
+}
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class ControlRestartToUpdate implements ControlMessage {
+  const ControlRestartToUpdate({ String? $type}): $type = $type ?? 'restart_to_update';
+  factory ControlRestartToUpdate.fromJson(Map<String, dynamic> json) => _$ControlRestartToUpdateFromJson(json);
+
+
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$ControlRestartToUpdateToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ControlRestartToUpdate);
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'ControlMessage.restartToUpdate()';
+}
+
+
+}
+
+
+
 
 
 /// @nodoc

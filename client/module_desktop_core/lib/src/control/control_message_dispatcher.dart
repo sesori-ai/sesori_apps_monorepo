@@ -85,11 +85,15 @@ class ControlMessageDispatcher({
         }
       case ControlPromptRequest():
         _promptTracker.addPrompt(prompt: message);
+      case ControlRestartToUpdate():
+        // TODO(desktop-remote-restart): route to DesktopUpdateService.requestRemoteRestart.
+        logd("Ignoring a remote restart request");
       case ControlTokenRetryLater() ||
           ControlTokenResponse() ||
           ControlPromptResponse() ||
           ControlShutdown() ||
-          ControlUnregisterAndExit():
+          ControlUnregisterAndExit() ||
+          ControlUpdateAvailability():
         // GUI→helper-direction variants are never inbound commands.
         logd("Ignoring a GUI-direction control message arriving inbound");
     }

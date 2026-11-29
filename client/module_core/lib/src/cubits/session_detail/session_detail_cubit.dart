@@ -1914,6 +1914,7 @@ class SessionDetailCubit(
       SesoriMcpAuthenticationChanged() ||
       SesoriScheduledTasksChanged() ||
       SesoriPullRequestWatchesChanged() ||
+      SesoriDesktopUpdateChanged() ||
       SesoriPluginManagementChanged() ||
       SesoriPluginInstallProgress() ||
       SesoriPluginAuthenticationProgress() ||
@@ -1995,6 +1996,7 @@ class SessionDetailCubit(
             SesoriMcpAuthenticationChanged() ||
             SesoriScheduledTasksChanged() ||
             SesoriPullRequestWatchesChanged() ||
+            SesoriDesktopUpdateChanged() ||
             SesoriPluginManagementChanged() ||
             SesoriPluginInstallProgress() ||
             SesoriPluginAuthenticationProgress() ||

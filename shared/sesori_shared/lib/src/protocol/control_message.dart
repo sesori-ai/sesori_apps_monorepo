@@ -1,5 +1,7 @@
 import "package:freezed_annotation/freezed_annotation.dart";
 
+import "../models/sesori/desktop_update.dart";
+
 part "control_message.freezed.dart";
 part "control_message.g.dart";
 
@@ -78,6 +80,18 @@ sealed class ControlMessage with _$ControlMessage {
   const factory registered({
     required String bridgeId,
   }) = ControlRegistered;
+
+  /// GUI → helper (push): the verified update Desktop could restart into, or
+  /// null when none is ready. Sent on connect and on every update-state change.
+  @FreezedUnionValue("update_availability")
+  const factory updateAvailability({
+    required DesktopUpdateVersion? ready,
+  }) = ControlUpdateAvailability;
+
+  /// helper → GUI: restart Desktop into its ready update. Desktop re-checks
+  /// that an update is ready and keeps its own locked-controls gate.
+  @FreezedUnionValue("restart_to_update")
+  const factory restartToUpdate() = ControlRestartToUpdate;
 
   factory fromJson(Map<String, dynamic> json) => _$ControlMessageFromJson(json);
 }

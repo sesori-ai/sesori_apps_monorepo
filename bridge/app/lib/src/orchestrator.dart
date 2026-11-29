@@ -2499,6 +2499,7 @@ class OrchestratorSession._({
       SesoriMcpAuthenticationChanged() ||
       SesoriScheduledTasksChanged() ||
       SesoriPullRequestWatchesChanged() ||
+      SesoriDesktopUpdateChanged() ||
       SesoriPluginInstallProgress() ||
       SesoriPluginAuthenticationProgress() ||
       SesoriSessionOptionsUpdated() ||
@@ -2799,6 +2800,7 @@ class OrchestratorSession._({
           SesoriMcpAuthenticationChanged() ||
           SesoriScheduledTasksChanged() ||
           SesoriPullRequestWatchesChanged() ||
+          SesoriDesktopUpdateChanged() ||
           SesoriPluginInstallProgress() ||
           SesoriPluginAuthenticationProgress() ||
           SesoriSessionOptionsUpdated() ||

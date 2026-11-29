@@ -66,10 +66,14 @@ class BridgeControlMessageDispatcher({
         // Unregisters then terminates the process; fire-and-forget because the
         // flow ends in a graceful shutdown + exit and owns its own errors.
         unawaited(_unregisterService.handleUnregisterAndExit());
+      case ControlUpdateAvailability():
+        // TODO(desktop-remote-restart): route to DesktopUpdateRestartService.
+        Log.d("[control][dispatcher] ignoring update availability");
       case ControlTokenRequest():
       case ControlStatus():
       case ControlPromptRequest():
       case ControlRegistered():
+      case ControlRestartToUpdate():
         // Helper→GUI variants have no inbound meaning here.
         Log.d("[control][dispatcher] ignoring inbound ${message.runtimeType}");
     }
