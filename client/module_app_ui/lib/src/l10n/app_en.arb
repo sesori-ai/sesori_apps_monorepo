@@ -2004,7 +2004,16 @@
   },
   "sessionListArmedNext": "next {time}",
   "@sessionListArmedNext": {
-    "description": "Session-row mark, after a repeat glyph and the name of the wake-up or scheduled task that will wake the session again, and a middle dot: when it next runs. The time is local, with the date only when it is not today.",
+    "description": "Session-row mark, after a repeat glyph and the name of the repeating wake-up or scheduled task that will wake the session again, and a middle dot: when it next runs. The time is local, with the date only when it is not today.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionListArmedAt": "at {time}",
+  "@sessionListArmedAt": {
+    "description": "Session-row mark, after a clock glyph and the name of the one-time wake-up or scheduled task that will wake the session again, and a middle dot: when it runs. The time is local, with the date only when it is not today.",
     "placeholders": {
       "time": {
         "type": "String"

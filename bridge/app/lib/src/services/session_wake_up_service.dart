@@ -32,12 +32,14 @@ import "wake_up_command_description_builder.dart";
 /// the session no longer approves everything, so it never outlives the mode
 /// that let it through.
 ///
-/// A wake-up waits for the session's turn to end on every harness, so it
-/// never cuts into one. Of an occurrence that a restart or crash interrupts,
-/// the rule is the tasks' "lose, never duplicate": a one-shot is removed by
-/// the claim right before its send, or before its command runs, and a
-/// repeating one moves to its next time before either. Logs carry ids, never
-/// labels, prompts or commands.
+/// A wake-up steers into a running turn on a harness that steers, and waits
+/// for the turn to end on one that would stop it and in a scheduled run's
+/// session; a session waiting on the user's answer always holds it. Of an
+/// occurrence that a restart or crash interrupts, the rule is the tasks'
+/// "lose, never duplicate": a one-shot is removed by the claim right before
+/// its send, or before its command runs, and a repeating one moves to its
+/// next time before either. Logs carry ids, never labels, prompts or
+/// commands.
 ///
 /// Every change to a session's wake-ups is announced on
 /// [SessionMutationDispatcher.armingUpdated], so the app's marks follow it.
@@ -308,7 +310,7 @@ class SessionWakeUpService({
     final outcome = await _notices.deliver(
       sessionId: wakeUp.sessionId,
       notice: _descriptions.notice(wakeUp: wakeUp, firedAt: firedAt, ran: ran),
-      timing: SessionNoticeTiming.afterTurn,
+      timing: SessionNoticeTiming.derived,
       claim: claim,
     );
     switch (outcome) {

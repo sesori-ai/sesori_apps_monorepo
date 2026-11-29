@@ -205,9 +205,9 @@ void main() {
       createdAt: DateTime.utc(2026, 11, 15),
     );
 
-    Future<String> targetSameSessionTask({required DateTime nextDueAt}) async {
+    Future<String> targetSameSessionTask({required DateTime nextDueAt, TaskSchedule? schedule}) async {
       final task = await tasks.create(
-        definition: _sameSession,
+        definition: schedule == null ? _sameSession : _sameSession.copyWith(schedule: schedule),
         nextDueAt: nextDueAt,
         now: DateTime.utc(2026, 11, 15),
         command: null,
@@ -251,7 +251,19 @@ void main() {
           runsCommand: false,
         ),
       ]);
-      expect(session.arming, SessionArming.armed(name: "Check CI", nextAt: nine.millisecondsSinceEpoch));
+      expect(
+        session.arming,
+        SessionArming.armed(name: "Check CI", nextAt: nine.millisecondsSinceEpoch, repeats: false),
+      );
+    });
+
+    test("a repeating wake-up arms the session as repeating", () async {
+      await addWakeUp(dueAt: nine, schedule: const WakeUpSchedule.every(minutes: 30));
+
+      expect(
+        (await views.enrich(session: _session(id: "ses_root"))).arming,
+        SessionArming.armed(name: "Check CI", nextAt: nine.millisecondsSinceEpoch, repeats: true),
+      );
     });
 
     test("a same-session task that continues in the session arms it", () async {
@@ -259,7 +271,21 @@ void main() {
 
       expect(
         (await views.enrich(session: _session(id: "ses_root"))).arming,
-        SessionArming.armed(name: "Standup", nextAt: ten.millisecondsSinceEpoch),
+        SessionArming.armed(name: "Standup", nextAt: ten.millisecondsSinceEpoch, repeats: true),
+      );
+    });
+
+    test("a one-time same-session task arms the session as not repeating", () async {
+      await targetSameSessionTask(
+        nextDueAt: ten,
+        schedule: const TaskSchedule.once(
+          at: TaskLocalDateTime(year: 2026, month: 11, day: 16, hour: 10, minute: 0),
+        ),
+      );
+
+      expect(
+        (await views.enrich(session: _session(id: "ses_root"))).arming,
+        SessionArming.armed(name: "Standup", nextAt: ten.millisecondsSinceEpoch, repeats: false),
       );
     });
 
@@ -269,7 +295,7 @@ void main() {
 
       expect(
         (await views.enrich(session: _session(id: "ses_root"))).arming,
-        SessionArming.armed(name: "Standup", nextAt: nine.millisecondsSinceEpoch),
+        SessionArming.armed(name: "Standup", nextAt: nine.millisecondsSinceEpoch, repeats: true),
       );
     });
 

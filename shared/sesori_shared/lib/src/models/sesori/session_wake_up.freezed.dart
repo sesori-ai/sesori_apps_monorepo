@@ -309,11 +309,12 @@ String toString() {
 @JsonSerializable()
 
 class SessionArmingArmed implements SessionArming {
-  const SessionArmingArmed({required this.name, required this.nextAt,  String? $type}): $type = $type ?? 'armed';
+  const SessionArmingArmed({required this.name, required this.nextAt, this.repeats = true,  String? $type}): $type = $type ?? 'armed';
   factory SessionArmingArmed.fromJson(Map<String, dynamic> json) => _$SessionArmingArmedFromJson(json);
 
  final  String name;
  final  int nextAt;
+@JsonKey() final  bool repeats;
 
 @JsonKey(name: 'kind')
 final String $type;
@@ -332,18 +333,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is SessionArmingArmed&&(identical(other.name, name) || other.name == name)&&(identical(other.nextAt, nextAt) || other.nextAt == nextAt));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SessionArmingArmed&&(identical(other.name, name) || other.name == name)&&(identical(other.nextAt, nextAt) || other.nextAt == nextAt)&&(identical(other.repeats, repeats) || other.repeats == repeats));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,name,nextAt);
+    return Object.hash(runtimeType,name,nextAt,repeats);
 }
 
 @override
 String toString() {
-    return 'SessionArming.armed(name: $name, nextAt: $nextAt)';
+    return 'SessionArming.armed(name: $name, nextAt: $nextAt, repeats: $repeats)';
 }
 
 
@@ -354,7 +355,7 @@ abstract mixin class $SessionArmingArmedCopyWith<$Res> implements $SessionArming
   factory $SessionArmingArmedCopyWith(SessionArmingArmed value, $Res Function(SessionArmingArmed) _then) = _$SessionArmingArmedCopyWithImpl;
 @useResult
 $Res call({
- String name, int nextAt
+ String name, int nextAt, bool repeats
 });
 
 
@@ -371,11 +372,12 @@ class _$SessionArmingArmedCopyWithImpl<$Res>
 
 /// Create a copy of SessionArming
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? name = null,Object? nextAt = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? name = null,Object? nextAt = null,Object? repeats = null,}) {
   return _then(SessionArmingArmed(
 name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,nextAt: null == nextAt ? _self.nextAt : nextAt // ignore: cast_nullable_to_non_nullable
-as int,
+as int,repeats: null == repeats ? _self.repeats : repeats // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 

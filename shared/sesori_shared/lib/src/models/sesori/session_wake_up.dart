@@ -39,8 +39,16 @@ sealed class SessionArming with _$SessionArming {
   const factory notArmed() = SessionArmingNotArmed;
 
   /// The soonest thing that wakes the session: a wake-up's label or a task's
-  /// name, and its time in UTC milliseconds.
-  const factory armed({required String name, required int nextAt}) = SessionArmingArmed;
+  /// name, its time in UTC milliseconds, and whether it fires again after it.
+  const factory armed({
+    required String name,
+    required int nextAt,
+
+    // COMPATIBILITY 2026-11-29 (v1.16.0): bridges before this field omit it and
+    // the app drew every armed mark as repeating. Remove the default once no
+    // supported bridge predates it.
+    @Default(true) bool repeats,
+  }) = SessionArmingArmed;
 
   factory fromJson(Map<String, dynamic> json) => _$SessionArmingFromJson(json);
 }

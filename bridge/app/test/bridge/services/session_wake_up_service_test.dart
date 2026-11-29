@@ -119,7 +119,7 @@ void main() {
     };
   }
 
-  test("a due one-shot is sent after the turn and removed by its claim", () async {
+  test("a due one-shot is sent with the derived timing and removed by its claim", () async {
     final service = buildService();
     final wakeUp = await schedule(service: service, when: const WakeUpInMinutes(minutes: 5));
 
@@ -133,7 +133,7 @@ void main() {
 
     final sent = notices.sent.single;
     expect(sent.sessionId, "s1");
-    expect(sent.timing, SessionNoticeTiming.afterTurn);
+    expect(sent.timing, SessionNoticeTiming.derived);
     expect(sent.notice.summary, "Wake-up: Check");
     expect(sent.notice.guidance, contains("It does not repeat."));
     expect(sent.notice.guidance, endsWith("Your prompt:\nLook at CI"));

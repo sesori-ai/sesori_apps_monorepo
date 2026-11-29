@@ -111,13 +111,17 @@ class const SessionViewService({
     return switch ((soonestWakeUp, upcomingRun)) {
       (null, null) => const SessionArming.notArmed(),
       (final wakeUp?, final run?) when run.dueAt.isBefore(wakeUp.nextDueAt) => _armedByTask(run: run),
-      (final wakeUp?, _) => SessionArming.armed(name: wakeUp.label, nextAt: wakeUp.nextDueAt.millisecondsSinceEpoch),
+      (final wakeUp?, _) => SessionArming.armed(
+        name: wakeUp.label,
+        nextAt: wakeUp.nextDueAt.millisecondsSinceEpoch,
+        repeats: wakeUp.schedule is! WakeUpOnce,
+      ),
       (null, final run?) => _armedByTask(run: run),
     };
   }
 
   static SessionArming _armedByTask({required UpcomingTaskRun run}) =>
-      SessionArming.armed(name: run.taskName, nextAt: run.dueAt.millisecondsSinceEpoch);
+      SessionArming.armed(name: run.taskName, nextAt: run.dueAt.millisecondsSinceEpoch, repeats: run.repeats);
 
   SessionAutoContinuationView _view({required Session session, required SessionContinuationRecord? record}) =>
       SessionAutoContinuationView(

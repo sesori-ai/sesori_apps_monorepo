@@ -3,6 +3,7 @@ import "dart:math";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../api/database/daos/scheduled_task_dao.dart";
+import "../api/database/database.dart";
 import "../api/database/tables/scheduled_task_runs_table.dart";
 import "mappers/scheduled_task_mapper.dart";
 import "models/scheduled_task_record.dart";
@@ -12,8 +13,8 @@ import "random_hex_id.dart";
 /// A task whose time has come, with the time it fell due.
 typedef DueScheduledTask = ({ScheduledTaskRecord task, DateTime dueAt});
 
-/// A same-session task's next run in its session.
-typedef UpcomingTaskRun = ({String taskName, DateTime dueAt});
+/// A same-session task's next run in its session, and whether runs follow it.
+typedef UpcomingTaskRun = ({String taskName, DateTime dueAt, bool repeats});
 
 /// What auto-compact reads of a task's newest started run and its session.
 typedef StartedRunState = ({
@@ -261,16 +262,19 @@ class ScheduledTaskRepository({required final ScheduledTaskDao _dao}) {
       sessionId: SessionScheduledTaskMark(
         taskId: task.id,
         name: task.name,
-        kind: switch (_mapper.recordFromDto(row: task).definition.schedule) {
-          TaskScheduleOnce() => ScheduledTaskKind.once,
-          TaskScheduleDaily() ||
-          TaskScheduleWeekdays() ||
-          TaskScheduleWeekly() ||
-          TaskScheduleEveryHours() => ScheduledTaskKind.recurring,
-          TaskScheduleUnknown() => ScheduledTaskKind.unknown,
-        },
+        kind: _kindOf(row: task),
       ),
   };
+
+  ScheduledTaskKind _kindOf({required ScheduledTaskDto row}) =>
+      switch (_mapper.recordFromDto(row: row).definition.schedule) {
+        TaskScheduleOnce() => ScheduledTaskKind.once,
+        TaskScheduleDaily() ||
+        TaskScheduleWeekdays() ||
+        TaskScheduleWeekly() ||
+        TaskScheduleEveryHours() => ScheduledTaskKind.recurring,
+        TaskScheduleUnknown() => ScheduledTaskKind.unknown,
+      };
 
   /// The soonest next run each of [sessionIds] gets as the session an enabled
   /// same-session task continues in.
@@ -280,7 +284,11 @@ class ScheduledTaskRepository({required final ScheduledTaskDao _dao}) {
       if ((row.targetSessionId, row.nextDueAt) case (final sessionId?, final dueAt?)) {
         upcoming.putIfAbsent(
           sessionId,
-          () => (taskName: row.name, dueAt: DateTime.fromMillisecondsSinceEpoch(dueAt, isUtc: true)),
+          () => (
+            taskName: row.name,
+            dueAt: DateTime.fromMillisecondsSinceEpoch(dueAt, isUtc: true),
+            repeats: _kindOf(row: row) != ScheduledTaskKind.once,
+          ),
         );
       }
     }

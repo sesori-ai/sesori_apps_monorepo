@@ -2732,6 +2732,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String sessionListArmedAt(String time) {
+    return 'at $time';
+  }
+
+  @override
   String sessionListArmedDescription(String name, String time) {
     return 'Wakes again for $name at $time';
   }
