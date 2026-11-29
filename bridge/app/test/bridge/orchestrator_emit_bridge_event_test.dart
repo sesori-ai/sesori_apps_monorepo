@@ -24,11 +24,13 @@ import "package:sesori_bridge/src/routing/routed_request_dispatcher.dart";
 import "package:sesori_bridge/src/runtime/bridge_runtime.dart";
 import "package:sesori_bridge/src/runtime/plugin_runtime.dart" as runtime show PluginRuntimeDegraded;
 import "package:sesori_bridge/src/services/bridge_startup_retry_service.dart";
+import "package:sesori_bridge/src/services/desktop_update_restart_service.dart";
 import "package:sesori_bridge/src/services/plugin_lifecycle_service.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
+import "../helpers/fake_control_channel_client.dart";
 import "../helpers/fake_process_runner.dart";
 import "../helpers/plugin_lifecycle_test_support.dart";
 import "../helpers/plugin_runtime_test_support.dart";
@@ -126,6 +128,49 @@ void main() {
     expect(response.status, 409);
     final conflict = PluginLifecycleConflict.fromJson(jsonDecodeMap(response.body ?? fail("missing body")));
     expect(conflict.reasons, [PluginLifecycleConflictReason.unsupported]);
+  });
+
+  test("an unsupervised bridge has no desktop update routes", () async {
+    final harness = await _OrchestratorHarness.create(pluginIds: const ["one"]);
+    addTearDown(harness.close);
+
+    final response = await _dispatch(
+      dispatcher: harness.composition.routedRequestDispatcher,
+      request: makeRequest("GET", "/desktop-update"),
+    );
+
+    expect(response.status, 404);
+  });
+
+  test("a supervised bridge serves the desktop update offer and announces its changes", () async {
+    const update = DesktopUpdateVersion(version: "1.11.0", internalBuildNumber: null);
+    final desktopUpdates = DesktopUpdateRestartService(client: FakeControlChannelClient());
+    addTearDown(desktopUpdates.dispose);
+    desktopUpdates.handleUpdateAvailability(ready: update);
+    final harness = await _OrchestratorHarness.create(
+      pluginIds: const ["one"],
+      desktopUpdateRestartService: desktopUpdates,
+    );
+    addTearDown(harness.close);
+    final changed = harness.composition.session.localWireEvents
+        .where((event) => event is SesoriDesktopUpdateChanged)
+        .cast<SesoriDesktopUpdateChanged>()
+        .first;
+
+    final response = await _dispatch(
+      dispatcher: harness.composition.routedRequestDispatcher,
+      request: makeRequest(
+        "POST",
+        "/desktop-update/restart",
+        body: jsonEncode(const RestartToUpdateRequest(timing: DesktopRestartTiming.whenIdle).toJson()),
+      ),
+    );
+
+    expect(response.status, 200);
+    expect(
+      (await changed.timeout(const Duration(seconds: 2))).offer,
+      const DesktopUpdateOffer.restartWhenIdle(update: update),
+    );
   });
 
   test("committed user activity emits its durable marker in the unseen patch", () async {
@@ -1994,12 +2039,14 @@ class const _OrchestratorHarness({
     String relayUrl = "ws://127.0.0.1:1",
     Stream<SesoriMcpInboundRequest> sesoriMcpRequests = const Stream.empty(),
     SesoriMcpGrantRepository? sesoriMcpGrants,
+    DesktopUpdateRestartService? desktopUpdateRestartService,
   }) => createWithDatabase(
     pluginIds: pluginIds,
     relayUrl: relayUrl,
     database: createTestDatabase(),
     sesoriMcpRequests: sesoriMcpRequests,
     sesoriMcpGrants: sesoriMcpGrants,
+    desktopUpdateRestartService: desktopUpdateRestartService,
   );
 
   static Future<_OrchestratorHarness> createWithDatabase({
@@ -2008,6 +2055,7 @@ class const _OrchestratorHarness({
     required AppDatabase database,
     Stream<SesoriMcpInboundRequest> sesoriMcpRequests = const Stream.empty(),
     SesoriMcpGrantRepository? sesoriMcpGrants,
+    DesktopUpdateRestartService? desktopUpdateRestartService,
   }) async {
     final plugins = [for (final id in pluginIds) _SourcedPlugin(id)];
     final lifecycleService = await createPluginLifecycleService(plugins: plugins);
@@ -2050,6 +2098,7 @@ class const _OrchestratorHarness({
       filesystemAccessOk: true,
       bridgeKind: BridgeKind.cli,
       statusNotifier: null,
+      desktopUpdateRestartService: desktopUpdateRestartService,
       startupRetryService: BridgeStartupRetryService(),
       sesoriMcpRequests: sesoriMcpRequests,
       sesoriMcpGrants: sesoriMcpGrants ?? SesoriMcpGrantRepository(random: Random()),

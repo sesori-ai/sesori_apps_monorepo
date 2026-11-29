@@ -140,6 +140,7 @@ import "routing/create_session_handler.dart";
 import "routing/decline_form_handler.dart";
 import "routing/delete_scheduled_task_handler.dart";
 import "routing/delete_session_handler.dart";
+import "routing/desktop_update_handlers.dart";
 import "routing/filesystem_suggestions_handler.dart";
 import "routing/fork_session_handler.dart";
 import "routing/get_base_branch_handler.dart";
@@ -235,6 +236,7 @@ import "services/catalog_import_service.dart";
 import "services/chat_history_reconcile_service.dart";
 import "services/chat_history_service.dart";
 import "services/deleted_session_storage_cleanup_service.dart";
+import "services/desktop_update_restart_service.dart";
 import "services/interrupted_turn_service.dart";
 import "services/mcp_authentication_service.dart";
 import "services/mcp_service.dart";
@@ -338,6 +340,8 @@ class Orchestrator({
   // Supervised mode only: owns the status-class pushes to the desktop GUI.
   // Standalone has no control channel, so this is null there.
   required final ControlStatusNotifier? _statusNotifier,
+  // Supervised mode only: Desktop's ready update and the restart routes.
+  required final DesktopUpdateRestartService? _desktopUpdateRestartService,
   required final ReconnectBackoffPolicy _reconnectBackoff,
   required final BridgeStartupRetryService _startupRetryService,
   required final Stream<SesoriMcpInboundRequest> _sesoriMcpRequests,
@@ -1147,6 +1151,12 @@ class Orchestrator({
           sessionDiffService: sessionDiffService,
         ),
         GetSessionDiffSummaryHandler(sessionDiffService: sessionDiffService),
+        // Only a Desktop-supervised bridge offers these; others answer 404.
+        if (_desktopUpdateRestartService case final desktopUpdateRestartService?) ...[
+          GetDesktopUpdateHandler(service: desktopUpdateRestartService),
+          RestartDesktopToUpdateHandler(service: desktopUpdateRestartService),
+          CancelDesktopRestartHandler(service: desktopUpdateRestartService),
+        ],
       ],
     );
     final routedRequestDispatcher = RoutedRequestDispatcher(router: router);
@@ -1226,6 +1236,7 @@ class Orchestrator({
       sessionCreationService: sessionCreationService,
       sessionSendService: sessionSendService,
       statusNotifier: _statusNotifier,
+      desktopUpdateRestartService: _desktopUpdateRestartService,
       reconnectBackoff: _reconnectBackoff,
       startupRetryService: _startupRetryService,
     );
@@ -1384,6 +1395,7 @@ class OrchestratorSession._({
   required final SessionCreationService _sessionCreationService,
   required final SessionSendService _sessionSendService,
   required final ControlStatusNotifier? _statusNotifier,
+  required final DesktopUpdateRestartService? _desktopUpdateRestartService,
   required final ReconnectBackoffPolicy _reconnectBackoff,
   required final BridgeStartupRetryService _startupRetryService,
 }) {
@@ -1433,6 +1445,9 @@ class OrchestratorSession._({
         .addTo(_subscriptions);
     Rx.merge([_scheduledTaskService.changes, _scheduledTaskRunService.changes])
         .listen((_) => _enqueueWireEvent(const SesoriSseEvent.scheduledTasksChanged()))
+        .addTo(_subscriptions);
+    _desktopUpdateRestartService?.changes
+        .listen((offer) => _enqueueWireEvent(SesoriSseEvent.desktopUpdateChanged(offer: offer)))
         .addTo(_subscriptions);
     // The PR monitor cannot reach the session mutations, so its sessions'
     // marks follow from here, as wake-ups' do from their service.
@@ -2701,6 +2716,7 @@ class OrchestratorSession._({
     _scheduledTaskActivity.recordEvent(event: event);
     if (event is SesoriProjectsSummary) {
       _statusNotifier?.handleProjectsSummary(summary: event);
+      _desktopUpdateRestartService?.handleProjectsSummary(summary: event);
     }
   }
 

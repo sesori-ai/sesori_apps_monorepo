@@ -30,6 +30,8 @@ import 'package:sesori_desktop_core/src/api/desktop_update_feed_api.dart'
 import 'package:sesori_desktop_core/src/api/velopack_update_api.dart' as _i862;
 import 'package:sesori_desktop_core/src/control/control_message_dispatcher.dart'
     as _i21;
+import 'package:sesori_desktop_core/src/control/desktop_update_availability_notifier.dart'
+    as _i653;
 import 'package:sesori_desktop_core/src/foundation/control_channel_server.dart'
     as _i464;
 import 'package:sesori_desktop_core/src/foundation/platform/bridge_executable_path_resolver.dart'
@@ -206,16 +208,6 @@ extension GetItInjectableX on _i174.GetIt {
         connectionService: gh<_i948.ConnectionService>(),
       ),
     );
-    gh.lazySingleton<_i21.ControlMessageDispatcher>(
-      () => _i21.ControlMessageDispatcher(
-        server: gh<_i464.ControlChannelServer>(),
-        tokenProvider: gh<_i948.AuthTokenProvider>(),
-        authSession: gh<_i948.AuthSession>(),
-        statusTracker: gh<_i227.BridgeStatusTracker>(),
-        promptTracker: gh<_i686.BridgePromptTracker>(),
-      ),
-      dispose: (i) => i.dispose(),
-    );
     gh.lazySingleton<_i945.DesktopComputerTargetOrchestrator>(
       () => _i945.DesktopComputerTargetOrchestrator(
         statusTracker: gh<_i227.BridgeStatusTracker>(),
@@ -280,6 +272,17 @@ extension GetItInjectableX on _i174.GetIt {
       ),
       dispose: (i) => i.dispose(),
     );
+    gh.lazySingleton<_i21.ControlMessageDispatcher>(
+      () => _i21.ControlMessageDispatcher(
+        server: gh<_i464.ControlChannelServer>(),
+        tokenProvider: gh<_i948.AuthTokenProvider>(),
+        authSession: gh<_i948.AuthSession>(),
+        statusTracker: gh<_i227.BridgeStatusTracker>(),
+        promptTracker: gh<_i686.BridgePromptTracker>(),
+        updateService: gh<_i407.DesktopUpdateService>(),
+      ),
+      dispose: (i) => i.dispose(),
+    );
     gh.lazySingleton<_i175.ControlCommandService>(
       () => _i175.ControlCommandService(
         repository: gh<_i171.ControlCommandRepository>(),
@@ -315,6 +318,14 @@ extension GetItInjectableX on _i174.GetIt {
         processService: gh<_i765.BridgeProcessService>(),
         updateService: gh<_i407.DesktopUpdateService>(),
       ),
+    );
+    gh.lazySingleton<_i653.DesktopUpdateAvailabilityNotifier>(
+      () => _i653.DesktopUpdateAvailabilityNotifier(
+        server: gh<_i464.ControlChannelServer>(),
+        updateService: gh<_i407.DesktopUpdateService>(),
+        repository: gh<_i171.ControlCommandRepository>(),
+      ),
+      dispose: (i) => i.dispose(),
     );
     gh.lazySingleton<_i455.DesktopStartupOrchestrator>(
       () => _i455.DesktopStartupOrchestrator(

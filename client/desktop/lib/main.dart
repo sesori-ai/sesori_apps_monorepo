@@ -80,6 +80,9 @@ Future<void> main(List<String> arguments) async {
   // The tray and Settings read the update state from the first frame.
   logi("Desktop startup: starting desktop updates");
   await getIt<DesktopUpdateService>().start();
+  // Reports the ready update to every helper that connects, so a phone can
+  // restart Desktop into it.
+  getIt<DesktopUpdateAvailabilityNotifier>().start();
   // Product events can only be logged once the analytics service below has
   // started, so listening first leaves none waiting in the sink's buffer.
   logi("Desktop startup: starting analytics delivery");
