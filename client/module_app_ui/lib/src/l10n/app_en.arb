@@ -627,10 +627,6 @@
   "@settingsDesktopRestartSheetTitle": {
     "description": "Title of the sheet that confirms restarting the connected computer's Sesori Desktop into its update."
   },
-  "settingsDesktopRestartSheetScheduledTitle": "Restart scheduled",
-  "@settingsDesktopRestartSheetScheduledTitle": {
-    "description": "Title of the restart sheet while a restart waits for the computer to be idle."
-  },
   "settingsDesktopRestartSheetReady": "Sesori Desktop {version} is downloaded and ready to install.",
   "@settingsDesktopRestartSheetReady": {
     "description": "First sentence of the restart sheet.",

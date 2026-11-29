@@ -639,9 +639,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsDesktopRestartSheetTitle => 'Restart Sesori Desktop?';
 
   @override
-  String get settingsDesktopRestartSheetScheduledTitle => 'Restart scheduled';
-
-  @override
   String settingsDesktopRestartSheetReady(String version) {
     return 'Sesori Desktop $version is downloaded and ready to install.';
   }

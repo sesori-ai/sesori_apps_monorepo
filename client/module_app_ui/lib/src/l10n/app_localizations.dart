@@ -1195,12 +1195,6 @@ abstract class AppLocalizations {
   /// **'Restart Sesori Desktop?'**
   String get settingsDesktopRestartSheetTitle;
 
-  /// Title of the restart sheet while a restart waits for the computer to be idle.
-  ///
-  /// In en, this message translates to:
-  /// **'Restart scheduled'**
-  String get settingsDesktopRestartSheetScheduledTitle;
-
   /// First sentence of the restart sheet.
   ///
   /// In en, this message translates to:
