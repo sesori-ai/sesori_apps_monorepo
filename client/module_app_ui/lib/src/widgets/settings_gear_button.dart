@@ -14,11 +14,7 @@ class const SettingsGearButton({
   required final PregoButtonsIconGlassSize size,
   required final VoidCallback onPressed,
 }) extends StatelessWidget {
-  /// The dot's outer diameter, ring included.
-  static const double _dotSize = 8;
-
-  /// The ring in the surface colour that separates the dot from the glass.
-  static const double _ringWidth = 1.5;
+  static const double _dotSize = 7;
 
   @override
   Widget build(BuildContext context) {
@@ -48,11 +44,7 @@ class const SettingsGearButton({
                 duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 250),
                 curve: Curves.easeOutBack,
                 child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: context.prego.colors.fgTertiary,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: context.prego.colors.bgSurface1, width: _ringWidth),
-                  ),
+                  decoration: BoxDecoration(color: context.prego.colors.fgQuaternary, shape: BoxShape.circle),
                   child: const SizedBox.square(dimension: _dotSize),
                 ),
               ),
