@@ -3,10 +3,10 @@
 | Step | Status | PR |
 | --- | --- | --- |
 | 1 Raise the plan | Merged | #2960 |
-| 2 Bridge | In this PR | |
-| 3 Desktop | In review, stacked on step 2 | |
-| 4 Phone | In progress | |
-| 5 Regression docs | Not started | |
+| 2 Bridge | Merged | #2961 |
+| 3 Desktop | Merged | #2962 |
+| 4 Phone | In review | #2963 |
+| 5 Regression docs | In this PR | |
 | 6 Verify and retire | Not started | |
 
 ## Verification results
@@ -35,3 +35,8 @@
   - The seeded `none` emits no SSE, because clients fetch on connect.
   - A failed "now" send keeps the offer and any timer.
   - A repeated "when idle" request keeps the running clock.
+- Step 4 is about 1,968 lines (about 1,451 authored, about 515 generated localizations). It stays one PR because
+  splitting module_core from the UI would leave the cubit unused.
+- `architecture-implementation-review` approved step 4 with no findings.
+- The gear dot is 7px `fgQuaternary` inside the glass circle. The first version was invisible: a subtle grey outside
+  the circle.

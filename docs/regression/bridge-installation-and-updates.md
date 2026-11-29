@@ -108,14 +108,44 @@ client's update steps shown wherever a feature needs a newer bridge.
   (closing the window may not quit it), install the new version and reopen it, with
   no terminal commands. The CLI steps show for a `cli` bridge, and before any bridge
   has reported health or after an explicit disconnect or sign-out.
+- A client connected to a Desktop-supervised bridge on another computer can restart
+  Sesori Desktop into an update Desktop has already downloaded and verified. The client
+  never names a version or a URL, and Desktop restarts only while that update is still
+  ready and its controls aren't locked.
+  - While an update is ready, the Bridge settings section's first row says "Sesori
+    Desktop <version> is ready" under **Restart to update**. Internal builds show the
+    build number, as on Desktop. The phone's Settings gear shows a small muted dot. The
+    row appears and leaves with an animation.
+  - No row appears for a `cli` bridge, for a bridge or Desktop too old to report it
+    (`GET /desktop-update` answers 404), or for the Desktop surface's own local bridge,
+    which keeps Desktop's own update row. The row stays, dimmed, while the connection is
+    reconnecting or offline, and clears when the client changes computer or disconnects.
+  - Tapping the row opens a sheet that shows how many sessions are running now, with
+    **Restart now**, **Restart when idle** and **Cancel**.
+    - **Restart now** asks Desktop to restart at once. The row shows "Restarting Sesori
+      Desktop…" until the connection changes.
+    - **Restart when idle** waits until no session has run on that computer for a
+      continuous 15 minutes. A running session resets the clock, and the clock starts
+      at the request when nothing runs.
+  - While a restart is pending, the row says "Restarts after 15 quiet minutes" and
+    offers **Cancel**. Its sheet offers **Restart now** and **Cancel scheduled
+    restart**. Every client of that bridge sees the same pending state through
+    `desktopUpdate.changed`.
+  - The pending request lives only in the bridge's memory. A bridge restart drops it,
+    and the row returns to ready.
+  - A request with no ready update answers 409, and the row refetches. A request that
+    can't reach Desktop answers 503: the client shows an error and the row keeps its
+    state.
+  - The phone reports `desktop_restart_requested` with its timing once the bridge
+    accepts the request.
 
 ## Regression Levels
 
 | Level | Additional coverage |
 |---|---|
 | L1 Smoke | Not included. Distribution work is expensive and is not a per-run heartbeat. |
-| L2 Routine | Update-skip policy and startup reconciliation on a non-managed run: a build-tree or opted-out bridge neither rewrites itself nor fails startup, and reconciliation is silent with no pending attempt, and its GET `/settings` carries no release track. Headless bridge; no plugin. Automated shared UI: the Internal builds row appears only for a reported track, toggles it, and keeps its place while an unreconciled save's retry reloads; the update sheet lists every command with a copy button and copies the update command, a desktop-kind bridge gets the Sesori Desktop steps with a copyable download link and no commands, and the session old-bridge notice, auto-continuation menu and settings rows open it. |
-| L3 Release | Release gates, artifacts, managed startup and automatic macOS signing. Packaged/external. |
+| L2 Routine | Update-skip policy and startup reconciliation on a non-managed run: a build-tree or opted-out bridge neither rewrites itself nor fails startup, and reconciliation is silent with no pending attempt, and its GET `/settings` carries no release track. Headless bridge; no plugin. Automated shared UI: the Internal builds row appears only for a reported track, toggles it, and keeps its place while an unreconciled save's retry reloads; the update sheet lists every command with a copy button and copies the update command, a desktop-kind bridge gets the Sesori Desktop steps with a copyable download link and no commands, and the session old-bridge notice, auto-continuation menu and settings rows open it. Desktop remote restart: automated bridge coverage of the idle clock (start at request, reset on activity, fresh start at zero, cancel), a version change or clearing while pending, the fired timer returning to ready, and 409/503 mapping; automated client coverage of the hiding rules, the row kept while reconnecting, row and sheet states with the live running count, the gear dot, the error toast and the analytics event. |
+| L3 Release | Release gates, artifacts, managed startup and automatic macOS signing. Packaged/external. Desktop remote restart: client end to end on the release-target iOS simulator against a source bridge supervised by a fake Desktop control peer: the ready row and gear dot, the sheet's running count, scheduling then cancelling, and Restart now reaching Desktop as `restart_to_update`. |
 | L4 Extended | Interrupted or failed apply reconciled at a later start, including lock-contended and deletion-failed residue retained observably for another retry; rollback; refused checksum mismatch; unavailable release service staying quiet; track switch; periodic cycle applying in place and reporting pending activation; and an alternate bridge host. Packaged or external for the install; headless bridge for policy. |
 | L5 Full | Both installers and the npm bootstrap on every supported platform and architecture, the npm fallback to the tagged release asset, an end-to-end upgrade from a prior release on both tracks, the update command including force, and the documented uninstall contract. Packaged or external. |
 
@@ -231,5 +261,12 @@ macOS signing are material failures.
 - Bridge kind: `shared/sesori_shared/lib/src/models/sesori/health_response.dart`,
   `bridge/app/lib/src/runtime/bridge_cli_options.dart`,
   `bridge/app/lib/src/repositories/health_repository.dart`, and their focused tests
+- Desktop remote restart: `shared/sesori_shared/lib/src/models/sesori/desktop_update.dart`,
+  `bridge/app/lib/src/services/desktop_update_restart_service.dart`,
+  `bridge/app/lib/src/routing/desktop_update_handlers.dart`,
+  `client/module_core/lib/src/cubits/desktop_restart_offer/`,
+  `client/module_app_ui/lib/src/features/settings/widgets/desktop_restart_row.dart`,
+  `client/module_app_ui/lib/src/widgets/settings_gear_button.dart`, their focused tests, and
+  `.plan/active/desktop-remote-restart/PLAN.md`
 - Tests: `bridge/app/test/updater/`, notably policy and release-contract suites;
   `bridge/app/test/tool/installers_test.dart`

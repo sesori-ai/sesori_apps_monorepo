@@ -47,6 +47,10 @@ Internal builds show the build number beside the version ("1.10.0 (build 1066)")
 show the version only. Failure signals: the row shows no progress, says up to date after a
 failed check, or the rows jump when the restart row arrives.
 
+A phone connected to this computer's bridge can also restart into a ready update (see
+`bridge-installation-and-updates.md`). That request runs the same restart to update as the
+Settings row, for each install kind below.
+
 ## Linux package restart to update
 
 After the package manager installs a new DEB/RPM bundle, the running app shows
