@@ -11,8 +11,8 @@ sealed class SessionScheduledMark with _$SessionScheduledMark {
   const factory none() = SessionScheduledMarkNone;
 
   /// A wake-up or a same-session task will wake the session: the soonest
-  /// one's [name] and when, in UTC milliseconds.
-  const factory armed({required String name, required int nextAt}) = SessionScheduledMarkArmed;
+  /// one's [name], when, in UTC milliseconds, and whether it [repeats].
+  const factory armed({required String name, required int nextAt, required bool repeats}) = SessionScheduledMarkArmed;
 
   /// The bridge watches pull requests for the session: the most urgent one,
   /// and how many [others] there are.

@@ -121,7 +121,7 @@ class WakeUpToolGroup({required final SessionWakeUpService _wakeUps}) implements
     final repeats = _wakeUpWords.repeats(schedule: wakeUp.schedule);
     return [
       "Wake-up ${wakeUp.id} is set for ${_wakeUpWords.instant(at: wakeUp.nextDueAt)}.",
-      "Sesori sends this session its prompt then, once the session's turn has ended.",
+      "Sesori sends this session its prompt then, into a running turn when the harness allows it, otherwise once the turn ends.",
       if (wakeUp.command != null) "Right before, it runs the command and adds its result to the prompt.",
       if (repeats != null) "It repeats $repeats until you call cancel_wakeup.",
       "End your turn now; don't wait or poll.",

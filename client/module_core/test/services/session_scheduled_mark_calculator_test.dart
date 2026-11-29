@@ -12,15 +12,17 @@ void main() {
         session: testSession(id: "s-1").copyWith(arming: arming, scheduledTask: task),
       );
 
-  test("an armed session names what wakes it and when, task or not", () {
+  test("an armed session names what wakes it, when and whether it repeats, task or not", () {
     for (final mark in [task, null]) {
-      expect(
-        markOf(
-          arming: const SessionArming.armed(name: "Check CI", nextAt: 9000),
-          task: mark,
-        ),
-        const SessionScheduledMark.armed(name: "Check CI", nextAt: 9000),
-      );
+      for (final repeats in [true, false]) {
+        expect(
+          markOf(
+            arming: SessionArming.armed(name: "Check CI", nextAt: 9000, repeats: repeats),
+            task: mark,
+          ),
+          SessionScheduledMark.armed(name: "Check CI", nextAt: 9000, repeats: repeats),
+        );
+      }
     }
   });
 
@@ -105,7 +107,7 @@ void main() {
           arming: const SessionArming.armed(name: "Check CI", nextAt: 9000),
           watches: [waiting],
         ),
-        const SessionScheduledMark.armed(name: "Check CI", nextAt: 9000),
+        const SessionScheduledMark.armed(name: "Check CI", nextAt: 9000, repeats: true),
       );
       expect(
         watchingMark(arming: const SessionArming.notArmed(), watches: [waiting]),

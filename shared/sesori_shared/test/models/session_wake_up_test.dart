@@ -32,18 +32,30 @@ void main() {
               runsCommand: false,
             ).toJson(),
           ],
-          "arming": const SessionArming.armed(name: "Check CI", nextAt: 1000).toJson(),
+          "arming": const SessionArming.armed(name: "Check CI", nextAt: 1000, repeats: false).toJson(),
         },
       ),
     );
 
     expect(session.wakeUps.single.label, "Check CI");
-    expect(session.arming, const SessionArming.armed(name: "Check CI", nextAt: 1000));
+    expect(session.arming, const SessionArming.armed(name: "Check CI", nextAt: 1000, repeats: false));
     expect(Session.fromJson(session.toJson()), session);
     expect(
       Session.fromJson(session.copyWith(arming: const SessionArming.notArmed()).toJson()).arming,
       isA<SessionArmingNotArmed>(),
     );
+  });
+
+  test("an older bridge's armed arming without repeats reads as repeating", () {
+    final session = Session.fromJson(
+      sessionJson(
+        extra: const {
+          "arming": {"kind": "armed", "name": "Check CI", "nextAt": 1000},
+        },
+      ),
+    );
+
+    expect(session.arming, const SessionArming.armed(name: "Check CI", nextAt: 1000, repeats: true));
   });
 
   test("an arming kind from a newer bridge reads as unreported", () {

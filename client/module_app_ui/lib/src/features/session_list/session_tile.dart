@@ -759,10 +759,10 @@ class const SessionTile({
   }
 
   /// The meta line's word on Sesori waking the session again, cross-fading in
-  /// its own room as it changes: the accent repeat glyph with what wakes it
-  /// and when, a grey repeat glyph and "Scheduled run" for a task's session
-  /// nothing wakes again,
-  /// or, from an older bridge, the task that started it. Null when there is
+  /// its own room as it changes: the accent repeat glyph (a clock for a
+  /// one-time wake-up or task) with what wakes it and when, a grey repeat
+  /// glyph and "Scheduled run" for a task's session nothing wakes again, or,
+  /// from an older bridge, the task that started it. Null when there is
   /// nothing to say.
   Widget? _scheduledMark({required BuildContext context, required TextStyle style}) {
     final loc = context.loc;
@@ -793,7 +793,11 @@ class const SessionTile({
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         );
-      case SessionScheduledMarkArmed(:final name, :final nextAt):
+      case SessionScheduledMarkArmed(:final name, :final nextAt, :final repeats):
+        final when = context.formatMessageTimestamp(nextAt);
+        final (glyph, timing) = repeats
+            ? (TablerRegular.repeat, loc.sessionListArmedNext(when))
+            : (TablerRegular.clock, loc.sessionListArmedAt(when));
         final accent = style.copyWith(color: context.prego.colors.textBrandSecondary, fontWeight: FontWeight.w500);
         const glyphRoom = _backgroundTasksGlyphSize + PregoSpacing.xs;
         // The name gives way first, so when it wakes stays readable; the time
@@ -815,7 +819,7 @@ class const SessionTile({
                           alignment: PlaceholderAlignment.middle,
                           child: Padding(
                             padding: const EdgeInsetsDirectional.only(end: PregoSpacing.xs),
-                            child: Icon(TablerRegular.repeat, size: _backgroundTasksGlyphSize, color: accent.color),
+                            child: Icon(glyph, size: _backgroundTasksGlyphSize, color: accent.color),
                           ),
                         ),
                         TextSpan(text: name),
@@ -830,7 +834,7 @@ class const SessionTile({
                 ConstrainedBox(
                   constraints: BoxConstraints(maxWidth: max(0, constraints.maxWidth - glyphRoom)),
                   child: Text(
-                    "$_separator${loc.sessionListArmedNext(context.formatMessageTimestamp(nextAt))}",
+                    "$_separator$timing",
                     style: accent,
                     maxLines: 1,
                     softWrap: false,

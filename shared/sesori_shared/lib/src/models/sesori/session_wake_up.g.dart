@@ -40,6 +40,7 @@ Map<String, dynamic> _$SessionArmingNotArmedToJson(
 SessionArmingArmed _$SessionArmingArmedFromJson(Map json) => SessionArmingArmed(
   name: json['name'] as String,
   nextAt: (json['nextAt'] as num).toInt(),
+  repeats: json['repeats'] as bool? ?? true,
   $type: json['kind'] as String?,
 );
 
@@ -47,5 +48,6 @@ Map<String, dynamic> _$SessionArmingArmedToJson(SessionArmingArmed instance) =>
     <String, dynamic>{
       'name': instance.name,
       'nextAt': instance.nextAt,
+      'repeats': instance.repeats,
       'kind': instance.$type,
     };

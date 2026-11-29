@@ -12,7 +12,11 @@ class const SessionScheduledMarkCalculator() {
     final task = session.scheduledTask;
     final watches = session.pullRequestWatches;
     return switch (session.arming) {
-      SessionArmingArmed(:final name, :final nextAt) => SessionScheduledMark.armed(name: name, nextAt: nextAt),
+      SessionArmingArmed(:final name, :final nextAt, :final repeats) => SessionScheduledMark.armed(
+        name: name,
+        nextAt: nextAt,
+        repeats: repeats,
+      ),
       SessionArmingNotArmed() ||
       SessionArmingUnreported() when watches.isNotEmpty => SessionScheduledMark.watchingPullRequests(
         lead: _lead(watches: watches),

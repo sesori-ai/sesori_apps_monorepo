@@ -244,9 +244,12 @@ showed its own permission prompt for `send_page`. Dismissal was checked on
 Claude Code only.
 
 Wake-ups: every harness that gets the server can call `schedule_wakeup`,
-`list_wakeups` and `cancel_wakeup`, with no harness-specific code. A wake-up
-waits for the session's turn to end on every harness, steering ones included,
-so it never cuts into a turn. GitHub Copilot asks its own permission before
+`list_wakeups` and `cancel_wakeup`, with no harness-specific code. A wake-up,
+one-shot or repeating, uses the outcome notice's timing: Claude Code, Codex,
+Pi, Oh My Pi and OpenCode take it into a running turn, while Antigravity,
+GitHub Copilot, Cursor, DeepSeek, Grok and Hermes hear it once the turn ends,
+because a prompt there would stop the turn; a scheduled run's session always
+hears it after the turn. GitHub Copilot asks its own permission before
 `schedule_wakeup` and `cancel_wakeup`, as for the other non-read-only tools.
 A wake-up's or task's `command` runs on the bridge through the login shell, not
 through the harness, so it behaves the same on every harness and never meets
@@ -256,7 +259,8 @@ Verified live on 2026-11-24 through a test model: Claude Code 2.1.330, Codex
 0.171.0, Pi 1.6.0, Oh My Pi 19.1.1, Grok 1.0.30 and GitHub Copilot 1.0.114 each
 took a one-shot and answered its notice, and ran `every 2` twice before
 `cancel_wakeup` stopped it. A wake-up due mid-turn waited for the turn on
-Claude Code and Grok. Oh My Pi reaches the tools through its `xd://` file and
+Claude Code and Grok; that was before wake-ups steered, and the steer into a
+running Claude Code turn is not yet checked live. Oh My Pi reaches the tools through its `xd://` file and
 Grok through tool search, as for pages.
 
 PR monitor: every harness that gets the server can use the `pr_monitor`

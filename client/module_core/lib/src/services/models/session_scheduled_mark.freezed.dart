@@ -79,11 +79,12 @@ String toString() {
 
 
 class SessionScheduledMarkArmed implements SessionScheduledMark {
-  const SessionScheduledMarkArmed({required this.name, required this.nextAt});
+  const SessionScheduledMarkArmed({required this.name, required this.nextAt, required this.repeats});
   
 
  final  String name;
  final  int nextAt;
+ final  bool repeats;
 
 /// Create a copy of SessionScheduledMark
 /// with the given fields replaced by the non-null parameter values.
@@ -95,18 +96,18 @@ $SessionScheduledMarkArmedCopyWith<SessionScheduledMarkArmed> get copyWith => _$
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is SessionScheduledMarkArmed&&(identical(other.name, name) || other.name == name)&&(identical(other.nextAt, nextAt) || other.nextAt == nextAt));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SessionScheduledMarkArmed&&(identical(other.name, name) || other.name == name)&&(identical(other.nextAt, nextAt) || other.nextAt == nextAt)&&(identical(other.repeats, repeats) || other.repeats == repeats));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,name,nextAt);
+    return Object.hash(runtimeType,name,nextAt,repeats);
 }
 
 @override
 String toString() {
-    return 'SessionScheduledMark.armed(name: $name, nextAt: $nextAt)';
+    return 'SessionScheduledMark.armed(name: $name, nextAt: $nextAt, repeats: $repeats)';
 }
 
 
@@ -117,7 +118,7 @@ abstract mixin class $SessionScheduledMarkArmedCopyWith<$Res> implements $Sessio
   factory $SessionScheduledMarkArmedCopyWith(SessionScheduledMarkArmed value, $Res Function(SessionScheduledMarkArmed) _then) = _$SessionScheduledMarkArmedCopyWithImpl;
 @useResult
 $Res call({
- String name, int nextAt
+ String name, int nextAt, bool repeats
 });
 
 
@@ -134,11 +135,12 @@ class _$SessionScheduledMarkArmedCopyWithImpl<$Res>
 
 /// Create a copy of SessionScheduledMark
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? name = null,Object? nextAt = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? name = null,Object? nextAt = null,Object? repeats = null,}) {
   return _then(SessionScheduledMarkArmed(
 name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,nextAt: null == nextAt ? _self.nextAt : nextAt // ignore: cast_nullable_to_non_nullable
-as int,
+as int,repeats: null == repeats ? _self.repeats : repeats // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 

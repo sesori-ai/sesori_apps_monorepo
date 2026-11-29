@@ -680,6 +680,23 @@ void main() {
       semantics.dispose();
     });
 
+    testWidgets("a one-time wake-up shows a clock and when it runs, not a repeat", (tester) async {
+      await pumpTile(
+        tester,
+        tile(
+          session: testSession(title: "My Session").copyWith(
+            arming: SessionArming.armed(name: "Check CI", nextAt: now + 3600000, repeats: false),
+          ),
+        ),
+      );
+
+      expect(find.byIcon(TablerRegular.clock), findsOneWidget);
+      expect(find.byIcon(TablerRegular.repeat), findsNothing);
+      expect(find.textContaining(" · at "), findsOneWidget);
+      expect(find.textContaining(" · next "), findsNothing);
+      expect(tester.getSize(find.byType(SessionTile)).height, rowHeight);
+    });
+
     for (final scale in [1.0, 2.0]) {
       testWidgets("a long name gives way to when it wakes in a narrow row, without overflowing, at ${scale}x text", (
         tester,
