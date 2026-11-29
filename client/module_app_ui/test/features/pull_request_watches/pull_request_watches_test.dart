@@ -35,6 +35,9 @@ PullRequestWatchListItem _item({
 
 const _ciFailing = PullRequestWatchStatus.needsYou(reasons: [PullRequestWatchNeed.ciFailing]);
 const _toMerge = PullRequestWatchStatus.needsYou(reasons: [PullRequestWatchNeed.readyWithoutAutoMerge]);
+const _agentOnIt = PullRequestWatchStatus.needsYou(
+  reasons: [PullRequestWatchNeed.readyWithoutAutoMerge, PullRequestWatchNeed.newReviewComments],
+);
 
 void main() {
   late MockPullRequestWatchRepository repository;
@@ -162,6 +165,103 @@ void main() {
     expect(find.text("Merges automatically"), findsNothing);
     expect(find.text("acme/web#1 · Merges automatically"), findsOneWidget);
     expect(tester.getTopLeft(find.text("Add search")).dy, agentOnItTop);
+  });
+
+  testWidgets("a fresh open whose reload changes a status moves the row to its group once left alone", (tester) async {
+    // The list was last loaded while #2 still had review comments to answer.
+    answerList([
+      _item(number: 1, title: "Fix login", status: _toMerge),
+      _item(number: 2, title: "Add search", status: _agentOnIt),
+    ]);
+    final open = ValueNotifier(false);
+    addTearDown(open.dispose);
+    await pump(
+      tester,
+      ValueListenableBuilder(
+        valueListenable: open,
+        builder: (context, isOpen, _) => isOpen
+            ? PullRequestWatchesList(
+                sessionId: null,
+                openExternalLink: ({required url, required mode}) async => true,
+                onOpenSession: ({
+                  required projectId,
+                  required projectName,
+                  required sessionId,
+                  required sessionTitle,
+                }) {},
+              )
+            : const SizedBox.shrink(),
+      ),
+    );
+
+    // The open's own reload answers after the first frame, built from the
+    // cached list.
+    answerList([
+      _item(number: 1, title: "Fix login", status: _toMerge),
+      _item(number: 2, title: "Add search", status: _toMerge),
+    ]);
+    open.value = true;
+    await tester.pumpAndSettle();
+    expect(find.text("acme/web#2 · To merge"), findsOneWidget);
+    expect(find.text("Agent on it"), findsOneWidget, reason: "nothing moves at once under the user's eyes");
+
+    await tester.pump(const Duration(milliseconds: 1900));
+    expect(find.text("Agent on it"), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pumpAndSettle();
+    expect(find.text("Agent on it"), findsNothing);
+    // The one heading and both rows.
+    expect(find.textContaining("To merge"), findsNWidgets(3));
+    expect(
+      tester.getTopLeft(find.text("Add search")).dy,
+      greaterThan(tester.getTopLeft(find.text("Fix login")).dy),
+    );
+  });
+
+  testWidgets("a row waits while the list is touched, then slides to its new group", (tester) async {
+    answerList([
+      _item(number: 1, title: "Fix login", status: _toMerge),
+      _item(number: 2, title: "Add search", status: _ciFailing),
+    ]);
+    await pump(
+      tester,
+      PullRequestWatchesList(
+        sessionId: null,
+        openExternalLink: ({required url, required mode}) async => true,
+        onOpenSession: ({
+          required projectId,
+          required projectName,
+          required sessionId,
+          required sessionTitle,
+        }) {},
+      ),
+    );
+    final fixLoginTop = tester.getTopLeft(find.text("Fix login")).dy;
+    final shownTop = tester.getTopLeft(find.text("Add search")).dy;
+
+    final finger = await tester.startGesture(tester.getCenter(find.text("Fix login")));
+    await changeTo(tester, [
+      _item(number: 1, title: "Fix login", status: _toMerge),
+      _item(number: 2, title: "Add search", status: _toMerge),
+    ]);
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.text("Agent on it"), findsOneWidget, reason: "rows never move under a finger");
+    expect(tester.getTopLeft(find.text("Add search")).dy, shownTop);
+
+    await finger.cancel();
+    await tester.pump(const Duration(milliseconds: 1900));
+    expect(find.text("Agent on it"), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 100));
+    // Partway through, the row is on its way rather than snapped there.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 130));
+    final midTop = tester.getTopLeft(find.text("Add search")).dy;
+    await tester.pumpAndSettle();
+    final settledTop = tester.getTopLeft(find.text("Add search")).dy;
+    expect(find.text("Agent on it"), findsNothing);
+    expect(tester.getTopLeft(find.text("Fix login")).dy, fixLoginTop);
+    expect(settledTop, lessThan(shownTop));
+    expect(midTop, allOf(greaterThan(settledTop), lessThan(shownTop)));
   });
 
   testWidgets("a failed stop keeps the row and says why", (tester) async {

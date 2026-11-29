@@ -84,6 +84,8 @@ void main() {
       "waiting: 3, 0",
     ]);
     expect(next.first.watches.first.watch.status, _ready);
+    expect(pullRequestWatchesMisgrouped(sections: shown), isFalse);
+    expect(pullRequestWatchesMisgrouped(sections: next), isTrue, reason: "#1 is ready but under Agent on it");
   });
 
   test("a session's list holds only that session's watches", () {

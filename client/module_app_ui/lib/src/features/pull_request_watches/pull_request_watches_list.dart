@@ -1,5 +1,6 @@
 import "dart:async";
 
+import "package:flutter/gestures.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
@@ -100,8 +101,9 @@ class const PullRequestWatchesList({
 
 /// The watched pull requests under To merge, Agent on it, Waiting, Merges
 /// automatically and Merged today, as a sliver built lazily. While it stays
-/// open a row keeps its group and place and only its content changes; it
-/// regroups the next time it opens. A tap on a row opens its detail card.
+/// open a row keeps its group and place and only its content changes; once
+/// nothing has touched or scrolled anything for a moment, rows whose stage
+/// changed slide to their new groups. A tap on a row opens its detail card.
 class const PullRequestWatchesSliver({
   super.key,
 
@@ -117,13 +119,71 @@ class const PullRequestWatchesSliver({
 }
 
 class _PullRequestWatchesSliverState() extends State<PullRequestWatchesSliver> {
+  /// How long nothing may touch or scroll before rows move to their groups.
+  static const _regroupAfter = Duration(seconds: 2);
+
   /// The sections as this list last showed them.
   List<PullRequestWatchSection>? _shown;
+
+  /// Whether a shown row's stage is no longer its group's, as when the open's
+  /// own reload, or any later one, changed a status.
+  bool _misgrouped = false;
+
+  Timer? _regroup;
+
+  /// The pointers on the screen, which hold the rows where they are.
+  final Set<int> _pointers = {};
+
+  ValueNotifier<bool>? _scrolling;
 
   @override
   void initState() {
     super.initState();
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_onPointer);
     unawaited(context.read<PullRequestWatchListCubit>().refresh());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final scrolling = Scrollable.maybeOf(context)?.position.isScrollingNotifier;
+    if (identical(scrolling, _scrolling)) return;
+    _scrolling?.removeListener(_restartRegroup);
+    _scrolling = scrolling?..addListener(_restartRegroup);
+  }
+
+  @override
+  void dispose() {
+    _regroup?.cancel();
+    _scrolling?.removeListener(_restartRegroup);
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(_onPointer);
+    super.dispose();
+  }
+
+  void _onPointer(PointerEvent event) {
+    switch (event) {
+      case PointerDownEvent(:final pointer) || PointerPanZoomStartEvent(:final pointer):
+        _pointers.add(pointer);
+      case PointerUpEvent(:final pointer) ||
+          PointerCancelEvent(:final pointer) ||
+          PointerPanZoomEndEvent(:final pointer):
+        _pointers.remove(pointer);
+      case PointerMoveEvent() || PointerPanZoomUpdateEvent() || PointerSignalEvent():
+        break;
+      // Hovering is not touching the list.
+      default:
+        return;
+    }
+    _restartRegroup();
+  }
+
+  /// Waits [_regroupAfter] from now to regroup, as long as nothing touches
+  /// or scrolls meanwhile.
+  void _restartRegroup() {
+    _regroup?.cancel();
+    _regroup = null;
+    if (!_misgrouped || _pointers.isNotEmpty || (_scrolling?.value ?? false)) return;
+    _regroup = Timer(_regroupAfter, () => setState(() => _shown = null));
   }
 
   @override
@@ -171,6 +231,11 @@ class _PullRequestWatchesSliverState() extends State<PullRequestWatchesSliver> {
   }) {
     final sections = arrangePullRequestWatches(watches: watches, sessionId: widget.sessionId, shown: _shown);
     _shown = sections;
+    final misgrouped = pullRequestWatchesMisgrouped(sections: sections);
+    if (misgrouped != _misgrouped) {
+      _misgrouped = misgrouped;
+      _restartRegroup();
+    }
     final entries = [
       for (final section in sections) ...[
         _HeadingEntry(group: section.group),
@@ -184,7 +249,9 @@ class _PullRequestWatchesSliverState() extends State<PullRequestWatchesSliver> {
       slivers: [
         PregoAnimatedSliverList<_Entry>(
           items: entries,
-          slidesWhenMoved: (_) => false,
+          // Rows move only when the list regroups; they slide there, and the
+          // headings they pass slide with them.
+          slidesWhenMoved: (_) => true,
           itemKey: (entry) => switch (entry) {
             _HeadingEntry(:final group) => ValueKey(group),
             _RowEntry(:final item) => ValueKey(item.key),
