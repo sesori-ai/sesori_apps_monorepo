@@ -122,14 +122,12 @@ void main() {
     });
     await pumpRow(tester, offline: false);
     final navigator = tester.state<NavigatorState>(find.byType(Navigator));
-    unawaited(
-      navigator.push(
-        MaterialPageRoute<void>(
-          builder: (_) => Scaffold(
-            body: BlocBuilder<DesktopRestartOfferCubit, DesktopRestartOfferState>(
-              bloc: cubit,
-              builder: (_, state) => DesktopRestartRow(offer: state, offline: false),
-            ),
+    navigator.push(
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          body: BlocBuilder<DesktopRestartOfferCubit, DesktopRestartOfferState>(
+            bloc: cubit,
+            builder: (_, state) => DesktopRestartRow(offer: state, offline: false),
           ),
         ),
       ),
