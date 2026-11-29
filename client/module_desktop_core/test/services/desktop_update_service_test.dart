@@ -244,6 +244,28 @@ void main() {
       );
     });
 
+    test("a remote restart joins the Sparkle restart requests only while an update is ready", () async {
+      final StreamController<void> sparkleRestarts = StreamController<void>.broadcast(sync: true);
+      addTearDown(sparkleRestarts.close);
+      when(() => sparkleEngine.restartRequests).thenAnswer((_) => sparkleRestarts.stream);
+      final updates = service();
+      addTearDown(updates.dispose);
+      await updates.start();
+      int requests = 0;
+      final StreamSubscription<void> subscription = updates.restartRequests.listen((_) => requests++);
+      addTearDown(subscription.cancel);
+
+      updates.requestRemoteRestart();
+      await pumpEventQueue();
+      expect(requests, 0);
+
+      sparkleDownloads.add(const SparkleDownloadedUpdate(version: "1.8.5", buildNumber: 25));
+      updates.requestRemoteRestart();
+      sparkleRestarts.add(null);
+      await pumpEventQueue();
+      expect(requests, 2);
+    });
+
     test("a failed start stays idle", () async {
       when(
         () => sparkleEngine.start(

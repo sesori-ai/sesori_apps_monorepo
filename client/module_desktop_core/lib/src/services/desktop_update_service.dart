@@ -34,6 +34,7 @@ class DesktopUpdateService._create({
     DesktopAutomaticUpdates.enabled,
   );
   Timer? _checkTimer;
+  final PublishSubject<void> _remoteRestartRequests = PublishSubject<void>();
   Future<bool>? _runningCheck;
   StreamSubscription<DesktopUpdateState>? _sparkleSubscription;
 
@@ -47,9 +48,23 @@ class DesktopUpdateService._create({
 
   DesktopAutomaticUpdates get currentAutomaticUpdates => _automaticUpdates.value;
 
-  /// Each "Restart to Update" chosen in the macOS app menu or update window;
-  /// `BridgeControlCubit` owns the exit it starts. Only a started Sparkle emits.
-  Stream<void> get restartRequests => _updateRepository.sparkleRestartRequests;
+  /// Each "Restart to Update" chosen in the macOS app menu or update window
+  /// (only a started Sparkle emits those), and each restart a client asked for
+  /// through the supervised bridge while an update was ready.
+  /// `BridgeControlCubit` owns the exit they start and drops them while desktop
+  /// controls are locked.
+  Stream<void> get restartRequests => Rx.merge([_updateRepository.sparkleRestartRequests, _remoteRestartRequests]);
+
+  /// A client asked, through the supervised bridge, to restart into the ready
+  /// update. Dropped unless an update is ready, so Desktop only ever restarts
+  /// into one it verified.
+  void requestRemoteRestart() {
+    if (_states.value is! DesktopUpdateReady) {
+      logw("Dropping a remote restart request: no update is ready");
+      return;
+    }
+    _remoteRestartRequests.add(null);
+  }
 
   bool get _canCheck => installKind != DesktopInstallKind.development;
 
@@ -161,6 +176,7 @@ class DesktopUpdateService._create({
   Future<void> dispose() async {
     _checkTimer?.cancel();
     await _sparkleSubscription?.cancel();
+    await _remoteRestartRequests.close();
     await _automaticUpdates.close();
     await _states.close();
   }

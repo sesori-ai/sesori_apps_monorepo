@@ -14,6 +14,8 @@ class _MockAuthTokenProvider() extends Mock implements AuthTokenProvider;
 
 class _MockAuthSession() extends Mock implements AuthSession;
 
+class _MockDesktopUpdateService() extends Mock implements DesktopUpdateService;
+
 const AuthUser _user = AuthUser(
   id: "account-a",
   provider: AuthProvider.github,
@@ -28,6 +30,7 @@ void main() {
   late MemoryBridgeIdStorage bridgeIdStorage;
   late BridgeStatusTracker statusTracker;
   late BridgePromptTracker promptTracker;
+  late _MockDesktopUpdateService updateService;
   late ControlMessageDispatcher dispatcher;
 
   setUp(() async {
@@ -39,12 +42,14 @@ void main() {
     bridgeIdStorage = MemoryBridgeIdStorage();
     statusTracker = BridgeStatusTracker(bridgeIdStorage: bridgeIdStorage);
     promptTracker = BridgePromptTracker();
+    updateService = _MockDesktopUpdateService();
     dispatcher = ControlMessageDispatcher(
       server: server,
       tokenProvider: tokenProvider,
       authSession: authSession,
       statusTracker: statusTracker,
       promptTracker: promptTracker,
+      updateService: updateService,
     );
     await dispatcher.start();
     addTearDown(() async {
@@ -178,6 +183,16 @@ void main() {
     expect(promptTracker.prompts.single.id, "p1");
   });
 
+  test("restart_to_update asks the update service for a remote restart", () async {
+    final WebSocket helper = await connectHelper();
+
+    sendFromHelper(helper, const ControlMessage.restartToUpdate());
+    sendFromHelper(helper, const ControlMessage.registered(bridgeId: "after-restart"));
+    await statusTracker.statusStream.firstWhere((status) => status.bridgeId != null);
+
+    verify(() => updateService.requestRemoteRestart()).called(1);
+  });
+
   test("an undecodable frame is skipped and the pipeline keeps working", () async {
     final WebSocket helper = await connectHelper();
 
@@ -195,6 +210,7 @@ void main() {
     sendFromHelper(helper, const ControlMessage.promptResponse(id: "unexpected", accepted: true));
     sendFromHelper(helper, const ControlMessage.shutdown());
     sendFromHelper(helper, const ControlMessage.unregisterAndExit());
+    sendFromHelper(helper, const ControlMessage.updateAvailability(ready: null));
     sendFromHelper(helper, const ControlMessage.registered(bridgeId: "still-alive"));
     await statusTracker.statusStream.firstWhere((status) => status.bridgeId != null);
 
