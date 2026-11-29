@@ -136,6 +136,30 @@ ControlRegistered _$ControlRegisteredFromJson(Map json) => ControlRegistered(
 Map<String, dynamic> _$ControlRegisteredToJson(ControlRegistered instance) =>
     <String, dynamic>{'bridgeId': instance.bridgeId, 'type': instance.$type};
 
+ControlUpdateAvailability _$ControlUpdateAvailabilityFromJson(Map json) =>
+    ControlUpdateAvailability(
+      ready: json['ready'] == null
+          ? null
+          : DesktopUpdateVersion.fromJson(
+              Map<String, dynamic>.from(json['ready'] as Map),
+            ),
+      $type: json['type'] as String?,
+    );
+
+Map<String, dynamic> _$ControlUpdateAvailabilityToJson(
+  ControlUpdateAvailability instance,
+) => <String, dynamic>{
+  'ready': ?instance.ready?.toJson(),
+  'type': instance.$type,
+};
+
+ControlRestartToUpdate _$ControlRestartToUpdateFromJson(Map json) =>
+    ControlRestartToUpdate($type: json['type'] as String?);
+
+Map<String, dynamic> _$ControlRestartToUpdateToJson(
+  ControlRestartToUpdate instance,
+) => <String, dynamic>{'type': instance.$type};
+
 _ControlUnhealthyPlugin _$ControlUnhealthyPluginFromJson(Map json) =>
     _ControlUnhealthyPlugin(
       displayName: json['displayName'] as String,

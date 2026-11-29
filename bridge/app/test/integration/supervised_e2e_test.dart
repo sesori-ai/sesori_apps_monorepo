@@ -498,6 +498,8 @@ class _ControlHost({
           ControlPromptRequest() ||
           ControlPromptResponse() ||
           ControlShutdown() ||
+          ControlUpdateAvailability() ||
+          ControlRestartToUpdate() ||
           ControlUnregisterAndExit() ||
           ControlRegistered():
         break;

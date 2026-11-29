@@ -107,6 +107,21 @@ Map<String, dynamic> _$SesoriPullRequestWatchesChangedToJson(
   SesoriPullRequestWatchesChanged instance,
 ) => <String, dynamic>{'type': instance.$type};
 
+SesoriDesktopUpdateChanged _$SesoriDesktopUpdateChangedFromJson(Map json) =>
+    SesoriDesktopUpdateChanged(
+      offer: DesktopUpdateOffer.fromJson(
+        Map<String, dynamic>.from(json['offer'] as Map),
+      ),
+      $type: json['type'] as String?,
+    );
+
+Map<String, dynamic> _$SesoriDesktopUpdateChangedToJson(
+  SesoriDesktopUpdateChanged instance,
+) => <String, dynamic>{
+  'offer': instance.offer.toJson(),
+  'type': instance.$type,
+};
+
 SesoriPluginInstallProgress _$SesoriPluginInstallProgressFromJson(Map json) =>
     SesoriPluginInstallProgress(
       pluginId: json['pluginId'] as String,

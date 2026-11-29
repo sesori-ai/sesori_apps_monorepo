@@ -77,6 +77,7 @@ class ProjectActivityService({
           SesoriMcpAuthenticationChanged() ||
           SesoriScheduledTasksChanged() ||
           SesoriPullRequestWatchesChanged() ||
+          SesoriDesktopUpdateChanged() ||
           SesoriPluginInstallProgress() ||
           SesoriPluginAuthenticationProgress() ||
           SesoriSessionOptionsUpdated() ||

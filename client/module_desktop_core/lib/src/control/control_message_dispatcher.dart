@@ -85,11 +85,16 @@ class ControlMessageDispatcher({
         }
       case ControlPromptRequest():
         _promptTracker.addPrompt(prompt: message);
+      case ControlRestartToUpdate():
+        // This Desktop never reports a ready update to its helper, so the
+        // helper never offers a remote restart and none is expected here.
+        logw("Ignoring a remote restart request");
       case ControlTokenRetryLater() ||
           ControlTokenResponse() ||
           ControlPromptResponse() ||
           ControlShutdown() ||
-          ControlUnregisterAndExit():
+          ControlUnregisterAndExit() ||
+          ControlUpdateAvailability():
         // GUI→helper-direction variants are never inbound commands.
         logd("Ignoring a GUI-direction control message arriving inbound");
     }

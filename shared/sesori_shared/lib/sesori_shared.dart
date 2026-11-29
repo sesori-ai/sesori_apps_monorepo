@@ -46,6 +46,7 @@ export "src/models/sesori/command_invocation.dart";
 export "src/models/sesori/command_list_response.dart";
 export "src/models/sesori/create_session_request.dart";
 export "src/models/sesori/delete_session_request.dart";
+export "src/models/sesori/desktop_update.dart";
 export "src/models/sesori/device_platform.dart";
 export "src/models/sesori/file_diff.dart";
 export "src/models/sesori/file_preview.dart";

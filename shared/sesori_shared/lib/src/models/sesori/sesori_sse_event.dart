@@ -1,6 +1,7 @@
 import "package:freezed_annotation/freezed_annotation.dart";
 
 import "catalog_import_progress.dart";
+import "desktop_update.dart";
 import "mcp.dart";
 import "message.dart";
 import "message_part.dart";
@@ -74,6 +75,11 @@ sealed class SesoriSseEvent with _$SesoriSseEvent {
   /// or ended, so open PR lists refetch `GET /pull-request-watches`.
   @FreezedUnionValue("pullRequestWatches.changed")
   const factory pullRequestWatchesChanged() = SesoriPullRequestWatchesChanged;
+
+  /// The Desktop-supervised bridge's update offer changed. Only supervised
+  /// bridges emit it.
+  @FreezedUnionValue("desktopUpdate.changed")
+  const factory desktopUpdateChanged({required DesktopUpdateOffer offer}) = SesoriDesktopUpdateChanged;
 
   /// Progress of a phone-triggered managed runtime install for one plugin.
   /// [percent] is only meaningful while [PluginInstallPhase.downloading] with a

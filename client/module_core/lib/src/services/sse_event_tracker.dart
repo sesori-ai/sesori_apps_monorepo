@@ -118,6 +118,7 @@ class SseEventTracker(
             SesoriMcpAuthenticationChanged() ||
             SesoriScheduledTasksChanged() ||
             SesoriPullRequestWatchesChanged() ||
+            SesoriDesktopUpdateChanged() ||
             SesoriPluginManagementChanged() ||
             SesoriPluginInstallProgress() ||
             SesoriPluginAuthenticationProgress() ||

@@ -56,6 +56,10 @@ SesoriSseEvent _$SesoriSseEventFromJson(
           return SesoriPullRequestWatchesChanged.fromJson(
             json
           );
+                case 'desktopUpdate.changed':
+          return SesoriDesktopUpdateChanged.fromJson(
+            json
+          );
                 case 'plugin.install.progress':
           return SesoriPluginInstallProgress.fromJson(
             json
@@ -776,6 +780,90 @@ String toString() {
 
 
 
+
+/// @nodoc
+@JsonSerializable()
+
+class SesoriDesktopUpdateChanged implements SesoriSseEvent {
+  const SesoriDesktopUpdateChanged({required this.offer,  String? $type}): $type = $type ?? 'desktopUpdate.changed';
+  factory SesoriDesktopUpdateChanged.fromJson(Map<String, dynamic> json) => _$SesoriDesktopUpdateChangedFromJson(json);
+
+ final  DesktopUpdateOffer offer;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+/// Create a copy of SesoriSseEvent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriDesktopUpdateChangedCopyWith<SesoriDesktopUpdateChanged> get copyWith => _$SesoriDesktopUpdateChangedCopyWithImpl<SesoriDesktopUpdateChanged>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriDesktopUpdateChangedToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriDesktopUpdateChanged&&(identical(other.offer, offer) || other.offer == offer));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,offer);
+}
+
+@override
+String toString() {
+    return 'SesoriSseEvent.desktopUpdateChanged(offer: $offer)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriDesktopUpdateChangedCopyWith<$Res> implements $SesoriSseEventCopyWith<$Res> {
+  factory $SesoriDesktopUpdateChangedCopyWith(SesoriDesktopUpdateChanged value, $Res Function(SesoriDesktopUpdateChanged) _then) = _$SesoriDesktopUpdateChangedCopyWithImpl;
+@useResult
+$Res call({
+ DesktopUpdateOffer offer
+});
+
+
+$DesktopUpdateOfferCopyWith<$Res> get offer;
+
+}
+/// @nodoc
+class _$SesoriDesktopUpdateChangedCopyWithImpl<$Res>
+    implements $SesoriDesktopUpdateChangedCopyWith<$Res> {
+  _$SesoriDesktopUpdateChangedCopyWithImpl(this._self, this._then);
+
+  final SesoriDesktopUpdateChanged _self;
+  final $Res Function(SesoriDesktopUpdateChanged) _then;
+
+/// Create a copy of SesoriSseEvent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? offer = null,}) {
+  return _then(SesoriDesktopUpdateChanged(
+offer: null == offer ? _self.offer : offer // ignore: cast_nullable_to_non_nullable
+as DesktopUpdateOffer,
+  ));
+}
+
+/// Create a copy of SesoriSseEvent
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$DesktopUpdateOfferCopyWith<$Res> get offer {
+  
+  return $DesktopUpdateOfferCopyWith<$Res>(_self.offer, (value) {
+    return _then(_self.copyWith(offer: value));
+  });
+}
+}
 
 /// @nodoc
 @JsonSerializable()

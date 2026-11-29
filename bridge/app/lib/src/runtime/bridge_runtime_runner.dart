@@ -97,6 +97,7 @@ import "../services/connection_notification_policy_service.dart";
 import "../services/control_channel_token_service.dart";
 import "../services/control_prompt_service.dart";
 import "../services/control_unregister_service.dart";
+import "../services/desktop_update_restart_service.dart";
 import "../services/plugin_lifecycle_service.dart";
 import "../services/sleep_prevention_service.dart";
 import "../sse/sse_manager.dart";
@@ -361,6 +362,8 @@ class const BridgeRuntimeRunner._() {
       // once the plugin exists) shares this client.
       ControlChannelClient? controlChannelClient;
       ControlStatusNotifier? controlStatusNotifier;
+      // Supervised only: Desktop's ready update and a client's pending restart.
+      DesktopUpdateRestartService? desktopUpdateRestartService;
       // Built early in supervised mode so the dispatcher can route the logout
       // `unregister_and_exit` command; reused as THE registration service later.
       // Standalone builds it after the interactive auth flow yields its token
@@ -379,6 +382,8 @@ class const BridgeRuntimeRunner._() {
           startupState: startupRetryService.states,
         )..start();
         shutdownCoordinator.add(disposable: controlStatusNotifier.dispose);
+        desktopUpdateRestartService = DesktopUpdateRestartService(client: controlChannelClient);
+        shutdownCoordinator.add(disposable: desktopUpdateRestartService.dispose);
         // The GUI is the token authority in supervised mode: the bridge pulls
         // its access token from the control channel instead of the interactive
         // terminal login. Shares the same client the loss listener observes.
@@ -425,6 +430,7 @@ class const BridgeRuntimeRunner._() {
           tokenService: controlChannelTokenService,
           promptService: controlPromptService,
           unregisterService: controlUnregisterService,
+          desktopUpdateRestartService: desktopUpdateRestartService,
           shutdown: terminateSupervisedCleanly,
         );
         controlMessageDispatcher.start();
@@ -857,6 +863,7 @@ class const BridgeRuntimeRunner._() {
         filesystemAccessOk: filesystemAccessOk,
         bridgeKind: options.bridgeKind,
         statusNotifier: controlStatusNotifier,
+        desktopUpdateRestartService: desktopUpdateRestartService,
         reconnectBackoff: ReconnectBackoffPolicy.standard,
         startupRetryService: startupRetryService,
         sesoriMcpRequests: sesoriMcpServer.requests,
