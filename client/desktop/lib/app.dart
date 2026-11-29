@@ -102,6 +102,16 @@ class const _DesktopAppShell({required final bool hiddenLaunch}) extends Statele
         BlocProvider<BridgeKindCubit>(
           create: (_) => BridgeKindCubit(connectionService: getIt<ConnectionService>()),
         ),
+        // App-wide, so the Bridge settings row keeps its offer between opens.
+        BlocProvider<DesktopRestartOfferCubit>(
+          create: (_) => DesktopRestartOfferCubit(
+            connectionService: getIt<ConnectionService>(),
+            repository: getIt<DesktopUpdateOfferRepository>(),
+            sseEventTracker: getIt<SseEventTracker>(),
+            activeBridgeLocality: getIt<ActiveBridgeLocality>(),
+            productAnalyticsService: getIt<ProductAnalyticsService>(),
+          ),
+        ),
         BlocProvider<SseToastCubit>(
           lazy: false,
           create: (_) => SseToastCubit(

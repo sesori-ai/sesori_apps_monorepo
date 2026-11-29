@@ -353,6 +353,9 @@ void main() {
       MultiBlocProvider(
         providers: [
           BlocProvider<BridgeControlCubit>.value(value: bridgeControl),
+          BlocProvider<DesktopRestartOfferCubit>(
+            create: (_) => testDesktopRestartOfferCubit(state: const DesktopRestartOfferState.hidden()),
+          ),
           BlocProvider<FileAccessCubit>.value(value: fileAccess),
           BlocProvider<AppearanceCubit>.value(value: appearanceCubit),
           BlocProvider<DesktopTextSizeCubit>.value(value: textSizeCubit),
@@ -420,6 +423,9 @@ void main() {
     child: MultiBlocProvider(
       providers: [
         BlocProvider<BridgeControlCubit>.value(value: bridgeControl),
+        BlocProvider<DesktopRestartOfferCubit>(
+          create: (_) => testDesktopRestartOfferCubit(state: const DesktopRestartOfferState.hidden()),
+        ),
         BlocProvider(create: (_) => DesktopUpdateCubit(service: desktopUpdateService)),
       ],
       child: const Scaffold(body: DesktopUpdateSection()),

@@ -412,6 +412,15 @@ void main() {
         "question_page_finished",
         {"outcome": "dismissed", "question_count": "1", "has_images": "true"},
       ),
+      for (final (timing, wireValue) in [
+        (DesktopRestartTiming.now, "now"),
+        (DesktopRestartTiming.whenIdle, "when_idle"),
+      ])
+        (
+          ProductAnalyticsEvent.desktopRestartRequested(timing: AnalyticsDesktopRestartTiming.of(timing: timing)),
+          "desktop_restart_requested",
+          {"timing": wireValue},
+        ),
     ];
 
     for (final (event, expectedName, expectedParameters) in cases) {

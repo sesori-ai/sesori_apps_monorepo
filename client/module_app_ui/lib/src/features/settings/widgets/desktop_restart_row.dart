@@ -1,0 +1,240 @@
+import "dart:async";
+
+import "package:flutter_bloc/flutter_bloc.dart";
+import "package:material_ui/material_ui.dart";
+import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_shared/sesori_shared.dart";
+import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
+import "package:theme_prego/module_prego.dart";
+
+import "../../../extensions/build_context_x.dart";
+import "../../../l10n/app_localizations.dart";
+
+const Duration _switchDuration = Duration(milliseconds: 200);
+
+/// The Bridge settings row that restarts the connected computer's Sesori
+/// Desktop into the update it has already downloaded.
+///
+/// It shows [offer], the cubit's state when the row was last listed, so a
+/// row leaving the list keeps its last look while it collapses. Its actions
+/// read the cubit's live state.
+class const DesktopRestartRow({
+  super.key,
+  required final DesktopRestartOfferState offer,
+
+  /// No bridge is connected: the row dims with its group and waits.
+  required final bool offline,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    final (String? subtitle, Widget? trailing, bool busy, VoidCallback? onTap) = switch (offer) {
+      DesktopRestartOfferReady(:final update, :final busy) => (
+        loc.settingsDesktopRestartReady(_versionLabel(loc: loc, update: update)),
+        const Icon(TablerRegular.chevron_right, key: ValueKey("chevron")),
+        busy,
+        () => unawaited(_openSheet(context: context)),
+      ),
+      DesktopRestartOfferScheduled(:final busy) => (
+        loc.settingsDesktopRestartScheduled,
+        PregoButtonsSolid(
+          key: const Key("desktop_restart_cancel"),
+          label: loc.settingsDesktopRestartCancel,
+          hierarchy: PregoButtonsSolidHierarchy.secondary,
+          size: PregoButtonsSolidSize.sm,
+          onPressed: busy || offline ? null : () => unawaited(_cancelScheduled(context: context)),
+        ),
+        busy,
+        () => unawaited(_openSheet(context: context)),
+      ),
+      // Desktop is on its way down; the connection's drop ends this.
+      DesktopRestartOfferRestarting() => (loc.settingsDesktopRestartRestarting, null, true, null),
+      DesktopRestartOfferHidden() => (null, null, false, null),
+    };
+    final duration = context.isReducedMotion ? Duration.zero : _switchDuration;
+    return PregoGroupedRow(
+      key: const Key("desktop_restart_setting"),
+      icon: TablerRegular.rotate_clockwise,
+      busy: busy,
+      title: Text(loc.settingsDesktopRestartTitle),
+      subtitle: switch (subtitle) {
+        final subtitle? => AnimatedSwitcher(
+          duration: duration,
+          layoutBuilder: _startAlignedLayout,
+          child: Text(subtitle, key: ValueKey(subtitle)),
+        ),
+        null => null,
+      },
+      trailing: AnimatedSwitcher(
+        duration: duration,
+        child: trailing ?? const SizedBox.shrink(key: ValueKey("none")),
+      ),
+      onTap: offline ? null : onTap,
+    );
+  }
+
+  static Widget _startAlignedLayout(Widget? currentChild, List<Widget> previousChildren) => Stack(
+    alignment: AlignmentDirectional.centerStart,
+    children: [...previousChildren, ?currentChild],
+  );
+}
+
+/// [update]'s version as Desktop shows it, with the build number on internal
+/// builds.
+String _versionLabel({required AppLocalizations loc, required DesktopUpdateVersion update}) =>
+    switch (update.internalBuildNumber) {
+      final build? => loc.desktopUpdatesInternalBuildVersion(update.version, build),
+      null => update.version,
+    };
+
+enum _RestartChoice() {
+  now,
+  whenIdle,
+  cancelScheduled,
+}
+
+Future<void> _openSheet({required BuildContext context}) async {
+  final cubit = context.read<DesktopRestartOfferCubit>();
+  final choice = await showPregoModal<_RestartChoice>(
+    context: context,
+    title: context.loc.settingsDesktopRestartSheetTitle,
+    builder: (sheetContext) => BlocProvider.value(value: cubit, child: const _DesktopRestartSheetBody()),
+  );
+  if (choice == null || !context.mounted) return;
+  await _run(
+    context: context,
+    choice: choice,
+    request: switch (choice) {
+      _RestartChoice.now => () => cubit.restart(timing: DesktopRestartTiming.now),
+      _RestartChoice.whenIdle => () => cubit.restart(timing: DesktopRestartTiming.whenIdle),
+      _RestartChoice.cancelScheduled => cubit.cancelScheduled,
+    },
+  );
+}
+
+Future<void> _cancelScheduled({required BuildContext context}) => _run(
+  context: context,
+  choice: _RestartChoice.cancelScheduled,
+  request: context.read<DesktopRestartOfferCubit>().cancelScheduled,
+);
+
+/// Sends [request] and answers with a toast when it didn't go through.
+Future<void> _run({
+  required BuildContext context,
+  required _RestartChoice choice,
+  required Future<DesktopRestartRequestOutcome> Function() request,
+}) async {
+  final presenter = PregoPopupAlertPresenter.of(context);
+  final loc = context.loc;
+  switch (await request()) {
+    case DesktopRestartRequestOutcome.accepted:
+      return;
+    case DesktopRestartRequestOutcome.updateGone:
+      presenter.show(title: loc.settingsDesktopRestartUpdateGone, variant: PregoPopupAlertsNotificationsVariant.info);
+    case DesktopRestartRequestOutcome.failed:
+      presenter.show(
+        title: switch (choice) {
+          _RestartChoice.now || _RestartChoice.whenIdle => loc.settingsDesktopRestartFailed,
+          _RestartChoice.cancelScheduled => loc.settingsDesktopRestartCancelFailed,
+        },
+        variant: PregoPopupAlertsNotificationsVariant.error,
+      );
+  }
+}
+
+/// The confirm sheet. It follows the cubit, so the running count stays
+/// current and it closes when the offer goes.
+class const _DesktopRestartSheetBody() extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    final prego = context.prego;
+    final state = context.watch<DesktopRestartOfferCubit>().state;
+    final (String? lead, int runningSessionCount, bool scheduled, bool busy) = switch (state) {
+      DesktopRestartOfferReady(:final update, :final runningSessionCount, :final busy) => (
+        loc.settingsDesktopRestartSheetReady(_versionLabel(loc: loc, update: update)),
+        runningSessionCount,
+        false,
+        busy,
+      ),
+      DesktopRestartOfferScheduled(:final update, :final runningSessionCount, :final busy) => (
+        loc.settingsDesktopRestartSheetScheduled(_versionLabel(loc: loc, update: update)),
+        runningSessionCount,
+        true,
+        busy,
+      ),
+      DesktopRestartOfferRestarting() || DesktopRestartOfferHidden() => (null, 0, false, true),
+    };
+    void choose(_RestartChoice choice) => Navigator.of(context).pop(choice);
+    final bodyStyle = prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary);
+    return BlocListener<DesktopRestartOfferCubit, DesktopRestartOfferState>(
+      listenWhen: (_, next) => next is DesktopRestartOfferHidden || next is DesktopRestartOfferRestarting,
+      // A choice already popped the sheet; while it animates out, popping
+      // again would close the route underneath.
+      listener: (context, _) {
+        if (ModalRoute.of(context)?.isCurrent ?? false) Navigator.of(context).pop();
+      },
+      child: Padding(
+        padding: const EdgeInsetsDirectional.only(bottom: PregoSpacing.xl),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (lead != null) Text(lead, style: bodyStyle),
+            const SizedBox(height: PregoSpacing.sm),
+            Text(
+              loc.settingsDesktopRestartSheetRunning(runningSessionCount),
+              key: const Key("desktop_restart_running"),
+              style: bodyStyle,
+            ),
+            if (!scheduled) ...[
+              const SizedBox(height: PregoSpacing.sm),
+              Text(loc.settingsDesktopRestartSheetIdleRule, style: bodyStyle),
+            ],
+            const SizedBox(height: PregoSpacing.x2l),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: PregoSpacing.md,
+              children: [
+                PregoButtonsSolid(
+                  key: const Key("desktop_restart_now"),
+                  label: loc.settingsDesktopRestartNow,
+                  hierarchy: PregoButtonsSolidHierarchy.primary,
+                  size: PregoButtonsSolidSize.xl,
+                  fullWidth: true,
+                  onPressed: busy ? null : () => choose(_RestartChoice.now),
+                ),
+                if (scheduled)
+                  PregoButtonsSolid(
+                    key: const Key("desktop_restart_cancel_scheduled"),
+                    label: loc.settingsDesktopRestartCancelScheduled,
+                    hierarchy: PregoButtonsSolidHierarchy.secondary,
+                    size: PregoButtonsSolidSize.xl,
+                    fullWidth: true,
+                    onPressed: busy ? null : () => choose(_RestartChoice.cancelScheduled),
+                  )
+                else
+                  PregoButtonsSolid(
+                    key: const Key("desktop_restart_when_idle"),
+                    label: loc.settingsDesktopRestartWhenIdle,
+                    hierarchy: PregoButtonsSolidHierarchy.secondary,
+                    size: PregoButtonsSolidSize.xl,
+                    fullWidth: true,
+                    onPressed: busy ? null : () => choose(_RestartChoice.whenIdle),
+                  ),
+                PregoButtonsSolid(
+                  key: const Key("desktop_restart_dismiss"),
+                  label: scheduled ? loc.settingsDesktopRestartSheetClose : loc.settingsDesktopRestartSheetCancel,
+                  hierarchy: PregoButtonsSolidHierarchy.tertiary,
+                  size: PregoButtonsSolidSize.xl,
+                  fullWidth: true,
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -105,6 +105,9 @@ Widget _app({required AppearanceCubit appearance, ChatInputModeCubit? chatInputM
   return MultiBlocProvider(
     providers: [
       BlocProvider<AppearanceCubit>.value(value: appearance),
+      BlocProvider<DesktopRestartOfferCubit>(
+        create: (_) => testDesktopRestartOfferCubit(state: const DesktopRestartOfferState.hidden()),
+      ),
       if (chatInputMode != null)
         BlocProvider<ChatInputModeCubit>.value(value: chatInputMode)
       else

@@ -59,6 +59,9 @@ limits".
   rechecks the account's preference when each event arrives.
 - The desktop app has no Firebase or Singular SDK, so the items below that name
   them apply only to the mobile app.
+- The desktop app drops the events only the phone sends: desktop linking, the
+  CEO call invitation, and `desktop_restart_requested`, which reports only
+  whether a restart into a ready Desktop update was asked for now or when idle.
 
 ## Data outside that control
 

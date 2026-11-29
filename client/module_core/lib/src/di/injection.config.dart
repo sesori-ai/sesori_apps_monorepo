@@ -24,6 +24,8 @@ import 'package:sesori_dart_core/src/api/client/relay_http_client.dart'
     as _i857;
 import 'package:sesori_dart_core/src/api/connection_notification_observation_api.dart'
     as _i479;
+import 'package:sesori_dart_core/src/api/desktop_update_offer_api.dart'
+    as _i222;
 import 'package:sesori_dart_core/src/api/feedback_api.dart' as _i872;
 import 'package:sesori_dart_core/src/api/feedback_prompt_config_api.dart'
     as _i373;
@@ -152,6 +154,8 @@ import 'package:sesori_dart_core/src/repositories/connection_notification_observ
     as _i678;
 import 'package:sesori_dart_core/src/repositories/dedicated_worktree_preference_store.dart'
     as _i24;
+import 'package:sesori_dart_core/src/repositories/desktop_update_offer_repository.dart'
+    as _i230;
 import 'package:sesori_dart_core/src/repositories/feedback_prompt_repository.dart'
     as _i723;
 import 'package:sesori_dart_core/src/repositories/feedback_repository.dart'
@@ -705,6 +709,9 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i415.BridgeSettingsApi>(
       () => _i415.BridgeSettingsApi(client: gh<_i857.RelayHttpApiClient>()),
     );
+    gh.lazySingleton<_i222.DesktopUpdateOfferApi>(
+      () => _i222.DesktopUpdateOfferApi(client: gh<_i857.RelayHttpApiClient>()),
+    );
     gh.lazySingleton<_i1068.FilesystemApi>(
       () => _i1068.FilesystemApi(client: gh<_i857.RelayHttpApiClient>()),
     );
@@ -739,6 +746,11 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i80.ProjectRepository(
         api: gh<_i734.ProjectApi>(),
         filesystemApi: gh<_i1068.FilesystemApi>(),
+      ),
+    );
+    gh.lazySingleton<_i230.DesktopUpdateOfferRepository>(
+      () => _i230.DesktopUpdateOfferRepository(
+        api: gh<_i222.DesktopUpdateOfferApi>(),
       ),
     );
     gh.lazySingleton<_i703.ProjectListService>(

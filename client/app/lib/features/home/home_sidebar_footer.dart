@@ -40,11 +40,9 @@ class const HomeSidebarFooter({super.key, required final VoidCallback onCollapse
               ),
             ),
           ),
-          PregoButtonsIconGlass(
+          SettingsGearButton(
             key: const Key("home-settings"),
-            icon: VESPRSolid.gear,
             size: PregoButtonsIconGlassSize.md,
-            semanticLabel: loc.settingsTitle,
             onPressed: () => context.pushRoute(const AppRoute.settings()),
           ),
           PregoButtonsIconGlass(

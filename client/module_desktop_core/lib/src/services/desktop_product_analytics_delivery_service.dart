@@ -120,7 +120,8 @@ class DesktopProductAnalyticsDeliveryService({
     DesktopLinkSharedEvent() ||
     FounderCallShownEvent() ||
     FounderCallLinkOpenedEvent() ||
-    FounderCallDeclinedEvent() => null,
+    FounderCallDeclinedEvent() ||
+    DesktopRestartRequestedEvent() => null,
     SessionMessageSentEvent() ||
     SessionCreatedWithMessageEvent() ||
     AnalyticsSchemaReadyEvent() ||
