@@ -5,7 +5,7 @@
 | 1 Raise the plan | Merged | #2960 |
 | 2 Bridge | Merged | #2961 |
 | 3 Desktop | Merged | #2962 |
-| 4 Phone | In review | #2963 |
+| 4 Phone | Merged | #2963 |
 | 5 Regression docs | In this PR | |
 | 6 Verify and retire | Not started | |
 
@@ -38,5 +38,7 @@
 - Step 4 is about 1,968 lines (about 1,451 authored, about 515 generated localizations). It stays one PR because
   splitting module_core from the UI would leave the cubit unused.
 - `architecture-implementation-review` approved step 4 with no findings.
+- Codex on step 4: the sheet's auto-dismiss could pop Settings while the sheet animated out. Fixed by popping only
+  while the sheet's route is current, with a widget test.
 - The gear dot is 7px `fgQuaternary` inside the glass circle. The first version was invisible: a subtle grey outside
   the circle.
