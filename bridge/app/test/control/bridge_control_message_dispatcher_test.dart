@@ -6,6 +6,7 @@ import "package:sesori_bridge/src/foundation/control_channel_client.dart";
 import "package:sesori_bridge/src/services/control_channel_token_service.dart";
 import "package:sesori_bridge/src/services/control_prompt_service.dart";
 import "package:sesori_bridge/src/services/control_unregister_service.dart";
+import "package:sesori_bridge/src/services/desktop_update_restart_service.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
@@ -15,6 +16,7 @@ void main() {
     late _RecordingTokenService tokenService;
     late _RecordingPromptService promptService;
     late _RecordingUnregisterService unregisterService;
+    late _RecordingDesktopUpdateRestartService desktopUpdateRestartService;
     late int shutdownCalls;
     late BridgeControlMessageDispatcher dispatcher;
 
@@ -23,12 +25,14 @@ void main() {
       tokenService = _RecordingTokenService();
       promptService = _RecordingPromptService();
       unregisterService = _RecordingUnregisterService();
+      desktopUpdateRestartService = _RecordingDesktopUpdateRestartService();
       shutdownCalls = 0;
       dispatcher = BridgeControlMessageDispatcher(
         client: client,
         tokenService: tokenService,
         promptService: promptService,
         unregisterService: unregisterService,
+        desktopUpdateRestartService: desktopUpdateRestartService,
         shutdown: () async {
           shutdownCalls++;
         },
@@ -75,6 +79,16 @@ void main() {
       expect(promptService.responses, isEmpty);
     });
 
+    test("routes update_availability to the desktop update restart service", () async {
+      const update = DesktopUpdateVersion(version: "1.11.0", internalBuildNumber: 7);
+      dispatcher.start();
+      client.emit(_encode(const ControlMessage.updateAvailability(ready: update)));
+      client.emit(_encode(const ControlMessage.updateAvailability(ready: null)));
+      await pumpEventQueue();
+
+      expect(desktopUpdateRestartService.availabilities, equals([update, null]));
+    });
+
     test("an undecodable frame is skipped and later frames are still routed", () async {
       dispatcher.start();
       client.emit("not valid json");
@@ -88,6 +102,7 @@ void main() {
       dispatcher.start();
       client.emit(_encode(const ControlMessage.registered(bridgeId: "b-1")));
       client.emit(_encode(const ControlMessage.tokenRequest(id: "t-1")));
+      client.emit(_encode(const ControlMessage.restartToUpdate()));
       client.emit(_encode(const ControlMessage.promptRequest(id: "p-1", message: null)));
       client.emit(
         _encode(
@@ -103,6 +118,7 @@ void main() {
       expect(tokenService.responses, isEmpty);
       expect(promptService.responses, isEmpty);
       expect(unregisterService.calls, isZero);
+      expect(desktopUpdateRestartService.availabilities, isEmpty);
     });
 
     test("the dispatcher is the only inbound subscriber — services never self-subscribe", () async {
@@ -118,6 +134,7 @@ void main() {
         tokenService: realTokenService,
         promptService: realPromptService,
         unregisterService: _RecordingUnregisterService(),
+        desktopUpdateRestartService: _RecordingDesktopUpdateRestartService(),
         shutdown: () async {},
       );
       addTearDown(wired.dispose);
@@ -204,6 +221,16 @@ class _RecordingUnregisterService() implements ControlUnregisterService {
 
   @override
   Future<void> handleUnregisterAndExit() async => calls++;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _RecordingDesktopUpdateRestartService() implements DesktopUpdateRestartService {
+  final List<DesktopUpdateVersion?> availabilities = <DesktopUpdateVersion?>[];
+
+  @override
+  void handleUpdateAvailability({required DesktopUpdateVersion? ready}) => availabilities.add(ready);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

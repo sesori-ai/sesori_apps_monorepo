@@ -6,6 +6,7 @@ import "package:sesori_bridge/src/control/bridge_control_message_dispatcher.dart
 import "package:sesori_bridge/src/services/control_channel_token_service.dart";
 import "package:sesori_bridge/src/services/control_prompt_service.dart";
 import "package:sesori_bridge/src/services/control_unregister_service.dart";
+import "package:sesori_bridge/src/services/desktop_update_restart_service.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
@@ -27,6 +28,7 @@ void main() {
       tokenService: service,
       promptService: ControlPromptService(client: client),
       unregisterService: _NoopUnregisterService(),
+      desktopUpdateRestartService: DesktopUpdateRestartService(client: client),
       shutdown: () async {},
     )..start();
     addTearDown(dispatcher.dispose);

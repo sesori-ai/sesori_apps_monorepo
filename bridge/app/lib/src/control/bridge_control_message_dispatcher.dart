@@ -7,6 +7,7 @@ import "../foundation/control_channel_client.dart";
 import "../services/control_channel_token_service.dart";
 import "../services/control_prompt_service.dart";
 import "../services/control_unregister_service.dart";
+import "../services/desktop_update_restart_service.dart";
 
 /// The single inbound subscriber/decoder for GUI→helper control messages in
 /// supervised mode: it owns the one subscription to
@@ -23,6 +24,7 @@ class BridgeControlMessageDispatcher({
   required final ControlChannelTokenService _tokenService,
   required final ControlPromptService _promptService,
   required final ControlUnregisterService _unregisterService,
+  required final DesktopUpdateRestartService _desktopUpdateRestartService,
   required final Future<void> Function() _shutdown,
 }) {
   StreamSubscription<String>? _subscription;
@@ -66,9 +68,8 @@ class BridgeControlMessageDispatcher({
         // Unregisters then terminates the process; fire-and-forget because the
         // flow ends in a graceful shutdown + exit and owns its own errors.
         unawaited(_unregisterService.handleUnregisterAndExit());
-      case ControlUpdateAvailability():
-        // TODO(desktop-remote-restart): route to DesktopUpdateRestartService.
-        Log.d("[control][dispatcher] ignoring update availability");
+      case ControlUpdateAvailability(:final ready):
+        _desktopUpdateRestartService.handleUpdateAvailability(ready: ready);
       case ControlTokenRequest():
       case ControlStatus():
       case ControlPromptRequest():
