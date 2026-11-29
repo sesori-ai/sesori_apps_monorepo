@@ -22,10 +22,10 @@ void main() {
         reasons: [
           PullRequestWatchNeed.ciFailing,
           PullRequestWatchNeed.conflict,
-          PullRequestWatchNeed.newReviewComments,
           PullRequestWatchNeed.readyWithoutAutoMerge,
         ],
       ),
+      reason: "CI and conflict win over ready; the label accepts the feedback seen so far",
     );
     expect(
       readiness.watchStatus(
@@ -36,6 +36,26 @@ void main() {
       ),
       const PullRequestWatchStatus.waiting(),
       reason: "running CI is not a failure",
+    );
+  });
+
+  test("a ready label accepts an unanswered bot comment, which without the label still needs a reply", () {
+    final unanswered = emptySnapshot.copyWith(
+      issueComments: [
+        agentReply(id: "reply", at: "2026-11-25T12:00:00Z"),
+        comment(id: "codex-summary", author: "chatgpt-codex-connector[bot]", at: "2026-11-25T12:05:00Z"),
+      ],
+    );
+    final labelled = unanswered.copyWith(labels: ["agent-ready"]);
+
+    expect(
+      readiness.watchStatus(snapshot: labelled, autoMerge: false),
+      const PullRequestWatchStatus.needsYou(reasons: [PullRequestWatchNeed.readyWithoutAutoMerge]),
+    );
+    expect(readiness.watchStatus(snapshot: labelled, autoMerge: true), const PullRequestWatchStatus.ready());
+    expect(
+      readiness.watchStatus(snapshot: unanswered, autoMerge: true),
+      const PullRequestWatchStatus.needsYou(reasons: [PullRequestWatchNeed.newReviewComments]),
     );
   });
 

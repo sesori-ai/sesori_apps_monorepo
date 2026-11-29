@@ -68,8 +68,10 @@ class const PullRequestReadinessCalculator({required final PullRequestActivityCa
   }
 
   /// What the app shows for an open PR. It needs the user while CI fails, it
-  /// conflicts, feedback awaits a reply, or it is ready with no watch's
-  /// [autoMerge] to merge it; those reasons win over ready.
+  /// conflicts, or it is ready with no watch's [autoMerge] to merge it; CI and
+  /// conflict reasons win over ready. Unanswered feedback counts only without
+  /// the ready label: marking ready accepts the feedback seen so far, and
+  /// [hasReadinessInvalidation] withdraws the label when new feedback arrives.
   PullRequestWatchStatus watchStatus({required PullRequestSnapshot snapshot, required bool autoMerge}) {
     final assessment = assess(snapshot: snapshot);
     final ready = hasReadyLabel(snapshot: snapshot);
@@ -77,7 +79,7 @@ class const PullRequestReadinessCalculator({required final PullRequestActivityCa
       if (_activity.ciPhase(snapshot: snapshot) == PullRequestCiPhase.concluded && !ciIsReady(snapshot: snapshot))
         PullRequestWatchNeed.ciFailing,
       if (snapshot.mergeable == PullRequestMergeable.conflicting) PullRequestWatchNeed.conflict,
-      if (assessment.awaitingThreadReplies > 0 || assessment.awaitingUnthreadedReply)
+      if (!ready && (assessment.awaitingThreadReplies > 0 || assessment.awaitingUnthreadedReply))
         PullRequestWatchNeed.newReviewComments,
       if (ready && !autoMerge) PullRequestWatchNeed.readyWithoutAutoMerge,
     ];
