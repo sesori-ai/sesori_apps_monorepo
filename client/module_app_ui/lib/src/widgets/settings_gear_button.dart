@@ -1,3 +1,5 @@
+import "dart:math" as math;
+
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
@@ -12,7 +14,11 @@ class const SettingsGearButton({
   required final PregoButtonsIconGlassSize size,
   required final VoidCallback onPressed,
 }) extends StatelessWidget {
-  static const double _dotSize = 6;
+  /// The dot's outer diameter, ring included.
+  static const double _dotSize = 8;
+
+  /// The ring in the surface colour that separates the dot from the glass.
+  static const double _ringWidth = 1.5;
 
   @override
   Widget build(BuildContext context) {
@@ -30,9 +36,10 @@ class const SettingsGearButton({
           semanticLabel: updateReady ? loc.settingsUpdateReadySemantics : loc.settingsTitle,
           onPressed: onPressed,
         ),
+        // Centred on the circle's top-end diagonal, just inside its edge.
         PositionedDirectional(
-          top: 2,
-          end: 2,
+          top: _dotInset(size: size),
+          end: _dotInset(size: size),
           child: IgnorePointer(
             child: ExcludeSemantics(
               child: AnimatedScale(
@@ -41,7 +48,11 @@ class const SettingsGearButton({
                 duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 250),
                 curve: Curves.easeOutBack,
                 child: DecoratedBox(
-                  decoration: BoxDecoration(color: context.prego.colors.fgDisabledSubtle, shape: BoxShape.circle),
+                  decoration: BoxDecoration(
+                    color: context.prego.colors.fgTertiary,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: context.prego.colors.bgSurface1, width: _ringWidth),
+                  ),
                   child: const SizedBox.square(dimension: _dotSize),
                 ),
               ),
@@ -50,5 +61,13 @@ class const SettingsGearButton({
         ),
       ],
     );
+  }
+
+  /// How far the dot's box sits from the button's top and end edges, so its
+  /// centre lands on the 45° diagonal a dot's width inside the circle.
+  static double _dotInset({required PregoButtonsIconGlassSize size}) {
+    final radius = size.diameter / 2;
+    final centreFromEdge = radius - (radius - _dotSize) * math.sqrt1_2;
+    return centreFromEdge - _dotSize / 2;
   }
 }
