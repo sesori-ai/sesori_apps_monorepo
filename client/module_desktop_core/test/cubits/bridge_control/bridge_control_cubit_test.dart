@@ -992,6 +992,27 @@ void main() {
       expect(applicationTerminator.terminations, 1);
     });
 
+    test("a remote restart restarts to update, except while controls are locked", () async {
+      processService.emit(
+        state: const BridgeProcessRunning(pid: 42),
+        desiredState: BridgeProcessDesiredState.on,
+      );
+      bundleSource.installed = _installedUpdate;
+      await updateService.check();
+      await cubit.initialize();
+
+      logoutTracker.markInProgress();
+      updateService.requestRemoteRestart();
+      await pumpEventQueue(times: 2);
+      expect(relaunchApi.relaunches, 0);
+
+      logoutTracker.markIdle();
+      updateService.requestRemoteRestart();
+      await pumpEventQueue(times: 2);
+      expect(relaunchApi.relaunches, 1);
+      expect(processService.stopCalls, 1);
+    });
+
     test("a failed relaunch keeps the app running with its helper untouched", () async {
       processService.emit(
         state: const BridgeProcessRunning(pid: 42),

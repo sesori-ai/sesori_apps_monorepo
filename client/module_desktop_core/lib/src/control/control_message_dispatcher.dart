@@ -6,6 +6,7 @@ import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../foundation/control_channel_server.dart";
+import "../services/desktop_update_service.dart";
 import "../trackers/bridge_prompt_tracker.dart";
 import "../trackers/bridge_status_tracker.dart";
 
@@ -13,8 +14,9 @@ import "../trackers/bridge_status_tracker.dart";
 ///
 /// Decodes each frame once and writes strictly DOWNWARD: token requests are
 /// answered from the auth seam, status/registered land in the status tracker
-/// (with the current account owner), prompts land in the prompt tracker. It
-/// never touches cubits or UI — those read the same trackers.
+/// (with the current account owner), prompts land in the prompt tracker, and a
+/// remote restart goes to the update service. It never touches cubits or UI —
+/// those read the same trackers and services.
 @lazySingleton
 class ControlMessageDispatcher({
   required final ControlChannelServer _server,
@@ -22,6 +24,7 @@ class ControlMessageDispatcher({
   required final AuthSession _authSession,
   required final BridgeStatusTracker _statusTracker,
   required final BridgePromptTracker _promptTracker,
+  required final DesktopUpdateService _updateService,
 }) {
   StreamSubscription<ControlChannelEvent>? _eventSubscription;
 
@@ -86,9 +89,7 @@ class ControlMessageDispatcher({
       case ControlPromptRequest():
         _promptTracker.addPrompt(prompt: message);
       case ControlRestartToUpdate():
-        // This Desktop never reports a ready update to its helper, so the
-        // helper never offers a remote restart and none is expected here.
-        logw("Ignoring a remote restart request");
+        _updateService.requestRemoteRestart();
       case ControlTokenRetryLater() ||
           ControlTokenResponse() ||
           ControlPromptResponse() ||

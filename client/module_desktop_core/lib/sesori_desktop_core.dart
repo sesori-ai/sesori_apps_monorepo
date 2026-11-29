@@ -17,6 +17,7 @@ export "src/api/desktop_relaunch_api.dart";
 export "src/api/desktop_update_feed_api.dart";
 export "src/api/velopack_update_api.dart";
 export "src/control/control_message_dispatcher.dart";
+export "src/control/desktop_update_availability_notifier.dart";
 export "src/cubits/auth_gate/auth_gate_cubit.dart";
 export "src/cubits/auth_gate/auth_gate_state.dart";
 export "src/cubits/bridge_control/bridge_control_cubit.dart";

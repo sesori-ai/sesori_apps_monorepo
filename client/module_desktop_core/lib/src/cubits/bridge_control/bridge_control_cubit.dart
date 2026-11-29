@@ -138,8 +138,9 @@ class BridgeControlCubit._create({
     _updateSubscription = _updateService.states.listen((_) => _rebuildMenu());
     _restartRequestSubscription = _updateService.restartRequests.listen((_) {
       if (_controlsLocked) {
-        // The runner's menu cannot see the lock, so a restart chosen meanwhile is dropped.
-        logi("Ignoring a Sparkle restart request while desktop controls are locked");
+        // Neither the runner's menu nor a remote client can see the lock, so a
+        // restart requested meanwhile is dropped.
+        logi("Ignoring a restart request while desktop controls are locked");
         return;
       }
       unawaited(restartToUpdate());
