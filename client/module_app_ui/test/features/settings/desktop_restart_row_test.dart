@@ -113,6 +113,38 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets("restarting while the sheet animates out leaves Settings open", (tester) async {
+    stubState(_ready(running: 0, busy: false));
+    when(() => cubit.restart(timing: DesktopRestartTiming.now)).thenAnswer((_) async {
+      when(() => cubit.state).thenReturn(const DesktopRestartOfferState.restarting(update: _update));
+      states.add(const DesktopRestartOfferState.restarting(update: _update));
+      return DesktopRestartRequestOutcome.accepted;
+    });
+    await pumpRow(tester, offline: false);
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    unawaited(
+      navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) => Scaffold(
+            body: BlocBuilder<DesktopRestartOfferCubit, DesktopRestartOfferState>(
+              bloc: cubit,
+              builder: (_, state) => DesktopRestartRow(offer: state, offline: false),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key("desktop_restart_setting")).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key("desktop_restart_now")));
+    await tester.pumpAndSettle();
+
+    verify(() => cubit.restart(timing: DesktopRestartTiming.now)).called(1);
+    expect(navigator.canPop(), isTrue);
+  });
+
   testWidgets("a scheduled restart cancels from the row or the sheet", (tester) async {
     stubState(_scheduled(busy: false));
     when(cubit.cancelScheduled).thenAnswer((_) async => DesktopRestartRequestOutcome.accepted);

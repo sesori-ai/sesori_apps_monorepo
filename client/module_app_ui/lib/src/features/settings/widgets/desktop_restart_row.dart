@@ -169,7 +169,11 @@ class const _DesktopRestartSheetBody() extends StatelessWidget {
     final bodyStyle = prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary);
     return BlocListener<DesktopRestartOfferCubit, DesktopRestartOfferState>(
       listenWhen: (_, next) => next is DesktopRestartOfferHidden || next is DesktopRestartOfferRestarting,
-      listener: (context, _) => Navigator.of(context).pop(),
+      // A choice already popped the sheet; while it animates out, popping
+      // again would close the route underneath.
+      listener: (context, _) {
+        if (ModalRoute.of(context)?.isCurrent ?? false) Navigator.of(context).pop();
+      },
       child: Padding(
         padding: const EdgeInsetsDirectional.only(bottom: PregoSpacing.xl),
         child: Column(
