@@ -20,6 +20,7 @@ Widget _harness(
               items: items,
               itemKey: ValueKey<String>.new,
               slidesWhenMoved: slidesWhenMoved,
+              slidesBehind: (_) => false,
               itemBuilder: (context, index, item) => GestureDetector(
                 key: ValueKey("row-$item"),
                 behavior: HitTestBehavior.opaque,
@@ -154,6 +155,7 @@ void main() {
             items: items,
             itemKey: ValueKey<String>.new,
             slidesWhenMoved: _neverSlides,
+            slidesBehind: (_) => false,
             itemBuilder: (context, index, item) => SizedBox(
               height: _rowHeight,
               child: _Instance(label: item),
@@ -221,6 +223,7 @@ void main() {
             items: items,
             itemKey: ValueKey<String>.new,
             slidesWhenMoved: _neverSlides,
+            slidesBehind: (_) => false,
             itemBuilder: (context, index, item) => Focus(focusNode: focus, child: Text(item)),
           ),
         ],

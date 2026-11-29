@@ -14,10 +14,10 @@ final class const PullRequestWatchSection({
 ///
 /// While a list stays open it passes the sections it [shown] last: a row
 /// keeps its group and place and only its content changes, so nothing moves
-/// under the user's finger. A row that ended leaves; a new one joins the end
-/// of its status's group. With nothing shown yet, every row joins its
-/// status's group: open ones by repository and number, merged ones newest
-/// first.
+/// under the user's finger until the list regroups. A row that ended leaves;
+/// a new one joins the end of its status's group. With nothing shown, every
+/// row joins its status's group: open ones by repository and number, merged
+/// ones newest first.
 List<PullRequestWatchSection> arrangePullRequestWatches({
   required List<PullRequestWatchListItem> watches,
   required String? sessionId,
@@ -52,6 +52,12 @@ List<PullRequestWatchSection> arrangePullRequestWatches({
         ),
   ];
 }
+
+/// Whether a row sits under another group than its status's, as one whose
+/// status changed while the list stayed open.
+bool pullRequestWatchesMisgrouped({required List<PullRequestWatchSection> sections}) => sections.any(
+  (section) => section.watches.any((item) => PullRequestWatchStage.of(status: item.watch.status) != section.group),
+);
 
 int _listOrder(PullRequestWatchListItem a, PullRequestWatchListItem b) {
   if ((a.watch.status, b.watch.status)

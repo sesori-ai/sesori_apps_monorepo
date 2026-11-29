@@ -42,6 +42,10 @@ class const PregoAnimatedSliverList<T>({
   /// user dragged there. Only rows it holds for before and after the update
   /// slide, and only among each other.
   required final bool Function(T item) slidesWhenMoved,
+
+  /// Whether a sliding row passes under the rows it crosses rather than over
+  /// them, as a heading with no fill of its own under the rows it passes.
+  required final bool Function(T item) slidesBehind,
 }) extends StatefulWidget {
   @override
   State<PregoAnimatedSliverList<T>> createState() => _PregoAnimatedSliverListState<T>();
@@ -171,10 +175,14 @@ class _PregoAnimatedSliverListState<T>() extends State<PregoAnimatedSliverList<T
       final shown? => _steadyRow(shown: shown, moved: moved),
       null => null,
     };
+    final behind = {
+      for (final index in moved)
+        if (widget.slidesBehind(_entries[index].item)) index,
+    };
     _setEntries(entries);
     if (context.findRenderObject() case final _RenderPregoAnimatedSliverList sliver when moved.isNotEmpty && animates) {
       final slide = _slide ?? _makeSlide();
-      sliver.slide(indices: moved, progress: slide.curve);
+      sliver.slide(indices: moved, behind: behind, progress: slide.curve);
       slide.controller.forward(from: 0);
     }
 
@@ -458,17 +466,26 @@ class _RenderPregoAnimatedSliverList({required super.childManager}) extends Rend
   Map<RenderBox, double> _slides = const {};
   Animation<double>? _slideProgress;
 
+  /// The sliding rows that pass under the rows they cross.
+  Set<RenderBox> _behind = const {};
+
   /// Slides the rows laid out at [indices] from where they are painted to
-  /// where the next layout puts them, over [progress]. Rows still sliding
-  /// carry on from where they stand.
-  void slide({required Set<int> indices, required Animation<double> progress}) {
+  /// where the next layout puts them, over [progress]; those also in
+  /// [behind] pass under the rows they cross. Rows still sliding carry on
+  /// from where they stand.
+  void slide({required Set<int> indices, required Set<int> behind, required Animation<double> progress}) {
     final from = <RenderBox, double>{};
+    final under = <RenderBox>{};
     for (var child = firstChild; child != null; child = childAfter(child)) {
       if (indices.contains(indexOf(child)) || _slides.containsKey(child)) {
         if (childScrollOffset(child) case final offset?) from[child] = offset + _slideOf(child);
       }
+      if (behind.contains(indexOf(child)) || (_behind.contains(child) && _slides.containsKey(child))) {
+        under.add(child);
+      }
     }
     _slidFrom = from;
+    _behind = under;
     if (!identical(progress, _slideProgress)) {
       _slideProgress?.removeListener(_onSlide);
       _slideProgress = progress..addListener(_onSlide);
@@ -478,7 +495,10 @@ class _RenderPregoAnimatedSliverList({required super.childManager}) extends Rend
 
   /// Paints the slide's next frame, and lets the rows go once it ends.
   void _onSlide() {
-    if (_slideProgress?.isCompleted ?? false) _slides = const {};
+    if (_slideProgress?.isCompleted ?? false) {
+      _slides = const {};
+      _behind = const {};
+    }
     markNeedsPaint();
   }
 
@@ -489,6 +509,26 @@ class _RenderPregoAnimatedSliverList({required super.childManager}) extends Rend
 
   @override
   double childMainAxisPosition(RenderBox child) => super.childMainAxisPosition(child) + _slideOf(child);
+
+  /// While they slide, [_behind] rows paint before every other row, so they
+  /// pass under the rows they cross. Only a list growing down orders them.
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final direction = applyGrowthDirectionToAxisDirection(constraints.axisDirection, constraints.growthDirection);
+    if (_behind.isEmpty || direction != AxisDirection.down) {
+      super.paint(context, offset);
+      return;
+    }
+    for (final under in [true, false]) {
+      for (var child = firstChild; child != null; child = childAfter(child)) {
+        if (_behind.contains(child) != under) continue;
+        final position = childMainAxisPosition(child);
+        if (position < constraints.remainingPaintExtent && position + paintExtentOf(child) > 0) {
+          context.paintChild(child, offset + Offset(childCrossAxisPosition(child), position));
+        }
+      }
+    }
+  }
 
   @override
   void dispose() {
