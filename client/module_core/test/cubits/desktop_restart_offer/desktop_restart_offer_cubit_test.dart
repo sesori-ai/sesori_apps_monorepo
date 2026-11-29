@@ -299,7 +299,8 @@ void main() {
 
     test("cancelling a scheduled restart returns to ready without reporting", () async {
       when(() => repository.load()).thenAnswer((_) async => const DesktopUpdateOfferLoaded(offer: _whenIdle));
-      when(() => repository.cancelPendingRestart()).thenAnswer((_) async => const DesktopUpdateOfferLoaded(offer: _ready));
+      when(() => repository.cancelPendingRestart())
+          .thenAnswer((_) async => const DesktopUpdateOfferLoaded(offer: _ready));
       final cubit = create();
       await pumpEventQueue();
 
