@@ -387,6 +387,17 @@ class const _SesoriAppShell() extends StatelessWidget {
                     BlocProvider(
                       create: (_) => BridgeKindCubit(connectionService: getIt<ConnectionService>()),
                     ),
+                    // App-wide, so the Settings gear's dot and the Bridge
+                    // settings row share one offer.
+                    BlocProvider(
+                      create: (_) => DesktopRestartOfferCubit(
+                        connectionService: getIt<ConnectionService>(),
+                        repository: getIt<DesktopUpdateOfferRepository>(),
+                        sseEventTracker: getIt<SseEventTracker>(),
+                        activeBridgeLocality: getIt<ActiveBridgeLocality>(),
+                        productAnalyticsService: getIt<ProductAnalyticsService>(),
+                      ),
+                    ),
                     BlocProvider(
                       create: (_) => FeedbackPromptCubit(
                         feedbackPromptService: getIt<FeedbackPromptService>(),

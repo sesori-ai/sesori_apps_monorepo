@@ -772,6 +772,9 @@ void main() {
             BlocProvider<ChatInputModeCubit>.value(value: inputModeCubit),
             BlocProvider<AuthGateCubit>.value(value: authGateCubit),
             BlocProvider<BridgeControlCubit>.value(value: bridgeControl),
+            BlocProvider<DesktopRestartOfferCubit>(
+              create: (_) => testDesktopRestartOfferCubit(state: const DesktopRestartOfferState.hidden()),
+            ),
             BlocProvider<FileAccessCubit>.value(value: fileAccess),
             _projectList(projects: const []),
             RepositoryProvider<ConnectionService>.value(value: connection),

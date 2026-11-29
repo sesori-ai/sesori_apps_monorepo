@@ -19,6 +19,8 @@ import "../capabilities/server_connection/connection_service.dart";
 import "../capabilities/server_connection/server_connection_config.dart";
 import "../capabilities/voice/voice_api.dart";
 import "../cubits/bridge_kind/bridge_kind_cubit.dart";
+import "../cubits/desktop_restart_offer/desktop_restart_offer_cubit.dart";
+import "../cubits/desktop_restart_offer/desktop_restart_offer_state.dart";
 import "../foundation/models/composer/composer_attachment.dart";
 import "../foundation/models/product_analytics/product_analytics_event.dart";
 import "../foundation/models/session_options/session_options_request_mode.dart";
@@ -742,6 +744,18 @@ BridgeKindCubit testBridgeKindCubit({required BridgeKind? kind}) {
   final connectionService = MockConnectionService();
   when(() => connectionService.lastHealth).thenAnswer((_) => BehaviorSubject<HealthResponse?>.seeded(health));
   return BridgeKindCubit(connectionService: connectionService);
+}
+
+class MockDesktopRestartOfferCubit() extends Mock implements DesktopRestartOfferCubit;
+
+/// A [DesktopRestartOfferCubit] that stays at [state].
+DesktopRestartOfferCubit testDesktopRestartOfferCubit({required DesktopRestartOfferState state}) {
+  final cubit = MockDesktopRestartOfferCubit();
+  when(() => cubit.state).thenReturn(state);
+  when(() => cubit.stream).thenAnswer((_) => const Stream.empty());
+  when(() => cubit.isClosed).thenReturn(false);
+  when(cubit.close).thenAnswer((_) async {});
+  return cubit;
 }
 
 BridgeSummary testBridgeSummary({
