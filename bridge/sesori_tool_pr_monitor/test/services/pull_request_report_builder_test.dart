@@ -254,6 +254,18 @@ void main() {
     expect(text, isNot(contains("Automatic readiness blocked by")));
   });
 
+  test("an open ready PR lists no readiness blockers for feedback the label accepted", () {
+    final labelled = emptySnapshot.copyWith(
+      labels: ["agent-ready"],
+      issueComments: [comment(id: "codex-summary", author: "chatgpt-codex-connector[bot]", at: "2026-11-25T12:05:00Z")],
+    );
+
+    final text = report(snapshot: labelled, baseline: labelled);
+
+    expect(text, contains('- Ready: YES — label "agent-ready" is present.'));
+    expect(text, isNot(contains("Automatic readiness blocked by")));
+  });
+
   test("new review-summary feedback is reported as action required", () {
     final changed = emptySnapshot.copyWith(
       reviewSummaries: [
