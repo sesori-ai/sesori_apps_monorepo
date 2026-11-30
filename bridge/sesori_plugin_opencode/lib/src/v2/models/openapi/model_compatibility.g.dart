@@ -1,5 +1,5 @@
 // GENERATED FILE - DO NOT EDIT BY HAND
-// Source: anomalyco/opencode@v2.4.2 (fc31a485317970bcf6be7b431a9830aaef875731)
+// Source: anomalyco/opencode@v2.4.3 (4e517ca4987fd57daffef1b47dd16c31c165b114)
 
 import 'package:meta/meta.dart';
 import 'model_cache_format.g.dart';
@@ -19,6 +19,7 @@ class ModelCompatibility {
     required this.cacheFormat,
     required this.supportsThinkingBlockBinding,
     required this.supportsEffortUpdates,
+    required this.supportsSystemUpdates,
     required this.mediaInput,
   });
 
@@ -34,6 +35,7 @@ class ModelCompatibility {
       cacheFormat: json["cacheFormat"] == null ? null : ModelCacheFormat.fromJson(json["cacheFormat"] as String),
       supportsThinkingBlockBinding: json["supportsThinkingBlockBinding"] as bool?,
       supportsEffortUpdates: json["supportsEffortUpdates"] as bool?,
+      supportsSystemUpdates: json["supportsSystemUpdates"] as bool?,
       mediaInput: json["mediaInput"] == null ? null : ModelMediaInput.fromJson(json["mediaInput"] as String),
     );
   }
@@ -50,6 +52,7 @@ class ModelCompatibility {
       "cacheFormat": ?cacheFormat?.toJson(),
       "supportsThinkingBlockBinding": ?supportsThinkingBlockBinding,
       "supportsEffortUpdates": ?supportsEffortUpdates,
+      "supportsSystemUpdates": ?supportsSystemUpdates,
       "mediaInput": ?mediaInput?.toJson(),
     };
   }
@@ -67,6 +70,7 @@ class ModelCompatibility {
     ModelCacheFormat? cacheFormat,
     bool? supportsThinkingBlockBinding,
     bool? supportsEffortUpdates,
+    bool? supportsSystemUpdates,
     ModelMediaInput? mediaInput,
   }) {
     return ModelCompatibility(
@@ -80,6 +84,7 @@ class ModelCompatibility {
       cacheFormat: cacheFormat ?? this.cacheFormat,
       supportsThinkingBlockBinding: supportsThinkingBlockBinding ?? this.supportsThinkingBlockBinding,
       supportsEffortUpdates: supportsEffortUpdates ?? this.supportsEffortUpdates,
+      supportsSystemUpdates: supportsSystemUpdates ?? this.supportsSystemUpdates,
       mediaInput: mediaInput ?? this.mediaInput,
     );
   }
@@ -98,10 +103,11 @@ class ModelCompatibility {
           other.cacheFormat == cacheFormat &&
           other.supportsThinkingBlockBinding == supportsThinkingBlockBinding &&
           other.supportsEffortUpdates == supportsEffortUpdates &&
+          other.supportsSystemUpdates == supportsSystemUpdates &&
           other.mediaInput == mediaInput);
 
   @override
-  int get hashCode => Object.hash(reasoningField, requireReasoning, maxTokensField, requireFinishReason, requireAssistantAfterTool, supportsPromptCacheKey, streamUsage, cacheFormat, supportsThinkingBlockBinding, supportsEffortUpdates, mediaInput);
+  int get hashCode => Object.hash(reasoningField, requireReasoning, maxTokensField, requireFinishReason, requireAssistantAfterTool, supportsPromptCacheKey, streamUsage, cacheFormat, supportsThinkingBlockBinding, supportsEffortUpdates, supportsSystemUpdates, mediaInput);
 
   final String? reasoningField;
   final bool? requireReasoning;
@@ -113,5 +119,6 @@ class ModelCompatibility {
   final ModelCacheFormat? cacheFormat;
   final bool? supportsThinkingBlockBinding;
   final bool? supportsEffortUpdates;
+  final bool? supportsSystemUpdates;
   final ModelMediaInput? mediaInput;
 }
