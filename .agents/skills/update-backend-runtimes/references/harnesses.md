@@ -550,9 +550,12 @@ concrete problem can justify a documented temporary hold with a resolution path.
   process. Re-check that on each bump: point `session/new` `mcpServers` at a
   loopback HTTP fixture and see which process connects (`lsof`). OMP first sends
   `server/discover`; Sesori's `-32601` answer selects the handshake era.
-  From 19.2.1 `bash.reapBackground` is on in ACP mode: a leftover `cmd &`
-  process adds a `<system-reminder>` developer message and one more turn, and
-  session end kills unregistered `&` processes. OMP replays developer messages
+  In 19.2.1 through 19.3.0 `bash.reapBackground` is on in ACP mode: a leftover
+  `cmd &` process adds a `<system-reminder>` developer message and one more
+  turn, and session end kills unregistered `&` processes. From 19.4.0 OMP
+  forces it off in every non-interactive run (`main.ts`); re-check that
+  override on each bump with a loopback model fixture that runs `sleep N &`
+  (count the model requests). OMP replays developer messages
   as plain `user_message_chunk`s; `OmpHarnessTurnMapper` hides whole
   harness-tag blocks (`session/harness-tags.ts`), so re-check that tag set on
   each bump. A process adopted with `o2ctl services add` stays in `omp`'s tree,
