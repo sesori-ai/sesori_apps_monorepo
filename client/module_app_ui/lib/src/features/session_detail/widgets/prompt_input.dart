@@ -1850,8 +1850,11 @@ class _PromptInputState() extends State<PromptInput> {
       );
     } else {
       final leaveSideQuestion = _leaveSideQuestion;
+      // GlassChip is deprecated until its 2.0.0 removal, but its replacements
+      // (GlassToggle.button, GlassButton.custom) have no delete affordance.
       final headerChild = switch ((widget.stagedCommand, leaveSideQuestion)) {
         (final commandInfo?, _) => _buildHeaderChip(
+          // ignore: deprecated_member_use, no deletable replacement yet
           chip: GlassChip(
             label: "/${commandInfo.name}",
             onDeleted: widget.onCommandCleared,
@@ -1859,6 +1862,7 @@ class _PromptInputState() extends State<PromptInput> {
           ),
         ),
         (null, final onLeave?) => _buildHeaderChip(
+          // ignore: deprecated_member_use, no deletable replacement yet
           chip: GlassChip(
             label: context.loc.sideQuestionComposerLabel,
             icon: const Icon(TablerRegular.message_dots, size: PregoIconSize.md),

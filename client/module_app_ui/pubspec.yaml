@@ -12,21 +12,21 @@ dependencies:
   clock: ^1.1.3
   flutter:
     sdk: flutter
-  flutter_bloc: ^9.1.1
+  flutter_bloc: ^9.1.2
   flutter_localizations:
     sdk: flutter
   flutter_markdown_plus: ^1.0.12
-  flutter_svg: ^2.5.0
+  flutter_svg: ^2.5.1
   flutter_timezone: ^5.1.1
-  go_router: ^18.1.4
+  go_router: ^18.1.5
   intl: any
-  liquid_glass_widgets: 1.20.0
+  liquid_glass_widgets: 1.23.0
   markdown: ^7.3.1
-  material_ui: ^1.11.1
+  material_ui: ^1.12.0
   pasteboard: ^0.6.2
   path: any
   path_provider: ^2.1.6
-  pdfrx: ^3.1.0
+  pdfrx: ^3.2.0
   re_highlight: ^0.0.3
   record: ^7.2.0
   rxdart: ^0.28.0
@@ -38,12 +38,12 @@ dependencies:
   theme_prego:
     path: ../module_prego
   universal_platform: ^1.1.0
-  vector_graphics: ^1.3.1
+  vector_graphics: ^1.3.2
   wakelock_plus: ^1.8.2
   webview_flutter: ^4.14.1
 
 dev_dependencies:
-  bloc_test: ^10.0.0
+  bloc_test: ^10.0.1
   flutter_test:
     sdk: flutter
   get_it: ^9.3.0
