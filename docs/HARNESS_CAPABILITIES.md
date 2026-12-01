@@ -1785,6 +1785,10 @@ completed foreground Task calls; only live tiles link a child session.
 Unverified: whether loading a child id returns its transcript, whether
 `session/list` lists child sessions, and whether pre-capability transcripts
 carry `agentId`.
+From `2026.12.01-2cce722`, an interactive Cursor launch may repoint the user's
+own `cursor-agent` link to the Grok CLI. A PATH `cursor-agent` that then fails
+the version check is reported as outdated or unverified and does not start;
+that case is untested against a real switched install.
 Cursor can cancel only the root: `session/cancel` cascades to every
 descendant. A stop on the root while sub-agents run asks for confirmation;
 `stop` sends one root cancel, resolves pending input for the root and every
