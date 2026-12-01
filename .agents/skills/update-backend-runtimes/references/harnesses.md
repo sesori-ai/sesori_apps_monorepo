@@ -244,7 +244,7 @@ concrete problem can justify a documented temporary hold with a resolution path.
   between versions do not work. For the audit, diff the digest-checked
   `github-copilot-X.Y.Z-<os>-<arch>.tgz` release assets instead: they hold
   readable `cli-main.js`, `changelog.json` and `copilot-sdk/generated/*.d.ts`
-  (verified on 1.0.112 to 1.0.117). The ACP server itself lives in the native
+  (verified on 1.0.112 to 1.0.118). The ACP server itself lives in the native
   `prebuilds/<os>-<arch>/runtime.node`, not in `cli-main.js`. From 1.0.115 its
   ACP method names are no longer literal strings, so check the method surface
   with the network-denied, unauthenticated probe instead: bogus-session calls
@@ -327,7 +327,10 @@ concrete problem can justify a documented temporary hold with a resolution path.
   A quick offline seam diff: run `strings` on the old and new native binaries,
   confirm every string literal in the plugin's `lib/` found in the old one is
   still in the new one, and diff the `subtype:<fn>("<name>")` literal sets for
-  new or removed control requests and system messages.
+  new or removed control requests and system messages. Minified function names
+  change between builds, so a name that looks new in that diff may already exist;
+  confirm with a raw substring count of the name in both binaries. macOS has no
+  `timeout` command, so bound probes with a small script of their own.
   The `side_question` control request is undocumented, so every refresh runs a
   live side-question probe (mid-turn, and after a cold `--resume`) when a
   signed-in test account is available; otherwise it carries over as a plan
