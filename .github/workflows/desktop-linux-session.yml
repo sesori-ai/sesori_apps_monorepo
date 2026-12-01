@@ -156,8 +156,8 @@ jobs:
       - name: Upgrade and exercise Secret Service on native Debian 13 and Fedora 44
         env:
           # Same digests as the producer's install fixtures; the tooling test keeps them in step.
-          DEBIAN_IMAGE: docker.io/library/debian@sha256:9c6e381421d0f48d1b8133e573f33c185ee16cbf505eda9c4a8a4791b25ea8a6
-          FEDORA_IMAGE: registry.fedoraproject.org/fedora@sha256:0daf6a73fb6ad75dcd62d9a5270e58572f1aea95bb9331db7c2eedd6e47c9cb5
+          DEBIAN_IMAGE: docker.io/library/debian@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2
+          FEDORA_IMAGE: registry.fedoraproject.org/fedora@sha256:297110caddf523473d9b74d44bbbeb8fcd23975054078b8dbbd5eeb72a24403c
         run: |
           set -euo pipefail
           for row in "debian-13|deb|$DEBIAN_IMAGE" "fedora-44|rpm|$FEDORA_IMAGE"; do
@@ -173,7 +173,7 @@ jobs:
           done
       - name: Replace the portable AppImage on native Arch Linux with a Plasma 6 tray host
         env:
-          ARCH_X64_IMAGE: docker.io/library/archlinux@sha256:375a401bb3c6376b37f40b6dfa25067db37ec78d0b7af67ae6315f43a0184a9d
+          ARCH_X64_IMAGE: docker.io/library/archlinux@sha256:2c5ac1ad1892a11f26b77c0de62d15556ab4b11e97c166db9706f13e35ab77a7
           # Arch has no official ARM64 image. Import the community Arch Linux ARM rootfs only after its
           # build-system signature verifies against this pinned primary fingerprint.
           ARCH_ARM_SIGNER: 68B3537F39A313B3E574D06777193F152BDBE6A6
