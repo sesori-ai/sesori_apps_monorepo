@@ -53,13 +53,15 @@ _GhPageInfoDto _$GhPageInfoDtoFromJson(Map json) => _GhPageInfoDto(
   endCursor: json['endCursor'] as String?,
 );
 
-_GhCommitConnectionDto _$GhCommitConnectionDtoFromJson(Map json) => _GhCommitConnectionDto(
-  nodes: (json['nodes'] as List<dynamic>)
-      .map(
-        (e) => GhCommitNodeDto.fromJson(Map<String, dynamic>.from(e as Map)),
-      )
-      .toList(),
-);
+_GhCommitConnectionDto _$GhCommitConnectionDtoFromJson(Map json) =>
+    _GhCommitConnectionDto(
+      nodes: (json['nodes'] as List<dynamic>)
+          .map(
+            (e) =>
+                GhCommitNodeDto.fromJson(Map<String, dynamic>.from(e as Map)),
+          )
+          .toList(),
+    );
 
 _GhCommitNodeDto _$GhCommitNodeDtoFromJson(Map json) => _GhCommitNodeDto(
   commit: GhCommitDto.fromJson(
@@ -75,22 +77,25 @@ _GhCommitDto _$GhCommitDtoFromJson(Map json) => _GhCommitDto(
         ),
 );
 
-_GhStatusCheckRollupDto _$GhStatusCheckRollupDtoFromJson(Map json) => _GhStatusCheckRollupDto(
-  contexts: GhCheckContextConnectionDto.fromJson(
-    Map<String, dynamic>.from(json['contexts'] as Map),
-  ),
-);
+_GhStatusCheckRollupDto _$GhStatusCheckRollupDtoFromJson(Map json) =>
+    _GhStatusCheckRollupDto(
+      contexts: GhCheckContextConnectionDto.fromJson(
+        Map<String, dynamic>.from(json['contexts'] as Map),
+      ),
+    );
 
-_GhCheckContextConnectionDto _$GhCheckContextConnectionDtoFromJson(Map json) => _GhCheckContextConnectionDto(
-  pageInfo: GhPageInfoDto.fromJson(
-    Map<String, dynamic>.from(json['pageInfo'] as Map),
-  ),
-  nodes: (json['nodes'] as List<dynamic>)
-      .map(
-        (e) => GhCheckContextDto.fromJson(Map<String, dynamic>.from(e as Map)),
-      )
-      .toList(),
-);
+_GhCheckContextConnectionDto _$GhCheckContextConnectionDtoFromJson(Map json) =>
+    _GhCheckContextConnectionDto(
+      pageInfo: GhPageInfoDto.fromJson(
+        Map<String, dynamic>.from(json['pageInfo'] as Map),
+      ),
+      nodes: (json['nodes'] as List<dynamic>)
+          .map(
+            (e) =>
+                GhCheckContextDto.fromJson(Map<String, dynamic>.from(e as Map)),
+          )
+          .toList(),
+    );
 
 GhCheckRunDto _$GhCheckRunDtoFromJson(Map json) => GhCheckRunDto(
   id: json['id'] as String,
@@ -164,13 +169,14 @@ _GhReviewRequestConnectionDto _$GhReviewRequestConnectionDtoFromJson(
       .toList(),
 );
 
-_GhReviewRequestDto _$GhReviewRequestDtoFromJson(Map json) => _GhReviewRequestDto(
-  requestedReviewer: json['requestedReviewer'] == null
-      ? null
-      : GhRequestedReviewerDto.fromJson(
-          Map<String, dynamic>.from(json['requestedReviewer'] as Map),
-        ),
-);
+_GhReviewRequestDto _$GhReviewRequestDtoFromJson(Map json) =>
+    _GhReviewRequestDto(
+      requestedReviewer: json['requestedReviewer'] == null
+          ? null
+          : GhRequestedReviewerDto.fromJson(
+              Map<String, dynamic>.from(json['requestedReviewer'] as Map),
+            ),
+    );
 
 GhRequestedUserDto _$GhRequestedUserDtoFromJson(Map json) => GhRequestedUserDto(
   login: json['login'] as String,
@@ -191,24 +197,29 @@ GhUnknownRequestedReviewerDto _$GhUnknownRequestedReviewerDtoFromJson(
   Map json,
 ) => GhUnknownRequestedReviewerDto($type: json['__typename'] as String?);
 
-_GhReviewConnectionDto _$GhReviewConnectionDtoFromJson(Map json) => _GhReviewConnectionDto(
-  pageInfo: GhPageInfoDto.fromJson(
-    Map<String, dynamic>.from(json['pageInfo'] as Map),
-  ),
-  nodes: (json['nodes'] as List<dynamic>)
-      .map((e) => GhReviewDto.fromJson(Map<String, dynamic>.from(e as Map)))
-      .toList(),
-);
+_GhReviewConnectionDto _$GhReviewConnectionDtoFromJson(Map json) =>
+    _GhReviewConnectionDto(
+      pageInfo: GhPageInfoDto.fromJson(
+        Map<String, dynamic>.from(json['pageInfo'] as Map),
+      ),
+      nodes: (json['nodes'] as List<dynamic>)
+          .map((e) => GhReviewDto.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList(),
+    );
 
 _GhReviewDto _$GhReviewDtoFromJson(Map json) => _GhReviewDto(
   id: json['id'] as String,
-  author: json['author'] == null ? null : GhActorDto.fromJson(Map<String, dynamic>.from(json['author'] as Map)),
+  author: json['author'] == null
+      ? null
+      : GhActorDto.fromJson(Map<String, dynamic>.from(json['author'] as Map)),
   state: $enumDecode(
     _$GhReviewStateDtoEnumMap,
     json['state'],
     unknownValue: GhReviewStateDto.unknown,
   ),
-  submittedAt: json['submittedAt'] == null ? null : DateTime.parse(json['submittedAt'] as String),
+  submittedAt: json['submittedAt'] == null
+      ? null
+      : DateTime.parse(json['submittedAt'] as String),
   body: json['body'] as String,
   comments: GhTotalCountDto.fromJson(
     Map<String, dynamic>.from(json['comments'] as Map),
@@ -224,16 +235,18 @@ const _$GhReviewStateDtoEnumMap = {
   GhReviewStateDto.unknown: 'UNKNOWN',
 };
 
-_GhReviewThreadConnectionDto _$GhReviewThreadConnectionDtoFromJson(Map json) => _GhReviewThreadConnectionDto(
-  pageInfo: GhPageInfoDto.fromJson(
-    Map<String, dynamic>.from(json['pageInfo'] as Map),
-  ),
-  nodes: (json['nodes'] as List<dynamic>)
-      .map(
-        (e) => GhReviewThreadDto.fromJson(Map<String, dynamic>.from(e as Map)),
-      )
-      .toList(),
-);
+_GhReviewThreadConnectionDto _$GhReviewThreadConnectionDtoFromJson(Map json) =>
+    _GhReviewThreadConnectionDto(
+      pageInfo: GhPageInfoDto.fromJson(
+        Map<String, dynamic>.from(json['pageInfo'] as Map),
+      ),
+      nodes: (json['nodes'] as List<dynamic>)
+          .map(
+            (e) =>
+                GhReviewThreadDto.fromJson(Map<String, dynamic>.from(e as Map)),
+          )
+          .toList(),
+    );
 
 _GhReviewThreadDto _$GhReviewThreadDtoFromJson(Map json) => _GhReviewThreadDto(
   id: json['id'] as String,
@@ -254,18 +267,21 @@ _GhThreadCommentConnectionDto _$GhThreadCommentConnectionDtoFromJson(
       .toList(),
 );
 
-_GhIssueCommentConnectionDto _$GhIssueCommentConnectionDtoFromJson(Map json) => _GhIssueCommentConnectionDto(
-  totalCount: (json['totalCount'] as num).toInt(),
-  nodes: (json['nodes'] as List<dynamic>)
-      .map(
-        (e) => GhCommentDto.fromJson(Map<String, dynamic>.from(e as Map)),
-      )
-      .toList(),
-);
+_GhIssueCommentConnectionDto _$GhIssueCommentConnectionDtoFromJson(Map json) =>
+    _GhIssueCommentConnectionDto(
+      totalCount: (json['totalCount'] as num).toInt(),
+      nodes: (json['nodes'] as List<dynamic>)
+          .map(
+            (e) => GhCommentDto.fromJson(Map<String, dynamic>.from(e as Map)),
+          )
+          .toList(),
+    );
 
 _GhCommentDto _$GhCommentDtoFromJson(Map json) => _GhCommentDto(
   id: json['id'] as String,
-  author: json['author'] == null ? null : GhActorDto.fromJson(Map<String, dynamic>.from(json['author'] as Map)),
+  author: json['author'] == null
+      ? null
+      : GhActorDto.fromJson(Map<String, dynamic>.from(json['author'] as Map)),
   body: json['body'] as String,
   createdAt: DateTime.parse(json['createdAt'] as String),
   pullRequestReview: json['pullRequestReview'] == null
@@ -275,13 +291,14 @@ _GhCommentDto _$GhCommentDtoFromJson(Map json) => _GhCommentDto(
         ),
 );
 
-_GhCommentReviewDto _$GhCommentReviewDtoFromJson(Map json) => _GhCommentReviewDto(
-  state: $enumDecode(
-    _$GhReviewStateDtoEnumMap,
-    json['state'],
-    unknownValue: GhReviewStateDto.unknown,
-  ),
-);
+_GhCommentReviewDto _$GhCommentReviewDtoFromJson(Map json) =>
+    _GhCommentReviewDto(
+      state: $enumDecode(
+        _$GhReviewStateDtoEnumMap,
+        json['state'],
+        unknownValue: GhReviewStateDto.unknown,
+      ),
+    );
 
 _GhActorDto _$GhActorDtoFromJson(Map json) => _GhActorDto(
   login: json['login'] as String,
@@ -300,14 +317,18 @@ const _$GhActorKindDtoEnumMap = {
 _GhTotalCountDto _$GhTotalCountDtoFromJson(Map json) =>
     _GhTotalCountDto(totalCount: (json['totalCount'] as num).toInt());
 
-_GhLabelConnectionDto _$GhLabelConnectionDtoFromJson(Map json) => _GhLabelConnectionDto(
-  pageInfo: GhPageInfoDto.fromJson(
-    Map<String, dynamic>.from(json['pageInfo'] as Map),
-  ),
-  nodes: (json['nodes'] as List<dynamic>).map((e) => GhLabelDto.fromJson(Map<String, dynamic>.from(e as Map))).toList(),
-);
+_GhLabelConnectionDto _$GhLabelConnectionDtoFromJson(Map json) =>
+    _GhLabelConnectionDto(
+      pageInfo: GhPageInfoDto.fromJson(
+        Map<String, dynamic>.from(json['pageInfo'] as Map),
+      ),
+      nodes: (json['nodes'] as List<dynamic>)
+          .map((e) => GhLabelDto.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList(),
+    );
 
-_GhLabelDto _$GhLabelDtoFromJson(Map json) => _GhLabelDto(name: json['name'] as String);
+_GhLabelDto _$GhLabelDtoFromJson(Map json) =>
+    _GhLabelDto(name: json['name'] as String);
 
 _GhThreadReplyDto _$GhThreadReplyDtoFromJson(Map json) => _GhThreadReplyDto(
   comment: GhThreadReplyCommentDto.fromJson(
