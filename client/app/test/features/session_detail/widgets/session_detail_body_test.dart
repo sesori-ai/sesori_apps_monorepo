@@ -7468,6 +7468,7 @@ void main() {
     });
 
     group("typed with /btw", () {
+      // ignore: deprecated_member_use, the composer chip is still a GlassChip
       final strip = find.widgetWithText(GlassChip, "Side question");
       double borderOpacity(WidgetTester tester) => tester
           .widget<AnimatedOpacity>(
@@ -7511,6 +7512,7 @@ void main() {
           await tester.pump();
           expect(composerFocus(tester).hasFocus, isTrue);
 
+          // ignore: deprecated_member_use, the composer chip is still a GlassChip
           await tester.tap(find.descendant(of: find.byType(GlassChip), matching: find.byIcon(TablerRegular.x)));
           await tester.pump();
 

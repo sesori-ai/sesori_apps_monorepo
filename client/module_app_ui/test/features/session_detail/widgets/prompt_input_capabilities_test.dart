@@ -1661,6 +1661,7 @@ void main() {
         expectPlainFade(ms: ms);
       }
       await tester.pumpAndSettle();
+      // ignore: deprecated_member_use, the composer chip is still a GlassChip
       expect(find.byType(GlassChip), findsOneWidget);
       expect(find.text("Picker header"), findsNothing);
 
@@ -1671,6 +1672,7 @@ void main() {
         expect(tester.widget<GlassMaterializeTransition>(transition).animation.value, closeTo(1 - 16 / fadeMs, 0.01));
       }
       await tester.pumpAndSettle();
+      // ignore: deprecated_member_use, the composer chip is still a GlassChip
       expect(find.byType(GlassChip), findsNothing);
       expect(find.text("Picker header"), findsOneWidget);
     });

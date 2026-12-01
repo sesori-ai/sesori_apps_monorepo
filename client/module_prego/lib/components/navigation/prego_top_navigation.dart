@@ -156,6 +156,9 @@ class const PregoTopNavigation({
     final shellLeading = context.dependOnInheritedWidgetOfExactType<PregoTopNavigationShellLeading>()?.leading;
     return GlassAppBar(
       toolbarHeight: barHeight,
+      // PregoGlassScaffold paints its own top gradient behind the bar, so the
+      // bar keeps no iOS 27 scroll-under blur or hairline of its own.
+      surfaceStyle: GlassAppBarSurfaceStyle.transparent,
       // Override GlassAppBar's default 8px inset so the leading and trailing
       // buttons sit 16pt from the bar edges. The full-width [title] content
       // pins flush to this padded area, so this padding is their distance from
