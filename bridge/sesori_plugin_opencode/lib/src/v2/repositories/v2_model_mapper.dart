@@ -166,7 +166,10 @@ class const V2ModelMapper({required final String _pluginId}) {
         tool: permission.action,
         description:
             permission.message ?? (permission.resources.isEmpty ? permission.action : permission.resources.join(", ")),
-        allowAlways: true,
+        // OpenCode answers "always" as "once" when the request has nothing to
+        // save (no savable site, or a managed save policy cleared `save`), and
+        // its Desktop app hides the option then; mirror that.
+        allowAlways: permission.save?.isNotEmpty ?? false,
       );
 
   /// Shared field ordering for display and the future answer mapper. Conditions
