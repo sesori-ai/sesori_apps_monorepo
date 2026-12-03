@@ -68,6 +68,18 @@ const Map<String, String> failureNotices = {
       "retrying won't help. On OpenRouter: Workspaces → Guardrails → set Prompt injection detection to Redact or "
       "Flag, or allowlist the phrase under Settings → Privacy; the matched pattern names are in the error details."
       "\n\nProvider said: HTTP 403: Request blocked by guardrail (matched patterns: 'ignore_previous')",
+  "rejected reasoning level (0.23.6)":
+      "OpenRouter rejected the configured reasoning level for gpt-5. Choose an available reasoning effort in the "
+      "session/model settings or the relevant auxiliary task's reasoning_effort setting."
+      "\n\nProvider said: HTTP 400: unsupported reasoning effort",
+  "region not served (0.23.6)":
+      "OpenRouter doesn't serve requests from the region this one came from, so 'gpt-5' can't be reached from "
+      "here; your key is fine. Switch to a provider that serves your region with /model (or route through one "
+      "that does).\n\nProvider said: HTTP 403: unsupported_country_region_territory",
+  "discontinued sign-in (0.23.6)":
+      "Qwen OAuth (Portal) rejected your saved sign-in, so the model can't be reached. Qwen OAuth sign-in was "
+      "discontinued, so Hermes can't sign you in again: switch to an API-key Qwen provider with `hermes model`: "
+      "Alibaba Cloud (Token Plan), Alibaba Cloud (Coding Plan) or Qwen Cloud.\n\nProvider said: HTTP 401",
   "data policy":
       "This conversation holds a result from a connected app that may only go to a model that does not train "
       "on your data, and 'gpt-5' on OpenRouter can't promise that. Switch models with /model, run /compress to "
