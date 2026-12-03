@@ -186,7 +186,7 @@ The bridge answers a send that did not happen with 409 and a
 ### Source row in the list
 
 - While a send is in flight, the source's row in the session list shows a
-  send glyph in place of the running sparkle, drifting forward and fading on a
+  merge-arrow glyph in place of the running sparkle, drifting up and fading on a
   1.2 s loop. Under reduce motion the glyph stands still, with no loop. Its
   meta line cross-fades to "Merging into “<target>”…" ("Session" for an untitled
   target, as in the alerts) and back when the send ends. Waiting for input
@@ -199,7 +199,7 @@ The bridge answers a send that did not happen with 409 and a
   that predates the field omits it, and the row then shows as running only.
 - The row keeps its height and the title its place; only the mark and the
   meta line's words cross-fade.
-- When the row goes quiet, the send glyph or sparkle fades out where it stands
+- When the row goes quiet, the merge arrow or sparkle fades out where it stands
   (200 ms), then its room after the title closes over the next 200 ms, so the
   title and, under a pointer, the time ease into the space instead of snapping.
   A mark arriving opens its room first, then fades in. A quiet row reserves no

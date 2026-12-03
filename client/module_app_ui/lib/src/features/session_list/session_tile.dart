@@ -68,7 +68,7 @@ class const SessionTile({
   final int backgroundTaskCount = 0,
 
   /// A send of the session into another, from any device, while the session
-  /// writes its summary: a paper plane takes the sparkle's place and the meta
+  /// writes its summary: a merge arrow takes the sparkle's place and the meta
   /// line says where it goes.
   required final SessionSending? sending,
 
@@ -1314,8 +1314,8 @@ class const _HarnessLogo({required final String pluginId, required final _LogoTo
   }
 }
 
-/// The paper plane that takes the turning sparkle's place while this app
-/// sends the session into another. It loops gently: drifts a little forward
+/// The merge arrow that takes the turning sparkle's place while this app
+/// merges the session into another. It loops gently: drifts a little upward,
 /// while fading in and out, so the wrap back never shows. Under reduced
 /// motion it holds still.
 class const _SendingMark() extends StatefulWidget {
@@ -1326,7 +1326,7 @@ class const _SendingMark() extends StatefulWidget {
 class _SendingMarkState() extends State<_SendingMark> with SingleTickerProviderStateMixin {
   static const Duration _period = Duration(milliseconds: 1200);
 
-  /// How far the plane drifts each way along its heading, up and to the end.
+  /// How far the arrow drifts each way along its heading, straight up.
   static const double _drift = 1.5;
 
   /// The part of the loop spent fading in, and again fading out.
@@ -1352,9 +1352,8 @@ class _SendingMarkState() extends State<_SendingMark> with SingleTickerProviderS
 
   @override
   Widget build(BuildContext context) {
-    final icon = Icon(TablerRegular.send, size: _sendGlyphSize, color: context.prego.colors.textPrimary);
+    final icon = Icon(TablerRegular.arrow_merge, size: _sendGlyphSize, color: context.prego.colors.textPrimary);
     if (context.isReducedMotion) return ExcludeSemantics(child: icon);
-    final rtl = Directionality.of(context) == TextDirection.rtl;
     return ExcludeSemantics(
       child: RepaintBoundary(
         child: AnimatedBuilder(
@@ -1366,7 +1365,7 @@ class _SendingMarkState() extends State<_SendingMark> with SingleTickerProviderS
             final opacity = min(1.0, min(t, 1 - t) / _fade);
             return Opacity(
               opacity: opacity,
-              child: Transform.translate(offset: Offset(rtl ? -along : along, -along), child: child),
+              child: Transform.translate(offset: Offset(0, -along), child: child),
             );
           },
         ),
@@ -1487,7 +1486,7 @@ const double _titleFadeWidth = 18;
 const double _pointerTimeWidth = 31;
 const double _waitingDotSize = 8;
 
-/// The paper plane's glyph inside the mark's slot, as the sparkle's is.
+/// The merge arrow's glyph inside the mark's slot, as the sparkle's is.
 const double _sendGlyphSize = 14;
 
 /// As large as the status marks, so the logo and the mark read as glyphs of

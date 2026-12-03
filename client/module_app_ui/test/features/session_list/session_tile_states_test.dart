@@ -219,7 +219,7 @@ void main() {
         await tester.pump(const Duration(seconds: 1));
 
         expect(find.byType(PregoAiLoader), findsNothing);
-        expect(find.byIcon(TablerRegular.send), findsOneWidget);
+        expect(find.byIcon(TablerRegular.arrow_merge), findsOneWidget);
         expect(find.text("Merging into “Target”…"), findsOneWidget);
         expect(find.text("Project"), findsNothing);
         // Nothing moves: the row keeps its size and the title its place.
@@ -228,7 +228,7 @@ void main() {
 
         await pump(tester, tile(session: session, isRunning: true, projectLabel: "Project"));
         await tester.pump(const Duration(seconds: 1));
-        expect(find.byIcon(TablerRegular.send), findsNothing);
+        expect(find.byIcon(TablerRegular.arrow_merge), findsNothing);
         expect(find.text("Project"), findsOneWidget);
         expect(sparkleTwinkles(tester), isTrue);
         semantics.dispose();
