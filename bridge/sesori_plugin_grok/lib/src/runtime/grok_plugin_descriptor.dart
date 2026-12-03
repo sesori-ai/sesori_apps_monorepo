@@ -68,8 +68,11 @@ class const GrokPluginDescriptor() extends BridgePluginDescriptor {
   @override
   bool get supportsCompactionOnRequest => true;
 
+  /// Grok forwards ACP inline image blocks to the model and replays them on
+  /// `session/load` (verified 1.0.100, and 1.0.30 although it advertised no
+  /// image capability), so phone attachments go inline like other ACP harnesses.
   @override
-  bool get supportsPromptAttachments => false;
+  bool get supportsPromptAttachments => true;
 
   @override
   bool get injectsSesoriTools => true;

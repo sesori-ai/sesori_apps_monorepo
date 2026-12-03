@@ -1420,8 +1420,9 @@ and require authoritative lifecycle plus plugin settlement before claiming pass.
 - Beyond the bounded 2026-09-12 authenticated ACP sub-agent projection probe, Antigravity native turn behavior,
   personal OAuth and cross-target reconnect remain unverified; synthetic ACP composition does not substitute for them.
   The probe establishes no inline-subtask, child-session, descendant-lifecycle, or scoped-stop support.
-- Grok does not advertise ACP image prompt capability in the supported release;
-  image attachments are not Grok turn coverage.
+- Grok takes inline prompt images over ACP and replays them on `session/load`
+  (1.0.30 already did, although it advertised no image prompt capability).
+  Grok drops an image under 8×8 pixels and tells the model so.
 - Copilot reasoning is model/account dependent; absence is not a failure unless
   the selected advertised configuration is known to emit reasoning. Standard
   ACP plan updates currently produce only an internal todo invalidation that the

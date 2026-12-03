@@ -116,7 +116,7 @@ gives the agent their path.
   One notice has a line per reason (file, folder, a path that couldn't be
   read, images the agent doesn't take, the 50 MB budget), each counting the
   files turned away for it. A pasted or picked image for a backend without
-  images (Grok) stages as a file with its original bytes, named after the
+  images stages as a file with its original bytes, named after the
   picked file or `pasted-image.<ext>`, when the bridge saves uploads. A staged
   image is sent with its sniffed image type, and a staged file as
   `application/octet-stream`, so the bridge saves it. Images and files from
@@ -146,6 +146,10 @@ gives the agent their path.
   without renegotiating that declaration against initialization metadata. A
   vision-capable selected model must receive the exact image; a model or account
   rejection remains a visible backend failure rather than silently dropping it.
+- Grok Build's descriptor advertises prompt attachments and the shared ACP mapper
+  sends bounded inline image parts. Grok forwards each one to the model as an
+  image part and replays it in order on `session/load`; it drops an image under
+  8×8 pixels and tells the model so.
 - During new-session submission, one memory-only snapshot retains the exact
   attachment identities only until success, in-route restoration, or background
   settlement. A failed current-route launch restores those attachments together
@@ -246,7 +250,7 @@ gives the agent their path.
 - The bridge advertises `supportsFileUploads`; an older bridge omits it and
   reads as unsupported. It passes a `file_data` part to the plugin unchanged
   only when its mime starts with `image/` and the plugin takes attachments.
-  Every other one (any file, or an image for Grok) is saved as
+  Every other one (any file, or an image for a plugin without attachments) is saved as
   `~/.sesori/uploads/<sessionId>/<YYYY-MM-DD>-<random>/<sanitized name>`,
   owner-only on POSIX, and replaced in the same position by a visible
   ``Attached file "<name>": `<path>` `` note, which a new session's live user
@@ -304,7 +308,7 @@ live versus replay. For Copilot,
 vary a vision-capable selected model, a model that rejects images, and an
 account-level rejection without changing the descriptor's capability claim.
 For files, vary the source (picker, drop, copied files), the type (PDF, text,
-a name without an extension, an image for Grok), names with spaces, quotes or
+a name without an extension), names with spaces, quotes or
 non-Latin script, sizes either side of the 50 MB budget alone and together
 with staged images, and the bridge (on this computer, on another computer, or
 older than file uploads).
@@ -379,7 +383,7 @@ older than file uploads).
   user has since left.
 - The composer offers or sends images to a backend without attachment support,
   or files to a bridge that doesn't save uploads, retains staged images or
-  files after switching to such a target, clears staged files when a Grok
+  files after switching to such a target, clears staged files when a
   session rebuilds, clears either while a capability is still unknown, or the
   viewer acts on the wrong image.
 - Antigravity reads or sends a provider-local image path, retains duplicate raw image bytes, drops a supported standard

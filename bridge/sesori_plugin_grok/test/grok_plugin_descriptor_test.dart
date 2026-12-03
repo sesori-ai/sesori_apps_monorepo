@@ -21,7 +21,7 @@ void main() {
       expect(descriptor.displayName, "Grok Build");
       expect(descriptor.projectOwnership, PluginProjectOwnership.bridgeDerived);
       expect(descriptor.sessionOptionsScope, PluginSessionOptionsScope.plugin);
-      expect(descriptor.supportsPromptAttachments, isFalse);
+      expect(descriptor.supportsPromptAttachments, isTrue);
       expect(descriptor.replaysHistoryDuringTurn, isFalse);
       expect(GrokPluginDescriptor.minVersion, "1.0.5");
       expect(GrokPluginDescriptor.targetVersion, "1.0.100");

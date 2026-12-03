@@ -1585,8 +1585,22 @@ since neither a login nor setup can clear them.
 
 The bridge core saves every prompt file that doesn't reach the plugin as an
 inline image under `~/.sesori/uploads/<sessionId>/` and gives the agent a text
-note with the path, the same way for every harness. Grok takes no inline
-images, so its images are saved too. Whether the agent can then read the file
+note with the path, the same way for every harness. Every current harness
+takes inline images, so images go inline and are not saved.
+
+Grok Build sends inline images to its model. Checked on 2026-12-03 against
+1.0.100 with the production launch (`--no-auto-update agent --no-leader stdio`)
+in an isolated home and with outbound network denied, Grok pointed by
+`config.toml` at a loopback fake OpenAI-compatible endpoint: a `session/prompt`
+with a text block and a 32×32 PNG image block reached the endpoint as the user
+message's text part followed by an `image_url` part holding the PNG's exact
+bytes as a `data:image/png;base64,` URL, and a fresh process's `session/load`
+replayed the image block with identical data after the text. Grok drops an
+image under 8×8 pixels and tells the model so instead. 1.0.30 behaved the same
+although its `initialize` advertised `promptCapabilities.image: false`; 1.0.92
+and later advertise `true`. A real xAI model's handling was not exercised.
+
+Whether the agent can then read a saved file
 depends on the harness, because the folder is outside the session's working
 directory, like the local paths Sesori inserts as text when a file is dropped
 on a bridge on the same computer:

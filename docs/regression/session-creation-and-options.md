@@ -348,7 +348,7 @@ variant, and worktree mode, and creating the session with its first input.
   centred, on one line or wrapped (`new_session_screen_test`), moving with the heading as the page re-centres.
   When Retry brings the harness pill's room back, the project pill slides back to its loading place the same way.
   Reduced motion places it at once both ways. The attach button holds its place, inert, until the harness says
-  whether it takes images; only a harness that does not (Grok) folds it away. The
+  whether it takes images; only a harness that does not folds it away. The
   "New worktree" row shimmers in the room the last project left it while a folder
   project is checked; a page's first composer gives a folder that room. "No project"
   never has the row: it gets no room on a first composer, and room the last project
