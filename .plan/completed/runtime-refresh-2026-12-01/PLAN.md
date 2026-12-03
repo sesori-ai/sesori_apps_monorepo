@@ -56,7 +56,7 @@ Release channels were checked on 2026-12-01.
 
 - Release notes for 1.0.93–1.0.97 and a string diff of the macOS arm64 binaries. Initialize, `session/list` and logged-out `grok models` match 1.0.92 apart from the version.
 - `x.ai/toggle_plan_mode` was removed; Sesori never sent it.
-- Track only (vendor extensions): `x.ai/fs/search`; `x.ai/interjectRelease` beside `x.ai/interject` (possible future steering); an `x.ai/autoAsk` `_meta` key with "needsPerson" on permission requests (Sesori picks options by their standard kind); 1.0.94/1.0.95 permission-prompt frequency changes.
+- Track only (vendor extensions): an `x.ai/autoAsk` `_meta` key with "needsPerson" on permission requests (Sesori picks options by their standard kind); 1.0.94/1.0.95 permission-prompt frequency changes. (Corrected by the 2026-12-03 run: `x.ai/fs/search` and `x.ai/interjectRelease`, first listed here, were adjacent strings run together in the dump, not methods.)
 
 ### Cursor 2026.12.01-2cce722
 
