@@ -45,7 +45,7 @@ class const HandoffMarkerRow({super.key, required final TranscriptHandoffMarker 
             child: switch (status) {
               TranscriptHandoffMarkerStatus.writing => const TranscriptLiveSparkle(key: ValueKey("handoff.live")),
               TranscriptHandoffMarkerStatus.sent => Icon(
-                TablerRegular.send,
+                TablerRegular.arrow_merge,
                 key: const ValueKey("handoff.sent"),
                 size: PregoIconSize.sm,
                 color: color,

@@ -105,7 +105,7 @@ void main() {
                                           surfaceEntries: const [],
                                         )
                                         .whereType<PregoMenuItem>()
-                                        .firstWhere((entry) => entry.title == "Send to another session…")
+                                        .firstWhere((entry) => entry.title == "Merge into…")
                                         .onTap(),
                                     child: const Text("menu"),
                                   ),
@@ -155,7 +155,7 @@ void main() {
 
     expect(archives.state.hiddenIds, {"source"});
     expect(archived, ["source"]);
-    expect(find.text("Sent to “Idle chat”. Archived “Source chat”."), findsOneWidget);
+    expect(find.text("Merged into “Idle chat”. Archived “Source chat”."), findsOneWidget);
     expect(find.text("Open"), findsOneWidget);
     // The send's alert carries the archive's Undo, so the shared one stays away.
     expect(find.text("Session archived"), findsNothing);
@@ -176,7 +176,7 @@ void main() {
 
     expect(archives.state.hiddenIds, isEmpty);
     expect(archived, isEmpty);
-    expect(find.text("Sent to “Idle chat”"), findsOneWidget);
+    expect(find.text("Merged into “Idle chat”"), findsOneWidget);
     await archives.close();
   });
 
@@ -293,7 +293,7 @@ void main() {
     expect(archives.state.hiddenIds, {"source"});
     // The page that would close is already gone.
     expect(archived, isEmpty);
-    expect(find.text("Sent to “Idle chat”. Archived “Source chat”."), findsOneWidget);
+    expect(find.text("Merged into “Idle chat”. Archived “Source chat”."), findsOneWidget);
     await archives.close();
   });
 }

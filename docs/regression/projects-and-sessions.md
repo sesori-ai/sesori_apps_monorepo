@@ -473,11 +473,11 @@ state.
   "Jump to latest" pill is neutral. Text fields show no required-field asterisk,
   and their placeholders are tertiary.
 - The phone's open root session page offers the row's actions from a menu in its glass bar: Changes with its
-  line counts, then Rename, Mark as unread, Send to another session…, Fork, Archive and Delete, from the shared
+  line counts, then Rename, Mark as unread, Merge into…, Fork, Archive and Delete, from the shared
   dispatcher. Mark as unread always sends unread, whatever local state says.
   Archive, Delete and Mark as unread return to the session list. A sub-agent's page offers no row actions,
   and the read-only archived view offers neither those nor Changes, but keeps Fork.
-- Every live root session offers "Send to another session…" after Mark as read or unread and before Archive,
+- Every live root session offers "Merge into…" after Mark as read or unread and before Archive,
   in the phone's row menu and session page menu and in the desktop sidebar's row menu and session page menu,
   all from the shared dispatcher. Archived and sub-agent sessions don't offer it. See
   [Session sending](session-sending.md).
@@ -773,7 +773,7 @@ state.
 - A fork lists as an ordinary root session in its origin's project, titled `<origin title> (fork)` (untitled for an
   untitled origin); its title and
   `Session.forkedFrom` follow session-edit-and-fork.md.
-- Fork sits after "Send to another session…" and before Archive in the phone's and the desktop's row menus and
+- Fork sits after "Merge into…" and before Archive in the phone's and the desktop's row menus and
   session page menus, for a top-level session whose harness declares `fork`, archived sessions included. It forks
   after the latest finished reply ([session edit and fork](session-edit-and-fork.md)).
 - A Claude root session imported from its transcript is titled by its newest

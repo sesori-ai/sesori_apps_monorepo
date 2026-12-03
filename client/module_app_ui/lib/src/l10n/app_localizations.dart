@@ -3373,49 +3373,49 @@ abstract class AppLocalizations {
   /// **'This prompt is no longer in the session'**
   String get transcriptPromptsGone;
 
-  /// One-line marker in a session's transcript while its agent writes the summary Sesori asked for, to send the session into another one. target is the receiving session's title, or transcriptHandoffAnotherSession.
+  /// One-line marker in a session's transcript while its agent writes the summary Sesori asked for, to merge the session into another one. target is the receiving session's title, or transcriptHandoffAnotherSession.
   ///
   /// In en, this message translates to:
   /// **'Writing a summary for {target}…'**
   String transcriptHandoffWriting(String target);
 
-  /// One-line marker in a session's transcript once its summary was sent into another session; an Open action follows it. target is the receiving session's title, or transcriptHandoffAnotherSession.
+  /// One-line marker in a session's transcript once it was merged into another session through its summary; an Open action follows it. target is the receiving session's title, or transcriptHandoffAnotherSession.
   ///
   /// In en, this message translates to:
-  /// **'Summary sent to {target}'**
+  /// **'Merged into {target}'**
   String transcriptHandoffSent(String target);
 
-  /// One-line marker in a session's transcript when sending it into another session did not complete. target is the receiving session's title, or transcriptHandoffAnotherSession.
+  /// One-line marker in a session's transcript when merging it into another session did not complete. target is the receiving session's title, or transcriptHandoffAnotherSession.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t send to {target}'**
+  /// **'Couldn\'t merge into {target}'**
   String transcriptHandoffNotSent(String target);
 
-  /// Action after transcriptHandoffSent that opens the session the summary was sent to.
+  /// Action after transcriptHandoffSent that opens the session this one was merged into.
   ///
   /// In en, this message translates to:
   /// **'Open'**
   String get transcriptHandoffOpen;
 
-  /// Stands in for a session title in the handoff marker and card when the session had none, as in 'Summary sent to another session'.
+  /// Stands in for a session title in the handoff marker and card when the session had none, as in 'Merged into another session'.
   ///
   /// In en, this message translates to:
   /// **'another session'**
   String get transcriptHandoffAnotherSession;
 
-  /// Title of the modal (a sheet on touch, a dialog under a pointer) that shows the summary a session wrote to be sent into another session, opened from the source's marker or the target's card.
+  /// Title of the modal (a sheet on touch, a dialog under a pointer) that shows the summary a session wrote to be merged into another session, opened from the source's marker or the target's card.
   ///
   /// In en, this message translates to:
   /// **'Handoff summary'**
   String get transcriptHandoffSummaryTitle;
 
-  /// Header of the card that shows a session sent in from another one; tapping it opens that session. source is its title, or transcriptHandoffAnotherSession.
+  /// Header of the card that shows a session merged in from another one; tapping it opens that session. source is its title, or transcriptHandoffAnotherSession.
   ///
   /// In en, this message translates to:
   /// **'From {source}'**
   String transcriptHandoffFrom(String source);
 
-  /// Opens the whole summary in a modal (a sheet on touch, a dialog under a pointer) from the card of a session sent in from another one.
+  /// Opens the whole summary in a modal (a sheet on touch, a dialog under a pointer) from the card of a session merged in from another one.
   ///
   /// In en, this message translates to:
   /// **'Show all'**
@@ -4081,43 +4081,43 @@ abstract class AppLocalizations {
   /// **'Done'**
   String get sessionListPinnedEditDone;
 
-  /// Session menu entry that opens the sheet for sending this session's work into another session.
+  /// Session menu entry that opens the sheet for merging this session into another session. Kept short so it fits the phone's menu.
   ///
   /// In en, this message translates to:
-  /// **'Send to another session…'**
+  /// **'Merge into…'**
   String get sessionListSendToSession;
 
-  /// Title of the sheet that sends a session's work into another session.
+  /// Title of the sheet that merges a session into another session.
   ///
   /// In en, this message translates to:
-  /// **'Send to another session'**
+  /// **'Merge into another session'**
   String get sendSessionTitle;
 
-  /// Label of the send sheet's row that shows the session to send into.
+  /// Label of the merge sheet's row that shows the session to merge into.
   ///
   /// In en, this message translates to:
-  /// **'To'**
+  /// **'Into'**
   String get sendSessionTo;
 
-  /// Shown in the send sheet's To row before a session is chosen.
+  /// Shown in the merge sheet's Into row before a session is chosen.
   ///
   /// In en, this message translates to:
   /// **'Choose a session'**
   String get sendSessionChooseTarget;
 
-  /// Switch in the send sheet: whether the sent session is archived once the send succeeds.
+  /// Switch in the merge sheet: whether the merged session is archived once the merge succeeds.
   ///
   /// In en, this message translates to:
-  /// **'Archive this session after sending'**
+  /// **'Archive this session after merging'**
   String get sendSessionArchiveAfter;
 
-  /// Button that sends the session into the chosen one.
+  /// Button that merges the session into the chosen one.
   ///
   /// In en, this message translates to:
-  /// **'Send'**
+  /// **'Merge'**
   String get sendSessionSend;
 
-  /// Title of the sheet that picks the session to send into.
+  /// Title of the sheet that picks the session to merge into.
   ///
   /// In en, this message translates to:
   /// **'Choose a session'**
@@ -4135,22 +4135,22 @@ abstract class AppLocalizations {
   /// **'No sessions match'**
   String get sessionPickerNoMatches;
 
-  /// Under a session in the session picker: it is working now, and a send joins the running turn.
+  /// Under a session in the session picker: it is working now, and a merge joins the running turn.
   ///
   /// In en, this message translates to:
   /// **'Running'**
   String get sessionPickerRunning;
 
-  /// Under a session in the session picker: it is working now, and its harness stops the running turn to take a send.
+  /// Under a session in the session picker: it is working now, and its harness stops the running turn to take a merge.
   ///
   /// In en, this message translates to:
-  /// **'Running: sending stops its current turn'**
+  /// **'Running: merging stops its current turn'**
   String get sessionPickerRunningStopsTurn;
 
-  /// Alert when the user tries to send a session that is still working. {source} is the session's title.
+  /// Alert when the user tries to merge a session that is still working. {source} is the session's title.
   ///
   /// In en, this message translates to:
-  /// **'“{source}” is still working. Send it when it finishes.'**
+  /// **'“{source}” is still working. Merge it when it finishes.'**
   String sendSessionSourceBusy(String source);
 
   /// Action on the still-working alert that stops the session.
@@ -4165,148 +4165,148 @@ abstract class AppLocalizations {
   /// **'Couldn\'t stop “{source}”'**
   String sendSessionStopFailed(String source);
 
-  /// Alert while a send runs. {source} is the sent session's title, {target} the receiving session's.
+  /// Alert while a merge runs. {source} is the merged session's title, {target} the receiving session's.
   ///
   /// In en, this message translates to:
-  /// **'Sending to “{target}”. “{source}” is writing a summary first.'**
+  /// **'Merging into “{target}”. “{source}” is writing a summary first.'**
   String sendSessionSending(String source, String target);
 
-  /// Alert when a send succeeded. {target} is the receiving session's title.
+  /// Alert when a merge succeeded. {target} is the receiving session's title.
   ///
   /// In en, this message translates to:
-  /// **'Sent to “{target}”'**
+  /// **'Merged into “{target}”'**
   String sendSessionSent(String target);
 
-  /// Alert when a send succeeded and the sent session was archived, as the send sheet's switch asked. {target} is the receiving session's title, {source} the sent session's.
+  /// Alert when a merge succeeded and the merged session was archived, as the merge sheet's switch asked. {target} is the receiving session's title, {source} the merged session's.
   ///
   /// In en, this message translates to:
-  /// **'Sent to “{target}”. Archived “{source}”.'**
+  /// **'Merged into “{target}”. Archived “{source}”.'**
   String sendSessionSentArchived(String target, String source);
 
-  /// Action on the sent alert that opens the receiving session.
+  /// Action on the merged alert that opens the receiving session.
   ///
   /// In en, this message translates to:
   /// **'Open'**
   String get sendSessionOpen;
 
-  /// Alert when the computer's Sesori Bridge is too old to send sessions.
+  /// Alert when the computer's Sesori Bridge is too old to merge sessions.
   ///
   /// In en, this message translates to:
-  /// **'Update Sesori on this computer to send sessions.'**
+  /// **'Update Sesori on this computer to merge sessions.'**
   String get sendSessionUnsupported;
 
-  /// Alert when the computer's answer to a send was lost, so the app cannot tell whether it arrived.
+  /// Alert when the computer's answer to a merge was lost, so the app cannot tell whether it arrived.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t confirm the send. Check “{target}”.'**
+  /// **'Couldn\'t confirm the merge. Check “{target}”.'**
   String sendSessionUnconfirmed(String target);
 
-  /// Error alert when a send failed for a reason with no more specific copy.
+  /// Error alert when a merge failed for a reason with no more specific copy.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t send “{source}”'**
+  /// **'Couldn\'t merge “{source}”'**
   String sendSessionFailed(String source);
 
-  /// Error alert when the bridge refused a send into the same session.
+  /// Error alert when the bridge refused a merge into the same session.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t send: a session can\'t be sent into itself.'**
+  /// **'Couldn\'t merge: a session can\'t be merged into itself.'**
   String get sendSessionFailedSameSession;
 
-  /// Error alert when the sent session was archived.
+  /// Error alert when the merged session was archived.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t send: “{source}” is archived.'**
+  /// **'Couldn\'t merge: “{source}” is archived.'**
   String sendSessionFailedSourceArchived(String source);
 
   /// Error alert when the receiving session was archived.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t send: “{target}” is archived.'**
+  /// **'Couldn\'t merge: “{target}” is archived.'**
   String sendSessionFailedTargetArchived(String target);
 
-  /// Error alert when the sent session belongs to a sub-agent, which cannot be sent.
+  /// Error alert when the merged session belongs to a sub-agent, which cannot be merged.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t send: “{source}” is a sub-agent\'s session.'**
+  /// **'Couldn\'t merge: “{source}” is a sub-agent\'s session.'**
   String sendSessionFailedSourceNotRoot(String source);
 
-  /// Error alert when the sent session started working before the bridge could send it.
+  /// Error alert when the merged session started working before the bridge could merge it.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t send: “{source}” is still working.'**
+  /// **'Couldn\'t merge: “{source}” is still working.'**
   String sendSessionFailedSourceBusy(String source);
 
-  /// Error alert when the sent session has a pending question or permission.
+  /// Error alert when the merged session has a pending question or permission.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t send: “{source}” is waiting for your answer.'**
+  /// **'Couldn\'t merge: “{source}” is waiting for your answer.'**
   String sendSessionFailedSourceAwaitingInput(String source);
 
-  /// Error alert when the sent session's harness could not be reached or refused the summary request.
+  /// Error alert when the merged session's harness could not be reached or refused the summary request.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t send: “{source}” didn\'t respond.'**
+  /// **'Couldn\'t merge: “{source}” didn\'t respond.'**
   String sendSessionFailedSourceUnavailable(String source);
 
-  /// Error alert when the sent session's harness no longer offers the model, agent or variant that session last used, so it refused the summary request.
+  /// Error alert when the merged session's harness no longer offers the model, agent or variant that session last used, so it refused the summary request.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t send: “{source}” uses a model or setting that\'s no longer available. Send it a message with another model, then try again.'**
+  /// **'Couldn\'t merge: “{source}” uses a model or setting that\'s no longer available. Send it a message with another model, then try again.'**
   String sendSessionFailedSourceOptionsUnavailable(String source);
 
-  /// Error alert when the sent session has no conversation yet.
+  /// Error alert when the merged session has no conversation yet.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t send: “{source}” has nothing to send yet.'**
+  /// **'Couldn\'t merge: “{source}” has nothing to merge yet.'**
   String sendSessionFailedSourceEmpty(String source);
 
   /// Error alert when the summary turn was stopped before it finished.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t send: the summary was stopped.'**
+  /// **'Couldn\'t merge: the summary was stopped.'**
   String get sendSessionFailedSummaryStopped;
 
   /// Error alert when the summary turn ended with an error.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t send: the summary failed.'**
+  /// **'Couldn\'t merge: the summary failed.'**
   String get sendSessionFailedSummaryFailed;
 
   /// Error alert when the summary turn did not finish in time.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t send: the summary took too long.'**
+  /// **'Couldn\'t merge: the summary took too long.'**
   String get sendSessionFailedSummaryTimedOut;
 
   /// Error alert when the summary turn finished without any text.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t send: the summary came back empty.'**
+  /// **'Couldn\'t merge: the summary came back empty.'**
   String get sendSessionFailedSummaryMissing;
 
-  /// Error alert when the bridge could not read the sent session's conversation.
+  /// Error alert when the bridge could not read the merged session's conversation.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t send: “{source}”\'s conversation couldn\'t be read.'**
+  /// **'Couldn\'t merge: “{source}”\'s conversation couldn\'t be read.'**
   String sendSessionFailedTranscriptUnavailable(String source);
 
   /// Error alert when the receiving session's harness refused the prompt without a reason.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t send: “{target}” didn\'t accept it.'**
+  /// **'Couldn\'t merge: “{target}” didn\'t accept it.'**
   String sendSessionFailedTargetRefused(String target);
 
   /// Error alert when the receiving session's harness refused the prompt. {reason} is the harness's own reason.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t send: {reason}'**
+  /// **'Couldn\'t merge: {reason}'**
   String sendSessionFailedTargetRefusedReason(String reason);
 
   /// Error alert when the receiving session's harness no longer offers the model, agent or variant that session last used, so it refused the prompt.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t send: “{target}” uses a model or setting that\'s no longer available. Send it a message with another model, then try again.'**
+  /// **'Couldn\'t merge: “{target}” uses a model or setting that\'s no longer available. Send it a message with another model, then try again.'**
   String sendSessionFailedTargetOptionsUnavailable(String target);
 
   /// Extra line of the delete question when the session being deleted is pinned.
@@ -4717,10 +4717,10 @@ abstract class AppLocalizations {
   /// **'Awaiting input'**
   String get sessionListAwaitingInput;
 
-  /// Words on a session row's meta line, and the row's status for a screen reader, while this app sends the session into another one and the session writes its summary. target is the receiving session's title.
+  /// Words on a session row's meta line, and the row's status for a screen reader, while this app merges the session into another one and the session writes its summary. target is the receiving session's title.
   ///
   /// In en, this message translates to:
-  /// **'Sending to “{target}”…'**
+  /// **'Merging into “{target}”…'**
   String sessionListSending(String target);
 
   /// Amber word leading a session row's meta line while the session waits for the user's answer or permission

@@ -117,7 +117,7 @@ void main() {
       ),
     );
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text("Summary sent to Codex review"), findsOneWidget);
+    expect(find.text("Merged into Codex review"), findsOneWidget);
     expect(find.byKey(const ValueKey("handoff-marker.open")), findsOneWidget);
 
     await tester.pumpWidget(
@@ -126,7 +126,7 @@ void main() {
       ),
     );
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text("Couldn't send to Codex review"), findsOneWidget);
+    expect(find.text("Couldn't merge into Codex review"), findsOneWidget);
     expect(find.byKey(const ValueKey("handoff-marker.open")), findsNothing);
   });
   final card = find.byType(HandoffCard);

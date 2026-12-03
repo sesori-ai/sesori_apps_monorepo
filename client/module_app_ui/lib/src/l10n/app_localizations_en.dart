@@ -1926,12 +1926,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String transcriptHandoffSent(String target) {
-    return 'Summary sent to $target';
+    return 'Merged into $target';
   }
 
   @override
   String transcriptHandoffNotSent(String target) {
-    return 'Couldn\'t send to $target';
+    return 'Couldn\'t merge into $target';
   }
 
   @override
@@ -2334,22 +2334,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionListPinnedEditDone => 'Done';
 
   @override
-  String get sessionListSendToSession => 'Send to another session…';
+  String get sessionListSendToSession => 'Merge into…';
 
   @override
-  String get sendSessionTitle => 'Send to another session';
+  String get sendSessionTitle => 'Merge into another session';
 
   @override
-  String get sendSessionTo => 'To';
+  String get sendSessionTo => 'Into';
 
   @override
   String get sendSessionChooseTarget => 'Choose a session';
 
   @override
-  String get sendSessionArchiveAfter => 'Archive this session after sending';
+  String get sendSessionArchiveAfter => 'Archive this session after merging';
 
   @override
-  String get sendSessionSend => 'Send';
+  String get sendSessionSend => 'Merge';
 
   @override
   String get sessionPickerTitle => 'Choose a session';
@@ -2364,11 +2364,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionPickerRunning => 'Running';
 
   @override
-  String get sessionPickerRunningStopsTurn => 'Running: sending stops its current turn';
+  String get sessionPickerRunningStopsTurn => 'Running: merging stops its current turn';
 
   @override
   String sendSessionSourceBusy(String source) {
-    return '“$source” is still working. Send it when it finishes.';
+    return '“$source” is still working. Merge it when it finishes.';
   }
 
   @override
@@ -2381,108 +2381,108 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String sendSessionSending(String source, String target) {
-    return 'Sending to “$target”. “$source” is writing a summary first.';
+    return 'Merging into “$target”. “$source” is writing a summary first.';
   }
 
   @override
   String sendSessionSent(String target) {
-    return 'Sent to “$target”';
+    return 'Merged into “$target”';
   }
 
   @override
   String sendSessionSentArchived(String target, String source) {
-    return 'Sent to “$target”. Archived “$source”.';
+    return 'Merged into “$target”. Archived “$source”.';
   }
 
   @override
   String get sendSessionOpen => 'Open';
 
   @override
-  String get sendSessionUnsupported => 'Update Sesori on this computer to send sessions.';
+  String get sendSessionUnsupported => 'Update Sesori on this computer to merge sessions.';
 
   @override
   String sendSessionUnconfirmed(String target) {
-    return 'Couldn\'t confirm the send. Check “$target”.';
+    return 'Couldn\'t confirm the merge. Check “$target”.';
   }
 
   @override
   String sendSessionFailed(String source) {
-    return 'Couldn\'t send “$source”';
+    return 'Couldn\'t merge “$source”';
   }
 
   @override
-  String get sendSessionFailedSameSession => 'Couldn\'t send: a session can\'t be sent into itself.';
+  String get sendSessionFailedSameSession => 'Couldn\'t merge: a session can\'t be merged into itself.';
 
   @override
   String sendSessionFailedSourceArchived(String source) {
-    return 'Couldn\'t send: “$source” is archived.';
+    return 'Couldn\'t merge: “$source” is archived.';
   }
 
   @override
   String sendSessionFailedTargetArchived(String target) {
-    return 'Couldn\'t send: “$target” is archived.';
+    return 'Couldn\'t merge: “$target” is archived.';
   }
 
   @override
   String sendSessionFailedSourceNotRoot(String source) {
-    return 'Couldn\'t send: “$source” is a sub-agent\'s session.';
+    return 'Couldn\'t merge: “$source” is a sub-agent\'s session.';
   }
 
   @override
   String sendSessionFailedSourceBusy(String source) {
-    return 'Couldn\'t send: “$source” is still working.';
+    return 'Couldn\'t merge: “$source” is still working.';
   }
 
   @override
   String sendSessionFailedSourceAwaitingInput(String source) {
-    return 'Couldn\'t send: “$source” is waiting for your answer.';
+    return 'Couldn\'t merge: “$source” is waiting for your answer.';
   }
 
   @override
   String sendSessionFailedSourceUnavailable(String source) {
-    return 'Couldn\'t send: “$source” didn\'t respond.';
+    return 'Couldn\'t merge: “$source” didn\'t respond.';
   }
 
   @override
   String sendSessionFailedSourceOptionsUnavailable(String source) {
-    return 'Couldn\'t send: “$source” uses a model or setting that\'s no longer available. Send it a message with another model, then try again.';
+    return 'Couldn\'t merge: “$source” uses a model or setting that\'s no longer available. Send it a message with another model, then try again.';
   }
 
   @override
   String sendSessionFailedSourceEmpty(String source) {
-    return 'Couldn\'t send: “$source” has nothing to send yet.';
+    return 'Couldn\'t merge: “$source” has nothing to merge yet.';
   }
 
   @override
-  String get sendSessionFailedSummaryStopped => 'Couldn\'t send: the summary was stopped.';
+  String get sendSessionFailedSummaryStopped => 'Couldn\'t merge: the summary was stopped.';
 
   @override
-  String get sendSessionFailedSummaryFailed => 'Couldn\'t send: the summary failed.';
+  String get sendSessionFailedSummaryFailed => 'Couldn\'t merge: the summary failed.';
 
   @override
-  String get sendSessionFailedSummaryTimedOut => 'Couldn\'t send: the summary took too long.';
+  String get sendSessionFailedSummaryTimedOut => 'Couldn\'t merge: the summary took too long.';
 
   @override
-  String get sendSessionFailedSummaryMissing => 'Couldn\'t send: the summary came back empty.';
+  String get sendSessionFailedSummaryMissing => 'Couldn\'t merge: the summary came back empty.';
 
   @override
   String sendSessionFailedTranscriptUnavailable(String source) {
-    return 'Couldn\'t send: “$source”\'s conversation couldn\'t be read.';
+    return 'Couldn\'t merge: “$source”\'s conversation couldn\'t be read.';
   }
 
   @override
   String sendSessionFailedTargetRefused(String target) {
-    return 'Couldn\'t send: “$target” didn\'t accept it.';
+    return 'Couldn\'t merge: “$target” didn\'t accept it.';
   }
 
   @override
   String sendSessionFailedTargetRefusedReason(String reason) {
-    return 'Couldn\'t send: $reason';
+    return 'Couldn\'t merge: $reason';
   }
 
   @override
   String sendSessionFailedTargetOptionsUnavailable(String target) {
-    return 'Couldn\'t send: “$target” uses a model or setting that\'s no longer available. Send it a message with another model, then try again.';
+    return 'Couldn\'t merge: “$target” uses a model or setting that\'s no longer available. Send it a message with another model, then try again.';
   }
 
   @override
@@ -2707,7 +2707,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String sessionListSending(String target) {
-    return 'Sending to “$target”…';
+    return 'Merging into “$target”…';
   }
 
   @override

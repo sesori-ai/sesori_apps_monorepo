@@ -129,7 +129,7 @@ class const SessionListActionDispatcher({
       // to hand on.
       if (!isArchived && session.parentID == null)
         PregoMenuItem(
-          leadingIcon: TablerRegular.send,
+          leadingIcon: TablerRegular.arrow_merge,
           title: loc.sessionListSendToSession,
           subtitle: null,
           isSelected: false,
