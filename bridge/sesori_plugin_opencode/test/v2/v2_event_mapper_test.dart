@@ -422,6 +422,7 @@ void main() {
                       "id": "permission",
                       "action": "shell",
                       "resources": ["pwd"],
+                      "save": ["pwd"],
                       "message": "Approve fixture",
                     },
                   ).data,
@@ -430,6 +431,7 @@ void main() {
                 .single
             as BridgeSsePermissionAsked;
     expect(permission.description, "Approve fixture");
+    expect(permission.allowAlways, isTrue);
     expect(permission.sessionID, "child");
     expect(permission.displaySessionId, "root");
     final reply =

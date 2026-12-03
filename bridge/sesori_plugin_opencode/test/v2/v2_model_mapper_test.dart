@@ -119,6 +119,27 @@ void main() {
     expect(command.template, isNull);
   });
 
+  test("offers allow-always only when the request has save patterns", () {
+    bool allowAlways({required List<String>? save}) => mapper
+        .mapPermission(
+          permission: PermissionRequest(
+            id: "permission",
+            sessionID: "child",
+            action: "webfetch",
+            resources: const ["https://example.com/page"],
+            save: save,
+            metadata: null,
+            source: null,
+            message: null,
+          ),
+          displaySessionId: "root",
+        )
+        .allowAlways;
+    expect(allowAlways(save: const ["https://example.com/*"]), isTrue);
+    expect(allowAlways(save: const []), isFalse);
+    expect(allowAlways(save: null), isFalse);
+  });
+
   test("projects field order, choices and typed free-text inputs", () {
     final form = FormInfo.fromJson(const <String, dynamic>{
       "id": "form",

@@ -1243,6 +1243,12 @@ grant: other harnesses' Always grants are per-rule, so they never show the line
 (not supported). Commands Claude cannot save a rule for get no Always (not
 supported), only Once and Reject.
 
+OpenCode v2 offers Always only when the permission request carries `save`
+patterns, as OpenCode Desktop does (implemented). A request with nothing to save,
+such as a URL with no savable site or one a managed `experimental.permission.save`
+policy forbids saving, gets only Once and Reject, because OpenCode would treat
+Always as once (not supported by OpenCode). OpenCode v1 still always offers Always.
+
 Antigravity deliberately omits every persistent `allow_always` choice because
 Sesori's current permission contract cannot safely represent persistent approval.
 Independently, it excludes any choice of any kind carrying a non-null

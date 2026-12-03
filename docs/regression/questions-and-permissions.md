@@ -75,6 +75,13 @@ reaches the backend so the turn continues.
   and empty text. Validation retains drafts and focus, while closing sends no reply.
   Original-owner settlement advances the existing pending-list scheduler, including
   when SSE arrives before HTTP. See [MCP forms](mcp-management.md#session-forms).
+- OpenCode v2 permissions offer Always approve only when the request carries
+  non-empty `save` patterns, as OpenCode Desktop does. Without them (a URL with
+  no savable site, or a managed `experimental.permission.save` policy that
+  forbids saving) OpenCode would treat Always as once, so the sheet shows
+  Allow and Don't allow only. This holds for both pending-list and live
+  `permission.asked` requests. Failure signal: Always approve on such a
+  request, after which OpenCode asks again.
 - OpenCode v2 forms keep visible supported fields in native order. Replies use
   each field's native key and typed value: string/choice, string list, boolean,
   number or integer. String and multiselect answers matching an option label
