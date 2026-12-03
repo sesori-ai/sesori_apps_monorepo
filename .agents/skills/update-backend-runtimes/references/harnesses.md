@@ -263,9 +263,13 @@ concrete problem can justify a documented temporary hold with a resolution path.
   user's profile. Audit auth-state, models, session/history and subagent events
   through Copilot's own wire, not just shared ACP DTOs.
   Live ACP turns need no GitHub sign-in: offline custom-provider mode
-  (`COPILOT_OFFLINE=true` with the `COPILOT_PROVIDER_*` variables) points the
-  model at the local test proxy (verified on 1.0.118 and 1.0.119 for permission
-  prompts). Start it under `env -i` with only the variables it needs.
+  (`COPILOT_OFFLINE=true`, `COPILOT_PROVIDER_TYPE=openai`,
+  `COPILOT_PROVIDER_BASE_URL` set to the local test proxy's `/v1` URL,
+  `COPILOT_PROVIDER_API_KEY` set to its local key, and `COPILOT_MODEL` set to its
+  test model) sends model traffic to the proxy (verified on 1.0.118 and 1.0.119
+  for permission prompts). Offline mode does not itself stop other traffic, so
+  run it under `env -i` with only those variables, inside the loopback-only
+  sandbox above.
 - **Verify:** manifest/descriptor and affected adapter tests plus analyzer.
 
 ## Cursor

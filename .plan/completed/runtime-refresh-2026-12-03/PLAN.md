@@ -1,6 +1,6 @@
 # Runtime refresh, 2026-12-03
 
-Status: completed 2026-12-03. Every step and both parity follow-ups are merged; the remaining verification is listed under follow-ups.
+Status: completed 2026-12-03. Every step and both follow-up PRs (one parity, one fix) are merged; the remaining verification is listed under follow-ups.
 
 Raise every registered harness to its current stable upstream release, following
 `.agents/skills/update-backend-runtimes/SKILL.md`. Floors (`minPathVersion` /
@@ -52,7 +52,7 @@ Follow-up PRs opened by the audits after their bumps merged:
 
 - Six npm tarballs match the npm integrity values and `npm pack`. The GitHub zip digest matches, and the binary is byte-identical. The regenerated v2 models changed only their headers, and the event schemas are identical.
 - Not applicable: prompt, command, shell and skill no longer unarchive a session OpenCode archived (Sesori keeps its own archive state). OpenCode runs four database migrations in its own store, and Sesori's database is untouched. Also not applicable: token counts follow the context size, `outputPath` is renamed `fullOutputPath`, and there is a `session.http.request` hook.
-- Fix, shipped separately as #2998: the v2 adapter offered "Always allow" on every permission request. OpenCode treats "always" as "once" when the request has no `save` patterns, and Desktop hides the button then. The button now shows only when `save` is non-empty. v1 has no equivalent field, so it is left unchanged and documented, because v1 is being retired.
+- Fix, shipped separately as #2998: the v2 adapter offered "Always allow" on every permission request. OpenCode treats "always" as "once" when the request has no `save` patterns, and Desktop hides the button then. The button now shows only when `save` is non-empty. v1 has no equivalent field, so its behaviour is unchanged and documented.
 - Track only: Code Mode answers 409 for closed sessions; the experimental `permission.save` managed policy and `metadata.required`; the Blob and `machine.update` endpoints.
 
 ### Codex 0.173.0
