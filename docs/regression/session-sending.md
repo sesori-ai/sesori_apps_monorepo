@@ -20,7 +20,7 @@ the file and what a prompt to a running target does.
 
 ### Menu entry
 
-- "Merge into another session…" is in the shared session menu, after Mark as read
+- "Merge into…" is in the shared session menu, after Mark as read
   or unread and before Archive. That menu backs four surfaces: the phone's
   session row and session page, and the desktop sidebar row and session page.
 - Only a live root session offers it. Archived and sub-agent sessions don't.

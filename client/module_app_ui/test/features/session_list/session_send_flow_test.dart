@@ -105,7 +105,7 @@ void main() {
                                           surfaceEntries: const [],
                                         )
                                         .whereType<PregoMenuItem>()
-                                        .firstWhere((entry) => entry.title == "Merge into another session…")
+                                        .firstWhere((entry) => entry.title == "Merge into…")
                                         .onTap(),
                                     child: const Text("menu"),
                                   ),

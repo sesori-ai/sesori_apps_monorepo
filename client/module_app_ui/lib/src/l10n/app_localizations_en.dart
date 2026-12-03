@@ -2334,7 +2334,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionListPinnedEditDone => 'Done';
 
   @override
-  String get sessionListSendToSession => 'Merge into another session…';
+  String get sessionListSendToSession => 'Merge into…';
 
   @override
   String get sendSessionTitle => 'Merge into another session';

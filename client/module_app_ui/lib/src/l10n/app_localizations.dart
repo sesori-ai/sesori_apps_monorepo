@@ -4081,10 +4081,10 @@ abstract class AppLocalizations {
   /// **'Done'**
   String get sessionListPinnedEditDone;
 
-  /// Session menu entry that opens the sheet for merging this session into another session.
+  /// Session menu entry that opens the sheet for merging this session into another session. Kept short so it fits the phone's menu.
   ///
   /// In en, this message translates to:
-  /// **'Merge into another session…'**
+  /// **'Merge into…'**
   String get sessionListSendToSession;
 
   /// Title of the sheet that merges a session into another session.
