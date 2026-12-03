@@ -41,8 +41,10 @@ OpenCode, GitHub Copilot and OMP on 2026-11-26 (`runtime-refresh-2026-11-26`),
 GitHub Copilot, Hermes Agent and Pi on 2026-11-28 (`runtime-refresh-2026-11-28`),
 OMP on 2026-11-29 (`runtime-refresh-2026-11-29`),
 OpenCode and OMP on 2026-11-30 (`runtime-refresh-2026-11-30`),
-and GitHub Copilot, Claude Code, Grok Build and Cursor on 2026-12-01
-(`runtime-refresh-2026-12-01`); each of those rows records its own run's evidence and probe conditions.
+GitHub Copilot, Claude Code, Grok Build and Cursor on 2026-12-01
+(`runtime-refresh-2026-12-01`),
+and OpenCode, Codex, GitHub Copilot, Cursor, Claude Code, Hermes Agent, Pi, OMP and
+Grok Build on 2026-12-03 (`runtime-refresh-2026-12-03`); each of those rows records its own run's evidence and probe conditions.
 
 | Harness | Target | Minimum / exact policy | Current-target native evidence and outstanding coverage |
 |---|---|---|---|

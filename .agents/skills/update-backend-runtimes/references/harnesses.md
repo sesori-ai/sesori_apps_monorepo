@@ -262,6 +262,10 @@ concrete problem can justify a documented temporary hold with a resolution path.
   v1 initialize and the `copilot-login` method, without prompting or reading the
   user's profile. Audit auth-state, models, session/history and subagent events
   through Copilot's own wire, not just shared ACP DTOs.
+  Live ACP turns need no GitHub sign-in: offline custom-provider mode
+  (`COPILOT_OFFLINE=true` with the `COPILOT_PROVIDER_*` variables) points the
+  model at the local test proxy (verified on 1.0.118 and 1.0.119 for permission
+  prompts). Start it under `env -i` with only the variables it needs.
 - **Verify:** manifest/descriptor and affected adapter tests plus analyzer.
 
 ## Cursor
@@ -318,9 +322,10 @@ concrete problem can justify a documented temporary hold with a resolution path.
   historical `Verified against` claims unless that trace is repeated.
   Anthropic-format probes against the local test proxy use the proxy root as
   the base URL (the CLI appends `/v1/messages`). Rewinding behind a compaction
-  (`--resume-session-at` a pre-compaction uuid) still fails on 2.1.325 with
+  (`--resume-session-at` a pre-compaction uuid) still fails on 2.1.335 with
   "No message found with message.uuid", so Sesori's refusal stays; recheck on
-  each bump.
+  each bump. The check runs offline: resume a fixture transcript that holds a
+  `compact_boundary` at a uuid before it.
 - **Audit:** stream-json/control envelopes, tool and subagent lifecycle, replay,
   permissions, questions, models and settings. This plugin drives the CLI seam,
   not an arbitrary new SDK feature. Use approved live probes for adopted changes.
@@ -351,7 +356,7 @@ concrete problem can justify a documented temporary hold with a resolution path.
 - **Probe:** acquire exact tagged source under the permitted disposable boundary
   and install it there with Python 3.14 and `uv sync --frozen --extra acp` (core
   dependencies require Python 3.14, wheel/sdist builds are blocked outside Nix,
-  and resolving without the lock fails). The install fetches about 67 PyPI
+  and resolving without the lock fails). The install fetches about 77 PyPI
   packages, so it needs network unless a cache is seeded. Verify
   `hermes acp --version`, ACP v1 initialize, advertised list/load capabilities and
   `session/list`. A source tarball prints `unknown`; check the derived version
@@ -397,7 +402,7 @@ concrete problem can justify a documented temporary hold with a resolution path.
   Re-check the no-model copy Sesori matches (`auth-guidance.ts`, the
   `--list-models` output and the non-interactive no-model exit in `main.ts`).
   A logged-out RPC process does not exit: it starts on a placeholder
-  `unknown/unknown` model (verified 1.5.2 and 1.6.0), and from 1.6.0 also writes
+  `unknown/unknown` model (verified 1.5.2 to 1.8.0), and from 1.6.0 also writes
   the startup diagnostics, including `Warning: No models available…`, to stderr.
   From 1.6.0 RPC subscribes before `bindExtensions`, so events emitted by
   `session_start` handlers (such as `entry_appended`) reach the client at
@@ -641,7 +646,13 @@ concrete problem can justify a documented temporary hold with a resolution path.
   `darwin-arm64`); release notes are at
   `https://x.ai/cli/changelogs/<ver>.external.md` (or `.json`). Release notes
   omit ACP-visible changes, so diff strings and field counts of the candidate
-  binary against the previous target's.
+  binary against the previous target's. Read each new-looking name in its
+  surrounding text before reporting it: adjacent strings run together in a dump
+  (the 2026-12-01 run reported `x.ai/fs/search` and `x.ai/interjectRelease`,
+  which were `x.ai/fs/` plus a field name and `x.ai/interject` plus a heading).
+  Credential-free prompt and replay probes work against a loopback fake
+  OpenAI-compatible server named as a model's `base_url` in the isolated
+  `config.toml`, with a dummy key (used on 2026-12-03 for inline images).
   Do not execute the remote installer just to discover a release. A source-to-
   binary association is useful evidence but is not a routine pin gate for this
   direct CLI.
