@@ -838,7 +838,7 @@ void main() {
         );
 
     for (final brightness in Brightness.values) {
-      testWidgets("one pill holds the lead pull request and the count, green only to merge, in ${brightness.name}", (
+      testWidgets("one pill holds the lead PR and the count, green to merge, purple merged, in ${brightness.name}", (
         tester,
       ) async {
         final semantics = tester.ensureSemantics();
@@ -905,6 +905,24 @@ void main() {
         expect(markColor("#12"), themeColors.textSecondary);
         expect(find.byIcon(TablerRegular.git_pull_request), findsOneWidget);
         expect(find.bySemanticsLabel(RegExp("Watching pull request 12, Agent on it, and 1 more")), findsOneWidget);
+        expect(tester.getSize(find.byType(SessionTile)).height, rowHeight);
+
+        await pumpTile(
+          tester,
+          tile(
+            session: testSession(title: "My Session").copyWith(
+              arming: const SessionArming.notArmed(),
+              pullRequestWatches: [watch(number: 9, status: const PullRequestWatchStatus.merged(mergedAt: 5))],
+            ),
+            projectLabel: "demo-app",
+          ),
+          brightness: brightness,
+        );
+        await tester.pumpAndSettle();
+
+        // Merged reads as GitHub's merged purple, with the merge glyph.
+        expect(markColor("#9"), themeColors.textDonePrimary);
+        expect(find.byIcon(TablerRegular.git_merge), findsOneWidget);
         expect(tester.getSize(find.byType(SessionTile)).height, rowHeight);
         semantics.dispose();
       });

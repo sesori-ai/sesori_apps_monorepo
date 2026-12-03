@@ -8,7 +8,8 @@ import "../extensions/build_context_x.dart";
 /// How a watched pull request's stage looks: its glyph, its colour, and its
 /// word. Green with the merge glyph is To merge, the only stage that needs the
 /// user; the accent says the agent is on it; Merges automatically is a quiet
-/// green; waiting and merged stay grey. Nothing is red.
+/// green; waiting stays grey; Merged is GitHub's merged purple, with the
+/// merge glyph. Nothing is red.
 ({IconData glyph, Color color, String words}) pullRequestWatchLook({
   required BuildContext context,
   required PullRequestWatchStage stage,
@@ -38,7 +39,7 @@ import "../extensions/build_context_x.dart";
     ),
     PullRequestWatchStage.mergedToday => (
       glyph: TablerRegular.git_merge,
-      color: colors.textTertiary,
+      color: colors.textDonePrimary,
       words: loc.pullRequestWatchStageMerged,
     ),
   };
