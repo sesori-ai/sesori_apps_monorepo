@@ -649,7 +649,7 @@ sub-agents finish.
 
 ## OpenCode v2 adapter
 
-Startup selects the v2 adapter for 2.0.11 or newer; the generated surface and managed downloads target 2.4.3.
+Startup selects the v2 adapter for 2.0.11 or newer; the generated surface and managed downloads target 2.4.4.
 V1 PATH behavior is unchanged (minimum 1.14.0). Managed v1 upgrades migrate the native database one-way.
 
 | Capability | Status |
