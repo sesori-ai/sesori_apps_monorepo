@@ -262,9 +262,10 @@ than re-asking the same decision or enforcing superseded pin-blocking language.
   credential-free probes; allow only the owned loopback endpoint when needed,
   not arbitrary localhost services. In a macOS `sandbox-exec` profile,
   `(allow network* (local ip "localhost:*"))` lets every outbound connection
-  through; allow outbound only to `(remote ip "localhost:*")`, and confirm the
-  boundary with an external request that fails. Fresh HOME alone is not a
-  security boundary.
+  through. Start from `(deny default)`, add no broader network rule than
+  `(allow network-outbound (remote ip "localhost:*"))`, and confirm the boundary
+  with a request to a reachable external host that fails with a sandbox denial.
+  Fresh HOME alone is not a security boundary.
   Diagnose a denied path precisely; required ancestor metadata does not justify
   broad filesystem, execution, write or network access.
 - Use the production installer/extractor and candidate manifest/validator with
