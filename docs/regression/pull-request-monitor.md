@@ -131,9 +131,11 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
   merge for CI and conflicts. Unanswered comments count only without the ready label: marking ready accepts the
   comments seen so far, so a labelled PR whose last comment is an unanswered bot summary stays To merge, and only
   later feedback withdraws the label. **Waiting** (grey, "Waiting for checks or review", unknown statuses too), **Merges automatically** (a quiet
-  green, labelled ready) and **Merged today** (grey) need nothing. Nothing in the PR UI is red.
+  green, labelled ready) and **Merged today** (GitHub's merged purple, merge glyph) need nothing. Nothing in the PR UI
+  is red.
 - A session row with watched PRs and no timed wake-up shows one soft pill: a pull-request glyph (a merge glyph for To
-  merge), the lead PR's `#number` and a quiet `+N` for the others, tinted green for To merge and grey otherwise. The
+  merge and Merged today), the lead PR's `#number` and a quiet `+N` for the others, tinted green for To merge, purple
+  for Merged today and grey otherwise. The
   lead is the first by stage order (To merge, Agent on it, Waiting, Merges automatically, Merged today), ties to the
   lower number. A timed arming wins over it, and it wins over the plain task mark. A status change cross-fades the
   mark in place without changing the row's height.

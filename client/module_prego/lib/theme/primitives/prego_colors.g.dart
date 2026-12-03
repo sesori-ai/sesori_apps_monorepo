@@ -36,6 +36,9 @@ abstract final class PregoColorsDark {
   /// Figma: Colors/Text/text-disabled → Gray/500
   static const Color textDisabled = PregoColorPrimitives.gray500;
 
+  /// Figma: Colors/Text/text-done-primary (600) → Purple/400
+  static const Color textDonePrimary = PregoColorPrimitives.purple400;
+
   /// Figma: Colors/Text/text-error-primary (600) → Error/400
   static const Color textErrorPrimary = PregoColorPrimitives.error400;
 
@@ -689,6 +692,9 @@ abstract final class PregoColorsLight {
 
   /// Figma: Colors/Text/text-disabled → Gray/400
   static const Color textDisabled = PregoColorPrimitives.gray400;
+
+  /// Figma: Colors/Text/text-done-primary (600) → Purple/600
+  static const Color textDonePrimary = PregoColorPrimitives.purple600;
 
   /// Figma: Colors/Text/text-error-primary (600) → Error/600
   static const Color textErrorPrimary = PregoColorPrimitives.error600;
@@ -1347,6 +1353,7 @@ final class PregoColors {
     textBrandTertiary: PregoColorsDark.textBrandTertiary,
     textBrandTertiaryAlt: PregoColorsDark.textBrandTertiaryAlt,
     textDisabled: PregoColorsDark.textDisabled,
+    textDonePrimary: PregoColorsDark.textDonePrimary,
     textErrorPrimary: PregoColorsDark.textErrorPrimary,
     textErrorPrimaryHover: PregoColorsDark.textErrorPrimaryHover,
     textPlaceholder: PregoColorsDark.textPlaceholder,
@@ -1563,6 +1570,7 @@ final class PregoColors {
     required this.textBrandTertiary,
     required this.textBrandTertiaryAlt,
     required this.textDisabled,
+    required this.textDonePrimary,
     required this.textErrorPrimary,
     required this.textErrorPrimaryHover,
     required this.textPlaceholder,
@@ -1794,6 +1802,9 @@ final class PregoColors {
 
   /// Figma: Colors/Text/text-disabled
   final Color textDisabled;
+
+  /// Figma: Colors/Text/text-done-primary (600)
+  final Color textDonePrimary;
 
   /// Figma: Colors/Text/text-error-primary (600)
   final Color textErrorPrimary;
@@ -2433,6 +2444,7 @@ final class PregoColors {
     textBrandTertiary: PregoColorsLight.textBrandTertiary,
     textBrandTertiaryAlt: PregoColorsLight.textBrandTertiaryAlt,
     textDisabled: PregoColorsLight.textDisabled,
+    textDonePrimary: PregoColorsLight.textDonePrimary,
     textErrorPrimary: PregoColorsLight.textErrorPrimary,
     textErrorPrimaryHover: PregoColorsLight.textErrorPrimaryHover,
     textPlaceholder: PregoColorsLight.textPlaceholder,
@@ -2649,6 +2661,7 @@ final class PregoColors {
     textBrandTertiary: lerpColorNonNull(a.textBrandTertiary, b.textBrandTertiary, t),
     textBrandTertiaryAlt: lerpColorNonNull(a.textBrandTertiaryAlt, b.textBrandTertiaryAlt, t),
     textDisabled: lerpColorNonNull(a.textDisabled, b.textDisabled, t),
+    textDonePrimary: lerpColorNonNull(a.textDonePrimary, b.textDonePrimary, t),
     textErrorPrimary: lerpColorNonNull(a.textErrorPrimary, b.textErrorPrimary, t),
     textErrorPrimaryHover: lerpColorNonNull(a.textErrorPrimaryHover, b.textErrorPrimaryHover, t),
     textPlaceholder: lerpColorNonNull(a.textPlaceholder, b.textPlaceholder, t),

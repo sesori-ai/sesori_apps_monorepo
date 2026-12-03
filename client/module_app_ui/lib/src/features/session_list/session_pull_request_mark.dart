@@ -7,9 +7,9 @@ import "../../extensions/build_context_x.dart";
 import "../../widgets/pull_request_watch_look.dart";
 
 /// A session row's mark for the pull requests its agent watches: one soft
-/// pill holding the [lead]'s number and how many [others] there are. It is
-/// tinted green while the lead waits for the user to merge it, and grey
-/// otherwise.
+/// pill holding the [lead]'s number and how many [others] there are. It takes
+/// the lead's stage colour and merge glyph while the lead waits for the user
+/// to merge it (green) or has merged (purple), and is grey otherwise.
 class const SessionPullRequestMark({
   super.key,
   required final SessionPullRequestWatch lead,
@@ -26,9 +26,14 @@ class const SessionPullRequestMark({
     final colors = context.prego.colors;
     final stage = PullRequestWatchStage.of(status: lead.status);
     final look = pullRequestWatchLook(context: context, stage: stage);
-    final toMerge = stage == PullRequestWatchStage.toMerge;
-    final foreground = toMerge ? colors.textSuccessPrimary : colors.textSecondary;
-    final background = toMerge ? colors.textSuccessPrimary.withValues(alpha: 0.16) : colors.bgTertiary;
+    final tinted = switch (stage) {
+      PullRequestWatchStage.toMerge || PullRequestWatchStage.mergedToday => true,
+      PullRequestWatchStage.agentOnIt ||
+      PullRequestWatchStage.waiting ||
+      PullRequestWatchStage.mergesAutomatically => false,
+    };
+    final foreground = tinted ? look.color : colors.textSecondary;
+    final background = tinted ? look.color.withValues(alpha: 0.16) : colors.bgTertiary;
     return Semantics(
       label: context.loc.sessionListWatchingPullRequests(others, "${lead.number}", look.words),
       excludeSemantics: true,
@@ -45,7 +50,7 @@ class const SessionPullRequestMark({
                   child: Padding(
                     padding: const EdgeInsetsDirectional.only(end: 3),
                     child: Icon(
-                      toMerge ? TablerRegular.git_merge : TablerRegular.git_pull_request,
+                      tinted ? look.glyph : TablerRegular.git_pull_request,
                       size: _glyphSize,
                       color: foreground,
                     ),

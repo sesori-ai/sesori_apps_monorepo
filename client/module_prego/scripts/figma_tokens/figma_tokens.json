@@ -2122,6 +2122,26 @@
         }
       },
       {
+        "name": "Colors/Text/text-done-primary (600)",
+        "resolvedType": "COLOR",
+        "valuesByMode": {
+          "75:2": {
+            "r": 0.5843137502670288,
+            "g": 0.1882352977991104,
+            "b": 1,
+            "a": 1,
+            "_alias": "Colors/Purple/600"
+          },
+          "75:4": {
+            "r": 0.7333333492279053,
+            "g": 0.4627451002597809,
+            "b": 1,
+            "a": 1,
+            "_alias": "Colors/Purple/400"
+          }
+        }
+      },
+      {
         "name": "Colors/Border/border-primary",
         "resolvedType": "COLOR",
         "valuesByMode": {
