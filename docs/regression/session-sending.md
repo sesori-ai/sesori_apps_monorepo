@@ -2,8 +2,8 @@
 
 ## Capability
 
-A live root session can be sent into another session, on any harness and
-across harnesses. The source's own agent writes a handoff summary in a normal
+A live root session can be merged into another session, on any harness and
+across harnesses; the app calls the action "merge", the code and API "send". The source's own agent writes a handoff summary in a normal
 turn. The bridge saves the source's whole transcript as a Markdown file for
 the target, then prompts the target with the summary and the file's path. The
 source's turn folds into a one-line marker; the target shows the handoff as a
@@ -20,7 +20,7 @@ the file and what a prompt to a running target does.
 
 ### Menu entry
 
-- "Send to another session…" is in the shared session menu, after Mark as read
+- "Merge into another session…" is in the shared session menu, after Mark as read
   or unread and before Archive. That menu backs four surfaces: the phone's
   session row and session page, and the desktop sidebar row and session page.
 - Only a live root session offers it. Archived and sub-agent sessions don't.
@@ -28,16 +28,16 @@ the file and what a prompt to a running target does.
 ### Busy source
 
 - A source that is running gets no sheet. A warning alert says "“<source>” is
-  still working. Send it when it finishes." and offers Stop for 8 s. Stop stops
+  still working. Merge it when it finishes." and offers Stop for 8 s. Stop stops
   the source; a stop that fails shows "Couldn't stop “<source>”". The user then
-  opens the menu again to send.
+  opens the menu again to merge.
 
-### Send sheet
+### Merge sheet
 
-- "Send to another session" opens as a bottom sheet under touch and a dialog
-  under a pointer. It holds a "To" row ("Choose a session" until one is
-  picked), an "Archive this session after sending" switch and a Send button
-  that stays disabled until a target is picked.
+- "Merge into another session" opens as a bottom sheet under touch and a
+  dialog under a pointer. It holds an "Into" row ("Choose a session" until one
+  is picked), an "Archive this session after merging" switch and a Merge
+  button that stays disabled until a target is picked.
 - The switch is on by default and remembers its last value for the next send.
   It is read before the sheet opens, so it never flips while the sheet slides
   in.
@@ -48,7 +48,7 @@ the file and what a prompt to a running target does.
 
 ### Session picker
 
-- The "To" row opens "Choose a session": a popover under a pointer or on a
+- The "Into" row opens "Choose a session": a popover under a pointer or on a
   wide layout, otherwise a bottom sheet at 70 % height that keeps its search
   field still while matches narrow. Each opening starts with a blank search.
 - With a blank search it lists the newest sessions of every project. Typing
@@ -58,22 +58,23 @@ the file and what a prompt to a running target does.
   name, with the project's path only when two listed projects share a name. A
   "No project" session names none; a row left with only its title keeps the
   others' height, its title centred.
-- A running session adds what a send does to it, from its plugin's declared
+- A running session adds what a merge does to it, from its plugin's declared
   busy-prompt handling: "Running" where the prompt steers into the running
-  turn, and "Running: sending stops its current turn" where it stops the turn.
+  turn, and "Running: merging stops its current turn" where it stops the turn.
   A bridge that could not list its plugins shows "Running" for every running
   session.
 
 ### Sending and its outcome
 
-- Send closes the sheet and shows a loading alert: "Sending to “<target>”.
+- Merge closes the sheet and shows a loading alert: "Merging into “<target>”.
   “<source>” is writing a summary first." The outcome replaces it when the
   bridge answers, whichever page the user is on by then.
-- Sent: "Sent to “<target>”" with Open, which opens the target in its project.
-  With the archive switch on, the alert reads "Sent to “<target>”. Archived
-  “<source>”." and offers Open and Undo for the five-second Undo window.
+- Sent: "Merged into “<target>”" with Open, which opens the target in its
+  project. With the archive switch on, the alert reads "Merged into
+  “<target>”. Archived “<source>”." and offers Open and Undo for the
+  five-second Undo window.
 - A bridge without the route (its route-not-found 404) shows "Update Sesori on
-  this computer to send sessions." with the bridge-update action.
+  this computer to merge sessions." with the bridge-update action.
 - No answer (the 16-minute request timeout or a dropped connection after the
   request went out, typically a phone left in the background while the source
   writes) is not a final answer yet. The bridge finishes the send regardless,
@@ -85,13 +86,13 @@ the file and what a prompt to a running target does.
     above, and archives the source when the switch was on, as a direct answer
     would.
   - The source's newest request for the target marked not sent shows
-    "Couldn't send “<source>”"; the reason was in the lost answer.
-  - When neither shows in time, "Couldn't confirm the send. Check
+    "Couldn't merge “<source>”"; the reason was in the lost answer.
+  - When neither shows in time, "Couldn't confirm the merge. Check
     “<target>”." with Open. Nothing is archived. Only one of these outcomes
     ever shows for a send.
   - Moving to another computer meanwhile stops the reads and shows nothing.
 - A refusal shows its own error text (below). Any other failure shows
-  "Couldn't send “<source>”". Neither archives anything.
+  "Couldn't merge “<source>”". Neither archives anything.
 - When the app has switched to another computer before the answer, nothing
   shows.
 - Analytics: see [Analytics](analytics.md) (`session_sent_to_session`).
@@ -103,23 +104,23 @@ The bridge answers a send that did not happen with 409 and a
 
 | Code | Shown | When |
 |---|---|---|
-| `sameSession` | Couldn't send: a session can't be sent into itself. | The ids match. |
-| `sourceArchived` | Couldn't send: “<source>” is archived. | |
-| `targetArchived` | Couldn't send: “<target>” is archived. | Including one archived between the pick and the send, or while the summary is written. |
-| `sourceNotRoot` | Couldn't send: “<source>” is a sub-agent's session. | |
-| `sourceEmpty` | Couldn't send: “<source>” has nothing to send yet. | The source has no messages. |
-| `sourceBusy` | Couldn't send: “<source>” is still working. | It started a turn after the menu was opened. |
-| `sourceAwaitingInput` | Couldn't send: “<source>” is waiting for your answer. | A pending permission or question. |
-| `sourceUnavailable` | Couldn't send: “<source>” didn't respond. | Its running backend can't report statuses, it refused the summary request, or the bridge is shutting down. |
-| `sourceOptionsUnavailable` | Couldn't send: “<source>” uses a model or setting that's no longer available. Send it a message with another model, then try again. | The source's saved options are stale and the bridge's correction could not fix them. |
-| `summaryStopped` | Couldn't send: the summary was stopped. | The user stopped the source, archive stopped it, or the bridge shut down. |
-| `summaryFailed` | Couldn't send: the summary failed. | The summary turn ended in an error. |
-| `summaryTimedOut` | Couldn't send: the summary took too long. | No summary within 15 minutes. |
-| `summaryMissing` | Couldn't send: the summary came back empty. | |
-| `transcriptUnavailable` | Couldn't send: “<source>”'s conversation couldn't be read. | The history could not be read or the file could not be saved. |
-| `targetRefused` | Couldn't send: “<target>” didn't accept it. Or "Couldn't send: <reason>" with the harness's own reason. | |
-| `targetOptionsUnavailable` | Couldn't send: “<target>” uses a model or setting that's no longer available. Send it a message with another model, then try again. | As for the source. |
-| `unknown` | Couldn't send “<source>” | A code from a newer bridge. |
+| `sameSession` | Couldn't merge: a session can't be merged into itself. | The ids match. |
+| `sourceArchived` | Couldn't merge: “<source>” is archived. | |
+| `targetArchived` | Couldn't merge: “<target>” is archived. | Including one archived between the pick and the send, or while the summary is written. |
+| `sourceNotRoot` | Couldn't merge: “<source>” is a sub-agent's session. | |
+| `sourceEmpty` | Couldn't merge: “<source>” has nothing to merge yet. | The source has no messages. |
+| `sourceBusy` | Couldn't merge: “<source>” is still working. | It started a turn after the menu was opened. |
+| `sourceAwaitingInput` | Couldn't merge: “<source>” is waiting for your answer. | A pending permission or question. |
+| `sourceUnavailable` | Couldn't merge: “<source>” didn't respond. | Its running backend can't report statuses, it refused the summary request, or the bridge is shutting down. |
+| `sourceOptionsUnavailable` | Couldn't merge: “<source>” uses a model or setting that's no longer available. Send it a message with another model, then try again. | The source's saved options are stale and the bridge's correction could not fix them. |
+| `summaryStopped` | Couldn't merge: the summary was stopped. | The user stopped the source, archive stopped it, or the bridge shut down. |
+| `summaryFailed` | Couldn't merge: the summary failed. | The summary turn ended in an error. |
+| `summaryTimedOut` | Couldn't merge: the summary took too long. | No summary within 15 minutes. |
+| `summaryMissing` | Couldn't merge: the summary came back empty. | |
+| `transcriptUnavailable` | Couldn't merge: “<source>”'s conversation couldn't be read. | The history could not be read or the file could not be saved. |
+| `targetRefused` | Couldn't merge: “<target>” didn't accept it. Or "Couldn't merge: <reason>" with the harness's own reason. | |
+| `targetOptionsUnavailable` | Couldn't merge: “<target>” uses a model or setting that's no longer available. Send it a message with another model, then try again. | As for the source. |
+| `unknown` | Couldn't merge “<source>” | A code from a newer bridge. |
 
 ### Bridge flow
 
@@ -162,18 +163,18 @@ The bridge answers a send that did not happen with 409 and a
 
 - The summary request and the agent's reply never show as messages. The
   turn folds into one centred line: "Writing a summary for <target>…" while
-  the agent writes, then "Summary sent to <target> · Open" or "Couldn't send
-  to <target>". "another session" stands in for an untitled target.
+  the agent writes, then "Merged into <target> · Open" or "Couldn't merge
+  into <target>". "another session" stands in for an untitled target.
 - The line keeps one height in every state, and only its words and icon
   cross-fade, so nothing around it moves when the turn ends.
 - Once the turn has ended, tapping the line opens the agent's reply in a
   "Handoff summary" sheet; Open opens the target.
-- A send that did not complete still folds its exchange, as "Couldn't send
-  to …", both live and after a reload. A summary request the bridge still
+- A send that did not complete still folds its exchange, as "Couldn't merge
+  into …", both live and after a reload. A summary request the bridge still
   lists as queued shows as the marker, never as a plain prompt.
 - Sending fades the marker in where the request lands, with no "Working…" row
   before it and no jump in the transcript. Stop during the summary changes it
-  straight from "Writing a summary…" to "Couldn't send to …", with no
+  straight from "Writing a summary…" to "Couldn't merge into …", with no
   "Working…" row in between, whether or not the harness echoed the request
   (Codex and Claude both).
 - The summary request belongs to the bridge: it is never restored into the
@@ -187,7 +188,7 @@ The bridge answers a send that did not happen with 409 and a
 - While a send is in flight, the source's row in the session list shows a
   send glyph in place of the running sparkle, drifting forward and fading on a
   1.2 s loop. Under reduce motion the glyph stands still, with no loop. Its
-  meta line cross-fades to "Sending to “<target>”…" ("Session" for an untitled
+  meta line cross-fades to "Merging into “<target>”…" ("Session" for an untitled
   target, as in the alerts) and back when the send ends. Waiting for input
   still wins over sending.
 - The sending device shows it from the request until its answer, including
@@ -282,7 +283,7 @@ flight.
   the marker appears.
 - After Stop during the summary, the request shows as a bubble, live or after
   a reload, returns to the composer, or a "Working…" row shows between
-  "Writing a summary…" and "Couldn't send to …".
+  "Writing a summary…" and "Couldn't merge into …".
 - A half-written summary reaches the target, or the target receives anything
   after a refusal.
 - The transcript includes an earlier send's summary exchange, or transcript
@@ -293,7 +294,7 @@ flight.
 - Show all moves or resizes the card, or the collapsed card shows clipped glyphs between its fade and Show all.
 - The source's row keeps its sparkle while a send is in flight (on the
   sending device, or on another device while the source writes), keeps
-  "Sending to …" after the send ends, or changes height as it swaps.
+  "Merging into …" after the send ends, or changes height as it swaps.
 
 ## Known Limitations
 

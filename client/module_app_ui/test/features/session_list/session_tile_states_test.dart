@@ -215,12 +215,12 @@ void main() {
         // Mid cross-fade, only the incoming state speaks.
         await tester.pump(const Duration(milliseconds: 100));
         expect(find.bySemanticsLabel(RegExp("Running")), findsNothing);
-        expect(find.bySemanticsLabel(RegExp("Sending to “Target”…")), findsOneWidget);
+        expect(find.bySemanticsLabel(RegExp("Merging into “Target”…")), findsOneWidget);
         await tester.pump(const Duration(seconds: 1));
 
         expect(find.byType(PregoAiLoader), findsNothing);
         expect(find.byIcon(TablerRegular.send), findsOneWidget);
-        expect(find.text("Sending to “Target”…"), findsOneWidget);
+        expect(find.text("Merging into “Target”…"), findsOneWidget);
         expect(find.text("Project"), findsNothing);
         // Nothing moves: the row keeps its size and the title its place.
         expect(tester.getSize(find.byType(SessionTile)), rowSize);

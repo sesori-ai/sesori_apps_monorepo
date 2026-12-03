@@ -67,7 +67,7 @@ void main() {
     // Every action lands in the flat anchored panel's InkWell rows…
     expect(find.widgetWithText(InkWell, "Rename"), findsOneWidget);
     expect(find.widgetWithText(InkWell, "Mark as unread"), findsOneWidget);
-    expect(find.widgetWithText(InkWell, "Send to another session…"), findsOneWidget);
+    expect(find.widgetWithText(InkWell, "Merge into another session…"), findsOneWidget);
     expect(find.widgetWithText(InkWell, "Archive"), findsOneWidget);
     expect(find.widgetWithText(InkWell, "Delete"), findsOneWidget);
     expect(find.byType(PregoBottomSheet), findsNothing);
@@ -158,7 +158,7 @@ void main() {
     expect(find.widgetWithText(InkWell, "Rename"), findsNothing);
     expect(find.widgetWithText(InkWell, "Unarchive"), findsNothing);
     expect(find.widgetWithText(InkWell, "Archive"), findsNothing);
-    expect(find.widgetWithText(InkWell, "Send to another session…"), findsNothing);
+    expect(find.widgetWithText(InkWell, "Merge into another session…"), findsNothing);
     expect(find.widgetWithText(InkWell, "Delete"), findsOneWidget);
   });
 
@@ -169,7 +169,7 @@ void main() {
     await longPressTile(tester, title: "Sub-agent");
 
     expect(find.widgetWithText(InkWell, "Rename"), findsOneWidget);
-    expect(find.widgetWithText(InkWell, "Send to another session…"), findsNothing);
+    expect(find.widgetWithText(InkWell, "Merge into another session…"), findsNothing);
   });
 
   testWidgets("archiving hides the row at once, and Undo brings it back", (tester) async {

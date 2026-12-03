@@ -109,7 +109,7 @@ void main() {
     // Each opening starts from a blank search, as its empty field shows.
     verify(() => search.setQuery(query: "")).called(1);
 
-    expect(find.text("demo-app · Running: sending stops its current turn"), findsOneWidget);
+    expect(find.text("demo-app · Running: merging stops its current turn"), findsOneWidget);
     expect(find.text("demo-app · Running"), findsOneWidget);
     expect(find.text("demo-app"), findsOneWidget);
   });
