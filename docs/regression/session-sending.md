@@ -3,7 +3,7 @@
 ## Capability
 
 A live root session can be merged into another session, on any harness and
-across harnesses; the app calls the action "merge", the code and API "send". The source's own agent writes a handoff summary in a normal
+across harnesses. The source's own agent writes a handoff summary in a normal
 turn. The bridge saves the source's whole transcript as a Markdown file for
 the target, then prompts the target with the summary and the file's path. The
 source's turn folds into a one-line marker; the target shows the handoff as a
