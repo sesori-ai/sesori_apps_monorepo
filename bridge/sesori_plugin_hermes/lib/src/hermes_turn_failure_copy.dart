@@ -66,6 +66,15 @@ const Map<String, String> _turnFailureTemplates = {
       "won't help. On OpenRouter: Workspaces → Guardrails → set Prompt injection detection to Redact or Flag, or "
       "allowlist the phrase under Settings → Privacy; the matched pattern names are in the error details.\n\n"
       "Provider said: {summary}",
+  // 0.23.6 (read on 2026-12-03): a rejected reasoning level (`reasoning_configuration`).
+  "reasoning_configuration":
+      "{label} rejected the configured reasoning level for {model}. Choose an available reasoning effort in the "
+      "session/model settings or the relevant auxiliary task's reasoning_effort setting.\n\nProvider said: {summary}",
+  // 0.23.6 (read on 2026-12-03): a provider that does not serve the request's region (`region_blocked`).
+  "region_blocked":
+      "{label} doesn't serve requests from the region this one came from, so '{model}' can't be reached from here; "
+      "your key is fine. Switch to a provider that serves your region with /model (or route through one that "
+      "does).\n\nProvider said: {summary}",
   "data_policy_denied":
       "This conversation holds a result from a connected app that may only go to a model that does not train on "
       "your data, and '{model}' on {label} can't promise that. Switch models with /model, run /compress to "
@@ -80,6 +89,10 @@ const Map<String, String> _turnFailureTemplates = {
   "auth_api_key":
       "{label} rejected your API key, so the model can't be reached. Update it in Settings → Providers, or run "
       "`hermes setup` in a terminal.\n\nProvider said: {summary}",
+  // 0.23.6 (read on 2026-12-03): `_DISCONTINUED_LOGIN_COPY`, a rejected sign-in
+  // that can no longer be renewed (Qwen OAuth); `{remedy}` names the switch.
+  "auth_discontinued_login":
+      "{label} rejected your saved sign-in, so the model can't be reached. {remedy}\n\nProvider said: {summary}",
   // content_policy_copy (sent with a leading "⚠️ ").
   "content_policy":
       "{label}'s safety filter refused this request, so the model didn't answer. Try rewording your message or "
