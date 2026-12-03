@@ -147,9 +147,10 @@ gives the agent their path.
   vision-capable selected model must receive the exact image; a model or account
   rejection remains a visible backend failure rather than silently dropping it.
 - Grok Build's descriptor advertises prompt attachments and the shared ACP mapper
-  sends bounded inline image parts. Grok forwards each one to the model as an
-  image part and replays it in order on `session/load`; it drops an image under
-  8×8 pixels and tells the model so.
+  sends bounded inline image parts. Probed on 1.0.30 and 1.0.100 against a
+  loopback fake endpoint, Grok forwarded each one to the model as an image part
+  and replayed it in order on `session/load`; it drops an image under 8×8
+  pixels and tells the model so.
 - During new-session submission, one memory-only snapshot retains the exact
   attachment identities only until success, in-route restoration, or background
   settlement. A failed current-route launch restores those attachments together
@@ -451,6 +452,10 @@ older than file uploads).
   initialized CLI capability. Image acceptance can vary by selected model and
   account entitlement; a visible upstream rejection is expected coverage, not a
   bridge failure.
+- Grok's inline images are verified only on 1.0.30 and 1.0.100 against a
+  loopback fake endpoint (see `docs/HARNESS_CAPABILITIES.md`, "Saved prompt
+  files"). A real xAI model's handling and releases 1.0.5 to 1.0.29 are
+  unverified, and the descriptor does not gate the capability by version.
 - Cursor path-only generated images are read locally inside its plugin and
   delivered as bounded attachments; the host path still never crosses the wire.
 - Older apps continue to request inline delivery by default, and newer apps

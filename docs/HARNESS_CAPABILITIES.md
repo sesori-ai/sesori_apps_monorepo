@@ -1598,7 +1598,8 @@ bytes as a `data:image/png;base64,` URL, and a fresh process's `session/load`
 replayed the image block with identical data after the text. Grok drops an
 image under 8×8 pixels and tells the model so instead. 1.0.30 behaved the same
 although its `initialize` advertised `promptCapabilities.image: false`; 1.0.92
-and later advertise `true`. A real xAI model's handling was not exercised.
+and later advertise `true`. A real xAI model's handling was not exercised, and
+releases 1.0.5 to 1.0.29 were not probed.
 
 Whether the agent can then read a saved file
 depends on the harness, because the folder is outside the session's working
