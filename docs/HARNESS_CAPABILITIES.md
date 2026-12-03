@@ -649,7 +649,7 @@ sub-agents finish.
 
 ## OpenCode v2 adapter
 
-Startup selects the v2 adapter for 2.0.11 or newer; the generated surface and managed downloads target 2.4.3.
+Startup selects the v2 adapter for 2.0.11 or newer; the generated surface and managed downloads target 2.4.4.
 V1 PATH behavior is unchanged (minimum 1.14.0). Managed v1 upgrades migrate the native database one-way.
 
 | Capability | Status |
@@ -1570,7 +1570,7 @@ live one.
 |---|---|
 | Cursor | ✅ The account/plan gate ("Check your settings to continue"), live and after history load. |
 | Oh My Pi | ✅ An aborted reply that produced nothing, which OMP sends as its bare abort reason ("Interrupted by user" after a stop, "Request was aborted" otherwise): after history load, and live when a failed request never streamed. The stop's reason is the Stopped line (see Stopped turns), named like the live stop's line so a reload keeps one; "Request was aborted" stays a red notice. Wording read in the OMP 18.20.2 source on 2026-11-15. ⚠️ From 19.4.2 a turn whose final provider request fails (not a refusal, an abort or an agent-loop error) still streams the provider's error text as a plain reply, and then fails `session/prompt` with JSON-RPC `-32603` "Internal error: Provider request failed" (data: provider, model, HTTP status) instead of ending it with `end_turn`. Sesori then fails the turn and adds that message as a red notice below the reply. Probed offline with a loopback provider answering HTTP 400 on 2026-12-03; 19.4.0 ended the same turn with `end_turn` and only the reply. |
-| Hermes | ✅ The English failure copy Hermes sends as its final response, live and after history load: retries exhausted (including the stream-lifetime cap), first-attempt rate limits, usage limits, rejected credentials, unknown models, content policy, prompt-injection guardrail rejections, data-policy refusals, billing, the Nous free tier's refusals and outage, loop errors, context overflow, cut-off actions, shutdown, the "No reply:" explanations for exits that fail the turn (a stop on a pending tool result, no answer after all retries, a local context window too small, an error near the iteration limit, repeated errors, and every session-storage failure), a scheduled-job chat, a missing working folder and a chat whose launch API key is gone (in other languages by its untranslated `Details: launch_credentials_unavailable (<field>: <detail>)` line after a one-line notice naming the same key; Hermes's other translated copy stays a plain reply). Hermes saves a different row for a failed turn ("Your request was not processed…", "This turn did not complete. Some actions may already have run…" after a tool ran, or "An automated delivery was interrupted…" for a lost cron or webhook turn, and "This message was refused by the model's safety filter…" for a refused turn); it replays as the turn's notice, so a turn that failed outside Sesori still shows one, and a reload of a turn seen live shows only Hermes's live reason, followed by the row's warning when actions may already have run. Wording read in the Hermes 0.21.5 source on 2026-11-09, the 0.23.1 source on 2026-11-12 and the 0.23.2 source on 2026-11-17, and checked unchanged in the 0.23.3 source on 2026-11-20, the 0.23.4 source on 2026-11-24 and the 0.23.5 source on 2026-11-28. Hermes appends its generic "Your request was not processed…" row to a live reason; Sesori drops it so the notice reads the same live and after a reload. Hermes then fails the prompt with `admitted_turn_failed`, which adds no second notice; when the model streamed part of a reply first, Hermes sends no failure text, so that failed prompt shows as Hermes's own "Your request was not processed…" notice. ⚠️ A reasoning-only stop stays a reply, since it carries the model's last thoughts, and so do the "No reply:" explanations for exits that do not fail the turn (no reply after retries, a partial stream recovered, prior context shown, restart limits, budget or iteration limit reached, an interrupted call). 🚫 Hermes does not report its provider retries over ACP, so such a turn shows "Working…" for about 6.5 minutes before the error arrives. |
+| Hermes | ✅ The English failure copy Hermes sends as its final response, live and after history load: retries exhausted (including the stream-lifetime cap), first-attempt rate limits, usage limits, rejected credentials (including a sign-in that can no longer be renewed, such as Qwen OAuth), unknown models, a rejected reasoning level, a provider that does not serve the request's region, content policy, prompt-injection guardrail rejections, data-policy refusals, billing, the Nous free tier's refusals and outage, loop errors, context overflow, cut-off actions, shutdown, the "No reply:" explanations for exits that fail the turn (a stop on a pending tool result, no answer after all retries, a local context window too small, an error near the iteration limit, repeated errors, and every session-storage failure), a scheduled-job chat, a missing working folder and a chat whose launch API key is gone (in other languages by its untranslated `Details: launch_credentials_unavailable (<field>: <detail>)` line after a one-line notice naming the same key; Hermes's other translated copy stays a plain reply). Hermes saves a different row for a failed turn ("Your request was not processed…", "This turn did not complete. Some actions may already have run…" after a tool ran, or "An automated delivery was interrupted…" for a lost cron or webhook turn, and "This message was refused by the model's safety filter…" for a refused turn); it replays as the turn's notice, so a turn that failed outside Sesori still shows one, and a reload of a turn seen live shows only Hermes's live reason, followed by the row's warning when actions may already have run. Wording read in the Hermes 0.21.5 source on 2026-11-09, the 0.23.1 source on 2026-11-12, the 0.23.2 source on 2026-11-17 and the 0.23.6 source on 2026-12-03, and checked unchanged in the 0.23.3 source on 2026-11-20, the 0.23.4 source on 2026-11-24 and the 0.23.5 source on 2026-11-28. Hermes appends its generic "Your request was not processed…" row to a live reason; Sesori drops it so the notice reads the same live and after a reload. Hermes then fails the prompt with `admitted_turn_failed`, which adds no second notice; when the model streamed part of a reply first, Hermes sends no failure text, so that failed prompt shows as Hermes's own "Your request was not processed…" notice. ⚠️ A reasoning-only stop stays a reply, since it carries the model's last thoughts, and so do the "No reply:" explanations for exits that do not fail the turn (no reply after retries, a partial stream recovered, prior context shown, restart limits, budget or iteration limit reached, an interrupted call). 🚫 Hermes does not report its provider retries over ACP, so such a turn shows "Working…" for about 6.5 minutes before the error arrives. |
 | DeepSeek | ✅ A turn DeepSeek's content safety review refused, from adapter 0.2.4 (DeepSeek Harness 0.2.2-rc.4): the adapter sends the harness's "DeepSeek refused to answer under its content safety review…" explanation, with the provider's reason such as a blocked image, as one message under a `deepseek-refusal-` id, then ends the prompt with `refusal`, which adds no second notice. The plugin shows that message as an error notice, live and after history load. Other DeepSeek turn failures still fail the prompt with the adapter's generic error. Not yet seen live: a real refusal needs a provider credential. |
 
 Claude Code does not need text matching: it tags a failed turn's assistant
@@ -1585,8 +1585,23 @@ since neither a login nor setup can clear them.
 
 The bridge core saves every prompt file that doesn't reach the plugin as an
 inline image under `~/.sesori/uploads/<sessionId>/` and gives the agent a text
-note with the path, the same way for every harness. Grok takes no inline
-images, so its images are saved too. Whether the agent can then read the file
+note with the path, the same way for every harness. Every current harness
+takes inline images, so images go inline and are not saved.
+
+Grok Build sends inline images to its model. Checked on 2026-12-03 against
+1.0.100 with the production launch (`--no-auto-update agent --no-leader stdio`)
+in an isolated home and with outbound network denied, Grok pointed by
+`config.toml` at a loopback fake OpenAI-compatible endpoint: a `session/prompt`
+with a text block and a 32×32 PNG image block reached the endpoint as the user
+message's text part followed by an `image_url` part holding the PNG's exact
+bytes as a `data:image/png;base64,` URL, and a fresh process's `session/load`
+replayed the image block with identical data after the text. Grok drops an
+image under 8×8 pixels and tells the model so instead. 1.0.30 behaved the same
+although its `initialize` advertised `promptCapabilities.image: false`; 1.0.92
+and later advertise `true`. A real xAI model's handling was not exercised, and
+releases 1.0.5 to 1.0.29 were not probed.
+
+Whether the agent can then read a saved file
 depends on the harness, because the folder is outside the session's working
 directory, like the local paths Sesori inserts as text when a file is dropped
 on a bridge on the same computer:
@@ -1760,11 +1775,11 @@ sends none. In both modes `wait_agent` renders as a "Waiting for N sub-agents" t
 this mapping keep their generic `Spawn_agent` card, because their child was
 never registered.
 
-⁴ Copilot CLI (plugin targets 1.0.118) runs custom agents as subagents. When
+⁴ Copilot CLI (plugin targets 1.0.119) runs custom agents as subagents. When
 probed on 1.0.80, inside the supported range (minimum 1.0.78), its Agent Client
 Protocol server exposed no subagent lifecycle, no child session, and only the
 turn-wide `session/cancel`. Copilot's changelog says ACP clients receive
-subagent IDs since 1.0.81; Sesori has not re-probed on the 1.0.118 pin and maps
+subagent IDs since 1.0.81; Sesori has not re-probed on the 1.0.119 pin and maps
 no Copilot sub-agent data, so these cells stay 🚫 until a probe confirms usable
 sub-agent identity, lifecycle and per-child stop.
 
