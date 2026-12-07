@@ -170,7 +170,9 @@ concrete problem can justify a documented temporary hold with a resolution path.
   rollout history, input/approval/auth requests, code mode, subagents, model
   discovery and experimental gates. Core/TUI/`exec --json` events are not
   automatically app-server notifications; `turn/completed` is not Pi's settled
-  event. Prove ownership before replacing queue, retry, interrupt or history code.
+  event. Diff method sets from the `=> "method"` entries in
+  `app-server-protocol/src/protocol/common.rs`: the generated `schema/json`
+  files omit experimental methods, including `thread/sample`. Prove ownership before replacing queue, retry, interrupt or history code.
   Check provider admission (`ModelProviderError`): on 0.166.0 to 0.167.x a turn
   on a thread whose `modelProvider` differs from the configured one fails with
   `modelProviderMismatch`, so Sesori sends only `model` on `thread/start`. From
