@@ -70,7 +70,7 @@ no-op for remote/attach plugins.
 
 The managed runtime is pinned in `sesori_plugin_opencode/lib/src/runtime/open_code_runtime_manifest.dart`:
 
-1. Resolve the stable `@opencode/cli` npm version and its `anomalyco/opencode` source tag. The legacy `opencode-ai` package and GitHub latest release can remain on v1.
+1. Resolve the stable `@opencode/cli` npm version and its `anomalyco/opencode` source tag. The legacy `opencode-ai` package can remain on v1; GitHub latest has selected the v2 line since 2.4.5.
 2. Download all six `@opencode/cli-{darwin,linux,windows}-{arm64,x64}` versioned `.tgz` archives; verify npm integrity and independently compute SHA-256.
 3. Update `targetVersion` and the six manifest hashes. Preserve `ArchiveFormat.tarGz`, `package/bin/opencode[.exe]` and the single-binary layout; verify actual archive members.
 4. Regenerate v2 REST models, audit/regenerate its SSE manifest, and run focused model/API/event tests. Keep v1 outputs separate.
