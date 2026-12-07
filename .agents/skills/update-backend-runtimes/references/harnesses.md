@@ -254,7 +254,7 @@ concrete problem can justify a documented temporary hold with a resolution path.
   show up without a signed-in session. A new option's ACP `category` needs a
   `session/new`: the offline custom-provider mode below lists `mode`, `model`
   and `allow_all` (category `permissions`) without sign-in, but not Context
-  Size, which needs an authenticated session (1.0.122). The shared parser takes the
+  Size (observed on 1.0.122); its category needs an authenticated session. The shared parser takes the
   first option of `model`, `mode` and `thought_level`, so check it does not
   reuse one of those.
 - **Probe:** production current-host install, isolated `COPILOT_HOME` and
@@ -268,8 +268,8 @@ concrete problem can justify a documented temporary hold with a resolution path.
   (`COPILOT_OFFLINE=true`, `COPILOT_PROVIDER_TYPE=openai`,
   `COPILOT_PROVIDER_BASE_URL` set to the local test proxy's `/v1` URL,
   `COPILOT_PROVIDER_API_KEY` set to its local key, and `COPILOT_MODEL` set to its
-  test model) sends model traffic to the proxy (verified on 1.0.118 to 1.0.122
-  for permission prompts). Offline mode does not itself stop other traffic, so
+  test model) sends model traffic to the proxy (verified on 1.0.118, 1.0.119
+  and 1.0.122 for permission prompts). Offline mode does not itself stop other traffic, so
   run it under `env -i` with only those variables, inside the loopback-only
   sandbox above.
 - **Verify:** manifest/descriptor and affected adapter tests plus analyzer.
