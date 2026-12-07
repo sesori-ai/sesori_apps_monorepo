@@ -244,15 +244,17 @@ concrete problem can justify a documented temporary hold with a resolution path.
   between versions do not work. For the audit, diff the digest-checked
   `github-copilot-X.Y.Z-<os>-<arch>.tgz` release assets instead: they hold
   readable `cli-main.js`, `changelog.json` and `copilot-sdk/generated/*.d.ts`
-  (verified on 1.0.112 to 1.0.119). The ACP server itself lives in the native
+  (verified on 1.0.112 to 1.0.122). The ACP server itself lives in the native
   `prebuilds/<os>-<arch>/runtime.node`, not in `cli-main.js`. From 1.0.115 its
   ACP method names are no longer literal strings, so check the method surface
   with the network-denied, unauthenticated probe instead: bogus-session calls
   answer "not found" for implemented methods and `-32601` for absent ones.
   Session option labels and their validation errors are still readable there,
   which is how new options (1.0.116's "Context Size", `allow_all`'s `auto`)
-  show up without a signed-in session. A new option's ACP `category` is only
-  visible from an authenticated `session/new`; the shared parser takes the
+  show up without a signed-in session. A new option's ACP `category` needs a
+  `session/new`: the offline custom-provider mode below lists `mode`, `model`
+  and `allow_all` (category `permissions`) without sign-in, but not Context
+  Size, which needs an authenticated session (1.0.122). The shared parser takes the
   first option of `model`, `mode` and `thought_level`, so check it does not
   reuse one of those.
 - **Probe:** production current-host install, isolated `COPILOT_HOME` and
@@ -266,7 +268,7 @@ concrete problem can justify a documented temporary hold with a resolution path.
   (`COPILOT_OFFLINE=true`, `COPILOT_PROVIDER_TYPE=openai`,
   `COPILOT_PROVIDER_BASE_URL` set to the local test proxy's `/v1` URL,
   `COPILOT_PROVIDER_API_KEY` set to its local key, and `COPILOT_MODEL` set to its
-  test model) sends model traffic to the proxy (verified on 1.0.118 and 1.0.119
+  test model) sends model traffic to the proxy (verified on 1.0.118 to 1.0.122
   for permission prompts). Offline mode does not itself stop other traffic, so
   run it under `env -i` with only those variables, inside the loopback-only
   sandbox above.
