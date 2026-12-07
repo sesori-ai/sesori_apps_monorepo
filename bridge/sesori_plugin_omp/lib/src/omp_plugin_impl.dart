@@ -161,10 +161,12 @@ class OmpPlugin._({
   /// deletion persists an empty untitled replacement session
   /// (https://github.com/can1357/oh-my-pi/issues/19068), and `session/new`
   /// alone still writes an empty untitled session file at once, which
-  /// `session/list` returns with `messageCount` 0 (verified on 19.4.2). An
-  /// entry with zero messages and no title holds nothing to show: it is that
-  /// leftover or a session never prompted, and one Sesori created keeps its
-  /// bridge row.
+  /// `session/list` returns with `messageCount` 0 through 19.4.6. From 19.4.7
+  /// OMP hides those stubs from `session/list` itself and deletes them on
+  /// `session/close` (verified on 19.4.8); the filter stays for older PATH
+  /// installs. An entry with zero messages and no title holds nothing to
+  /// show: it is that leftover or a session never prompted, and one Sesori
+  /// created keeps its bridge row.
   /// A missing or non-int count keeps the entry.
   @override
   bool includeListedSession({required AcpSessionInfo info}) {
