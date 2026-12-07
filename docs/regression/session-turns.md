@@ -399,6 +399,13 @@ defaults and queued client sends coherent.
   matching subtask and are never rendered as user messages, while user text
   that merely discusses the envelope stays visible. Forwarded sub-agent frames
   render in the sub-agent's child session, never as a root turn.
+- When a resumed Claude process closes a background task its transcript left
+  running (`task_notification` with `reason: unfinished_at_resume`), the CLI
+  ends that notice with a result of its own (`origin.kind:
+  task-notification`) before it reads the prompt that woke the process. The
+  prompt stays busy until its own result. Failure signal: a prompt sent to a
+  session whose last run left a background task going flashes idle before
+  its reply streams, or its error never surfaces as the prompt's turn error.
 - Grok's autonomous wake-up turn, which no prompt settles, finalizes its
   streamed text when its `turn_completed` releases the root hold, and a tool
   call Grok reported `completed` stays completed when it moves a shell to the

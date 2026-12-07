@@ -846,6 +846,14 @@ final class ClaudeSessionProcessRepository({
         for (final pending in process.pendingTurns) {
           if (pending.settled) continue;
           if (!pending.started) break;
+          // A resumed CLI answers the notice of a background task its
+          // transcript left unfinished with a result of its own, before it
+          // reads the prompt behind it; that prompt has not run yet. An early
+          // echo is the bridge's own, so only the CLI's echo shows it was read.
+          if (message.originKind == ClaudeMessageOriginKind.taskNotification &&
+              (!pending.replayObserved || process.earlyEchoIds.contains(pending.messageId))) {
+            break;
+          }
           pending.settled = true;
           if (!pending.outcome.isCompleted) pending.outcome.complete(outcome);
         }

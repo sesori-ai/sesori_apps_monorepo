@@ -482,6 +482,10 @@ final class const ClaudeResultMessage({
   required final ClaudeTerminalReason terminalReason,
   required final List<String> errors,
   required final int? apiErrorStatus,
+
+  /// What started the turn this result ends: `taskNotification` when the
+  /// CLI answered a background task's notification on its own.
+  required final ClaudeMessageOriginKind originKind,
   required super.sessionId,
   required super.uuid,
 }) extends ClaudeStreamMessage {
@@ -497,6 +501,7 @@ final class const ClaudeResultMessage({
       terminalReason: ClaudeTerminalReason.parse(json["terminal_reason"]),
       errors: _stringList(json["errors"]),
       apiErrorStatus: _intOrNull(json["api_error_status"]),
+      originKind: ClaudeMessageOriginKind.parse(kind: _mapOrEmpty(json["origin"])["kind"]),
       sessionId: sessionId,
       uuid: uuid,
     );
