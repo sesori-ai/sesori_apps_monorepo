@@ -1227,6 +1227,30 @@ void main() {
       expect(await abort.timeout(const Duration(seconds: 2)), isA<PluginAbortAccepted>());
     });
 
+    test("a resumed process's notice of an unfinished task does not settle the prompt dispatched behind it", () async {
+      unawaited(harness.enqueue("first"));
+      final process = await harness.firstProcess;
+      await waitForFrame(process, "user");
+
+      // A resumed CLI closes a background task the transcript left unfinished
+      // and ends that notification with a result of its own, after the
+      // handshake but before it reads the prompt.
+      process.emit(_unfinishedAtResumeFrame());
+      process.emit(_initFrame());
+      process.emit(_taskNotificationResult());
+      await pump();
+
+      expect(harness.service.currentWorkState, PluginWorkState.busy);
+      expect(harness.events.whereType<BridgeSseSessionIdle>(), isEmpty);
+
+      process.emit(_replayOf(_userFrames(process).single, uuid: "replay-first"));
+      process.emit(_assistantTextFrame(text: "hi"));
+      process.emit(_result());
+      await harness.waitForIdle();
+
+      expect(harness.events.whereType<BridgeSseSessionIdle>(), hasLength(1));
+    });
+
     test("a stop tears the process down and cancels its tasks; keep with no tasks does the same", () async {
       unawaited(harness.enqueue("first"));
       final process = await harness.firstProcess;
@@ -1877,6 +1901,29 @@ Map<String, Object?> _taskNotificationFrame() => {
   "tool_use_id": "toolu-agent",
   "status": "completed",
   "summary": "hi",
+};
+
+/// The frames Claude Code 2.1.337 sends when a resumed process closes a
+/// background agent that its transcript left running, with the ids replaced.
+Map<String, Object?> _unfinishedAtResumeFrame() => {
+  "type": "system",
+  "subtype": "task_notification",
+  "session_id": testSessionId,
+  "task_id": "orphan-agent",
+  "status": "failed",
+  "reason": "unfinished_at_resume",
+  "task_type": "local_agent",
+  "output_file": "",
+  "summary": "Background agent \"Wait\" didn't finish before the previous session ended",
+};
+
+Map<String, Object?> _initFrame() => {"type": "system", "subtype": "init", "session_id": testSessionId};
+
+Map<String, Object?> _taskNotificationResult() => {
+  ..._result(),
+  "num_turns": 0,
+  "result": "",
+  "origin": {"kind": "task-notification"},
 };
 
 Map<String, Object?> _scheduleWakeupFrame({required int delaySeconds}) => _assistantFrame(
