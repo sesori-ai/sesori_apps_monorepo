@@ -1227,29 +1227,33 @@ void main() {
       expect(await abort.timeout(const Duration(seconds: 2)), isA<PluginAbortAccepted>());
     });
 
-    test("a resumed process's notice of an unfinished task does not settle the prompt dispatched behind it", () async {
-      unawaited(harness.enqueue("first"));
-      final process = await harness.firstProcess;
-      await waitForFrame(process, "user");
+    for (final isSynthetic in [false, true]) {
+      test("a resumed process's notice of an unfinished task does not settle the "
+          "${isSynthetic ? "synthetic " : ""}prompt dispatched behind it", () async {
+        unawaited(harness.enqueue("first", isSynthetic: isSynthetic));
+        final process = await harness.firstProcess;
+        await waitForFrame(process, "user");
 
-      // A resumed CLI closes a background task the transcript left unfinished
-      // and ends that notification with a result of its own, after the
-      // handshake but before it reads the prompt.
-      process.emit(_unfinishedAtResumeFrame());
-      process.emit(_initFrame());
-      process.emit(_taskNotificationResult());
-      await pump();
+        // A resumed CLI closes a background task the transcript left unfinished
+        // and ends that notification with a result of its own, after the
+        // handshake but before it reads the prompt.
+        process.emit(_unfinishedAtResumeFrame());
+        process.emit(_initFrame());
+        process.emit(_taskNotificationResult());
+        await pump();
 
-      expect(harness.service.currentWorkState, PluginWorkState.busy);
-      expect(harness.events.whereType<BridgeSseSessionIdle>(), isEmpty);
+        expect(harness.service.currentWorkState, PluginWorkState.busy);
+        expect(harness.events.whereType<BridgeSseSessionIdle>(), isEmpty);
 
-      process.emit(_replayOf(_userFrames(process).single, uuid: "replay-first"));
-      process.emit(_assistantTextFrame(text: "hi"));
-      process.emit(_result());
-      await harness.waitForIdle();
+        final written = _userFrames(process).single;
+        process.emit(_replayOf(written, uuid: written.field<String>("uuid")));
+        process.emit(_assistantTextFrame(text: "hi"));
+        process.emit(_result());
+        await harness.waitForIdle();
 
-      expect(harness.events.whereType<BridgeSseSessionIdle>(), hasLength(1));
-    });
+        expect(harness.events.whereType<BridgeSseSessionIdle>(), hasLength(1));
+      });
+    }
 
     test("a stop tears the process down and cancels its tasks; keep with no tasks does the same", () async {
       unawaited(harness.enqueue("first"));
@@ -1706,10 +1710,11 @@ final class _ServiceHarness({
     String? command,
     ClaudePermissionMode? permissionMode,
     bool fastMode = false,
+    bool isSynthetic = false,
   }) {
     return service
         .enqueueTurn(
-          isSynthetic: false,
+          isSynthetic: isSynthetic,
           sessionId: testSessionId,
           directory: "/tmp/project",
           createNew: true,
