@@ -196,7 +196,9 @@ concrete problem can justify a documented temporary hold with a resolution path.
   installer checks the `PATH` of the process running it, not the environment
   passed to the child, so a host `codex` on `PATH` blocks the managed install.
   Start the probe with a system-only `PATH` and an absolute Dart path (the asdf
-  shim fails under it). If the probe's process adapter wraps commands in
+  shim fails under it; get the path with `asdf which dart` inside the worktree).
+  `codex login status` fails inside the deny-default sandbox with "Error loading
+  configuration: Operation not permitted"; the probe does not need it. If the probe's process adapter wraps commands in
   `sandbox-exec`, make it throw `ProcessException` when a bare executable is
   not on the allowlisted `PATH`; otherwise the installer's PATH check sees a
   failed command instead of a missing one and refuses with "The global Codex
@@ -275,7 +277,9 @@ concrete problem can justify a documented temporary hold with a resolution path.
   test model) sends model traffic to the proxy (verified on 1.0.118, 1.0.119
   and 1.0.122 for permission prompts). Offline mode does not itself stop other traffic, so
   run it under `env -i` with only those variables, inside the loopback-only
-  sandbox above.
+  sandbox above. No probe client is kept in the repository; a short
+  newline-delimited JSON-RPC client that sends `initialize`, `session/new` and
+  `session/prompt`, and answers `session/request_permission`, is enough.
 - **Verify:** manifest/descriptor and affected adapter tests plus analyzer.
 
 ## Cursor
@@ -309,7 +313,9 @@ concrete problem can justify a documented temporary hold with a resolution path.
   `subagent_state_update` shapes and Task `rawInput`, and settings. Report
   inaccessible upstream source rather than guessing from CLI UX. String-diffing
   the downloaded `dist-package/*.js` bundles of the two builds is a cheap check
-  for added or removed ACP methods.
+  for added or removed ACP methods. Before diffing modules, rename short minified
+  identifiers to placeholders: the minifier renames them between builds, which
+  showed about 1,170 false changes on 2026-12-07.
 
 ## Claude Code
 
@@ -664,7 +670,11 @@ concrete problem can justify a documented temporary hold with a resolution path.
   which were `x.ai/fs/` plus a field name and `x.ai/interject` plus a heading).
   Credential-free prompt and replay probes work against a loopback fake
   OpenAI-compatible server named as a model's `base_url` in the isolated
-  `config.toml`, with a dummy key (used on 2026-12-03 for inline images).
+  `config.toml`, with a dummy key (used on 2026-12-03 for inline images). The
+  keys used were `[models] default = "<id>"` and a `[model.<id>]` table with
+  `model`, `name`, `base_url = "http://127.0.0.1:<port>/v1"`, `api_key`,
+  `api_backend = "chat_completions"`, `context_window` and, for images,
+  `vision = true`.
   Do not execute the remote installer just to discover a release. A source-to-
   binary association is useful evidence but is not a routine pin gate for this
   direct CLI.
