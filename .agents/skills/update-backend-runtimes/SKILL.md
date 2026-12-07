@@ -265,8 +265,12 @@ than re-asking the same decision or enforcing superseded pin-blocking language.
   through. Start from `(deny default)`, add no broader network rule than
   `(allow network-outbound (remote ip "localhost:*"))`, and confirm the boundary
   with a request to a reachable external host that fails with a sandbox denial.
-  Fresh HOME alone is not a security boundary.
-  Diagnose a denied path precisely; required ancestor metadata does not justify
+  Fresh HOME alone is not a security boundary. Run every candidate command
+  inside the boundary, `--version` included (in 2026-12-07, one version check
+  ran with the real HOME and read local config).
+  Diagnose a denied path precisely; on macOS, `/usr/bin/python3` is a shim
+  that needs read access to the selected Xcode developer directory, such as
+  `/Applications/Xcode.app`; required ancestor metadata does not justify
   broad filesystem, execution, write or network access.
 - Use the production installer/extractor and candidate manifest/validator with
   disposable roots, not the descriptor's still-current pin or a generic tar
