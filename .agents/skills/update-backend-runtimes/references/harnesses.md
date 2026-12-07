@@ -15,9 +15,10 @@ concrete problem can justify a documented temporary hold with a resolution path.
 ## OpenCode
 
 - **Source:** stable `@opencode/cli` npm version and matching `anomalyco/opencode`
-  source tag, resolved to an immutable commit. As verified 2026-11-12, v2 tags
-  get GitHub releases too, but GitHub latest and `opencode-ai` still select v1;
-  recheck both channels rather than assuming they identify the same protocol.
+  source tag, resolved to an immutable commit. As verified 2026-12-07, GitHub
+  latest selects the v2 line, while the `opencode-ai` npm package's `latest`
+  still selects v1 and is not a v2 channel; recheck both channels rather than
+  assuming they identify the same protocol.
 - **Pin:** `bridge/sesori_plugin_opencode/lib/src/runtime/open_code_runtime_manifest.dart`.
   Preserve `minPathVersion`; `targetVersion` drives `bundledVersion`. PATH v1
   remains supported. Every managed upgrade (v1 to v2, and between v2 releases

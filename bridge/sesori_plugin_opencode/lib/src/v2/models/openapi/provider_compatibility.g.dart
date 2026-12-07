@@ -1,5 +1,5 @@
 // GENERATED FILE - DO NOT EDIT BY HAND
-// Source: anomalyco/opencode@v2.4.4 (5b84793faccfc258d866080ae3d9bdc3586c6ae9)
+// Source: anomalyco/opencode@v2.4.5 (891bb1ba27226896e237752663fa4d9e5067ed1d)
 
 import 'package:meta/meta.dart';
 import 'model_cache_format.g.dart';
@@ -17,6 +17,7 @@ class ProviderCompatibility {
     required this.supportsPromptCacheKey,
     required this.streamUsage,
     required this.cacheFormat,
+    required this.requireSignature,
     required this.mediaInput,
   });
 
@@ -30,6 +31,7 @@ class ProviderCompatibility {
       supportsPromptCacheKey: json["supportsPromptCacheKey"] as bool?,
       streamUsage: json["streamUsage"] as bool?,
       cacheFormat: json["cacheFormat"] == null ? null : ModelCacheFormat.fromJson(json["cacheFormat"] as String),
+      requireSignature: json["requireSignature"] as bool?,
       mediaInput: json["mediaInput"] == null ? null : ModelMediaInput.fromJson(json["mediaInput"] as String),
     );
   }
@@ -44,6 +46,7 @@ class ProviderCompatibility {
       "supportsPromptCacheKey": ?supportsPromptCacheKey,
       "streamUsage": ?streamUsage,
       "cacheFormat": ?cacheFormat?.toJson(),
+      "requireSignature": ?requireSignature,
       "mediaInput": ?mediaInput?.toJson(),
     };
   }
@@ -59,6 +62,7 @@ class ProviderCompatibility {
     bool? supportsPromptCacheKey,
     bool? streamUsage,
     ModelCacheFormat? cacheFormat,
+    bool? requireSignature,
     ModelMediaInput? mediaInput,
   }) {
     return ProviderCompatibility(
@@ -70,6 +74,7 @@ class ProviderCompatibility {
       supportsPromptCacheKey: supportsPromptCacheKey ?? this.supportsPromptCacheKey,
       streamUsage: streamUsage ?? this.streamUsage,
       cacheFormat: cacheFormat ?? this.cacheFormat,
+      requireSignature: requireSignature ?? this.requireSignature,
       mediaInput: mediaInput ?? this.mediaInput,
     );
   }
@@ -86,10 +91,11 @@ class ProviderCompatibility {
           other.supportsPromptCacheKey == supportsPromptCacheKey &&
           other.streamUsage == streamUsage &&
           other.cacheFormat == cacheFormat &&
+          other.requireSignature == requireSignature &&
           other.mediaInput == mediaInput);
 
   @override
-  int get hashCode => Object.hash(reasoningField, requireReasoning, maxTokensField, requireFinishReason, requireAssistantAfterTool, supportsPromptCacheKey, streamUsage, cacheFormat, mediaInput);
+  int get hashCode => Object.hash(reasoningField, requireReasoning, maxTokensField, requireFinishReason, requireAssistantAfterTool, supportsPromptCacheKey, streamUsage, cacheFormat, requireSignature, mediaInput);
 
   final String? reasoningField;
   final bool? requireReasoning;
@@ -99,5 +105,6 @@ class ProviderCompatibility {
   final bool? supportsPromptCacheKey;
   final bool? streamUsage;
   final ModelCacheFormat? cacheFormat;
+  final bool? requireSignature;
   final ModelMediaInput? mediaInput;
 }

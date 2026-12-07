@@ -1,5 +1,5 @@
 // GENERATED FILE - DO NOT EDIT BY HAND
-// Source: anomalyco/opencode@v2.4.4 (5b84793faccfc258d866080ae3d9bdc3586c6ae9)
+// Source: anomalyco/opencode@v2.4.5 (891bb1ba27226896e237752663fa4d9e5067ed1d)
 
 import 'package:meta/meta.dart';
 import 'model_cache_format.g.dart';
@@ -17,6 +17,7 @@ class ModelCompatibility {
     required this.supportsPromptCacheKey,
     required this.streamUsage,
     required this.cacheFormat,
+    required this.requireSignature,
     required this.supportsThinkingBlockBinding,
     required this.supportsEffortUpdates,
     required this.supportsSystemUpdates,
@@ -33,6 +34,7 @@ class ModelCompatibility {
       supportsPromptCacheKey: json["supportsPromptCacheKey"] as bool?,
       streamUsage: json["streamUsage"] as bool?,
       cacheFormat: json["cacheFormat"] == null ? null : ModelCacheFormat.fromJson(json["cacheFormat"] as String),
+      requireSignature: json["requireSignature"] as bool?,
       supportsThinkingBlockBinding: json["supportsThinkingBlockBinding"] as bool?,
       supportsEffortUpdates: json["supportsEffortUpdates"] as bool?,
       supportsSystemUpdates: json["supportsSystemUpdates"] as bool?,
@@ -50,6 +52,7 @@ class ModelCompatibility {
       "supportsPromptCacheKey": ?supportsPromptCacheKey,
       "streamUsage": ?streamUsage,
       "cacheFormat": ?cacheFormat?.toJson(),
+      "requireSignature": ?requireSignature,
       "supportsThinkingBlockBinding": ?supportsThinkingBlockBinding,
       "supportsEffortUpdates": ?supportsEffortUpdates,
       "supportsSystemUpdates": ?supportsSystemUpdates,
@@ -68,6 +71,7 @@ class ModelCompatibility {
     bool? supportsPromptCacheKey,
     bool? streamUsage,
     ModelCacheFormat? cacheFormat,
+    bool? requireSignature,
     bool? supportsThinkingBlockBinding,
     bool? supportsEffortUpdates,
     bool? supportsSystemUpdates,
@@ -82,6 +86,7 @@ class ModelCompatibility {
       supportsPromptCacheKey: supportsPromptCacheKey ?? this.supportsPromptCacheKey,
       streamUsage: streamUsage ?? this.streamUsage,
       cacheFormat: cacheFormat ?? this.cacheFormat,
+      requireSignature: requireSignature ?? this.requireSignature,
       supportsThinkingBlockBinding: supportsThinkingBlockBinding ?? this.supportsThinkingBlockBinding,
       supportsEffortUpdates: supportsEffortUpdates ?? this.supportsEffortUpdates,
       supportsSystemUpdates: supportsSystemUpdates ?? this.supportsSystemUpdates,
@@ -101,13 +106,14 @@ class ModelCompatibility {
           other.supportsPromptCacheKey == supportsPromptCacheKey &&
           other.streamUsage == streamUsage &&
           other.cacheFormat == cacheFormat &&
+          other.requireSignature == requireSignature &&
           other.supportsThinkingBlockBinding == supportsThinkingBlockBinding &&
           other.supportsEffortUpdates == supportsEffortUpdates &&
           other.supportsSystemUpdates == supportsSystemUpdates &&
           other.mediaInput == mediaInput);
 
   @override
-  int get hashCode => Object.hash(reasoningField, requireReasoning, maxTokensField, requireFinishReason, requireAssistantAfterTool, supportsPromptCacheKey, streamUsage, cacheFormat, supportsThinkingBlockBinding, supportsEffortUpdates, supportsSystemUpdates, mediaInput);
+  int get hashCode => Object.hash(reasoningField, requireReasoning, maxTokensField, requireFinishReason, requireAssistantAfterTool, supportsPromptCacheKey, streamUsage, cacheFormat, requireSignature, supportsThinkingBlockBinding, supportsEffortUpdates, supportsSystemUpdates, mediaInput);
 
   final String? reasoningField;
   final bool? requireReasoning;
@@ -117,6 +123,7 @@ class ModelCompatibility {
   final bool? supportsPromptCacheKey;
   final bool? streamUsage;
   final ModelCacheFormat? cacheFormat;
+  final bool? requireSignature;
   final bool? supportsThinkingBlockBinding;
   final bool? supportsEffortUpdates;
   final bool? supportsSystemUpdates;

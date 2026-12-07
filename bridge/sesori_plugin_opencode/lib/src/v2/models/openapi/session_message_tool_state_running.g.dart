@@ -1,5 +1,5 @@
 // GENERATED FILE - DO NOT EDIT BY HAND
-// Source: anomalyco/opencode@v2.4.4 (5b84793faccfc258d866080ae3d9bdc3586c6ae9)
+// Source: anomalyco/opencode@v2.4.5 (891bb1ba27226896e237752663fa4d9e5067ed1d)
 
 import 'package:collection/collection.dart';
 import 'package:meta/meta.dart';
@@ -10,12 +10,14 @@ class SessionMessageToolStateRunning implements SessionMessageToolState {
   const SessionMessageToolStateRunning({
     required this.input,
     required this.metadata,
+    required this.data,
   });
 
   factory SessionMessageToolStateRunning.fromJson(Map<String, dynamic> json) {
     return SessionMessageToolStateRunning(
       input: json["input"] as Map<String, dynamic>,
       metadata: json["metadata"] as Map<String, dynamic>,
+      data: json["data"] as Object?,
     );
   }
 
@@ -25,6 +27,7 @@ class SessionMessageToolStateRunning implements SessionMessageToolState {
       "status": "running",
       "input": input,
       "metadata": metadata,
+      "data": ?data,
     };
   }
 
@@ -33,10 +36,12 @@ class SessionMessageToolStateRunning implements SessionMessageToolState {
   SessionMessageToolStateRunning copyWith({
     Map<String, dynamic>? input,
     Map<String, dynamic>? metadata,
+    Object? data,
   }) {
     return SessionMessageToolStateRunning(
       input: input ?? this.input,
       metadata: metadata ?? this.metadata,
+      data: data ?? this.data,
     );
   }
 
@@ -45,11 +50,13 @@ class SessionMessageToolStateRunning implements SessionMessageToolState {
       identical(this, other) ||
       (other is SessionMessageToolStateRunning &&
           const DeepCollectionEquality().equals(other.input, input) &&
-          const DeepCollectionEquality().equals(other.metadata, metadata));
+          const DeepCollectionEquality().equals(other.metadata, metadata) &&
+          const DeepCollectionEquality().equals(other.data, data));
 
   @override
-  int get hashCode => Object.hash(const DeepCollectionEquality().hash(input), const DeepCollectionEquality().hash(metadata));
+  int get hashCode => Object.hash(const DeepCollectionEquality().hash(input), const DeepCollectionEquality().hash(metadata), const DeepCollectionEquality().hash(data));
 
   final Map<String, dynamic> input;
   final Map<String, dynamic> metadata;
+  final Object? data;
 }
