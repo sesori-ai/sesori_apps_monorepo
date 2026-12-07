@@ -476,8 +476,8 @@ concrete problem can justify a documented temporary hold with a resolution path.
   under `PI_CODING_AGENT_DIR`, so with the flag nothing is ever listed.
   Through `19.4.6`, `session/list` returns that file with
   `_meta.messageCount` 0 and no title. From `19.4.7` OMP hides never-prompted
-  stubs from `session/list` and deletes them on `session/close`, while
-  `session/load` by id still finds them (verified on `19.4.8`). The plugin's
+  stubs from `session/list`; an unclosed stub stays loadable by id (verified
+  on `19.4.8`), and `session/close` deletes its file. The plugin's
   listing filter stays while the floor predates `19.4.7`. Confirm both shapes
   on each bump.
   Also run the model-restore probe on a session whose saved model was removed.
