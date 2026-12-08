@@ -38,3 +38,23 @@ abstract class SesoriProfileCalendar with _$SesoriProfileCalendar {
     required Map<String, String> agentNames,
   }) = _SesoriProfileCalendar;
 }
+
+/// A profile's agents and its skills, grouped by who loads them. A skill
+/// whose audience this app does not know is in no group.
+@Freezed()
+abstract class SesoriProfileSkills with _$SesoriProfileSkills {
+  const factory({
+    /// Oldest first, without Sesori.
+    required List<SesoriAgentSummary> agents,
+
+    /// The skills Sesori and every agent load, newest first.
+    required List<SesoriSkill> everyone,
+
+    /// The skills only Sesori loads, newest first.
+    required List<SesoriSkill> sesoriOnly,
+
+    /// Each agent's own skills, newest first, by agent id, with an entry for
+    /// every agent.
+    required Map<String, List<SesoriSkill>> byAgent,
+  }) = _SesoriProfileSkills;
+}

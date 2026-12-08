@@ -4,6 +4,7 @@ import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show Par
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../repositories/learning_repository.dart";
 import "../repositories/models/sesori_agent.dart";
 import "../repositories/models/sesori_profile.dart";
 import "../repositories/models/session_notice.dart";
@@ -46,6 +47,7 @@ class const SesoriSetupRefusedException({required final SesoriSetupRefusal reaso
 class SesoriSetupService({
   required final SesoriProfileRepository _profiles,
   required final SesoriAgentRepository _agents,
+  required final LearningRepository _learning,
   required final QuestionPageRepository _pages,
   required final TodoRepository _todos,
   required final SessionRepository _sessions,
@@ -191,17 +193,21 @@ class SesoriSetupService({
   }
 
   /// [profile] as the app lists it, with how many of its questions and
-  /// To-dos wait for the user.
+  /// To-dos wait for the user, and its agents and skills.
   Future<SesoriProfileSummary> _summary({required SesoriProfile profile, required SesoriAgent? orchestrator}) async {
-    final (questions, todos, session) = await (
+    final (questions, todos, session, members) = await (
       _pages.countPending(profileId: profile.id),
       _todos.countOpen(profileId: profile.id),
       _orchestratorSession(orchestrator: orchestrator),
+      _agents.membersOfProfile(profileId: profile.id),
     ).wait;
     return SesoriProfileSummary(
       id: profile.id,
       name: profile.name,
+      pluginId: profile.orchestratorPluginId,
       openCount: questions + todos,
+      agentCount: members.where((member) => member.role == SesoriAgentRole.agent).length,
+      skillCount: _learning.countSkills(profileId: profile.id),
       orchestrator: session,
     );
   }

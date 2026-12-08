@@ -9,8 +9,24 @@ import "package:test/test.dart";
 class _MockSesoriProfileService() extends Mock implements SesoriProfileService;
 
 const _codex = SesoriEligibleHarness(pluginId: "codex", name: "Codex", available: true);
-const _main = SesoriProfileSummary(id: "main", name: "Main", openCount: 0, orchestrator: null);
-const _game = SesoriProfileSummary(id: "game", name: "Game idea", openCount: 0, orchestrator: null);
+const _main = SesoriProfileSummary(
+  id: "main",
+  name: "Main",
+  pluginId: "claude",
+  openCount: 0,
+  agentCount: 0,
+  skillCount: 0,
+  orchestrator: null,
+);
+const _game = SesoriProfileSummary(
+  id: "game",
+  name: "Game idea",
+  pluginId: "claude",
+  openCount: 0,
+  agentCount: 0,
+  skillCount: 0,
+  orchestrator: null,
+);
 const _ready = SesoriComputerState.ready(
   bridgeId: "computer-a",
   sesori: SesoriState(profiles: [_main], eligibleHarnesses: [_codex]),

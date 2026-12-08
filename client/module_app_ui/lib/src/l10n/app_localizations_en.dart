@@ -5365,6 +5365,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriProfileOpen => 'Open';
 
   @override
+  String sesoriProfileMembers(int agents, int skills) {
+    String _temp0 = intl.Intl.pluralLogic(
+      agents,
+      locale: localeName,
+      other: 'Sesori + $agents agents',
+      one: 'Sesori + 1 agent',
+      zero: 'Sesori alone',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      skills,
+      locale: localeName,
+      other: '$skills skills',
+      one: '1 skill',
+    );
+    return '$_temp0 · $_temp1';
+  }
+
+  @override
   String sesoriProfileWaiting(String profile, int count) {
     return '$profile, $count waiting';
   }
@@ -5785,8 +5803,167 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriFirstRunSetUpAi => 'Set up an AI';
 
   @override
-  String get sesoriFirstRunFooter => 'You can change this later in Settings › Sesori\'s AI.';
+  String get sesoriFirstRunFooter => 'Sesori\'s AI is shown in Settings.';
 
   @override
   String get sesoriDefaultProfileName => 'Main';
+
+  @override
+  String settingsSesoriSection(String profile) {
+    return 'Sesori · $profile';
+  }
+
+  @override
+  String get settingsSesoriAi => 'Sesori\'s AI';
+
+  @override
+  String get settingsSesoriNoProfile => 'Open a Sesori profile to change its settings.';
+
+  @override
+  String get settingsSesoriRetry => 'Retry';
+
+  @override
+  String get settingsCheckInsTitle => 'Check-ins';
+
+  @override
+  String get settingsCheckInsOff => 'Off';
+
+  @override
+  String settingsCheckInsEverySummary(String interval) {
+    return 'Every $interval';
+  }
+
+  @override
+  String settingsCheckInsMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String settingsCheckInsHours(int hours) {
+    String _temp0 = intl.Intl.pluralLogic(
+      hours,
+      locale: localeName,
+      other: '$hours hours',
+      one: '1 hour',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsCheckInsSesoriSection => 'Sesori checks in by itself';
+
+  @override
+  String get settingsCheckInsEvery => 'Every';
+
+  @override
+  String get settingsCheckInsMoreOften => 'Check in more often';
+
+  @override
+  String get settingsCheckInsLessOften => 'Check in less often';
+
+  @override
+  String get settingsCheckInsOnlyBetween => 'Only between';
+
+  @override
+  String get settingsCheckInsFrom => 'From';
+
+  @override
+  String get settingsCheckInsUntil => 'Until';
+
+  @override
+  String get settingsCheckInsDailyLimit => 'Daily limit';
+
+  @override
+  String settingsCheckInsPerDay(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count a day',
+      one: '1 a day',
+      zero: 'Off',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsCheckInsLowerLimit => 'Lower the daily limit';
+
+  @override
+  String get settingsCheckInsRaiseLimit => 'Raise the daily limit';
+
+  @override
+  String get settingsCheckInsSaveFailed => 'Couldn\'t save. Your last saved settings are back.';
+
+  @override
+  String get settingsCheckInsEmptyWindow => 'Pick a start and an end that differ.';
+
+  @override
+  String get settingsCheckInsLoadFailed => 'Couldn\'t load check-ins';
+
+  @override
+  String get settingsCheckInsAgents => 'Agents';
+
+  @override
+  String get settingsCheckInsAgentRunning => 'Running';
+
+  @override
+  String settingsCheckInsAgentPaused(String reason) {
+    return 'Paused by itself · $reason';
+  }
+
+  @override
+  String get settingsCheckInsNoAgents => 'No agents yet';
+
+  @override
+  String get settingsCheckInsAgentsLoadFailed => 'Couldn\'t load agents';
+
+  @override
+  String get settingsCheckInsFooter =>
+      'Agents set their own rhythm within your limits and can pause themselves when stuck.';
+
+  @override
+  String get settingsSkillsTitle => 'Skills';
+
+  @override
+  String get settingsSkillsEveryone => 'Everyone · Sesori and all agents';
+
+  @override
+  String get settingsSkillsSesoriOnly => 'Sesori only';
+
+  @override
+  String get settingsSkillsAgents => 'Agents';
+
+  @override
+  String settingsSkillsLearnedBySesori(String day) {
+    return 'Learned by Sesori · $day';
+  }
+
+  @override
+  String settingsSkillsLearnedByAgent(String agent, String day) {
+    return 'Learned by $agent · $day';
+  }
+
+  @override
+  String settingsSkillsLearnedByRemovedAgent(String day) {
+    return 'Learned by a removed agent · $day';
+  }
+
+  @override
+  String settingsSkillsAgentCount(String agent, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count skills',
+      one: '1 skill',
+    );
+    return '$agent · $_temp0';
+  }
+
+  @override
+  String settingsSkillsAgentNewest(String skill, String day) {
+    return 'Newest: $skill · $day';
+  }
+
+  @override
+  String get settingsSkillsEmpty => 'What Sesori and its agents learn shows here.';
 }

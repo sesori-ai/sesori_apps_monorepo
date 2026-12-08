@@ -11,8 +11,24 @@ class _MockSesoriProfileService() extends Mock implements SesoriProfileService;
 
 class _MockInboxRepository() extends Mock implements InboxRepository;
 
-const _main = SesoriProfileSummary(id: "main", name: "Main", openCount: 0, orchestrator: null);
-const _work = SesoriProfileSummary(id: "work", name: "Work", openCount: 0, orchestrator: null);
+const _main = SesoriProfileSummary(
+  id: "main",
+  name: "Main",
+  pluginId: "claude",
+  openCount: 0,
+  agentCount: 0,
+  skillCount: 0,
+  orchestrator: null,
+);
+const _work = SesoriProfileSummary(
+  id: "work",
+  name: "Work",
+  pluginId: "claude",
+  openCount: 0,
+  agentCount: 0,
+  skillCount: 0,
+  orchestrator: null,
+);
 
 SesoriComputerState _ready({required SesoriProfileSummary profile}) => SesoriComputerState.ready(
   bridgeId: "computer-a",

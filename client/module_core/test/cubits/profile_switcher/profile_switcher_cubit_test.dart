@@ -15,13 +15,19 @@ const _harness = SesoriEligibleHarness(pluginId: "codex", name: "Codex", availab
 const _main = SesoriProfileSummary(
   id: "main",
   name: "Main",
+  pluginId: "claude",
   openCount: 0,
+  agentCount: 0,
+  skillCount: 0,
   orchestrator: SesoriOrchestratorSummary(projectId: "scratch", sessionId: "orchestrator-main"),
 );
 const _game = SesoriProfileSummary(
   id: "game",
   name: "Game idea",
+  pluginId: "claude",
   openCount: 2,
+  agentCount: 0,
+  skillCount: 0,
   orchestrator: SesoriOrchestratorSummary(projectId: "scratch", sessionId: "orchestrator-game"),
 );
 const _sesori = SesoriState(profiles: [_main, _game], eligibleHarnesses: [_harness]);
@@ -156,7 +162,10 @@ void main() {
     const added = SesoriProfileSummary(
       id: "added",
       name: "Added",
+      pluginId: "claude",
       openCount: 0,
+      agentCount: 0,
+      skillCount: 0,
       orchestrator: SesoriOrchestratorSummary(projectId: "scratch", sessionId: "orchestrator-added"),
     );
     computer.add(

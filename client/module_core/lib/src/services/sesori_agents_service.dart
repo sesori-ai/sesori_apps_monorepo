@@ -8,7 +8,7 @@ import "../repositories/calendar_repository.dart";
 import "models/sesori_agent_loads.dart";
 
 /// Joins a profile's agents with its calendar for the agents list, an
-/// agent's page and the calendar.
+/// agent's page and the calendar, and with its skills for Settings.
 @lazySingleton
 class SesoriAgentsService({
   required final AgentsRepository _agentsRepository,
@@ -31,6 +31,21 @@ class SesoriAgentsService({
     return switch (agents) {
       SuccessResponse(:final data) => ApiResponse.success(SesoriAgentRoster(agents: data, nextDueAt: nextDueAt)),
       ErrorResponse(:final error) => ApiResponse.error(error),
+    };
+  }
+
+  /// [profileId]'s agents and every one of its skills, grouped by who loads
+  /// them.
+  Future<ApiResponse<SesoriProfileSkills>> loadProfileSkills({required String profileId}) async {
+    final (agents, skills) = await (
+      _agentsRepository.listAgents(profileId: profileId),
+      _agentsRepository.listProfileSkills(profileId: profileId),
+    ).wait;
+    return switch ((agents, skills)) {
+      (SuccessResponse(data: final agents), SuccessResponse(data: final skills)) => ApiResponse.success(
+        _groupedSkills(agents: agents, skills: skills),
+      ),
+      (ErrorResponse(:final error), _) || (_, ErrorResponse(:final error)) => ApiResponse.error(error),
     };
   }
 
@@ -105,4 +120,26 @@ Map<String, int> _nextScheduledFires({required SesoriCalendar calendar}) {
     if (known == null || dueAt < known) next[owner] = dueAt;
   }
   return next;
+}
+
+SesoriProfileSkills _groupedSkills({required List<SesoriAgentSummary> agents, required List<SesoriSkill> skills}) {
+  final newestFirst = [...skills]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+  return SesoriProfileSkills(
+    agents: agents,
+    everyone: [
+      for (final skill in newestFirst)
+        if (skill.audience is SesoriSkillAudienceEveryone) skill,
+    ],
+    sesoriOnly: [
+      for (final skill in newestFirst)
+        if (skill.audience is SesoriSkillAudienceSesori) skill,
+    ],
+    byAgent: {
+      for (final agent in agents)
+        agent.id: [
+          for (final skill in newestFirst)
+            if (skill.audience case SesoriSkillAudienceAgents(:final agentIds) when agentIds.contains(agent.id)) skill,
+        ],
+    },
+  );
 }

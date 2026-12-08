@@ -214,6 +214,13 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
     if ((toChat ?? false) && mounted) _select(tab: SesoriTab.chat);
   }
 
+  /// Shows the Chat tab when Settings closes onto the chat, such as after
+  /// Ask Sesori on an agent's page opened from there.
+  Future<void> _openSettings() async {
+    final toChat = await context.pushRoute<SesoriReturnedToChat>(const AppRoute.settings());
+    if ((toChat ?? false) && mounted) _select(tab: SesoriTab.chat);
+  }
+
   void _select({required SesoriTab tab}) {
     if (tab == _tab) return;
     FocusScope.of(context).unfocus();
@@ -292,7 +299,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
           onCalendar: () => unawaited(context.pushRoute(const AppRoute.sesoriCalendar())),
           onSwitchComputer: widget.onSwitchComputer,
           onManageComputers: widget.onManageComputers,
-          onSettings: () => unawaited(context.pushRoute(const AppRoute.settings())),
+          onSettings: () => unawaited(_openSettings()),
         ),
         const _AnimatedBanner(),
         Expanded(

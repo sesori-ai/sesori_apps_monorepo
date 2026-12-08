@@ -142,6 +142,7 @@ void main() {
       setup: SesoriSetupService(
         profiles: profiles,
         agents: agents,
+        learning: learning,
         pages: QuestionPageRepository(
           dao: SesoriQuestionPageDao(database: db),
           clock: clock,
