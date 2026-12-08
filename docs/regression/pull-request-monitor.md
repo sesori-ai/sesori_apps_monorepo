@@ -94,7 +94,11 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
   last polled, titled with the PR title and an empty body, then the `automatically-merged` label. HTTP 409 means the
   head changed; an indeterminate answer is reconciled against the PR (merged at that head is success, open at another
   head is a changed head, anything else unknown). A rejected or unknown merge keeps the label and is not retried on an
-  unchanged PR; the result goes to every watcher once. A merge stays a success when the merged label cannot be added.
+  unchanged PR; the result goes to every watcher once. Until a merge succeeds the PR is listed as To merge, not
+  Merges automatically. Activity that keeps the label (an approval, finished checks) retries the merge in the report
+  that follows; a push or new feedback first withdraws the label, and the quiet report that labels it again makes a
+  fresh attempt. A pending label change holds the retry back. Failure signal: a PR whose auto-merge failed stays under Merges automatically, or is merged again
+  without any change. A merge stays a success when the merged label cannot be added.
   An agent turning auto-merge on removes a ready label the PR already carries, so it merges only after a fresh
   judgment. The user turning it on from the app for a PR that carries the label, while no watch auto-merges it yet,
   is their merge approval instead: the label stays, the one squash merge at the last polled head happens at once, and
@@ -138,8 +142,8 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
   merge for CI and conflicts. Unanswered comments count only without the ready label: marking ready accepts the
   comments seen so far, so a labelled PR whose last comment is an unanswered bot summary stays To merge, and only
   later feedback withdraws the label. **Waiting** (grey, "Waiting for checks or review", unknown statuses too), **Merges automatically** (a quiet
-  green, labelled ready) and **Merged** (GitHub's merged purple, merge glyph) need nothing. Nothing in the PR UI
-  is red.
+  green, labelled ready, with no failed merge still waiting for a successful retry) and **Merged** (GitHub's merged
+  purple, merge glyph) need nothing. Nothing in the PR UI is red.
 - A session row with watched PRs and no timed wake-up shows one soft pill: a pull-request glyph (a merge glyph for To
   merge and Merged), the lead PR's `#number` and a quiet `+N` for the others, tinted green for To merge, purple
   for Merged and grey otherwise. The
@@ -280,8 +284,9 @@ Use only scratch repositories and fixture text.
 - PR comments and each review thread's comments are read from the latest 100, and review requests from the first 50;
   older ones are not seen, as in the plugin this ports.
 - Readiness retries and the last merge attempt live in memory. After a restart they start empty, so the first poll
-  cannot withdraw a ready label for what changed while the bridge was off, and at most one extra idle reminder goes
-  out.
+  cannot withdraw a ready label for what changed while the bridge was off, at most one extra idle reminder goes out,
+  and a PR whose auto-merge had failed shows as Merges automatically again; only a change that withdraws its label
+  (a push, new feedback) leads to another merge.
 - An Allow card for an agent's per-PR auto-merge still applies when that watch's auto-merge went on and back off while
   the card was open.
 - On harnesses that load the skill per process (Codex's app-server until its next thread start, resume or fork; Oh

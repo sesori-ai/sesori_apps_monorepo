@@ -1031,9 +1031,10 @@ class PullRequestWatchService({
     final snapshot = runtime.snapshot;
     if (snapshot == null) return;
     final status = switch (snapshot.state) {
+      // After a failed merge the PR waits for someone, not for auto-merge.
       PullRequestState.open => _readiness.watchStatus(
         snapshot: snapshot,
-        autoMerge: _autoMerge(runtime: runtime),
+        autoMerge: _autoMerge(runtime: runtime) && runtime.merge.failedMerge == null,
       ),
       PullRequestState.merged => PullRequestWatchStatus.merged(mergedAt: _clock.now().millisecondsSinceEpoch),
       // A closed PR's watches end with their next report.

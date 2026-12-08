@@ -567,6 +567,54 @@ void main() {
       expect(h.actions.calls, ["add label", "merge head-1"]);
     });
 
+    test("a refused auto-merge lists the PR to merge, and only new activity tries it again", () async {
+      await h.watch(sessionId: "s1", autoMerge: true);
+      h.actions.mergeOutcome = const PullRequestMergeRejected(reason: "Required review is missing", cause: null);
+      await settle(snapshot: passing);
+      expect(h.actions.calls, ["add label", "merge head-1"]);
+      expect(h.host.sent.single.guidance, contains("Auto-merge failed after the ready label was added"));
+
+      // Unchanged polls never retry, and the PR waits for someone.
+      h.snapshots.enqueue(ready);
+      await h.poll(after: const Duration(minutes: 2));
+      await h.poll(after: const Duration(minutes: 10));
+      expect(h.actions.calls, ["add label", "merge head-1"]);
+      expect(h.storedStatus(sessionId: "s1"), {
+        "kind": "needsYou",
+        "reasons": ["readyWithoutAutoMerge"],
+      });
+
+      // An approval is new activity: the report it brings tries once more.
+      h.actions.mergeOutcome = const PullRequestMerged(labelError: null);
+      await settle(
+        snapshot: ready.copyWith(
+          reviews: [
+            PullRequestReview(
+              login: "reviewer",
+              state: PullRequestReviewState.approved,
+              submittedAt: h.now,
+            ),
+          ],
+        ),
+      );
+      expect(h.actions.calls, ["add label", "merge head-1", "merge head-1"]);
+      expect(h.host.sent.last.guidance, contains("Auto-merge succeeded"));
+    });
+
+    test("a push whose label withdrawal fails never retries a refused auto-merge", () async {
+      await h.watch(sessionId: "s1", autoMerge: true);
+      h.actions.mergeOutcome = const PullRequestMergeRejected(reason: "Required review is missing", cause: null);
+      await settle(snapshot: passing);
+      h.snapshots.enqueue(ready);
+      await h.poll(after: const Duration(minutes: 2));
+
+      h.actions.labelFailure = Exception("label API down");
+      await settle(snapshot: ready.copyWith(headSha: "head-2"));
+
+      expect(h.actions.calls.where((call) => call.startsWith("merge")), ["merge head-1"]);
+      expect(h.actions.calls, contains("remove label"));
+    });
+
     test("without auto-merge the label hands the PR to a human: no merge and no idle reminder", () async {
       await h.watch(sessionId: "s1");
       await settle(snapshot: passing);
