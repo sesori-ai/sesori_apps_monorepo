@@ -582,6 +582,20 @@ void main() {
       expect(h.host.sent.last.guidance, contains("Auto-merge succeeded"));
     });
 
+    test("a push whose label withdrawal fails never retries a refused auto-merge", () async {
+      await h.watch(sessionId: "s1", autoMerge: true);
+      h.actions.mergeOutcome = const PullRequestMergeRejected(reason: "Required review is missing", cause: null);
+      await settle(snapshot: passing);
+      h.snapshots.enqueue(ready);
+      await h.poll(after: const Duration(minutes: 2));
+
+      h.actions.labelFailure = Exception("label API down");
+      await settle(snapshot: ready.copyWith(headSha: "head-2"));
+
+      expect(h.actions.calls.where((call) => call.startsWith("merge")), ["merge head-1"]);
+      expect(h.actions.calls, contains("remove label"));
+    });
+
     test("without auto-merge the label hands the PR to a human: no merge and no idle reminder", () async {
       await h.watch(sessionId: "s1");
       await settle(snapshot: passing);

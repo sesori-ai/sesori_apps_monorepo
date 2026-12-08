@@ -94,8 +94,9 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
   head changed; an indeterminate answer is reconciled against the PR (merged at that head is success, open at another
   head is a changed head, anything else unknown). A rejected or unknown merge keeps the label and is not retried on an
   unchanged PR; the result goes to every watcher once. Until a merge succeeds the PR is listed as To merge, not
-  Merges automatically, and the report after new activity (a push, a review, finished checks, a comment) tries the
-  merge once more. Failure signal: a PR whose auto-merge failed stays under Merges automatically, or is merged again
+  Merges automatically. Activity that keeps the label (an approval, finished checks) retries the merge in the report
+  that follows; a push or new feedback first withdraws the label, and the quiet report that labels it again makes a
+  fresh attempt. A pending label change holds the retry back. Failure signal: a PR whose auto-merge failed stays under Merges automatically, or is merged again
   without any change. A merge stays a success when the merged label cannot be added.
   An agent turning auto-merge on removes a ready label the PR already carries, so it merges only after a fresh
   judgment. The user turning it on from the app for a PR that carries the label, while no watch auto-merges it yet,
@@ -141,8 +142,8 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
   merge for CI and conflicts. Unanswered comments count only without the ready label: marking ready accepts the
   comments seen so far, so a labelled PR whose last comment is an unanswered bot summary stays To merge, and only
   later feedback withdraws the label. **Waiting** (grey, "Waiting for checks or review", unknown statuses too), **Merges automatically** (a quiet
-  green, labelled ready, with no failed merge since the PR last changed) and **Merged today** (GitHub's merged purple, merge glyph) need nothing. Nothing in the PR UI
-  is red.
+  green, labelled ready, with no failed merge still waiting for a successful retry) and **Merged today** (GitHub's
+  merged purple, merge glyph) need nothing. Nothing in the PR UI is red.
 - A session row with watched PRs and no timed wake-up shows one soft pill: a pull-request glyph (a merge glyph for To
   merge and Merged today), the lead PR's `#number` and a quiet `+N` for the others, tinted green for To merge, purple
   for Merged today and grey otherwise. The

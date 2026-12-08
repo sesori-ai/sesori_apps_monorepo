@@ -32,7 +32,12 @@ class PullRequestMergeService({
     required bool autoMerge,
     required PullRequestMergeState state,
   }) async {
-    var current = activity ? state.copyWith(resetPending: false, mergeRetryDue: state.failedMerge != null) : state;
+    var current = activity
+        ? state.copyWith(
+            resetPending: false,
+            failedMerge: state.failedMerge == null ? null : PullRequestFailedMerge.retryDue,
+          )
+        : state;
     if (next.state != PullRequestState.open) {
       return _step(
         snapshot: next,
@@ -111,19 +116,21 @@ class PullRequestMergeService({
     required bool autoMerge,
     required PullRequestMergeState state,
   }) async {
-    if (state.mergeRetryDue &&
+    // A report after new activity, such as an approval or finished checks,
+    // is the one moment a failed merge is tried again. A pending label
+    // change, such as a failed withdrawal, holds it back: that label no
+    // longer approves a merge.
+    if (state.failedMerge == PullRequestFailedMerge.retryDue &&
+        state.retry == null &&
         autoMerge &&
         snapshot.state == PullRequestState.open &&
         _readiness.hasReadyLabel(snapshot: snapshot)) {
-      // A report after new activity, such as an approval or finished checks,
-      // is the one moment a failed merge is tried again.
       final attempt = await _merge(target: target, snapshot: snapshot);
       return _step(
         snapshot: snapshot,
         state: state.copyWith(
           mergeAttempt: attempt,
           failedMerge: _failed(attempt: attempt),
-          mergeRetryDue: false,
         ),
       );
     }
@@ -313,10 +320,10 @@ class PullRequestMergeService({
 
   /// A label change starts over: its failures and any failed merge go.
   PullRequestMergeState _cleared({required PullRequestMergeState state}) =>
-      state.copyWith(retry: null, reportedRetry: null, failedMerge: null, mergeRetryDue: false);
+      state.copyWith(retry: null, reportedRetry: null, failedMerge: null);
 
-  PullRequestMergeAttempt? _failed({required PullRequestMergeAttempt attempt}) =>
-      attempt.outcome is PullRequestMerged ? null : attempt;
+  PullRequestFailedMerge? _failed({required PullRequestMergeAttempt attempt}) =>
+      attempt.outcome is PullRequestMerged ? null : PullRequestFailedMerge.awaitingChange;
 
   /// [snapshot] as if GitHub already showed the label change.
   PullRequestSnapshot _withReadyLabel({required PullRequestSnapshot snapshot, required bool ready}) =>
