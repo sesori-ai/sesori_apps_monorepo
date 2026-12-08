@@ -1,14 +1,22 @@
 import "dart:async";
 
+import "package:clock/clock.dart";
+import "package:sesori_bridge/src/api/database/daos/sesori_question_page_dao.dart";
+import "package:sesori_bridge/src/api/database/daos/sesori_todo_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/session_notice.dart";
+import "package:sesori_bridge/src/repositories/models/todo.dart";
+import "package:sesori_bridge/src/repositories/question_page_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_profile_repository.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
+import "package:sesori_bridge/src/repositories/todo_repository.dart";
 import "package:sesori_bridge/src/routing/get_sesori_handler.dart";
+import "package:sesori_bridge/src/routing/post_sesori_profile_handler.dart";
 import "package:sesori_bridge/src/routing/post_sesori_setup_handler.dart";
 import "package:sesori_bridge/src/runtime/plugin_runtime.dart";
+import "package:sesori_bridge/src/services/check_in_service.dart";
 import "package:sesori_bridge/src/services/legacy_task_adoption_service.dart";
 import "package:sesori_bridge/src/services/sesori_setup_service.dart";
 import "package:sesori_bridge/src/services/session_creation_service.dart";
@@ -16,6 +24,7 @@ import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
+import "../../helpers/in_memory_bridge_settings_api.dart";
 import "../../helpers/plugin_lifecycle_test_support.dart";
 import "../../helpers/plugin_runtime_test_support.dart";
 import "../../helpers/sesori_roster_test_support.dart";
@@ -27,6 +36,8 @@ void main() {
   late TestPluginRuntime runtime;
   late SesoriProfileRepository profiles;
   late SesoriAgentRepository agents;
+  late QuestionPageRepository pages;
+  late TodoRepository todos;
   late _SessionCreation creation;
   late _Notices notices;
   late _LegacyTasks legacyTasks;
@@ -48,12 +59,22 @@ void main() {
     );
     profiles = await loadTestSesoriProfiles(database: db);
     agents = await loadTestSesoriAgents(database: db);
+    pages = QuestionPageRepository(
+      dao: SesoriQuestionPageDao(database: db),
+      clock: clock,
+    );
+    todos = TodoRepository(
+      dao: SesoriTodoDao(database: db),
+      clock: clock,
+    );
     creation = _SessionCreation(db: db, profiles: profiles);
     notices = _Notices();
     legacyTasks = _LegacyTasks(notices: notices);
     service = SesoriSetupService(
       profiles: profiles,
       agents: agents,
+      pages: pages,
+      todos: todos,
       sessions: sessions,
       sessionCreation: creation,
       notices: notices,
@@ -227,6 +248,150 @@ void main() {
     });
   });
 
+  /// The listed profile named [name]. Profiles made in the same millisecond
+  /// list in any order.
+  Future<SesoriProfileSummary> listed(String name) async =>
+      (await service.state()).profiles.singleWhere((profile) => profile.name == name);
+
+  group("More than one profile", () {
+    Future<SesoriSetupRefusal?> addRefusal({required String profileName, required String pluginId}) async {
+      try {
+        await service.addProfile(profileName: profileName, pluginId: pluginId);
+        return null;
+      } on SesoriSetupRefusedException catch (error) {
+        return error.reason;
+      }
+    }
+
+    test("adds an empty profile with its own orchestrator and brief, and adopts nothing into it", () async {
+      await service.setUp(profileName: "Work", pluginId: "fake");
+      final home = await service.addProfile(profileName: " Home ", pluginId: "fake");
+      await pumpEventQueue();
+
+      expect(home.name, "Home");
+      expect(home.openCount, 0);
+      expect(home.orchestrator?.sessionId, "orchestrator-2");
+      expect((await service.state()).profiles, hasLength(2));
+      expect(await listed("Home"), home);
+      final work = await listed("Work");
+      expect(work.orchestrator?.sessionId, "orchestrator");
+
+      // Each roster holds only its own orchestrator.
+      expect((await agents.membersOfProfile(profileId: work.id)).map((agent) => agent.sessionId), ["orchestrator"]);
+      expect((await agents.membersOfProfile(profileId: home.id)).map((agent) => agent.sessionId), ["orchestrator-2"]);
+      expect((await db.sessionDao.getSession(sessionId: "orchestrator-2"))?.approvalOverride, SessionApprovalMode.yolo);
+
+      expect(notices.delivered.map((delivery) => (delivery.sessionId, delivery.notice.detail)), [
+        ("orchestrator", const SesoriNotice.harnessSet(pluginId: "fake", harnessName: "fake")),
+        ("orchestrator-2", const SesoriNotice.harnessSet(pluginId: "fake", harnessName: "fake")),
+      ]);
+      expect(legacyTasks.calls.map((call) => call.call), ["adopt ${work.id}", "resumePending"]);
+    });
+
+    test("refuses a profile before setup, a blank name, and a harness that cannot serve it", () async {
+      expect(await addRefusal(profileName: "Home", pluginId: "fake"), SesoriSetupRefusal.notSetUp);
+      expect(profiles.hasProfiles, isFalse);
+
+      await service.setUp(profileName: "Work", pluginId: "fake");
+      expect(await addRefusal(profileName: " ", pluginId: "fake"), SesoriSetupRefusal.blankName);
+      expect(await addRefusal(profileName: "Home", pluginId: "codex"), SesoriSetupRefusal.harnessNotEligible);
+      runtime.emitRuntimeState(pluginId: "fake", state: const PluginRuntimeDisabled());
+      await pumpEventQueue();
+      expect(await addRefusal(profileName: "Home", pluginId: "fake"), SesoriSetupRefusal.harnessUnavailable);
+      expect((await service.state()).profiles.map((profile) => profile.name), ["Work"]);
+    });
+
+    test("counts each profile's open questions and To-dos apart", () async {
+      await service.setUp(profileName: "Work", pluginId: "fake");
+      final home = await service.addProfile(profileName: "Home", pluginId: "fake");
+      final work = await listed("Work");
+
+      await pages.add(
+        profileId: work.id,
+        sessionId: "orchestrator",
+        title: "Launch",
+        intro: null,
+        sections: const [],
+        priority: SesoriInboxPriority.normal,
+        forAgentId: null,
+      );
+      final todo = await todos.add(
+        profileId: work.id,
+        title: "Sign",
+        details: "",
+        priority: SesoriInboxPriority.normal,
+        forAgentId: null,
+      );
+      Future<Map<String, int>> openCounts() async => {
+        for (final profile in (await service.state()).profiles) profile.name: profile.openCount,
+      };
+      expect(await openCounts(), {"Work": 2, "Home": 0});
+
+      await todos.settle(id: todo.id, outcome: const TodoOutcomeDone(note: null));
+      await todos.add(
+        profileId: home.id,
+        title: "Call",
+        details: "",
+        priority: SesoriInboxPriority.normal,
+        forAgentId: null,
+      );
+      expect(await openCounts(), {"Work": 1, "Home": 1});
+    });
+
+    test("a profile added after setup checks in, drawing on the one daily cap the first profile uses", () async {
+      final settings = await loadTestBridgeSettings(config: null);
+      addTearDown(settings.dispose);
+      await settings.updateCheckIns(
+        checkIns: const CheckInSettings(cadenceMinutes: 60, quietHours: null, dailyCheckInCap: 3),
+      );
+      var now = DateTime(2026, 12, 8, 9);
+      final checkIns = CheckInService(
+        profiles: profiles,
+        agents: agents,
+        settings: settings,
+        notices: notices,
+        clock: Clock(() => now),
+      );
+      Future<List<String>> checkedInAt(DateTime at) async {
+        now = at;
+        notices.delivered.clear();
+        await checkIns.runDue();
+        await pumpEventQueue();
+        return [
+          for (final delivery in notices.delivered)
+            if (delivery.notice.detail == const SesoriNotice.checkIn()) delivery.sessionId,
+        ];
+      }
+
+      await service.setUp(profileName: "Work", pluginId: "fake");
+      await service.addProfile(profileName: "Home", pluginId: "fake");
+      expect(await checkedInAt(DateTime(2026, 12, 8, 9)), isEmpty);
+
+      expect(await checkedInAt(DateTime(2026, 12, 8, 10)), unorderedEquals(["orchestrator", "orchestrator-2"]));
+      // Both are due again, but only one check-in is left for the computer.
+      expect(await checkedInAt(DateTime(2026, 12, 8, 11)), hasLength(1));
+      expect(await checkedInAt(DateTime(2026, 12, 8, 12)), isEmpty);
+    });
+
+    test("recovers a lost orchestrator in one profile and leaves the other untouched", () async {
+      await service.setUp(profileName: "Work", pluginId: "fake");
+      creation.failure = StateError("harness refused");
+      await expectLater(service.addProfile(profileName: "Home", pluginId: "fake"), throwsStateError);
+      creation.failure = null;
+      final work = await listed("Work");
+      expect((await listed("Home")).orchestrator, isNull);
+      notices.delivered.clear();
+
+      await service.ensureOrchestrators();
+
+      expect(await listed("Work"), work);
+      expect((await listed("Home")).orchestrator?.sessionId, "orchestrator-2");
+      final (:sessionId, :notice, timing: _) = notices.delivered.single;
+      expect(sessionId, "orchestrator-2");
+      expect(notice.detail, const SesoriNotice.sesoriRestarted(pluginId: "fake", harnessName: "fake"));
+    });
+  });
+
   group("Sesori routes", () {
     test("GET /sesori returns the state", () async {
       final handler = GetSesoriHandler(setup: service);
@@ -249,6 +414,22 @@ void main() {
       );
     });
 
+    test("POST /sesori/profiles returns the new profile, and 409 before setup", () async {
+      final handler = PostSesoriProfileHandler(setup: service);
+      const body = SesoriSetupRequest(profileName: "Home", pluginId: "fake");
+
+      expect(handler.canHandle(makeRequest("POST", "/sesori/profiles")), isTrue);
+      await expectLater(
+        handler.handle(request: makeRequest("POST", "/sesori/profiles"), body: body),
+        throwsA(isA<RelayResponse>().having((response) => response.status, "status", 409)),
+      );
+
+      await service.setUp(profileName: "Work", pluginId: "fake");
+      final home = await handler.handle(request: makeRequest("POST", "/sesori/profiles"), body: body);
+      expect(home.name, "Home");
+      expect(await listed("Home"), home);
+    });
+
     test("POST /sesori/setup answers 400 for a harness that cannot run Sesori", () async {
       await expectLater(
         PostSesoriSetupHandler(setup: service).handle(
@@ -267,6 +448,7 @@ class _SessionCreation({required final AppDatabase db, required final SesoriProf
     implements SessionCreationService {
   Object? failure;
   bool? sawProfileFirst;
+  int _created = 0;
 
   @override
   Future<Session> createSesoriSession({
@@ -277,11 +459,13 @@ class _SessionCreation({required final AppDatabase db, required final SesoriProf
   }) async {
     sawProfileFirst = profiles.hasProfiles;
     if (failure case final failure?) throw failure;
+    // "orchestrator", then "orchestrator-2" and on for further profiles.
+    final sessionId = ++_created == 1 ? "orchestrator" : "orchestrator-$_created";
     await db.transaction(() async {
       await insertTestSession(
         db: db,
-        sessionId: "orchestrator",
-        backendSessionId: "backend-orchestrator",
+        sessionId: sessionId,
+        backendSessionId: "backend-$sessionId",
         pluginId: pluginId,
         projectId: "/scratch",
         isDedicated: false,
@@ -292,16 +476,16 @@ class _SessionCreation({required final AppDatabase db, required final SesoriProf
         agent: null,
         agentModel: null,
       );
-      await register(sessionId: "orchestrator");
+      await register(sessionId: sessionId);
     });
     return Session(
       approvalOverride: null,
       autoContinuation: null,
       branchName: null,
-      id: "orchestrator",
+      id: sessionId,
       pluginId: pluginId,
       projectID: "/scratch",
-      directory: "/scratch/orchestrator",
+      directory: "/scratch/$sessionId",
       parentID: null,
       title: null,
       time: null,
@@ -328,7 +512,9 @@ class _Notices() implements SessionNoticeService {
     required FutureOr<SessionNotice?> Function() build,
     required Future<void> Function()? onSent,
   }) async {
-    final notice = await build() ?? fail("the brief was not built");
+    // A check-in past the cap builds nothing.
+    final notice = await build();
+    if (notice == null) return SessionNoticeOutcome.nothingToSend;
     delivered.add((sessionId: sessionId, notice: notice, timing: timing));
     return SessionNoticeOutcome.sent;
   }
