@@ -39,8 +39,9 @@ class const DesktopSessionDetailScreen({
   required final SessionListActionDispatcher sessionActions,
 
   /// Leaves the session once it is marked unread, so viewing it cannot mark
-  /// it seen again.
-  required final VoidCallback onMarkedUnread,
+  /// it seen again. Null where there is nowhere to leave to, such as Sesori's
+  /// chat on its home, which then offers no Mark unread.
+  required final VoidCallback? onMarkedUnread,
 
   /// The route that shows the session, such as Sesori's home for its chat.
   required final AppRouteDef expectedDetailRoute,
@@ -161,8 +162,9 @@ class const DesktopSessionDetailView({
   required final SessionListActionDispatcher sessionActions,
 
   /// Leaves the session once it is marked unread, so viewing it cannot mark
-  /// it seen again.
-  required final VoidCallback onMarkedUnread,
+  /// it seen again. Null where there is nowhere to leave to, such as Sesori's
+  /// chat on its home, which then offers no Mark unread.
+  required final VoidCallback? onMarkedUnread,
 
   /// False where the page around the session has its own toolbar.
   required final bool hasToolbar,
@@ -199,11 +201,8 @@ class const DesktopSessionDetailView({
         openHarnessSettings: onOpenHarnessSettings,
         openBridgeSettings: onOpenBridgeSettings,
         openSideChat: openSideChat,
-        child: _MarkUnreadShortcut(
-          onMarkUnread: () {
-            final session = context.read<SessionDetailCubit>().state.hydratedSession;
-            if (session != null) _markUnread(context: context, session: session);
-          },
+        child: _withMarkUnreadShortcut(
+          context: context,
           // The side chats float over the page, which keeps its layout under them.
           child: Stack(
             fit: StackFit.expand,
@@ -244,7 +243,23 @@ class const DesktopSessionDetailView({
     );
   }
 
-  void _markUnread({required BuildContext context, required Session session}) {
+  Widget _withMarkUnreadShortcut({required BuildContext context, required Widget child}) {
+    final onMarkedUnread = this.onMarkedUnread;
+    if (onMarkedUnread == null) return child;
+    return _MarkUnreadShortcut(
+      onMarkUnread: () {
+        final session = context.read<SessionDetailCubit>().state.hydratedSession;
+        if (session != null) _markUnread(context: context, session: session, onMarkedUnread: onMarkedUnread);
+      },
+      child: child,
+    );
+  }
+
+  void _markUnread({
+    required BuildContext context,
+    required Session session,
+    required VoidCallback onMarkedUnread,
+  }) {
     sessionActions.handleSessionMarkUnread(
       context: context,
       actions: context.read<SessionActionsCubit>(),
@@ -390,14 +405,16 @@ class const DesktopSessionDetailView({
                             session.time?.archived == null &&
                             !(state is SessionDetailLoaded && state.isArchived))
                           sessionAutoContinuationMenuEntry(context: context, session: session),
-                        PregoMenuItem(
-                          leadingIcon: TablerRegular.mail,
-                          title: loc.sessionListMarkUnread,
-                          subtitle: null,
-                          isSelected: false,
-                          shortcutLabel: defaultTargetPlatform == TargetPlatform.macOS ? "⇧⌘U" : "Ctrl+Shift+U",
-                          onTap: () => _markUnread(context: context, session: session),
-                        ),
+                        if (onMarkedUnread case final onMarkedUnread?)
+                          PregoMenuItem(
+                            leadingIcon: TablerRegular.mail,
+                            title: loc.sessionListMarkUnread,
+                            subtitle: null,
+                            isSelected: false,
+                            shortcutLabel: defaultTargetPlatform == TargetPlatform.macOS ? "⇧⌘U" : "Ctrl+Shift+U",
+                            onTap: () =>
+                                _markUnread(context: context, session: session, onMarkedUnread: onMarkedUnread),
+                          ),
                       ],
                     ),
               triggerBuilder: (context, openMenu) => IconButton(

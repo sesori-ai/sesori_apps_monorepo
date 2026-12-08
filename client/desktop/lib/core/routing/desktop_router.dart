@@ -150,8 +150,9 @@ List<RouteBase> buildDesktopRoutes() => <RouteBase>[
             onOpenHarnessSettings: () => _openHarnessSettings(context: context),
             onOpenBridgeSettings: () => _openSettings(context: context, initialTab: DesktopSettingsTab.bridge),
             sessionActions: _desktopSessionActions,
-            // Sesori's chat is the home itself, so there is nowhere to leave to.
-            onMarkedUnread: () {},
+            // Sesori's chat is the home itself: there is nowhere to leave to,
+            // so it offers no Mark unread.
+            onMarkedUnread: null,
             expectedDetailRoute: AppRouteDef.sesori,
             hasToolbar: false,
           ),

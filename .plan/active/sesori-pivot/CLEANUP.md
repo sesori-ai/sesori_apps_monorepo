@@ -98,9 +98,10 @@ Each entry: what it is, where it lives, and why it is still needed.
   keep the formatter or move it next to `sesori_agent_parts.dart`.
 - Desktop step 23 leaves 1.x ways in and out of Sesori's page: the 1.x
   sidebar's "Sesori" row (`desktop-sidebar-sesori`, `onOpenSesori` on
-  `DesktopSidebar` and `DesktopCockpitShell`) and the Sesori page's "Open
-  sessions" link to the 1.x `/home`. Both go with the 1.x sidebar (step 31)
-  and the 1.x home (step 25). `/sesori/new-profile` is a flat cockpit route
+  `DesktopSidebar` and `DesktopCockpitShell`), which goes with the 1.x
+  sidebar (step 31), and the Sesori page's "Open sessions" link to the 1.x
+  sessions home (`AppRoute.home()`, `/sessions`), which goes with that home
+  (step 25). `/sesori/new-profile` is a flat cockpit route
   beside them; fold it under `/sesori` if the shell's routes are regrouped.
 - `DesktopSessionDetailScreen` gained `hasToolbar` and `expectedDetailRoute`
   only so Sesori's chat can reuse it without the 1.x breadcrumb toolbar.

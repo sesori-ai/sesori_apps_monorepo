@@ -500,6 +500,7 @@ void main() {
       WidgetTester tester, {
       required Session session,
       bool readOnly = false,
+      bool offersMarkUnread = true,
       SessionPromptDefaults? promptDefaults,
       SessionDetailState? initialState,
       Stream<SessionDetailState> states = const Stream.empty(),
@@ -563,7 +564,7 @@ void main() {
             createSessionSearch: _searchNothing,
             openTaskRuns: _openNoTaskRuns,
           ),
-          onMarkedUnread: () => leftPage++,
+          onMarkedUnread: offersMarkUnread ? () => leftPage++ : null,
           hasToolbar: true,
           readOnly: readOnly,
           onOpenParentSession: ({required parentSessionId}) => openedParents.add(parentSessionId),
@@ -812,6 +813,30 @@ void main() {
         ),
       ).called(1);
       expect(leftPage, 1);
+    });
+
+    testWidgets("a page with nowhere to leave to offers no Mark unread, from the menu or the shortcut", (tester) async {
+      await pumpPage(tester, session: _session, offersMarkUnread: false);
+      await tester.tap(find.text("Follow up..."));
+      await tester.pumpAndSettle();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyU);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+
+      verifyNever(
+        () => actions.markSessionSeen(
+          projectId: any(named: "projectId"),
+          sessionId: any(named: "sessionId"),
+          read: false,
+        ),
+      );
+      expect(leftPage, 0);
+
+      await tester.tap(find.byKey(const Key("desktop-session-page-more")));
+      await tester.pumpAndSettle();
+      expect(find.text("Mark as unread"), findsNothing);
     });
 
     testWidgets("the Prompts button sits before More and opens the Prompts screen over the page", (tester) async {

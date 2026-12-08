@@ -590,7 +590,10 @@ GoRouter _callbackRouter({required AppRoute initialRoute}) {
                             sessionId: screen.sessionId,
                           ),
                         ),
-                        button(label: "mark unread", action: screen.onMarkedUnread),
+                        button(
+                          label: "mark unread",
+                          action: () => (screen.onMarkedUnread ?? fail("no mark unread action"))(),
+                        ),
                       ],
                       ArchivedSessionsScope(child: final ArchivedSessionsView archived) => [
                         button(
