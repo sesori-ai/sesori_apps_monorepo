@@ -380,7 +380,9 @@ defaults and queued client sends coherent.
   when the reply ends. The process stays resident (no idle reap, and a plugin
   update waits) until the shell ends. Its completion wakes the agent into a
   new busy turn with its own completion push, and a prompt sent while it runs
-  starts a normal turn at once, neither queued nor steering. Failure signal: a
+  starts a normal turn at once, neither queued nor steering. Changing effort
+  restarts Claude Code, which stops its background commands; a model change
+  keeps them. Failure signal: a
   session with only a shell left running stays busy, the shell dies with an
   idle reap, or a prompt sent meanwhile is held. The activity
   summary tells the work apart: a background workflow is the main agent's own
