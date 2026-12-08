@@ -97,6 +97,21 @@ Map<String, dynamic> _$PreventSleepSettingUpdateToJson(
   PreventSleepSettingUpdate instance,
 ) => <String, dynamic>{'enabled': instance.enabled, 'type': instance.$type};
 
+CheckInsSettingUpdate _$CheckInsSettingUpdateFromJson(Map json) =>
+    CheckInsSettingUpdate(
+      settings: CheckInSettings.fromJson(
+        Map<String, dynamic>.from(json['settings'] as Map),
+      ),
+      $type: json['type'] as String?,
+    );
+
+Map<String, dynamic> _$CheckInsSettingUpdateToJson(
+  CheckInsSettingUpdate instance,
+) => <String, dynamic>{
+  'settings': instance.settings.toJson(),
+  'type': instance.$type,
+};
+
 UnknownBridgeSettingUpdate _$UnknownBridgeSettingUpdateFromJson(Map json) =>
     UnknownBridgeSettingUpdate($type: json['type'] as String?);
 

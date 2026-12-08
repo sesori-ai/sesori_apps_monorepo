@@ -18,6 +18,7 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart";
 import "package:test/test.dart";
 
 import "../bridge/routing/routing_test_helpers.dart";
+import "../helpers/check_in_test_support.dart";
 import "../helpers/in_memory_bridge_settings_api.dart";
 import "../helpers/sleep_prevention_test_support.dart";
 
@@ -59,6 +60,7 @@ void main() {
         toolGroupSettingsService: toolGroups,
         releaseTrackSettingsService: releaseTrack,
         sleepPreventionService: sleepPrevention,
+        checkInService: settingsOnlyCheckIns(settings: repository),
       );
     });
 
@@ -89,6 +91,7 @@ void main() {
           releaseTrack: BridgeReleaseTrack.stable,
           // The default choice is on, and this test never took the wake lock.
           preventSleep: SleepPreventionStatus.failed,
+          checkIns: CheckInSettings.defaults,
         ),
       );
     });
@@ -260,6 +263,51 @@ void main() {
 
       final body = jsonDecodeMap(settings.body ?? fail("missing body"));
       expect(body.containsKey("releaseTrack"), isFalse);
+    });
+
+    test("PATCH stores the check-in settings and answers with what it committed", () async {
+      const checkIns = CheckInSettings(
+        cadenceMinutes: 240,
+        quietHours: CheckInQuietHours(startMinute: 22 * 60, endMinute: 7 * 60),
+        dailyCheckInCap: 10,
+      );
+      const update = BridgeSettingUpdate.checkIns(settings: checkIns);
+      final response = await patchHandler.routeForTest(
+        makeRequest("PATCH", "/settings", body: jsonEncode(update.toJson())),
+      );
+
+      expect(response.status, 200);
+      expect(BridgeSettingUpdate.fromJson(jsonDecodeMap(response.body ?? fail("missing body"))), update);
+      expect(repository.currentSettings.checkIns, checkIns);
+      expect(
+        jsonDecodeMap(api.config ?? fail("missing stored settings"))["checkIns"],
+        {
+          "cadenceMinutes": 240,
+          "quietHours": {"startMinute": 1320, "endMinute": 420},
+          "dailyCheckInCap": 10,
+        },
+      );
+    });
+
+    test("PATCH refuses check-in settings out of bounds and stores nothing", () async {
+      final response = await patchHandler.routeForTest(
+        makeRequest(
+          "PATCH",
+          "/settings",
+          body: jsonEncode(
+            const BridgeSettingUpdate.checkIns(
+              settings: CheckInSettings(cadenceMinutes: 1, quietHours: null, dailyCheckInCap: 10),
+            ).toJson(),
+          ),
+        ),
+      );
+
+      expect(response.status, 400);
+      expect(
+        BridgeSettingUpdateRejection.fromJson(jsonDecodeMap(response.body ?? fail("missing body"))),
+        const BridgeSettingUpdateRejection.unknown(),
+      );
+      expect(repository.currentSettings.checkIns, CheckInSettings.defaults);
     });
 
     test("PATCH refuses a tool group this bridge does not serve and stores nothing", () async {

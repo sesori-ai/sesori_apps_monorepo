@@ -2,6 +2,7 @@ import "package:freezed_annotation/freezed_annotation.dart";
 
 import "bridge_release_track.dart";
 import "bridge_tool_group_setting.dart";
+import "check_in_settings.dart";
 import "pull_request_refresh_settings.dart";
 import "sleep_prevention_status.dart";
 import "yolo_settings.dart";
@@ -48,6 +49,12 @@ sealed class BridgeSettingsResponse with _$BridgeSettingsResponse {
     // COMPATIBILITY 2026-11-25 (v1.16.0): v1.15.0 bridges omit this setting, and the app shows no row for them. Remove
     // null handling and require the status once the minimum supported bridge always sends it.
     @JsonKey(unknownEnumValue: SleepPreventionStatus.unknown) required SleepPreventionStatus? preventSleep,
+
+    /// How often Sesori checks in by itself, and the limits on its check-ins
+    /// and its agents' wake-ups, for the whole computer.
+    // COMPATIBILITY 2026-12-08 (v2.0.0): 1.x bridges have no check-ins and omit this, so the app shows no check-in
+    // settings for them. Remove null handling and require the settings once the minimum supported bridge is 2.0.0.
+    required CheckInSettings? checkIns,
   }) = _BridgeSettingsResponse;
 
   factory fromJson(Map<String, dynamic> json) => _$BridgeSettingsResponseFromJson(json);

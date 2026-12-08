@@ -77,6 +77,9 @@ Each entry: what it is, where it lives, and why it is still needed.
   25 replaces the 1.x home.
 - `SessionDetailScreen`'s `auditView` and the 1.x routes it serves stay beside
   `SesoriChatSession`, which reuses the same body for Sesori's chat.
+- `BridgeSettingsResponse.checkIns` is nullable only because 1.x bridges omit
+  it. Once no client reads `/settings` from a pre-2.0 bridge, make it required
+  and drop the `checkIns: null` arguments in the client settings tests.
 - `HomeComputerButton` and `homeComputerSubtitle`
   (`client/module_app_ui/lib/src/widgets/home_computer_button.dart`) serve
   both the 1.x home and Sesori's home header. They read `ProjectListCubit`

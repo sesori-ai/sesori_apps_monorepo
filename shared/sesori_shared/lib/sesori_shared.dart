@@ -41,6 +41,7 @@ export "src/models/sesori/cancel_session_wake_up_request.dart";
 export "src/models/sesori/catalog_import_progress.dart";
 export "src/models/sesori/catalog_import_request.dart";
 export "src/models/sesori/catalog_import_statuses_response.dart";
+export "src/models/sesori/check_in_settings.dart";
 export "src/models/sesori/command_info.dart";
 export "src/models/sesori/command_invocation.dart";
 export "src/models/sesori/command_list_response.dart";
