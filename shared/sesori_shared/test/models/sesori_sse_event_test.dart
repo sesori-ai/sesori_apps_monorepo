@@ -558,6 +558,7 @@ void main() {
           'awaitingInput': false,
           'isRetrying': false,
           'childSessionIds': <String>[],
+          'backgroundCommands': <Map<String, dynamic>>[],
         },
         {
           'id': 's2',
@@ -565,6 +566,7 @@ void main() {
           'awaitingInput': false,
           'isRetrying': false,
           'childSessionIds': <String>[],
+          'backgroundCommands': <Map<String, dynamic>>[],
         },
       ]);
       final second = (json['projects'] as List)[1] as Map<String, dynamic>;
@@ -600,6 +602,7 @@ void main() {
                 'awaitingInput': false,
                 'isRetrying': false,
                 'childSessionIds': <String>[],
+                'backgroundCommands': <Map<String, dynamic>>[],
               },
               {
                 'id': 's2',
@@ -607,6 +610,7 @@ void main() {
                 'awaitingInput': false,
                 'isRetrying': false,
                 'childSessionIds': <String>[],
+                'backgroundCommands': <Map<String, dynamic>>[],
               },
               {
                 'id': 's3',
@@ -614,6 +618,7 @@ void main() {
                 'awaitingInput': false,
                 'isRetrying': false,
                 'childSessionIds': <String>[],
+                'backgroundCommands': <Map<String, dynamic>>[],
               },
             ],
           },
@@ -874,6 +879,7 @@ void main() {
           'awaitingInput': false,
           'isRetrying': false,
           'childSessionIds': <String>[],
+          'backgroundCommands': <Map<String, dynamic>>[],
         },
         {
           'id': 's2',
@@ -881,6 +887,7 @@ void main() {
           'awaitingInput': false,
           'isRetrying': false,
           'childSessionIds': <String>[],
+          'backgroundCommands': <Map<String, dynamic>>[],
         },
         {
           'id': 's3',
@@ -888,6 +895,7 @@ void main() {
           'awaitingInput': false,
           'isRetrying': false,
           'childSessionIds': <String>[],
+          'backgroundCommands': <Map<String, dynamic>>[],
         },
         {
           'id': 's4',
@@ -895,6 +903,7 @@ void main() {
           'awaitingInput': false,
           'isRetrying': false,
           'childSessionIds': <String>[],
+          'backgroundCommands': <Map<String, dynamic>>[],
         },
       ]);
     });
@@ -906,6 +915,7 @@ void main() {
         'awaitingInput': false,
         'isRetrying': false,
         'childSessionIds': <String>[],
+        'backgroundCommands': <Map<String, dynamic>>[],
       });
       expect(legacy.lastUserActivityAt, isNull);
       expect(legacy.updatedAt, isNull);
@@ -933,6 +943,7 @@ void main() {
             'awaitingInput': false,
             'isRetrying': false,
             'childSessionIds': <String>[],
+            'backgroundCommands': <Map<String, dynamic>>[],
           },
           {
             'id': 's2',
@@ -940,6 +951,7 @@ void main() {
             'awaitingInput': false,
             'isRetrying': false,
             'childSessionIds': <String>[],
+            'backgroundCommands': <Map<String, dynamic>>[],
           },
           {
             'id': 's3',
@@ -947,6 +959,7 @@ void main() {
             'awaitingInput': false,
             'isRetrying': false,
             'childSessionIds': <String>[],
+            'backgroundCommands': <Map<String, dynamic>>[],
           },
           {
             'id': 's4',
@@ -954,6 +967,7 @@ void main() {
             'awaitingInput': false,
             'isRetrying': false,
             'childSessionIds': <String>[],
+            'backgroundCommands': <Map<String, dynamic>>[],
           },
           {
             'id': 's5',
@@ -961,6 +975,7 @@ void main() {
             'awaitingInput': false,
             'isRetrying': false,
             'childSessionIds': <String>[],
+            'backgroundCommands': <Map<String, dynamic>>[],
           },
           {
             'id': 's6',
@@ -968,6 +983,7 @@ void main() {
             'awaitingInput': false,
             'isRetrying': false,
             'childSessionIds': <String>[],
+            'backgroundCommands': <Map<String, dynamic>>[],
           },
           {
             'id': 's7',
@@ -975,6 +991,7 @@ void main() {
             'awaitingInput': false,
             'isRetrying': false,
             'childSessionIds': <String>[],
+            'backgroundCommands': <Map<String, dynamic>>[],
           },
           {
             'id': 's8',
@@ -982,6 +999,7 @@ void main() {
             'awaitingInput': false,
             'isRetrying': false,
             'childSessionIds': <String>[],
+            'backgroundCommands': <Map<String, dynamic>>[],
           },
           {
             'id': 's9',
@@ -989,6 +1007,7 @@ void main() {
             'awaitingInput': false,
             'isRetrying': false,
             'childSessionIds': <String>[],
+            'backgroundCommands': <Map<String, dynamic>>[],
           },
         ],
       };
