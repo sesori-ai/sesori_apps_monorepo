@@ -45,7 +45,7 @@ jobs:
           # Parse diff to extract file:line for each new // ignore comment
           # Excludes: generated files (.g.dart, .freezed.dart, .gr.dart, drift
           # schema snapshots) and test files (_test.dart)
-          NEW_SUPPRESSIONS=$(git diff $BASE_REF...$PR_HEAD -- '*.dart' \
+          NEW_SUPPRESSIONS=$(git diff "$BASE_REF...$PR_HEAD" -- '*.dart' \
             ':!*.g.dart' ':!*.freezed.dart' ':!*.gr.dart' ':!*_test.dart' \
             ':!**/test/drift/*/generated/**' \
             | awk '
@@ -74,17 +74,21 @@ jobs:
             ')
 
           if [ -z "$NEW_SUPPRESSIONS" ]; then
-            echo "## ✅ No New Lint Suppressions" >> $GITHUB_STEP_SUMMARY
-            echo "No new \`// ignore:\` or \`// ignore_for_file:\` comments added in this PR." >> $GITHUB_STEP_SUMMARY
+            {
+              echo "## ✅ No New Lint Suppressions"
+              echo "No new \`// ignore:\` or \`// ignore_for_file:\` comments added in this PR."
+            } >> "$GITHUB_STEP_SUMMARY"
             echo "✅ No new lint suppressions found"
-            echo "found=false" >> $GITHUB_OUTPUT
+            echo "found=false" >> "$GITHUB_OUTPUT"
           else
             # Count suppressions
             COUNT=$(echo "$NEW_SUPPRESSIONS" | wc -l | tr -d ' ')
 
             # Save to output for PR comment step
-            echo "found=true" >> $GITHUB_OUTPUT
-            echo "count=$COUNT" >> $GITHUB_OUTPUT
+            {
+              echo "found=true"
+              echo "count=$COUNT"
+            } >> "$GITHUB_OUTPUT"
 
             # Save suppressions to file for PR comment (multiline)
             echo "$NEW_SUPPRESSIONS" > /tmp/suppressions.txt
@@ -95,16 +99,18 @@ jobs:
             done
 
             # Summary for the Actions tab
-            echo "## ⚠️ New Lint Suppressions Detected" >> $GITHUB_STEP_SUMMARY
-            echo "" >> $GITHUB_STEP_SUMMARY
-            echo "This PR adds **$COUNT** new lint suppression comment(s). Please review and ensure each is justified:" >> $GITHUB_STEP_SUMMARY
-            echo "" >> $GITHUB_STEP_SUMMARY
-            echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
-            echo "$NEW_SUPPRESSIONS" >> $GITHUB_STEP_SUMMARY
-            echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
-            echo "" >> $GITHUB_STEP_SUMMARY
-            echo "---" >> $GITHUB_STEP_SUMMARY
-            echo "*Reviewers: Verify each suppression is necessary and properly justified in code comments.*" >> $GITHUB_STEP_SUMMARY
+            {
+              echo "## ⚠️ New Lint Suppressions Detected"
+              echo ""
+              echo "This PR adds **$COUNT** new lint suppression comment(s). Please review and ensure each is justified:"
+              echo ""
+              echo "\`\`\`"
+              echo "$NEW_SUPPRESSIONS"
+              echo "\`\`\`"
+              echo ""
+              echo "---"
+              echo "*Reviewers: Verify each suppression is necessary and properly justified in code comments.*"
+            } >> "$GITHUB_STEP_SUMMARY"
 
             echo "⚠️ $COUNT new lint suppression(s) added in this PR (see warnings)"
           fi

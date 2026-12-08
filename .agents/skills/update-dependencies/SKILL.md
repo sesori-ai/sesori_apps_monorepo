@@ -31,7 +31,7 @@ Other surfaces and their files (Phase 0 discovers them generically, so treat thi
 | GitHub Actions | `.github/workflows/*.yml`, `.github/actions/*/action.yml`, `.github/actionlint.yaml` |
 | Docker | `.github/scripts/Dockerfile.*`, `tool/release_scheduler/Dockerfile`, digest-pinned images in workflows |
 | Node | `tool/release_scheduler/package.json` + lockfile; `bridge/app/npm/*` are publish shims whose versions the release sets |
-| Pinned tools in scripts | e.g. `VPK_VERSION` in `.github/scripts/package_desktop_linux.py` |
+| Pinned tools in scripts | e.g. `VPK_VERSION` in `.github/scripts/package_desktop_linux.py`; `ACTIONLINT_VERSION` + `ACTIONLINT_SHA256` in `.github/workflows/workflow-lint.yml` |
 | Desktop CMake | `client/desktop/{linux,windows}/CMakeLists.txt` (Flutter template minimums; usually nothing to change) |
 </project_structure>
 
@@ -192,11 +192,14 @@ On a mismatch, run the same delete-and-resolve as 3.2 against the **project** co
 
 - AGP release notes: minimum Gradle and JDK.
 - The Kotlin table at kotlinlang.org/docs/gradle-configure-project.html caps the Gradle version. It once capped Gradle at 9.7.x while 9.9.1 existed.
+  A newer patch on the last supported minor is fine (Gradle 9.7.1 under KGP 2.4's 9.7.0, 9.8.2 under KGP 2.5.0's 9.8.1); the next minor waits for a KGP that lists it.
 - The pinned Flutter's `DependencyVersionChecker.kt` / `gradle_utils.dart` minimums.
 - The Gradle compatibility matrix (docs.gradle.org/current/userguide/compatibility.html): the Java version the chosen Gradle can **run** on.
 </step>
 
 <step name="5.3">Edit the plugin `version` entries in `client/app/android/settings.gradle.kts` and `distributionUrl` in `gradle/wrapper/gradle-wrapper.properties`. The repo doesn't track `gradlew` or the wrapper jar, so edit the properties file directly rather than running `./gradlew wrapper`. Verify with `flutter build apk --debug`, and read its warnings: plugins that apply KGP themselves will fail on future Flutter versions, so record any such warning.
+
+`android.builtInKotlin=true` in `client/app/android/gradle.properties` is the expected state (Flutter supports AGP's built-in Kotlin since 3.47). Keep the KGP entry in `settings.gradle.kts` as `apply false`: it pins the KGP that AGP compiles with, and without it AGP falls back to its bundled version. Flutter hides Gradle warnings, so run `./gradlew assembleDebug --warning-mode all` in `client/app/android` once to see KGP deprecations. To check a release build, use `flutter build apk --release`: a bare `./gradlew` release build after a debug build fails on `integration_test` in the generated plugin registrant.
 </step>
 
 <step name="5.4">JDK: `java-version` in `.github/workflows/_reusable-android-internal.yml` must be an LTS that the chosen Gradle runs on and AGP accepts. Never lower it. Flutter builds with Android Studio's bundled JBR, not `JAVA_HOME`, so to verify a different JDK, run `./gradlew assembleDebug` in `client/app/android` with `JAVA_HOME` set after one `flutter build apk`.
@@ -233,7 +236,7 @@ Verify every bump locally where possible: the `.github/scripts` unittest suite u
 
 ```bash
 PYTHONPATH=.github/scripts python3 -m unittest discover -s .github/scripts -p 'test_*.py'
-actionlint   # compare against main's output; no new findings
+actionlint   # must report zero findings; the Workflow Lint CI job fails on any
 ```
 </step>
 </phase>
@@ -283,7 +286,7 @@ Rules for a deferred row:
 - Both SwiftPM graphs are re-resolved, with project and workspace pins identical, or deferred because no Xcode was available.
 - Fastlane is current, and both bundles run under CI's Ruby.
 - AGP, Gradle, KGP, google-services and Crashlytics are current and compatible; `flutter build apk --debug` passes; the JDK is an LTS that Gradle runs on.
-- Every action is on its latest release, with third-party actions SHA-pinned. Toolchains and GA runner images are current. actionlint shows no new findings, and the workflow tests pass.
+- Every action is on its latest release, with third-party actions SHA-pinned. Toolchains and GA runner images are current. actionlint reports zero findings, and the workflow tests pass.
 - Every Dockerfile builds. Node packages are current, and the release scheduler passes its typecheck and tests.
 - The PRs are open with the conflict table, and no uncommitted changes remain.
 </success_criteria>

@@ -65,6 +65,10 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   [harness capabilities](../HARNESS_CAPABILITIES.md)).
 - Pi registers Sesori's tools deferred and activates `tool_search`; its first request declares none of them. The
   server's `initialize` instructions reach Pi's system prompt as a `sesori` section.
+- The `initialize` instructions, whatever the groups, tell agents that the bridge keeps the computer awake as the
+  Keep computer awake setting asks, so they run no keep-awake command (caffeinate, systemd-inhibit, powercfg) even
+  before a wake-up or while waiting on a PR. `schedule_wakeup`'s description says the same, since OpenCode gets no
+  `instructions`.
 - `initialize` echoes a supported protocol version (`2024-11-05` through `2025-11-25`) and otherwise offers the newest.
   Notifications get 202 with no body. Malformed JSON is -32700, an unknown method -32601, an unknown tool -32602.
 - Tool failures an agent can act on (bad arguments, an unknown task or run, a run without a session) come back as
