@@ -35,7 +35,11 @@ void main() {
     required String sessionId,
     required Map<String, Object?> arguments,
   }) async {
-    final result = await group.call(tool: tool, caller: SesoriToolCaller(sessionId: sessionId), arguments: arguments);
+    final result = await group.call(
+      tool: tool,
+      caller: SesoriToolCaller(sessionId: sessionId),
+      arguments: arguments,
+    );
     // Deliveries run after the call returns.
     await pumpEventQueue();
     return result;
@@ -86,7 +90,10 @@ void main() {
     final ticking = Clock(() => now = now.add(const Duration(seconds: 1)));
     final profiles = await loadTestSesoriProfiles(database: db);
     agents = await loadTestSesoriAgents(database: db);
-    repository = SesoriMessageRepository(dao: SesoriToolRecordDao(database: db), clock: ticking);
+    repository = SesoriMessageRepository(
+      dao: SesoriToolRecordDao(database: db),
+      clock: ticking,
+    );
     notices = _Notices();
     service = SesoriMessageService(agents: agents, messages: repository, notices: notices);
     group = MessageToolGroup(messages: service);
@@ -164,7 +171,11 @@ void main() {
   });
 
   test("each tool checks the caller's role and profile", () async {
-    Future<String> refused({required String tool, required String sessionId, required Map<String, Object?> arguments}) async {
+    Future<String> refused({
+      required String tool,
+      required String sessionId,
+      required Map<String, Object?> arguments,
+    }) async {
       final result = await call(tool: tool, sessionId: sessionId, arguments: arguments);
       expect(result, isA<SesoriToolFailure>(), reason: result.text);
       return result.text;

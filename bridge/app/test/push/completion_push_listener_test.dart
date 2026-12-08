@@ -4,6 +4,7 @@ import "package:sesori_bridge/src/push/completion_push_listener.dart";
 import "package:sesori_bridge/src/push/push_dispatcher.dart";
 import "package:sesori_bridge/src/push/push_notification_content_builder.dart";
 import "package:sesori_bridge/src/push/push_session_state_tracker.dart";
+import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
@@ -200,6 +201,80 @@ void main() {
       });
     });
 
+    test("Sesori's agents never push; its orchestrator pushes only for turns the user started", () {
+      fakeAsync((async) {
+        final harness = _newHarness(
+          sesoriRoles: {"agent": SesoriAgentRole.agent, "sesori": SesoriAgentRole.orchestrator},
+        );
+        harness.listener.start();
+
+        harness.prompt(sessionId: "agent", byNotice: false);
+        harness.emitCompletion(rootSessionId: "agent");
+        harness.prompt(sessionId: "sesori", byNotice: true);
+        harness.emitCompletion(rootSessionId: "sesori");
+        harness.prompt(sessionId: "session-a", byNotice: true);
+        harness.emitCompletion(rootSessionId: "session-a");
+        async.elapse(const Duration(milliseconds: 500));
+        async.flushMicrotasks();
+
+        expect(harness.dispatcher.dispatchedRootSessionIds, equals(["session-a"]));
+
+        harness.prompt(sessionId: "sesori", byNotice: false);
+        harness.emitCompletion(rootSessionId: "sesori");
+        async.elapse(const Duration(milliseconds: 500));
+        async.flushMicrotasks();
+
+        expect(harness.dispatcher.dispatchedRootSessionIds, equals(["session-a", "sesori"]));
+
+        // A notice steered into the user's turn does not take its push away.
+        harness.prompt(sessionId: "sesori", byNotice: false);
+        harness.prompt(sessionId: "sesori", byNotice: true);
+        harness.emitCompletion(rootSessionId: "sesori");
+        async.elapse(const Duration(seconds: 31));
+        async.flushMicrotasks();
+        // The next turn, started by a notice alone, is Sesori's own again.
+        harness.prompt(sessionId: "sesori", byNotice: true);
+        harness.emitCompletion(rootSessionId: "sesori");
+        async.elapse(const Duration(seconds: 31));
+        async.flushMicrotasks();
+
+        expect(harness.dispatcher.dispatchedRootSessionIds, equals(["session-a", "sesori", "sesori"]));
+
+        // A stopped user turn spends the user's prompt, so a later turn started
+        // by a notice alone stays silent.
+        harness.prompt(sessionId: "sesori", byNotice: false);
+        harness.listener.markSessionAborted(sessionId: "sesori");
+        harness.prompt(sessionId: "sesori", byNotice: true);
+        harness.emitCompletion(rootSessionId: "sesori");
+        async.elapse(const Duration(seconds: 31));
+        async.flushMicrotasks();
+
+        expect(harness.dispatcher.dispatchedRootSessionIds, equals(["session-a", "sesori", "sesori"]));
+      });
+    });
+
+    test("an agent's question pushes nothing; Sesori's own still does", () {
+      final harness = _newHarness(
+        sesoriRoles: {"agent": SesoriAgentRole.agent, "sesori": SesoriAgentRole.orchestrator},
+      );
+
+      for (final sessionId in ["agent", "sesori"]) {
+        harness.listener.handleSseEvent(
+          event: SesoriSseEvent.questionAsked(
+            id: "q-$sessionId",
+            sessionID: "$sessionId-child",
+            displaySessionId: sessionId,
+            questions: const [QuestionInfo(header: "Prompt", question: "Continue?")],
+          ),
+        );
+      }
+
+      expect(
+        harness.dispatcher.immediateEvents,
+        [isA<SesoriQuestionAsked>().having((event) => event.id, "id", "q-sesori")],
+      );
+    });
+
     test("a scheduled-run check that fails pushes the completion", () {
       fakeAsync((async) {
         final harness = _newHarness(unattendedTaskRunError: StateError("database closed"));
@@ -245,6 +320,37 @@ class _Harness({
     );
   }
 
+  /// [sessionId]'s next prompt, as the user's message or as the Sesori row a
+  /// notice shows as.
+  void prompt({required String sessionId, required bool byNotice}) {
+    _dispatch(
+      SesoriSseEvent.messageUpdated(
+        info: byNotice
+            ? Message.assistant(
+                id: "prompt-$sessionId-${_prompts++}",
+                sessionID: sessionId,
+                agent: null,
+                modelID: null,
+                providerID: null,
+                sender: MessageSender.sesori,
+                time: null,
+                notice: null,
+              )
+            : Message.user(
+                id: "prompt-$sessionId-${_prompts++}",
+                sessionID: sessionId,
+                agent: null,
+                time: null,
+                promptId: null,
+                invocation: null,
+                handoff: null,
+              ),
+      ),
+    );
+  }
+
+  int _prompts = 0;
+
   void _dispatch(SesoriSseEvent event) {
     listener.handleSseEvent(event: event);
   }
@@ -254,6 +360,7 @@ _Harness _newHarness({
   Map<String, String> storedTitles = const {},
   Set<String> unattendedTaskRuns = const {},
   Object? unattendedTaskRunError,
+  Map<String, SesoriAgentRole> sesoriRoles = const {},
 }) {
   final tracker = PushSessionStateTracker(now: DateTime.now);
   final notifier = CompletionNotifier(
@@ -271,6 +378,9 @@ _Harness _newHarness({
       if (unattendedTaskRunError case final error?) throw error;
       return unattendedTaskRuns.contains(sessionId);
     },
+    isSesoriAgentSession: ({required String sessionId}) => sesoriRoles[sessionId] == SesoriAgentRole.agent,
+    isSesoriOrchestratorSession: ({required String sessionId}) =>
+        sesoriRoles[sessionId] == SesoriAgentRole.orchestrator,
   );
   return _Harness(
     tracker: tracker,

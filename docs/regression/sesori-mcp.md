@@ -94,12 +94,18 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   conversation and direction carrying every unsent message, oldest first. A busy recipient gets it mid-turn where the
   harness steers, otherwise after the turn.
 - A paused agent holds the orchestrator's messages: `message_agent` says the message waits, and `resume_agent` delivers
-  everything waiting. Messages to the orchestrator wait while its profile has none.
+  everything waiting. Messages to the orchestrator wait while its profile has none; the startup pass runs after orchestrator recovery
+  (below), so a recovered orchestrator gets them.
 - Delivery is at least once: a message is marked sent only after its notice is sent, so a dropped delivery is picked
   up by the next one and by the bridge's startup pass, which delivers every unsent message. A crash between the send
   and the mark may send it once more.
 - `GET /agents/:id/messages` lists one agent's conversation, oldest first, with direction, text, `createdAt` and
   `sentAt` (UTC milliseconds, null while waiting); an unknown id or the orchestrator's answers 404.
+- Every non-archived Sesori profile keeps one orchestrator. Setup writes the profile before it starts the
+  orchestrator; when that start fails, the profile reports `orchestratorMissing`. At each start the bridge gives every
+  such profile a new orchestrator on its harness, in YOLO, briefed with a `sesoriRestarted` notice; the profile's
+  duties, pages and To-dos stay. A profile whose harness cannot start a session, or turns out not to carry Sesori's
+  tools once started, stays `orchestratorMissing`, is logged, and is retried at the next start.
 - A group with a guide (today `pr_monitor`) adds `get_guide` to `tools/list`, whose `topic` enum names only the token's
   groups that have one; an unknown topic is an `isError` result, and a token without such a group lists no `get_guide`.
   The `initialize` instructions and the `get_guide` description name the matching skill under each harness's spelling

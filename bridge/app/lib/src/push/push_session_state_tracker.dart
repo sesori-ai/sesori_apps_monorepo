@@ -46,12 +46,17 @@ class PushSessionStateTracker({required final DateTime Function() _now}) {
           sessionId: info.sessionID,
           updatedAt: now,
         );
+        final isNewMessage = !(_sessions[info.sessionID]?.messageIds.contains(info.id) ?? false);
         _trackMessageForSession(
           sessionId: info.sessionID,
           messageId: info.id,
           touchedAt: now,
         );
-        _stateForSession(sessionId: info.sessionID, touchedAt: now);
+        final sessionState = _stateForSession(sessionId: info.sessionID, touchedAt: now);
+        // A notice Sesori sends shows as a Sesori row, not a user message, so
+        // only the user's own prompts count, whether they start a turn or
+        // steer one a notice started.
+        if (info is MessageUser && isNewMessage) sessionState.userPromptedSinceTurnEnd = true;
       case SesoriMessageRemoved(:final messageID):
         final sessionId = _untrackMessage(messageId: messageID);
         if (sessionId != null) {
@@ -137,6 +142,16 @@ class PushSessionStateTracker({required final DateTime Function() _now}) {
 
   String? getSessionProjectId({required String sessionId}) {
     return _sessions[sessionId]?.projectId;
+  }
+
+  /// Whether the user prompted [sessionId] since its last turn ended, with a
+  /// completion or a successful stop, and starts counting afresh.
+  bool takeUserPromptedSinceTurnEnd({required String sessionId}) {
+    final sessionState = _sessions[sessionId];
+    if (sessionState == null) return false;
+    final prompted = sessionState.userPromptedSinceTurnEnd;
+    sessionState.userPromptedSinceTurnEnd = false;
+    return prompted;
   }
 
   String? getLatestAssistantText({required String sessionId}) {
@@ -446,6 +461,7 @@ final class _PushTrackedSessionState() {
   final Set<String> childIds = <String>{};
   final Set<String> messageIds = <String>{};
   String? latestAssistantText;
+  bool userPromptedSinceTurnEnd = false;
   final Set<String> pendingQuestionIds = <String>{};
   final Set<String> pendingPermissionRequestIds = <String>{};
   DateTime? lastTouchedAt;

@@ -70,7 +70,7 @@ void main() {
     agents = await load();
   });
 
-  test("knows the pivot sessions at once and after a reload", () async {
+  test("knows the pivot sessions and their roles at once, after a reload, and until forgotten", () async {
     expect(agents.isPivotSession(sessionId: "s1"), isFalse);
 
     await add(profileId: mainId, role: SesoriAgentRole.orchestrator, sessionId: "s1");
@@ -79,9 +79,12 @@ void main() {
     expect(agents.isPivotSession(sessionId: "s1"), isTrue);
     expect(agents.isPivotSession(sessionId: "s2"), isTrue);
     expect(agents.isPivotSession(sessionId: "s3"), isFalse);
+    expect(agents.roleOfSession(sessionId: "s2"), SesoriAgentRole.agent);
     final reloaded = await load();
     expect(reloaded.isPivotSession(sessionId: "s1"), isTrue);
     expect(reloaded.isPivotSession(sessionId: "s3"), isFalse);
+    expect(reloaded.roleOfSession(sessionId: "s1"), SesoriAgentRole.orchestrator);
+    expect(reloaded.roleOfSession(sessionId: "s3"), isNull);
   });
 
   test("looks up the role, profile and pause of a session", () async {

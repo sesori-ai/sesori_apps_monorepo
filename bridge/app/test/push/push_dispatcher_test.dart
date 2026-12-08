@@ -521,6 +521,8 @@ _newHarness({
     dispatcher: dispatcher,
     resolveSessionTitle: ({required String sessionId}) async => null,
     isUnattendedTaskRun: ({required String sessionId}) async => false,
+    isSesoriAgentSession: ({required String sessionId}) => false,
+    isSesoriOrchestratorSession: ({required String sessionId}) => false,
   );
   final maintenanceListener = MaintenancePushListener(
     tracker: resolvedTracker,

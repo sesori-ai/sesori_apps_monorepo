@@ -49,6 +49,7 @@ import "foundation/relay_client.dart";
 import "foundation/relay_plaintext_codec.dart";
 import "foundation/sesori_mcp_server.dart";
 import "foundation/streaming_process_runner.dart";
+import "listeners/agent_question_guard_listener.dart";
 import "listeners/chat_history_activity_listener.dart";
 import "listeners/chat_history_listener.dart";
 import "listeners/interrupted_turn_listener.dart";
@@ -96,6 +97,7 @@ import "repositories/mcp_repository.dart";
 import "repositories/models/agent_approval.dart";
 import "repositories/models/agent_page.dart";
 import "repositories/models/normalized_bridge_event.dart";
+import "repositories/models/sesori_agent.dart";
 import "repositories/models/sesori_tool_group_ids.dart";
 import "repositories/new_session_defaults_repository.dart";
 import "repositories/pending_interaction_support.dart";
@@ -273,6 +275,7 @@ import "services/scheduled_task_occurrence_calculator.dart";
 import "services/scheduled_task_run_service.dart";
 import "services/scheduled_task_service.dart";
 import "services/sesori_agent_service.dart";
+import "services/sesori_guard_service.dart";
 import "services/sesori_mcp_access_service.dart";
 import "services/sesori_message_service.dart";
 import "services/sesori_setup_service.dart";
@@ -574,6 +577,10 @@ class Orchestrator({
       dispatcher: pushDispatcher,
       resolveSessionTitle: sessionRepository.getSessionTitle,
       isUnattendedTaskRun: scheduledTaskRepository.isUnattendedRun,
+      isSesoriAgentSession: ({required sessionId}) =>
+          _sesoriAgents.roleOfSession(sessionId: sessionId) == SesoriAgentRole.agent,
+      isSesoriOrchestratorSession: ({required sessionId}) =>
+          _sesoriAgents.roleOfSession(sessionId: sessionId) == SesoriAgentRole.orchestrator,
     );
     final maintenanceListener = MaintenancePushListener(
       tracker: pushTracker,
@@ -776,6 +783,7 @@ class Orchestrator({
       sessionOperationDispatcher: sessionOperationDispatcher,
       archivedSessionValidator: archivedSessionValidator,
       chatHistoryService: chatHistoryService,
+      sesoriAgents: _sesoriAgents,
     );
     final sessionDeletionService = SessionDeletionService(
       sessionLifecycleService: sessionLifecycleService,
@@ -1068,6 +1076,10 @@ class Orchestrator({
       groups: toolGroups,
     );
     final normalizedPluginEvents = sessionEventDispatcher.events;
+    final agentQuestionGuardListener = AgentQuestionGuardListener(
+      source: normalizedPluginEvents,
+      guard: SesoriGuardService(agents: _sesoriAgents, questions: questionRepository, notices: sessionNoticeService),
+    );
     final router = RequestRouter(
       handlers: [
         HealthCheckHandler(healthRepository: healthRepository),
@@ -1238,6 +1250,8 @@ class Orchestrator({
       runningTurnListener: runningTurnListener,
       interruptedTurnListener: interruptedTurnListener,
       sesoriMessageService: sesoriMessageService,
+      agentQuestionGuardListener: agentQuestionGuardListener,
+      sesoriSetupService: sesoriSetupService,
       chatHistoryService: chatHistoryService,
       sessionOptionsCreationRefreshListener: sessionOptionsCreationRefreshListener,
       sessionOptionsChangedRefreshListener: sessionOptionsChangedRefreshListener,
@@ -1395,6 +1409,8 @@ class OrchestratorSession._({
   required final RunningTurnListener _runningTurnListener,
   required final InterruptedTurnListener _interruptedTurnListener,
   required final SesoriMessageService _sesoriMessageService,
+  required final AgentQuestionGuardListener _agentQuestionGuardListener,
+  required final SesoriSetupService _sesoriSetupService,
   required final ChatHistoryService _chatHistoryService,
   required final SessionOptionsCreationRefreshListener _sessionOptionsCreationRefreshListener,
   required final SessionOptionsChangedRefreshListener _sessionOptionsChangedRefreshListener,
@@ -1645,8 +1661,8 @@ class OrchestratorSession._({
     // After the mutation listener, so a resolution's announcement reaches
     // clients.
     _interruptedTurnListener.start();
-    // Every outbox delivers what waited across the restart.
-    unawaited(_sesoriMessageService.resumePending(agentId: null));
+    _agentQuestionGuardListener.start();
+    unawaited(_recoverSesori());
     final readiness = Completer<OrchestratorSessionStartResult>();
     final lifecycleFuture = Future<void>.microtask(
       () => _runLifecycle(readiness: readiness),
@@ -1654,6 +1670,18 @@ class OrchestratorSession._({
     _lifecycleFuture = lifecycleFuture;
     lifecycleFuture.ignore();
     return readiness.future;
+  }
+
+  /// Repairs a profile whose orchestrator is missing, then delivers every
+  /// message that waited across the restart, so a recovered orchestrator
+  /// gets the messages its agents sent it.
+  Future<void> _recoverSesori() async {
+    try {
+      await _sesoriSetupService.ensureOrchestrators();
+    } on Object catch (error, stackTrace) {
+      Log.w("Could not recover Sesori's orchestrators", error, stackTrace);
+    }
+    await _sesoriMessageService.resumePending(agentId: null);
   }
 
   /// Starts the groups in order, so one that fails to start leaves the
@@ -1916,6 +1944,7 @@ class OrchestratorSession._({
       attempt(_chatHistoryActivityListener.dispose),
       attempt(_runningTurnListener.dispose),
       attempt(_interruptedTurnListener.dispose),
+      attempt(_agentQuestionGuardListener.dispose),
     ]);
     Log.v("[shutdown] event producers cancelled (+${teardownSw.elapsedMilliseconds}ms)");
     await Future.wait([

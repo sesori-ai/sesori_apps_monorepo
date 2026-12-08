@@ -5,10 +5,12 @@ import "../repositories/filesystem_repository.dart";
 import "../repositories/models/session_abort_result.dart";
 import "../repositories/models/session_operation.dart";
 import "../repositories/models/stored_session.dart";
+import "../repositories/sesori_agent_repository.dart";
 import "../repositories/session_continuation_repository.dart";
 import "../repositories/session_repository.dart";
 import "archived_session_validator.dart";
 import "chat_history_service.dart";
+import "sesori_session_protected_exception.dart";
 import "session_abort_service.dart";
 import "session_cleanup_result.dart";
 import "session_mutation_dispatcher.dart";
@@ -58,6 +60,7 @@ class SessionLifecycleService({
   required final SessionViewService _views,
   required final SessionMutationDispatcher _mutations,
   required final SessionAbortService _abortService,
+  required final SesoriAgentRepository _sesoriAgents,
 
   /// How long an archive waits for a running session's stop before it
   /// archives anyway.
@@ -187,13 +190,22 @@ class SessionLifecycleService({
     return null;
   }
 
+  /// Throws [SesoriSessionProtectedException] for an orchestrator's or an
+  /// agent's session, which neither archiving nor deleting may end.
+  void requireNotSesoriSession({required String sessionId}) {
+    if (_sesoriAgents.isPivotSession(sessionId: sessionId)) {
+      throw SesoriSessionProtectedException(sessionId: sessionId);
+    }
+  }
+
   Future<ArchiveStatusUpdate> updateArchiveStatus({
     required String sessionId,
     required bool archived,
     required bool deleteWorktree,
     required bool force,
-  }) {
-    return _sessionOperationDispatcher.dispatch(
+  }) async {
+    requireNotSesoriSession(sessionId: sessionId);
+    return await _sessionOperationDispatcher.dispatch(
       sessionId: sessionId,
       operation: SessionOperation.updateSessionArchiveStatus,
       body: () => _updateArchiveStatusAlreadyReserved(

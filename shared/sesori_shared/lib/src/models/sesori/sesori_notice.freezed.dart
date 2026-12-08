@@ -24,6 +24,14 @@ SesoriNotice _$SesoriNoticeFromJson(
           return SesoriNoticeAgentMessage.fromJson(
             json
           );
+                case 'sesoriRestarted':
+          return SesoriNoticeSesoriRestarted.fromJson(
+            json
+          );
+                case 'questionGuidance':
+          return SesoriNoticeQuestionGuidance.fromJson(
+            json
+          );
         
           default:
             return SesoriNoticeUnknown.fromJson(
@@ -229,6 +237,122 @@ as SesoriMessageDirection,
 
 
 }
+
+/// @nodoc
+@JsonSerializable()
+
+class SesoriNoticeSesoriRestarted implements SesoriNotice {
+  const SesoriNoticeSesoriRestarted({required this.pluginId, required this.harnessName,  String? $type}): $type = $type ?? 'sesoriRestarted';
+  factory SesoriNoticeSesoriRestarted.fromJson(Map<String, dynamic> json) => _$SesoriNoticeSesoriRestartedFromJson(json);
+
+ final  String pluginId;
+ final  String harnessName;
+
+@JsonKey(name: 'kind')
+final String $type;
+
+
+/// Create a copy of SesoriNotice
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriNoticeSesoriRestartedCopyWith<SesoriNoticeSesoriRestarted> get copyWith => _$SesoriNoticeSesoriRestartedCopyWithImpl<SesoriNoticeSesoriRestarted>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriNoticeSesoriRestartedToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriNoticeSesoriRestarted&&(identical(other.pluginId, pluginId) || other.pluginId == pluginId)&&(identical(other.harnessName, harnessName) || other.harnessName == harnessName));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,pluginId,harnessName);
+}
+
+@override
+String toString() {
+    return 'SesoriNotice.sesoriRestarted(pluginId: $pluginId, harnessName: $harnessName)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriNoticeSesoriRestartedCopyWith<$Res> implements $SesoriNoticeCopyWith<$Res> {
+  factory $SesoriNoticeSesoriRestartedCopyWith(SesoriNoticeSesoriRestarted value, $Res Function(SesoriNoticeSesoriRestarted) _then) = _$SesoriNoticeSesoriRestartedCopyWithImpl;
+@useResult
+$Res call({
+ String pluginId, String harnessName
+});
+
+
+
+
+}
+/// @nodoc
+class _$SesoriNoticeSesoriRestartedCopyWithImpl<$Res>
+    implements $SesoriNoticeSesoriRestartedCopyWith<$Res> {
+  _$SesoriNoticeSesoriRestartedCopyWithImpl(this._self, this._then);
+
+  final SesoriNoticeSesoriRestarted _self;
+  final $Res Function(SesoriNoticeSesoriRestarted) _then;
+
+/// Create a copy of SesoriNotice
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? pluginId = null,Object? harnessName = null,}) {
+  return _then(SesoriNoticeSesoriRestarted(
+pluginId: null == pluginId ? _self.pluginId : pluginId // ignore: cast_nullable_to_non_nullable
+as String,harnessName: null == harnessName ? _self.harnessName : harnessName // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class SesoriNoticeQuestionGuidance implements SesoriNotice {
+  const SesoriNoticeQuestionGuidance({ String? $type}): $type = $type ?? 'questionGuidance';
+  factory SesoriNoticeQuestionGuidance.fromJson(Map<String, dynamic> json) => _$SesoriNoticeQuestionGuidanceFromJson(json);
+
+
+
+@JsonKey(name: 'kind')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriNoticeQuestionGuidanceToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriNoticeQuestionGuidance);
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'SesoriNotice.questionGuidance()';
+}
+
+
+}
+
+
+
 
 /// @nodoc
 @JsonSerializable()

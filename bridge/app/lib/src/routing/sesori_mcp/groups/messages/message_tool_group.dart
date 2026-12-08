@@ -43,7 +43,9 @@ class MessageToolGroup({required final SesoriMessageService _messages}) implemen
     required Map<String, Object?> arguments,
   }) async {
     try {
-      return SesoriToolSuccess(text: await _call(tool: tool, caller: caller, arguments: arguments));
+      return SesoriToolSuccess(
+        text: await _call(tool: tool, caller: caller, arguments: arguments),
+      );
     } on SesoriMessageRefusedException catch (error) {
       return SesoriToolFailure(text: _refusal(reason: error.reason));
     }
@@ -69,7 +71,10 @@ class MessageToolGroup({required final SesoriMessageService _messages}) implemen
         return "Your message to ${agent.name} is on its way.";
       case MessageTool.messageSesori:
         final args = _arguments.parse(json: arguments, fromJson: MessageSesoriArguments.fromJson);
-        await _messages.messageSesori(caller: caller, text: requiredToolText(value: args.text, field: "text"));
+        await _messages.messageSesori(
+          caller: caller,
+          text: requiredToolText(value: args.text, field: "text"),
+        );
         return "Your message to Sesori is on its way.";
     }
   }

@@ -1,5 +1,6 @@
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../services/sesori_session_protected_exception.dart";
 import "../services/session_cleanup_result.dart";
 import "../services/session_deletion_service.dart";
 import "request_handler.dart";
@@ -28,12 +29,17 @@ class DeleteSessionHandler({required final SessionDeletionService _sessionDeleti
     if (body.deleteBranch) {
       throw buildErrorResponse(request: request, status: 422, message: "branch cleanup is no longer supported");
     }
-    final cleanupResult = await _sessionDeletionService.deleteSession(
-      sessionId: sessionId,
-      deleteWorktree: body.deleteWorktree,
-      force: body.force,
-      deleteSessionFolder: body.deleteSessionFolder,
-    );
+    final CleanupResult cleanupResult;
+    try {
+      cleanupResult = await _sessionDeletionService.deleteSession(
+        sessionId: sessionId,
+        deleteWorktree: body.deleteWorktree,
+        force: body.force,
+        deleteSessionFolder: body.deleteSessionFolder,
+      );
+    } on SesoriSessionProtectedException {
+      throw buildErrorResponse(request: request, status: 403, message: SesoriSessionProtectedException.userMessage);
+    }
     if (cleanupResult case CleanupRejected(:final rejection)) {
       // IMPORTANT: Do not change this response structure — the mobile app
       // parses the 409 body as SessionCleanupRejection JSON.

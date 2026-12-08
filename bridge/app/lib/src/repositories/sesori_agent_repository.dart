@@ -8,24 +8,35 @@ import "../api/database/tables/sesori_agents_table.dart";
 import "models/sesori_agent.dart";
 import "random_hex_id.dart";
 
-/// The orchestrator and agents of every profile. [isPivotSession] answers
-/// synchronously, for tool-grant checks, from the set of their sessions that
-/// [load] reads once and [addAgent] keeps current.
+/// The orchestrator and agents of every profile. [isPivotSession] and
+/// [roleOfSession] answer synchronously, for tool-grant, guard and push
+/// checks, from the role of each of their sessions that [load] reads once
+/// and [addAgent] adds to.
 class SesoriAgentRepository._({
   required final SesoriAgentDao _dao,
   required final Clock _clock,
-  required Set<String> pivotSessionIds,
+  required Map<String, SesoriAgentRole> rolesBySession,
 }) {
   static final Random _secureRandom = Random.secure();
 
-  final Set<String> _pivotSessionIds = pivotSessionIds;
+  final Map<String, SesoriAgentRole> _rolesBySession = rolesBySession;
 
   static Future<SesoriAgentRepository> load({required SesoriAgentDao dao, required Clock clock}) async {
-    return SesoriAgentRepository._(dao: dao, clock: clock, pivotSessionIds: {...await dao.listSessionIds()});
+    return SesoriAgentRepository._(
+      dao: dao,
+      clock: clock,
+      rolesBySession: {
+        for (final (:sessionId, :kind) in await dao.listSessionKinds()) sessionId: _roleOf(kind: kind),
+      },
+    );
   }
 
   /// Whether [sessionId] is an orchestrator's or an agent's session.
-  bool isPivotSession({required String sessionId}) => _pivotSessionIds.contains(sessionId);
+  bool isPivotSession({required String sessionId}) => _rolesBySession.containsKey(sessionId);
+
+  /// The role of the orchestrator or agent whose session is [sessionId]; null
+  /// for any other session.
+  SesoriAgentRole? roleOfSession({required String sessionId}) => _rolesBySession[sessionId];
 
   /// The orchestrator or agent whose session is [sessionId], with its role,
   /// profile and pause; null for any other session.
@@ -95,17 +106,14 @@ class SesoriAgentRepository._({
         createdAt: agent.createdAt.millisecondsSinceEpoch,
       ),
     );
-    _pivotSessionIds.add(sessionId);
+    _rolesBySession[sessionId] = role;
     return agent;
   }
 
   SesoriAgent _fromRow({required SesoriAgentDto row}) => SesoriAgent(
     id: row.id,
     profileId: row.profileId,
-    role: switch (row.kind) {
-      SesoriAgentKind.orchestrator => SesoriAgentRole.orchestrator,
-      SesoriAgentKind.agent => SesoriAgentRole.agent,
-    },
+    role: _roleOf(kind: row.kind),
     name: row.name,
     label: row.label,
     sessionId: row.sessionId,
@@ -120,4 +128,9 @@ class SesoriAgentRepository._({
     },
     createdAt: DateTime.fromMillisecondsSinceEpoch(row.createdAt, isUtc: true),
   );
+
+  static SesoriAgentRole _roleOf({required SesoriAgentKind kind}) => switch (kind) {
+    SesoriAgentKind.orchestrator => SesoriAgentRole.orchestrator,
+    SesoriAgentKind.agent => SesoriAgentRole.agent,
+  };
 }
