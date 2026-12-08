@@ -40,6 +40,14 @@ final class PiHistoryMapper({
     }
   }
 
+  /// Sesori's startup extension registers each Sesori tool with Pi as
+  /// `mcp__<server>__<tool>`.
+  static const _sesoriToolPrefix = "mcp__${sesoriMcpServerName}__";
+
+  /// The bare Sesori tool name a Pi tool [name] calls, or null.
+  String? sesoriToolForToolName({required String name}) =>
+      sesoriToolNameAfter(prefix: _sesoriToolPrefix, qualifiedName: name);
+
   String? shellCommandForToolCall({required PiToolCallContentDto toolCall}) {
     final arguments = toolCall.arguments;
     if (toolCall.name.toLowerCase() != "bash" || arguments is! Map) return null;
@@ -177,6 +185,7 @@ final class PiHistoryMapper({
                 error: null,
                 attachments: const [],
               ),
+              sesoriTool: sesoriToolForToolName(name: toolCall.name),
             ),
           );
         case PiUnknownContentDto():
@@ -777,6 +786,7 @@ final class PiHistoryMapper({
             error: error,
             attachments: const [],
           ),
+          sesoriTool: null,
         ),
       ],
     );

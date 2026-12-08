@@ -207,8 +207,8 @@ class PluginLifecycleService({
     ]);
   }
 
-  /// Every harness this bridge runs on this computer, enabled or not, in
-  /// presentation order.
+  /// Every harness the user has enabled on this bridge, ready or not, in
+  /// presentation order. A disabled harness is not offered anywhere.
   List<PluginMetadata> get metadataSnapshot => _orderedMetadata();
 
   /// Whether [pluginId]'s harness can start a session now.

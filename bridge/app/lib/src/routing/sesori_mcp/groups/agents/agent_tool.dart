@@ -55,7 +55,10 @@ enum AgentTool({
               "An absolute path to the folder the agent works in; Sesori lists it as a project. A new empty "
               "folder of its own when left out.",
         },
-        "label": {"type": "string", "description": "A short tag the user sees beside the name, in up to 40 characters."},
+        "label": {
+          "type": "string",
+          "description": "A short tag the user sees beside the name, in up to 40 characters.",
+        },
       },
       "required": ["name", "role", "harness"],
       "additionalProperties": false,
@@ -64,7 +67,8 @@ enum AgentTool({
   listAgents(
     wireName: "list_agents",
     readOnly: true,
-    description: "List the agents in your profile, oldest first: id, name, label, harness and whether paused. Sesori only.",
+    description:
+        "List the agents in your profile, oldest first: id, name, label, harness and whether paused. Sesori only.",
     inputSchema: _noArguments,
   ),
   resumeAgent(

@@ -153,6 +153,37 @@ void main() {
     }
   });
 
+  test("marks direct and code-mode calls to Sesori's MCP tools", () {
+    var count = 0;
+    Map<String, dynamic> tool({required String name, required Map<String, dynamic> metadata}) => <String, dynamic>{
+      "type": "tool",
+      "id": "tool-${count++}",
+      "name": name,
+      "time": <String, int>{"created": 1},
+      "state": <String, dynamic>{"status": "running", "input": <String, dynamic>{}, "metadata": metadata},
+    };
+    Map<String, dynamic> calls(List<String> tools) => <String, dynamic>{
+      "toolCalls": [
+        for (final name in tools) <String, dynamic>{"tool": name},
+      ],
+    };
+
+    final result = mapped(
+      json: assistant(
+        content: <Object>[
+          tool(name: "sesori_bridge_send_page", metadata: const <String, dynamic>{}),
+          tool(name: "execute", metadata: calls(["sesori_bridge.message_agent", "sesori_bridge.message_agent"])),
+          tool(name: "execute", metadata: calls(["sesori_bridge.message_agent", "sesori_bridge.send_page"])),
+          tool(name: "execute", metadata: calls(["sesori_bridge.send_page", "github.search"])),
+          tool(name: "execute", metadata: const <String, dynamic>{}),
+          tool(name: "github_search", metadata: const <String, dynamic>{}),
+        ],
+      ),
+    );
+
+    expect(result.parts.map((part) => part.sesoriTool), ["send_page", "message_agent", null, null, null, null]);
+  });
+
   test("only recognized shell tools expose command input as shell commands", () {
     final state = SessionMessageToolState.fromJson(const <String, dynamic>{
       "status": "running",

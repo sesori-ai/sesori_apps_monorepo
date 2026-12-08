@@ -6,10 +6,10 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToo
 import "../repositories/learning_repository.dart";
 import "../repositories/models/sesori_agent.dart";
 import "../repositories/sesori_agent_repository.dart";
+import "../repositories/session_repository.dart";
 import "project_mutation_service.dart";
 import "sesori_setup_service.dart";
 import "session_creation_service.dart";
-import "session_mutation_dispatcher.dart";
 
 /// Why [SesoriAgentService] refused a call.
 enum SesoriAgentRefusal() {
@@ -68,7 +68,7 @@ class SesoriAgentService({
   required final LearningRepository _learning,
   required final SesoriSetupService _setup,
   required final SessionCreationService _sessionCreation,
-  required final SessionMutationDispatcher _mutations,
+  required final SessionRepository _sessions,
   required final ProjectMutationService _projects,
   required final Clock _clock,
 }) {
@@ -121,7 +121,10 @@ class SesoriAgentService({
       pluginId: pluginId,
       projectId: projectId,
       model: model,
+      // With the session row, so the agent never exists outside the roster or
+      // outside YOLO.
       register: ({required sessionId}) async {
+        await _sessions.setApprovalOverride(sessionId: sessionId, approvalOverride: SessionApprovalMode.yolo);
         await _agents.addAgent(
           profileId: orchestrator.profileId,
           role: SesoriAgentRole.agent,
@@ -135,8 +138,6 @@ class SesoriAgentService({
     final agent =
         await _agents.agentForSession(sessionId: session.id) ??
         (throw StateError("Session ${session.id} was stored without its agent"));
-    // No turn has run yet, so its first turn already runs in YOLO.
-    await _mutations.setApprovalOverride(sessionId: session.id, approvalOverride: SessionApprovalMode.yolo);
     await _learning.writeInstructions(member: agent, text: instructions);
     return agent;
   }
@@ -190,7 +191,8 @@ class SesoriAgentService({
   /// its first pause.
   Future<SesoriAgentPause> pauseSelf({required SesoriToolCaller caller, required String reason}) async {
     final agent = await _member(caller: caller);
-    if (agent.role != SesoriAgentRole.agent) throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.agentOnly);
+    if (agent.role != SesoriAgentRole.agent)
+      throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.agentOnly);
     if (agent.pause case final pause?) return pause;
     final pause = SesoriAgentPause(
       pausedAt: DateTime.fromMillisecondsSinceEpoch(_clock.now().millisecondsSinceEpoch, isUtc: true),
@@ -203,7 +205,10 @@ class SesoriAgentService({
   /// Who the caller is, with its instructions.
   Future<SesoriBrief> brief({required SesoriToolCaller caller}) async {
     final member = await _member(caller: caller);
-    return SesoriBrief(member: member, instructions: await _learning.readInstructions(member: member));
+    return SesoriBrief(
+      member: member,
+      instructions: await _learning.readInstructions(member: member),
+    );
   }
 
   Future<SesoriAgent> _member({required SesoriToolCaller caller}) async =>

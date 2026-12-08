@@ -46,7 +46,9 @@ class AgentToolGroup({required final SesoriAgentService _agents}) implements Ses
     required Map<String, Object?> arguments,
   }) async {
     try {
-      return SesoriToolSuccess(text: await _call(tool: tool, caller: caller, arguments: arguments));
+      return SesoriToolSuccess(
+        text: await _call(tool: tool, caller: caller, arguments: arguments),
+      );
     } on SesoriAgentRefusedException catch (error) {
       return SesoriToolFailure(text: _refusal(reason: error.reason));
     }
@@ -109,8 +111,7 @@ class AgentToolGroup({required final SesoriAgentService _agents}) implements Ses
           "You are ${member.name}${member.label == null ? "" : " (${member.label})"}, one of Sesori's long-lived "
               "agents. Sesori, the user's orchestrator, gives you your work.",
       },
-      if (member.pause case final pause?)
-        "You are paused (${pause.reason}). Do nothing until Sesori resumes you.",
+      if (member.pause case final pause?) "You are paused (${pause.reason}). Do nothing until Sesori resumes you.",
       if (instructions == null) "You have no instructions yet." else "Your instructions:\n\n$instructions",
     ].join("\n\n");
   }

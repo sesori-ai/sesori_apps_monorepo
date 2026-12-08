@@ -16,6 +16,9 @@ class GetAgentsHandler({required final SesoriAgentService _agents}) extends Requ
     if (profileId == null || profileId.isEmpty) {
       return buildErrorResponse(request: request, status: 400, message: "Bad Request: missing profile");
     }
-    return buildOkJsonResponse(request: request, body: await _agents.agentList(profileId: profileId));
+    return buildOkJsonResponse(
+      request: request,
+      body: await _agents.agentList(profileId: profileId),
+    );
   }
 }

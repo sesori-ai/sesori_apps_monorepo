@@ -26,6 +26,7 @@ class const CodexToolPartMapper() {
       error: tool.status == PluginToolStatus.error ? tool.output : null,
       attachments: tool.attachments,
     ),
+    sesoriTool: tool.sesoriTool,
   );
 
   /// The row's sentence: present tense while the wait runs, past once it ends.

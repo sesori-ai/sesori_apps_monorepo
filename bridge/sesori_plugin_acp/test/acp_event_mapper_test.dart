@@ -28,6 +28,17 @@ class _BackendPromptTimeEventMapper({
       const PluginMessageTime(created: 42, completed: null);
 }
 
+class _SesoriToolEventMapper({
+  required super.launchDirectory,
+  required super.pluginId,
+  required super.configurationTracker,
+  required super.childSessions,
+}) extends AcpEventMapper {
+  @override
+  String? sesoriToolForToolUpdate({required Map<String, dynamic> update}) =>
+      update["name"] == "sesori" ? "send_page" : null;
+}
+
 /// Asserts the mapper emits sesori-schema payloads — message envelopes must
 /// round-trip through `Message.fromJson`, exactly like the codex mapper.
 void main() {
@@ -108,6 +119,21 @@ void main() {
       expect((assistant.modelID, assistant.variant), ("model-family", "high"));
       expect((tool.modelID, tool.variant), ("model-family", "high"));
       expect((error.modelID, error.variant), ("model-family", "high"));
+    });
+
+    test("a Sesori tool an adapter recognizes stays marked through later updates that name none", () {
+      final target = _SesoriToolEventMapper(
+        launchDirectory: "/repo",
+        pluginId: "omp",
+        configurationTracker: configurationTracker,
+        childSessions: AcpChildSessionTracker(),
+      )..beginTurn(sessionId: "s1", messageId: null);
+      String? sesoriTool(Map<String, dynamic> body) =>
+          target.map(update(body)).whereType<BridgeSseMessagePartUpdated>().single.part.sesoriTool;
+
+      expect(sesoriTool({"sessionUpdate": "tool_call", "toolCallId": "t1", "status": "pending"}), isNull);
+      expect(sesoriTool({"sessionUpdate": "tool_call_update", "toolCallId": "t1", "name": "sesori"}), "send_page");
+      expect(sesoriTool({"sessionUpdate": "tool_call_update", "toolCallId": "t1", "status": "completed"}), "send_page");
     });
 
     test("accepted prompt ids keep id-less replies unique across mapper restarts", () {

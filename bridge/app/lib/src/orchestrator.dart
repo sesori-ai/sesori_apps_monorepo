@@ -1010,7 +1010,6 @@ class Orchestrator({
       agents: _sesoriAgents,
       sessions: sessionRepository,
       sessionCreation: sessionCreationService,
-      mutations: sessionMutationDispatcher,
       notices: sessionNoticeService,
       plugins: _pluginLifecycleService,
     );
@@ -1019,7 +1018,7 @@ class Orchestrator({
       learning: LearningRepository(files: const FilesystemApi(), directoryOf: sesoriProfileLearningDirectory),
       setup: sesoriSetupService,
       sessionCreation: sessionCreationService,
-      mutations: sessionMutationDispatcher,
+      sessions: sessionRepository,
       projects: projectMutationService,
       clock: clock,
     );

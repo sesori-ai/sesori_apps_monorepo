@@ -15,9 +15,7 @@ import "package:sesori_bridge/src/services/project_mutation_service.dart";
 import "package:sesori_bridge/src/services/sesori_agent_service.dart";
 import "package:sesori_bridge/src/services/sesori_setup_service.dart";
 import "package:sesori_bridge/src/services/session_creation_service.dart";
-import "package:sesori_bridge/src/services/session_mutation_dispatcher.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
-import "package:sesori_bridge/src/services/session_operation_dispatcher.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 import "package:test/test.dart";
@@ -25,7 +23,6 @@ import "package:test/test.dart";
 import "../../helpers/plugin_lifecycle_test_support.dart";
 import "../../helpers/plugin_runtime_test_support.dart";
 import "../../helpers/sesori_roster_test_support.dart";
-import "../../helpers/session_interruption_test_support.dart";
 import "../../helpers/test_database.dart";
 import "../routing/routing_test_helpers.dart";
 
@@ -44,7 +41,11 @@ void main() {
     required String tool,
     required String sessionId,
     Map<String, Object?> arguments = const {},
-  }) => group.call(tool: tool, caller: SesoriToolCaller(sessionId: sessionId), arguments: arguments);
+  }) => group.call(
+    tool: tool,
+    caller: SesoriToolCaller(sessionId: sessionId),
+    arguments: arguments,
+  );
 
   Future<String> succeeded({
     required String tool,
@@ -91,14 +92,6 @@ void main() {
     );
     final profiles = await loadTestSesoriProfiles(database: db);
     agents = await loadTestSesoriAgents(database: db);
-    final operations = SessionOperationDispatcher(sessionRepository: sessions);
-    addTearDown(operations.dispose);
-    final mutations = SessionMutationDispatcher(
-      interruptions: const NoSessionInterruptions(),
-      sessionRepository: sessions,
-      sessionOperationDispatcher: operations,
-    );
-    addTearDown(mutations.dispose);
     final learningRoot = Directory.systemTemp.createTempSync("sesori_agent_service_test_");
     addTearDown(() => learningRoot.deleteSync(recursive: true));
     learning = LearningRepository(
@@ -115,12 +108,11 @@ void main() {
         agents: agents,
         sessions: sessions,
         sessionCreation: creation,
-        mutations: mutations,
         notices: _UnusedNotices(),
         plugins: lifecycle,
       ),
       sessionCreation: creation,
-      mutations: mutations,
+      sessions: sessions,
       projects: projects,
       clock: Clock.fixed(DateTime.utc(2026, 12, 8, 9)),
     );
@@ -219,7 +211,12 @@ void main() {
     );
     projects.outcomes["/work/missing"] = const OpenProjectDirectoryNotFound();
     projects.outcomes["/work/file.txt"] = const OpenProjectPathNotDirectory();
-    Map<String, Object?> inFolder(String folder) => {"name": "Site", "role": "Ship it.", "harness": "fake", "folder": folder};
+    Map<String, Object?> inFolder(String folder) => {
+      "name": "Site",
+      "role": "Ship it.",
+      "harness": "fake",
+      "folder": folder,
+    };
 
     expect(
       await refused(tool: "create_agent", sessionId: "orchestrator-a", arguments: inFolder("work/site")),
@@ -330,7 +327,10 @@ void main() {
           .having((pause) => pause.reason, "reason", "Blocked on review")
           .having((pause) => pause.pausedAt, "pausedAt", DateTime.utc(2026, 12, 8, 9)),
     );
-    expect(await succeeded(tool: "get_brief", sessionId: seo.sessionId), contains("You are paused (Blocked on review)."));
+    expect(
+      await succeeded(tool: "get_brief", sessionId: seo.sessionId),
+      contains("You are paused (Blocked on review)."),
+    );
     expect(await succeeded(tool: "list_agents", sessionId: "orchestrator-a"), endsWith("  paused: Blocked on review"));
 
     expect(
@@ -352,7 +352,10 @@ void main() {
     await learning.writeInstructions(member: orchestrator, text: "Report every morning.");
     expect(
       await succeeded(tool: "get_brief", sessionId: "orchestrator-a"),
-      allOf(startsWith("You are Sesori, the user's orchestrator"), endsWith("Your instructions:\n\nReport every morning.")),
+      allOf(
+        startsWith("You are Sesori, the user's orchestrator"),
+        endsWith("Your instructions:\n\nReport every morning."),
+      ),
     );
   });
 
@@ -364,7 +367,10 @@ void main() {
     Future<RelayResponse> get(String path) {
       final request = makeRequest("GET", path);
       expect(handler.canHandle(request), isTrue);
-      return handler.handleInternal(request: request, targetParams: handler.extractTargetParams(target: Uri.parse(path)));
+      return handler.handleInternal(
+        request: request,
+        targetParams: handler.extractTargetParams(target: Uri.parse(path)),
+      );
     }
 
     final response = await get("/agents?profile=$profileA");

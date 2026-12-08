@@ -356,8 +356,8 @@ class SessionRepository({
     /// asks is held until the binding commits and then sees the override.
     required ScheduledRunSessionLink? scheduledRun,
 
-    /// Runs last in the insert transaction, so what it writes about the new
-    /// session commits with it or not at all.
+    /// Runs last in the insert transaction, before only the row's read-back,
+    /// so what it writes about the new session commits with it or not at all.
     required Future<void> Function({required String sessionId})? completeInTransaction,
   }) async {
     final parentBinding = parentSessionId == null
@@ -587,7 +587,6 @@ class SessionRepository({
         fastMode: fastMode,
         pluginId: pluginId,
       );
-      await completeRow(sessionId: sessionId);
       await _sessionDao.updateObservedSessionProjection(
         sessionId: sessionId,
         directory: directory,
@@ -596,6 +595,9 @@ class SessionRepository({
         updatedAt: updatedAt,
         projectionUpdatedAt: projectionUpdatedAt,
       );
+      // Last but the read-back, so what it records outside the database
+      // (Sesori's roster cache) is not left behind by a later write failing.
+      await completeRow(sessionId: sessionId);
       final committed = await _sessionDao.getSession(sessionId: sessionId);
       if (committed == null) {
         throw StateError("session $sessionId is missing right after it was inserted in this transaction");

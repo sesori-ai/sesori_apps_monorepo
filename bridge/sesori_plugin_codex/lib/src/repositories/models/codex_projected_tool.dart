@@ -11,6 +11,9 @@ final class CodexProjectedTool({
   required final String? output,
   required final PluginMessageTime? time,
   required List<PluginMessageAttachment> attachments,
+
+  /// The bare Sesori tool name when this call is one of Sesori's own tools.
+  required final String? sesoriTool,
 }) {
   final List<PluginMessageAttachment> attachments = List.unmodifiable(attachments);
 }

@@ -36,6 +36,21 @@ class GrokEventMapper({
     }
   }
 
+  @override
+  String? sesoriToolForToolUpdate({required Map<String, dynamic> update}) {
+    final meta = update["_meta"];
+    final input = update["rawInput"];
+    if (meta is! Map<String, dynamic> || input is! Map<String, dynamic>) return null;
+    try {
+      if (GrokToolCallMetaDto.fromJson(meta).tool?.name != GrokSessionProtocol.useToolName) return null;
+      final toolName = GrokUseToolInputDto.fromJson(input).toolName;
+      return toolName == null ? null : GrokSessionProtocol.sesoriToolOfUseTool(toolName: toolName);
+    } on Object catch (error, stackTrace) {
+      Log.w("[grok] malformed use_tool call; not marking it as Sesori's", error, stackTrace);
+      return null;
+    }
+  }
+
   /// Grok answers a turn's prompt only after its compaction ends, so a
   /// compaction still recorded here lost its end, and the bridge's idle sweep
   /// settles its row. A stopped compaction sends no end of its own.

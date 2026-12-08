@@ -280,6 +280,7 @@ class const V2MessageMapper() {
               error: message.status == SessionMessageShellStatus.timeout ? "Shell command timed out" : null,
               attachments: const [],
             ),
+            sesoriTool: null,
           ),
         ];
       default:
@@ -325,6 +326,7 @@ class const V2MessageMapper() {
             messageID: messageId,
             tool: item.name,
             state: mapToolState(toolName: item.name, state: item.state),
+            sesoriTool: sesoriToolFor(toolName: item.name, state: item.state),
           );
         default:
           _unsupportedContent();
@@ -374,6 +376,36 @@ class const V2MessageMapper() {
   }
 
   static bool _isShellTool({required String name}) => name == "bash" || name == "shell";
+
+  /// OpenCode names an MCP tool it exposes directly `<server>_<tool>`.
+  static const _sesoriToolPrefix = "${sesoriMcpServerName}_";
+
+  /// A code-mode `execute` script calls MCP tools as `<server>.<tool>` and
+  /// lists each call in its metadata's `toolCalls`.
+  static const _sesoriCodeModeToolPrefix = "$sesoriMcpServerName.";
+
+  /// The bare Sesori tool name the tool [toolName] calls, or null. OpenCode
+  /// usually reaches MCP tools through its code-mode `execute` tool, which
+  /// counts only when every call its script made is the same Sesori tool.
+  static String? sesoriToolFor({required String toolName, required SessionMessageToolState? state}) {
+    if (toolName != "execute") return sesoriToolNameAfter(prefix: _sesoriToolPrefix, qualifiedName: toolName);
+    final metadata = switch (state) {
+      SessionMessageToolStateRunning(:final metadata) => metadata,
+      SessionMessageToolStateCompleted(:final metadata) || SessionMessageToolStateError(:final metadata) => metadata,
+      _ => null,
+    };
+    if (metadata case {"toolCalls": final List<Object?> calls}) {
+      final names = {
+        for (final call in calls)
+          if (call case {"tool": final String tool})
+            sesoriToolNameAfter(prefix: _sesoriCodeModeToolPrefix, qualifiedName: tool)
+          else
+            null,
+      };
+      if (names.length == 1) return names.single;
+    }
+    return null;
+  }
 
   /// A background sub-agent's outcome as a finished sub-agent step that opens
   /// the child session. The report carries no prompt, so its description

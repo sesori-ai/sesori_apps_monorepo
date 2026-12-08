@@ -14,6 +14,8 @@ extension PluginMessagePartTestAccessors on PluginMessagePart {
 
   String? get tool => asTool.tool;
 
+  String? get sesoriTool => asTool.sesoriTool;
+
   PluginToolState get state => asTool.state;
 
   PluginMessageAttachment get attachment => _variant<PluginMessagePartFile>().attachment;

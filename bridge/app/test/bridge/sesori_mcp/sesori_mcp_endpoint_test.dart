@@ -51,6 +51,7 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart"
         SesoriToolApprovalDropped,
         SesoriToolApprovalOutcome,
         SesoriToolApprovalShown,
+        SesoriToolCaller,
         SesoriToolGroupId,
         SesoriToolHost;
 import "package:sesori_tool_pr_monitor/sesori_tool_pr_monitor.dart";
@@ -329,6 +330,7 @@ void main() {
               output: "a.txt",
               error: null,
             ),
+            sesoriTool: null,
           ),
         );
       }
@@ -576,6 +578,18 @@ void main() {
       final result = await call(tool: "list_tasks", arguments: {}, bearer: unbound);
       expect(result.isError, isTrue);
       expect(result.text, contains("not linked"));
+    });
+
+    test("a grant that cannot be read is an internal error, not a hung request", () async {
+      final reply = await SesoriMcpRequestDispatcher(access: _UnreadableAccess(), groups: const []).dispatch(
+        token: "any",
+        body: jsonEncode({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}),
+      );
+
+      expect(
+        reply,
+        isA<SesoriMcpJsonReply>().having((reply) => reply.body, "body", contains('"code":-32603')),
+      );
     });
   });
 
@@ -2048,4 +2062,13 @@ PullRequestMonitorToolGroup _pullRequestMonitorGroup({required SesoriToolHost ho
     reports: reports,
     configDescriptions: const PullRequestConfigDescriptionBuilder(),
   );
+}
+
+/// Access whose grant lookup fails, as a database read can.
+class _UnreadableAccess() implements SesoriMcpAccessService {
+  @override
+  Future<Set<SesoriToolGroupId>?> groupsFor({required String token}) => Future.error(StateError("database closed"));
+
+  @override
+  Future<SesoriToolCaller?> resolve({required String token}) async => null;
 }

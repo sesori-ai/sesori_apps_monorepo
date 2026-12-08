@@ -1,4 +1,7 @@
+import "dart:async";
+
 import "package:clock/clock.dart";
+import "package:fake_async/fake_async.dart";
 import "package:sesori_shared/sesori_shared.dart"
     show PullRequestMergeFailureReason, PullRequestWatchNeed, PullRequestWatchStatus, SessionPullRequestWatch;
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
@@ -482,6 +485,25 @@ void main() {
     await pumpEventQueue();
     await listener.dispose();
     expect(h.snapshots.fetches, hasLength(fetches + 1));
+  });
+
+  test("turning the group off keeps the ticks going for a session the host always serves", () {
+    fakeAsync((async) {
+      unawaited(h.watch(sessionId: "s1"));
+      async.flushMicrotasks();
+      h.host.alwaysServed.add("s1");
+      final listener = PullRequestPollListener(service: h.service, host: h.host)..start();
+      async.flushMicrotasks();
+      h.host.toggle(enabled: false);
+      async.flushMicrotasks();
+      final fetches = h.snapshots.fetches.length;
+
+      h.now = h.now.add(const Duration(minutes: 5));
+      async.elapse(PullRequestPollListener.tick);
+      expect(h.snapshots.fetches, hasLength(fetches + 1));
+      unawaited(listener.dispose());
+      async.flushMicrotasks();
+    });
   });
 
   test("toggling the group republishes every watched session, polling first when it comes back on", () async {
