@@ -74,6 +74,17 @@ void main() {
       expect(SesoriNotice.fromJson(json), notice);
     });
 
+    test("round-trips a pagesAnswered notice", () {
+      const notice = SesoriNotice.pagesAnswered(pageIds: ["question-page-a"], todoIds: ["todo-a", "todo-b"]);
+
+      expect(notice.toJson(), {
+        "kind": "pagesAnswered",
+        "pageIds": ["question-page-a"],
+        "todoIds": ["todo-a", "todo-b"],
+      });
+      expect(SesoriNotice.fromJson(notice.toJson()), notice);
+    });
+
     test("decodes a kind from a newer bridge as unknown", () {
       final message = Message.fromJson(sesoriRow(notice: {"kind": "fromANewerBridge", "anything": 1}));
 

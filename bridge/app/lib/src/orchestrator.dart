@@ -260,6 +260,7 @@ import "services/chat_history_reconcile_service.dart";
 import "services/chat_history_service.dart";
 import "services/deleted_session_storage_cleanup_service.dart";
 import "services/desktop_update_restart_service.dart";
+import "services/inbox_answer_notice_builder.dart";
 import "services/inbox_service.dart";
 import "services/interrupted_turn_service.dart";
 import "services/mcp_authentication_service.dart";
@@ -1068,6 +1069,8 @@ class Orchestrator({
       ),
       pageDrafts: pageDraftService,
       validator: const PageSubmissionValidator(),
+      notices: sessionNoticeService,
+      answerNotices: const InboxAnswerNoticeBuilder(),
     );
     final inboxPushListener = InboxPushListener(
       source: inboxService.urgentItems.map(
@@ -1747,8 +1750,8 @@ class OrchestratorSession._({
   }
 
   /// Repairs a profile whose orchestrator is missing, then delivers every
-  /// message and work-list change that waited across the restart, so a
-  /// recovered orchestrator gets the messages its agents sent it.
+  /// message, work-list change and inbox answer that waited across the
+  /// restart, so a recovered orchestrator gets what was sent to it.
   Future<void> _recoverSesori() async {
     try {
       await _sesoriSetupService.ensureOrchestrators();
@@ -1758,6 +1761,7 @@ class OrchestratorSession._({
     await Future.wait([
       _sesoriMessageService.resumePending(agentId: null),
       _workListService.resumePending(agentId: null),
+      _inboxService.resumePending(),
     ]);
   }
 

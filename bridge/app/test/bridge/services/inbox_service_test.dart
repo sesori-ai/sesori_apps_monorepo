@@ -17,14 +17,17 @@ import "package:sesori_bridge/src/routing/request_handler.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/inbox/inbox_tool_group.dart";
 import "package:sesori_bridge/src/routing/settle_todo_handler.dart";
 import "package:sesori_bridge/src/routing/submit_inbox_page_handler.dart";
+import "package:sesori_bridge/src/services/inbox_answer_notice_builder.dart";
 import "package:sesori_bridge/src/services/inbox_service.dart";
 import "package:sesori_bridge/src/services/page_draft_service.dart";
 import "package:sesori_bridge/src/services/page_submission_validator.dart";
+import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 import "package:test/test.dart";
 
 import "../../helpers/agent_page_test_support.dart";
+import "../../helpers/scripted_session_notices.dart";
 import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/test_database.dart";
 import "../routing/routing_test_helpers.dart";
@@ -52,6 +55,7 @@ PageAnswer _answer({required String questionId}) => PageAnswer(
 void main() {
   late AppDatabase db;
   late InboxService service;
+  late ScriptedSessionNotices notices;
   late SesoriAgent seo;
   late SesoriAgent otherAgent;
   late List<InboxCounts> counts;
@@ -112,6 +116,7 @@ void main() {
     final ticking = Clock(() => now = now.add(const Duration(seconds: 1)));
     final profiles = await loadTestSesoriProfiles(database: db);
     final agents = await loadTestSesoriAgents(database: db);
+    notices = ScriptedSessionNotices();
     service = InboxService(
       agents: agents,
       profiles: profiles,
@@ -125,6 +130,8 @@ void main() {
       ),
       pageDrafts: buildTestPageDraftService(imagesRoot: imagesRoot.path),
       validator: const PageSubmissionValidator(),
+      notices: notices,
+      answerNotices: const InboxAnswerNoticeBuilder(),
     );
     addTearDown(service.dispose);
     counts = [];
@@ -431,5 +438,137 @@ void main() {
       "outcome": {"type": "done", "note": null},
     });
     expect(missing.status, 404);
+  });
+
+  group("answers to Sesori", () {
+    Future<String> fileTodo({
+      required String title,
+      SesoriToolCaller caller = _orchestrator,
+      String? forAgentId,
+    }) async {
+      final todo = await service.fileTodo(
+        caller: caller,
+        title: title,
+        details: "Details",
+        priority: SesoriInboxPriority.normal,
+        forAgentId: forAgentId,
+      );
+      return todo.id;
+    }
+
+    Future<void> submit({required String pageId}) async {
+      expect(
+        await service.submitPage(
+          pageId: pageId,
+          answers: [_answer(questionId: "q1")],
+          note: null,
+        ),
+        const PageSubmitResult.accepted(),
+      );
+    }
+
+    SesoriNotice? detailOf({required int index}) => notices.sent[index].notice.detail;
+
+    test("three answers given while Sesori's turn runs arrive as one notice", () async {
+      final first = await filePage(
+        questions: [_question(id: "q1", isRequired: true)],
+        forAgentId: seo.id,
+      );
+      final second = await filePage(questions: [_question(id: "q1", isRequired: false)]);
+      final todo = await fileTodo(title: "Sign the contract", forAgentId: seo.id);
+      notices.turn = Completer<void>();
+
+      await submit(pageId: first);
+      await submit(pageId: second);
+      expect(
+        await service.settleTodo(
+          todoId: todo,
+          outcome: const TodoOutcomeCantDo(note: "No pen\nat home"),
+        ),
+        const TodoSettleResult.accepted(),
+      );
+      await pumpEventQueue();
+      expect(notices.sent, isEmpty);
+
+      notices.turn?.complete();
+      await pumpEventQueue();
+      final sent = notices.sent.single;
+      expect(sent.sessionId, "orchestrator-a");
+      expect(sent.timing, SessionNoticeTiming.derived);
+      expect(sent.notice.detail, SesoriNotice.pagesAnswered(pageIds: [first, second], todoIds: [todo]));
+      expect(sent.notice.summary, "You answered “Launch” and “Launch”. You can't do “Sign the contract”.");
+      expect(sent.notice.guidance, contains("Question page “Launch” (id: $first), for “SEO” (agent id: ${seo.id}):"));
+      expect(sent.notice.guidance, contains("Question page “Launch” (id: $second):"));
+      expect(sent.notice.guidance, contains("- q1 “Question q1”: “yes”"));
+      expect(
+        sent.notice.guidance,
+        contains(
+          "To-do “Sign the contract” (id: $todo), for “SEO” (agent id: ${seo.id}): "
+          "the user can't do it: “No pen / at home”",
+        ),
+      );
+      expect(notices.outcomes, [
+        SessionNoticeOutcome.sent,
+        SessionNoticeOutcome.nothingToSend,
+        SessionNoticeOutcome.nothingToSend,
+      ]);
+
+      // Told items are not told again.
+      final later = await fileTodo(title: "Renew the domain");
+      notices.turn = null;
+      await service.settleTodo(
+        todoId: later,
+        outcome: const TodoOutcomeDone(note: "Paid"),
+      );
+      await pumpEventQueue();
+      expect(notices.sent, hasLength(2));
+      expect(detailOf(index: 1), SesoriNotice.pagesAnswered(pageIds: const [], todoIds: [later]));
+      expect(notices.sent[1].notice.summary, "You did “Renew the domain”.");
+      expect(notices.sent[1].notice.guidance, contains("To-do “Renew the domain” (id: $later): done; note: “Paid”"));
+    });
+
+    test("a dropped delivery is sent again with the next answer", () async {
+      final page = await filePage(questions: [_question(id: "q1", isRequired: true)]);
+      final todo = await fileTodo(title: "Sign the contract");
+
+      notices.mode = ScriptedNoticeMode.drop;
+      await submit(pageId: page);
+      await pumpEventQueue();
+      expect(notices.outcomes, [SessionNoticeOutcome.dropped]);
+
+      notices.mode = ScriptedNoticeMode.send;
+      await service.settleTodo(todoId: todo, outcome: const TodoOutcomeDone(note: null));
+      await pumpEventQueue();
+      expect(notices.sent.single.notice.detail, SesoriNotice.pagesAnswered(pageIds: [page], todoIds: [todo]));
+    });
+
+    test("answers survive a crash: startup sends what was never recorded as told", () async {
+      final page = await filePage(questions: [_question(id: "q1", isRequired: true)]);
+      final homeTodo = await fileTodo(
+        title: "Water the plants",
+        caller: const SesoriToolCaller(sessionId: "orchestrator-b"),
+      );
+
+      // Sent, but the bridge stopped before recording it.
+      notices.mode = ScriptedNoticeMode.crashAfterSend;
+      await submit(pageId: page);
+      await pumpEventQueue();
+      // Never sent at all.
+      notices.mode = ScriptedNoticeMode.drop;
+      await service.settleTodo(todoId: homeTodo, outcome: const TodoOutcomeDone(note: null));
+      await pumpEventQueue();
+      expect(notices.sent, hasLength(1));
+
+      notices.mode = ScriptedNoticeMode.send;
+      await service.resumePending();
+      final resent = {for (final sent in notices.sent.skip(1)) sent.sessionId: sent.notice.detail};
+      expect(resent, {
+        "orchestrator-a": SesoriNotice.pagesAnswered(pageIds: [page], todoIds: const []),
+        "orchestrator-b": SesoriNotice.pagesAnswered(pageIds: const [], todoIds: [homeTodo]),
+      });
+
+      await service.resumePending();
+      expect(notices.sent, hasLength(3));
+    });
   });
 }

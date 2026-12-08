@@ -142,8 +142,14 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   `POST /todo/settle` takes `done` with an optional note or `cantDo` with a required note, and the first settle wins.
   Unknown ids answer 404.
 - Filing, answering or settling an item sends the `sesori.inbox.counts` SSE event with the profile's waiting page
-  and open To-do counts. Older apps skip the unknown event type. Answers reach the orchestrator from step 12 of the
-  pivot; until then they are stored only.
+  and open To-do counts. Older apps skip the unknown event type.
+- Each answer or settle then tells the profile's orchestrator, resolved at that moment, in one steered
+  `pagesAnswered{pageIds, todoIds}` notice carrying every answered page and settled To-do it has not heard yet: the
+  answers by page with their `for` agent tags, then the To-do outcomes and Can't do notes. On a harness that stops
+  its turn, answers given during Sesori's turn arrive together once it ends. Items are stamped `notifiedAt` only
+  after the send, so a dropped notice goes out with the next answer or at the next start, and a crash between the
+  send and the stamp repeats that notice once. Answers wait while the profile has no orchestrator and reach the
+  recovered one at the next start.
 - An urgent page or To-do sends one push titled `Sesori · <profile>` with the item title, event type
   `inbox_urgent`, collapsed per item; other priorities never push. A v1.16 app decodes the type as `unknown` and a tap
   just opens the app.

@@ -1,0 +1,91 @@
+import "package:sesori_shared/sesori_shared.dart";
+
+import "../repositories/models/question_page.dart";
+import "../repositories/models/session_notice.dart";
+import "../repositories/models/todo.dart";
+import "page_answer_text.dart";
+
+/// What a profile's orchestrator is told once the user answered question
+/// pages or settled To-dos: one notice for everything it has not heard yet.
+class const InboxAnswerNoticeBuilder() {
+  static const String _intro =
+      "The user answered in the inbox. Every answer is for you. An item tagged “for” an agent was filed for that "
+      "agent: pass on what it needs with message_agent, because text you only write in your reply reaches no agent.";
+
+  /// [pages] the user answered and [todos] the user settled, each oldest
+  /// first. [agentNames] maps the ids of the profile's agents to their names,
+  /// for the `for` tags; a tag whose agent is gone is left out.
+  SessionNotice answered({
+    required List<QuestionPage> pages,
+    required List<Todo> todos,
+    required Map<String, String> agentNames,
+  }) {
+    final answeredPages = [
+      for (final page in pages)
+        if (page.state case QuestionPageAnswered(:final answers)) (page: page, answers: answers),
+    ];
+    final done = [
+      for (final todo in todos)
+        if (todo.state case TodoDone(:final note)) (todo: todo, note: note),
+    ];
+    final cantDo = [
+      for (final todo in todos)
+        if (todo.state case TodoCantDo(:final note)) (todo: todo, note: note),
+    ];
+
+    /// `Kind “Title” (id: …), for “Agent” (agent id: …)`.
+    String item({required String kind, required String title, required String id, required String? agentId}) {
+      final name = switch (agentId) {
+        final agentId? => agentNames[agentId],
+        null => null,
+      };
+      final tag = name == null ? "" : ", for ${noticePlainText(text: name)} (agent id: $agentId)";
+      return "$kind ${noticePlainText(text: title)} (id: $id)$tag";
+    }
+
+    String todoItem({required Todo todo}) =>
+        item(kind: "To-do", title: todo.title, id: todo.id, agentId: todo.forAgentId);
+
+    String quotedTitles({required Iterable<String> titles}) =>
+        _listing(items: [for (final title in titles) noticeMarkdownQuoted(text: title)]);
+    return SessionNotice(
+      summary: [
+        if (answeredPages.isNotEmpty)
+          "You answered ${quotedTitles(titles: [for (final entry in answeredPages) entry.page.page.title])}.",
+        if (done.isNotEmpty) "You did ${quotedTitles(titles: [for (final entry in done) entry.todo.title])}.",
+        if (cantDo.isNotEmpty) "You can't do ${quotedTitles(titles: [for (final entry in cantDo) entry.todo.title])}.",
+      ].join(" "),
+      guidance: [
+        _intro,
+        if (answeredPages.isNotEmpty) pageAnswerFormat,
+        for (final (:page, :answers) in answeredPages) ...[
+          "${item(kind: "Question page", title: page.page.title, id: page.page.id, agentId: page.forAgentId)}:",
+          ...pageAnswerLines(page: page.page, answers: answers.answers, note: answers.note),
+        ],
+        for (final (:todo, :note) in done)
+          switch (note) {
+            final note? => "${todoItem(todo: todo)}: done; note: ${noticeUserText(text: note)}",
+            null => "${todoItem(todo: todo)}: done",
+          },
+        for (final (:todo, :note) in cantDo)
+          "${todoItem(todo: todo)}: the user can't do it: ${noticeUserText(text: note)}",
+        "Act on the answers, and acknowledge them in one short line.",
+      ].join("\n"),
+      reference: null,
+      detail: SesoriNotice.pagesAnswered(
+        pageIds: [for (final entry in answeredPages) entry.page.page.id],
+        todoIds: [
+          for (final todo in todos)
+            if (todo.state is! TodoOpen) todo.id,
+        ],
+      ),
+    );
+  }
+
+  /// `a`, `a and b`, or `a, b and c`.
+  static String _listing({required List<String> items}) => switch (items) {
+    [final only] => only,
+    [...final rest, final last] => "${rest.join(", ")} and $last",
+    [] => "",
+  };
+}
