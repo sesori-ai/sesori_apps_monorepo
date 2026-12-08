@@ -1019,6 +1019,8 @@ class Orchestrator({
       setup: sesoriSetupService,
       sessionCreation: sessionCreationService,
       sessions: sessionRepository,
+      options: sessionOptionsService,
+      projectIdentity: projectCatalogIdentityCalculator,
       projects: projectMutationService,
       clock: clock,
     );

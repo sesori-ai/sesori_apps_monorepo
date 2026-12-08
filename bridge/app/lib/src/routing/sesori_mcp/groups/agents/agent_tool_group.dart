@@ -138,6 +138,7 @@ class AgentToolGroup({required final SesoriAgentService _agents}) implements Ses
       SesoriAgentRefusal.roleTooLong => "role is longer than ${LearningRepository.maxInstructionsBytes} bytes.",
       SesoriAgentRefusal.harnessNotEligible => "That harness cannot run an agent. Pick one from list_harnesses.",
       SesoriAgentRefusal.harnessUnavailable => "That harness cannot start a session now.",
+      SesoriAgentRefusal.modelNotOffered => "That harness does not offer that model. Leave model out for its default.",
       SesoriAgentRefusal.folderNotAbsolute => "folder must be an absolute path.",
       SesoriAgentRefusal.folderNotFound => "folder does not exist.",
       SesoriAgentRefusal.folderNotDirectory => "folder is not a directory.",

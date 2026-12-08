@@ -6,11 +6,13 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToo
 import "../repositories/learning_repository.dart";
 import "../repositories/models/sesori_agent.dart";
 import "../repositories/models/session_operation.dart";
+import "../repositories/project_catalog_identity_calculator.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "../repositories/session_repository.dart";
 import "project_mutation_service.dart";
 import "sesori_setup_service.dart";
 import "session_creation_service.dart";
+import "session_options_service.dart";
 
 /// Why [SesoriAgentService] refused a call.
 enum SesoriAgentRefusal() {
@@ -38,6 +40,9 @@ enum SesoriAgentRefusal() {
 
   /// The harness cannot start a session now.
   harnessUnavailable,
+
+  /// The harness does not offer the model asked for.
+  modelNotOffered,
   folderNotAbsolute,
   folderNotFound,
   folderNotDirectory,
@@ -70,6 +75,8 @@ class SesoriAgentService({
   required final SesoriSetupService _setup,
   required final SessionCreationService _sessionCreation,
   required final SessionRepository _sessions,
+  required final SessionOptionsService _options,
+  required final ProjectCatalogIdentityCalculator _projectIdentity,
   required final ProjectMutationService _projects,
   required final Clock _clock,
 }) {
@@ -123,6 +130,16 @@ class SesoriAgentService({
       throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.harnessNotEligible);
     }
     final projectId = folder == null ? null : await _projectOf(folder: folder);
+    // A model the harness does not offer would fail only at the first prompt.
+    if (model != null &&
+        !await _options.offersModel(
+          pluginId: pluginId,
+          projectId: projectId ?? _projectIdentity.scratchRoot,
+          model: model,
+          context: "create_agent",
+        )) {
+      throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.modelNotOffered);
+    }
 
     final session = await _sessionCreation.createSesoriSession(
       pluginId: pluginId,

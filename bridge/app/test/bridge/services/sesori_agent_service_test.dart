@@ -8,6 +8,7 @@ import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/filesystem_api.dart";
 import "package:sesori_bridge/src/repositories/learning_repository.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
+import "package:sesori_bridge/src/repositories/project_catalog_identity_calculator.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/routing/get_agents_handler.dart";
@@ -17,10 +18,12 @@ import "package:sesori_bridge/src/services/sesori_agent_service.dart";
 import "package:sesori_bridge/src/services/sesori_setup_service.dart";
 import "package:sesori_bridge/src/services/session_creation_service.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
+import "package:sesori_bridge/src/services/session_options_service.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 import "package:test/test.dart";
 
+import "../../helpers/fake_session_options_service.dart";
 import "../../helpers/plugin_lifecycle_test_support.dart";
 import "../../helpers/plugin_runtime_test_support.dart";
 import "../../helpers/sesori_roster_test_support.dart";
@@ -115,6 +118,8 @@ void main() {
       ),
       sessionCreation: creation,
       sessions: sessions,
+      options: FakeSessionOptionsService()..dynamicOutcome = _offering,
+      projectIdentity: ProjectCatalogIdentityCalculator(scratchRoot: "/scratch", pathContext: p.posix),
       projects: projects,
       clock: Clock.fixed(DateTime.utc(2026, 12, 8, 9)),
     );
@@ -254,6 +259,10 @@ void main() {
       (agent(harness: "codex"), "That harness cannot run an agent. Pick one from list_harnesses."),
       (agent(role: "a" * 4097), "role is longer than 4096 bytes."),
       ({...agent(), "label": "y" * 41}, "label is longer than 40 characters."),
+      (
+        {...agent(), "model": "provider/model/small"},
+        "That harness does not offer that model. Leave model out for its default.",
+      ),
     ]) {
       final result = await call(tool: "create_agent", sessionId: "orchestrator-a", arguments: arguments);
       expect(result.text, text, reason: "$arguments");
@@ -487,6 +496,38 @@ class _Projects() implements ProjectMutationService {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
+
+/// A harness whose list offers `provider/model/large` only.
+const _offering = SessionOptionsAvailable(
+  response: SessionOptionsResponse(
+    agents: Agents(agents: []),
+    providers: ProviderListResponse(
+      items: [
+        ProviderInfo(
+          id: "provider",
+          name: "Provider",
+          models: {
+            "model/large": ProviderModel(
+              id: "model/large",
+              providerID: "provider",
+              name: "Large",
+              variants: [],
+              defaultVariant: null,
+              family: null,
+              fastMode: null,
+              releaseDate: null,
+            ),
+          },
+          defaultModelID: null,
+        ),
+      ],
+      connectedOnly: true,
+    ),
+    commands: CommandListResponse(items: []),
+    lastUsedPromptDefaults: null,
+    stale: false,
+  ),
+);
 
 class _UnusedNotices() implements SessionNoticeService {
   @override

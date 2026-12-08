@@ -860,3 +860,41 @@ final class const _CommitSucceeded() extends _CommitAttempt;
 final class const _CommitConflict() extends _CommitAttempt;
 
 final class const _CommitFailed({required final SessionOptionsOutcome outcome}) extends _CommitAttempt;
+
+/// The model check `update_task`, scheduled runs and `create_agent` share,
+/// built on [SessionOptionsService.loadDynamic] and
+/// [SessionOptionsService.refreshExplicit].
+extension SessionOptionsModelOffer on SessionOptionsService {
+  /// Whether the harness's current option list still offers [model]. A list
+  /// that cannot be read lets the caller go ahead; the harness then reports
+  /// any problem in the session. [context] prefixes the log line for that case.
+  Future<bool> offersModel({
+    required String pluginId,
+    required String projectId,
+    required PromptModel model,
+    required String context,
+  }) async {
+    try {
+      var outcome = await loadDynamic(pluginId: pluginId, projectId: projectId);
+      if (outcome case SessionOptionsAvailable(:final response)
+          when response.stale && !_offers(response: response, model: model)) {
+        // An old snapshot can predate the model, so ask the harness once.
+        outcome = await refreshExplicit(pluginId: pluginId, projectId: projectId);
+      }
+      return switch (outcome) {
+        SessionOptionsAvailable(:final response) => _offers(response: response, model: model),
+        _ => true,
+      };
+    } on Object catch (error, stackTrace) {
+      Log.w("$context could not read the harness's models; assuming it offers the model", error, stackTrace);
+      return true;
+    }
+  }
+
+  static bool _offers({required SessionOptionsResponse response, required PromptModel model}) =>
+      response.providers.items.any(
+        (provider) =>
+            provider.id == model.providerID &&
+            provider.models.values.any((offered) => offered.id == model.modelID && offered.isAvailable),
+      );
+}

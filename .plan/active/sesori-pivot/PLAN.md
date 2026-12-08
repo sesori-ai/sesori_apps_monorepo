@@ -265,6 +265,7 @@ Side chats (`side_chat`) are **kept**.
 - `SessionNoticeService.deliver` changes from `claim` to `build` + `onSent`, and every existing caller is moved over.
 - New variant `agentMessage{messageIds, agentId, agentName, direction}`.
 - HARNESS_CAPABILITIES row: ✅ Claude Code, Codex, OpenCode, Pi, Oh My Pi; ⬜ Grok and Copilot, which get messages after the turn.
+- resume_agent delivers anything waiting, and a new agent gets a short opening message like setup's.
 - *Verify:*
   - Steers on a `steer` fake and waits on a `stopTurn` fake.
   - A `dropped` delivery is picked up by the next `deliver` and by `resumePending`.
