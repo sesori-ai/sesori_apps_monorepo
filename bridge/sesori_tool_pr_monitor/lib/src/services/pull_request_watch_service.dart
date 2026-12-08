@@ -1141,9 +1141,12 @@ class PullRequestWatchService({
   PullRequestWatchStatus _mergedStatus({required _PullRequestRuntime runtime}) =>
       PullRequestWatchStatus.merged(mergedAt: _clock.now().millisecondsSinceEpoch, autoMerged: runtime.autoMerged);
 
-  /// Auto-merge applies to the PR when any of its watches has it on.
-  bool _autoMerge({required _PullRequestRuntime runtime}) =>
-      runtime.watches.values.any((watch) => watch.stored.autoMerge);
+  /// Auto-merge applies to the PR when any of its watches has it on, counting
+  /// only sessions the host still serves: a session whose grant is off never
+  /// merges through another session's watch of the same PR.
+  bool _autoMerge({required _PullRequestRuntime runtime}) => runtime.watches.entries.any(
+    (entry) => entry.value.stored.autoMerge && _host.serves(sessionId: entry.key),
+  );
 
   bool _isCurrent({required _PullRequestRuntime runtime, required _Watch watch}) =>
       identical(_runtimes[runtime.target.registryKey], runtime) && identical(runtime.watches[watch.sessionId], watch);
