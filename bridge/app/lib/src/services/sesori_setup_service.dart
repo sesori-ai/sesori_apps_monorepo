@@ -3,6 +3,7 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../repositories/models/sesori_agent.dart";
 import "../repositories/models/session_notice.dart";
+import "../repositories/models/session_operation.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "../repositories/sesori_profile_repository.dart";
 import "../repositories/session_repository.dart";
@@ -75,6 +76,12 @@ class SesoriSetupService({
       final harness = eligibleHarnesses().where((harness) => harness.pluginId == pluginId).firstOrNull;
       if (harness == null) throw const SesoriSetupRefusedException(reason: SesoriSetupRefusal.harnessNotEligible);
       if (!harness.available) throw const SesoriSetupRefusedException(reason: SesoriSetupRefusal.harnessUnavailable);
+      // A dormant harness declares tool support before it knows its own
+      // version, so start it and ask again before anything is stored.
+      await _sessions.ensurePluginRoutable(pluginId: pluginId, operation: SessionOperation.createSession);
+      if (!_sessions.sesoriToolsSupported(pluginId: pluginId)) {
+        throw const SesoriSetupRefusedException(reason: SesoriSetupRefusal.harnessNotEligible);
+      }
 
       final profile = await _profiles.createProfile(name: name, orchestratorPluginId: pluginId);
       final session = await _sessionCreation.createSesoriSession(

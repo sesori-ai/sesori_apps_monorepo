@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/session_notice.dart";
@@ -123,6 +125,27 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       expect(await refusal(profileName: "Work", pluginId: "fake"), isNull);
       expect(await refusal(profileName: "Home", pluginId: "fake"), SesoriSetupRefusal.alreadySetUp);
+    });
+
+    test("refuses a harness that turns out not to carry the tools once started, before storing anything", () async {
+      final gate = Completer<void>();
+      runtime.useGate = gate.future;
+      final setup = service.setUp(profileName: "Work", pluginId: "fake");
+      await pumpEventQueue();
+      runtime.sesoriToolsPluginIds.clear();
+      gate.complete();
+
+      await expectLater(
+        setup,
+        throwsA(
+          isA<SesoriSetupRefusedException>().having(
+            (error) => error.reason,
+            "reason",
+            SesoriSetupRefusal.harnessNotEligible,
+          ),
+        ),
+      );
+      expect(profiles.hasProfiles, isFalse);
     });
   });
 
