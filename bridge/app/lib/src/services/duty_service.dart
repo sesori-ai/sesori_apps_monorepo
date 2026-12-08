@@ -595,7 +595,9 @@ class DutyService({
     final trimmed = script.trim();
     if (trimmed.isEmpty) throw const DutyRefusedException(reason: DutyRefusal.blankScript);
     if (trimmed.length > maxScriptLength) throw const DutyRefusedException(reason: DutyRefusal.scriptTooLong);
-    if (everyMinutes < 1 || everyMinutes > maxEveryMinutes) throw const DutyRefusedException(reason: DutyRefusal.everyMinutesOutOfRange);
+    if (everyMinutes < 1 || everyMinutes > maxEveryMinutes) {
+      throw const DutyRefusedException(reason: DutyRefusal.everyMinutesOutOfRange);
+    }
     return DutyCadence.script(script: trimmed, everyMinutes: everyMinutes);
   }
 

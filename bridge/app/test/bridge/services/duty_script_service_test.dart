@@ -13,6 +13,7 @@ import "package:sesori_bridge/src/foundation/process_runner.dart";
 import "package:sesori_bridge/src/foundation/streaming_process_runner.dart";
 import "package:sesori_bridge/src/repositories/duty_repository.dart";
 import "package:sesori_bridge/src/repositories/duty_state_repository.dart";
+import "package:sesori_bridge/src/repositories/learning_repository.dart";
 import "package:sesori_bridge/src/repositories/models/scheduled_command_result.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_duty.dart";
@@ -26,6 +27,7 @@ import "package:sesori_bridge/src/routing/get_calendar_handler.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/duties/duty_tool_group.dart";
 import "package:sesori_bridge/src/services/duty_script_service.dart";
 import "package:sesori_bridge/src/services/duty_service.dart";
+import "package:sesori_bridge/src/services/learning_service.dart";
 import "package:sesori_bridge/src/services/scheduled_command_result_formatter.dart";
 import "package:sesori_bridge/src/services/scheduled_command_service.dart";
 import "package:sesori_bridge/src/services/scheduled_task_occurrence_calculator.dart";
@@ -117,6 +119,15 @@ void main() {
       duties: duties,
       workList: WorkListService(agents: agents, work: work, notices: notices, clock: testClock),
       notices: notices,
+      learning: LearningService(
+        agents: agents,
+        learning: LearningRepository(
+          files: const FilesystemApi(),
+          directoryOf: ({required profileId}) => p.join(root.path, "learning", profileId),
+        ),
+        notices: notices,
+        clock: testClock,
+      ),
       calculator: const ScheduledTaskOccurrenceCalculator(),
       commands: RecordingScheduledCommands(),
       clock: testClock,
@@ -386,18 +397,21 @@ void main() {
         "time_zone": "UTC",
       },
       {"name": "No interval", "script": "true"},
+      {"name": "Stray zone", "script": "true", "every_minutes": 1, "time_zone": "UTC"},
     ]) {
       await expectLater(
         group.call(tool: "create_duty", caller: _sesori, arguments: arguments),
         throwsA(isA<InvalidToolArguments>()),
       );
     }
-    final tooOften = await group.call(
-      tool: "create_duty",
-      caller: _sesori,
-      arguments: {"name": "Too often", "script": "true", "every_minutes": 0},
-    );
-    expect(tooOften.text, "every_minutes takes 1 or more minutes.");
+    for (final everyMinutes in [0, DutyService.maxEveryMinutes + 1]) {
+      final outOfRange = await group.call(
+        tool: "create_duty",
+        caller: _sesori,
+        arguments: {"name": "Out of range", "script": "true", "every_minutes": everyMinutes},
+      );
+      expect(outOfRange.text, "every_minutes takes 1 to 10080 minutes (a week).");
+    }
     final noZone = await group.call(
       tool: "update_duty",
       caller: _sesori,
