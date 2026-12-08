@@ -124,10 +124,25 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
               final owner? => _owner(value: owner),
               null => null,
             },
-            schedule: args.schedule,
-            timeZone: optionalToolText(value: args.timeZone),
-            script: args.script,
-            everyMinutes: args.everyMinutes,
+            cadence: switch ((
+              schedule: args.schedule,
+              timeZone: optionalToolText(value: args.timeZone),
+              script: args.script,
+              everyMinutes: args.everyMinutes,
+            )) {
+              (schedule: null, timeZone: null, script: null, everyMinutes: null) => null,
+              (:final schedule, :final timeZone, script: null, everyMinutes: null) => DutyCadenceEditScheduled(
+                schedule: schedule,
+                timeZone: timeZone,
+              ),
+              (schedule: null, timeZone: null, :final script, :final everyMinutes) => DutyCadenceEditScript(
+                script: script,
+                everyMinutes: everyMinutes,
+              ),
+              _ => throw const InvalidToolArguments(
+                reason: "Give either schedule and time_zone, or script and every_minutes, not both.",
+              ),
+            },
             itemName: optionalToolText(value: args.itemName),
             itemSummary: optionalToolText(value: args.itemSummary),
             itemDetails: optionalToolText(value: args.itemDetails),
@@ -202,7 +217,6 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
       DutyRefusal.blankScript => "script is empty.",
       DutyRefusal.scriptTooLong => "script is longer than ${DutyService.maxScriptLength} characters.",
       DutyRefusal.everyMinutesOutOfRange => "every_minutes takes 1 or more minutes.",
-      DutyRefusal.mixedCadence => "Give either schedule and time_zone, or script and every_minutes, not both.",
       DutyRefusal.incompleteCadence =>
         "To turn a duty from a schedule to a script, give script and every_minutes; to turn it back, give schedule "
             "and time_zone.",

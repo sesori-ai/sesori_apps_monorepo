@@ -54,11 +54,8 @@ enum DutyRefusal() {
   blankScript,
   scriptTooLong,
 
-  /// A script runs less often than every minute.
+  /// A script is to run more often than once a minute.
   everyMinutesOutOfRange,
-
-  /// An edit gives both a schedule and a script.
-  mixedCadence,
 
   /// An edit turns a duty from a schedule to a script, or back, without all
   /// the new kind's fields.
@@ -162,7 +159,7 @@ class DutyService({
           final owner? => await _ownerAgentId(profileId: current.profileId, owner: owner),
           null => current.ownerAgentId,
         };
-        final edited = _editedCadence(current: current.cadence, edit: edit);
+        final edited = _editedCadence(current: current.cadence, edit: edit.cadence);
         final rescheduled = edited != null;
         final cadence = edited ?? current.cadence;
         final enabled = edit.enabled ?? current.enabled;
@@ -560,32 +557,30 @@ class DutyService({
   /// The cadence [edit] gives a duty on [current], checked; null when it
   /// changes none of it. Turning a duty from one kind to the other takes
   /// every field of the new kind.
-  DutyCadence? _editedCadence({required DutyCadence current, required DutyEdit edit}) {
-    final scheduling = edit.schedule != null || edit.timeZone != null;
-    final scripting = edit.script != null || edit.everyMinutes != null;
-    if (scheduling && scripting) throw const DutyRefusedException(reason: DutyRefusal.mixedCadence);
+  DutyCadence? _editedCadence({required DutyCadence current, required DutyCadenceEdit? edit}) {
     const incomplete = DutyRefusedException(reason: DutyRefusal.incompleteCadence);
-    if (scheduling) {
-      final (TaskSchedule? schedule, String? timeZone) = switch (current) {
-        DutyCadenceScheduled(:final schedule, :final timeZone) => (schedule, timeZone),
-        DutyCadenceScript() => (null, null),
-      };
-      return _cadence(
-        schedule: edit.schedule ?? schedule ?? (throw incomplete),
-        timeZone: edit.timeZone ?? timeZone ?? (throw incomplete),
-      );
+    switch (edit) {
+      case null:
+        return null;
+      case DutyCadenceEditScheduled():
+        final (TaskSchedule? schedule, String? timeZone) = switch (current) {
+          DutyCadenceScheduled(:final schedule, :final timeZone) => (schedule, timeZone),
+          DutyCadenceScript() => (null, null),
+        };
+        return _cadence(
+          schedule: edit.schedule ?? schedule ?? (throw incomplete),
+          timeZone: edit.timeZone ?? timeZone ?? (throw incomplete),
+        );
+      case DutyCadenceEditScript():
+        final (String? script, int? everyMinutes) = switch (current) {
+          DutyCadenceScript(:final script, :final everyMinutes) => (script, everyMinutes),
+          DutyCadenceScheduled() => (null, null),
+        };
+        return _scriptCadence(
+          script: edit.script ?? script ?? (throw incomplete),
+          everyMinutes: edit.everyMinutes ?? everyMinutes ?? (throw incomplete),
+        );
     }
-    if (scripting) {
-      final (String? script, int? everyMinutes) = switch (current) {
-        DutyCadenceScript(:final script, :final everyMinutes) => (script, everyMinutes),
-        DutyCadenceScheduled() => (null, null),
-      };
-      return _scriptCadence(
-        script: edit.script ?? script ?? (throw incomplete),
-        everyMinutes: edit.everyMinutes ?? everyMinutes ?? (throw incomplete),
-      );
-    }
-    return null;
   }
 
   DutyCadence _scriptCadence({required String script, required int everyMinutes}) {

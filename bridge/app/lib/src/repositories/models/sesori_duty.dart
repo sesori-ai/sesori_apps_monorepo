@@ -83,13 +83,24 @@ final class const DutyEdit({
   required final String? name,
   required final String? label,
   required final DutyOwner? owner,
-  required final TaskSchedule? schedule,
-  required final String? timeZone,
-  required final String? script,
-  required final int? everyMinutes,
+  required final DutyCadenceEdit? cadence,
   required final String? itemName,
   required final String? itemSummary,
   required final String? itemDetails,
   required final List<String>? itemSubtasks,
   required final bool? enabled,
 });
+
+/// How an edit changes a duty's cadence; a null field keeps its value. A
+/// duty turned from one kind to the other needs every field of the new kind.
+sealed class const DutyCadenceEdit();
+
+final class const DutyCadenceEditScheduled({
+  required final TaskSchedule? schedule,
+  required final String? timeZone,
+}) extends DutyCadenceEdit;
+
+final class const DutyCadenceEditScript({
+  required final String? script,
+  required final int? everyMinutes,
+}) extends DutyCadenceEdit;
