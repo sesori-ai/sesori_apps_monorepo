@@ -23,8 +23,12 @@ class PullRequestActionRepository({required final GhCliApi _api}) {
 
   /// Whether the signed-in user added the PR's ready label. The monitor
   /// labels as that user, so a label anyone else added is not their approval.
-  Future<bool> readyLabelAddedBySelf({required PullRequestTarget target}) async =>
-      await _api.fetchLabelAdder(target: target, name: agentReadyLabel) == await selfLogin();
+  /// Its name matches in any case, as readiness reads it.
+  Future<bool> readyLabelAddedBySelf({required PullRequestTarget target}) async {
+    final events = await _api.fetchLabeledEvents(target: target);
+    final adder = events.nodes.where((event) => event.label.name.toLowerCase() == agentReadyLabel).lastOrNull;
+    return adder?.actor?.login == await selfLogin();
+  }
 
   /// Adds [agentReadyLabel], creating it in the repository first so it gets
   /// its color and description rather than GitHub's grey default.

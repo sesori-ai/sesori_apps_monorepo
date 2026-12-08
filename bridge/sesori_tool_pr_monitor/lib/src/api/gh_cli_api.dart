@@ -104,22 +104,12 @@ class GhCliApi({required final CommandExecutor _commandExecutor}) {
     );
   }
 
-  /// Who last added the label [name] to the PR, from its latest 100 label
-  /// events; null when none of them added it or the account is gone.
-  Future<String?> fetchLabelAdder({required PullRequestTarget target, required String name}) async {
+  /// The PR's latest 100 label additions, oldest first.
+  Future<GhLabeledEventConnectionDto> fetchLabeledEvents({required PullRequestTarget target}) async {
     final data = await _query(query: _labeledEventsQuery, target: target, extraFields: const {}, includeNumber: true);
-    final events = _pullRequestField(data: data, target: target, field: "timelineItems")["nodes"];
-    if (events is! List) {
-      throw const GhCliInvalidResponseException(innerError: FormatException("GraphQL response has no label events"));
-    }
-    for (final event in events.reversed.map((event) => asStringKeyedMap(value: event))) {
-      if (asStringKeyedMap(value: event?["label"])?["name"] != name) continue;
-      return switch (asStringKeyedMap(value: event?["actor"])?["login"]) {
-        final String login => login,
-        _ => null,
-      };
-    }
-    return null;
+    return _decode<GhLabeledEventConnectionDto>(
+      () => GhLabeledEventConnectionDto.fromJson(_pullRequestField(data: data, target: target, field: "timelineItems")),
+    );
   }
 
   /// The PR as REST shows it, which says whether it is merged at its head.
@@ -414,7 +404,7 @@ query($owner: String!, $repo: String!, $number: Int!) {
   repository(owner: $owner, name: $repo) {
     pullRequest(number: $number) {
       timelineItems(itemTypes: [LABELED_EVENT], last: 100) {
-        nodes { ... on LabeledEvent { actor { login } label { name } } }
+        nodes { ... on LabeledEvent { actor { login __typename } label { name } } }
       }
     }
   }

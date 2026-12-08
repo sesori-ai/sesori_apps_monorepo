@@ -3933,6 +3933,329 @@ as String,
 
 
 /// @nodoc
+mixin _$GhLabeledEventConnectionDto {
+
+ List<GhLabeledEventDto> get nodes;
+/// Create a copy of GhLabeledEventConnectionDto
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$GhLabeledEventConnectionDtoCopyWith<GhLabeledEventConnectionDto> get copyWith => _$GhLabeledEventConnectionDtoCopyWithImpl<GhLabeledEventConnectionDto>(this as GhLabeledEventConnectionDto, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as GhLabeledEventConnectionDto;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is GhLabeledEventConnectionDto&&const DeepCollectionEquality().equals(other.nodes, _this.nodes));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as GhLabeledEventConnectionDto;
+  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.nodes));
+}
+
+@override
+String toString() {
+  final _this = this as GhLabeledEventConnectionDto;
+  return 'GhLabeledEventConnectionDto(nodes: ${_this.nodes})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $GhLabeledEventConnectionDtoCopyWith<$Res>  {
+  factory $GhLabeledEventConnectionDtoCopyWith(GhLabeledEventConnectionDto value, $Res Function(GhLabeledEventConnectionDto) _then) = _$GhLabeledEventConnectionDtoCopyWithImpl;
+@useResult
+$Res call({
+ List<GhLabeledEventDto> nodes
+});
+
+
+
+
+}
+/// @nodoc
+class _$GhLabeledEventConnectionDtoCopyWithImpl<$Res>
+    implements $GhLabeledEventConnectionDtoCopyWith<$Res> {
+  _$GhLabeledEventConnectionDtoCopyWithImpl(this._self, this._then);
+
+  final GhLabeledEventConnectionDto _self;
+  final $Res Function(GhLabeledEventConnectionDto) _then;
+
+/// Create a copy of GhLabeledEventConnectionDto
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? nodes = null,}) {
+  return _then(GhLabeledEventConnectionDto(
+nodes: null == nodes ? _self.nodes : nodes // ignore: cast_nullable_to_non_nullable
+as List<GhLabeledEventDto>,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+@JsonSerializable(createToJson: false)
+
+class _GhLabeledEventConnectionDto implements GhLabeledEventConnectionDto {
+  const _GhLabeledEventConnectionDto({required  List<GhLabeledEventDto> nodes}): _nodes = nodes;
+  factory _GhLabeledEventConnectionDto.fromJson(Map<String, dynamic> json) => _$GhLabeledEventConnectionDtoFromJson(json);
+
+ final  List<GhLabeledEventDto> _nodes;
+@override List<GhLabeledEventDto> get nodes {
+  if (_nodes is EqualUnmodifiableListView) return _nodes;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_nodes);
+}
+
+
+/// Create a copy of GhLabeledEventConnectionDto
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$GhLabeledEventConnectionDtoCopyWith<_GhLabeledEventConnectionDto> get copyWith => __$GhLabeledEventConnectionDtoCopyWithImpl<_GhLabeledEventConnectionDto>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _GhLabeledEventConnectionDto&&const DeepCollectionEquality().equals(other.nodes, _nodes));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_nodes));
+}
+
+@override
+String toString() {
+    return 'GhLabeledEventConnectionDto(nodes: $nodes)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$GhLabeledEventConnectionDtoCopyWith<$Res> implements $GhLabeledEventConnectionDtoCopyWith<$Res> {
+  factory _$GhLabeledEventConnectionDtoCopyWith(_GhLabeledEventConnectionDto value, $Res Function(_GhLabeledEventConnectionDto) _then) = __$GhLabeledEventConnectionDtoCopyWithImpl;
+@override @useResult
+$Res call({
+ List<GhLabeledEventDto> nodes
+});
+
+
+
+
+}
+/// @nodoc
+class __$GhLabeledEventConnectionDtoCopyWithImpl<$Res>
+    implements _$GhLabeledEventConnectionDtoCopyWith<$Res> {
+  __$GhLabeledEventConnectionDtoCopyWithImpl(this._self, this._then);
+
+  final _GhLabeledEventConnectionDto _self;
+  final $Res Function(_GhLabeledEventConnectionDto) _then;
+
+/// Create a copy of GhLabeledEventConnectionDto
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? nodes = null,}) {
+  return _then(_GhLabeledEventConnectionDto(
+nodes: null == nodes ? _self._nodes : nodes // ignore: cast_nullable_to_non_nullable
+as List<GhLabeledEventDto>,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
+mixin _$GhLabeledEventDto {
+
+ GhActorDto? get actor; GhLabelDto get label;
+/// Create a copy of GhLabeledEventDto
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$GhLabeledEventDtoCopyWith<GhLabeledEventDto> get copyWith => _$GhLabeledEventDtoCopyWithImpl<GhLabeledEventDto>(this as GhLabeledEventDto, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as GhLabeledEventDto;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is GhLabeledEventDto&&(identical(other.actor, _this.actor) || other.actor == _this.actor)&&(identical(other.label, _this.label) || other.label == _this.label));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as GhLabeledEventDto;
+  return Object.hash(runtimeType,_this.actor,_this.label);
+}
+
+@override
+String toString() {
+  final _this = this as GhLabeledEventDto;
+  return 'GhLabeledEventDto(actor: ${_this.actor}, label: ${_this.label})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $GhLabeledEventDtoCopyWith<$Res>  {
+  factory $GhLabeledEventDtoCopyWith(GhLabeledEventDto value, $Res Function(GhLabeledEventDto) _then) = _$GhLabeledEventDtoCopyWithImpl;
+@useResult
+$Res call({
+ GhActorDto? actor, GhLabelDto label
+});
+
+
+$GhActorDtoCopyWith<$Res>? get actor;$GhLabelDtoCopyWith<$Res> get label;
+
+}
+/// @nodoc
+class _$GhLabeledEventDtoCopyWithImpl<$Res>
+    implements $GhLabeledEventDtoCopyWith<$Res> {
+  _$GhLabeledEventDtoCopyWithImpl(this._self, this._then);
+
+  final GhLabeledEventDto _self;
+  final $Res Function(GhLabeledEventDto) _then;
+
+/// Create a copy of GhLabeledEventDto
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? actor = freezed,Object? label = null,}) {
+  return _then(GhLabeledEventDto(
+actor: freezed == actor ? _self.actor : actor // ignore: cast_nullable_to_non_nullable
+as GhActorDto?,label: null == label ? _self.label : label // ignore: cast_nullable_to_non_nullable
+as GhLabelDto,
+  ));
+}
+/// Create a copy of GhLabeledEventDto
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$GhActorDtoCopyWith<$Res>? get actor {
+    if (_self.actor == null) {
+    return null;
+  }
+
+  return $GhActorDtoCopyWith<$Res>(_self.actor!, (value) {
+    return _then(_self.copyWith(actor: value));
+  });
+}/// Create a copy of GhLabeledEventDto
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$GhLabelDtoCopyWith<$Res> get label {
+  
+  return $GhLabelDtoCopyWith<$Res>(_self.label, (value) {
+    return _then(_self.copyWith(label: value));
+  });
+}
+}
+
+
+
+/// @nodoc
+@JsonSerializable(createToJson: false)
+
+class _GhLabeledEventDto implements GhLabeledEventDto {
+  const _GhLabeledEventDto({required this.actor, required this.label});
+  factory _GhLabeledEventDto.fromJson(Map<String, dynamic> json) => _$GhLabeledEventDtoFromJson(json);
+
+@override final  GhActorDto? actor;
+@override final  GhLabelDto label;
+
+/// Create a copy of GhLabeledEventDto
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$GhLabeledEventDtoCopyWith<_GhLabeledEventDto> get copyWith => __$GhLabeledEventDtoCopyWithImpl<_GhLabeledEventDto>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _GhLabeledEventDto&&(identical(other.actor, actor) || other.actor == actor)&&(identical(other.label, label) || other.label == label));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,actor,label);
+}
+
+@override
+String toString() {
+    return 'GhLabeledEventDto(actor: $actor, label: $label)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$GhLabeledEventDtoCopyWith<$Res> implements $GhLabeledEventDtoCopyWith<$Res> {
+  factory _$GhLabeledEventDtoCopyWith(_GhLabeledEventDto value, $Res Function(_GhLabeledEventDto) _then) = __$GhLabeledEventDtoCopyWithImpl;
+@override @useResult
+$Res call({
+ GhActorDto? actor, GhLabelDto label
+});
+
+
+@override $GhActorDtoCopyWith<$Res>? get actor;@override $GhLabelDtoCopyWith<$Res> get label;
+
+}
+/// @nodoc
+class __$GhLabeledEventDtoCopyWithImpl<$Res>
+    implements _$GhLabeledEventDtoCopyWith<$Res> {
+  __$GhLabeledEventDtoCopyWithImpl(this._self, this._then);
+
+  final _GhLabeledEventDto _self;
+  final $Res Function(_GhLabeledEventDto) _then;
+
+/// Create a copy of GhLabeledEventDto
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? actor = freezed,Object? label = null,}) {
+  return _then(_GhLabeledEventDto(
+actor: freezed == actor ? _self.actor : actor // ignore: cast_nullable_to_non_nullable
+as GhActorDto?,label: null == label ? _self.label : label // ignore: cast_nullable_to_non_nullable
+as GhLabelDto,
+  ));
+}
+
+/// Create a copy of GhLabeledEventDto
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$GhActorDtoCopyWith<$Res>? get actor {
+    if (_self.actor == null) {
+    return null;
+  }
+
+  return $GhActorDtoCopyWith<$Res>(_self.actor!, (value) {
+    return _then(_self.copyWith(actor: value));
+  });
+}/// Create a copy of GhLabeledEventDto
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$GhLabelDtoCopyWith<$Res> get label {
+  
+  return $GhLabelDtoCopyWith<$Res>(_self.label, (value) {
+    return _then(_self.copyWith(label: value));
+  });
+}
+}
+
+
+/// @nodoc
 mixin _$GhThreadReplyDto {
 
  GhThreadReplyCommentDto get comment;

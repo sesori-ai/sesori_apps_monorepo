@@ -38,26 +38,34 @@ void main() {
     });
   });
 
-  group("fetchLabelAdder", () {
-    test("returns who last added the label, skipping other labels", () async {
+  group("fetchLabeledEvents", () {
+    test("decodes the label events, keeping a gone account as a null actor", () async {
       executor.enqueueStdout(
         stdout: """
 {"data": {"repository": {"pullRequest": {"timelineItems": {"nodes": [
-  {"actor": {"login": "sesori-dev"}, "label": {"name": "agent-ready"}},
-  {"actor": {"login": "triager"}, "label": {"name": "agent-ready"}},
-  {"actor": {"login": "sesori-dev"}, "label": {"name": "bug"}},
-  {}
+  {"actor": {"login": "triager", "__typename": "User"}, "label": {"name": "agent-ready"}},
+  {"actor": null, "label": {"name": "bug"}}
 ]}}}}}""",
       );
 
-      expect(await api.fetchLabelAdder(target: _target, name: "agent-ready"), "triager");
+      final events = await api.fetchLabeledEvents(target: _target);
+
+      expect(
+        [for (final event in events.nodes) (event.actor?.login, event.label.name)],
+        [
+          ("triager", "agent-ready"),
+          (null, "bug"),
+        ],
+      );
       expect(executor.invocations.single.field(field: "query"), contains("LABELED_EVENT"));
     });
 
-    test("is null when no event added the label", () async {
-      executor.enqueueStdout(stdout: '{"data": {"repository": {"pullRequest": {"timelineItems": {"nodes": []}}}}}');
+    test("rejects an event without its label", () async {
+      executor.enqueueStdout(
+        stdout: '{"data": {"repository": {"pullRequest": {"timelineItems": {"nodes": [{"actor": null}]}}}}}',
+      );
 
-      expect(await api.fetchLabelAdder(target: _target, name: "agent-ready"), isNull);
+      await expectLater(api.fetchLabeledEvents(target: _target), throwsA(isA<GhCliInvalidResponseException>()));
     });
   });
 
