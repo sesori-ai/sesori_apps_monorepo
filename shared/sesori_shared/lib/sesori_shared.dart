@@ -106,6 +106,7 @@ export "src/models/sesori/sesori_setup_request.dart";
 export "src/models/sesori/sesori_skills.dart";
 export "src/models/sesori/sesori_sse_event.dart";
 export "src/models/sesori/sesori_state.dart";
+export "src/models/sesori/sesori_tool_detail.dart";
 export "src/models/sesori/sesori_work_list.dart";
 export "src/models/sesori/session.dart";
 export "src/models/sesori/session_approval_override.dart";

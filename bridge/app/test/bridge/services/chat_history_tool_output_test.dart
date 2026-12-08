@@ -15,6 +15,7 @@ const _finishedShell = MessagePart.tool(
   tool: "bash",
   state: ToolState(status: ToolStatus.completed, title: null, shellCommand: "ls", output: "a.txt", error: "warn"),
   sesoriTool: null,
+  sesoriDetail: null,
 );
 
 const _runningShell = MessagePart.tool(
@@ -24,6 +25,7 @@ const _runningShell = MessagePart.tool(
   tool: "bash",
   state: ToolState(status: ToolStatus.running, title: null, shellCommand: "make", output: "partial", error: null),
   sesoriTool: null,
+  sesoriDetail: null,
 );
 
 const _summary = MessagePart.tool(
@@ -33,6 +35,7 @@ const _summary = MessagePart.tool(
   tool: "bash",
   state: ToolState.summary(status: ToolStatus.completed, title: null, shellCommand: "ls", attachments: []),
   sesoriTool: null,
+  sesoriDetail: null,
 );
 
 Future<void> _captureTranscript({required TestChatHistory history}) async {

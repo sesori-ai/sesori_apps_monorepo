@@ -134,6 +134,7 @@ MessagePartTool _toolPart({required String id, required String toolName}) {
     messageID: "assistant-1",
     tool: toolName,
     sesoriTool: null,
+    sesoriDetail: null,
   );
   if (part case final MessagePartTool toolPart) return toolPart;
   throw StateError("MessagePart.tool returned a non-tool variant");
@@ -154,6 +155,7 @@ MessagePartTool _runningCompactionPart() {
       attachments: [],
     ),
     sesoriTool: null,
+    sesoriDetail: null,
   );
   if (part case final MessagePartTool toolPart) return toolPart;
   throw StateError("MessagePart.tool returned a non-tool variant");
@@ -290,7 +292,13 @@ void main() {
       _AssistantMessageCardHarness(
         message: _assistantMessage(
           parts: const [
-            MessagePart.tool(id: "tool", sessionID: "session-1", messageID: "assistant-1", sesoriTool: null),
+            MessagePart.tool(
+              id: "tool",
+              sessionID: "session-1",
+              messageID: "assistant-1",
+              sesoriTool: null,
+              sesoriDetail: null,
+            ),
             MessagePart.subtask(
               id: "subtask",
               sessionID: "session-1",

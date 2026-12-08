@@ -61,6 +61,11 @@ MessagePartTool _$MessagePartToolFromJson(Map json) => MessagePartTool(
         )
       : ToolState.fromJson(Map<String, dynamic>.from(json['state'] as Map)),
   sesoriTool: json['sesoriTool'] as String?,
+  sesoriDetail: json['sesoriDetail'] == null
+      ? null
+      : SesoriToolDetail.fromJson(
+          Map<String, dynamic>.from(json['sesoriDetail'] as Map),
+        ),
   $type: json['type'] as String?,
 );
 
@@ -72,6 +77,7 @@ Map<String, dynamic> _$MessagePartToolToJson(MessagePartTool instance) =>
       'tool': instance.tool,
       'state': instance.state.toJson(),
       'sesoriTool': ?instance.sesoriTool,
+      'sesoriDetail': ?instance.sesoriDetail?.toJson(),
       'type': instance.$type,
     };
 

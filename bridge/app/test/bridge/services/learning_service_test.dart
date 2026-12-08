@@ -15,6 +15,7 @@ import "package:sesori_bridge/src/routing/sesori_mcp/groups/learning/learning_to
 import "package:sesori_bridge/src/routing/unshare_skill_handler.dart";
 import "package:sesori_bridge/src/services/learning_service.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show parseSesoriToolDetail;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 import "package:test/test.dart";
@@ -438,5 +439,11 @@ void main() {
       await group.call(tool: "share_skill", caller: _seoCaller, arguments: {"skill_id": "release-checklist"}),
       isA<SesoriToolFailure>().having((result) => result.text, "text", "Only Sesori, the orchestrator, can do this."),
     );
+    // The app shows Sesori's share with an Undo, so the result names the skill.
+    final shared = await group.call(tool: "share_skill", caller: _sesori, arguments: {"skill_id": "release-checklist"});
+    final detail = parseSesoriToolDetail(output: shared.text);
+    expect(detail?.text, "Shared “Release checklist” with everyone in your profile. The user can undo it.");
+    expect(detail?.detail.kind, "shareSkill");
+    expect(detail?.detail.payload, {"skillId": "release-checklist", "name": "Release checklist"});
   });
 }

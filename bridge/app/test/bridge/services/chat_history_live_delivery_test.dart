@@ -503,7 +503,15 @@ MessagePart _part({
         messageID: "m1",
         attachment: attachment ?? const MessageAttachment.unknown(),
       )
-    : MessagePart.tool(id: id, sessionID: "ses_a", messageID: "m1", tool: "tool", state: state, sesoriTool: null);
+    : MessagePart.tool(
+        id: id,
+        sessionID: "ses_a",
+        messageID: "m1",
+        tool: "tool",
+        state: state,
+        sesoriTool: null,
+        sesoriDetail: null,
+      );
 
 MessageAttachment _attachmentOf(MessagePart part) => (part as MessagePartFile).attachment;
 

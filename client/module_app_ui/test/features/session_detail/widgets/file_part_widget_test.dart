@@ -1532,6 +1532,7 @@ void main() {
         ],
       ),
       sesoriTool: null,
+      sesoriDetail: null,
     );
     if (part is! MessagePartTool) fail("MessagePart.tool returned a non-tool variant");
 
@@ -1572,6 +1573,7 @@ void main() {
         attachments: [],
       ),
       sesoriTool: null,
+      sesoriDetail: null,
     );
     if (part is! MessagePartTool) fail("MessagePart.tool returned a non-tool variant");
 

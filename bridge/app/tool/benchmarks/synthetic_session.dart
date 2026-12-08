@@ -116,6 +116,7 @@ MessageWithParts _reply({required int index}) => MessageWithParts(
         error: null,
       ),
       sesoriTool: null,
+      sesoriDetail: null,
     ),
     MessagePart.text(id: "a$index-text", sessionID: syntheticSessionId, messageID: "a$index", text: "Done. " * 140),
   ],
