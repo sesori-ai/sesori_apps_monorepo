@@ -1,4 +1,10 @@
-import "package:sesori_shared/sesori_shared.dart" show SesoriSkill, SesoriSkillScope;
+import "package:sesori_shared/sesori_shared.dart"
+    show
+        SesoriSkill,
+        SesoriSkillAudienceAgents,
+        SesoriSkillAudienceEveryone,
+        SesoriSkillAudienceSesori,
+        SesoriSkillAudienceUnknown;
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 
 import "../../../../repositories/learning_repository.dart";
@@ -89,7 +95,10 @@ class LearningToolGroup({required final LearningService _learning}) implements S
         final args = _arguments.parse(json: arguments, fromJson: AttachSkillArguments.fromJson);
         if (args.agentIds.isEmpty) throw const InvalidToolArguments(reason: "agent_ids needs at least one agent id.");
         final skill = await _learning.attachSkill(caller: caller, skillId: args.skillId, agentIds: args.agentIds);
-        return "“${skill.name}” is now attached to ${skill.agentIds.length} agents.";
+        return switch (skill.audience) {
+          SesoriSkillAudienceAgents(:final agentIds) => "“${skill.name}” is now attached to ${agentIds.length} agents.",
+          _ => "Attached “${skill.name}”.",
+        };
       case LearningTool.shareSkill:
         final args = _arguments.parse(json: arguments, fromJson: SkillIdArguments.fromJson);
         final skill = await _learning.shareSkill(caller: caller, skillId: args.skillId);
@@ -97,10 +106,11 @@ class LearningToolGroup({required final LearningService _learning}) implements S
     }
   }
 
-  String _audience({required SesoriSkill skill}) => switch (skill.scope) {
-    SesoriSkillScope.everyone => "which everyone in your profile loads",
-    SesoriSkillScope.sesori => "which only you load",
-    SesoriSkillScope.agent => "which only you load. Sesori and the user are told",
+  String _audience({required SesoriSkill skill}) => switch (skill.audience) {
+    SesoriSkillAudienceEveryone() => "which everyone in your profile loads",
+    SesoriSkillAudienceSesori() => "which only you load",
+    SesoriSkillAudienceAgents() => "which only you load. Sesori and the user are told",
+    SesoriSkillAudienceUnknown() => "which only you load",
   };
 
   String _refusal({required LearningRefusal reason}) {

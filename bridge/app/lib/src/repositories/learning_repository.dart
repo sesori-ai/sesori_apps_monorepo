@@ -3,7 +3,14 @@ import "dart:io" show PathNotFoundException;
 
 import "package:path/path.dart" as p;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
-import "package:sesori_shared/sesori_shared.dart" show SesoriSkill;
+import "package:sesori_shared/sesori_shared.dart"
+    show
+        SesoriSkill,
+        SesoriSkillAudience,
+        SesoriSkillAudienceAgents,
+        SesoriSkillAudienceEveryone,
+        SesoriSkillAudienceSesori,
+        SesoriSkillAudienceUnknown;
 import "package:yaml/yaml.dart";
 
 import "../api/filesystem_api.dart";
@@ -124,11 +131,17 @@ class LearningRepository({
     if (!skillFits(text: skill.text)) {
       throw ArgumentError.value(skill.text.length, "skill.text", "The skill is over $maxSkillBytes bytes");
     }
+    final (scope, agents) = switch (skill.audience) {
+      SesoriSkillAudienceEveryone(:final returnToAgentIds) => (SkillScope.everyone, returnToAgentIds),
+      SesoriSkillAudienceSesori() => (SkillScope.sesori, const <String>[]),
+      SesoriSkillAudienceAgents(:final agentIds) => (SkillScope.agent, agentIds),
+      SesoriSkillAudienceUnknown() => throw ArgumentError.value(skill.audience, "skill.audience", "Not storable"),
+    };
     final frontmatter = SkillFrontmatter(
       name: skill.name,
       description: skill.description,
-      scope: skill.scope,
-      agents: skill.agentIds,
+      scope: scope,
+      agents: agents,
       learnedBy: skill.learnedByAgentId,
       createdAt: skill.createdAt,
     );
@@ -184,8 +197,14 @@ class LearningRepository({
       id: skillId,
       name: frontmatter.name,
       description: frontmatter.description,
-      scope: frontmatter.scope,
-      agentIds: frontmatter.agents,
+      audience: switch (frontmatter.scope) {
+        SkillScope.everyone => SesoriSkillAudience.everyone(returnToAgentIds: frontmatter.agents),
+        SkillScope.sesori => const SesoriSkillAudience.sesori(),
+        SkillScope.agent when frontmatter.agents.isEmpty => throw const FormatException(
+          "An agent skill lists no agent",
+        ),
+        SkillScope.agent => SesoriSkillAudience.agents(agentIds: frontmatter.agents),
+      },
       learnedByAgentId: frontmatter.learnedBy,
       createdAt: frontmatter.createdAt,
       text: body,

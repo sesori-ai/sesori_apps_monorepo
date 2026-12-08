@@ -12,15 +12,240 @@ part of 'sesori_skills.dart';
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
+SesoriSkillAudience _$SesoriSkillAudienceFromJson(
+  Map<String, dynamic> json
+) {
+        switch (json['kind']) {
+                  case 'everyone':
+          return SesoriSkillAudienceEveryone.fromJson(
+            json
+          );
+                case 'sesori':
+          return SesoriSkillAudienceSesori.fromJson(
+            json
+          );
+                case 'agents':
+          return SesoriSkillAudienceAgents.fromJson(
+            json
+          );
+        
+          default:
+            return SesoriSkillAudienceUnknown.fromJson(
+  json
+);
+        }
+      
+}
+
+/// @nodoc
+mixin _$SesoriSkillAudience {
+
+
+
+  /// Serializes this SesoriSkillAudience to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriSkillAudience);
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'SesoriSkillAudience()';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class SesoriSkillAudienceEveryone implements SesoriSkillAudience {
+  const SesoriSkillAudienceEveryone({required  List<String> returnToAgentIds,  String? $type}): _returnToAgentIds = returnToAgentIds,$type = $type ?? 'everyone';
+  factory SesoriSkillAudienceEveryone.fromJson(Map<String, dynamic> json) => _$SesoriSkillAudienceEveryoneFromJson(json);
+
+ final  List<String> _returnToAgentIds;
+ List<String> get returnToAgentIds {
+  if (_returnToAgentIds is EqualUnmodifiableListView) return _returnToAgentIds;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_returnToAgentIds);
+}
+
+
+@JsonKey(name: 'kind')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriSkillAudienceEveryoneToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriSkillAudienceEveryone&&const DeepCollectionEquality().equals(other.returnToAgentIds, _returnToAgentIds));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_returnToAgentIds));
+}
+
+@override
+String toString() {
+    return 'SesoriSkillAudience.everyone(returnToAgentIds: $returnToAgentIds)';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class SesoriSkillAudienceSesori implements SesoriSkillAudience {
+  const SesoriSkillAudienceSesori({ String? $type}): $type = $type ?? 'sesori';
+  factory SesoriSkillAudienceSesori.fromJson(Map<String, dynamic> json) => _$SesoriSkillAudienceSesoriFromJson(json);
+
+
+
+@JsonKey(name: 'kind')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriSkillAudienceSesoriToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriSkillAudienceSesori);
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'SesoriSkillAudience.sesori()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class SesoriSkillAudienceAgents implements SesoriSkillAudience {
+  const SesoriSkillAudienceAgents({required  List<String> agentIds,  String? $type}): _agentIds = agentIds,$type = $type ?? 'agents';
+  factory SesoriSkillAudienceAgents.fromJson(Map<String, dynamic> json) => _$SesoriSkillAudienceAgentsFromJson(json);
+
+ final  List<String> _agentIds;
+ List<String> get agentIds {
+  if (_agentIds is EqualUnmodifiableListView) return _agentIds;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_agentIds);
+}
+
+
+@JsonKey(name: 'kind')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriSkillAudienceAgentsToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriSkillAudienceAgents&&const DeepCollectionEquality().equals(other.agentIds, _agentIds));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_agentIds));
+}
+
+@override
+String toString() {
+    return 'SesoriSkillAudience.agents(agentIds: $agentIds)';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class SesoriSkillAudienceUnknown implements SesoriSkillAudience {
+  const SesoriSkillAudienceUnknown({ String? $type}): $type = $type ?? 'unknown';
+  factory SesoriSkillAudienceUnknown.fromJson(Map<String, dynamic> json) => _$SesoriSkillAudienceUnknownFromJson(json);
+
+
+
+@JsonKey(name: 'kind')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriSkillAudienceUnknownToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriSkillAudienceUnknown);
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'SesoriSkillAudience.unknown()';
+}
+
+
+}
+
+
+
+
 
 /// @nodoc
 mixin _$SesoriSkill {
 
 /// Unique in its profile.
  String get id; String get name;/// One line on when the skill helps.
- String get description; SesoriSkillScope get scope;/// The agents it is attached to. An [SesoriSkillScope.agent] skill has at
-/// least one; a shared skill keeps them, so unsharing gives it back.
- List<String> get agentIds;/// The agent that wrote it; null when the orchestrator did.
+ String get description; SesoriSkillAudience get audience;/// The agent that wrote it; null when the orchestrator did.
  String? get learnedByAgentId;/// UTC milliseconds.
  int get createdAt;/// The skill itself, in Markdown.
  String get text;
@@ -37,20 +262,20 @@ $SesoriSkillCopyWith<SesoriSkill> get copyWith => _$SesoriSkillCopyWithImpl<Seso
 @override
 bool operator ==(Object other) {
   final _this = this as SesoriSkill;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriSkill&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.description, _this.description) || other.description == _this.description)&&(identical(other.scope, _this.scope) || other.scope == _this.scope)&&const DeepCollectionEquality().equals(other.agentIds, _this.agentIds)&&(identical(other.learnedByAgentId, _this.learnedByAgentId) || other.learnedByAgentId == _this.learnedByAgentId)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.text, _this.text) || other.text == _this.text));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriSkill&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.description, _this.description) || other.description == _this.description)&&(identical(other.audience, _this.audience) || other.audience == _this.audience)&&(identical(other.learnedByAgentId, _this.learnedByAgentId) || other.learnedByAgentId == _this.learnedByAgentId)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.text, _this.text) || other.text == _this.text));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as SesoriSkill;
-  return Object.hash(runtimeType,_this.id,_this.name,_this.description,_this.scope,const DeepCollectionEquality().hash(_this.agentIds),_this.learnedByAgentId,_this.createdAt,_this.text);
+  return Object.hash(runtimeType,_this.id,_this.name,_this.description,_this.audience,_this.learnedByAgentId,_this.createdAt,_this.text);
 }
 
 @override
 String toString() {
   final _this = this as SesoriSkill;
-  return 'SesoriSkill(id: ${_this.id}, name: ${_this.name}, description: ${_this.description}, scope: ${_this.scope}, agentIds: ${_this.agentIds}, learnedByAgentId: ${_this.learnedByAgentId}, createdAt: ${_this.createdAt}, text: ${_this.text})';
+  return 'SesoriSkill(id: ${_this.id}, name: ${_this.name}, description: ${_this.description}, audience: ${_this.audience}, learnedByAgentId: ${_this.learnedByAgentId}, createdAt: ${_this.createdAt}, text: ${_this.text})';
 }
 
 
@@ -61,7 +286,7 @@ abstract mixin class $SesoriSkillCopyWith<$Res>  {
   factory $SesoriSkillCopyWith(SesoriSkill value, $Res Function(SesoriSkill) _then) = _$SesoriSkillCopyWithImpl;
 @useResult
 $Res call({
- String id, String name, String description, SesoriSkillScope scope, List<String> agentIds, String? learnedByAgentId, int createdAt, String text
+ String id, String name, String description, SesoriSkillAudience audience, String? learnedByAgentId, int createdAt, String text
 });
 
 
@@ -78,14 +303,13 @@ class _$SesoriSkillCopyWithImpl<$Res>
 
 /// Create a copy of SesoriSkill
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? description = null,Object? scope = null,Object? agentIds = null,Object? learnedByAgentId = freezed,Object? createdAt = null,Object? text = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? description = null,Object? audience = null,Object? learnedByAgentId = freezed,Object? createdAt = null,Object? text = null,}) {
   return _then(SesoriSkill(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,description: null == description ? _self.description : description // ignore: cast_nullable_to_non_nullable
-as String,scope: null == scope ? _self.scope : scope // ignore: cast_nullable_to_non_nullable
-as SesoriSkillScope,agentIds: null == agentIds ? _self.agentIds : agentIds // ignore: cast_nullable_to_non_nullable
-as List<String>,learnedByAgentId: freezed == learnedByAgentId ? _self.learnedByAgentId : learnedByAgentId // ignore: cast_nullable_to_non_nullable
+as String,audience: null == audience ? _self.audience : audience // ignore: cast_nullable_to_non_nullable
+as SesoriSkillAudience,learnedByAgentId: freezed == learnedByAgentId ? _self.learnedByAgentId : learnedByAgentId // ignore: cast_nullable_to_non_nullable
 as String?,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as int,text: null == text ? _self.text : text // ignore: cast_nullable_to_non_nullable
 as String,
@@ -100,7 +324,7 @@ as String,
 @JsonSerializable()
 
 class _SesoriSkill implements SesoriSkill {
-  const _SesoriSkill({required this.id, required this.name, required this.description, required this.scope, required  List<String> agentIds, required this.learnedByAgentId, required this.createdAt, required this.text}): _agentIds = agentIds;
+  const _SesoriSkill({required this.id, required this.name, required this.description, required this.audience, required this.learnedByAgentId, required this.createdAt, required this.text});
   factory _SesoriSkill.fromJson(Map<String, dynamic> json) => _$SesoriSkillFromJson(json);
 
 /// Unique in its profile.
@@ -108,18 +332,7 @@ class _SesoriSkill implements SesoriSkill {
 @override final  String name;
 /// One line on when the skill helps.
 @override final  String description;
-@override final  SesoriSkillScope scope;
-/// The agents it is attached to. An [SesoriSkillScope.agent] skill has at
-/// least one; a shared skill keeps them, so unsharing gives it back.
- final  List<String> _agentIds;
-/// The agents it is attached to. An [SesoriSkillScope.agent] skill has at
-/// least one; a shared skill keeps them, so unsharing gives it back.
-@override List<String> get agentIds {
-  if (_agentIds is EqualUnmodifiableListView) return _agentIds;
-  // ignore: implicit_dynamic_type
-  return EqualUnmodifiableListView(_agentIds);
-}
-
+@override final  SesoriSkillAudience audience;
 /// The agent that wrote it; null when the orchestrator did.
 @override final  String? learnedByAgentId;
 /// UTC milliseconds.
@@ -140,18 +353,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriSkill&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.description, description) || other.description == description)&&(identical(other.scope, scope) || other.scope == scope)&&const DeepCollectionEquality().equals(other.agentIds, _agentIds)&&(identical(other.learnedByAgentId, learnedByAgentId) || other.learnedByAgentId == learnedByAgentId)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.text, text) || other.text == text));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriSkill&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.description, description) || other.description == description)&&(identical(other.audience, audience) || other.audience == audience)&&(identical(other.learnedByAgentId, learnedByAgentId) || other.learnedByAgentId == learnedByAgentId)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.text, text) || other.text == text));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,name,description,scope,const DeepCollectionEquality().hash(_agentIds),learnedByAgentId,createdAt,text);
+    return Object.hash(runtimeType,id,name,description,audience,learnedByAgentId,createdAt,text);
 }
 
 @override
 String toString() {
-    return 'SesoriSkill(id: $id, name: $name, description: $description, scope: $scope, agentIds: $agentIds, learnedByAgentId: $learnedByAgentId, createdAt: $createdAt, text: $text)';
+    return 'SesoriSkill(id: $id, name: $name, description: $description, audience: $audience, learnedByAgentId: $learnedByAgentId, createdAt: $createdAt, text: $text)';
 }
 
 
@@ -162,7 +375,7 @@ abstract mixin class _$SesoriSkillCopyWith<$Res> implements $SesoriSkillCopyWith
   factory _$SesoriSkillCopyWith(_SesoriSkill value, $Res Function(_SesoriSkill) _then) = __$SesoriSkillCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String name, String description, SesoriSkillScope scope, List<String> agentIds, String? learnedByAgentId, int createdAt, String text
+ String id, String name, String description, SesoriSkillAudience audience, String? learnedByAgentId, int createdAt, String text
 });
 
 
@@ -179,14 +392,13 @@ class __$SesoriSkillCopyWithImpl<$Res>
 
 /// Create a copy of SesoriSkill
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? description = null,Object? scope = null,Object? agentIds = null,Object? learnedByAgentId = freezed,Object? createdAt = null,Object? text = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? description = null,Object? audience = null,Object? learnedByAgentId = freezed,Object? createdAt = null,Object? text = null,}) {
   return _then(_SesoriSkill(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,description: null == description ? _self.description : description // ignore: cast_nullable_to_non_nullable
-as String,scope: null == scope ? _self.scope : scope // ignore: cast_nullable_to_non_nullable
-as SesoriSkillScope,agentIds: null == agentIds ? _self._agentIds : agentIds // ignore: cast_nullable_to_non_nullable
-as List<String>,learnedByAgentId: freezed == learnedByAgentId ? _self.learnedByAgentId : learnedByAgentId // ignore: cast_nullable_to_non_nullable
+as String,audience: null == audience ? _self.audience : audience // ignore: cast_nullable_to_non_nullable
+as SesoriSkillAudience,learnedByAgentId: freezed == learnedByAgentId ? _self.learnedByAgentId : learnedByAgentId // ignore: cast_nullable_to_non_nullable
 as String?,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as int,text: null == text ? _self.text : text // ignore: cast_nullable_to_non_nullable
 as String,

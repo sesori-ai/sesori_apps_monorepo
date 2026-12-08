@@ -143,8 +143,7 @@ void main() {
     expect(saved.created, isTrue);
     expect(saved.skill.id, "check-search-console-first");
     expect(saved.skill.name, "Check Search Console first");
-    expect(saved.skill.scope, SesoriSkillScope.agent);
-    expect(saved.skill.agentIds, [seo.id]);
+    expect(saved.skill.audience, SesoriSkillAudience.agents(agentIds: [seo.id]));
     expect(saved.skill.learnedByAgentId, seo.id);
     expect(saved.skill.createdAt, now.millisecondsSinceEpoch);
     final sent = notices.sent.single;
@@ -156,7 +155,6 @@ void main() {
       SesoriNotice.skillLearned(
         skillId: saved.skill.id,
         name: "Check Search Console first",
-        scope: SesoriSkillScope.agent,
         agentId: seo.id,
         agentName: "SEO",
       ),
@@ -173,8 +171,7 @@ void main() {
   test("the orchestrator's new skill is Sesori's only, and tells no one", () async {
     final saved = await save(caller: _sesori, name: "Handing out work");
 
-    expect(saved.skill.scope, SesoriSkillScope.sesori);
-    expect(saved.skill.agentIds, isEmpty);
+    expect(saved.skill.audience, const SesoriSkillAudience.sesori());
     expect(saved.skill.learnedByAgentId, isNull);
     expect(notices.sent, isEmpty);
     expect(
@@ -218,7 +215,10 @@ void main() {
     expect(await refusal(() => save(caller: _seoCaller, skillId: shared.id)), LearningRefusal.notYours);
     expect(await refusal(() => save(caller: _devCaller, skillId: seoSkill.id)), LearningRefusal.unknownSkill);
     expect(await refusal(() => save(caller: _sesori, skillId: seoSkill.id)), LearningRefusal.agentSkill);
-    expect((await save(caller: _sesori, skillId: shared.id, text: "Weekly.")).skill.scope, SesoriSkillScope.everyone);
+    expect(
+      (await save(caller: _sesori, skillId: shared.id, text: "Weekly.")).skill.audience,
+      isA<SesoriSkillAudienceEveryone>(),
+    );
   });
 
   test("the orchestrator attaches an agent's skill to more of its agents", () async {
@@ -238,7 +238,7 @@ void main() {
     );
     final attached = await service.attachSkill(caller: _sesori, skillId: seoSkill.id, agentIds: [dev.id, seo.id]);
 
-    expect(attached.agentIds, [seo.id, dev.id]);
+    expect(attached.audience, SesoriSkillAudience.agents(agentIds: [seo.id, dev.id]));
     expect((await service.readSkill(caller: _devCaller, skillId: seoSkill.id)).id, seoSkill.id);
     final own = (await save(caller: _sesori, name: "Handing out work")).skill;
     expect(
@@ -256,8 +256,7 @@ void main() {
       LearningRefusal.orchestratorOnly,
     );
     final shared = await service.shareSkill(caller: _sesori, skillId: seoSkill.id);
-    expect(shared.scope, SesoriSkillScope.everyone);
-    expect(shared.agentIds, [seo.id], reason: "kept for the Undo");
+    expect(shared.audience, SesoriSkillAudience.everyone(returnToAgentIds: [seo.id]));
     expect(
       await refusal(() => service.shareSkill(caller: _sesori, skillId: seoSkill.id)),
       LearningRefusal.alreadyShared,
@@ -272,16 +271,25 @@ void main() {
       path: "/skills/${seoSkill.id}/unshare?profile=${orchestrator.profileId}",
     );
     expect(response.status, 200);
-    expect(SesoriSkill.fromJson(jsonDecode(response.body ?? "") as Map<String, dynamic>).scope, SesoriSkillScope.agent);
+    expect(
+      SesoriSkill.fromJson(jsonDecode(response.body ?? "") as Map<String, dynamic>).audience,
+      SesoriSkillAudience.agents(agentIds: [seo.id]),
+    );
     expect(
       await refusal(() => service.readSkill(caller: _devCaller, skillId: seoSkill.id)),
       LearningRefusal.unknownSkill,
     );
     expect((await service.readSkill(caller: _seoCaller, skillId: seoSkill.id)).id, seoSkill.id);
     // Sesori's own skill goes back to Sesori.
-    expect((await service.unshare(profileId: orchestrator.profileId, skillId: own.id))?.scope, SesoriSkillScope.sesori);
+    expect(
+      (await service.unshare(profileId: orchestrator.profileId, skillId: own.id))?.audience,
+      const SesoriSkillAudience.sesori(),
+    );
     // An Undo twice changes nothing.
-    expect((await service.unshare(profileId: orchestrator.profileId, skillId: own.id))?.scope, SesoriSkillScope.sesori);
+    expect(
+      (await service.unshare(profileId: orchestrator.profileId, skillId: own.id))?.audience,
+      const SesoriSkillAudience.sesori(),
+    );
 
     final otherProfile = await route(
       handler: handler,

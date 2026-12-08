@@ -102,8 +102,7 @@ void main() {
           id: id,
           name: 'Check "Search Console": first',
           description: "Before any ranking report.",
-          scope: SesoriSkillScope.agent,
-          agentIds: ["agent-1", "agent-2"],
+          audience: const SesoriSkillAudience.agents(agentIds: ["agent-1", "agent-2"]),
           learnedByAgentId: "agent-1",
           createdAt: createdAt,
           text: text,
@@ -121,28 +120,34 @@ void main() {
       expect(Directory(file.parent.path).listSync(), hasLength(1), reason: "the temporary file is gone");
     });
 
-    test("reads frontmatter written by hand and skips a file that does not parse", () async {
-      final folder = Directory(p.join(root.path, "profile-1", "skills"));
-      Directory(p.join(folder.path, "by-hand")).createSync(recursive: true);
-      File(p.join(folder.path, "by-hand", "SKILL.md")).writeAsStringSync(
-        "---\nname: By hand\ndescription: Written in an editor\nscope: everyone\ncreatedAt: 5\n---\nBody\n",
-      );
-      Directory(p.join(folder.path, "broken")).createSync();
-      File(p.join(folder.path, "broken", "SKILL.md")).writeAsStringSync("no frontmatter");
-      await learning.writeSkill(
-        profileId: "profile-1",
-        skill: skill(id: "written", createdAt: 9),
-      );
+    test(
+      "reads frontmatter written by hand and skips a file that does not parse or lists no agent for an agent skill",
+      () async {
+        final folder = Directory(p.join(root.path, "profile-1", "skills"));
+        Directory(p.join(folder.path, "by-hand")).createSync(recursive: true);
+        File(p.join(folder.path, "by-hand", "SKILL.md")).writeAsStringSync(
+          "---\nname: By hand\ndescription: Written in an editor\nscope: everyone\ncreatedAt: 5\n---\nBody\n",
+        );
+        Directory(p.join(folder.path, "broken")).createSync();
+        File(p.join(folder.path, "broken", "SKILL.md")).writeAsStringSync("no frontmatter");
+        Directory(p.join(folder.path, "no-agents")).createSync();
+        File(p.join(folder.path, "no-agents", "SKILL.md")).writeAsStringSync(
+          "---\nname: x\ndescription: x\nscope: agent\ncreatedAt: 1\n---\nx",
+        );
+        await learning.writeSkill(
+          profileId: "profile-1",
+          skill: skill(id: "written", createdAt: 9),
+        );
 
-      final skills = await learning.skillsOfProfile(profileId: "profile-1");
+        final skills = await learning.skillsOfProfile(profileId: "profile-1");
 
-      expect([for (final skill in skills) skill.id], ["by-hand", "written"]);
-      expect(skills.first.scope, SesoriSkillScope.everyone);
-      expect(skills.first.agentIds, isEmpty);
-      expect(skills.first.learnedByAgentId, isNull);
-      expect(skills.first.text, "Body\n");
-      expect(await learning.skillsOfProfile(profileId: "profile-2"), isEmpty);
-    });
+        expect([for (final skill in skills) skill.id], ["by-hand", "written"]);
+        expect(skills.first.audience, const SesoriSkillAudience.everyone(returnToAgentIds: []));
+        expect(skills.first.learnedByAgentId, isNull);
+        expect(skills.first.text, "Body\n");
+        expect(await learning.skillsOfProfile(profileId: "profile-2"), isEmpty);
+      },
+    );
 
     test("never reads or writes outside the skills folder", () async {
       File(p.join(root.path, "profile-1", "SKILL.md"))

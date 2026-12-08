@@ -4,18 +4,22 @@ part "sesori_skills.freezed.dart";
 part "sesori_skills.g.dart";
 
 /// Who in a Sesori profile loads a skill.
-enum SesoriSkillScope() {
-  /// The orchestrator and every agent of the profile.
-  @JsonValue("everyone")
-  everyone,
+@Freezed(unionKey: "kind", fallbackUnion: "unknown", fromJson: true, toJson: true, copyWith: false)
+sealed class SesoriSkillAudience with _$SesoriSkillAudience {
+  /// The orchestrator and every agent of the profile. Unsharing gives the
+  /// skill back to [returnToAgentIds], or to the orchestrator when empty.
+  const factory everyone({required List<String> returnToAgentIds}) = SesoriSkillAudienceEveryone;
 
   /// Only the profile's orchestrator.
-  @JsonValue("sesori")
-  sesori,
+  const factory sesori() = SesoriSkillAudienceSesori;
 
-  /// Only the agents the skill is attached to.
-  @JsonValue("agent")
-  agent,
+  /// Only the agents [agentIds], at least one.
+  const factory agents({required List<String> agentIds}) = SesoriSkillAudienceAgents;
+
+  /// An audience from a newer bridge. Such a skill is shown read-only.
+  const factory unknown() = SesoriSkillAudienceUnknown;
+
+  factory fromJson(Map<String, dynamic> json) => _$SesoriSkillAudienceFromJson(json);
 }
 
 /// One skill of a Sesori profile: something its orchestrator or an agent
@@ -29,11 +33,7 @@ sealed class SesoriSkill with _$SesoriSkill {
 
     /// One line on when the skill helps.
     required String description,
-    required SesoriSkillScope scope,
-
-    /// The agents it is attached to. An [SesoriSkillScope.agent] skill has at
-    /// least one; a shared skill keeps them, so unsharing gives it back.
-    required List<String> agentIds,
+    required SesoriSkillAudience audience,
 
     /// The agent that wrote it; null when the orchestrator did.
     required String? learnedByAgentId,

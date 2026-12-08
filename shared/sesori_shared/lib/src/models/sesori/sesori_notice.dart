@@ -1,7 +1,6 @@
 import "package:freezed_annotation/freezed_annotation.dart";
 
 import "sesori_agent_messages.dart";
-import "sesori_skills.dart";
 import "sesori_work_list.dart";
 
 part "sesori_notice.freezed.dart";
@@ -45,11 +44,10 @@ sealed class SesoriNotice with _$SesoriNotice {
       SesoriNoticeDutyFired;
 
   /// The agent [agentName] ([agentId]) learned the new skill [name]
-  /// ([skillId]), loaded by [scope]. Sent to the profile's orchestrator.
+  /// ([skillId]), which only it loads. Sent to the profile's orchestrator.
   const factory skillLearned({
     required String skillId,
     required String name,
-    required SesoriSkillScope scope,
     required String agentId,
     required String agentName,
   }) = SesoriNoticeSkillLearned;

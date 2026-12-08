@@ -69,7 +69,7 @@ final class const SavedSkill({
 ///
 /// Each one edits only its own instructions. A skill is for everyone in the
 /// profile, Sesori alone, or the agents it is attached to
-/// ([SesoriSkillScope]). An agent writes skills into its own set, and only
+/// ([SesoriSkillAudience]). An agent writes skills into its own set, and only
 /// the orchestrator shares one with everyone. The orchestrator never reads
 /// the agents' skills: it sees their names, to route work. A new skill of an
 /// agent is told to the orchestrator after its turn, so the user sees it in
@@ -147,11 +147,10 @@ class LearningService({
             id: _learning.newSkillId(profileId: member.profileId, name: checkedName),
             name: checkedName,
             description: checkedDescription,
-            scope: switch (member.role) {
-              SesoriAgentRole.orchestrator => SesoriSkillScope.sesori,
-              SesoriAgentRole.agent => SesoriSkillScope.agent,
+            audience: switch (member.role) {
+              SesoriAgentRole.orchestrator => const SesoriSkillAudience.sesori(),
+              SesoriAgentRole.agent => SesoriSkillAudience.agents(agentIds: [member.id]),
             },
-            agentIds: [if (member.role == SesoriAgentRole.agent) member.id],
             learnedByAgentId: member.role == SesoriAgentRole.agent ? member.id : null,
             createdAt: _clock.now().millisecondsSinceEpoch,
             text: checkedText,
@@ -191,10 +190,13 @@ class LearningService({
     return await _lock.use(
       operation: () async {
         final skill = await _skillOfProfile(profileId: orchestrator.profileId, skillId: skillId);
-        if (skill.scope != SesoriSkillScope.agent) {
+        final audience = skill.audience;
+        if (audience is! SesoriSkillAudienceAgents) {
           throw const LearningRefusedException(reason: LearningRefusal.notAttachable);
         }
-        final attached = skill.copyWith(agentIds: {...skill.agentIds, ...agentIds}.toList());
+        final attached = skill.copyWith(
+          audience: SesoriSkillAudience.agents(agentIds: {...audience.agentIds, ...agentIds}.toList()),
+        );
         await _learning.writeSkill(profileId: orchestrator.profileId, skill: attached);
         return attached;
       },
@@ -202,17 +204,28 @@ class LearningService({
   }
 
   /// Shares the skill [skillId] of the calling orchestrator's profile with
-  /// everyone in it. It keeps the agents it is attached to, so [unshare]
-  /// gives it back to them.
+  /// everyone in it. It remembers the agents it was attached to, so
+  /// [unshare] gives it back to them.
   Future<SesoriSkill> shareSkill({required SesoriToolCaller caller, required String skillId}) async {
     final orchestrator = await _orchestrator(caller: caller);
     return await _lock.use(
       operation: () async {
         final skill = await _skillOfProfile(profileId: orchestrator.profileId, skillId: skillId);
-        if (skill.scope == SesoriSkillScope.everyone) {
-          throw const LearningRefusedException(reason: LearningRefusal.alreadyShared);
-        }
-        final shared = skill.copyWith(scope: SesoriSkillScope.everyone);
+        final shared = skill.copyWith(
+          audience: SesoriSkillAudience.everyone(
+            returnToAgentIds: switch (skill.audience) {
+              SesoriSkillAudienceAgents(:final agentIds) => agentIds,
+              SesoriSkillAudienceSesori() => const [],
+              SesoriSkillAudienceEveryone() => throw const LearningRefusedException(
+                reason: LearningRefusal.alreadyShared,
+              ),
+              // The repository never reads one.
+              SesoriSkillAudienceUnknown() => throw const LearningRefusedException(
+                reason: LearningRefusal.unknownSkill,
+              ),
+            },
+          ),
+        );
         await _learning.writeSkill(profileId: orchestrator.profileId, skill: shared);
         return shared;
       },
@@ -227,9 +240,13 @@ class LearningService({
     return _lock.use(
       operation: () async {
         final skill = await _learning.readSkill(profileId: profileId, skillId: skillId);
-        if (skill == null || skill.scope != SesoriSkillScope.everyone) return skill;
+        if (skill == null) return null;
+        final audience = skill.audience;
+        if (audience is! SesoriSkillAudienceEveryone) return skill;
         final unshared = skill.copyWith(
-          scope: skill.agentIds.isEmpty ? SesoriSkillScope.sesori : SesoriSkillScope.agent,
+          audience: audience.returnToAgentIds.isEmpty
+              ? const SesoriSkillAudience.sesori()
+              : SesoriSkillAudience.agents(agentIds: audience.returnToAgentIds),
         );
         await _learning.writeSkill(profileId: profileId, skill: unshared);
         Log.i("The user unshared skill $skillId of profile $profileId");
@@ -253,11 +270,11 @@ class LearningService({
       instructions: await _learning.readInstructions(member: member),
       own: [
         for (final skill in skills)
-          if (skill.scope != SesoriSkillScope.everyone && _loads(member: member, skill: skill)) skill,
+          if (skill.audience is! SesoriSkillAudienceEveryone && _loads(member: member, skill: skill)) skill,
       ],
       shared: [
         for (final skill in skills)
-          if (skill.scope == SesoriSkillScope.everyone) skill,
+          if (skill.audience is SesoriSkillAudienceEveryone) skill,
       ],
     );
   }
@@ -276,7 +293,8 @@ class LearningService({
       for (final agent in await _agents.membersOfProfile(profileId: member.profileId)) {
         final names = [
           for (final skill in skills)
-            if (skill.scope == SesoriSkillScope.agent && skill.agentIds.contains(agent.id)) skill.name,
+            if (skill.audience case SesoriSkillAudienceAgents(:final agentIds) when agentIds.contains(agent.id))
+              skill.name,
         ];
         if (names.isNotEmpty) agentLines.add("- ${agent.name}: ${names.join("; ")}");
       }
@@ -289,7 +307,7 @@ class LearningService({
   }
 
   static String _indexLine({required SesoriSkill skill}) {
-    final shared = skill.scope == SesoriSkillScope.everyone ? ", shared" : "";
+    final shared = skill.audience is SesoriSkillAudienceEveryone ? ", shared" : "";
     return "- ${skill.name} (id: ${skill.id})$shared: ${skill.description}";
   }
 
@@ -312,7 +330,6 @@ class LearningService({
         detail: SesoriNotice.skillLearned(
           skillId: skill.id,
           name: skill.name,
-          scope: skill.scope,
           agentId: agent.id,
           agentName: agent.name,
         ),
@@ -337,17 +354,18 @@ class LearningService({
       (throw const LearningRefusedException(reason: LearningRefusal.unknownSkill));
 
   /// Whether [member] loads [skill].
-  static bool _loads({required SesoriAgent member, required SesoriSkill skill}) => switch (skill.scope) {
-    SesoriSkillScope.everyone => true,
-    SesoriSkillScope.sesori => member.role == SesoriAgentRole.orchestrator,
-    SesoriSkillScope.agent => member.role == SesoriAgentRole.agent && skill.agentIds.contains(member.id),
+  static bool _loads({required SesoriAgent member, required SesoriSkill skill}) => switch (skill.audience) {
+    SesoriSkillAudienceEveryone() => true,
+    SesoriSkillAudienceSesori() => member.role == SesoriAgentRole.orchestrator,
+    SesoriSkillAudienceAgents(:final agentIds) => member.role == SesoriAgentRole.agent && agentIds.contains(member.id),
+    SesoriSkillAudienceUnknown() => false,
   };
 
   /// Whether [member] may change [skill], which it loads: the orchestrator
   /// its own and the shared ones, an agent its own.
   static bool _canChange({required SesoriAgent member, required SesoriSkill skill}) => switch (member.role) {
     SesoriAgentRole.orchestrator => true,
-    SesoriAgentRole.agent => skill.scope == SesoriSkillScope.agent,
+    SesoriAgentRole.agent => skill.audience is SesoriSkillAudienceAgents,
   };
 
   /// [text] as one trimmed line.

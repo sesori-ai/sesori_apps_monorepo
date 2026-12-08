@@ -91,7 +91,6 @@ void main() {
       const notice = SesoriNotice.skillLearned(
         skillId: "check-search-console",
         name: "Check Search Console",
-        scope: SesoriSkillScope.agent,
         agentId: "agent-1",
         agentName: "SEO",
       );
@@ -101,7 +100,6 @@ void main() {
         "kind": "skillLearned",
         "skillId": "check-search-console",
         "name": "Check Search Console",
-        "scope": "agent",
         "agentId": "agent-1",
         "agentName": "SEO",
       });

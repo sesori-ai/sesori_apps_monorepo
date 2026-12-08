@@ -16,7 +16,9 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$SkillFrontmatter {
 
- String get name; String get description; SesoriSkillScope get scope;/// The agents the skill is attached to.
+ String get name; String get description; SkillScope get scope;/// The agents an [SkillScope.agent] skill is attached to, at least one;
+/// for an [SkillScope.everyone] skill, the agents unsharing gives it back
+/// to.
  List<String> get agents;/// The agent that wrote it; absent when the orchestrator did.
  String? get learnedBy;/// UTC milliseconds.
  int get createdAt;
@@ -49,10 +51,14 @@ class _SkillFrontmatter implements SkillFrontmatter {
 
 @override final  String name;
 @override final  String description;
-@override final  SesoriSkillScope scope;
-/// The agents the skill is attached to.
+@override final  SkillScope scope;
+/// The agents an [SkillScope.agent] skill is attached to, at least one;
+/// for an [SkillScope.everyone] skill, the agents unsharing gives it back
+/// to.
  final  List<String> _agents;
-/// The agents the skill is attached to.
+/// The agents an [SkillScope.agent] skill is attached to, at least one;
+/// for an [SkillScope.everyone] skill, the agents unsharing gives it back
+/// to.
 @override@JsonKey() List<String> get agents {
   if (_agents is EqualUnmodifiableListView) return _agents;
   // ignore: implicit_dynamic_type

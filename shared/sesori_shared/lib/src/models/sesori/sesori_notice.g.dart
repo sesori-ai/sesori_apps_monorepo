@@ -93,7 +93,6 @@ SesoriNoticeSkillLearned _$SesoriNoticeSkillLearnedFromJson(Map json) =>
     SesoriNoticeSkillLearned(
       skillId: json['skillId'] as String,
       name: json['name'] as String,
-      scope: $enumDecode(_$SesoriSkillScopeEnumMap, json['scope']),
       agentId: json['agentId'] as String,
       agentName: json['agentName'] as String,
       $type: json['kind'] as String?,
@@ -104,16 +103,9 @@ Map<String, dynamic> _$SesoriNoticeSkillLearnedToJson(
 ) => <String, dynamic>{
   'skillId': instance.skillId,
   'name': instance.name,
-  'scope': _$SesoriSkillScopeEnumMap[instance.scope]!,
   'agentId': instance.agentId,
   'agentName': instance.agentName,
   'kind': instance.$type,
-};
-
-const _$SesoriSkillScopeEnumMap = {
-  SesoriSkillScope.everyone: 'everyone',
-  SesoriSkillScope.sesori: 'sesori',
-  SesoriSkillScope.agent: 'agent',
 };
 
 SesoriNoticeSesoriRestarted _$SesoriNoticeSesoriRestartedFromJson(Map json) =>

@@ -109,8 +109,10 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   skill: `get_brief` and each fired duty's notice list the skills the member loads by name, id and description, and
   the orchestrator's list adds its agents' skill names only. An agent changes only its own agent skills; the
   orchestrator its own and the shared ones.
-- An agent's new skill sends its orchestrator an after-turn `skillLearned` notice with the skill's id, name and scope
-  and the agent's id and name.
+- An agent's new skill sends its orchestrator an after-turn `skillLearned` notice with the skill's id and name and the
+  agent's id and name.
+- On the wire a skill's `audience` is a union under `kind`: `everyone` (with the agents an Undo gives it back to),
+  `sesori`, `agents` (at least one) and `unknown` for a newer bridge's kind.
 - `GET /agents/:id/skills` returns the member's instructions, the skills only it loads, then the shared ones (404 for
   an unknown member). `GET /skills?profile=<id>` lists the profile's skills, oldest first. `POST
   /skills/:id/unshare?profile=<id>` is the share card's Undo: a shared skill goes back to the agents it lists, or to

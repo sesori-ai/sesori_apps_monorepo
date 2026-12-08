@@ -418,12 +418,11 @@ as int,
 @JsonSerializable()
 
 class SesoriNoticeSkillLearned implements SesoriNotice {
-  const SesoriNoticeSkillLearned({required this.skillId, required this.name, required this.scope, required this.agentId, required this.agentName,  String? $type}): $type = $type ?? 'skillLearned';
+  const SesoriNoticeSkillLearned({required this.skillId, required this.name, required this.agentId, required this.agentName,  String? $type}): $type = $type ?? 'skillLearned';
   factory SesoriNoticeSkillLearned.fromJson(Map<String, dynamic> json) => _$SesoriNoticeSkillLearnedFromJson(json);
 
  final  String skillId;
  final  String name;
- final  SesoriSkillScope scope;
  final  String agentId;
  final  String agentName;
 
@@ -444,18 +443,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriNoticeSkillLearned&&(identical(other.skillId, skillId) || other.skillId == skillId)&&(identical(other.name, name) || other.name == name)&&(identical(other.scope, scope) || other.scope == scope)&&(identical(other.agentId, agentId) || other.agentId == agentId)&&(identical(other.agentName, agentName) || other.agentName == agentName));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriNoticeSkillLearned&&(identical(other.skillId, skillId) || other.skillId == skillId)&&(identical(other.name, name) || other.name == name)&&(identical(other.agentId, agentId) || other.agentId == agentId)&&(identical(other.agentName, agentName) || other.agentName == agentName));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,skillId,name,scope,agentId,agentName);
+    return Object.hash(runtimeType,skillId,name,agentId,agentName);
 }
 
 @override
 String toString() {
-    return 'SesoriNotice.skillLearned(skillId: $skillId, name: $name, scope: $scope, agentId: $agentId, agentName: $agentName)';
+    return 'SesoriNotice.skillLearned(skillId: $skillId, name: $name, agentId: $agentId, agentName: $agentName)';
 }
 
 
@@ -466,7 +465,7 @@ abstract mixin class $SesoriNoticeSkillLearnedCopyWith<$Res> implements $SesoriN
   factory $SesoriNoticeSkillLearnedCopyWith(SesoriNoticeSkillLearned value, $Res Function(SesoriNoticeSkillLearned) _then) = _$SesoriNoticeSkillLearnedCopyWithImpl;
 @useResult
 $Res call({
- String skillId, String name, SesoriSkillScope scope, String agentId, String agentName
+ String skillId, String name, String agentId, String agentName
 });
 
 
@@ -483,12 +482,11 @@ class _$SesoriNoticeSkillLearnedCopyWithImpl<$Res>
 
 /// Create a copy of SesoriNotice
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? skillId = null,Object? name = null,Object? scope = null,Object? agentId = null,Object? agentName = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? skillId = null,Object? name = null,Object? agentId = null,Object? agentName = null,}) {
   return _then(SesoriNoticeSkillLearned(
 skillId: null == skillId ? _self.skillId : skillId // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
-as String,scope: null == scope ? _self.scope : scope // ignore: cast_nullable_to_non_nullable
-as SesoriSkillScope,agentId: null == agentId ? _self.agentId : agentId // ignore: cast_nullable_to_non_nullable
+as String,agentId: null == agentId ? _self.agentId : agentId // ignore: cast_nullable_to_non_nullable
 as String,agentName: null == agentName ? _self.agentName : agentName // ignore: cast_nullable_to_non_nullable
 as String,
   ));
