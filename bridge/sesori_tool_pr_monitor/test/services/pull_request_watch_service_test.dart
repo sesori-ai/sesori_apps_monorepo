@@ -642,6 +642,24 @@ void main() {
       expect(h.actions.calls, ["add label", "merge head-1", "merge head-1"]);
     });
 
+    test("after a restart a check that failed meanwhile withdraws the label, even while others run", () async {
+      await h.watch(sessionId: "s1", autoMerge: true);
+      h.actions.mergeOutcome = const PullRequestMergeRejected(reason: "Required review is missing", cause: null);
+      await settle(snapshot: passing);
+
+      h.service = h.build();
+      await h.service.resume();
+      await settle(
+        snapshot: ready.copyWith(
+          checks: [
+            check(name: "build", outcome: PullRequestCheckOutcome.failure),
+            check(name: "lint", outcome: PullRequestCheckOutcome.pending),
+          ],
+        ),
+      );
+      expect(h.actions.calls, ["add label", "merge head-1", "remove label"], reason: "no retry merges a failed check");
+    });
+
     test("a push whose label withdrawal fails never retries a refused auto-merge", () async {
       await h.watch(sessionId: "s1", autoMerge: true);
       h.actions.mergeOutcome = const PullRequestMergeRejected(reason: "Required review is missing", cause: null);
@@ -790,23 +808,24 @@ void main() {
         expect(h.actions.calls, ["merge head-1"]);
       });
 
-      test("after a restart a check that failed meanwhile removes the label instead of merging", () async {
-        await watchHandedOff();
-        h.service = h.build();
-        await h.service.resume();
-        h.snapshots.enqueue(
-          handedOff.copyWith(
-            checks: [check(name: "build", outcome: PullRequestCheckOutcome.failure)],
-          ),
+      test("on a mark made over a failed check removes the label instead of merging", () async {
+        final red = handedOff.copyWith(
+          labels: const [],
+          checks: [check(name: "build", outcome: PullRequestCheckOutcome.failure)],
         );
+        await h.watch(sessionId: "s1");
+        h.snapshots.enqueue(red);
         await h.poll();
-        expect(h.actions.calls, isEmpty, reason: "the label is on its granted head and base");
+        await h.service.setReady(sessionId: "s1", target: target, ready: true);
+        h.snapshots.enqueue(red.copyWith(labels: [agentReadyLabel]));
+        await h.poll();
+        h.actions.calls.clear();
 
         expect(
           await h.service.setAutoMergeByUser(sessionId: "s1", target: target, enabled: true),
           isA<PullRequestUserAutoMergeApplied>(),
         );
-        expect(h.actions.calls, ["remove label"], reason: "a failing check is no merge approval");
+        expect(h.actions.calls, ["remove label"], reason: "a failed check is no merge approval");
       });
 
       test("after a restart a grant for another base removes the label instead of merging", () async {

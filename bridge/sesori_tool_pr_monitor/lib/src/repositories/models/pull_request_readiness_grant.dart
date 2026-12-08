@@ -22,7 +22,7 @@ sealed class PullRequestReadinessGrant with _$PullRequestReadinessGrant {
   factory fromJson(Map<String, dynamic> json) => _$PullRequestReadinessGrantFromJson(json);
 }
 
-/// A failed auto-merge is never retried on an unchanged PR.
+/// A failed auto-merge is not retried without new activity on the PR.
 enum PullRequestFailedMerge() {
   /// Waits for new activity.
   awaitingChange,

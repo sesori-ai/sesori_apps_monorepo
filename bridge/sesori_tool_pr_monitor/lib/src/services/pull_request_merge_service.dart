@@ -118,8 +118,10 @@ class PullRequestMergeService({
   /// [applyPoll] to compare: the stored grant stands in for it. A label still
   /// on the head and base its grant was for keeps it, and its failed merge.
   /// One whose head or base moved while the bridge was off (a push or a
-  /// retarget) is withdrawn, as [applyPoll] does for a change it sees.
-  /// [activity] is whether the PR changed since the watches' last reports.
+  /// retarget), or that now has a failed check or a conflict, is withdrawn,
+  /// as [applyPoll] does for a change it sees. New feedback has no stored
+  /// baseline here and is not weighed. [activity] is whether the PR changed
+  /// since the watches' last reports.
   Future<PullRequestMergeStep> applyFirstPoll({
     required PullRequestTarget target,
     required PullRequestSnapshot snapshot,
@@ -135,7 +137,9 @@ class PullRequestMergeService({
         state: _cleared(state: current),
       );
     }
-    if (grant.headSha == snapshot.headSha && grant.baseBranch == snapshot.baseBranch) {
+    if (grant.headSha == snapshot.headSha &&
+        grant.baseBranch == snapshot.baseBranch &&
+        !_readiness.hasFailedCheckOrConflict(snapshot: snapshot)) {
       return _step(snapshot: snapshot, state: current);
     }
     return await _withdraw(
@@ -405,8 +409,7 @@ class PullRequestMergeService({
 
   /// The grant that approves merging [snapshot] now: the bridge's own, for
   /// its head and base, with its label present and no label change pending,
-  /// while no check fails and nothing conflicts. A failure that arrived while
-  /// the bridge was off kept the head, so only this catches it.
+  /// while no check failed and nothing conflicts.
   PullRequestReadinessGrant? _approvedGrant({
     required PullRequestMergeState state,
     required PullRequestSnapshot snapshot,
@@ -415,7 +418,7 @@ class PullRequestMergeService({
         when state.retry == null &&
             snapshot.state == PullRequestState.open &&
             _readiness.hasReadyLabel(snapshot: snapshot) &&
-            !_readiness.isFailingOrConflicting(snapshot: snapshot) &&
+            !_readiness.hasFailedCheckOrConflict(snapshot: snapshot) &&
             grant.headSha == snapshot.headSha &&
             grant.baseBranch == snapshot.baseBranch =>
       grant,

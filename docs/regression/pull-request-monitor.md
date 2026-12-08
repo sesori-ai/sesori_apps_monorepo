@@ -103,12 +103,13 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
   An agent turning auto-merge on removes a ready label the PR already carries, so it merges only after a fresh
   judgment. The bridge keeps a readiness grant for each label it adds (on a quiet report or by `mark_pr_ready`): the
   head and base the label was given at, and whether its merge failed. The grant is stored with each watch, so it
-  survives a restart, and it goes when the label goes, is withdrawn, or the PR changes head or base. The user turning
+  survives a restart, and it goes when the label goes, is withdrawn, the PR changes head or base, auto-merge is reset,
+  or the PR closes. The user turning
   auto-merge on from the app for a PR whose label has a grant for its current head and base, while no watch
   auto-merges it yet, is their merge approval instead: the label stays, the one squash merge at the last polled head
   happens at once, and a fresh poll follows, so a merged PR is listed as merged and the agent hears of it. A label
   without one (added by hand or by anyone else, or left from an earlier watch), or one on a PR whose last poll shows a
-  failing check or a conflict, is removed instead, as for an agent,
+  failed check or a conflict, is removed instead, as for an agent,
   and waits for a fresh judgment. When that merge fails, auto-merge stays off and the route answers 409 with the
   reason (refused with GitHub's explanation, new commits, or no clear answer). Failure signal: the app's toggle on a
   To merge PR the bridge labelled removes the label or lists it as Agent on it or Waiting, before or after a restart;
@@ -295,9 +296,8 @@ Use only scratch repositories and fixture text.
   older ones are not seen, as in the plugin this ports.
 - Readiness retries and the last merge attempt live in memory; only the readiness grant is stored. After a restart
   the first poll withdraws a label whose grant names another head or base (a push or a retarget while the bridge was
-  off), and a failed auto-merge stays To merge until new activity retries it. A check that failed or a conflict that
-  arose while it was off does not withdraw a label still on its granted head and base, but no grant merges past
-  either. New feedback that arrived while it was off is not weighed: the label and its grant stay, and the user's
+  off) or that now has a failed check or a conflict, and a failed auto-merge stays To merge until new activity
+  retries it. New feedback that arrived while it was off is not weighed: the label and its grant stay, and the user's
   switch can still merge. At most one extra idle reminder goes out.
 - Whether the bridge made a merge is also held in memory: a restart between its merge and the poll that stores it
   stores the merge without the Auto-merged mark.
