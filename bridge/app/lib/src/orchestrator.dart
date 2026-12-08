@@ -160,6 +160,7 @@ import "routing/get_agent_work_handler.dart";
 import "routing/get_agents_handler.dart";
 import "routing/get_base_branch_handler.dart";
 import "routing/get_bridge_settings_handler.dart";
+import "routing/get_calendar_handler.dart";
 import "routing/get_catalog_import_statuses_handler.dart";
 import "routing/get_child_sessions_handler.dart";
 import "routing/get_commands_handler.dart";
@@ -227,6 +228,7 @@ import "routing/search_session_prompts_handler.dart";
 import "routing/send_prompt_handler.dart";
 import "routing/send_to_session_handler.dart";
 import "routing/sesori_mcp/groups/agents/agent_tool_group.dart";
+import "routing/sesori_mcp/groups/duties/duty_tool_group.dart";
 import "routing/sesori_mcp/groups/inbox/inbox_tool_group.dart";
 import "routing/sesori_mcp/groups/messages/message_tool_group.dart";
 import "routing/sesori_mcp/groups/pages/page_tool_group.dart";
@@ -1115,6 +1117,7 @@ class Orchestrator({
       MessageToolGroup(messages: sesoriMessageService),
       WorkToolGroup(work: workListService),
       InboxToolGroup(inbox: inboxService),
+      DutyToolGroup(duties: dutyService),
     ];
     // Launches grant groups by SesoriToolGroupIds before these are built.
     assert(
@@ -1268,6 +1271,7 @@ class Orchestrator({
         GetAgentsHandler(agents: sesoriAgentService),
         GetAgentMessagesHandler(messages: sesoriMessageService),
         GetAgentWorkHandler(work: workListService),
+        GetCalendarHandler(duties: dutyService),
         GetInboxHandler(inbox: inboxService),
         OpenInboxPageHandler(inbox: inboxService),
         SubmitInboxPageHandler(inbox: inboxService),
