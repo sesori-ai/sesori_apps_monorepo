@@ -203,6 +203,22 @@ void main() {
     ]);
   });
 
+  test("a merge listed while its report waits is still reported after a restart", () async {
+    await h.watch(sessionId: "s1");
+    h.host.hold = true;
+    h.snapshots.enqueue(emptySnapshot.copyWith(state: PullRequestState.merged));
+    await h.poll();
+    expect(h.storedStatus(sessionId: "s1"), containsPair("kind", "merged"));
+    expect(h.host.sent, isEmpty);
+
+    h.host.hold = false;
+    h.service = h.build();
+    await h.service.resume();
+    h.snapshots.enqueue(emptySnapshot.copyWith(state: PullRequestState.merged));
+    await h.poll();
+    expect(h.host.sent.single.guidance, contains("— MERGED"));
+  });
+
   test("a report whose watch ended while it waited is not sent, and a dropped one is sent again", () async {
     await h.watch(sessionId: "s1");
     h.snapshots.enqueue(_withComment);

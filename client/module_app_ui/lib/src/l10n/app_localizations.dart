@@ -6892,6 +6892,12 @@ abstract class AppLocalizations {
   /// **'GitHub did not confirm the merge. Check the pull request on GitHub.'**
   String get pullRequestWatchMergeUnconfirmed;
 
+  /// Alert message when the computer gave a reason for the failed merge that this app version does not know.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-merge stays off. Check the pull request on GitHub.'**
+  String get pullRequestWatchMergeOtherReason;
+
   /// Destructive row in a watched pull request's detail card: the agent stops watching it.
   ///
   /// In en, this message translates to:

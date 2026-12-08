@@ -114,8 +114,9 @@ sealed class const PullRequestUserAutoMergeResult();
 /// watch had already ended.
 final class const PullRequestUserAutoMergeApplied() extends PullRequestUserAutoMergeResult;
 
-/// The PR was ready but its merge failed, so auto-merge stayed off. [detail]
-/// is GitHub's own explanation of a refusal.
+/// The PR was ready but its merge attempt did not end in a confirmed merge
+/// (refused, the head moved, or no clear answer), so auto-merge stayed off.
+/// [detail] is GitHub's own explanation of a refusal.
 final class const PullRequestUserAutoMergeNotMerged({
   required final PullRequestMergeFailureReason reason,
   required final String? detail,

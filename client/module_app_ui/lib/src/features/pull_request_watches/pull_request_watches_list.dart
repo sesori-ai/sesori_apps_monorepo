@@ -533,7 +533,7 @@ class const _WatchRow({
               PullRequestMergeFailureReason.refused => detail ?? loc.pullRequestWatchMergeRefused,
               PullRequestMergeFailureReason.headMoved => loc.pullRequestWatchMergeHeadMoved,
               PullRequestMergeFailureReason.unconfirmed => loc.pullRequestWatchMergeUnconfirmed,
-              PullRequestMergeFailureReason.unknown => loc.pullRequestWatchMergeRefused,
+              PullRequestMergeFailureReason.unknown => detail ?? loc.pullRequestWatchMergeOtherReason,
             },
           ),
         );
