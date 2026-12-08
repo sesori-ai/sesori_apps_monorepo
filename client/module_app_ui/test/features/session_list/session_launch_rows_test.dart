@@ -40,7 +40,7 @@ void main() {
         AllSessionsRow(
           sending: null,
           scheduledMark: const SessionScheduledMark.none(),
-          recurringTaskId: null,
+          taskFold: null,
           session: session,
           project: project,
           isRunning: running,
@@ -69,7 +69,7 @@ void main() {
 
   SessionWindowState loaded({required List<Session> sessions}) => SessionWindowLoaded(
     sessions: sessions,
-    counts: SessionPageCounts(all: sessions.length, running: 0, unread: 0),
+    counts: SessionPageCounts(all: sessions.length, allFolded: null, running: 0, unread: 0),
     nextCursor: null,
     loadMore: SessionWindowLoadMore.idle,
     awaitingAnswer: false,

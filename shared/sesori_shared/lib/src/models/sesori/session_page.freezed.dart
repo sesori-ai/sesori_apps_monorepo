@@ -194,7 +194,11 @@ String toString() {
 /// @nodoc
 mixin _$SessionPageCounts {
 
- int get all; int get running; int get unread;
+ int get all;/// How many rows [all] makes once each recurring task's runs fold into
+/// its newest run's row, as the app lists them without a query: an older
+/// run still counts on its own while it is pinned, works, waits for the
+/// user or was cut off.
+ int? get allFolded; int get running; int get unread;
 
   /// Serializes this SessionPageCounts to a JSON map.
   Map<String, dynamic> toJson();
@@ -203,20 +207,20 @@ mixin _$SessionPageCounts {
 @override
 bool operator ==(Object other) {
   final _this = this as SessionPageCounts;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SessionPageCounts&&(identical(other.all, _this.all) || other.all == _this.all)&&(identical(other.running, _this.running) || other.running == _this.running)&&(identical(other.unread, _this.unread) || other.unread == _this.unread));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SessionPageCounts&&(identical(other.all, _this.all) || other.all == _this.all)&&(identical(other.allFolded, _this.allFolded) || other.allFolded == _this.allFolded)&&(identical(other.running, _this.running) || other.running == _this.running)&&(identical(other.unread, _this.unread) || other.unread == _this.unread));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as SessionPageCounts;
-  return Object.hash(runtimeType,_this.all,_this.running,_this.unread);
+  return Object.hash(runtimeType,_this.all,_this.allFolded,_this.running,_this.unread);
 }
 
 @override
 String toString() {
   final _this = this as SessionPageCounts;
-  return 'SessionPageCounts(all: ${_this.all}, running: ${_this.running}, unread: ${_this.unread})';
+  return 'SessionPageCounts(all: ${_this.all}, allFolded: ${_this.allFolded}, running: ${_this.running}, unread: ${_this.unread})';
 }
 
 
@@ -230,10 +234,15 @@ String toString() {
 @JsonSerializable()
 
 class _SessionPageCounts implements SessionPageCounts {
-  const _SessionPageCounts({required this.all, required this.running, required this.unread});
+  const _SessionPageCounts({required this.all, required this.allFolded, required this.running, required this.unread});
   factory _SessionPageCounts.fromJson(Map<String, dynamic> json) => _$SessionPageCountsFromJson(json);
 
 @override final  int all;
+/// How many rows [all] makes once each recurring task's runs fold into
+/// its newest run's row, as the app lists them without a query: an older
+/// run still counts on its own while it is pinned, works, waits for the
+/// user or was cut off.
+@override final  int? allFolded;
 @override final  int running;
 @override final  int unread;
 
@@ -245,18 +254,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SessionPageCounts&&(identical(other.all, all) || other.all == all)&&(identical(other.running, running) || other.running == running)&&(identical(other.unread, unread) || other.unread == unread));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SessionPageCounts&&(identical(other.all, all) || other.all == all)&&(identical(other.allFolded, allFolded) || other.allFolded == allFolded)&&(identical(other.running, running) || other.running == running)&&(identical(other.unread, unread) || other.unread == unread));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,all,running,unread);
+    return Object.hash(runtimeType,all,allFolded,running,unread);
 }
 
 @override
 String toString() {
-    return 'SessionPageCounts(all: $all, running: $running, unread: $unread)';
+    return 'SessionPageCounts(all: $all, allFolded: $allFolded, running: $running, unread: $unread)';
 }
 
 

@@ -933,8 +933,8 @@ class _SessionsState() extends State<_Sessions> with TickerProviderStateMixin {
                 // over, so it updates in place.
                 SessionListItemEntry(item: _SessionItem(:final row)) => ValueKey<Object>(
                   launchRows[row.project.id]?.rowKeys[row.session.id] ??
-                      switch (row.recurringTaskId) {
-                        final taskId? => ("recurring-task", taskId),
+                      switch (row.taskFold) {
+                        AllSessionsTaskFold(:final taskId) => ("recurring-task", taskId),
                         null => (row.project.id, row.session.id),
                       },
                 ),
@@ -1157,9 +1157,14 @@ class _SessionsState() extends State<_Sessions> with TickerProviderStateMixin {
         canFork: actions().canFork(session: row.session),
         readEntry: SessionReadMenuToggle(unseen: row.isUnseen),
         surfaceEntries: const [],
+        archivesAlongside: row.taskFold?.foldedRuns ?? const [],
       ),
-      onArchive: () =>
-          dispatcher.handleSessionArchive(context: context, session: row.session, isRunning: row.isRunning),
+      onArchive: () => dispatcher.handleSessionArchive(
+        context: context,
+        session: row.session,
+        isRunning: row.isRunning,
+        archivesAlongside: row.taskFold?.foldedRuns ?? const [],
+      ),
       onDelete: () => dispatcher.handleSessionDelete(context: context, actions: actions(), session: row.session),
       onToggleUnread: () => dispatcher.handleSessionToggleUnread(
         context: context,

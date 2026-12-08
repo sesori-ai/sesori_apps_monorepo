@@ -266,6 +266,13 @@ class ScheduledTaskRepository({required final ScheduledTaskDao _dao}) {
       ),
   };
 
+  /// Every task that runs on a repeating schedule. A recurring task is never
+  /// done, so the tasks not yet done hold them all.
+  Future<Set<String>> recurringTaskIds() async => {
+    for (final row in await _dao.listUncompletedTasks())
+      if (_kindOf(row: row) == ScheduledTaskKind.recurring) row.id,
+  };
+
   ScheduledTaskKind _kindOf({required ScheduledTaskDto row}) =>
       switch (_mapper.recordFromDto(row: row).definition.schedule) {
         TaskScheduleOnce() => ScheduledTaskKind.once,

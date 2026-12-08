@@ -577,7 +577,7 @@ class FakeSessionRepository({
   SessionPage sessionPage = (
     items: const <Session>[],
     nextCursor: null,
-    counts: const SessionPageCounts(all: 0, running: 0, unread: 0),
+    counts: const SessionPageCounts(all: 0, allFolded: 0, running: 0, unread: 0),
   );
   ({
     SessionPageMode mode,
@@ -587,6 +587,7 @@ class FakeSessionRepository({
     SessionPageFilter filter,
     SessionPageCursor? cursor,
     int limit,
+    Set<String> recurringTaskIds,
   })?
   lastSessionPageArgs;
 
@@ -599,6 +600,7 @@ class FakeSessionRepository({
     required SessionPageFilter filter,
     required SessionPageCursor? cursor,
     required int limit,
+    required Set<String> recurringTaskIds,
   }) async {
     lastSessionPageArgs = (
       mode: mode,
@@ -608,6 +610,7 @@ class FakeSessionRepository({
       filter: filter,
       cursor: cursor,
       limit: limit,
+      recurringTaskIds: recurringTaskIds,
     );
     return sessionPage;
   }

@@ -10,6 +10,8 @@ mixin _$SessionDaoMixin on DatabaseAccessor<AppDatabase> {
   $SessionTableTable get sessionTable => attachedDatabase.sessionTable;
   $DeletedSessionsTableTable get deletedSessionsTable =>
       attachedDatabase.deletedSessionsTable;
+  $SessionInterruptionsTableTable get sessionInterruptionsTable =>
+      attachedDatabase.sessionInterruptionsTable;
   SessionDaoManager get managers => SessionDaoManager(this);
 }
 
@@ -29,5 +31,10 @@ class SessionDaoManager {
       $$DeletedSessionsTableTableTableManager(
         _db.attachedDatabase,
         _db.deletedSessionsTable,
+      );
+  $$SessionInterruptionsTableTableTableManager get sessionInterruptionsTable =>
+      $$SessionInterruptionsTableTableTableManager(
+        _db.attachedDatabase,
+        _db.sessionInterruptionsTable,
       );
 }

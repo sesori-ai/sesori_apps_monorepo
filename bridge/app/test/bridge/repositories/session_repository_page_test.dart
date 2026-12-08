@@ -1,5 +1,6 @@
 import "package:drift/drift.dart" show Value;
 import "package:sesori_bridge/src/api/database/database.dart";
+import "package:sesori_bridge/src/api/database/tables/scheduled_tasks_table.dart";
 import "package:sesori_bridge/src/repositories/models/session_page_cursor.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
@@ -56,6 +57,8 @@ void main() {
     required int updatedAt,
     String? title,
     int? pinOrder,
+    int createdAt = 1,
+    String? taskId,
   }) {
     return db
         .into(db.sessionTable)
@@ -66,12 +69,13 @@ void main() {
             projectId: projectId,
             directory: projectId,
             isDedicated: false,
-            createdAt: 1,
+            createdAt: createdAt,
             updatedAt: updatedAt,
             projectionUpdatedAt: 1,
             pluginId: plugin.id,
             title: Value(title),
             pinOrder: Value(pinOrder),
+            scheduledTaskId: Value(taskId),
           ),
         );
   }
@@ -83,6 +87,7 @@ void main() {
     SessionPageCursor? cursor,
     int limit = 100,
     bool pinnedFirst = false,
+    Set<String> recurringTaskIds = const {},
   }) => repository.getSessionPage(
     mode: SessionPageMode.active,
     pinnedFirst: pinnedFirst,
@@ -91,6 +96,7 @@ void main() {
     filter: filter,
     cursor: cursor,
     limit: limit,
+    recurringTaskIds: recurringTaskIds,
   );
 
   List<String> ids({required SessionPage page}) => [for (final session in page.items) session.id];
@@ -170,7 +176,7 @@ void main() {
     expect(ids(page: await page(query: "scratch")), isEmpty);
     final fix = await page(query: "fix");
     expect(ids(page: fix), ["app-fix", "tools-fix", "scratch-fix"]);
-    expect(fix.counts, const SessionPageCounts(all: 3, running: 0, unread: 0));
+    expect(fix.counts, const SessionPageCounts(all: 3, allFolded: 3, running: 0, unread: 0));
   });
 
   test("running sessions come from the plugins' activity under the shared rule", () async {
@@ -191,7 +197,48 @@ void main() {
 
     final running = await page(filter: SessionPageFilter.running);
     expect(ids(page: running), ["working", "tasks"]);
-    expect(running.counts, const SessionPageCounts(all: 4, running: 2, unread: 0));
+    expect(running.counts, const SessionPageCounts(all: 4, allFolded: 4, running: 2, unread: 0));
+  });
+
+  test("a recurring task's older runs fold into its newest unless they work or wait", () async {
+    await db
+        .into(db.scheduledTasksTable)
+        .insert(
+          ScheduledTasksTableCompanion.insert(
+            id: "daily",
+            name: "Daily",
+            promptJson: "[]",
+            projectId: "/work/app",
+            pluginId: plugin.id,
+            fastMode: false,
+            dedicatedWorktree: false,
+            scheduleJson: "{}",
+            timeZone: "UTC",
+            missedRunPolicy: TaskMissedRunPolicy.runWhenBack,
+            runMode: ScheduledTaskRunModeKind.newSession,
+            autoCompact: false,
+            approvalMode: TaskApprovalMode.ask,
+            enabled: true,
+            createdAt: 1,
+            updatedAt: 1,
+          ),
+        );
+    await insert(id: "newest", projectId: "/work/app", updatedAt: 1, createdAt: 4, taskId: "daily");
+    await insert(id: "working", projectId: "/work/app", updatedAt: 1, createdAt: 3, taskId: "daily");
+    await insert(id: "waiting", projectId: "/work/app", updatedAt: 1, createdAt: 2, taskId: "daily");
+    await insert(id: "settled", projectId: "/work/app", updatedAt: 1, createdAt: 1, taskId: "daily");
+    plugin.summaries = const [
+      PluginProjectActivitySummary(
+        id: "/work/app",
+        activeSessions: [
+          PluginActiveSession(id: "backend-working", mainAgentRunning: true),
+          PluginActiveSession(id: "backend-waiting", awaitingInput: true),
+        ],
+      ),
+    ];
+
+    final folded = await page(recurringTaskIds: {"daily"});
+    expect(folded.counts, const SessionPageCounts(all: 4, allFolded: 3, running: 1, unread: 0));
   });
 
   test("an active root of a project the activity read discovers is on the same page", () async {
@@ -217,7 +264,7 @@ void main() {
 
     final all = await page();
     expect([for (final session in all.items) session.projectID], [directory]);
-    expect(all.counts, const SessionPageCounts(all: 1, running: 1, unread: 0));
+    expect(all.counts, const SessionPageCounts(all: 1, allFolded: 1, running: 1, unread: 0));
   });
 }
 

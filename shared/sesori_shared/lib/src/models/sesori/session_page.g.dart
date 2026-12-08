@@ -60,6 +60,7 @@ Map<String, dynamic> _$SessionPageResponseToJson(
 
 _SessionPageCounts _$SessionPageCountsFromJson(Map json) => _SessionPageCounts(
   all: (json['all'] as num).toInt(),
+  allFolded: (json['allFolded'] as num?)?.toInt(),
   running: (json['running'] as num).toInt(),
   unread: (json['unread'] as num).toInt(),
 );
@@ -67,6 +68,7 @@ _SessionPageCounts _$SessionPageCountsFromJson(Map json) => _SessionPageCounts(
 Map<String, dynamic> _$SessionPageCountsToJson(_SessionPageCounts instance) =>
     <String, dynamic>{
       'all': instance.all,
+      'allFolded': ?instance.allFolded,
       'running': instance.running,
       'unread': instance.unread,
     };
