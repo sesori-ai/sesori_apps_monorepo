@@ -107,7 +107,8 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
   auto-merge on from the app for a PR whose label has a grant for its current head and base, while no watch
   auto-merges it yet, is their merge approval instead: the label stays, the one squash merge at the last polled head
   happens at once, and a fresh poll follows, so a merged PR is listed as merged and the agent hears of it. A label
-  without one (added by hand or by anyone else, or left from an earlier watch) is removed instead, as for an agent,
+  without one (added by hand or by anyone else, or left from an earlier watch), or one on a PR whose last poll shows a
+  failing check or a conflict, is removed instead, as for an agent,
   and waits for a fresh judgment. When that merge fails, auto-merge stays off and the route answers 409 with the
   reason (refused with GitHub's explanation, new commits, or no clear answer). Failure signal: the app's toggle on a
   To merge PR the bridge labelled removes the label or lists it as Agent on it or Waiting, before or after a restart;
@@ -294,9 +295,10 @@ Use only scratch repositories and fixture text.
   older ones are not seen, as in the plugin this ports.
 - Readiness retries and the last merge attempt live in memory; only the readiness grant is stored. After a restart
   the first poll withdraws a label whose grant names another head or base (a push or a retarget while the bridge was
-  off), and a failed auto-merge stays To merge until new activity retries it. New feedback, a new failure or a
-  conflict while the bridge was off does not withdraw a label still on its granted head and base. At most one extra
-  idle reminder goes out.
+  off), and a failed auto-merge stays To merge until new activity retries it. A check that failed or a conflict that
+  arose while it was off does not withdraw a label still on its granted head and base, but no grant merges past
+  either. New feedback that arrived while it was off is not weighed: the label and its grant stay, and the user's
+  switch can still merge. At most one extra idle reminder goes out.
 - Whether the bridge made a merge is also held in memory: a restart between its merge and the poll that stores it
   stores the merge without the Auto-merged mark.
 - Readiness compares the base with the last poll, while GitHub merges into the PR's current base: a retarget after

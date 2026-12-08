@@ -790,6 +790,25 @@ void main() {
         expect(h.actions.calls, ["merge head-1"]);
       });
 
+      test("after a restart a check that failed meanwhile removes the label instead of merging", () async {
+        await watchHandedOff();
+        h.service = h.build();
+        await h.service.resume();
+        h.snapshots.enqueue(
+          handedOff.copyWith(
+            checks: [check(name: "build", outcome: PullRequestCheckOutcome.failure)],
+          ),
+        );
+        await h.poll();
+        expect(h.actions.calls, isEmpty, reason: "the label is on its granted head and base");
+
+        expect(
+          await h.service.setAutoMergeByUser(sessionId: "s1", target: target, enabled: true),
+          isA<PullRequestUserAutoMergeApplied>(),
+        );
+        expect(h.actions.calls, ["remove label"], reason: "a failing check is no merge approval");
+      });
+
       test("after a restart a grant for another base removes the label instead of merging", () async {
         await watchHandedOff();
         h.service = h.build();

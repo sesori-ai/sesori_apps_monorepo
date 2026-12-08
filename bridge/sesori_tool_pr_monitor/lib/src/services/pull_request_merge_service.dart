@@ -404,7 +404,9 @@ class PullRequestMergeService({
   );
 
   /// The grant that approves merging [snapshot] now: the bridge's own, for
-  /// its head and base, with its label present and no label change pending.
+  /// its head and base, with its label present and no label change pending,
+  /// while no check fails and nothing conflicts. A failure that arrived while
+  /// the bridge was off kept the head, so only this catches it.
   PullRequestReadinessGrant? _approvedGrant({
     required PullRequestMergeState state,
     required PullRequestSnapshot snapshot,
@@ -413,6 +415,7 @@ class PullRequestMergeService({
         when state.retry == null &&
             snapshot.state == PullRequestState.open &&
             _readiness.hasReadyLabel(snapshot: snapshot) &&
+            !_readiness.isFailingOrConflicting(snapshot: snapshot) &&
             grant.headSha == snapshot.headSha &&
             grant.baseBranch == snapshot.baseBranch =>
       grant,

@@ -87,6 +87,12 @@ class const PullRequestReadinessCalculator({required final PullRequestActivityCa
     return ready ? const PullRequestWatchStatus.ready() : const PullRequestWatchStatus.waiting();
   }
 
+  /// A concluded failing check or a merge conflict: a ready label accepts
+  /// neither, so its grant approves no merge while either stands.
+  bool isFailingOrConflicting({required PullRequestSnapshot snapshot}) =>
+      (_activity.ciPhase(snapshot: snapshot) == PullRequestCiPhase.concluded && !ciIsReady(snapshot: snapshot)) ||
+      snapshot.mergeable == PullRequestMergeable.conflicting;
+
   /// GitHub label names are case-insensitive.
   bool hasReadyLabel({required PullRequestSnapshot snapshot}) =>
       snapshot.labels.any((label) => label.toLowerCase() == agentReadyLabel);
