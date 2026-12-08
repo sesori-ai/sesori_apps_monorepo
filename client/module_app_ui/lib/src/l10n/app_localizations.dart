@@ -9010,29 +9010,155 @@ abstract class AppLocalizations {
   /// **'What Sesori and its agents have planned will show here.'**
   String get sesoriCalendarPlaceholder;
 
-  /// Questions tab body until the question list arrives.
+  /// Pill beside the Questions or To-dos heading: how many items still wait for the user.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =0{No questions wait for you.} =1{1 question waits for you.} other{{count} questions wait for you.}}'**
-  String sesoriQuestionsPlaceholder(int count);
+  /// **'{count} open'**
+  String sesoriInboxOpenCount(int count);
 
-  /// To-dos tab body until the To-do list arrives.
+  /// No description provided for @sesoriInboxLoadFailed.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =0{No To-dos wait for you.} =1{1 To-do waits for you.} other{{count} To-dos wait for you.}}'**
-  String sesoriTodosPlaceholder(int count);
+  /// **'Couldn\'t load them from your computer.'**
+  String get sesoriInboxLoadFailed;
 
-  /// No description provided for @sesoriQuestionsComingSoon.
+  /// No description provided for @sesoriInboxSendFailed.
   ///
   /// In en, this message translates to:
-  /// **'You\'ll answer them here in a coming update. Sesori asks in the chat meanwhile.'**
-  String get sesoriQuestionsComingSoon;
+  /// **'Couldn\'t reach your computer. Try again.'**
+  String get sesoriInboxSendFailed;
 
-  /// No description provided for @sesoriTodosComingSoon.
+  /// No description provided for @sesoriPriorityUrgent.
   ///
   /// In en, this message translates to:
-  /// **'You\'ll see and settle them here in a coming update.'**
-  String get sesoriTodosComingSoon;
+  /// **'Urgent'**
+  String get sesoriPriorityUrgent;
+
+  /// No description provided for @sesoriPriorityHigh.
+  ///
+  /// In en, this message translates to:
+  /// **'High'**
+  String get sesoriPriorityHigh;
+
+  /// No description provided for @sesoriPriorityNormal.
+  ///
+  /// In en, this message translates to:
+  /// **'Normal'**
+  String get sesoriPriorityNormal;
+
+  /// No description provided for @sesoriPriorityWhenever.
+  ///
+  /// In en, this message translates to:
+  /// **'Whenever'**
+  String get sesoriPriorityWhenever;
+
+  /// Who asks a question: an agent's name, or Sesori's own.
+  ///
+  /// In en, this message translates to:
+  /// **'from {agent}'**
+  String sesoriQuestionFrom(String agent);
+
+  /// No description provided for @sesoriQuestionCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 question} other{{count} questions}}'**
+  String sesoriQuestionCount(int count);
+
+  /// No description provided for @sesoriQuestionAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'Answer'**
+  String get sesoriQuestionAnswer;
+
+  /// Beside a question's one-tap answers; opens the full question to answer in words.
+  ///
+  /// In en, this message translates to:
+  /// **'Reply…'**
+  String get sesoriQuestionReply;
+
+  /// No description provided for @sesoriQuestionsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No questions wait for you.'**
+  String get sesoriQuestionsEmpty;
+
+  /// No description provided for @sesoriQuestionsAnswered.
+  ///
+  /// In en, this message translates to:
+  /// **'Answered'**
+  String get sesoriQuestionsAnswered;
+
+  /// Summary of an answered question page with several answers or none.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No answers} =1{1 answer} other{{count} answers}}'**
+  String sesoriAnswerCount(int count);
+
+  /// No description provided for @sesoriTodosTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your to-dos'**
+  String get sesoriTodosTitle;
+
+  /// No description provided for @sesoriTodosEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No To-dos wait for you.'**
+  String get sesoriTodosEmpty;
+
+  /// Which agent waits on a To-do.
+  ///
+  /// In en, this message translates to:
+  /// **'for {agent}'**
+  String sesoriTodoFor(String agent);
+
+  /// No description provided for @sesoriTodoDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get sesoriTodoDone;
+
+  /// No description provided for @sesoriTodoCantDo.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t do'**
+  String get sesoriTodoCantDo;
+
+  /// No description provided for @sesoriTodoCantDoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t do this?'**
+  String get sesoriTodoCantDoTitle;
+
+  /// No description provided for @sesoriTodoCantDoLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Why not?'**
+  String get sesoriTodoCantDoLabel;
+
+  /// No description provided for @sesoriTodoCantDoHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The agent reads this to plan around it'**
+  String get sesoriTodoCantDoHint;
+
+  /// No description provided for @sesoriTodoCantDoNoteRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Tell the agent why, so it can plan around it.'**
+  String get sesoriTodoCantDoNoteRequired;
+
+  /// No description provided for @sesoriTodoCantDoSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get sesoriTodoCantDoSend;
+
+  /// No description provided for @sesoriTodoCantDoCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get sesoriTodoCantDoCancel;
 
   /// No description provided for @sesoriConnecting.
   ///
