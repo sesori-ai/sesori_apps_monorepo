@@ -399,6 +399,11 @@ void main() {
 
       // Without the footnote, the notice or the actions around them.
       expect(threadArea(tester).selectedText, "$question\n$reply");
+      // Painted as one run through the gap between them, as in the transcript.
+      expect(
+        find.ancestor(of: find.text(reply), matching: find.byType(PregoNestedSelectionHighlight)),
+        findsOneWidget,
+      );
     }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
     testWidgets("a long press selects a word of an answer", (tester) async {

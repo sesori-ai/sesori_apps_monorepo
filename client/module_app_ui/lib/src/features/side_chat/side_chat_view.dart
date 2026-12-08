@@ -337,63 +337,68 @@ class _SideChatViewState() extends State<SideChatView> {
     //
     // One selection across the turns, as in the transcript, so a drag runs
     // from a question into its answer and on; around the list, so a drag past
-    // its edge scrolls it. Only the questions' and answers' text joins it.
+    // its edge scrolls it. Only the questions' and answers' text joins it,
+    // highlighted as one run through the gaps between turns, which follows a
+    // scroll.
     return PregoReadableSelectionArea(
       key: ValueKey(_threadEpoch),
-      child: CustomScrollView(
-        // The earlier chats take the sheet's drags while they cover the thread.
-        controller: _showingEarlier ? null : widget.scrollController,
-        // The inherited physics, as a SingleChildScrollView keeps, so a thread
-        // that fits stays still. Without a controller a CustomScrollView would
-        // otherwise always scroll and bounce.
-        physics: const ScrollPhysics(),
-        slivers: [
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, PregoSpacing.xs, PregoSpacing.xl, PregoSpacing.xl),
-            sliver: SliverToBoxAdapter(
-              child: PregoSelectionOnlyInNestedAreas(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (canAsk) const _Footnote(),
-                    for (final (index, exchange) in exchanges.indexed)
-                      _SideChatTurn(
-                        key: turnKey(index),
-                        question: exchange.question,
-                        animateIn: false,
-                        reply: _Answer(key: ValueKey(exchange.id), exchange: exchange),
-                      ),
-                    if (pending
-                        case SideQuestionWaiting(:final question) ||
-                            SideQuestionRefused(:final question) ||
-                            SideQuestionFailed(:final question))
-                      _SideChatTurn(
-                        key: turnKey(exchanges.length),
-                        question: question,
-                        animateIn: true,
-                        reply: switch (pending) {
-                          SideQuestionRefused(:final reason) => _Unanswered(
-                            key: ValueKey(reason),
-                            message: _refusalMessage(reason: reason),
-                            onRetry: switch (reason) {
-                              SideQuestionRefusal.harnessUnsupported || SideQuestionRefusal.tooLong => null,
-                              _ => _retry,
-                            },
-                          ),
-                          SideQuestionFailed() => _Unanswered(
-                            key: const ValueKey("failed"),
-                            message: context.loc.sideChatAskFailed,
-                            onRetry: _retry,
-                          ),
-                          SideQuestionWaiting() || SideQuestionIdle() => const _Thinking(key: ValueKey("thinking")),
-                        },
-                      ),
-                  ],
+      child: PregoNestedSelectionHighlight(
+        moved: widget.scrollController,
+        child: CustomScrollView(
+          // The earlier chats take the sheet's drags while they cover the thread.
+          controller: _showingEarlier ? null : widget.scrollController,
+          // The inherited physics, as a SingleChildScrollView keeps, so a thread
+          // that fits stays still. Without a controller a CustomScrollView would
+          // otherwise always scroll and bounce.
+          physics: const ScrollPhysics(),
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, PregoSpacing.xs, PregoSpacing.xl, PregoSpacing.xl),
+              sliver: SliverToBoxAdapter(
+                child: PregoSelectionOnlyInNestedAreas(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (canAsk) const _Footnote(),
+                      for (final (index, exchange) in exchanges.indexed)
+                        _SideChatTurn(
+                          key: turnKey(index),
+                          question: exchange.question,
+                          animateIn: false,
+                          reply: _Answer(key: ValueKey(exchange.id), exchange: exchange),
+                        ),
+                      if (pending
+                          case SideQuestionWaiting(:final question) ||
+                              SideQuestionRefused(:final question) ||
+                              SideQuestionFailed(:final question))
+                        _SideChatTurn(
+                          key: turnKey(exchanges.length),
+                          question: question,
+                          animateIn: true,
+                          reply: switch (pending) {
+                            SideQuestionRefused(:final reason) => _Unanswered(
+                              key: ValueKey(reason),
+                              message: _refusalMessage(reason: reason),
+                              onRetry: switch (reason) {
+                                SideQuestionRefusal.harnessUnsupported || SideQuestionRefusal.tooLong => null,
+                                _ => _retry,
+                              },
+                            ),
+                            SideQuestionFailed() => _Unanswered(
+                              key: const ValueKey("failed"),
+                              message: context.loc.sideChatAskFailed,
+                              onRetry: _retry,
+                            ),
+                            SideQuestionWaiting() || SideQuestionIdle() => const _Thinking(key: ValueKey("thinking")),
+                          },
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
