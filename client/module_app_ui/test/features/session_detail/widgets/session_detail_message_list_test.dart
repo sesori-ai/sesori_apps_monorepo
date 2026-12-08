@@ -1833,6 +1833,7 @@ void main() {
         providerID: null,
         sender: MessageSender.sesori,
         time: null,
+        notice: null,
       ),
       parts: [
         MessagePart.text(
