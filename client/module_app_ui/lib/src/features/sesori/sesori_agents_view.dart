@@ -1,0 +1,147 @@
+import "dart:async";
+
+import "package:flutter_bloc/flutter_bloc.dart";
+import "package:material_ui/material_ui.dart";
+import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_shared/sesori_shared.dart";
+import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
+import "package:theme_prego/module_prego.dart";
+
+import "../../extensions/build_context_x.dart";
+import "sesori_agent_parts.dart";
+import "sesori_status_view.dart";
+
+/// The open profile's Sesori and its agents: what each one runs on, what it
+/// is doing, its label and when its next duty fires. Read-only; Sesori
+/// manages agents in the chat.
+class const SesoriAgentsView({
+  super.key,
+  required final AgentsCubit Function() createCubit,
+  required final void Function({required SesoriAgentSummary agent}) onOpenAgent,
+
+  /// Goes back to Sesori's chat.
+  required final VoidCallback onOpenSesori,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => BlocProvider(
+    create: (_) => createCubit(),
+    child: _AgentsPage(onOpenAgent: onOpenAgent, onOpenSesori: onOpenSesori),
+  );
+}
+
+class const _AgentsPage({
+  required final void Function({required SesoriAgentSummary agent}) onOpenAgent,
+  required final VoidCallback onOpenSesori,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    final cubit = context.read<AgentsCubit>();
+    final state = context.watch<AgentsCubit>().state;
+    return PregoGlassScaffold(
+      title: loc.sesoriAgents,
+      titleKeptSuffix: null,
+      onRefresh: cubit.refresh,
+      slivers: switch (state) {
+        AgentsLoading() => const [
+          SliverFillRemaining(hasScrollBody: false, child: Center(child: PregoActivityIndicator(color: null))),
+        ],
+        AgentsLoadFailed() => [
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: SesoriStatusView(
+              leading: null,
+              title: loc.sesoriAgentsLoadFailed,
+              body: null,
+              actions: [
+                PregoButtonsSolid(
+                  label: loc.sesoriRetry,
+                  hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
+                  size: PregoButtonsSolidSize.md,
+                  onPressed: () => unawaited(cubit.refresh()),
+                ),
+              ],
+            ),
+          ),
+        ],
+        final AgentsLoaded state => [
+          SesoriSliverFadeIn(
+            sliver: SliverPadding(
+              padding: const EdgeInsets.all(PregoSpacing.xl),
+              sliver: SliverToBoxAdapter(
+                child: _AgentRows(loaded: state, onOpenAgent: onOpenAgent, onOpenSesori: onOpenSesori),
+              ),
+            ),
+          ),
+        ],
+      },
+    );
+  }
+}
+
+class const _AgentRows({
+  required final AgentsLoaded loaded,
+  required final void Function({required SesoriAgentSummary agent}) onOpenAgent,
+  required final VoidCallback onOpenSesori,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    final prego = context.prego;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        PregoGroupedRows(
+          children: [
+            PregoGroupedRow(
+              key: const Key("sesori-agents-sesori"),
+              leading: const SesoriAgentMark(),
+              title: const Text(sesoriName),
+              subtitle: Text(
+                [
+                  loc.sesoriOrchestrator,
+                  switch (loaded.sesori) {
+                    final activity? => sesoriActivityText(loc: loc, activity: activity),
+                    null => loc.sesoriAgentRestarting,
+                  },
+                ].join(" · "),
+              ),
+              trailing: const Icon(TablerRegular.chevron_right),
+              onTap: onOpenSesori,
+            ),
+            for (final AgentsRow(:agent, :activity, :nextDueAt) in loaded.agents)
+              PregoGroupedRow(
+                key: Key("sesori-agent-${agent.id}"),
+                leading: SesoriAgentInitials(name: agent.name),
+                title: Text(agent.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                subtitle: Text(
+                  [
+                    PregoBrandLogo.displayNameFor(agent.pluginId),
+                    sesoriAgentStateText(loc: loc, agent: agent, activity: activity),
+                    if (nextDueAt != null) loc.sesoriAgentNextFire(sesoriWhenText(context: context, ms: nextDueAt)),
+                  ].join(" · "),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (agent.label case final label?) PregoTag(label: label),
+                    const Icon(TablerRegular.chevron_right),
+                  ],
+                ),
+                onTap: () => onOpenAgent(agent: agent),
+              ),
+          ],
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.md, vertical: PregoSpacing.lg),
+          child: Text(
+            loc.sesoriAgentsFooter,
+            style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary),
+          ),
+        ),
+      ],
+    );
+  }
+}

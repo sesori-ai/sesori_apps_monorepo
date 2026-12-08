@@ -12,6 +12,7 @@ import "package:theme_prego/module_prego.dart";
 import "../../core/di/injection.dart";
 import "../../core/external_link.dart";
 import "../../core/routing/app_router.dart";
+import "sesori_agents_screen.dart";
 
 /// Sesori's home: the first run on a computer without Sesori, then the chat
 /// with the open profile and its Questions and To-dos tabs.
@@ -207,6 +208,12 @@ class const _SesoriChatShell({
 class _SesoriChatShellState() extends State<_SesoriChatShell> {
   SesoriTab _tab = SesoriTab.chat;
 
+  /// Shows the Chat tab when the agents pages close onto the chat.
+  Future<void> _openAgents() async {
+    final toChat = await context.pushRoute<SesoriReturnedToChat>(const AppRoute.sesoriAgents());
+    if ((toChat ?? false) && mounted) _select(tab: SesoriTab.chat);
+  }
+
   void _select({required SesoriTab tab}) {
     if (tab == _tab) return;
     FocusScope.of(context).unfocus();
@@ -281,7 +288,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
               },
             ),
           ),
-          onAgents: () => unawaited(context.pushRoute(const AppRoute.sesoriAgents())),
+          onAgents: () => unawaited(_openAgents()),
           onCalendar: () => unawaited(context.pushRoute(const AppRoute.sesoriCalendar())),
           onSwitchComputer: widget.onSwitchComputer,
           onManageComputers: widget.onManageComputers,

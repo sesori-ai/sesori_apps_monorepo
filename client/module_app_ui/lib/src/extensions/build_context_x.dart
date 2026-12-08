@@ -43,6 +43,9 @@ extension BuildContextLocalization on BuildContext {
   DateFormat _dateFormat(String skeleton) =>
       DateFormat(PregoSystemDatePatterns.patterns[skeleton] ?? skeleton, _dateFormattingLocale);
 
+  /// [skeleton] in the device's region, as this extension formats every date.
+  DateFormat dateFormatFor({required String skeleton}) => _dateFormat(skeleton);
+
   String formatTimestamp(int ms) {
     final date = DateTime.fromMillisecondsSinceEpoch(ms);
     final now = DateTime.now();
