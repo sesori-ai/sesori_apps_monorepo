@@ -5,8 +5,8 @@ import "../api/pull_request_watch_api.dart";
 import "models/pull_request_watch_list_result.dart";
 
 /// The pull requests the current computer's PR monitor watches, for every
-/// session, merged ones included until the bridge's local midnight. The list
-/// is empty while the PR monitor is off.
+/// session, merged ones included. The list is empty while the PR monitor is
+/// off.
 @lazySingleton
 class PullRequestWatchRepository({required final PullRequestWatchApi _api}) {
   Future<PullRequestWatchListResult> listWatches() async => switch (await _api.listWatches()) {

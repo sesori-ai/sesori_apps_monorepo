@@ -23,7 +23,8 @@ sealed class StoredPullRequestWatch with _$StoredPullRequestWatch {
     required DateTime lastReportAt,
 
     /// What the app shows for the watch, as of the PR's last poll. A merged
-    /// watch no longer polls and stays until local midnight.
+    /// watch stops polling once its last report is sent, and stays as long
+    /// as its session.
     required PullRequestWatchStatus status,
   }) = _StoredPullRequestWatch;
 

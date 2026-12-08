@@ -1,5 +1,6 @@
 import "dart:async";
 
+import "package:clock/clock.dart";
 import "package:flutter/gestures.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:material_ui/material_ui.dart";
@@ -100,7 +101,8 @@ class const PullRequestWatchesList({
 }
 
 /// The watched pull requests under To merge, Agent on it, Waiting, Merges
-/// automatically and Merged today, as a sliver built lazily. While it stays
+/// automatically and Merged, as a sliver built lazily. Outside a session,
+/// Merged holds only today's. While it stays
 /// open a row keeps its group and place and only its content changes; once
 /// nothing has touched or scrolled anything for a moment, rows whose stage
 /// changed slide to their new groups. A tap on a row opens its detail card.
@@ -229,7 +231,12 @@ class _PullRequestWatchesSliverState() extends State<PullRequestWatchesSliver> {
     required List<PullRequestWatchListItem> watches,
     required Set<PullRequestWatchKey> stopping,
   }) {
-    final sections = arrangePullRequestWatches(watches: watches, sessionId: widget.sessionId, shown: _shown);
+    final sections = arrangePullRequestWatches(
+      watches: watches,
+      sessionId: widget.sessionId,
+      now: clock.now(),
+      shown: _shown,
+    );
     _shown = sections;
     final misgrouped = pullRequestWatchesMisgrouped(sections: sections);
     if (misgrouped != _misgrouped) {
@@ -297,10 +304,10 @@ class _PullRequestWatchesSliverState() extends State<PullRequestWatchesSliver> {
     return SessionListHeading(
       heading: switch (group) {
         PullRequestWatchStage.waiting => loc.pullRequestWatchesGroupWaiting,
-        PullRequestWatchStage.mergedToday => loc.pullRequestWatchesGroupMergedToday,
         PullRequestWatchStage.toMerge ||
         PullRequestWatchStage.agentOnIt ||
-        PullRequestWatchStage.mergesAutomatically => look.words,
+        PullRequestWatchStage.mergesAutomatically ||
+        PullRequestWatchStage.merged => look.words,
       },
       isFirst: isFirst,
       action: null,
@@ -399,14 +406,15 @@ class const _WatchRow({
       PullRequestWatchStage.toMerge || PullRequestWatchStage.agentOnIt => true,
       PullRequestWatchStage.waiting ||
       PullRequestWatchStage.mergesAutomatically ||
-      PullRequestWatchStage.mergedToday => false,
+      PullRequestWatchStage.merged => false,
     };
     // Waiting says it in words, and merging automatically already means it.
+    // On a merged row it says auto-merge was on when the PR merged.
     final autoMergeMark = switch (stage) {
-      PullRequestWatchStage.toMerge || PullRequestWatchStage.agentOnIt => watch.autoMerge,
-      PullRequestWatchStage.waiting ||
-      PullRequestWatchStage.mergesAutomatically ||
-      PullRequestWatchStage.mergedToday => false,
+      PullRequestWatchStage.toMerge ||
+      PullRequestWatchStage.agentOnIt ||
+      PullRequestWatchStage.merged => watch.autoMerge,
+      PullRequestWatchStage.waiting || PullRequestWatchStage.mergesAutomatically => false,
     };
     final duration = context.isReducedMotion ? Duration.zero : pregoAnimatedListItemDuration;
     final secondary = prego.colors.textSecondary;
