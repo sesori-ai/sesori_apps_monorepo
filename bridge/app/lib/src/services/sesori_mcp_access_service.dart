@@ -1,5 +1,6 @@
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolCaller, SesoriToolGroupId;
 
+import "../repositories/bridge_settings_repository.dart";
 import "../repositories/models/sesori_mcp_grant.dart";
 import "../repositories/models/sesori_tool_group_ids.dart";
 import "../repositories/sesori_agent_repository.dart";
@@ -11,24 +12,17 @@ class SesoriMcpAccessService({
   required final SesoriMcpGrantRepository _grants,
   required final SessionRepository _sessions,
   required final SesoriAgentRepository _agents,
-
-  /// The tool groups on in bridge settings now; none while the `agent-tools`
-  /// master switch is off.
-  required final Set<SesoriToolGroupId> Function() _enabledToolGroups,
+  required final BridgeSettingsRepository _settings,
 }) {
-  /// The groups only 1.x sessions use, which an orchestrator or agent never
-  /// gets.
-  static const Set<SesoriToolGroupId> _notForPivotSessions = {SesoriToolGroupIds.tasks, SesoriToolGroupIds.pages};
-
   /// The tool groups [token] may use now, or null when this bridge did not
   /// mint it. Any other token is refused outright.
   ///
   /// Until its launch is bound to a Sesori session, a token gets every group
   /// it was minted with: an orchestrator's or agent's first `tools/list` can
   /// come before that, and every call is refused while the caller is unknown.
-  /// The session of an orchestrator or agent then keeps its groups but
-  /// `tasks` and `pages`, whatever the toggles say; any other session keeps
-  /// only the groups still on.
+  /// The session of an orchestrator or agent then keeps its
+  /// [SesoriToolGroupIds.pivot] groups, whatever the toggles say; any other
+  /// session keeps only the groups still on.
   Future<Set<SesoriToolGroupId>?> groupsFor({required String token}) async {
     switch (_grants.lookup(token: token)) {
       case null:
@@ -41,8 +35,8 @@ class SesoriMcpAccessService({
           backendSessionId: backendSessionId,
         );
         if (stored == null) return groups;
-        if (_agents.isPivotSession(sessionId: stored.id)) return groups.difference(_notForPivotSessions);
-        return groups.intersection(_enabledToolGroups());
+        if (_agents.isPivotSession(sessionId: stored.id)) return groups.intersection(SesoriToolGroupIds.pivot);
+        return groups.intersection(_settings.currentSettings.enabledToolGroups);
     }
   }
 

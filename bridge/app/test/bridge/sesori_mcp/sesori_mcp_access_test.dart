@@ -1,6 +1,8 @@
 import "dart:math";
 
 import "package:sesori_bridge/src/api/database/database.dart";
+import "package:sesori_bridge/src/repositories/bridge_settings.dart";
+import "package:sesori_bridge/src/repositories/bridge_settings_repository.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_mcp_grant.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_tool_group_ids.dart";
@@ -132,7 +134,7 @@ void main() {
     late SesoriMcpGrantRepository grants;
     late SesoriAgentRepository agents;
     late SesoriMcpAccessService service;
-    late Set<SesoriToolGroupId> enabled;
+    late _Settings settings;
 
     Future<void> insertSession({required String sessionId, required String backendSessionId}) => insertTestSession(
       db: db,
@@ -161,7 +163,7 @@ void main() {
       final plugin = FakeBridgePlugin();
       grants = SesoriMcpGrantRepository(random: Random.secure());
       agents = await loadTestSesoriAgents(database: db);
-      enabled = SesoriToolGroupIds.all.toSet();
+      settings = _Settings();
       service = SesoriMcpAccessService(
         grants: grants,
         sessions: singlePluginSessionRepository(
@@ -171,7 +173,7 @@ void main() {
           unseenCalculator: const SessionUnseenCalculator(),
         ),
         agents: agents,
-        enabledToolGroups: () => enabled,
+        settings: settings,
       );
       await insertSession(sessionId: "s1", backendSessionId: "backend-s1");
     });
@@ -201,7 +203,7 @@ void main() {
 
     test("grants the minted groups until the caller resolves to a session", () async {
       final minted = {...tasksOnly, ...SesoriToolGroupIds.pivot};
-      enabled = {};
+      settings.enableOnly(groups: {});
 
       expect(
         await service.groupsFor(
@@ -229,7 +231,7 @@ void main() {
         sessionId: "orchestrator",
         pluginId: "fake",
       );
-      enabled = {};
+      settings.enableOnly(groups: {});
 
       final pivot = boundToken(groups: SesoriToolGroupIds.pivot, backendSessionId: "backend-orchestrator");
       final other = boundToken(groups: SesoriToolGroupIds.pivot, backendSessionId: "backend-s1");
@@ -251,7 +253,7 @@ void main() {
         pluginId: "fake",
       );
       final minted = SesoriToolGroupIds.all.toSet();
-      enabled = tasksOnly;
+      settings.enableOnly(groups: tasksOnly);
 
       expect(
         await service.groupsFor(
@@ -267,4 +269,26 @@ void main() {
       );
     });
   });
+}
+
+/// Bridge settings with only some tool groups on; none turns the `agent-tools`
+/// master switch off.
+class _Settings() implements BridgeSettingsRepository {
+  @override
+  BridgeSettings currentSettings = const BridgeSettings();
+
+  void enableOnly({required Set<SesoriToolGroupId> groups}) {
+    currentSettings = BridgeSettings(
+      agentTools: groups.isNotEmpty,
+      agentToolGroups: BridgeAgentToolGroupSettings(
+        disabledIds: {
+          for (final id in SesoriToolGroupIds.all)
+            if (!groups.contains(id)) id.value,
+        },
+      ),
+    );
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

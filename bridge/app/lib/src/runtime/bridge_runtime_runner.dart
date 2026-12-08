@@ -148,9 +148,9 @@ class const BridgeRuntimeRunner._() {
     PluginRuntime? pluginRuntime;
     PluginLifecycleService? pluginLifecycleService;
     BridgeRuntime? runtime;
-    // Loaded once the database opens. No session launches before that, so no
-    // launch reads it while it is still null.
-    SesoriProfileRepository? sesoriProfiles;
+    // Loaded once the database opens. No session launches before that; a
+    // launch that did would fail loudly rather than mint without Sesori.
+    late final SesoriProfileRepository sesoriProfiles;
     CatalogImportConsoleListener? catalogImportConsoleListener;
     Future<void>? sessionRun;
     // The single typed slot for a deliberate supervised exit (auth-required /
@@ -685,7 +685,7 @@ class const BridgeRuntimeRunner._() {
         sesoriMcpUrl: sesoriMcpServer.url,
         sesoriMcpGrants: sesoriMcpGrants,
         enabledToolGroups: () => bridgeSettingsRepository.currentSettings.enabledToolGroups,
-        hasSesoriProfiles: () => sesoriProfiles?.hasProfiles ?? false,
+        hasSesoriProfiles: () => sesoriProfiles.hasProfiles,
         skillBundles: skillBundles,
       );
       final activePluginRuntime = PluginRuntime(
@@ -833,11 +833,10 @@ class const BridgeRuntimeRunner._() {
       final database = AppDatabase.create(
         dataDirectory: options.dataDirectory,
       );
-      final loadedSesoriProfiles = await SesoriProfileRepository.load(
+      sesoriProfiles = await SesoriProfileRepository.load(
         dao: SesoriProfileDao(database: database),
         clock: clock,
       );
-      sesoriProfiles = loadedSesoriProfiles;
       final sesoriAgents = await SesoriAgentRepository.load(
         dao: SesoriAgentDao(database: database),
         clock: clock,
@@ -887,7 +886,7 @@ class const BridgeRuntimeRunner._() {
         sesoriMcpRequests: sesoriMcpServer.requests,
         sesoriMcpGrants: sesoriMcpGrants,
         skillBundles: skillBundles,
-        sesoriProfiles: loadedSesoriProfiles,
+        sesoriProfiles: sesoriProfiles,
         sesoriAgents: sesoriAgents,
       ).create();
       runtime = BridgeRuntime(

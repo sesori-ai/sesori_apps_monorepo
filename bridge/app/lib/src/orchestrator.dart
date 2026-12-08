@@ -1027,7 +1027,7 @@ class Orchestrator({
         grants: _sesoriMcpGrants,
         sessions: sessionRepository,
         agents: _sesoriAgents,
-        enabledToolGroups: () => _bridgeSettingsRepository.currentSettings.enabledToolGroups,
+        settings: _bridgeSettingsRepository,
       ),
       groups: toolGroups,
     );
