@@ -7,6 +7,7 @@ import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/filesystem_api.dart";
 import "package:sesori_bridge/src/foundation/filesystem_permission_validator.dart";
 import "package:sesori_bridge/src/repositories/filesystem_repository.dart";
+import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/routing/update_session_archive_status_handler.dart";
 import "package:sesori_bridge/src/services/archived_session_validator.dart";
@@ -20,6 +21,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
 import "../../helpers/fakes/deletion_worktree_service_fake.dart";
+import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/session_continuation_test_support.dart";
 import "../../helpers/test_chat_history.dart";
 import "../../helpers/test_database.dart";
@@ -54,6 +56,7 @@ void main() {
       handler = UpdateSessionArchiveStatusHandler(
         sessionViews: const PassThroughSessionViews(),
         sessionLifecycleService: SessionLifecycleService(
+          sesoriAgents: const FakeSesoriAgents(roles: {"sesori": SesoriAgentRole.orchestrator}),
           continuations: const EmptySessionContinuations(),
           mutations: const UnusedContinuationMutations(),
           views: const PassThroughSessionViews(),
@@ -228,6 +231,40 @@ void main() {
       expect(worktreeService.lastRemoveWorktreePath, equals("/repo/.worktrees/session-001"));
       final persisted = await db.sessionDao.getSession(sessionId: "s1");
       expect(persisted?.archivedAt, isNotNull);
+    });
+
+    test("archiving one of Sesori's sessions is refused with 403", () async {
+      await _insertSession(
+        db: db,
+        sessionId: "sesori",
+        projectId: "/repo",
+        isDedicated: false,
+        worktreePath: null,
+        baseBranch: null,
+        archivedAt: null,
+        baseCommit: null,
+      );
+
+      await expectLater(
+        () => handler.handle(
+          request: makeRequest("PATCH", "/session/update/archive"),
+          body: _archiveRequest(
+            sessionId: "sesori",
+            archived: true,
+            deleteWorktree: false,
+            deleteBranch: false,
+            force: false,
+          ),
+        ),
+        throwsA(
+          isA<RelayResponse>()
+              .having((response) => response.status, "status", 403)
+              .having((response) => response.body, "body", contains("belongs to Sesori")),
+        ),
+      );
+
+      final persisted = await db.sessionDao.getSession(sessionId: "sesori");
+      expect(persisted?.archivedAt, isNull);
     });
 
     test("legacy deleteBranch=true is rejected before archiving", () async {

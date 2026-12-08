@@ -1,4 +1,5 @@
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show ParallelLock;
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../repositories/models/sesori_agent.dart";
@@ -41,7 +42,12 @@ class SesoriSetupService({
   required final SessionNoticeService _notices,
   required final PluginLifecycleService _plugins,
 }) {
-  // One setup at a time, so two cannot both see no profile.
+  static const _brief =
+      "You are Sesori, the user's orchestrator on this computer. The user talks to you here from the Sesori app. "
+      "Sesori's tools are your interface to the user and their work: list them and read their guides before you act.";
+
+  // One setup or recovery at a time, so two cannot both see a profile without
+  // an orchestrator.
   final ParallelLock _lock = ParallelLock(maxParallelOperations: 1);
 
   /// The profiles in use and the harnesses an orchestrator can run on.
@@ -68,7 +74,8 @@ class SesoriSetupService({
   ///
   /// The profile row comes first, so the orchestrator's launch is minted
   /// Sesori's tools. Should a later step fail, the profile is left with its
-  /// orchestrator missing, which [state] reports.
+  /// orchestrator missing, which [state] reports and [ensureOrchestrators]
+  /// repairs at the next start.
   Future<void> setUp({required String profileName, required String pluginId}) => _lock.use(
     operation: () async {
       if (_profiles.hasProfiles) throw const SesoriSetupRefusedException(reason: SesoriSetupRefusal.alreadySetUp);
@@ -79,35 +86,95 @@ class SesoriSetupService({
       if (!harness.available) throw const SesoriSetupRefusedException(reason: SesoriSetupRefusal.harnessUnavailable);
 
       final profile = await _profiles.createProfile(name: name, orchestratorPluginId: pluginId);
-      final session = await _sessionCreation.createSesoriSession(
+      await _startOrchestrator(
+        profileId: profile.id,
         pluginId: pluginId,
-        register: ({required sessionId}) => _agents.addAgent(
-          profileId: profile.id,
-          role: SesoriAgentRole.orchestrator,
-          name: "Sesori",
-          label: null,
-          sessionId: sessionId,
-          pluginId: pluginId,
-        ),
-      );
-      // No turn has run yet, so the brief's turn already runs in YOLO.
-      await _mutations.setApprovalOverride(sessionId: session.id, approvalOverride: SessionApprovalMode.yolo);
-      await _notices.deliver(
-        sessionId: session.id,
-        notice: SessionNotice(
-          summary: "Sesori now runs on ${harness.name}",
-          guidance:
-              "You are Sesori, the user's orchestrator on this computer. The user talks to you here from the "
-              "Sesori app. Sesori's tools are your interface to the user and their work: list them and read their "
-              "guides before you act.",
-          reference: null,
-          detail: SesoriNotice.harnessSet(pluginId: pluginId, harnessName: harness.name),
-        ),
-        timing: SessionNoticeTiming.afterTurn,
-        claim: null,
+        summary: "Sesori now runs on ${harness.name}",
+        guidance: _brief,
+        detail: SesoriNotice.harnessSet(pluginId: pluginId, harnessName: harness.name),
       );
     },
   );
+
+  /// Gives every profile that is not archived and has no orchestrator a new
+  /// one, on the profile's harness, with a [SesoriNotice.sesoriRestarted]
+  /// brief. The profile keeps everything keyed to it; only the lost
+  /// orchestrator's own conversation and work list are gone.
+  ///
+  /// A profile whose harness cannot start a session now, or whose new
+  /// orchestrator fails to start, is logged and tried again at the next
+  /// start or the next deletion of a Sesori session.
+  Future<void> ensureOrchestrators() => _lock.use(
+    operation: () async {
+      final withOrchestrator = await _agents.profileIdsWithOrchestrator();
+      for (final profile in await _profiles.listProfiles()) {
+        if (profile.archivedAt != null || withOrchestrator.contains(profile.id)) continue;
+        final pluginId = profile.orchestratorPluginId;
+        final harness = _eligibleHarnesses().where((harness) => harness.pluginId == pluginId).firstOrNull;
+        if (harness == null || !harness.available) {
+          Log.w("Sesori profile ${profile.id} has no orchestrator, and its harness $pluginId cannot start one now");
+          continue;
+        }
+        try {
+          await _startOrchestrator(
+            profileId: profile.id,
+            pluginId: pluginId,
+            summary: "Sesori restarted on ${harness.name}",
+            guidance:
+                "$_brief Your earlier conversation on this computer, if there was one, is gone; everything "
+                "else Sesori's tools hold for you is kept.",
+            detail: SesoriNotice.sesoriRestarted(pluginId: pluginId, harnessName: harness.name),
+          );
+          Log.i("Started a new orchestrator for Sesori profile ${profile.id}");
+        } on Object catch (error, stackTrace) {
+          Log.w("Could not start a new orchestrator for Sesori profile ${profile.id}", error, stackTrace);
+        }
+      }
+    },
+  );
+
+  /// After the session [sessionId] was deleted: when it was Sesori's own,
+  /// forgets it and gives its profile a new orchestrator if it was that.
+  Future<void> recoverAfterDeletion({required String sessionId}) async {
+    if (!_agents.isPivotSession(sessionId: sessionId)) return;
+    _agents.forgetSession(sessionId: sessionId);
+    await ensureOrchestrators();
+  }
+
+  /// Starts [profileId]'s orchestrator in a new project-less session on
+  /// [pluginId], in YOLO, and sends it the opening brief.
+  Future<void> _startOrchestrator({
+    required String profileId,
+    required String pluginId,
+    required String summary,
+    required String guidance,
+    required SesoriNotice detail,
+  }) async {
+    final session = await _sessionCreation.createSesoriSession(
+      pluginId: pluginId,
+      register: ({required sessionId}) => _agents.addAgent(
+        profileId: profileId,
+        role: SesoriAgentRole.orchestrator,
+        name: "Sesori",
+        label: null,
+        sessionId: sessionId,
+        pluginId: pluginId,
+      ),
+    );
+    // No turn has run yet, so the brief's turn already runs in YOLO.
+    await _mutations.setApprovalOverride(sessionId: session.id, approvalOverride: SessionApprovalMode.yolo);
+    await _notices.deliver(
+      sessionId: session.id,
+      notice: SessionNotice(
+        summary: summary,
+        guidance: guidance,
+        reference: null,
+        detail: detail,
+      ),
+      timing: SessionNoticeTiming.afterTurn,
+      claim: null,
+    );
+  }
 
   List<SesoriEligibleHarness> _eligibleHarnesses() => [
     for (final metadata in _plugins.metadataSnapshot)

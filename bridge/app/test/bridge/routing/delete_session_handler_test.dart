@@ -6,6 +6,7 @@ import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/filesystem_api.dart";
 import "package:sesori_bridge/src/foundation/filesystem_permission_validator.dart";
 import "package:sesori_bridge/src/repositories/filesystem_repository.dart";
+import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/prompt_upload_repository.dart";
 import "package:sesori_bridge/src/repositories/scratch_repository.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
@@ -23,6 +24,7 @@ import "package:test/test.dart";
 
 import "../../helpers/fakes/deletion_worktree_service_fake.dart";
 import "../../helpers/log_capture.dart";
+import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/session_continuation_test_support.dart";
 import "../../helpers/session_interruption_test_support.dart";
 import "../../helpers/test_chat_history.dart";
@@ -96,6 +98,7 @@ void main() {
         sessionOperationDispatcher: sessionOperationDispatcher,
       );
       final sessionLifecycleService = SessionLifecycleService(
+        sesoriAgents: const FakeSesoriAgents(roles: {"sesori": SesoriAgentRole.orchestrator}),
         continuations: const EmptySessionContinuations(),
         mutations: const UnusedContinuationMutations(),
         views: const PassThroughSessionViews(),
@@ -288,6 +291,30 @@ void main() {
         ),
         throwsA(isA<RelayResponse>().having((r) => r.status, "status", equals(400))),
       );
+    });
+
+    test("deleting one of Sesori's sessions is refused with 403", () async {
+      await _insertSession(db: db, sessionId: "sesori", projectId: "/repo", worktreePath: null);
+
+      await expectLater(
+        () => handler.handle(
+          request: makeRequest("DELETE", "/session/delete"),
+          body: const DeleteSessionRequest(
+            sessionId: "sesori",
+            deleteWorktree: false,
+            deleteBranch: false,
+            force: false,
+          ),
+        ),
+        throwsA(
+          isA<RelayResponse>()
+              .having((r) => r.status, "status", 403)
+              .having((r) => r.body, "body", contains("belongs to Sesori")),
+        ),
+      );
+
+      expect(plugin.lastDeleteSessionId, isNull);
+      expect(await db.sessionDao.getSession(sessionId: "sesori"), isNotNull);
     });
 
     test("deleteWorktree=false: plugin+db delete, no worktree git ops", () async {

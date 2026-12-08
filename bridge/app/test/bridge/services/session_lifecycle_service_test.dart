@@ -22,6 +22,7 @@ import "package:test/test.dart";
 
 import "../../helpers/fakes/deletion_worktree_service_fake.dart";
 import "../../helpers/fakes/fake_bridge_plugin.dart";
+import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/session_continuation_test_support.dart";
 import "../../helpers/test_chat_history.dart";
 import "../../helpers/test_database.dart";
@@ -41,6 +42,7 @@ void main() {
       sessionRepository = _FakeSessionRepository();
       operationDispatcher = SessionOperationDispatcher(sessionRepository: sessionRepository);
       service = SessionLifecycleService(
+        sesoriAgents: const FakeSesoriAgents(),
         continuations: const EmptySessionContinuations(),
         mutations: const UnusedContinuationMutations(),
         views: const PassThroughSessionViews(),
@@ -468,6 +470,7 @@ void main() {
         mutations: const UnusedContinuationMutations(),
       );
       service = SessionLifecycleService(
+        sesoriAgents: const FakeSesoriAgents(),
         continuations: continuations,
         mutations: const UnusedContinuationMutations(),
         views: const PassThroughSessionViews(),

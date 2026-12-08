@@ -4,6 +4,7 @@ import "package:rxdart/rxdart.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../repositories/models/sesori_agent.dart";
 import "completion_notifier.dart";
 import "push_dispatcher.dart";
 import "push_notification_content_builder.dart";
@@ -21,6 +22,9 @@ class CompletionPushListener({
   // A scheduled run the user has not prompted into finishes without a push;
   // only its needs-you and can't-start pushes reach the user.
   required final Future<bool> Function({required String sessionId}) _isUnattendedTaskRun,
+  // Agents never push, and Sesori itself only for turns the user started:
+  // the rest is Sesori's own work, which reaches the user through Sesori.
+  required final SesoriAgentRole? Function({required String sessionId}) _sesoriRoleOf,
 }) {
   final CompositeSubscription _subscriptions = CompositeSubscription();
   bool _isStarted = false;
@@ -28,7 +32,18 @@ class CompletionPushListener({
   void handleSseEvent({required SesoriSseEvent event}) {
     _tracker.handleEvent(event: event);
     _completionNotifier.handleEvent(event: event);
-    _dispatcher.dispatchImmediateIfApplicable(event: event);
+    if (!_isAgentRequest(event: event)) _dispatcher.dispatchImmediateIfApplicable(event: event);
+  }
+
+  /// A question or permission an agent asks: questions are refused, and
+  /// agents run in YOLO.
+  bool _isAgentRequest({required SesoriSseEvent event}) {
+    final rootSessionId = switch (event) {
+      SesoriQuestionAsked(:final sessionID, :final displaySessionId) ||
+      SesoriPermissionAsked(:final sessionID, :final displaySessionId) => displaySessionId ?? sessionID,
+      _ => null,
+    };
+    return rootSessionId != null && _sesoriRoleOf(sessionId: rootSessionId) == SesoriAgentRole.agent;
   }
 
   /// Marks a session as user-aborted so the completion notification is
@@ -62,6 +77,16 @@ class CompletionPushListener({
           final projectId = _tracker.getSessionProjectId(sessionId: rootSessionId);
 
           _tracker.clearLatestAssistantTextForRootSubtree(rootSessionId: rootSessionId);
+          switch (_sesoriRoleOf(sessionId: rootSessionId)) {
+            case SesoriAgentRole.agent:
+              Log.d("[push] no completion push for Sesori agent $rootSessionId");
+              return;
+            case SesoriAgentRole.orchestrator when _tracker.latestPromptIsNotice(sessionId: rootSessionId):
+              Log.d("[push] no completion push for Sesori's own turn in $rootSessionId");
+              return;
+            case SesoriAgentRole.orchestrator || null:
+              break;
+          }
           final unattended = await _isUnattendedTaskRun(sessionId: rootSessionId).onError((error, stackTrace) {
             Log.w("[push] failed to read whether session $rootSessionId is a scheduled run", error, stackTrace);
             return false;

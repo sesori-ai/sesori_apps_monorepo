@@ -49,9 +49,11 @@ import "foundation/relay_client.dart";
 import "foundation/relay_plaintext_codec.dart";
 import "foundation/sesori_mcp_server.dart";
 import "foundation/streaming_process_runner.dart";
+import "listeners/agent_question_guard_listener.dart";
 import "listeners/chat_history_activity_listener.dart";
 import "listeners/chat_history_listener.dart";
 import "listeners/interrupted_turn_listener.dart";
+import "listeners/orchestrator_recovery_listener.dart";
 import "listeners/plugin_catalog_hydration_listener.dart";
 import "listeners/plugin_event_listener.dart";
 import "listeners/plugin_warmup_setting_listener.dart";
@@ -266,6 +268,7 @@ import "services/scheduled_task_compaction_service.dart";
 import "services/scheduled_task_occurrence_calculator.dart";
 import "services/scheduled_task_run_service.dart";
 import "services/scheduled_task_service.dart";
+import "services/sesori_guard_service.dart";
 import "services/sesori_mcp_access_service.dart";
 import "services/sesori_setup_service.dart";
 import "services/session_abort_service.dart";
@@ -568,6 +571,7 @@ class Orchestrator({
       dispatcher: pushDispatcher,
       resolveSessionTitle: sessionRepository.getSessionTitle,
       isUnattendedTaskRun: scheduledTaskRepository.isUnattendedRun,
+      sesoriRoleOf: _sesoriAgents.roleOfSession,
     );
     final maintenanceListener = MaintenancePushListener(
       tracker: pushTracker,
@@ -770,6 +774,7 @@ class Orchestrator({
       sessionOperationDispatcher: sessionOperationDispatcher,
       archivedSessionValidator: archivedSessionValidator,
       chatHistoryService: chatHistoryService,
+      sesoriAgents: _sesoriAgents,
     );
     final sessionDeletionService = SessionDeletionService(
       sessionLifecycleService: sessionLifecycleService,
@@ -1043,6 +1048,14 @@ class Orchestrator({
       plugins: _pluginLifecycleService,
     );
     final normalizedPluginEvents = sessionEventDispatcher.events;
+    final agentQuestionGuardListener = AgentQuestionGuardListener(
+      source: normalizedPluginEvents,
+      guard: SesoriGuardService(agents: _sesoriAgents, questions: questionRepository, notices: sessionNoticeService),
+    );
+    final orchestratorRecoveryListener = OrchestratorRecoveryListener(
+      source: normalizedPluginEvents,
+      setup: sesoriSetupService,
+    );
     final router = RequestRouter(
       handlers: [
         HealthCheckHandler(healthRepository: healthRepository),
@@ -1210,6 +1223,8 @@ class Orchestrator({
       agentPageRepository: agentPageRepository,
       runningTurnListener: runningTurnListener,
       interruptedTurnListener: interruptedTurnListener,
+      agentQuestionGuardListener: agentQuestionGuardListener,
+      orchestratorRecoveryListener: orchestratorRecoveryListener,
       chatHistoryService: chatHistoryService,
       sessionOptionsCreationRefreshListener: sessionOptionsCreationRefreshListener,
       sessionOptionsChangedRefreshListener: sessionOptionsChangedRefreshListener,
@@ -1366,6 +1381,8 @@ class OrchestratorSession._({
   required final AgentPageRepository _agentPageRepository,
   required final RunningTurnListener _runningTurnListener,
   required final InterruptedTurnListener _interruptedTurnListener,
+  required final AgentQuestionGuardListener _agentQuestionGuardListener,
+  required final OrchestratorRecoveryListener _orchestratorRecoveryListener,
   required final ChatHistoryService _chatHistoryService,
   required final SessionOptionsCreationRefreshListener _sessionOptionsCreationRefreshListener,
   required final SessionOptionsChangedRefreshListener _sessionOptionsChangedRefreshListener,
@@ -1616,6 +1633,9 @@ class OrchestratorSession._({
     // After the mutation listener, so a resolution's announcement reaches
     // clients.
     _interruptedTurnListener.start();
+    _agentQuestionGuardListener.start();
+    // Also repairs a profile whose setup failed after writing it.
+    _orchestratorRecoveryListener.start();
     final readiness = Completer<OrchestratorSessionStartResult>();
     final lifecycleFuture = Future<void>.microtask(
       () => _runLifecycle(readiness: readiness),
@@ -1885,6 +1905,8 @@ class OrchestratorSession._({
       attempt(_chatHistoryActivityListener.dispose),
       attempt(_runningTurnListener.dispose),
       attempt(_interruptedTurnListener.dispose),
+      attempt(_agentQuestionGuardListener.dispose),
+      attempt(_orchestratorRecoveryListener.dispose),
     ]);
     Log.v("[shutdown] event producers cancelled (+${teardownSw.elapsedMilliseconds}ms)");
     await Future.wait([

@@ -51,7 +51,16 @@ class PushSessionStateTracker({required final DateTime Function() _now}) {
           messageId: info.id,
           touchedAt: now,
         );
-        _stateForSession(sessionId: info.sessionID, touchedAt: now);
+        final sessionState = _stateForSession(sessionId: info.sessionID, touchedAt: now);
+        // A notice Sesori sends shows as a Sesori row in place of its prompt.
+        switch (info) {
+          case MessageUser():
+            sessionState.latestPromptIsNotice = false;
+          case MessageAssistant(sender: MessageSender.sesori):
+            sessionState.latestPromptIsNotice = true;
+          case MessageAssistant() || MessageError():
+            break;
+        }
       case SesoriMessageRemoved(:final messageID):
         final sessionId = _untrackMessage(messageId: messageID);
         if (sessionId != null) {
@@ -137,6 +146,12 @@ class PushSessionStateTracker({required final DateTime Function() _now}) {
 
   String? getSessionProjectId({required String sessionId}) {
     return _sessions[sessionId]?.projectId;
+  }
+
+  /// Whether the latest prompt [sessionId] got was a notice Sesori sent
+  /// rather than the user's own.
+  bool latestPromptIsNotice({required String sessionId}) {
+    return _sessions[sessionId]?.latestPromptIsNotice ?? false;
   }
 
   String? getLatestAssistantText({required String sessionId}) {
@@ -446,6 +461,7 @@ final class _PushTrackedSessionState() {
   final Set<String> childIds = <String>{};
   final Set<String> messageIds = <String>{};
   String? latestAssistantText;
+  bool latestPromptIsNotice = false;
   final Set<String> pendingQuestionIds = <String>{};
   final Set<String> pendingPermissionRequestIds = <String>{};
   DateTime? lastTouchedAt;

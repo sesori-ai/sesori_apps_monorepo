@@ -17,10 +17,10 @@ class SesoriAgentDao({required AppDatabase database}) extends DatabaseAccessor<A
     return (select(sesoriAgentsTable)..where((row) => row.sessionId.equals(sessionId))).getSingleOrNull();
   }
 
-  /// The session of every orchestrator and agent.
-  Future<List<String>> listSessionIds() async {
-    final rows = await (selectOnly(sesoriAgentsTable)..addColumns([sesoriAgentsTable.sessionId])).get();
-    return [for (final row in rows) ?row.read(sesoriAgentsTable.sessionId)];
+  /// The session and kind of every orchestrator and agent.
+  Future<List<({String sessionId, SesoriAgentKind kind})>> listSessionKinds() async {
+    final rows = await select(sesoriAgentsTable).get();
+    return [for (final row in rows) (sessionId: row.sessionId, kind: row.kind)];
   }
 
   /// The profile of every orchestrator.

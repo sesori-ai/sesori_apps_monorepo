@@ -18,6 +18,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
+import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/session_continuation_test_support.dart";
 import "../../helpers/session_interruption_test_support.dart";
 import "../../helpers/test_chat_history.dart";
@@ -273,6 +274,7 @@ class _Fixture() {
       sessionOperationDispatcher: operations,
     );
     lifecycle = SessionLifecycleService(
+      sesoriAgents: const FakeSesoriAgents(),
       continuations: const EmptySessionContinuations(),
       mutations: const UnusedContinuationMutations(),
       views: const PassThroughSessionViews(),
