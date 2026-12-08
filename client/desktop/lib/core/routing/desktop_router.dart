@@ -47,6 +47,7 @@ const _desktopSessionActions = SessionListActionDispatcher(
   onSessionMarkedUnread: null,
   openSession: _openSentSession,
   createSessionSearch: _createSendSessionSearch,
+  openTaskRuns: _openTaskRuns,
 );
 
 /// One routed main pane beside the sidebar, under a single authenticated shell.
@@ -174,6 +175,7 @@ List<RouteBase> buildDesktopRoutes() => <RouteBase>[
               onSessionMarkedUnread: null,
               openSession: _openSentSession,
               createSessionSearch: _createSendSessionSearch,
+              openTaskRuns: _openTaskRuns,
             ),
             createActions: ({required window}) => createSessionActionsCubit(locator: getIt, window: window),
           ),
@@ -437,12 +439,12 @@ void _openHarnessSettings({required BuildContext context}) {
   );
 }
 
-/// Pushes a sidebar page such as Archived over the current page, which its
-/// close returns to. Already on that page, it keeps the one page.
+/// Pushes a page such as Archived or a task's page over the current page,
+/// which its close returns to. Already on that page, it keeps the one page.
 void _openPage({required BuildContext context, required AppRoute route}) {
   // ignore: no_slop_linter/avoid_raw_go_router, desktop router's typed route boundary
   final router = GoRouter.of(context);
-  if (router.state.uri.path == route.def.path) return;
+  if (router.state.uri.path == route.buildPath()) return;
   // ignore: no_slop_linter/avoid_raw_go_router, desktop router's typed route boundary
   unawaited(router.push<void>(route.buildPath()));
 }
@@ -469,6 +471,12 @@ void _openSentSession({required String projectId, required String projectName, r
   // ignore: no_slop_linter/avoid_raw_go_router, an alert's action has no route-local context
   desktopRouter.go(route.buildPath());
 }
+
+/// Opens a recurring task's page in the main pane.
+void _openTaskRuns({required BuildContext context, required String taskId}) => _openPage(
+  context: context,
+  route: AppRoute.scheduledTaskDetail(taskId: taskId),
+);
 
 /// The send sheet's session search.
 SessionSearchCubit _createSendSessionSearch({

@@ -32,6 +32,11 @@ sealed class AllSessionsRow with _$AllSessionsRow {
 
     /// What the row says about Sesori waking the session again by itself.
     required SessionScheduledMark scheduledMark,
+
+    /// The recurring task the row stands for, as the newest of its listed
+    /// runs, while the list folds each task's settled older runs into it.
+    /// Null for a row that stands for its session alone.
+    required String? recurringTaskId,
   }) = _AllSessionsRow;
 }
 
@@ -66,6 +71,10 @@ sealed class AllSessionsState with _$AllSessionsState {
     /// time) and never by status, narrowed by the filter, the query, the chip
     /// and the hidden sessions. Date headings are the presentation's, over
     /// this order.
+    ///
+    /// Without a query or a chip, each recurring task's runs fold into one
+    /// row, its newest run's; an older run keeps its own row while it is
+    /// pinned, works, waits for the user or was cut off.
     required List<AllSessionsRow> rows,
 
     /// The bridge's counts under the filter and the query. A hidden session

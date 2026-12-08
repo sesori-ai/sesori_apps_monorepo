@@ -37,7 +37,7 @@ import "../extensions/build_context_x.dart";
       color: colors.textSuccessPrimary,
       words: loc.pullRequestWatchStageMergesAutomatically,
     ),
-    PullRequestWatchStage.mergedToday => (
+    PullRequestWatchStage.merged => (
       glyph: TablerRegular.git_merge,
       color: colors.textDonePrimary,
       words: loc.pullRequestWatchStageMerged,

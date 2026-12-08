@@ -2309,6 +2309,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionListArchive => 'Archive';
 
   @override
+  String get sessionListPastRuns => 'Past runs';
+
+  @override
   String get sessionListMarkRead => 'Mark as read';
 
   @override
@@ -4019,9 +4022,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pullRequestWatchesGroupWaiting => 'Waiting';
 
   @override
-  String get pullRequestWatchesGroupMergedToday => 'Merged today';
-
-  @override
   String get pullRequestWatchNeedCiFailing => 'CI failing';
 
   @override
@@ -4041,6 +4041,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pullRequestWatchAutoMergeMark => 'Auto-merge';
+
+  @override
+  String get pullRequestWatchAutoMergedMark => 'Auto-merged';
 
   @override
   String get pullRequestWatchAutoMergeSwitch => 'Auto-merge';
