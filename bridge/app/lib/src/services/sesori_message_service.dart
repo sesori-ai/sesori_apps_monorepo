@@ -193,7 +193,7 @@ class SesoriMessageService({
     final several = messages.length > 1;
     final above = several ? "the messages above, oldest first" : "the message above";
     return SessionNotice(
-      summary: [for (final message in messages) message.text].join("\n\n---\n\n"),
+      summary: [for (final message in messages) message.text].join(sesoriAgentMessageSeparator),
       guidance: switch (direction) {
         SesoriMessageDirection.toAgent =>
           "Sesori, your orchestrator, sent you $above. Answer Sesori with message_sesori when it asks for "

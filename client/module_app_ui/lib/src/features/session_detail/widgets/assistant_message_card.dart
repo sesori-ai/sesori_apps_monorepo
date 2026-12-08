@@ -5,9 +5,11 @@ import "package:theme_prego/module_prego.dart";
 
 import "../../../extensions/build_context_x.dart";
 import "agent_part_widget.dart";
+import "agent_talk_row.dart";
 import "attachment_collection_widget.dart";
 import "compaction_part_widget.dart";
 import "retry_part_widget.dart";
+import "sesori_notice_card.dart";
 import "text_part_widget.dart";
 import "transcript_group_widget.dart";
 import "transcript_motion.dart";
@@ -75,6 +77,10 @@ class const AssistantMessageCard({
                     group: block,
                     showsLoneStep: showsGroupLoneStep,
                   ),
+                ],
+                TranscriptAgentTalkBlock() => [AgentTalkRow(key: ValueKey(block.id), talk: block)],
+                TranscriptSkillShareBlock(:final id, :final skillId, :final name) => [
+                  SesoriSkillShareCard(key: ValueKey(id), skillId: skillId, name: name),
                 ],
               },
           ],

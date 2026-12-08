@@ -2746,6 +2746,162 @@ abstract class AppLocalizations {
   /// **'Sesori Automation'**
   String get sessionDetailSesoriAutomation;
 
+  /// Label of the folded transcript line for a run of messages between Sesori and its agents. names is the agents' names, already joined, such as 'SEO and Billing'.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori talked with {names}'**
+  String sesoriTalkWith(String names);
+
+  /// Label of the folded line for messages between Sesori and its agents when no agent's name is known.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori talked with an agent'**
+  String get sesoriTalkWithAgent;
+
+  /// Joins the last two agent names in 'Sesori talked with …', such as 'SEO and Billing'.
+  ///
+  /// In en, this message translates to:
+  /// **'{first} and {second}'**
+  String sesoriTalkNamesPair(String first, String second);
+
+  /// Joins an agent name to the rest of the list in 'Sesori talked with …', such as 'SEO, Dev and Billing'.
+  ///
+  /// In en, this message translates to:
+  /// **'{first}, {rest}'**
+  String sesoriTalkNamesList(String first, String rest);
+
+  /// After 'Sesori talked with …·' on the folded line: how many messages it holds.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 message} other{{count} messages}}'**
+  String sesoriTalkMessages(int count);
+
+  /// Speaker name before a message Sesori sent to one of its agents, in an opened talk fold.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori'**
+  String get sesoriTalkSesori;
+
+  /// An opened talk fold's line for a message Sesori is still sending to an agent.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending a message…'**
+  String get sesoriTalkSending;
+
+  /// An opened talk fold's line for a message Sesori sent whose text the bridge did not report.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent a message'**
+  String get sesoriTalkSent;
+
+  /// An opened talk fold's line for a message Sesori failed to send to an agent.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t send a message'**
+  String get sesoriTalkNotSent;
+
+  /// Title of the transcript card where Sesori's regular check-in started; Sesori's findings follow it.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori checked in on its own'**
+  String get sesoriNoticeCheckIn;
+
+  /// Title of the transcript card for a duty that fired.
+  ///
+  /// In en, this message translates to:
+  /// **'Duty “{dutyName}” ran'**
+  String sesoriNoticeDutyFired(String dutyName);
+
+  /// Body of the card for a duty that fired: the work item it added.
+  ///
+  /// In en, this message translates to:
+  /// **'{subtaskCount, plural, =0{Added “{itemName}” to the work list.} =1{Added “{itemName}” with 1 subtask to the work list.} other{Added “{itemName}” with {subtaskCount} subtasks to the work list.}}'**
+  String sesoriNoticeDutyFiredBody(String itemName, int subtaskCount);
+
+  /// Title of the transcript card where the scheduled tasks the computer ran before Sesori were handed to Sesori.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Sesori took over 1 duty from before it was set up} other{Sesori took over {count} duties from before it was set up}}'**
+  String sesoriNoticeReassignDuties(int count);
+
+  /// Title of the transcript card for a skill an agent learned.
+  ///
+  /// In en, this message translates to:
+  /// **'{agentName} learned a skill'**
+  String sesoriNoticeSkillLearned(String agentName);
+
+  /// Body of the card for a skill an agent learned: its name, and that only that agent loads it.
+  ///
+  /// In en, this message translates to:
+  /// **'“{skillName}”. {agentName} only.'**
+  String sesoriNoticeSkillLearnedBody(String skillName, String agentName);
+
+  /// Title of the transcript card that tells Sesori what the user answered and did; the body lists it. Tapping opens the questions.
+  ///
+  /// In en, this message translates to:
+  /// **'Your answers went to Sesori'**
+  String get sesoriNoticePagesAnswered;
+
+  /// Title of the transcript card for a duty whose script failed several runs in a row; the body names the duty and shows the last lines of output.
+  ///
+  /// In en, this message translates to:
+  /// **'A duty\'s script keeps failing'**
+  String get sesoriNoticeDutyScriptFailing;
+
+  /// Title of the transcript card where Sesori shared a skill with every agent of the profile; the user can undo it.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori shared a skill with everyone'**
+  String get sesoriSkillShared;
+
+  /// Body of the card where Sesori shared a skill with everyone.
+  ///
+  /// In en, this message translates to:
+  /// **'“{skillName}”. It now applies to every agent.'**
+  String sesoriSkillSharedBody(String skillName);
+
+  /// Button on the shared-skill card that takes the sharing back.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get sesoriSkillShareUndo;
+
+  /// Replaces the Undo button once the sharing is taken back.
+  ///
+  /// In en, this message translates to:
+  /// **'Undone: it no longer applies to every agent.'**
+  String get sesoriSkillShareUndone;
+
+  /// Shown on the shared-skill card when taking the sharing back failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t undo. Try again.'**
+  String get sesoriSkillShareUndoFailed;
+
+  /// Shown on the shared-skill card when Undo finds the sharing was already taken back, such as by an earlier Undo.
+  ///
+  /// In en, this message translates to:
+  /// **'Already undone: it no longer applies to every agent.'**
+  String get sesoriSkillShareAlreadyUndone;
+
+  /// Shown on the shared-skill card when Undo finds the skill was deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'This skill no longer exists, so there is nothing to undo.'**
+  String get sesoriSkillShareGone;
+
+  /// Divider in Sesori's chat where it moved to another harness, followed by the date.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori now runs on {harnessName}'**
+  String sesoriHarnessSet(String harnessName);
+
+  /// Divider in Sesori's chat where Sesori lost its conversation and started a new one, followed by the date.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori restarted on {harnessName}'**
+  String sesoriRestarted(String harnessName);
+
   /// No description provided for @sessionDetailRetry.
   ///
   /// In en, this message translates to:

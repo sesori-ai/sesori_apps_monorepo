@@ -8,6 +8,7 @@ import "../../capabilities/server_connection/models/connection_status.dart";
 import "../../logging/logging.dart";
 import "../../repositories/inbox_repository.dart";
 import "../../repositories/models/inbox_counts.dart";
+import "../../repositories/models/skill_share_undo.dart";
 import "../../services/models/sesori_computer_state.dart";
 import "../../services/sesori_profile_service.dart";
 import "sesori_home_state.dart";
@@ -57,6 +58,15 @@ class SesoriHomeCubit({
         emit(now.copyWith(setup: SesoriFirstRunSetup.failed(pluginId: pluginId)));
       }
     }
+  }
+
+  /// Undoes Sesori sharing the skill [skillId] of the open profile with
+  /// everyone. What came of it, for the card to say.
+  Future<SkillShareUndo> undoSkillShare({required String skillId}) async {
+    // The chat that shows the card is the open profile's.
+    final current = state;
+    if (current is! SesoriHomeChat) return SkillShareUndo.failed;
+    return await _profileService.unshareSkill(profileId: current.profile.id, skillId: skillId);
   }
 
   void _onComputer(SesoriComputerState computer) {

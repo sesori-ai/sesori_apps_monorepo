@@ -32,6 +32,7 @@ export "src/features/scheduled_tasks/scheduled_tasks_view.dart" show ScheduledPa
 export "src/features/sesori/sesori_agent_view.dart";
 export "src/features/sesori/sesori_agents_view.dart";
 export "src/features/sesori/sesori_calendar_view.dart";
+export "src/features/sesori/sesori_chat_actions.dart";
 export "src/features/sesori/sesori_first_run_view.dart";
 export "src/features/sesori/sesori_home_chrome.dart";
 export "src/features/sesori/sesori_inbox_views.dart";
