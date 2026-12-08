@@ -101,10 +101,13 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
   without any change. A merge stays a success when the merged label cannot be added.
   An agent turning auto-merge on removes a ready label the PR already carries, so it merges only after a fresh
   judgment. The user turning it on from the app for a PR that carries the label, while no watch auto-merges it yet,
-  is their merge approval instead: the label stays, the one squash merge at the last polled head happens at once, and
-  a fresh poll follows, so a merged PR is listed as merged and the agent hears of it. When that merge fails, auto-merge
+  is their merge approval instead when the label's latest add came from the signed-in `gh` user (the monitor labels as
+  them): the label stays, the one squash merge at the last polled head happens at once, and a fresh poll follows, so
+  a merged PR is listed as merged and the agent hears of it. A label anyone else added (for example a triage-only
+  collaborator) is removed instead, as for an agent, and waits for a fresh judgment. When that merge fails, auto-merge
   stays off and the route answers 409 with the reason (refused with GitHub's explanation, new commits, or no clear
-  answer). Failure signal: the app's toggle on a To merge PR removes the label or lists it as Agent on it or Waiting.
+  answer). Failure signal: the app's toggle on a To merge PR the user's own login labelled removes the label or lists
+  it as Agent on it or Waiting, or a label someone else added merges at once.
 - An agent turning auto-merge on for one PR (`watch_pr` with `auto_merge: true`, or `set_pr_auto_merge` turning it
   on) asks the calling session's user with an Allow card while the repository's default is off, unless that session
   approves everything. `watch_pr` starts the watch at once without auto-merge. The root session hears the answer

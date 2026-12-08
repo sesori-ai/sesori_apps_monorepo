@@ -38,6 +38,29 @@ void main() {
     });
   });
 
+  group("fetchLabelAdder", () {
+    test("returns who last added the label, skipping other labels", () async {
+      executor.enqueueStdout(
+        stdout: """
+{"data": {"repository": {"pullRequest": {"timelineItems": {"nodes": [
+  {"actor": {"login": "sesori-dev"}, "label": {"name": "agent-ready"}},
+  {"actor": {"login": "triager"}, "label": {"name": "agent-ready"}},
+  {"actor": {"login": "sesori-dev"}, "label": {"name": "bug"}},
+  {}
+]}}}}}""",
+      );
+
+      expect(await api.fetchLabelAdder(target: _target, name: "agent-ready"), "triager");
+      expect(executor.invocations.single.field(field: "query"), contains("LABELED_EVENT"));
+    });
+
+    test("is null when no event added the label", () async {
+      executor.enqueueStdout(stdout: '{"data": {"repository": {"pullRequest": {"timelineItems": {"nodes": []}}}}}');
+
+      expect(await api.fetchLabelAdder(target: _target, name: "agent-ready"), isNull);
+    });
+  });
+
   group("fetchPullRequest", () {
     test("sends the poll query with typed variables and a 60 s timeout", () async {
       executor.enqueueFixture(name: "pull_request_first_page.json");

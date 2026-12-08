@@ -21,6 +21,11 @@ class PullRequestActionRepository({required final GhCliApi _api}) {
   /// `GhCliException` and is retried on the next call.
   Future<String> selfLogin() async => _selfLogin ??= await _api.fetchAuthenticatedLogin();
 
+  /// Whether the signed-in user added the PR's ready label. The monitor
+  /// labels as that user, so a label anyone else added is not their approval.
+  Future<bool> readyLabelAddedBySelf({required PullRequestTarget target}) async =>
+      await _api.fetchLabelAdder(target: target, name: agentReadyLabel) == await selfLogin();
+
   /// Adds [agentReadyLabel], creating it in the repository first so it gets
   /// its color and description rather than GitHub's grey default.
   Future<void> addReadyLabel({required PullRequestTarget target}) async {

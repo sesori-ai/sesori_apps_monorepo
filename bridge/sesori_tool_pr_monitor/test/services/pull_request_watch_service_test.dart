@@ -712,6 +712,18 @@ void main() {
         expect(h.store.sessionRecords["s1"]?.values.single["autoMerge"], isTrue);
       });
 
+      test("on a ready label someone else added removes it instead of merging", () async {
+        await watchHandedOff();
+        h.actions.readyLabelBySelf = false;
+
+        expect(
+          await h.service.setAutoMergeByUser(sessionId: "s1", target: target, enabled: true),
+          isA<PullRequestUserAutoMergeApplied>(),
+        );
+        expect(h.actions.calls, ["remove label"], reason: "only a fresh judgment may merge it");
+        expect(h.store.sessionRecords["s1"]?.values.single["autoMerge"], isTrue);
+      });
+
       test("a failed merge leaves auto-merge off and says why", () async {
         await watchHandedOff();
         h.actions.mergeOutcome = const PullRequestMergeRejected(reason: "Required review is missing", cause: null);
