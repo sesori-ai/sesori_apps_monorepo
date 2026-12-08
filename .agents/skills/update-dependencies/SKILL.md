@@ -192,11 +192,14 @@ On a mismatch, run the same delete-and-resolve as 3.2 against the **project** co
 
 - AGP release notes: minimum Gradle and JDK.
 - The Kotlin table at kotlinlang.org/docs/gradle-configure-project.html caps the Gradle version. It once capped Gradle at 9.7.x while 9.9.1 existed.
+  A newer patch on the last supported minor is fine (Gradle 9.7.1 under KGP 2.4's 9.7.0, 9.8.2 under KGP 2.5.0's 9.8.1); the next minor waits for a KGP that lists it.
 - The pinned Flutter's `DependencyVersionChecker.kt` / `gradle_utils.dart` minimums.
 - The Gradle compatibility matrix (docs.gradle.org/current/userguide/compatibility.html): the Java version the chosen Gradle can **run** on.
 </step>
 
 <step name="5.3">Edit the plugin `version` entries in `client/app/android/settings.gradle.kts` and `distributionUrl` in `gradle/wrapper/gradle-wrapper.properties`. The repo doesn't track `gradlew` or the wrapper jar, so edit the properties file directly rather than running `./gradlew wrapper`. Verify with `flutter build apk --debug`, and read its warnings: plugins that apply KGP themselves will fail on future Flutter versions, so record any such warning.
+
+`android.builtInKotlin=true` in `client/app/android/gradle.properties` is the expected state (Flutter supports AGP's built-in Kotlin since 3.47). Keep the KGP entry in `settings.gradle.kts` as `apply false`: it pins the KGP that AGP compiles with, and without it AGP falls back to its bundled version. Flutter hides Gradle warnings, so run `./gradlew assembleDebug --warning-mode all` in `client/app/android` once to see KGP deprecations. To check a release build, use `flutter build apk --release`: a bare `./gradlew` release build after a debug build fails on `integration_test` in the generated plugin registrant.
 </step>
 
 <step name="5.4">JDK: `java-version` in `.github/workflows/_reusable-android-internal.yml` must be an LTS that the chosen Gradle runs on and AGP accepts. Never lower it. Flutter builds with Android Studio's bundled JBR, not `JAVA_HOME`, so to verify a different JDK, run `./gradlew assembleDebug` in `client/app/android` with `JAVA_HOME` set after one `flutter build apk`.
