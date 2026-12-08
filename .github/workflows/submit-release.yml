@@ -211,7 +211,8 @@ jobs:
         run: |
           set -euo pipefail
           head="$(git rev-parse HEAD)"
-          if git tag --points-at HEAD | grep -q '^v'; then
+          head_tags="$(git tag --points-at HEAD)"
+          if grep -q '^v' <<< "$head_tags"; then
             publish=false
             echo "Metadata HEAD ${head} is already tagged $(git tag --points-at HEAD | grep '^v' | paste -sd, -) — already published; skipping listing."
           else
@@ -322,7 +323,8 @@ jobs:
         run: |
           set -euo pipefail
           head="$(git rev-parse HEAD)"
-          if git tag --points-at HEAD | grep -q '^v'; then
+          head_tags="$(git tag --points-at HEAD)"
+          if grep -q '^v' <<< "$head_tags"; then
             publish=false
             echo "Metadata HEAD ${head} is already tagged $(git tag --points-at HEAD | grep '^v' | paste -sd, -) — already published; skipping listing."
           else

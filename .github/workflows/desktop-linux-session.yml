@@ -191,8 +191,9 @@ jobs:
                 "http://os.archlinuxarm.org/os/$file"
             done
             gpg --batch --keyserver hkps://keyserver.ubuntu.com --recv-keys "$ARCH_ARM_SIGNER"
-            gpg --batch --status-fd 1 --verify "$rootfs/ArchLinuxARM-aarch64-latest.tar.gz.sig" \
-              "$rootfs/ArchLinuxARM-aarch64-latest.tar.gz" | grep -q "^\[GNUPG:\] VALIDSIG $ARCH_ARM_SIGNER "
+            gpg_status="$(gpg --batch --status-fd 1 --verify "$rootfs/ArchLinuxARM-aarch64-latest.tar.gz.sig" \
+              "$rootfs/ArchLinuxARM-aarch64-latest.tar.gz")"
+            grep -q "^\[GNUPG:\] VALIDSIG $ARCH_ARM_SIGNER " <<< "$gpg_status"
             sha256sum "$rootfs/ArchLinuxARM-aarch64-latest.tar.gz" | tee build/linux-session-evidence/archlinuxarm.sha256
             image=sesori-archlinuxarm
             docker import "$rootfs/ArchLinuxARM-aarch64-latest.tar.gz" "$image"
