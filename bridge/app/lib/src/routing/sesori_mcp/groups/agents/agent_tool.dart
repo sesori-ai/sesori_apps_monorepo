@@ -1,0 +1,107 @@
+import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolDefinition;
+
+/// The roster tools Sesori's MCP server offers its orchestrators and agents.
+enum AgentTool({
+  required final String wireName,
+  required final String description,
+
+  /// Advertised as MCP's `readOnlyHint`.
+  required final bool readOnly,
+
+  /// The JSON Schema of the tool's arguments, as MCP's `inputSchema`.
+  required final Map<String, Object?> inputSchema,
+}) {
+  getBrief(
+    wireName: "get_brief",
+    readOnly: true,
+    description:
+        "Who you are in Sesori and your instructions. Call it when your conversation starts and again after every "
+        "compaction, because a compaction drops what the brief told you. Sesori and its agents only.",
+    inputSchema: _noArguments,
+  ),
+  listHarnesses(
+    wireName: "list_harnesses",
+    readOnly: true,
+    description:
+        "List the harnesses an agent can run on: the harness id to pass to create_agent, its name, and whether "
+        "it can start now. Sesori only.",
+    inputSchema: _noArguments,
+  ),
+  createAgent(
+    wireName: "create_agent",
+    readOnly: false,
+    description:
+        "Start a new long-lived agent in your profile, with one conversation of its own that runs with every "
+        "action approved. Its role becomes its first instructions, which it reads with get_brief. Sesori only.",
+    inputSchema: {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "A short name, unique in your profile, in up to 40 characters. The user sees it.",
+        },
+        "role": {
+          "type": "string",
+          "description": "What the agent is for and how it works, in up to 4 KB. It becomes its instructions.",
+        },
+        "harness": {"type": "string", "description": "A harness id from list_harnesses."},
+        "model": {
+          "type": "string",
+          "description": "provider/model as the harness names it. The harness's default when left out.",
+        },
+        "folder": {
+          "type": "string",
+          "description":
+              "An absolute path to the folder the agent works in; Sesori lists it as a project. A new empty "
+              "folder of its own when left out.",
+        },
+        "label": {"type": "string", "description": "A short tag the user sees beside the name, in up to 40 characters."},
+      },
+      "required": ["name", "role", "harness"],
+      "additionalProperties": false,
+    },
+  ),
+  listAgents(
+    wireName: "list_agents",
+    readOnly: true,
+    description: "List the agents in your profile, oldest first: id, name, label, harness and whether paused. Sesori only.",
+    inputSchema: _noArguments,
+  ),
+  resumeAgent(
+    wireName: "resume_agent",
+    readOnly: false,
+    description: "Resume an agent in your profile that paused itself. Find ids with list_agents. Sesori only.",
+    inputSchema: {
+      "type": "object",
+      "properties": {
+        "agent_id": {"type": "string"},
+      },
+      "required": ["agent_id"],
+      "additionalProperties": false,
+    },
+  ),
+  pauseSelf(
+    wireName: "pause_self",
+    readOnly: false,
+    description:
+        "Pause yourself until Sesori resumes you, for example when you are blocked or your work is done for now. "
+        "Agents only.",
+    inputSchema: {
+      "type": "object",
+      "properties": {
+        "reason": {"type": "string", "description": "Why, for Sesori and the user."},
+      },
+      "required": ["reason"],
+      "additionalProperties": false,
+    },
+  );
+
+  SesoriToolDefinition get definition =>
+      SesoriToolDefinition(name: wireName, description: description, readOnly: readOnly, inputSchema: inputSchema);
+}
+
+const Map<String, Object?> _noArguments = {
+  "type": "object",
+  "properties": <String, Object?>{},
+  "additionalProperties": false,
+};

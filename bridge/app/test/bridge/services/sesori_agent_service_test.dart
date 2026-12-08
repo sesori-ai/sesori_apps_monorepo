@@ -1,0 +1,470 @@
+import "dart:convert";
+import "dart:io";
+
+import "package:clock/clock.dart";
+import "package:path/path.dart" as p;
+import "package:sesori_bridge/src/api/database/database.dart";
+import "package:sesori_bridge/src/api/filesystem_api.dart";
+import "package:sesori_bridge/src/repositories/learning_repository.dart";
+import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
+import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
+import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
+import "package:sesori_bridge/src/routing/get_agents_handler.dart";
+import "package:sesori_bridge/src/routing/sesori_mcp/groups/agents/agent_tool_group.dart";
+import "package:sesori_bridge/src/services/project_mutation_service.dart";
+import "package:sesori_bridge/src/services/sesori_agent_service.dart";
+import "package:sesori_bridge/src/services/sesori_setup_service.dart";
+import "package:sesori_bridge/src/services/session_creation_service.dart";
+import "package:sesori_bridge/src/services/session_mutation_dispatcher.dart";
+import "package:sesori_bridge/src/services/session_notice_service.dart";
+import "package:sesori_bridge/src/services/session_operation_dispatcher.dart";
+import "package:sesori_shared/sesori_shared.dart";
+import "package:sesori_tool_interface/sesori_tool_interface.dart";
+import "package:test/test.dart";
+
+import "../../helpers/plugin_lifecycle_test_support.dart";
+import "../../helpers/plugin_runtime_test_support.dart";
+import "../../helpers/sesori_roster_test_support.dart";
+import "../../helpers/session_interruption_test_support.dart";
+import "../../helpers/test_database.dart";
+import "../routing/routing_test_helpers.dart";
+
+void main() {
+  late AppDatabase db;
+  late SesoriAgentRepository agents;
+  late LearningRepository learning;
+  late _SessionCreation creation;
+  late _Projects projects;
+  late SesoriAgentService service;
+  late AgentToolGroup group;
+  late String profileA;
+  late String profileB;
+
+  Future<SesoriToolResult> call({
+    required String tool,
+    required String sessionId,
+    Map<String, Object?> arguments = const {},
+  }) => group.call(tool: tool, caller: SesoriToolCaller(sessionId: sessionId), arguments: arguments);
+
+  Future<String> succeeded({
+    required String tool,
+    required String sessionId,
+    Map<String, Object?> arguments = const {},
+  }) async {
+    final result = await call(tool: tool, sessionId: sessionId, arguments: arguments);
+    expect(result, isA<SesoriToolSuccess>(), reason: result.text);
+    return result.text;
+  }
+
+  Future<String> refused({
+    required String tool,
+    required String sessionId,
+    Map<String, Object?> arguments = const {},
+  }) async {
+    final result = await call(tool: tool, sessionId: sessionId, arguments: arguments);
+    expect(result, isA<SesoriToolFailure>(), reason: result.text);
+    return result.text;
+  }
+
+  Future<SesoriAgent> createAgent({required String name}) async {
+    await succeeded(
+      tool: "create_agent",
+      sessionId: "orchestrator-a",
+      arguments: {"name": name, "role": "Write the $name pages.", "harness": "fake"},
+    );
+    return (await agents.membersOfProfile(profileId: profileA)).singleWhere((member) => member.name == name);
+  }
+
+  setUp(() async {
+    db = createTestDatabase();
+    addTearDown(db.close);
+    final plugin = FakeBridgePlugin();
+    final lifecycle = await createSinglePluginLifecycleService(plugin: plugin);
+    final runtime = runtimeForLifecycleService(service: lifecycle) as TestPluginRuntime;
+    runtime.sesoriToolsPluginIds.add(plugin.id);
+    final sessions = singlePluginSessionRepository(
+      plugin: plugin,
+      sessionDao: db.sessionDao,
+      projectsDao: db.projectsDao,
+      unseenCalculator: const SessionUnseenCalculator(),
+      runtime: runtime,
+    );
+    final profiles = await loadTestSesoriProfiles(database: db);
+    agents = await loadTestSesoriAgents(database: db);
+    final operations = SessionOperationDispatcher(sessionRepository: sessions);
+    addTearDown(operations.dispose);
+    final mutations = SessionMutationDispatcher(
+      interruptions: const NoSessionInterruptions(),
+      sessionRepository: sessions,
+      sessionOperationDispatcher: operations,
+    );
+    addTearDown(mutations.dispose);
+    final learningRoot = Directory.systemTemp.createTempSync("sesori_agent_service_test_");
+    addTearDown(() => learningRoot.deleteSync(recursive: true));
+    learning = LearningRepository(
+      files: const FilesystemApi(),
+      directoryOf: ({required profileId}) => p.join(learningRoot.path, profileId),
+    );
+    creation = _SessionCreation(db: db);
+    projects = _Projects();
+    service = SesoriAgentService(
+      agents: agents,
+      learning: learning,
+      setup: SesoriSetupService(
+        profiles: profiles,
+        agents: agents,
+        sessions: sessions,
+        sessionCreation: creation,
+        mutations: mutations,
+        notices: _UnusedNotices(),
+        plugins: lifecycle,
+      ),
+      sessionCreation: creation,
+      mutations: mutations,
+      projects: projects,
+      clock: Clock.fixed(DateTime.utc(2026, 12, 8, 9)),
+    );
+    group = AgentToolGroup(agents: service);
+
+    for (final (name, sessionId) in [("A", "orchestrator-a"), ("B", "orchestrator-b")]) {
+      final profile = await profiles.createProfile(name: name, orchestratorPluginId: "fake");
+      await insertTestSession(
+        db: db,
+        sessionId: sessionId,
+        backendSessionId: "backend-$sessionId",
+        pluginId: "fake",
+        projectId: "/scratch",
+        isDedicated: false,
+        createdAt: 1,
+        worktreePath: null,
+        baseBranch: null,
+        baseCommit: null,
+        agent: null,
+        agentModel: null,
+      );
+      await agents.addAgent(
+        profileId: profile.id,
+        role: SesoriAgentRole.orchestrator,
+        name: "Sesori",
+        label: null,
+        sessionId: sessionId,
+        pluginId: "fake",
+      );
+      if (name == "A") {
+        profileA = profile.id;
+      } else {
+        profileB = profile.id;
+      }
+    }
+    await insertTestSession(
+      db: db,
+      sessionId: "plain",
+      backendSessionId: "backend-plain",
+      pluginId: "fake",
+      projectId: "/repo",
+      isDedicated: false,
+      createdAt: 1,
+      worktreePath: null,
+      baseBranch: null,
+      baseCommit: null,
+      agent: null,
+      agentModel: null,
+    );
+  });
+
+  test("create_agent starts a project-less agent in YOLO, with its role as its instructions", () async {
+    expect(await succeeded(tool: "list_harnesses", sessionId: "orchestrator-a"), "- fake (harness: fake)");
+
+    final created = await succeeded(
+      tool: "create_agent",
+      sessionId: "orchestrator-a",
+      arguments: {
+        "name": " SEO ",
+        "role": "Keep the landing pages ranking.",
+        "harness": "fake",
+        "model": "provider/model/large",
+        "label": "site",
+        // A strict-schema provider fills what it leaves out with "".
+        "folder": "",
+      },
+    );
+
+    final agent = (await agents.membersOfProfile(profileId: profileA)).singleWhere(
+      (member) => member.role == SesoriAgentRole.agent,
+    );
+    expect(created, "Created SEO (id: ${agent.id}). Its role is saved as its instructions.");
+    expect(agent.label, "site");
+    expect(agents.isPivotSession(sessionId: agent.sessionId), isTrue);
+    final (:pluginId, :projectId, :model) = creation.created.single;
+    expect(pluginId, "fake");
+    expect(projectId, isNull);
+    expect(model, const PromptModel(providerID: "provider", modelID: "model/large"));
+    expect((await db.sessionDao.getSession(sessionId: agent.sessionId))?.approvalOverride, SessionApprovalMode.yolo);
+    expect(await learning.readInstructions(member: agent), "Keep the landing pages ranking.");
+
+    expect(
+      await succeeded(tool: "get_brief", sessionId: agent.sessionId),
+      "You are SEO (site), one of Sesori's long-lived agents. Sesori, the user's orchestrator, gives you your work."
+      "\n\nYour instructions:\n\nKeep the landing pages ranking.",
+    );
+    expect(
+      await succeeded(tool: "list_agents", sessionId: "orchestrator-a"),
+      "- SEO (id: ${agent.id})\n  label: site\n  harness: fake\n  running",
+    );
+  });
+
+  test("create_agent works in its folder's catalog project", () async {
+    projects.outcomes["/work/site"] = const OpenProjectSuccess(
+      project: Project(id: "/work/site-id", name: null, path: "/work/site", time: null, voiceGlossaryKey: null),
+    );
+    projects.outcomes["/work/missing"] = const OpenProjectDirectoryNotFound();
+    projects.outcomes["/work/file.txt"] = const OpenProjectPathNotDirectory();
+    Map<String, Object?> inFolder(String folder) => {"name": "Site", "role": "Ship it.", "harness": "fake", "folder": folder};
+
+    expect(
+      await refused(tool: "create_agent", sessionId: "orchestrator-a", arguments: inFolder("work/site")),
+      "folder must be an absolute path.",
+    );
+    expect(
+      await refused(tool: "create_agent", sessionId: "orchestrator-a", arguments: inFolder("/work/missing")),
+      "folder does not exist.",
+    );
+    expect(
+      await refused(tool: "create_agent", sessionId: "orchestrator-a", arguments: inFolder("/work/file.txt")),
+      "folder is not a directory.",
+    );
+    expect(creation.created, isEmpty);
+
+    await succeeded(tool: "create_agent", sessionId: "orchestrator-a", arguments: inFolder("/work/site"));
+    expect(projects.opened, ["/work/missing", "/work/file.txt", "/work/site"]);
+    expect(creation.created.single.projectId, "/work/site-id");
+  });
+
+  test("create_agent refuses a taken name, a harness that cannot run it, and a role over 4 KB", () async {
+    await createAgent(name: "SEO");
+    Map<String, Object?> agent({String name = "Billing", String role = "Bill.", String harness = "fake"}) => {
+      "name": name,
+      "role": role,
+      "harness": harness,
+    };
+
+    for (final (arguments, text) in [
+      (agent(name: "seo"), "Your profile already has a member of that name; pick another."),
+      (agent(name: "sesori"), "Your profile already has a member of that name; pick another."),
+      (agent(name: "x" * 41), "name is longer than 40 characters."),
+      (agent(harness: "codex"), "That harness cannot run an agent. Pick one from list_harnesses."),
+      (agent(role: "a" * 4097), "role is longer than 4096 bytes."),
+      ({...agent(), "label": "y" * 41}, "label is longer than 40 characters."),
+    ]) {
+      final result = await call(tool: "create_agent", sessionId: "orchestrator-a", arguments: arguments);
+      expect(result.text, text, reason: "$arguments");
+    }
+    // The MCP dispatcher words argument errors for every group.
+    expect(
+      call(tool: "create_agent", sessionId: "orchestrator-a", arguments: {...agent(), "model": "large"}),
+      throwsA(isA<InvalidToolArguments>()),
+    );
+    expect(creation.created, hasLength(1));
+
+    // Another profile may reuse the name.
+    await succeeded(
+      tool: "create_agent",
+      sessionId: "orchestrator-b",
+      arguments: {"name": "SEO", "role": "Rank.", "harness": "fake"},
+    );
+  });
+
+  test("each tool checks the caller's role and keeps the orchestrator to its own profile", () async {
+    final seo = await createAgent(name: "SEO");
+    await succeeded(tool: "pause_self", sessionId: seo.sessionId, arguments: {"reason": "Waiting on access"});
+
+    for (final tool in ["get_brief", "list_harnesses", "list_agents"]) {
+      expect(await refused(tool: tool, sessionId: "plain"), "Only Sesori and its agents use these tools.");
+    }
+    for (final tool in ["list_harnesses", "list_agents"]) {
+      expect(await refused(tool: tool, sessionId: seo.sessionId), "Only Sesori, the orchestrator, can do this.");
+    }
+    expect(
+      await refused(
+        tool: "create_agent",
+        sessionId: seo.sessionId,
+        arguments: {"name": "Helper", "role": "Help.", "harness": "fake"},
+      ),
+      "Only Sesori, the orchestrator, can do this.",
+    );
+    expect(
+      await refused(tool: "resume_agent", sessionId: seo.sessionId, arguments: {"agent_id": seo.id}),
+      "Only Sesori, the orchestrator, can do this.",
+    );
+    expect(
+      await refused(tool: "pause_self", sessionId: "orchestrator-a", arguments: {"reason": "Tired"}),
+      "Only an agent can pause itself; Sesori cannot be paused.",
+    );
+
+    expect(
+      await succeeded(tool: "list_agents", sessionId: "orchestrator-b"),
+      "Your profile has no agents yet. Start one with create_agent.",
+    );
+    final orchestratorA = await agents.agentForSession(sessionId: "orchestrator-a");
+    for (final agentId in [seo.id, orchestratorA?.id, "agent-missing"]) {
+      expect(
+        await refused(tool: "resume_agent", sessionId: "orchestrator-b", arguments: {"agent_id": agentId}),
+        "Your profile has no agent of that id. Find ids with list_agents.",
+      );
+    }
+    expect((await agents.agentById(agentId: seo.id))?.pause?.reason, "Waiting on access");
+  });
+
+  test("an agent pauses itself until the orchestrator resumes it", () async {
+    final seo = await createAgent(name: "SEO");
+
+    expect(
+      await succeeded(tool: "pause_self", sessionId: seo.sessionId, arguments: {"reason": "Blocked on review"}),
+      "You are paused (Blocked on review) until Sesori resumes you. End your turn now.",
+    );
+    // A second pause keeps the first.
+    await succeeded(tool: "pause_self", sessionId: seo.sessionId, arguments: {"reason": "Still blocked"});
+    expect(
+      (await agents.agentById(agentId: seo.id))?.pause,
+      isA<SesoriAgentPause>()
+          .having((pause) => pause.reason, "reason", "Blocked on review")
+          .having((pause) => pause.pausedAt, "pausedAt", DateTime.utc(2026, 12, 8, 9)),
+    );
+    expect(await succeeded(tool: "get_brief", sessionId: seo.sessionId), contains("You are paused (Blocked on review)."));
+    expect(await succeeded(tool: "list_agents", sessionId: "orchestrator-a"), endsWith("  paused: Blocked on review"));
+
+    expect(
+      await succeeded(tool: "resume_agent", sessionId: "orchestrator-a", arguments: {"agent_id": seo.id}),
+      "Resumed SEO.",
+    );
+    expect((await agents.agentById(agentId: seo.id))?.pause, isNull);
+    expect(
+      await refused(tool: "resume_agent", sessionId: "orchestrator-a", arguments: {"agent_id": seo.id}),
+      "That agent is not paused.",
+    );
+  });
+
+  test("get_brief gives the orchestrator its instructions once it has some", () async {
+    final orchestrator = await agents.agentForSession(sessionId: "orchestrator-a") ?? fail("no orchestrator");
+
+    expect(await succeeded(tool: "get_brief", sessionId: "orchestrator-a"), endsWith("You have no instructions yet."));
+
+    await learning.writeInstructions(member: orchestrator, text: "Report every morning.");
+    expect(
+      await succeeded(tool: "get_brief", sessionId: "orchestrator-a"),
+      allOf(startsWith("You are Sesori, the user's orchestrator"), endsWith("Your instructions:\n\nReport every morning.")),
+    );
+  });
+
+  test("GET /agents lists one profile's agents, and needs the profile", () async {
+    final seo = await createAgent(name: "SEO");
+    await succeeded(tool: "pause_self", sessionId: seo.sessionId, arguments: {"reason": "Done for now"});
+    final handler = GetAgentsHandler(agents: service);
+
+    Future<RelayResponse> get(String path) {
+      final request = makeRequest("GET", path);
+      expect(handler.canHandle(request), isTrue);
+      return handler.handleInternal(request: request, targetParams: handler.extractTargetParams(target: Uri.parse(path)));
+    }
+
+    final response = await get("/agents?profile=$profileA");
+    expect(response.status, 200);
+    expect(
+      SesoriAgentList.fromJson(jsonDecode(response.body ?? "") as Map<String, dynamic>),
+      SesoriAgentList(
+        agents: [
+          SesoriAgentSummary(
+            id: seo.id,
+            name: "SEO",
+            label: null,
+            pluginId: "fake",
+            sessionId: seo.sessionId,
+            pause: SesoriAgentPauseSummary(
+              pausedAt: DateTime.utc(2026, 12, 8, 9).millisecondsSinceEpoch,
+              reason: "Done for now",
+            ),
+          ),
+        ],
+      ),
+    );
+    final other = await get("/agents?profile=$profileB");
+    expect(jsonDecode(other.body ?? ""), {"agents": <Object?>[]});
+    expect((await get("/agents")).status, 400);
+  });
+}
+
+/// Stores each agent's session as the real service does: the session row and
+/// what `register` records, in one transaction.
+class _SessionCreation({required final AppDatabase db}) implements SessionCreationService {
+  final List<({String pluginId, String? projectId, PromptModel? model})> created = [];
+
+  @override
+  Future<Session> createSesoriSession({
+    required String pluginId,
+    required String? projectId,
+    required PromptModel? model,
+    required Future<void> Function({required String sessionId}) register,
+  }) async {
+    created.add((pluginId: pluginId, projectId: projectId, model: model));
+    final sessionId = "agent-session-${created.length}";
+    final project = projectId ?? "/scratch";
+    await db.transaction(() async {
+      await insertTestSession(
+        db: db,
+        sessionId: sessionId,
+        backendSessionId: "backend-$sessionId",
+        pluginId: pluginId,
+        projectId: project,
+        isDedicated: false,
+        createdAt: created.length + 1,
+        worktreePath: null,
+        baseBranch: null,
+        baseCommit: null,
+        agent: null,
+        agentModel: null,
+      );
+      await register(sessionId: sessionId);
+    });
+    return Session(
+      approvalOverride: null,
+      autoContinuation: null,
+      branchName: null,
+      id: sessionId,
+      pluginId: pluginId,
+      projectID: project,
+      directory: project,
+      parentID: null,
+      title: null,
+      time: null,
+      promptDefaults: null,
+      lastUserActivityAt: null,
+      pinOrder: null,
+      scheduledTask: null,
+      interruption: null,
+      forkedFrom: null,
+    );
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Projects() implements ProjectMutationService {
+  final Map<String, OpenProjectOutcome> outcomes = {};
+  final List<String> opened = [];
+
+  @override
+  Future<OpenProjectOutcome> openProject({required String path, required OpenProjectGitAction gitAction}) async {
+    expect(gitAction, OpenProjectGitAction.openWithoutGit);
+    opened.add(path);
+    return outcomes[path] ?? fail("unexpected folder $path");
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _UnusedNotices() implements SessionNoticeService {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}

@@ -1,0 +1,497 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// coverage:ignore-file
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
+// ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
+
+part of 'sesori_agent_list.dart';
+
+// **************************************************************************
+// FreezedGenerator
+// **************************************************************************
+
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// dart format off
+T _$identity<T>(T value) => value;
+
+/// @nodoc
+mixin _$SesoriAgentList {
+
+/// Oldest first.
+ List<SesoriAgentSummary> get agents;
+/// Create a copy of SesoriAgentList
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriAgentListCopyWith<SesoriAgentList> get copyWith => _$SesoriAgentListCopyWithImpl<SesoriAgentList>(this as SesoriAgentList, _$identity);
+
+  /// Serializes this SesoriAgentList to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as SesoriAgentList;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriAgentList&&const DeepCollectionEquality().equals(other.agents, _this.agents));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as SesoriAgentList;
+  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.agents));
+}
+
+@override
+String toString() {
+  final _this = this as SesoriAgentList;
+  return 'SesoriAgentList(agents: ${_this.agents})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriAgentListCopyWith<$Res>  {
+  factory $SesoriAgentListCopyWith(SesoriAgentList value, $Res Function(SesoriAgentList) _then) = _$SesoriAgentListCopyWithImpl;
+@useResult
+$Res call({
+ List<SesoriAgentSummary> agents
+});
+
+
+
+
+}
+/// @nodoc
+class _$SesoriAgentListCopyWithImpl<$Res>
+    implements $SesoriAgentListCopyWith<$Res> {
+  _$SesoriAgentListCopyWithImpl(this._self, this._then);
+
+  final SesoriAgentList _self;
+  final $Res Function(SesoriAgentList) _then;
+
+/// Create a copy of SesoriAgentList
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? agents = null,}) {
+  return _then(SesoriAgentList(
+agents: null == agents ? _self.agents : agents // ignore: cast_nullable_to_non_nullable
+as List<SesoriAgentSummary>,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class _SesoriAgentList implements SesoriAgentList {
+  const _SesoriAgentList({required  List<SesoriAgentSummary> agents}): _agents = agents;
+  factory _SesoriAgentList.fromJson(Map<String, dynamic> json) => _$SesoriAgentListFromJson(json);
+
+/// Oldest first.
+ final  List<SesoriAgentSummary> _agents;
+/// Oldest first.
+@override List<SesoriAgentSummary> get agents {
+  if (_agents is EqualUnmodifiableListView) return _agents;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_agents);
+}
+
+
+/// Create a copy of SesoriAgentList
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$SesoriAgentListCopyWith<_SesoriAgentList> get copyWith => __$SesoriAgentListCopyWithImpl<_SesoriAgentList>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriAgentListToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriAgentList&&const DeepCollectionEquality().equals(other.agents, _agents));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_agents));
+}
+
+@override
+String toString() {
+    return 'SesoriAgentList(agents: $agents)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$SesoriAgentListCopyWith<$Res> implements $SesoriAgentListCopyWith<$Res> {
+  factory _$SesoriAgentListCopyWith(_SesoriAgentList value, $Res Function(_SesoriAgentList) _then) = __$SesoriAgentListCopyWithImpl;
+@override @useResult
+$Res call({
+ List<SesoriAgentSummary> agents
+});
+
+
+
+
+}
+/// @nodoc
+class __$SesoriAgentListCopyWithImpl<$Res>
+    implements _$SesoriAgentListCopyWith<$Res> {
+  __$SesoriAgentListCopyWithImpl(this._self, this._then);
+
+  final _SesoriAgentList _self;
+  final $Res Function(_SesoriAgentList) _then;
+
+/// Create a copy of SesoriAgentList
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? agents = null,}) {
+  return _then(_SesoriAgentList(
+agents: null == agents ? _self._agents : agents // ignore: cast_nullable_to_non_nullable
+as List<SesoriAgentSummary>,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
+mixin _$SesoriAgentSummary {
+
+ String get id; String get name;/// A short tag the orchestrator gave the agent, if any.
+ String? get label;/// The harness its session runs on.
+ String get pluginId; String get sessionId;/// Null while it runs.
+ SesoriAgentPauseSummary? get pause;
+/// Create a copy of SesoriAgentSummary
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriAgentSummaryCopyWith<SesoriAgentSummary> get copyWith => _$SesoriAgentSummaryCopyWithImpl<SesoriAgentSummary>(this as SesoriAgentSummary, _$identity);
+
+  /// Serializes this SesoriAgentSummary to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as SesoriAgentSummary;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriAgentSummary&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.label, _this.label) || other.label == _this.label)&&(identical(other.pluginId, _this.pluginId) || other.pluginId == _this.pluginId)&&(identical(other.sessionId, _this.sessionId) || other.sessionId == _this.sessionId)&&(identical(other.pause, _this.pause) || other.pause == _this.pause));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as SesoriAgentSummary;
+  return Object.hash(runtimeType,_this.id,_this.name,_this.label,_this.pluginId,_this.sessionId,_this.pause);
+}
+
+@override
+String toString() {
+  final _this = this as SesoriAgentSummary;
+  return 'SesoriAgentSummary(id: ${_this.id}, name: ${_this.name}, label: ${_this.label}, pluginId: ${_this.pluginId}, sessionId: ${_this.sessionId}, pause: ${_this.pause})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriAgentSummaryCopyWith<$Res>  {
+  factory $SesoriAgentSummaryCopyWith(SesoriAgentSummary value, $Res Function(SesoriAgentSummary) _then) = _$SesoriAgentSummaryCopyWithImpl;
+@useResult
+$Res call({
+ String id, String name, String? label, String pluginId, String sessionId, SesoriAgentPauseSummary? pause
+});
+
+
+$SesoriAgentPauseSummaryCopyWith<$Res>? get pause;
+
+}
+/// @nodoc
+class _$SesoriAgentSummaryCopyWithImpl<$Res>
+    implements $SesoriAgentSummaryCopyWith<$Res> {
+  _$SesoriAgentSummaryCopyWithImpl(this._self, this._then);
+
+  final SesoriAgentSummary _self;
+  final $Res Function(SesoriAgentSummary) _then;
+
+/// Create a copy of SesoriAgentSummary
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? label = freezed,Object? pluginId = null,Object? sessionId = null,Object? pause = freezed,}) {
+  return _then(SesoriAgentSummary(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as String,label: freezed == label ? _self.label : label // ignore: cast_nullable_to_non_nullable
+as String?,pluginId: null == pluginId ? _self.pluginId : pluginId // ignore: cast_nullable_to_non_nullable
+as String,sessionId: null == sessionId ? _self.sessionId : sessionId // ignore: cast_nullable_to_non_nullable
+as String,pause: freezed == pause ? _self.pause : pause // ignore: cast_nullable_to_non_nullable
+as SesoriAgentPauseSummary?,
+  ));
+}
+/// Create a copy of SesoriAgentSummary
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$SesoriAgentPauseSummaryCopyWith<$Res>? get pause {
+    if (_self.pause == null) {
+    return null;
+  }
+
+  return $SesoriAgentPauseSummaryCopyWith<$Res>(_self.pause!, (value) {
+    return _then(_self.copyWith(pause: value));
+  });
+}
+}
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class _SesoriAgentSummary implements SesoriAgentSummary {
+  const _SesoriAgentSummary({required this.id, required this.name, required this.label, required this.pluginId, required this.sessionId, required this.pause});
+  factory _SesoriAgentSummary.fromJson(Map<String, dynamic> json) => _$SesoriAgentSummaryFromJson(json);
+
+@override final  String id;
+@override final  String name;
+/// A short tag the orchestrator gave the agent, if any.
+@override final  String? label;
+/// The harness its session runs on.
+@override final  String pluginId;
+@override final  String sessionId;
+/// Null while it runs.
+@override final  SesoriAgentPauseSummary? pause;
+
+/// Create a copy of SesoriAgentSummary
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$SesoriAgentSummaryCopyWith<_SesoriAgentSummary> get copyWith => __$SesoriAgentSummaryCopyWithImpl<_SesoriAgentSummary>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriAgentSummaryToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriAgentSummary&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.label, label) || other.label == label)&&(identical(other.pluginId, pluginId) || other.pluginId == pluginId)&&(identical(other.sessionId, sessionId) || other.sessionId == sessionId)&&(identical(other.pause, pause) || other.pause == pause));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,id,name,label,pluginId,sessionId,pause);
+}
+
+@override
+String toString() {
+    return 'SesoriAgentSummary(id: $id, name: $name, label: $label, pluginId: $pluginId, sessionId: $sessionId, pause: $pause)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$SesoriAgentSummaryCopyWith<$Res> implements $SesoriAgentSummaryCopyWith<$Res> {
+  factory _$SesoriAgentSummaryCopyWith(_SesoriAgentSummary value, $Res Function(_SesoriAgentSummary) _then) = __$SesoriAgentSummaryCopyWithImpl;
+@override @useResult
+$Res call({
+ String id, String name, String? label, String pluginId, String sessionId, SesoriAgentPauseSummary? pause
+});
+
+
+@override $SesoriAgentPauseSummaryCopyWith<$Res>? get pause;
+
+}
+/// @nodoc
+class __$SesoriAgentSummaryCopyWithImpl<$Res>
+    implements _$SesoriAgentSummaryCopyWith<$Res> {
+  __$SesoriAgentSummaryCopyWithImpl(this._self, this._then);
+
+  final _SesoriAgentSummary _self;
+  final $Res Function(_SesoriAgentSummary) _then;
+
+/// Create a copy of SesoriAgentSummary
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? label = freezed,Object? pluginId = null,Object? sessionId = null,Object? pause = freezed,}) {
+  return _then(_SesoriAgentSummary(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as String,label: freezed == label ? _self.label : label // ignore: cast_nullable_to_non_nullable
+as String?,pluginId: null == pluginId ? _self.pluginId : pluginId // ignore: cast_nullable_to_non_nullable
+as String,sessionId: null == sessionId ? _self.sessionId : sessionId // ignore: cast_nullable_to_non_nullable
+as String,pause: freezed == pause ? _self.pause : pause // ignore: cast_nullable_to_non_nullable
+as SesoriAgentPauseSummary?,
+  ));
+}
+
+/// Create a copy of SesoriAgentSummary
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$SesoriAgentPauseSummaryCopyWith<$Res>? get pause {
+    if (_self.pause == null) {
+    return null;
+  }
+
+  return $SesoriAgentPauseSummaryCopyWith<$Res>(_self.pause!, (value) {
+    return _then(_self.copyWith(pause: value));
+  });
+}
+}
+
+
+/// @nodoc
+mixin _$SesoriAgentPauseSummary {
+
+/// UTC milliseconds.
+ int get pausedAt; String get reason;
+/// Create a copy of SesoriAgentPauseSummary
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriAgentPauseSummaryCopyWith<SesoriAgentPauseSummary> get copyWith => _$SesoriAgentPauseSummaryCopyWithImpl<SesoriAgentPauseSummary>(this as SesoriAgentPauseSummary, _$identity);
+
+  /// Serializes this SesoriAgentPauseSummary to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as SesoriAgentPauseSummary;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriAgentPauseSummary&&(identical(other.pausedAt, _this.pausedAt) || other.pausedAt == _this.pausedAt)&&(identical(other.reason, _this.reason) || other.reason == _this.reason));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as SesoriAgentPauseSummary;
+  return Object.hash(runtimeType,_this.pausedAt,_this.reason);
+}
+
+@override
+String toString() {
+  final _this = this as SesoriAgentPauseSummary;
+  return 'SesoriAgentPauseSummary(pausedAt: ${_this.pausedAt}, reason: ${_this.reason})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriAgentPauseSummaryCopyWith<$Res>  {
+  factory $SesoriAgentPauseSummaryCopyWith(SesoriAgentPauseSummary value, $Res Function(SesoriAgentPauseSummary) _then) = _$SesoriAgentPauseSummaryCopyWithImpl;
+@useResult
+$Res call({
+ int pausedAt, String reason
+});
+
+
+
+
+}
+/// @nodoc
+class _$SesoriAgentPauseSummaryCopyWithImpl<$Res>
+    implements $SesoriAgentPauseSummaryCopyWith<$Res> {
+  _$SesoriAgentPauseSummaryCopyWithImpl(this._self, this._then);
+
+  final SesoriAgentPauseSummary _self;
+  final $Res Function(SesoriAgentPauseSummary) _then;
+
+/// Create a copy of SesoriAgentPauseSummary
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? pausedAt = null,Object? reason = null,}) {
+  return _then(SesoriAgentPauseSummary(
+pausedAt: null == pausedAt ? _self.pausedAt : pausedAt // ignore: cast_nullable_to_non_nullable
+as int,reason: null == reason ? _self.reason : reason // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class _SesoriAgentPauseSummary implements SesoriAgentPauseSummary {
+  const _SesoriAgentPauseSummary({required this.pausedAt, required this.reason});
+  factory _SesoriAgentPauseSummary.fromJson(Map<String, dynamic> json) => _$SesoriAgentPauseSummaryFromJson(json);
+
+/// UTC milliseconds.
+@override final  int pausedAt;
+@override final  String reason;
+
+/// Create a copy of SesoriAgentPauseSummary
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$SesoriAgentPauseSummaryCopyWith<_SesoriAgentPauseSummary> get copyWith => __$SesoriAgentPauseSummaryCopyWithImpl<_SesoriAgentPauseSummary>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriAgentPauseSummaryToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriAgentPauseSummary&&(identical(other.pausedAt, pausedAt) || other.pausedAt == pausedAt)&&(identical(other.reason, reason) || other.reason == reason));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,pausedAt,reason);
+}
+
+@override
+String toString() {
+    return 'SesoriAgentPauseSummary(pausedAt: $pausedAt, reason: $reason)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$SesoriAgentPauseSummaryCopyWith<$Res> implements $SesoriAgentPauseSummaryCopyWith<$Res> {
+  factory _$SesoriAgentPauseSummaryCopyWith(_SesoriAgentPauseSummary value, $Res Function(_SesoriAgentPauseSummary) _then) = __$SesoriAgentPauseSummaryCopyWithImpl;
+@override @useResult
+$Res call({
+ int pausedAt, String reason
+});
+
+
+
+
+}
+/// @nodoc
+class __$SesoriAgentPauseSummaryCopyWithImpl<$Res>
+    implements _$SesoriAgentPauseSummaryCopyWith<$Res> {
+  __$SesoriAgentPauseSummaryCopyWithImpl(this._self, this._then);
+
+  final _SesoriAgentPauseSummary _self;
+  final $Res Function(_SesoriAgentPauseSummary) _then;
+
+/// Create a copy of SesoriAgentPauseSummary
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? pausedAt = null,Object? reason = null,}) {
+  return _then(_SesoriAgentPauseSummary(
+pausedAt: null == pausedAt ? _self.pausedAt : pausedAt // ignore: cast_nullable_to_non_nullable
+as int,reason: null == reason ? _self.reason : reason // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+// dart format on

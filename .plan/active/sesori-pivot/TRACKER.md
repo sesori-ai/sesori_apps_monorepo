@@ -10,7 +10,7 @@ Status values: `pending`, `in-progress`, `done`, `blocked`. Step details live in
 | 2 | Profiles, roster and the notice wire | done |
 | 3 | Setup and the always-on grant | done |
 | 4 | Guards and orchestrator recovery | pending |
-| 5 | Agent roster tools and instructions storage | pending |
+| 5 | Agent roster tools and instructions storage | done |
 | 6 | Messaging outbox | pending |
 | 7 | Work lists | pending |
 | 8 | Duties and Calendar data | pending |

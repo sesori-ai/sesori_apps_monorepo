@@ -20,7 +20,8 @@ Each entry: what it is, where it lives, and why it is still needed.
 - The toggle-based grant for non-pivot sessions (the `agent-tools` master
   switch and per-group toggles narrowing `SesoriMcpAccessService.groupsFor`,
   and `mint` adding the toggles before any profile exists): 1.x sessions still
-  get their tools from the settings toggles.
+  get their tools from the settings toggles. `SesoriToolGroupIds.toggled`
+  (the groups with a switch, unlike `agents`) goes with them.
 
 ## Client
 

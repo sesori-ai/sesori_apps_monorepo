@@ -414,3 +414,32 @@ _CancelWakeUpArguments _$CancelWakeUpArgumentsFromJson(Map json) =>
 Map<String, dynamic> _$CancelWakeUpArgumentsToJson(
   _CancelWakeUpArguments instance,
 ) => <String, dynamic>{'wakeup_id': instance.wakeUpId};
+
+_CreateAgentArguments _$CreateAgentArgumentsFromJson(Map json) =>
+    $checkedCreate('_CreateAgentArguments', json, ($checkedConvert) {
+      final val = _CreateAgentArguments(
+        name: $checkedConvert('name', (v) => v as String),
+        role: $checkedConvert('role', (v) => v as String),
+        harness: $checkedConvert('harness', (v) => v as String),
+        model: $checkedConvert('model', (v) => v as String?),
+        folder: $checkedConvert('folder', (v) => v as String?),
+        label: $checkedConvert('label', (v) => v as String?),
+      );
+      return val;
+    });
+
+_AgentIdArguments _$AgentIdArgumentsFromJson(Map json) =>
+    $checkedCreate('_AgentIdArguments', json, ($checkedConvert) {
+      final val = _AgentIdArguments(
+        agentId: $checkedConvert('agent_id', (v) => v as String),
+      );
+      return val;
+    }, fieldKeyMap: const {'agentId': 'agent_id'});
+
+_PauseSelfArguments _$PauseSelfArgumentsFromJson(Map json) =>
+    $checkedCreate('_PauseSelfArguments', json, ($checkedConvert) {
+      final val = _PauseSelfArguments(
+        reason: $checkedConvert('reason', (v) => v as String),
+      );
+      return val;
+    });

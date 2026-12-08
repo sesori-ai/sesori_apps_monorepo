@@ -59,7 +59,7 @@ class SesoriSetupService({
               orchestratorMissing: !withOrchestrator.contains(profile.id),
             ),
       ],
-      eligibleHarnesses: _eligibleHarnesses(),
+      eligibleHarnesses: eligibleHarnesses(),
     );
   }
 
@@ -74,13 +74,15 @@ class SesoriSetupService({
       if (_profiles.hasProfiles) throw const SesoriSetupRefusedException(reason: SesoriSetupRefusal.alreadySetUp);
       final name = profileName.trim();
       if (name.isEmpty) throw const SesoriSetupRefusedException(reason: SesoriSetupRefusal.blankName);
-      final harness = _eligibleHarnesses().where((harness) => harness.pluginId == pluginId).firstOrNull;
+      final harness = eligibleHarnesses().where((harness) => harness.pluginId == pluginId).firstOrNull;
       if (harness == null) throw const SesoriSetupRefusedException(reason: SesoriSetupRefusal.harnessNotEligible);
       if (!harness.available) throw const SesoriSetupRefusedException(reason: SesoriSetupRefusal.harnessUnavailable);
 
       final profile = await _profiles.createProfile(name: name, orchestratorPluginId: pluginId);
       final session = await _sessionCreation.createSesoriSession(
         pluginId: pluginId,
+        projectId: null,
+        model: null,
         register: ({required sessionId}) => _agents.addAgent(
           profileId: profile.id,
           role: SesoriAgentRole.orchestrator,
@@ -109,7 +111,9 @@ class SesoriSetupService({
     },
   );
 
-  List<SesoriEligibleHarness> _eligibleHarnesses() => [
+  /// Every harness that serves Sesori's tools, and whether each can start a
+  /// session now.
+  List<SesoriEligibleHarness> eligibleHarnesses() => [
     for (final metadata in _plugins.metadataSnapshot)
       if (_sessions.sesoriToolsSupported(pluginId: metadata.id))
         SesoriEligibleHarness(

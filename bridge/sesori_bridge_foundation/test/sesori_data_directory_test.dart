@@ -79,6 +79,13 @@ void main() {
       expect(sesoriCommandOutputDirectory(), path.join(home, ".sesori", "command-output"));
     });
 
+    test("puts a profile's learning in <home>/.sesori/profiles/<id>/learning", () {
+      expect(
+        sesoriProfileLearningDirectory(profileId: "profile-1"),
+        path.join(home, ".sesori", "profiles", "profile-1", "learning"),
+      );
+    });
+
     test("keeps both roots under one .sesori folder", () {
       expect(path.dirname(sesoriWorktreesDirectory()), path.dirname(sesoriScratchDirectory()));
     });
