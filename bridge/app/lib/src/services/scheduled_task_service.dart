@@ -182,33 +182,17 @@ class ScheduledTaskService({
   }
 
   void _validateSchedule({required TaskSchedule schedule}) {
-    final valid = switch (schedule) {
-      TaskScheduleOnce(:final at) => _isValidLocalDateTime(local: at),
-      TaskScheduleDaily(:final time) || TaskScheduleWeekdays(:final time) => _isValidTime(time: time),
-      TaskScheduleWeekly(:final days, :final time) => days.isNotEmpty && _isValidTime(time: time),
-      TaskScheduleEveryHours(:final hours, :final start) =>
-        hours >= 1 && hours <= 12
-            ? _isValidLocalDateTime(local: start)
-            : _refuse(code: ScheduledTaskErrorCode.hoursOutOfRange),
-      TaskScheduleUnknown() => _refuse(code: ScheduledTaskErrorCode.unsupportedByBridge),
-    };
-    if (!valid) _refuse(code: ScheduledTaskErrorCode.invalidSchedule);
+    switch (_calculator.scheduleProblem(schedule: schedule)) {
+      case null:
+        return;
+      case TaskScheduleProblem.invalid:
+        _refuse(code: ScheduledTaskErrorCode.invalidSchedule);
+      case TaskScheduleProblem.hoursOutOfRange:
+        _refuse(code: ScheduledTaskErrorCode.hoursOutOfRange);
+      case TaskScheduleProblem.unsupported:
+        _refuse(code: ScheduledTaskErrorCode.unsupportedByBridge);
+    }
   }
-
-  static bool _isValidTime({required TaskTimeOfDay time}) => _isValidClock(hour: time.hour, minute: time.minute);
-
-  static bool _isValidLocalDateTime({required TaskLocalDateTime local}) {
-    // Years outside 1–9999 are not a real schedule, and DateTime rejects the
-    // far ones outright.
-    if (local.year < 1 || local.year > 9999) return false;
-    if (local.month < 1 || local.month > 12 || local.day < 1) return false;
-    // Day 0 of the next month is this month's last day.
-    final daysInMonth = DateTime.utc(local.year, local.month + 1, 0).day;
-    return local.day <= daysInMonth && _isValidClock(hour: local.hour, minute: local.minute);
-  }
-
-  static bool _isValidClock({required int hour, required int minute}) =>
-      hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59;
 
   /// A same-session task keeps its session only while it still runs in the
   /// same project, harness and worktree setup; otherwise the next run starts a

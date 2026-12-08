@@ -6,6 +6,7 @@ import "../../../../repositories/models/task_command_edit.dart";
 import "../../../../services/scheduled_task_agent_service.dart";
 import "../../models/sesori_mcp_tool_arguments.dart";
 import "../in_app_tool_texts.dart";
+import "../schedule_tool_schema.dart";
 import "scheduled_task_tool.dart";
 import "scheduled_task_tool_result_formatter.dart";
 
@@ -21,13 +22,7 @@ class ScheduledTaskToolGroup({
   static const SesoriToolArgumentParser _arguments = SesoriToolArgumentParser(
     nestedPlaces: {},
     kindFields: {
-      "schedule": {
-        "once": ["at"],
-        "daily": ["time"],
-        "weekdays": ["time"],
-        "weekly": ["days", "time"],
-        "everyHours": ["hours", "start"],
-      },
+      "schedule": scheduleKindFields,
       "run_mode": {
         "newSession": [],
         "sameSession": ["autoCompact"],

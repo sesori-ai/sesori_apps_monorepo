@@ -16,6 +16,7 @@ import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/services/agent_page_answer_notice_builder.dart";
 import "package:sesori_bridge/src/services/agent_page_service.dart";
 import "package:sesori_bridge/src/services/archived_session_validator.dart";
+import "package:sesori_bridge/src/services/page_answer_text_builder.dart";
 import "package:sesori_bridge/src/services/page_draft_service.dart";
 import "package:sesori_bridge/src/services/page_submission_validator.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
@@ -79,7 +80,7 @@ PageDraftService buildTestPageDraftService({required String imagesRoot}) => Page
       validator: const PageSubmissionValidator(),
       archive: ArchivedSessionValidator(sessionRepository: sessions),
       notices: notices,
-      noticeBuilder: const AgentPageAnswerNoticeBuilder(),
+      noticeBuilder: const AgentPageAnswerNoticeBuilder(text: PageAnswerTextBuilder()),
     ),
   );
 }

@@ -1,0 +1,119 @@
+import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolDefinition;
+
+import "../schedule_tool_schema.dart";
+
+/// The `owner` value that gives a duty to Sesori itself.
+const String sesoriOwner = "sesori";
+
+const Map<String, Object?> _dutyId = {"type": "string"};
+const Map<String, Object?> _label = {
+  "type": "string",
+  "description": "A short tag shown beside the duty in the user's Calendar, up to 40 characters.",
+};
+const String _ownerDescription = 'An agent id from list_agents, or "$sesoriOwner" for yourself.';
+const Map<String, Object?> _owner = {"type": "string", "description": _ownerDescription};
+const Map<String, Object?> _itemSummary = {
+  "type": "string",
+  "description": "The item's summary: what done looks like, up to 2,000 characters.",
+};
+const Map<String, Object?> _itemDetails = {
+  "type": "string",
+  "description": "The item's details, up to 16,000 characters.",
+};
+const Map<String, Object?> _itemSubtasks = {
+  "type": "array",
+  "items": {"type": "string"},
+  "description": "The item's steps, in order, each up to 500 characters.",
+};
+
+/// The tools Sesori's orchestrator keeps its profile's duties with; an agent
+/// lists and edits the duties it owns.
+enum DutyTool({
+  required final String wireName,
+  required final String description,
+
+  /// Advertised as MCP's `readOnlyHint`.
+  required final bool readOnly,
+
+  /// The JSON Schema of the tool's arguments, as MCP's `inputSchema`.
+  required final Map<String, Object?> inputSchema,
+}) {
+  listDuties(
+    wireName: "list_duties",
+    readOnly: true,
+    description:
+        "List duties with their ids, owners, schedules and next fire: every duty of your profile for Sesori, the "
+        "duties you own for an agent.",
+    inputSchema: {"type": "object", "properties": {}, "additionalProperties": false},
+  ),
+  createDuty(
+    wireName: "create_duty",
+    readOnly: false,
+    description:
+        "Sesori only. Create a duty: recurring work that, each time it is due, adds one item to its owner's work "
+        "list and tells the owner after its turn. The user sees duties in their Calendar.",
+    inputSchema: {
+      "type": "object",
+      "properties": {
+        "name": {"type": "string", "description": "The duty's name, up to 200 characters."},
+        "label": _label,
+        "owner": {"type": "string", "description": "$_ownerDescription Defaults to yourself."},
+        "schedule": {...scheduleSchema, "description": scheduleDescription},
+        "time_zone": {"type": "string", "description": timeZoneDescription},
+        "item_name": {
+          "type": "string",
+          "description": "The name of the item each fire adds, up to 200 characters. Defaults to the duty's name.",
+        },
+        "item_summary": _itemSummary,
+        "item_details": _itemDetails,
+        "item_subtasks": _itemSubtasks,
+      },
+      "required": ["name", "schedule", "time_zone"],
+      "additionalProperties": false,
+    },
+  ),
+  updateDuty(
+    wireName: "update_duty",
+    readOnly: false,
+    description:
+        "Change a duty; leave out what stays. Sesori changes any duty of its profile and alone changes its owner; "
+        "an agent changes the duties it owns. A new schedule or time zone, or turning it back on, counts its next "
+        "fire from now.",
+    inputSchema: {
+      "type": "object",
+      "properties": {
+        "duty_id": _dutyId,
+        "name": {"type": "string"},
+        "label": _label,
+        "owner": _owner,
+        "schedule": {...scheduleSchema, "description": "Same as create_duty."},
+        "time_zone": {"type": "string"},
+        "item_name": {"type": "string"},
+        "item_summary": _itemSummary,
+        "item_details": _itemDetails,
+        "item_subtasks": {
+          "type": "array",
+          "items": {"type": "string"},
+          "description": "Replaces every step; each up to 500 characters.",
+        },
+        "enabled": {"type": "boolean", "description": "false stops the duty firing until it is turned back on."},
+      },
+      "required": ["duty_id"],
+      "additionalProperties": false,
+    },
+  ),
+  deleteDuty(
+    wireName: "delete_duty",
+    readOnly: false,
+    description: "Sesori only. Delete a duty. Items it already added stay on their work lists.",
+    inputSchema: {
+      "type": "object",
+      "properties": {"duty_id": _dutyId},
+      "required": ["duty_id"],
+      "additionalProperties": false,
+    },
+  );
+
+  SesoriToolDefinition get definition =>
+      SesoriToolDefinition(name: wireName, description: description, readOnly: readOnly, inputSchema: inputSchema);
+}

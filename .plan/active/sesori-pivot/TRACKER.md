@@ -13,11 +13,11 @@ Status values: `pending`, `in-progress`, `done`, `blocked`. Step details live in
 | 5 | Agent roster tools and instructions storage | done |
 | 6 | Messaging outbox | done |
 | 7 | Work lists | done |
-| 8 | Duties and Calendar data | pending |
+| 8 | Duties and Calendar data | done: 8a storage, `DutyService` and the timer pass (schema 38); 8b the `duties` tools and `GET /calendar` (duties plus `{dutyId, at}` fires for 14 days) |
 | 9 | Pre-pivot tasks join Main | pending |
 | 10 | Duties triggered by a script | pending |
 | 11 | Inbox storage, tools, routes and push | done (#3046 storage and service, 11b tools, routes and push). Deviations: schema 37, not 38; pages have no `dismissed` status, since nothing dismisses them; `/inbox/page/submit` takes `{pageId, answers, note}`, because `/page/submit`'s body is keyed by session; `send_page`'s draft composing moved into a shared `PageDraftService` along with the validator; `/inbox` returns the 50 most recently settled items of each kind; urgent pushes use the AI-interaction category, collapsed per item; the client gained only the `SesoriInboxCounts` case in its exhaustive SSE switches. |
-| 12 | Combined answers to Sesori | pending |
+| 12 | Combined answers to Sesori | done. Deviations: the answer-line formatting of `send_page` notices moved into a shared `PageAnswerTextBuilder`, injected into both answer notice builders; the notice has no page `reference`, since it can carry several pages. |
 | 13 | Check-ins | pending |
 | 14 | Spotting Sesori tool calls | done |
 | 15 | Skills | pending |
@@ -56,3 +56,17 @@ Status values: `pending`, `in-progress`, `done`, `blocked`. Step details live in
   notice. `GET /agents/:id/work` serves the orchestrator's list too. Step 8:
   `WorkListService.add` tells no one, so a duty fire while its owner is paused
   should also store a change for the resume notice.
+- Step 8: `WorkTemplate` has no `command` yet (step 9 adds it with its first
+  setter; the template is JSON, so no schema change). A fire moves
+  `nextDueAt` on and adds the item in one transaction, re-reading the duty
+  inside it; a duty whose profile has no orchestrator stays due. There is no
+  public `fire(duty, details)` yet: step 9 (command output as details) and
+  step 10 (script fires) add the entry point they need. Missed times fire once. A fire while the owner
+  is paused stores a `work_changes` row (`holdDutyAddition`), so the resume
+  notice names it. `DutyCadence` has one variant, so Freezed writes no `kind`;
+  step 10 must add `fallbackUnion: "scheduled"` when it adds the script variant.
+  The task and duty schedule checks share
+  `ScheduledTaskOccurrenceCalculator.scheduleProblem`. `list_duties` is open to
+  agents too (their own duties), so an owner can find the id `update_duty`
+  needs. The calendar's owner is `ownerAgentId` (null for Sesori); the app
+  resolves names from `GET /agents`.
