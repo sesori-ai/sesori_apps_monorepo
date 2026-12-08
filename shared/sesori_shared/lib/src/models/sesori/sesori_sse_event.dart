@@ -76,6 +76,13 @@ sealed class SesoriSseEvent with _$SesoriSseEvent {
   @FreezedUnionValue("pullRequestWatches.changed")
   const factory pullRequestWatchesChanged() = SesoriPullRequestWatchesChanged;
 
+  /// How many question pages and To-dos wait for the user in one Sesori
+  /// profile, sent whenever one is filed or settled. Open inbox screens
+  /// refetch `GET /inbox`.
+  @FreezedUnionValue("sesori.inbox.counts")
+  const factory sesoriInboxCounts({required String profileId, required int questions, required int todos}) =
+      SesoriInboxCounts;
+
   /// The Desktop-supervised bridge's update offer changed. Only supervised
   /// bridges emit it.
   @FreezedUnionValue("desktopUpdate.changed")

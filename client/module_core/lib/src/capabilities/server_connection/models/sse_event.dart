@@ -41,6 +41,7 @@ class SseEvent({required final SesoriSseEvent data, final String? directory}) {
     SesoriMcpAuthenticationChanged() ||
     SesoriScheduledTasksChanged() ||
     SesoriPullRequestWatchesChanged() ||
+    SesoriInboxCounts() ||
     SesoriDesktopUpdateChanged() ||
     SesoriPluginManagementChanged() ||
     SesoriPluginInstallProgress() ||

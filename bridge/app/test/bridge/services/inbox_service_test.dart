@@ -1,4 +1,5 @@
 import "dart:async";
+import "dart:convert";
 import "dart:io";
 
 import "package:clock/clock.dart";
@@ -10,6 +11,12 @@ import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/todo.dart";
 import "package:sesori_bridge/src/repositories/question_page_repository.dart";
 import "package:sesori_bridge/src/repositories/todo_repository.dart";
+import "package:sesori_bridge/src/routing/get_inbox_handler.dart";
+import "package:sesori_bridge/src/routing/open_inbox_page_handler.dart";
+import "package:sesori_bridge/src/routing/request_handler.dart";
+import "package:sesori_bridge/src/routing/sesori_mcp/groups/inbox/inbox_tool_group.dart";
+import "package:sesori_bridge/src/routing/settle_todo_handler.dart";
+import "package:sesori_bridge/src/routing/submit_inbox_page_handler.dart";
 import "package:sesori_bridge/src/services/inbox_service.dart";
 import "package:sesori_bridge/src/services/page_draft_service.dart";
 import "package:sesori_bridge/src/services/page_submission_validator.dart";
@@ -20,6 +27,7 @@ import "package:test/test.dart";
 import "../../helpers/agent_page_test_support.dart";
 import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/test_database.dart";
+import "../routing/routing_test_helpers.dart";
 
 const _orchestrator = SesoriToolCaller(sessionId: "orchestrator-a");
 
@@ -312,5 +320,116 @@ void main() {
       ("Work", urgentPage, "Launch"),
       ("Work", urgentTodo.id, "Renew the domain"),
     ]);
+  });
+
+  test("the inbox tools file, list and extend pages and To-dos for the orchestrator only", () async {
+    final group = InboxToolGroup(inbox: service);
+    Future<SesoriToolResult> call(String tool, Map<String, Object?> arguments, {String sessionId = "orchestrator-a"}) {
+      return group.call(
+        tool: tool,
+        caller: SesoriToolCaller(sessionId: sessionId),
+        arguments: arguments,
+      );
+    }
+
+    final filed = await call("file_question_page", {
+      "title": "Launch",
+      "sections": [
+        {
+          "questions": [
+            {"id": "q1", "title": "When?", "kind": "text"},
+          ],
+        },
+      ],
+      "priority": "urgent",
+      "for_agent": seo.id,
+    });
+    expect(filed, isA<SesoriToolSuccess>(), reason: filed.text);
+    final pageId = (await service.pendingPages(caller: _orchestrator)).single.page.id;
+    expect(
+      (await call("list_question_pages", {})).text,
+      contains("$pageId: “Launch”, urgent, 1 questions, not opened"),
+    );
+
+    final added = await call("add_to_question_page", {
+      "page_id": pageId,
+      "sections": [
+        {
+          "questions": [
+            {"id": "q2", "title": "Where?", "kind": "text"},
+          ],
+        },
+      ],
+    });
+    expect(added, isA<SesoriToolSuccess>(), reason: added.text);
+    await service.openPage(pageId: pageId);
+    final refused = await call("add_to_question_page", {"page_id": pageId, "sections": <Object?>[]});
+    expect(refused, isA<SesoriToolFailure>());
+    expect(refused.text, contains("opened that page"));
+
+    final todo = await call("file_todo", {"title": "Sign", "details": "The contract"});
+    expect(todo, isA<SesoriToolSuccess>(), reason: todo.text);
+    final fromAgent = await call("file_todo", {"title": "Sign", "details": "The contract"}, sessionId: "seo");
+    expect(fromAgent, isA<SesoriToolFailure>());
+    await expectLater(
+      call("file_todo", {"title": "Sign", "details": "The contract", "priority": "asap"}),
+      throwsA(isA<InvalidToolArguments>()),
+    );
+  });
+
+  test("the inbox routes read, open, submit and settle", () async {
+    final pageId = await filePage(questions: [_question(id: "q1", isRequired: true)]);
+    final todo = await service.fileTodo(
+      caller: _orchestrator,
+      title: "Sign",
+      details: "",
+      priority: SesoriInboxPriority.normal,
+      forAgentId: null,
+    );
+    Future<RelayResponse> post(RequestHandlerBase handler, String path, Map<String, Object?> body) {
+      return handler.routeForTest(makeRequest("POST", path, body: jsonEncode(body)));
+    }
+
+    final getInbox = GetInboxHandler(inbox: service);
+    expect((await getInbox.routeForTest(makeRequest("GET", "/inbox"))).status, 400);
+    final read = await getInbox.routeForTest(makeRequest("GET", "/inbox?profile=${seo.profileId}"));
+    expect(read.status, 200);
+    final inbox = SesoriInbox.fromJson(jsonDecode(read.body ?? "") as Map<String, dynamic>);
+    expect((inbox.pages.single.page.id, inbox.todos.single.id), (pageId, todo.id));
+
+    final open = OpenInboxPageHandler(inbox: service);
+    expect((await post(open, "/inbox/page/open", {"pageId": pageId})).status, 200);
+    expect((await post(open, "/inbox/page/open", {"pageId": "question-page-missing"})).status, 404);
+
+    final submit = SubmitInboxPageHandler(inbox: service);
+    final submitted = await post(submit, "/inbox/page/submit", {
+      "pageId": pageId,
+      "answers": <Object?>[],
+      "note": null,
+    });
+    expect(
+      PageSubmitResult.fromJson(jsonDecode(submitted.body ?? "") as Map<String, dynamic>),
+      const PageSubmitAccepted(),
+    );
+
+    final settle = SettleTodoHandler(inbox: service);
+    final noNote = await post(settle, "/todo/settle", {
+      "todoId": todo.id,
+      "outcome": {"type": "cantDo", "note": ""},
+    });
+    expect(noNote.status, 400);
+    final settled = await post(settle, "/todo/settle", {
+      "todoId": todo.id,
+      "outcome": {"type": "cantDo", "note": "No pen"},
+    });
+    expect(
+      TodoSettleResult.fromJson(jsonDecode(settled.body ?? "") as Map<String, dynamic>),
+      const TodoSettleAccepted(),
+    );
+    final missing = await post(settle, "/todo/settle", {
+      "todoId": "todo-missing",
+      "outcome": {"type": "done", "note": null},
+    });
+    expect(missing.status, 404);
   });
 }
