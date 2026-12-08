@@ -473,8 +473,10 @@ void _openSentSession({required String projectId, required String projectName, r
 }
 
 /// Opens a recurring task's page in the main pane.
-void _openTaskRuns({required BuildContext context, required String taskId}) =>
-    _openPage(context: context, route: AppRoute.scheduledTaskDetail(taskId: taskId));
+void _openTaskRuns({required BuildContext context, required String taskId}) => _openPage(
+  context: context,
+  route: AppRoute.scheduledTaskDetail(taskId: taskId),
+);
 
 /// The send sheet's session search.
 SessionSearchCubit _createSendSessionSearch({
