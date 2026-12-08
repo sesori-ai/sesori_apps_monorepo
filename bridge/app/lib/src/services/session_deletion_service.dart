@@ -26,10 +26,11 @@ class SessionDeletionService({
     required bool deleteWorktree,
     required bool force,
     required bool deleteSessionFolder,
-  }) {
+  }) async {
+    _sessionLifecycleService.requireNotSesoriSession(sessionId: sessionId);
     // The two stores are coordinated here rather than inside
     // SessionRepository, which owns no history dependency.
-    return _sessionMutationDispatcher.deleteSession(
+    return await _sessionMutationDispatcher.deleteSession(
       sessionId: sessionId,
       cleanup: () => _sessionLifecycleService.cleanupAlreadyReserved(
         sessionId: sessionId,

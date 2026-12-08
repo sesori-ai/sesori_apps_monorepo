@@ -41,6 +41,7 @@ import "../../helpers/fake_process_runner.dart";
 import "../../helpers/fake_session_options_service.dart";
 import "../../helpers/fakes/deletion_worktree_service_fake.dart";
 import "../../helpers/plugin_runtime_test_support.dart";
+import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/session_continuation_test_support.dart";
 import "../../helpers/session_interruption_test_support.dart";
 import "../../helpers/test_chat_history.dart";
@@ -1200,6 +1201,7 @@ SessionDeletionService _deletionService({
   final chatHistory = createTestChatHistory();
   return SessionDeletionService(
     sessionLifecycleService: SessionLifecycleService(
+      sesoriAgents: const FakeSesoriAgents(),
       continuations: const EmptySessionContinuations(),
       mutations: const UnusedContinuationMutations(),
       views: const PassThroughSessionViews(),

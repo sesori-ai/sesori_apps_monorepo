@@ -2,6 +2,7 @@ import "package:clock/clock.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_agent_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_profile_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
+import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_profile_repository.dart";
 
@@ -16,3 +17,16 @@ Future<SesoriAgentRepository> loadTestSesoriAgents({required AppDatabase databas
   dao: SesoriAgentDao(database: database),
   clock: clock,
 );
+
+/// A roster that knows only the sessions in [roles], for tests that need no
+/// stored profile.
+class const FakeSesoriAgents({final Map<String, SesoriAgentRole> roles = const {}}) implements SesoriAgentRepository {
+  @override
+  bool isPivotSession({required String sessionId}) => roles.containsKey(sessionId);
+
+  @override
+  SesoriAgentRole? roleOfSession({required String sessionId}) => roles[sessionId];
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}

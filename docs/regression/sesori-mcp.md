@@ -83,6 +83,11 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
 - `pause_self` stores the reason and time and tells the agent to end its turn; a second call keeps the first pause.
   `resume_agent` refuses an agent that is not paused. `GET /agents?profile=<id>` lists one profile's agents with their
   pause (time in UTC milliseconds), and answers 400 without a profile.
+- Every non-archived Sesori profile keeps one orchestrator. Setup writes the profile before it starts the
+  orchestrator; when that start fails, the profile reports `orchestratorMissing`. At each start the bridge gives every
+  such profile a new orchestrator on its harness, in YOLO, briefed with a `sesoriRestarted` notice; the profile's
+  duties, pages and To-dos stay. A profile whose harness cannot start a session, or turns out not to carry Sesori's
+  tools once started, stays `orchestratorMissing`, is logged, and is retried at the next start.
 - A group with a guide (today `pr_monitor`) adds `get_guide` to `tools/list`, whose `topic` enum names only the token's
   groups that have one; an unknown topic is an `isError` result, and a token without such a group lists no `get_guide`.
   The `initialize` instructions and the `get_guide` description name the matching skill under each harness's spelling

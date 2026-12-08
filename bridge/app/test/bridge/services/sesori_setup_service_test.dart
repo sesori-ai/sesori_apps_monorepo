@@ -149,6 +149,53 @@ void main() {
     });
   });
 
+  group("SesoriSetupService recovery", () {
+    test("at start, gives a profile whose setup failed after writing it its orchestrator", () async {
+      creation.failure = StateError("harness refused");
+      await expectLater(service.setUp(profileName: "Work", pluginId: "fake"), throwsStateError);
+      creation.failure = null;
+
+      await service.ensureOrchestrators();
+
+      final [profile] = (await service.state()).profiles;
+      expect(profile.orchestratorMissing, isFalse);
+      expect((await agents.agentForSession(sessionId: "orchestrator"))?.profileId, profile.id);
+      expect((await db.sessionDao.getSession(sessionId: "orchestrator"))?.approvalOverride, SessionApprovalMode.yolo);
+      final (:sessionId, :notice, :timing) = notices.delivered.single;
+      expect((sessionId, timing), ("orchestrator", SessionNoticeTiming.afterTurn));
+      expect(notice.summary, "Sesori restarted on fake");
+      expect(notice.detail, const SesoriNotice.sesoriRestarted(pluginId: "fake", harnessName: "fake"));
+    });
+
+    test("leaves archived profiles and harnesses that cannot start or carry the tools alone", () async {
+      creation.failure = StateError("harness refused");
+      await expectLater(service.setUp(profileName: "Work", pluginId: "fake"), throwsStateError);
+      creation.failure = null;
+
+      runtime.emitRuntimeState(pluginId: "fake", state: const PluginRuntimeDisabled());
+      await pumpEventQueue();
+      await service.ensureOrchestrators();
+      expect(await agents.profileIdsWithOrchestrator(), isEmpty);
+
+      runtime.emitRuntimeState(pluginId: "fake", state: const PluginRuntimeActive());
+      await pumpEventQueue();
+      final gate = Completer<void>();
+      runtime.useGate = gate.future;
+      final recovery = service.ensureOrchestrators();
+      await pumpEventQueue();
+      runtime.sesoriToolsPluginIds.clear();
+      gate.complete();
+      await recovery;
+      expect(await agents.profileIdsWithOrchestrator(), isEmpty);
+
+      runtime.sesoriToolsPluginIds.add("fake");
+      await db.customStatement("UPDATE sesori_profiles SET archived_at = 1");
+      await service.ensureOrchestrators();
+      expect(await agents.profileIdsWithOrchestrator(), isEmpty);
+      expect(notices.delivered, isEmpty);
+    });
+  });
+
   group("Sesori routes", () {
     test("GET /sesori returns the state", () async {
       final handler = GetSesoriHandler(setup: service);

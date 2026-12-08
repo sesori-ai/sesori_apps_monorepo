@@ -2,6 +2,7 @@ import "dart:async";
 
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../services/sesori_session_protected_exception.dart";
 import "../services/session_lifecycle_service.dart";
 import "../services/session_unseen_service.dart";
 import "../services/session_view_service.dart";
@@ -60,6 +61,8 @@ class UpdateSessionArchiveStatusHandler({
       throw buildJsonErrorResponse(request: request, status: 409, body: e.rejection.toJson());
     } on SessionNotFoundException {
       throw buildErrorResponse(request: request, status: 404, message: "session not found");
+    } on SesoriSessionProtectedException {
+      throw buildErrorResponse(request: request, status: 403, message: SesoriSessionProtectedException.userMessage);
     }
   }
 }

@@ -16,6 +16,14 @@ sealed class SesoriNotice with _$SesoriNotice {
   /// Sesori now runs on the harness [harnessName], plugin [pluginId].
   const factory harnessSet({required String pluginId, required String harnessName}) = SesoriNoticeHarnessSet;
 
+  /// Sesori lost its conversation and starts a new one on the harness
+  /// [harnessName], plugin [pluginId], keeping its profile.
+  const factory sesoriRestarted({required String pluginId, required String harnessName}) = SesoriNoticeSesoriRestarted;
+
+  /// An agent asked the user a question of its own, which Sesori refused:
+  /// agents ask through Sesori.
+  const factory questionGuidance() = SesoriNoticeQuestionGuidance;
+
   /// A kind this build does not know, shown as its summary line only.
   const factory unknown() = SesoriNoticeUnknown;
 

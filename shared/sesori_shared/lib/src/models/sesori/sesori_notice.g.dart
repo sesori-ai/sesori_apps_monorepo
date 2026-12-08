@@ -21,6 +21,28 @@ Map<String, dynamic> _$SesoriNoticeHarnessSetToJson(
   'kind': instance.$type,
 };
 
+SesoriNoticeSesoriRestarted _$SesoriNoticeSesoriRestartedFromJson(Map json) =>
+    SesoriNoticeSesoriRestarted(
+      pluginId: json['pluginId'] as String,
+      harnessName: json['harnessName'] as String,
+      $type: json['kind'] as String?,
+    );
+
+Map<String, dynamic> _$SesoriNoticeSesoriRestartedToJson(
+  SesoriNoticeSesoriRestarted instance,
+) => <String, dynamic>{
+  'pluginId': instance.pluginId,
+  'harnessName': instance.harnessName,
+  'kind': instance.$type,
+};
+
+SesoriNoticeQuestionGuidance _$SesoriNoticeQuestionGuidanceFromJson(Map json) =>
+    SesoriNoticeQuestionGuidance($type: json['kind'] as String?);
+
+Map<String, dynamic> _$SesoriNoticeQuestionGuidanceToJson(
+  SesoriNoticeQuestionGuidance instance,
+) => <String, dynamic>{'kind': instance.$type};
+
 SesoriNoticeUnknown _$SesoriNoticeUnknownFromJson(Map json) =>
     SesoriNoticeUnknown($type: json['kind'] as String?);
 

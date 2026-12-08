@@ -243,6 +243,11 @@ entirely along with its transcript and its dedicated worktree.
   current route. The callback also works from list contexts without a
   route-local `GoRouterState`.
 
+- Sesori's own sessions (its orchestrator and its agents) cannot be archived or
+  deleted: current archive and delete requests (`deleteBranch: false`) refuse them with a 403 whose message
+  says the session belongs to Sesori, before any cleanup runs. The session, its
+  worktree and its row stay.
+
 ## Regression Levels
 
 | Level | Additional coverage |
