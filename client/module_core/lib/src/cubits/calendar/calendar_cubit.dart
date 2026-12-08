@@ -97,8 +97,10 @@ class CalendarCubit({
     for (final duty in duties) {
       if (duty.label case final label? when !labels.contains(label)) labels.add(label);
     }
-    // A label that went away shows everything again.
-    final label = labels.contains(_label) ? _label : null;
+    // A label that went away shows everything again, and stays cleared if it
+    // comes back.
+    if (!labels.contains(_label)) _label = null;
+    final label = _label;
     bool shown(SesoriCalendarDuty duty) => label == null || duty.label == label;
     final dutiesById = {for (final duty in duties) duty.id: duty};
     final days = <CalendarDay>[];

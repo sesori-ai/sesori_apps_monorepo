@@ -123,28 +123,40 @@ void main() {
     );
   });
 
-  test("shows only the chosen label's duties, and everything again once that label is gone", () async {
-    final cubit = createCubit();
-    await pumpEventQueue();
+  test(
+    "shows only the chosen label's duties, and everything again once that label is gone, even if it returns",
+    () async {
+      final cubit = createCubit();
+      await pumpEventQueue();
 
-    cubit.selectLabel(label: "Website");
-    final filtered = cubit.state as CalendarLoaded;
-    expect(filtered.label, "Website");
-    expect(filtered.days, [
-      CalendarDay(
-        date: DateTime(2026, 12, 7),
-        fires: [CalendarFire(duty: _seoCheck, at: _mon9)],
-      ),
-    ]);
-    expect(filtered.checks, [_watch]);
+      cubit.selectLabel(label: "Website");
+      final filtered = cubit.state as CalendarLoaded;
+      expect(filtered.label, "Website");
+      expect(filtered.days, [
+        CalendarDay(
+          date: DateTime(2026, 12, 7),
+          fires: [CalendarFire(duty: _seoCheck, at: _mon9)],
+        ),
+      ]);
+      expect(filtered.checks, [_watch]);
 
-    when(() => calendarRepository.loadCalendar(profileId: any(named: "profileId"))).thenAnswer(
-      (_) async => ApiResponse.success(SesoriCalendar(from: 0, until: 100, duties: [_deps], occurrences: const [])),
-    );
-    status.add(connectedStatus());
-    await pumpEventQueue();
-    expect((cubit.state as CalendarLoaded).label, isNull);
-  });
+      when(() => calendarRepository.loadCalendar(profileId: any(named: "profileId"))).thenAnswer(
+        (_) async => ApiResponse.success(SesoriCalendar(from: 0, until: 100, duties: [_deps], occurrences: const [])),
+      );
+      status.add(connectedStatus());
+      await pumpEventQueue();
+      expect((cubit.state as CalendarLoaded).label, isNull);
+
+      // The label coming back does not choose it again.
+      when(() => calendarRepository.loadCalendar(profileId: any(named: "profileId"))).thenAnswer(
+        (_) async =>
+            ApiResponse.success(SesoriCalendar(from: 0, until: 100, duties: [_seoCheck], occurrences: const [])),
+      );
+      status.add(connectedStatus());
+      await pumpEventQueue();
+      expect((cubit.state as CalendarLoaded).label, isNull);
+    },
+  );
 
   test("shows a failed first load until a refresh succeeds", () async {
     when(
