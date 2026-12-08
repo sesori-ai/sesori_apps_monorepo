@@ -26,6 +26,10 @@ const _toMerge = PullRequestWatchStatus.needsYou(reasons: [PullRequestWatchNeed.
 const _waiting = PullRequestWatchStatus.waiting();
 const _ready = PullRequestWatchStatus.ready();
 
+final _now = DateTime(2026, 12, 8, 15);
+final _today = DateTime(2026, 12, 8).millisecondsSinceEpoch;
+final _yesterday = DateTime(2026, 12, 7, 23).millisecondsSinceEpoch;
+
 List<String> _shape(List<PullRequestWatchSection> sections) => [
   for (final section in sections)
     "${section.group.name}: ${section.watches.map((item) => item.watch.number).join(", ")}",
@@ -38,13 +42,22 @@ void main() {
         _item(repository: "acme/b", number: 1, status: _waiting),
         _item(repository: "acme/a", number: 7, status: _waiting),
         _item(repository: "acme/a", number: 3, status: const PullRequestWatchStatus.unknown()),
-        _item(repository: "acme/a", number: 4, status: const PullRequestWatchStatus.merged(mergedAt: 10)),
-        _item(repository: "acme/a", number: 5, status: const PullRequestWatchStatus.merged(mergedAt: 20)),
+        _item(
+          repository: "acme/a",
+          number: 4,
+          status: PullRequestWatchStatus.merged(mergedAt: _today + 10),
+        ),
+        _item(
+          repository: "acme/a",
+          number: 5,
+          status: PullRequestWatchStatus.merged(mergedAt: _today + 20),
+        ),
         _item(repository: "acme/a", number: 9, status: _agentOnIt),
         _item(repository: "acme/a", number: 8, status: _ready),
         _item(repository: "acme/a", number: 6, status: _toMerge),
       ],
       sessionId: null,
+      now: _now,
       shown: null,
     );
 
@@ -53,7 +66,7 @@ void main() {
       "agentOnIt: 9",
       "waiting: 3, 7, 1",
       "mergesAutomatically: 8",
-      "mergedToday: 5, 4",
+      "merged: 5, 4",
     ]);
   });
 
@@ -65,6 +78,7 @@ void main() {
         _item(repository: "acme/a", number: 3, status: _waiting),
       ],
       sessionId: null,
+      now: _now,
       shown: null,
     );
 
@@ -76,6 +90,7 @@ void main() {
         _item(repository: "acme/a", number: 0, status: _waiting),
       ],
       sessionId: null,
+      now: _now,
       shown: shown,
     );
 
@@ -95,11 +110,58 @@ void main() {
         _item(repository: "acme/a", number: 2, status: _waiting, sessionId: "session-2"),
       ],
       sessionId: "session-2",
+      now: _now,
       shown: null,
     );
 
     expect(_shape(sections), [
       "waiting: 2",
     ]);
+  });
+
+  test("a merged row of an earlier day stays in its session's list and leaves the list of all sessions", () {
+    final watches = [
+      _item(
+        repository: "acme/a",
+        number: 1,
+        status: PullRequestWatchStatus.merged(mergedAt: _yesterday),
+      ),
+      _item(
+        repository: "acme/a",
+        number: 2,
+        status: PullRequestWatchStatus.merged(mergedAt: _today),
+      ),
+      _item(repository: "acme/a", number: 3, status: _waiting),
+    ];
+
+    expect(_shape(arrangePullRequestWatches(watches: watches, sessionId: null, now: _now, shown: null)), [
+      "waiting: 3",
+      "merged: 2",
+    ]);
+    expect(_shape(arrangePullRequestWatches(watches: watches, sessionId: "session-1", now: _now, shown: null)), [
+      "waiting: 3",
+      "merged: 2, 1",
+    ]);
+  });
+
+  test("a row that merged while the list was open is misgrouped until it regroups under Merged", () {
+    final shown = arrangePullRequestWatches(
+      watches: [_item(repository: "acme/a", number: 1, status: _ready)],
+      sessionId: null,
+      now: _now,
+      shown: null,
+    );
+    final merged = [
+      _item(
+        repository: "acme/a",
+        number: 1,
+        status: PullRequestWatchStatus.merged(mergedAt: _today),
+      ),
+    ];
+
+    final held = arrangePullRequestWatches(watches: merged, sessionId: null, now: _now, shown: shown);
+    expect(_shape(held), ["mergesAutomatically: 1"]);
+    expect(pullRequestWatchesMisgrouped(sections: held), isTrue);
+    expect(_shape(arrangePullRequestWatches(watches: merged, sessionId: null, now: _now, shown: null)), ["merged: 1"]);
   });
 }
