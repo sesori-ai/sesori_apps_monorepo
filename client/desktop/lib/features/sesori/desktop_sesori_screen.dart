@@ -314,19 +314,12 @@ class _SesoriChatState() extends State<_SesoriChat> {
     );
   }
 
-  /// Opens the page an answered-pages card names. Several pages, or one the
-  /// list no longer holds, show the Questions tab, where Answered lists them.
-  void _openAnswered({required List<String> pageIds}) {
-    final answered = switch (context.read<InboxCubit>().state) {
-      InboxLoaded(:final answeredPages) => answeredPages,
-      InboxLoading() || InboxLoadFailed() => const <SesoriInboxPage>[],
-    };
-    if (pageIds case [final pageId]) {
-      final page = answered.where((page) => page.page.id == pageId).firstOrNull;
-      if (page != null) return _openPage(page: page);
-    }
-    unawaited(context.read<DesktopSidePanelCubit>().selectTab(tab: DesktopSidePanelTab.questions));
-  }
+  void _openAnswered({required List<String> pageIds}) => openAnsweredInboxPages(
+    inbox: context.read<InboxCubit>().state,
+    pageIds: pageIds,
+    openPage: _openPage,
+    showQuestions: () => unawaited(context.read<DesktopSidePanelCubit>().selectTab(tab: DesktopSidePanelTab.questions)),
+  );
 
   @override
   Widget build(BuildContext context) {

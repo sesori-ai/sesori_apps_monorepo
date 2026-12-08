@@ -250,20 +250,12 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
     );
   }
 
-  /// Opens the page an answered-pages card names, from the Answered list.
-  /// Several pages, or one the list no longer holds, show the Questions tab,
-  /// where Answered lists them.
-  void _openAnswered({required List<String> pageIds}) {
-    final answered = switch (context.read<InboxCubit>().state) {
-      InboxLoaded(:final answeredPages) => answeredPages,
-      _ => const <SesoriInboxPage>[],
-    };
-    if (pageIds case [final pageId]) {
-      final page = answered.where((page) => page.page.id == pageId).firstOrNull;
-      if (page != null) return _openPage(page: page);
-    }
-    _select(tab: SesoriTab.questions);
-  }
+  void _openAnswered({required List<String> pageIds}) => openAnsweredInboxPages(
+    inbox: context.read<InboxCubit>().state,
+    pageIds: pageIds,
+    openPage: _openPage,
+    showQuestions: () => _select(tab: SesoriTab.questions),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -368,11 +360,15 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
                       ),
                       _TabPage(
                         isSelected: _tab == SesoriTab.questions,
-                        child: SesoriQuestionsView(onOpenPage: _openPage, openExternalLink: openExternalLink),
+                        child: SesoriQuestionsView(
+                          onOpenPage: _openPage,
+                          openExternalLink: openExternalLink,
+                          showsHeading: true,
+                        ),
                       ),
                       _TabPage(
                         isSelected: _tab == SesoriTab.todos,
-                        child: const SesoriTodosView(openExternalLink: openExternalLink),
+                        child: const SesoriTodosView(openExternalLink: openExternalLink, showsHeading: true),
                       ),
                     ],
                   ),

@@ -45,8 +45,13 @@ class _DesktopSesoriSidePanelState() extends State<DesktopSesoriSidePanel> {
       DesktopSidePanelTab.questions => SesoriQuestionsView(
         onOpenPage: widget.onOpenPage,
         openExternalLink: openDesktopExternalLink,
+        // The tab strip names the tab and counts what waits in it.
+        showsHeading: false,
       ),
-      DesktopSidePanelTab.todos => const SesoriTodosView(openExternalLink: openDesktopExternalLink),
+      DesktopSidePanelTab.todos => const SesoriTodosView(
+        openExternalLink: openDesktopExternalLink,
+        showsHeading: false,
+      ),
       DesktopSidePanelTab.calendar => SesoriCalendarView(createCubit: content.createCalendarCubit),
       DesktopSidePanelTab.agents => Navigator(
         key: _agentsNavigator,
