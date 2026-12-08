@@ -304,8 +304,10 @@ class DutyService({
         now: _now(),
         commandResult: _commandResult(command: command, result: result),
       );
+      // The notice waits for the owner's turn to end, which neither the
+      // duty's next command nor shutdown waits for.
       if (fired case (:final owner, :final duty, :final item)) {
-        await _tell(owner: owner, duty: duty, item: item);
+        unawaited(_tell(owner: owner, duty: duty, item: item));
       }
     } on Object catch (error, stackTrace) {
       Log.w("Duty ${duty.id} of profile ${duty.profileId} could not run its command and fire", error, stackTrace);

@@ -1,4 +1,5 @@
 import "package:clock/clock.dart";
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show containsSessionNoticeMarker;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart";
 
@@ -9,6 +10,8 @@ import "../repositories/models/session_notice.dart";
 import "../repositories/project_repository.dart";
 import "../repositories/scheduled_task_repository.dart";
 import "../repositories/sesori_agent_repository.dart";
+import "../repositories/session_repository.dart";
+import "duty_service.dart";
 import "scheduled_task_service.dart";
 import "session_notice_service.dart";
 import "work_list_service.dart";
@@ -25,6 +28,7 @@ class LegacyTaskAdoptionService({
   required final ScheduledTaskService _taskService,
   required final ProjectRepository _projects,
   required final SesoriAgentRepository _agents,
+  required final SessionRepository _sessions,
   required final SessionNoticeService _notices,
   required final Clock _clock,
 }) {
@@ -33,29 +37,43 @@ class LegacyTaskAdoptionService({
   /// The task's name and prompt are kept as written, and its command runs
   /// before each fire in the folder it ran in. All of it lands in one
   /// transaction, so no task both runs as a task and fires as a duty; apps
-  /// that list the tasks hear of it once it is stored.
+  /// that list the tasks hear of it once it is stored. Should it fail, every
+  /// task stays a scheduled task that keeps running, and setup goes on.
   Future<void> adopt({required String profileId}) async {
-    final targetSessionIds = await _duties.transaction(action: () => _adoptAll(profileId: profileId));
-    await _taskService.announceTurnedOff(targetSessionIds: targetSessionIds);
+    try {
+      final targetSessionIds = await _duties.transaction(action: () => _adoptAll(profileId: profileId));
+      await _taskService.announceTurnedOff(targetSessionIds: targetSessionIds);
+    } on Object catch (error, stackTrace) {
+      Log.w("Could not adopt the scheduled tasks as duties of Sesori profile $profileId", error, stackTrace);
+    }
   }
 
   /// Returns the sessions the adopted same-session tasks continued.
+  ///
+  /// A duty's work runs without asking for approval, so a task that asked is
+  /// adopted off, as is one whose command was lost with its project; the
+  /// summary says why, for Sesori and the user to decide.
   Future<Set<String>> _adoptAll({required String profileId}) async {
     final now = _clock.now();
     final tasks = await _tasks.listUncompleted();
     for (final task in tasks) {
       final definition = task.definition;
-      final folder = await _projects.projectPath(projectId: definition.projectId);
+      final folder = await _commandFolder(task: task);
+      final asked = definition.approvalMode != TaskApprovalMode.approveAll;
+      final commandLost = task.command != null && folder == null;
+      final name = _unframed(
+        text: _cut(text: definition.name.trim(), max: DutyService.maxNameLength),
+      );
       await _duties.create(
         profileId: profileId,
         ownerAgentId: null,
-        name: definition.name,
+        name: name,
         label: null,
         cadence: DutyCadence.scheduled(schedule: definition.schedule, timeZone: definition.timeZone),
         template: WorkTemplate(
-          name: _cut(text: definition.name.trim(), max: WorkListService.maxNameLength),
+          name: name,
           summary: _cut(
-            text: _origin(definition: definition, folder: folder),
+            text: _origin(task: task, folder: folder, asked: asked),
             max: WorkListService.maxSummaryLength,
           ),
           details: switch (_promptText(prompt: definition.prompt)) {
@@ -63,9 +81,12 @@ class LegacyTaskAdoptionService({
             null => null,
           },
           subtasks: const [],
-          command: _command(task: task, folder: folder),
+          command: switch ((task.command, folder)) {
+            (final command?, final folder?) => WorkCommand(command: command, workingDirectory: folder),
+            _ => null,
+          },
         ),
-        enabled: task.enabled,
+        enabled: task.enabled && !asked && !commandLost,
         nextDueAt: task.nextDueAt,
         needsReassignment: true,
         now: now,
@@ -121,7 +142,7 @@ class LegacyTaskAdoptionService({
           if (duty.template.summary case final origin?) "  $origin",
           if (duty.template.command case final command?)
             "  Each fire first runs this command in ${command.workingDirectory}: ${command.command}",
-          if (!duty.enabled) "  It is off: the task was paused.",
+          if (!duty.enabled) "  It is off.",
         ].join("\n"),
     ];
     return SessionNotice(
@@ -131,14 +152,16 @@ class LegacyTaskAdoptionService({
           "same name and schedule, and its work item carries the task's prompt as it was written. They are yours "
           "for now: give each to the agent that should do it with update_duty's owner, making agents with "
           "create_agent as needed (in the folder the task ran in), and keep the ones that are yours. Leave the ones "
-          "that are off as they are unless the user asks for them back. The duties:\n${lines.join("\n")}",
+          "that are off as they are unless the user asks for them back; turn on one that asked before acting only "
+          "once the user agrees that it runs without asking. The duties:\n${_unframed(text: lines.join("\n"))}",
       reference: null,
       detail: SesoriNotice.reassignDuties(dutyIds: [for (final duty in duties) duty.id]),
     );
   }
 
   /// Where and how the task ran, for whoever takes the duty on.
-  static String _origin({required ScheduledTaskDefinition definition, required String? folder}) {
+  static String _origin({required ScheduledTaskRecord task, required String? folder, required bool asked}) {
+    final definition = task.definition;
     final where = folder ?? "a project that is gone";
     final model = switch (definition.model) {
       final model? => ", model ${model.providerID}/${model.modelID}",
@@ -148,7 +171,11 @@ class LegacyTaskAdoptionService({
       TaskRunModeSameSession() => "continuing one session",
       TaskRunModeNewSession() || TaskRunModeUnknown() => "a new session each run",
     };
-    return "Was a scheduled task: ran in $where with ${definition.pluginId}$model, $session.";
+    return [
+      "Was a scheduled task: ran in $where with ${definition.pluginId}$model, $session.",
+      if (asked) "It asked before acting; as a duty its work runs without asking.",
+      if (task.command case final command? when folder == null) "Its command was lost with its project: $command",
+    ].join(" ");
   }
 
   /// The prompt as the user wrote it: its text, or the slash command.
@@ -159,14 +186,25 @@ class LegacyTaskAdoptionService({
     ScheduledTaskPromptUnknown() => null,
   };
 
-  static WorkCommand? _command({required ScheduledTaskRecord task, required String? folder}) {
-    final command = task.command;
-    if (command == null) return null;
-    if (folder == null) {
-      Log.w("Scheduled task ${task.id} keeps no command as a duty: its project ${task.definition.projectId} is gone");
-      return null;
+  /// Where the task's command ran: the session a same-session task continues,
+  /// while it is still there, otherwise the project's folder; null when the
+  /// project is gone.
+  Future<String?> _commandFolder({required ScheduledTaskRecord task}) async {
+    if (task.definition.runMode is TaskRunModeSameSession) {
+      if (task.targetSessionId case final targetId?) {
+        if (await _sessions.getStoredSession(sessionId: targetId) case final target? when target.archivedAt == null) {
+          return target.worktreePath ?? target.directory;
+        }
+      }
     }
-    return WorkCommand(command: command, workingDirectory: folder);
+    return await _projects.projectPath(projectId: task.definition.projectId);
+  }
+
+  /// [text] with its notice markers' brackets softened, so a task's own text
+  /// can neither end a notice nor fake a part of one.
+  static String _unframed({required String text}) {
+    if (!containsSessionNoticeMarker(text: text)) return text;
+    return text.replaceAll("[", "(").replaceAll("]", ")");
   }
 
   /// [text] cut to [max] characters, so the work list takes every fire.

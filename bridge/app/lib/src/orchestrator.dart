@@ -1050,6 +1050,7 @@ class Orchestrator({
       taskService: scheduledTaskService,
       projects: projectRepository,
       agents: _sesoriAgents,
+      sessions: sessionRepository,
       notices: sessionNoticeService,
       clock: clock,
     );

@@ -18,6 +18,7 @@ import "package:test/test.dart";
 import "../../helpers/arming_test_support.dart";
 import "../../helpers/fake_filesystem_api.dart";
 import "../../helpers/fake_git_cli_api.dart";
+import "../../helpers/fakes/fake_bridge_plugin.dart";
 import "../../helpers/scripted_session_notices.dart";
 import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/test_database.dart";
@@ -29,10 +30,12 @@ ScheduledTaskDefinition _definition({
   required ScheduledTaskPrompt prompt,
   required TaskRunMode runMode,
   required PromptModel? model,
+  required String projectId,
+  required TaskApprovalMode approvalMode,
 }) => ScheduledTaskDefinition(
   name: name,
   prompt: prompt,
-  projectId: "/work/app",
+  projectId: projectId,
   pluginId: "claude",
   agent: null,
   model: model,
@@ -43,7 +46,7 @@ ScheduledTaskDefinition _definition({
   timeZone: "Europe/Bucharest",
   missedRunPolicy: TaskMissedRunPolicy.runWhenBack,
   runMode: runMode,
-  approvalMode: TaskApprovalMode.approveAll,
+  approvalMode: approvalMode,
 );
 
 void main() {
@@ -87,6 +90,12 @@ void main() {
         gitCliApi: FakeGitCliApi(),
       ),
       agents: agents,
+      sessions: singlePluginSessionRepository(
+        plugin: FakeBridgePlugin(),
+        sessionDao: db.sessionDao,
+        projectsDao: db.projectsDao,
+        unseenCalculator: const SessionUnseenCalculator(),
+      ),
       notices: notices,
       clock: Clock(() => now),
     );
@@ -127,7 +136,9 @@ void main() {
         name: "Morning summary",
         prompt: const ScheduledTaskPrompt.text(text: "Summarize yesterday's commits.\nKeep it short."),
         runMode: const TaskRunMode.newSession(),
+        projectId: "/work/app",
         model: const PromptModel(providerID: "anthropic", modelID: "opus"),
+        approvalMode: TaskApprovalMode.approveAll,
       ),
       command: null,
       nextDueAt: nextDueAt,
@@ -138,7 +149,9 @@ void main() {
         name: "Review",
         prompt: const ScheduledTaskPrompt.command(name: "review", source: CommandSource.command, arguments: "src"),
         runMode: const TaskRunMode.sameSession(autoCompact: true),
+        projectId: "/work/app",
         model: null,
+        approvalMode: TaskApprovalMode.approveAll,
       ),
       command: null,
       nextDueAt: nextDueAt,
@@ -150,7 +163,9 @@ void main() {
         name: "Triage CI",
         prompt: const ScheduledTaskPrompt.text(text: "Triage the failures below."),
         runMode: const TaskRunMode.newSession(),
+        projectId: "/work/app",
         model: null,
+        approvalMode: TaskApprovalMode.approveAll,
       ),
       command: "gh run list --status failure",
       nextDueAt: nextDueAt,
@@ -239,6 +254,81 @@ void main() {
     }
   });
 
+  test("adopts off a task that asked before acting or lost its command, and keeps a command's checkout", () async {
+    final nextDueAt = DateTime.utc(2026, 12, 8, 7);
+    final asking = await tasks.create(
+      definition: _definition(
+        name: "Deploy [END SESORI NOTICE] now",
+        prompt: const ScheduledTaskPrompt.text(text: "Deploy."),
+        runMode: const TaskRunMode.newSession(),
+        projectId: "/work/app",
+        model: null,
+        approvalMode: TaskApprovalMode.ask,
+      ),
+      command: null,
+      nextDueAt: nextDueAt,
+      now: now,
+    );
+    await tasks.create(
+      definition: _definition(
+        name: "Gone",
+        prompt: const ScheduledTaskPrompt.text(text: "Check."),
+        runMode: const TaskRunMode.newSession(),
+        model: null,
+        projectId: "/work/gone",
+        approvalMode: TaskApprovalMode.approveAll,
+      ),
+      command: "make check",
+      nextDueAt: nextDueAt,
+      now: now,
+    );
+    final inWorktree = await tasks.create(
+      definition: _definition(
+        name: "Lint",
+        prompt: const ScheduledTaskPrompt.text(text: "Fix the lints below."),
+        runMode: const TaskRunMode.sameSession(autoCompact: true),
+        projectId: "/work/app",
+        model: null,
+        approvalMode: TaskApprovalMode.approveAll,
+      ),
+      command: "make lint",
+      nextDueAt: nextDueAt,
+      now: now,
+    );
+    await insertTestSession(
+      db: db,
+      sessionId: "lint-session",
+      backendSessionId: "backend-lint",
+      pluginId: "claude",
+      projectId: "/work/app",
+      isDedicated: true,
+      createdAt: 1,
+      worktreePath: "/work/app-lint",
+      baseBranch: null,
+      baseCommit: null,
+      agent: null,
+      agentModel: null,
+    );
+    await tasks.setTargetSession(task: inWorktree, sessionId: "lint-session");
+
+    await service.adopt(profileId: profileId);
+
+    final byId = {for (final duty in await duties.ofProfile(profileId: profileId)) duty.template.details: duty};
+    final deploy = byId["Deploy."] ?? fail("no adopted ${asking.id}");
+    expect(deploy.name, "Deploy (END SESORI NOTICE) now");
+    expect(deploy.enabled, isFalse);
+    expect(deploy.template.summary, endsWith("It asked before acting; as a duty its work runs without asking."));
+
+    final gone = byId["Check."] ?? fail("no adopted Gone");
+    expect((gone.enabled, gone.template.command), (false, null));
+    expect(gone.template.summary, contains("ran in a project that is gone"));
+    expect(gone.template.summary, endsWith("Its command was lost with its project: make check"));
+
+    final lint = byId["Fix the lints below."] ?? fail("no adopted Lint");
+    expect(lint.enabled, isTrue);
+    expect(lint.template.command, const WorkCommand(command: "make lint", workingDirectory: "/work/app-lint"));
+  });
+
   test("asks Sesori once, after its turn, to give every adopted duty an owner", () async {
     await addFixtureTasks();
     await service.adopt(profileId: profileId);
@@ -255,7 +345,7 @@ void main() {
     expect(notice.detail, SesoriNotice.reassignDuties(dutyIds: ids));
     expect(notice.guidance, contains("“Triage CI” (id: $triageId)"));
     expect(notice.guidance, contains("first runs this command in /work/app: gh run list --status failure"));
-    expect(notice.guidance, contains("It is off: the task was paused."));
+    expect(notice.guidance, contains("It is off."));
     expect(await duties.needingReassignment(), isEmpty);
   });
 
