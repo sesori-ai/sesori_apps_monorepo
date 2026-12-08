@@ -94,6 +94,7 @@ class _FakeBridgeSettingsRepository({
     agentToolsEnabled: settings.agentTools,
     releaseTrack: null,
     preventSleep: null,
+    checkIns: settings.checkIns,
   );
 
   @override
@@ -144,5 +145,10 @@ class _FakeBridgeSettingsRepository({
   @override
   Future<BridgeSettings> updateWarmUpPluginsOnSessionOpen({required bool enabled}) async {
     return settings = settings.copyWith(warmUpPluginsOnSessionOpen: enabled);
+  }
+
+  @override
+  Future<BridgeSettings> updateCheckIns({required CheckInSettings checkIns}) async {
+    return settings = settings.copyWith(checkIns: checkIns);
   }
 }

@@ -1,4 +1,5 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:sesori_shared/sesori_shared.dart' show CheckInSettings;
 import 'package:sesori_tool_interface/sesori_tool_interface.dart' show SesoriToolGroupId;
 
 import '../updater/foundation/release_track.dart';
@@ -224,6 +225,10 @@ class const BridgeSettings({
 
   /// Which of Sesori's tool groups sessions get while [agentTools] is on.
   final BridgeAgentToolGroupSettings agentToolGroups = const BridgeAgentToolGroupSettings(),
+
+  /// How often Sesori checks in, and the limits on its check-ins and its
+  /// agents' wake-ups, for every profile on the computer.
+  final CheckInSettings checkIns = CheckInSettings.defaults,
 }) {
   /// Whether the bridge keeps its computer awake while it runs.
   bool get preventsSleep => sleepPrevention == SleepPreventionMode.always;
@@ -249,6 +254,7 @@ class const BridgeSettings({
         final Map<String, dynamic> groups => BridgeAgentToolGroupSettings.fromJson(groups),
         _ => const BridgeAgentToolGroupSettings(),
       },
+      checkIns: _parseCheckIns(isPresent: json.containsKey('checkIns'), rawValue: json['checkIns']),
     );
   }
 
@@ -265,6 +271,7 @@ class const BridgeSettings({
       'agentTools': agentTools,
       if (agentToolGroups.disabledIds.isNotEmpty) 'agentToolGroups': agentToolGroups.toJson(),
       if (!plugins.isEmpty) 'plugins': plugins.toJson(),
+      'checkIns': checkIns.toJson(),
     };
   }
 
@@ -278,6 +285,7 @@ class const BridgeSettings({
     bool? warmUpPluginsOnSessionOpen,
     bool? agentTools,
     BridgeAgentToolGroupSettings? agentToolGroups,
+    CheckInSettings? checkIns,
   }) {
     return BridgeSettings(
       sleepPrevention: sleepPrevention ?? this.sleepPrevention,
@@ -288,6 +296,7 @@ class const BridgeSettings({
       warmUpPluginsOnSessionOpen: warmUpPluginsOnSessionOpen ?? this.warmUpPluginsOnSessionOpen,
       agentTools: agentTools ?? this.agentTools,
       agentToolGroups: agentToolGroups ?? this.agentToolGroups,
+      checkIns: checkIns ?? this.checkIns,
     );
   }
 
@@ -323,6 +332,19 @@ class const BridgeSettings({
     return rawValue;
   }
 
+  static CheckInSettings _parseCheckIns({required bool isPresent, required Object? rawValue}) {
+    if (!isPresent) return CheckInSettings.defaults;
+    if (rawValue is! Map<String, dynamic>) throw const CheckInSettingsFormatException(cause: null);
+    final CheckInSettings settings;
+    try {
+      settings = CheckInSettings.fromJson(rawValue);
+    } on Object catch (error) {
+      throw CheckInSettingsFormatException(cause: error);
+    }
+    if (!settings.isValid) throw const CheckInSettingsFormatException(cause: null);
+    return settings;
+  }
+
   static bool _parseWarmUpPluginsOnSessionOpen({required bool isPresent, required Object? rawValue}) {
     if (!isPresent) return defaultWarmUpPluginsOnSessionOpen;
     if (rawValue is! bool) throw const WarmUpPluginsOnSessionOpenFormatException();
@@ -348,4 +370,18 @@ class const PullRequestRefreshIntervalFormatException() extends FormatException 
 
 class const WarmUpPluginsOnSessionOpenFormatException() extends FormatException {
   this : super('"warmUpPluginsOnSessionOpen" must be a boolean');
+}
+
+/// [cause] is the decoding error, when the block did not decode at all.
+class const CheckInSettingsFormatException({required final Object? cause}) extends FormatException {
+  this
+    : super(
+        '"checkIns" must hold "cadenceMinutes" between ${CheckInSettings.minimumCadenceMinutes} and '
+        '${CheckInSettings.maximumCadenceMinutes}, "dailyCheckInCap" between 0 and '
+        '${CheckInSettings.maximumDailyCheckInCap}, and optional "quietHours" with different "startMinute" and '
+        '"endMinute" within a day',
+      );
+
+  @override
+  String toString() => cause == null ? super.toString() : '${super.toString()}: $cause';
 }

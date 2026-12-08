@@ -4,7 +4,12 @@ import 'dart:convert';
 import 'package:sesori_bridge_foundation/sesori_bridge_foundation.dart' show ParallelLock;
 import 'package:sesori_plugin_interface/sesori_plugin_interface.dart' show Log;
 import 'package:sesori_shared/sesori_shared.dart'
-    show BridgeSettingsResponse, PullRequestRefreshSettingsResponse, YoloSettingsResponse, jsonDecodeMap;
+    show
+        BridgeSettingsResponse,
+        CheckInSettings,
+        PullRequestRefreshSettingsResponse,
+        YoloSettingsResponse,
+        jsonDecodeMap;
 import 'package:sesori_tool_interface/sesori_tool_interface.dart' show SesoriToolGroupId;
 
 import '../api/bridge_settings_api.dart';
@@ -56,6 +61,7 @@ class BridgeSettingsRepository({
       releaseTrack: null,
       // SleepPreventionService adds it, with whether the wake lock holds.
       preventSleep: null,
+      checkIns: settings.checkIns,
     );
   }
 
@@ -117,6 +123,7 @@ class BridgeSettingsRepository({
             updated.pullRequestRefreshIntervalSeconds > maximumPullRequestRefreshIntervalSeconds) {
           throw const PullRequestRefreshIntervalFormatException();
         }
+        if (!updated.checkIns.isValid) throw const CheckInSettingsFormatException(cause: null);
         await _api.writeConfig(jsonContent: _jsonEncoder.convert(updated.toJson()));
         _currentSettings = updated;
         _settingsChanges.add(BridgeSettingsChange(previous: current, current: updated));
@@ -162,6 +169,13 @@ class BridgeSettingsRepository({
       mutation: ({required current}) => current.warmUpPluginsOnSessionOpen == enabled
           ? current
           : current.copyWith(warmUpPluginsOnSessionOpen: enabled),
+    );
+  }
+
+  /// Replaces the check-in settings.
+  Future<BridgeSettings> updateCheckIns({required CheckInSettings checkIns}) {
+    return mutateSettings(
+      mutation: ({required current}) => current.checkIns == checkIns ? current : current.copyWith(checkIns: checkIns),
     );
   }
 
@@ -225,6 +239,9 @@ class BridgeSettingsRepository({
         errors.add((error: error, stackTrace: stackTrace));
       } on PullRequestRefreshIntervalFormatException catch (error, stackTrace) {
         repaired['pullRequestRefreshIntervalSeconds'] = defaultPullRequestRefreshIntervalSeconds;
+        errors.add((error: error, stackTrace: stackTrace));
+      } on CheckInSettingsFormatException catch (error, stackTrace) {
+        repaired.remove('checkIns');
         errors.add((error: error, stackTrace: stackTrace));
       } on WarmUpPluginsOnSessionOpenFormatException catch (error, stackTrace) {
         repaired['warmUpPluginsOnSessionOpen'] = defaultWarmUpPluginsOnSessionOpen;

@@ -44,6 +44,10 @@ BridgeSettingUpdate _$BridgeSettingUpdateFromJson(
           return PreventSleepSettingUpdate.fromJson(
             json
           );
+                case 'checkIns':
+          return CheckInsSettingUpdate.fromJson(
+            json
+          );
         
           default:
             return UnknownBridgeSettingUpdate.fromJson(
@@ -363,6 +367,47 @@ int get hashCode {
 @override
 String toString() {
     return 'BridgeSettingUpdate.preventSleep(enabled: $enabled)';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class CheckInsSettingUpdate implements BridgeSettingUpdate {
+  const CheckInsSettingUpdate({required this.settings,  String? $type}): $type = $type ?? 'checkIns';
+  factory CheckInsSettingUpdate.fromJson(Map<String, dynamic> json) => _$CheckInsSettingUpdateFromJson(json);
+
+ final  CheckInSettings settings;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$CheckInsSettingUpdateToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is CheckInsSettingUpdate&&(identical(other.settings, settings) || other.settings == settings));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,settings);
+}
+
+@override
+String toString() {
+    return 'BridgeSettingUpdate.checkIns(settings: $settings)';
 }
 
 

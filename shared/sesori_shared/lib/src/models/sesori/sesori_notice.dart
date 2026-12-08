@@ -55,6 +55,10 @@ sealed class SesoriNotice with _$SesoriNotice {
   /// agents ask through Sesori.
   const factory questionGuidance() = SesoriNoticeQuestionGuidance;
 
+  /// Sesori's regular check-in: it looks over its profile by itself, without
+  /// a message from the user.
+  const factory checkIn() = SesoriNoticeCheckIn;
+
   /// The user answered the question pages [pageIds] and settled the To-dos
   /// [todoIds] since Sesori last heard, oldest first. The summary line says
   /// what the user did.

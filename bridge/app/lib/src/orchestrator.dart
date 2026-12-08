@@ -55,6 +55,7 @@ import "foundation/streaming_process_runner.dart";
 import "listeners/agent_question_guard_listener.dart";
 import "listeners/chat_history_activity_listener.dart";
 import "listeners/chat_history_listener.dart";
+import "listeners/check_in_timer_listener.dart";
 import "listeners/interrupted_turn_listener.dart";
 import "listeners/plugin_catalog_hydration_listener.dart";
 import "listeners/plugin_event_listener.dart";
@@ -263,6 +264,7 @@ import "services/bridge_startup_retry_service.dart";
 import "services/catalog_import_service.dart";
 import "services/chat_history_reconcile_service.dart";
 import "services/chat_history_service.dart";
+import "services/check_in_service.dart";
 import "services/deleted_session_storage_cleanup_service.dart";
 import "services/desktop_update_restart_service.dart";
 import "services/duty_service.dart";
@@ -984,6 +986,13 @@ class Orchestrator({
       notices: sessionNoticeService,
       noticeBuilder: const AgentPageAnswerNoticeBuilder(text: PageAnswerTextBuilder()),
     );
+    final checkInService = CheckInService(
+      profiles: _sesoriProfiles,
+      agents: _sesoriAgents,
+      settings: _bridgeSettingsRepository,
+      notices: sessionNoticeService,
+      clock: clock,
+    );
     final sessionWakeUpService = SessionWakeUpService(
       wakeUps: sessionWakeUps,
       sessions: sessionRepository,
@@ -995,6 +1004,7 @@ class Orchestrator({
       commandDescriptions: const WakeUpCommandDescriptionBuilder(),
       commands: scheduledCommandService,
       mutations: sessionMutationDispatcher,
+      checkIns: checkInService,
       localTimeZone: () => readLocalTimeZone(environment: Platform.environment),
       clock: clock,
     );
@@ -1017,6 +1027,7 @@ class Orchestrator({
       toolGroupApprovals: toolGroupApprovalService,
     );
     final sessionWakeUpTimer = SessionWakeUpTimerListener(service: sessionWakeUpService);
+    final checkInTimer = CheckInTimerListener(service: checkInService);
     final pullRequestMonitorHost = BridgeSesoriToolHostImpl(
       groupId: SesoriToolGroupIds.prMonitor,
       store: pullRequestMonitorStore,
@@ -1191,6 +1202,7 @@ class Orchestrator({
           toolGroupSettingsService: toolGroupSettingsService,
           releaseTrackSettingsService: releaseTrackSettingsService,
           sleepPreventionService: _sleepPreventionService,
+          checkInService: checkInService,
         ),
         PostMcpInventoryHandler(mcpRepository: mcpRepository),
         PostMcpEntryActionHandler(mcpService: mcpService),
@@ -1322,6 +1334,7 @@ class Orchestrator({
       sessionContinuationService: sessionContinuationService,
       sessionContinuationTimer: sessionContinuationTimer,
       sessionWakeUpTimer: sessionWakeUpTimer,
+      checkInTimer: checkInTimer,
       scheduledCommandService: scheduledCommandService,
       config: config,
       client: _client,
@@ -1534,6 +1547,7 @@ class OrchestratorSession._({
   required final SessionContinuationService _sessionContinuationService,
   required final SessionContinuationTimerListener _sessionContinuationTimer,
   required final SessionWakeUpTimerListener _sessionWakeUpTimer,
+  required final CheckInTimerListener _checkInTimer,
   required final ScheduledCommandService _scheduledCommandService,
   required final McpService _mcpService,
   required final McpAuthenticationService _mcpAuthenticationService,
@@ -1773,6 +1787,7 @@ class OrchestratorSession._({
     _sessionContinuationTimer.start();
     _scheduledTaskTimer.start();
     _sessionWakeUpTimer.start();
+    _checkInTimer.start();
     _toolGroupsStarted = _startToolGroups();
     _skillBundleListener.start();
     // After the mutation listener, so a resolution's announcement reaches
@@ -2062,6 +2077,7 @@ class OrchestratorSession._({
       attempt(_sessionContinuationTimer.dispose),
       attempt(_scheduledTaskTimer.dispose),
       attempt(_sessionWakeUpTimer.dispose),
+      attempt(_checkInTimer.dispose),
       attempt(_sessionBindingCommitListener.dispose),
       attempt(_chatHistoryListener.dispose),
       attempt(_chatHistoryActivityListener.dispose),

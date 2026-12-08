@@ -13,6 +13,7 @@ void main() {
       ],
       releaseTrack: BridgeReleaseTrack.internal,
       preventSleep: SleepPreventionStatus.failed,
+      checkIns: CheckInSettings.defaults,
     );
 
     expect(response.toJson(), {
@@ -25,6 +26,11 @@ void main() {
       ],
       "releaseTrack": "internal",
       "preventSleep": "failed",
+      "checkIns": {
+        "cadenceMinutes": 120,
+        "quietHours": {"startMinute": 1200, "endMinute": 480},
+        "dailyCheckInCap": 24,
+      },
     });
     expect(BridgeSettingsResponse.fromJson(response.toJson()), response);
   });
@@ -40,6 +46,7 @@ void main() {
     expect(response.toolGroups, isEmpty);
     expect(response.releaseTrack, isNull);
     expect(response.preventSleep, isNull);
+    expect(response.checkIns, isNull);
   });
 
   test("BridgeSettingsResponse reads a release track it does not know as unknown", () {

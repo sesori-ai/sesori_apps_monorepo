@@ -198,6 +198,7 @@ void main() {
     when(bridgeSettingsService.load).thenAnswer(
       (_) async => const BridgeSettingsLoadSupported(
         response: BridgeSettingsResponse(
+          checkIns: null,
           pullRequestRefresh: PullRequestRefreshSettingsResponse(intervalSeconds: 30),
           yolo: YoloSettingsResponse(enabled: false),
           warmUpPluginsOnSessionOpen: true,
@@ -616,6 +617,7 @@ void main() {
     when(bridgeSettingsService.load).thenAnswer(
       (_) async => BridgeSettingsLoadSupported(
         response: BridgeSettingsResponse(
+          checkIns: null,
           pullRequestRefresh: null,
           yolo: const YoloSettingsResponse(enabled: false),
           warmUpPluginsOnSessionOpen: true,
@@ -643,6 +645,7 @@ void main() {
     when(bridgeSettingsService.load).thenAnswer(
       (_) async => const BridgeSettingsLoadSupported(
         response: BridgeSettingsResponse(
+          checkIns: null,
           pullRequestRefresh: null,
           yolo: YoloSettingsResponse(enabled: false),
           warmUpPluginsOnSessionOpen: true,
@@ -672,6 +675,7 @@ void main() {
     when(bridgeSettingsService.load).thenAnswer(
       (_) async => const BridgeSettingsLoadSupported(
         response: BridgeSettingsResponse(
+          checkIns: null,
           pullRequestRefresh: PullRequestRefreshSettingsResponse(intervalSeconds: 30),
           yolo: YoloSettingsResponse(enabled: false),
           warmUpPluginsOnSessionOpen: true,
