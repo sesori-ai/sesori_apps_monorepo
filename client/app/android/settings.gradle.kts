@@ -30,9 +30,10 @@ plugins {
     id("com.google.firebase.crashlytics") version ("3.0.8") apply false
     // END: FlutterFire Configuration
 
-    // Kotlin Version
+    // Kotlin Version: never applied (AGP built-in Kotlin, see gradle.properties);
+    // declaring it pins the KGP version AGP compiles with.
     // https://plugins.gradle.org/plugin/org.jetbrains.kotlin.android
-    id("org.jetbrains.kotlin.android") version "2.4.21" apply false
+    id("org.jetbrains.kotlin.android") version "2.5.0" apply false
 }
 
 include(":app")
