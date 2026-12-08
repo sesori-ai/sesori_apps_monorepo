@@ -239,6 +239,17 @@ void main() {
         async.flushMicrotasks();
 
         expect(harness.dispatcher.dispatchedRootSessionIds, equals(["session-a", "sesori", "sesori"]));
+
+        // A stopped user turn spends the user's prompt, so a later turn started
+        // by a notice alone stays silent.
+        harness.prompt(sessionId: "sesori", byNotice: false);
+        harness.listener.markSessionAborted(sessionId: "sesori");
+        harness.prompt(sessionId: "sesori", byNotice: true);
+        harness.emitCompletion(rootSessionId: "sesori");
+        async.elapse(const Duration(seconds: 31));
+        async.flushMicrotasks();
+
+        expect(harness.dispatcher.dispatchedRootSessionIds, equals(["session-a", "sesori", "sesori"]));
       });
     });
 

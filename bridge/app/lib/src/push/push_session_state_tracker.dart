@@ -56,7 +56,7 @@ class PushSessionStateTracker({required final DateTime Function() _now}) {
         // A notice Sesori sends shows as a Sesori row, not a user message, so
         // only the user's own prompts count, whether they start a turn or
         // steer one a notice started.
-        if (info is MessageUser && isNewMessage) sessionState.userPromptedSinceCompletion = true;
+        if (info is MessageUser && isNewMessage) sessionState.userPromptedSinceTurnEnd = true;
       case SesoriMessageRemoved(:final messageID):
         final sessionId = _untrackMessage(messageId: messageID);
         if (sessionId != null) {
@@ -144,13 +144,13 @@ class PushSessionStateTracker({required final DateTime Function() _now}) {
     return _sessions[sessionId]?.projectId;
   }
 
-  /// Whether the user prompted [sessionId] since its last completion, and
-  /// starts counting afresh for the next one.
-  bool takeUserPromptedSinceCompletion({required String sessionId}) {
+  /// Whether the user prompted [sessionId] since its last turn ended, with a
+  /// completion or a successful stop, and starts counting afresh.
+  bool takeUserPromptedSinceTurnEnd({required String sessionId}) {
     final sessionState = _sessions[sessionId];
     if (sessionState == null) return false;
-    final prompted = sessionState.userPromptedSinceCompletion;
-    sessionState.userPromptedSinceCompletion = false;
+    final prompted = sessionState.userPromptedSinceTurnEnd;
+    sessionState.userPromptedSinceTurnEnd = false;
     return prompted;
   }
 
@@ -461,7 +461,7 @@ final class _PushTrackedSessionState() {
   final Set<String> childIds = <String>{};
   final Set<String> messageIds = <String>{};
   String? latestAssistantText;
-  bool userPromptedSinceCompletion = false;
+  bool userPromptedSinceTurnEnd = false;
   final Set<String> pendingQuestionIds = <String>{};
   final Set<String> pendingPermissionRequestIds = <String>{};
   DateTime? lastTouchedAt;

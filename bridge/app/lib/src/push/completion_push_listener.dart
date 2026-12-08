@@ -54,6 +54,9 @@ class CompletionPushListener({
 
   void markSessionAborted({required String sessionId}) {
     _completionNotifier.markSessionAborted(sessionId: sessionId);
+    // The stop ends the turn without a completion, so the user's prompt is
+    // spent here; the next turn pushes only if the user prompts it.
+    _tracker.takeUserPromptedSinceTurnEnd(sessionId: _tracker.resolveRootSessionId(sessionId: sessionId));
   }
 
   void clearPendingAbort({required String sessionId}) {
@@ -81,7 +84,7 @@ class CompletionPushListener({
             Log.d("[push] no completion push for Sesori agent $rootSessionId");
             return;
           }
-          final userPrompted = _tracker.takeUserPromptedSinceCompletion(sessionId: rootSessionId);
+          final userPrompted = _tracker.takeUserPromptedSinceTurnEnd(sessionId: rootSessionId);
           if (_isSesoriOrchestratorSession(sessionId: rootSessionId) && !userPrompted) {
             Log.d("[push] no completion push for Sesori's own turn in $rootSessionId");
             return;
