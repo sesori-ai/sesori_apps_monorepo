@@ -195,19 +195,18 @@ class SesoriSetupService({
   /// [profile] as the app lists it, with how many of its questions and
   /// To-dos wait for the user, and its agents and skills.
   Future<SesoriProfileSummary> _summary({required SesoriProfile profile, required SesoriAgent? orchestrator}) async {
-    final (questions, todos, session, members, skills) = await (
+    final (questions, todos, session, members) = await (
       _pages.countPending(profileId: profile.id),
       _todos.countOpen(profileId: profile.id),
       _orchestratorSession(orchestrator: orchestrator),
       _agents.membersOfProfile(profileId: profile.id),
-      _learning.skillsOfProfile(profileId: profile.id),
     ).wait;
     return SesoriProfileSummary(
       id: profile.id,
       name: profile.name,
       openCount: questions + todos,
       agentCount: members.where((member) => member.role == SesoriAgentRole.agent).length,
-      skillCount: skills.length,
+      skillCount: _learning.countSkills(profileId: profile.id),
       orchestrator: session,
     );
   }

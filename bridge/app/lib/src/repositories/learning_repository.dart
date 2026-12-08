@@ -108,6 +108,21 @@ class LearningRepository({
     });
   }
 
+  /// How many skills [profileId] has, from its skill folders alone: a count
+  /// that runs on every listing of the profiles reads no file, so a skill
+  /// whose file does not parse still counts.
+  int countSkills({required String profileId}) {
+    if (!_folderNamePattern.hasMatch(profileId)) return 0;
+    try {
+      return _files
+          .listEntryNames(path: _skillsDirectory(profileId: profileId))
+          .where((name) => isSkillId(value: name))
+          .length;
+    } on PathNotFoundException {
+      return 0;
+    }
+  }
+
   /// The skill [skillId] of [profileId], or null when there is none or its
   /// file cannot be read or does not parse, which is logged. A text edited
   /// by hand past the cap reads cut short.

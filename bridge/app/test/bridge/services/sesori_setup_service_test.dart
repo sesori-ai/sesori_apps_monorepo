@@ -392,7 +392,10 @@ void main() {
       }
 
       expect(
-        {for (final profile in (await service.state()).profiles) profile.name: (profile.agentCount, profile.skillCount)},
+        {
+          for (final profile in (await service.state()).profiles)
+            profile.name: (profile.agentCount, profile.skillCount),
+        },
         {"Work": (1, 2), home.name: (0, 0)},
       );
     });
