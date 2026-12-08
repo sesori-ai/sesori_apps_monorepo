@@ -508,7 +508,8 @@ Executed checks and outstanding native/live gaps are recorded in the step eviden
 - Sesori's side panel: restoring width, hidden and tab beside the chat, a drag resizing as the pointer moves and
   saving once on release, a drag past the minimum hiding and the toggle restoring the width the drag began from,
   the toggle sliding the panel while the chat widens with it, a picked tab shown and saved, and a narrow page
-  hiding it without changing the saved choice (`desktop_sesori_screen_test`); clamping, a restore that does not
+  hiding it without changing the saved choice, and an agent's page opening in the panel with its Ask Sesori
+  drafting into the chat and focusing it (`desktop_sesori_screen_test`); clamping, a restore that does not
   overwrite a pick made while it was pending, and failed reads and writes keeping the live layout
   (`desktop_side_panel_cubit_test`); the stored layout's round-trip (`desktop_instance_storage_test`).
 
