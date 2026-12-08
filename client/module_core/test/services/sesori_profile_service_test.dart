@@ -28,8 +28,12 @@ class _MemoryPersister() extends Fake implements PersisterRepository {
 
 const _harness = SesoriEligibleHarness(pluginId: "claude-code", name: "Claude Code", available: true);
 
-SesoriProfileSummary _profile({required String id}) =>
-    SesoriProfileSummary(id: id, name: "Profile $id", openCount: 0, orchestratorMissing: false);
+SesoriProfileSummary _profile({required String id}) => SesoriProfileSummary(
+  id: id,
+  name: "Profile $id",
+  openCount: 0,
+  orchestrator: SesoriOrchestratorSummary(projectId: "scratch", sessionId: "orchestrator-$id"),
+);
 
 SesoriState _sesori({required List<String> profileIds}) => SesoriState(
   profiles: [for (final id in profileIds) _profile(id: id)],

@@ -194,6 +194,9 @@ them or can't start. Same-session tasks can compact their session between runs (
   the SSE event is ignored.
 - A task with a schedule kind, run mode or value this app doesn't know stays listed, read-only, with "Edit on a newer
   app"; an unknown run outcome reads "Updated app needed to show this run". The bridge refuses values it doesn't know.
+- **Sesori setup:** setting Sesori up turns every task with runs left off and makes it a duty of the new profile (see
+  [Sesori MCP](sesori-mcp.md)); a v1.16 app then lists those tasks as paused, and their same-session targets lose
+  their marks. Tasks a v1.16 app creates after setup stay tasks and run as before.
 
 ### Analytics
 
@@ -210,7 +213,7 @@ them or can't start. Same-session tasks can compact their session between runs (
 | Level | Additional coverage |
 |---|---|
 | L1 Smoke | Not included: tasks are not a product heartbeat. |
-| L2 Routine | Automated: the occurrence calculator (zones, DST gap and overlap, every few hours, grace and missed decisions), the migration, repository history trim, run service (overlap, Run now refusal, at-most-once, failure reasons, auto-archive, the auto-compact group), handler, failure push listener and completion suppression suites; shared wire decoding with unknown fallbacks; editor, list and detail cubits; sheet, editor, list, task page (run row taps, the failure sheet, and Run now's pending spinner and repeat tap) and formatter widgets; the session list's run fold, its in-place row swap, the Past runs menu entry, the bridge's folded All count and archiving a task's row with its folded runs. Headless bridge, representative plugin: create, edit, pause, resume and delete through the routes, and a one-off fired a few minutes ahead. |
+| L2 Routine | Automated: the occurrence calculator (zones, DST gap and overlap, every few hours, grace and missed decisions), the migration, repository history trim, run service (overlap, Run now refusal, at-most-once, failure reasons, auto-archive, the auto-compact group), handler, failure push listener and completion suppression suites; shared wire decoding with unknown fallbacks; editor, list and detail cubits; sheet, editor, list, task page (run row taps, the failure sheet, and Run now's pending spinner and repeat tap) and formatter widgets; the session list's run fold, its in-place row swap, the Past runs menu entry, the bridge's folded All count and archiving a task's row with its folded runs; Sesori setup's adoption (`legacy_task_adoption_service_test.dart`: the tasks turned off and announced, the duties' fields, the asking and lost-command cases, the reassignment notice and its resend). Headless bridge, representative plugin: create, edit, pause, resume and delete through the routes, and a one-off fired a few minutes ahead. |
 | L3 Release | Headless bridge: missed runs across a bridge stop under both policies, an overlap skip, Run now refused while a run works, a forced crash between reservation and send losing the run without a second send, auto-archive keeping pinned, busy and uncommitted-work sessions, completion suppression and the can't-start push dispatch in debug events. Live plugin through the local 9router proxy: run firing is Representative (Claude Code and Codex, new and same session, an archived target replaced); compaction on request is Every supporting production plugin; the auto-compact policy is Representative with Claude (readiness path) and Codex (status-only path): one compaction after the window, a run due first compacting and held, a user prompt cancelling the post-run compaction. Client end to end on a headless iOS simulator (`xcrun simctl boot`, the device the local-testing setup assigns): the Scheduled page with both headings and switches, the New task screen with both sheets and their feel checks, save and edit, Run now and its refusal, a recurring task's runs folded into one list row with Past runs opening its task page, a failed run's sheet, a run opening its session and Back returning to the task, the deleted-session answer, marks on rows, the inert Auto-compact switch and its explanation, and the update row against a v1.13.1 bridge. |
 | L4 Extended | Relay integration: two clients see one task's edits and runs live. Headless bridge with a controlled clock: a real DST transition in a non-UTC zone, a restart during a held run and inside a quiet window, a long run of skips past the history trim, and an edit racing a fire. Older v1.13.1 app against this bridge: tasks run, rows unmarked, completion suppressed. |
 | L5 Full | Packaged or external: can't-start push receipt and tap on a real device; a week-long recurring task across machine sleep; analytics rows upstream once the auth server accepts them. |
@@ -249,6 +252,8 @@ editor between one that can compact and one that can't. Use fixture projects and
 - A row jumps or snaps when a sheet's content changes, or the screen behind a sheet moves.
 - An older bridge shows an empty or broken Scheduled page instead of the update row, or an older app fails to decode.
 - An analytics event carries a prompt, name, project, harness or time, or fires for a refused save.
+- After Sesori setup a task still runs as a task, an adopted task shows as running in a v1.16 app, or a target session
+  keeps its mark.
 
 ## Known Limitations
 

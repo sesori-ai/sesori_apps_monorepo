@@ -105,6 +105,9 @@ void main() {
     const sequence = [
       AppRouteDef.login,
       AppRouteDef.home,
+      AppRouteDef.sesori,
+      AppRouteDef.sesoriAgents,
+      AppRouteDef.sesoriCalendar,
       AppRouteDef.settings,
       AppRouteDef.settingsDefaultInput,
       AppRouteDef.settingsNotifications,

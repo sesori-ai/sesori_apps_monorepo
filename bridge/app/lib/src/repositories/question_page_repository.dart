@@ -69,6 +69,21 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
 
   Future<int> countPending({required String profileId}) => _dao.countPending(profileId: profileId);
 
+  /// [profileId]'s answered pages its orchestrator has not been told about,
+  /// in the order they were answered.
+  Future<List<QuestionPage>> unnotified({required String profileId}) async {
+    return [for (final row in await _dao.listUnnotified(profileId: profileId)) _fromRow(row: row)];
+  }
+
+  /// The profiles whose orchestrator has an answered page to hear about.
+  Future<Set<String>> profileIdsWithUnnotified() async => {...await _dao.listUnnotifiedProfileIds()};
+
+  /// Records that the orchestrator was told about the answered pages [ids].
+  Future<void> markNotified({required List<String> ids}) async {
+    if (ids.isEmpty) return;
+    await _dao.markNotified(ids: ids, notifiedAt: _clock.now().millisecondsSinceEpoch);
+  }
+
   /// Appends [sections] to page [id] while it is pending and unopened.
   Future<QuestionPageExtension> addSections({required String id, required List<PageSection> sections}) {
     return _dao.transaction(() async {

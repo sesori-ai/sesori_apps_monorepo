@@ -14,32 +14,25 @@ enum ScriptedNoticeMode() {
   crashAfterSend,
 }
 
-/// Builds each notice on the spot and ends it as [mode] says.
+/// Builds each notice on the spot and ends it as [mode] says. Deliveries
+/// run one at a time, as on a session's lane.
 class ScriptedSessionNotices() implements SessionNoticeService {
   final List<({String sessionId, SessionNotice notice, SessionNoticeTiming timing})> sent = [];
   final List<SessionNoticeOutcome> outcomes = [];
   ScriptedNoticeMode mode = ScriptedNoticeMode.send;
 
   /// The end of the turn each notice waits for, if any; it is built and sent
-  /// once this completes.
+  /// once this completes, like a busy recipient on a harness that hears
+  /// notices only once its turn ends.
   Future<void>? turnEnds;
 
   /// The notices started and not yet built.
   int waiting = 0;
 
+  Future<void> _lane = Future.value();
+
   @override
   Future<SessionNoticeOutcome> deliver({
-    required String sessionId,
-    required SessionNoticeTiming timing,
-    required FutureOr<SessionNotice?> Function() build,
-    required Future<void> Function()? onSent,
-  }) async {
-    final outcome = await _deliver(sessionId: sessionId, timing: timing, build: build, onSent: onSent);
-    outcomes.add(outcome);
-    return outcome;
-  }
-
-  Future<SessionNoticeOutcome> _deliver({
     required String sessionId,
     required SessionNoticeTiming timing,
     required FutureOr<SessionNotice?> Function() build,
@@ -50,6 +43,25 @@ class ScriptedSessionNotices() implements SessionNoticeService {
       await ends;
       waiting--;
     }
+    final previous = _lane;
+    final done = Completer<void>();
+    _lane = done.future;
+    await previous;
+    try {
+      final outcome = await _deliver(sessionId: sessionId, timing: timing, build: build, onSent: onSent);
+      outcomes.add(outcome);
+      return outcome;
+    } finally {
+      done.complete();
+    }
+  }
+
+  Future<SessionNoticeOutcome> _deliver({
+    required String sessionId,
+    required SessionNoticeTiming timing,
+    required FutureOr<SessionNotice?> Function() build,
+    required Future<void> Function()? onSent,
+  }) async {
     final notice = await build();
     if (notice == null) return SessionNoticeOutcome.nothingToSend;
     switch (mode) {

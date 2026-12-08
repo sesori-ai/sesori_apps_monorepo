@@ -18,6 +18,7 @@ import "package:sesori_bridge/src/repositories/work_list_repository.dart";
 import "package:sesori_bridge/src/routing/get_agents_handler.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/agents/agent_tool_group.dart";
 import "package:sesori_bridge/src/services/learning_service.dart";
+import "package:sesori_bridge/src/services/legacy_task_adoption_service.dart";
 import "package:sesori_bridge/src/services/project_mutation_service.dart";
 import "package:sesori_bridge/src/services/sesori_agent_service.dart";
 import "package:sesori_bridge/src/services/sesori_message_service.dart";
@@ -141,6 +142,7 @@ void main() {
         sessionCreation: creation,
         notices: _UnusedNotices(),
         plugins: lifecycle,
+        legacyTasks: _UnusedLegacyTasks(),
       ),
       sessionCreation: creation,
       sessions: sessions,
@@ -594,6 +596,11 @@ const _offering = SessionOptionsAvailable(
 );
 
 class _UnusedNotices() implements SessionNoticeService {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _UnusedLegacyTasks() implements LegacyTaskAdoptionService {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

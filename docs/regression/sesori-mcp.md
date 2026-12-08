@@ -163,6 +163,23 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   until one is back. While the owner is paused the item still lands but no notice is sent: the addition is stored,
   and `resume_agent` names it in its `workChanged` notice. A schedule or time zone change counts the next fire from
   the change; an owner change sends the next fire's item to the new owner.
+- Setup adopts the scheduled tasks from before: in one transaction, every task with runs left becomes a duty of the
+  new profile owned by Sesori and marked `needsReassignment`, and the task is turned off. The duty keeps the task's
+  name (trimmed, cut to the duty limit, notice brackets softened), schedule, time zone, on or off and next due time;
+  its item carries the name, a summary of where and how the task ran (folder, harness, model, new or continuing
+  session) and, for the prompt kinds the bridge knows, the prompt as written (a slash command as `/name arguments`).
+  A task's command becomes the template's command, pinned to the folder it ran in (a same-session task's live
+  session checkout, otherwise the project folder): each fire runs it first through the scheduled-command runner, then
+  appends its result to the item's details (cut to the work list's limit), and the notice to the owner never holds
+  up the duty's next command or shutdown. The duty stays due while its command runs, so later passes never start it
+  twice and a crash meanwhile fires it again after the restart. A duty's work runs without asking, so a task that
+  asked before acting is adopted off; one whose project is gone loses its command and is adopted off too. The
+  summary says why, and the notice asks Sesori to turn an asking one on only once the user agrees. A failed adoption
+  leaves every task a running scheduled task and setup goes on. After the brief, and again at every start, Sesori
+  gets one after-turn `reassignDuties{dutyIds}` notice per profile with an orchestrator, listing every duty still
+  marked and asking it to give each to the right agent; the marks clear only once it is sent, so a drop, a crash
+  before the stamp, or a missing orchestrator sends it at a later start. Only setup adopts: no duty exists before
+  it, a recreated orchestrator adopts nothing, and tasks a v1.16 app creates later stay tasks.
 - `GET /calendar?profile=<id>` lists the profile's duties, oldest first and including those turned off, with owner
   (null for Sesori), cadence, the item name, on or off and next fire; and every fire from now until 14 days from now,
   soonest first, as `{dutyId, at}` in UTC milliseconds. An overdue duty lists its due time once, before `from`, and its
@@ -182,16 +199,22 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   `POST /todo/settle` takes `done` with an optional note or `cantDo` with a required note, and the first settle wins.
   Unknown ids answer 404.
 - Filing, answering or settling an item sends the `sesori.inbox.counts` SSE event with the profile's waiting page
-  and open To-do counts. Older apps skip the unknown event type. Answers reach the orchestrator from step 12 of the
-  pivot; until then they are stored only.
+  and open To-do counts. Older apps skip the unknown event type.
+- Each answer or settle then tells the profile's orchestrator, resolved at that moment, in one
+  `pagesAnswered{pageIds, todoIds}` notice carrying every answered page and settled To-do it has not heard yet: the
+  answers by page with their `for` agent tags, then the To-do outcomes and Can't do notes. It steers into Sesori's
+  running turn where the harness can; on a harness that stops its turn, answers given during the turn arrive together
+  once it ends. Items are stamped `notifiedAt` only after the send, so a dropped notice goes out with the next answer
+  or at the next start, and a crash between the send and the stamp sends that notice again. Answers wait while the
+  profile has no orchestrator and reach the recovered one at the next start.
 - An urgent page or To-do sends one push titled `Sesori · <profile>` with the item title, event type
   `inbox_urgent`, collapsed per item; other priorities never push. A v1.16 app decodes the type as `unknown` and a tap
   just opens the app.
 - Every non-archived Sesori profile keeps one orchestrator. Setup writes the profile before it starts the
-  orchestrator; when that start fails, the profile reports `orchestratorMissing`. At each start the bridge gives every
+  orchestrator; when that start fails, the profile reports no `orchestrator` session. At each start the bridge gives every
   such profile a new orchestrator on its harness, in YOLO, briefed with a `sesoriRestarted` notice; the profile's
   duties, pages and To-dos stay. A profile whose harness cannot start a session, or turns out not to carry Sesori's
-  tools once started, stays `orchestratorMissing`, is logged, and is retried at the next start.
+  tools once started, stays without one, is logged, and is retried at the next start.
 - A group with a guide (today `pr_monitor`) adds `get_guide` to `tools/list`, whose `topic` enum names only the token's
   groups that have one; an unknown topic is an `isError` result, and a token without such a group lists no `get_guide`.
   The `initialize` instructions and the `get_guide` description name the matching skill under each harness's spelling
@@ -465,6 +488,10 @@ task to its start and compare it with the app's view of the session. Use fixture
   running one, stops firing after its owner is deleted, or holds up a 1.x scheduled task due on the same pass.
 - An agent creates, deletes or reassigns a duty, or changes one it does not own; `GET /calendar` lists another
   profile's duties or a fire the timer would not make.
+- A pre-pivot task keeps running as a task after setup, becomes a duty before setup or twice, loses its prompt text
+  or a command whose folder is still there, runs its command in another checkout, or is adopted on when it asked
+  before acting; a command duty runs its command twice at once, holds up the pass, or waits on its notice; or Sesori
+  never hears about the adopted duties or hears about them again after the notice was stamped.
 - Another server's tool is marked as Sesori's, or a marked call loses its mark after history load.
 - An outcome notice stops a running turn, lands while a question or permission waits on the user, reaches an
   archived session, shows as the user's own message, or moves the session's last user message time.
@@ -550,7 +577,9 @@ The endpoint and tools are harness-neutral and live in `bridge/app`. Injected: C
   `WorkListService`, `WorkListRepository` and `GetAgentWorkHandler`, with `work_list_service_test.dart`.
   Duties: `DutyToolGroup` (`routing/sesori_mcp/groups/duties/`), `DutyService`, `DutyRepository`,
   `GetCalendarHandler` and `ScheduledTaskTimerListener`, with `duty_service_test.dart`,
-  `scheduled_task_timer_listener_test.dart` and `sesori_duties_migration_test.dart`.
+  `scheduled_task_timer_listener_test.dart` and `sesori_duties_migration_test.dart`. Adopting pre-pivot tasks:
+  `LegacyTaskAdoptionService`, called by `SesoriSetupService` and at start, with
+  `legacy_task_adoption_service_test.dart`.
   Learning: `LearningToolGroup` (`routing/sesori_mcp/groups/learning/`), `LearningService`, `LearningRepository`,
   `GetAgentSkillsHandler`, `GetSkillsHandler` and `UnshareSkillHandler`, with `learning_service_test.dart` (scope and
   profile filtering, edit rights, attach, share and Undo, the caps, the notice, the index and all three routes) and

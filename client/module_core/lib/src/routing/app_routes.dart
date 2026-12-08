@@ -41,6 +41,9 @@ enum AppRouteDef(final String path) {
   splash("/splash"),
   login("/login"),
   home("/sessions"),
+  sesori("/sesori"),
+  sesoriAgents("/sesori/agents"),
+  sesoriCalendar("/sesori/calendar"),
   settings("/settings"),
   settingsNotifications("/settings/notifications"),
   settingsDefaultInput("/settings/default-input"),
@@ -88,6 +91,9 @@ sealed class const AppRoute() {
   const factory splash() = AppRouteSplash;
   const factory login() = AppRouteLogin;
   const factory home() = AppRouteHome;
+  const factory sesori() = AppRouteSesori;
+  const factory sesoriAgents() = AppRouteSesoriAgents;
+  const factory sesoriCalendar() = AppRouteSesoriCalendar;
   const factory settings() = AppRouteSettings;
   const factory settingsNotifications() = AppRouteSettingsNotifications;
   const factory settingsDefaultInput() = AppRouteSettingsDefaultInput;
@@ -137,6 +143,9 @@ sealed class const AppRoute() {
       AppRouteDef.splash => const AppRoute.splash(),
       AppRouteDef.login => const AppRoute.login(),
       AppRouteDef.home => const AppRoute.home(),
+      AppRouteDef.sesori => const AppRoute.sesori(),
+      AppRouteDef.sesoriAgents => const AppRoute.sesoriAgents(),
+      AppRouteDef.sesoriCalendar => const AppRoute.sesoriCalendar(),
       AppRouteDef.settings => const AppRoute.settings(),
       AppRouteDef.settingsNotifications => const AppRoute.settingsNotifications(),
       AppRouteDef.settingsDefaultInput => const AppRoute.settingsDefaultInput(),
@@ -186,6 +195,31 @@ class const AppRouteLogin() extends AppRoute {
 class const AppRouteHome() extends AppRoute {
   @override
   AppRouteDef get def => AppRouteDef.home;
+
+  @override
+  String buildPath() => def.path;
+}
+
+/// Sesori's chat with the open profile, with its Questions and To-dos tabs.
+class const AppRouteSesori() extends AppRoute {
+  @override
+  AppRouteDef get def => AppRouteDef.sesori;
+
+  @override
+  String buildPath() => def.path;
+}
+
+class const AppRouteSesoriAgents() extends AppRoute {
+  @override
+  AppRouteDef get def => AppRouteDef.sesoriAgents;
+
+  @override
+  String buildPath() => def.path;
+}
+
+class const AppRouteSesoriCalendar() extends AppRoute {
+  @override
+  AppRouteDef get def => AppRouteDef.sesoriCalendar;
 
   @override
   String buildPath() => def.path;

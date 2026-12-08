@@ -36,12 +36,20 @@ SesoriNotice _$SesoriNoticeFromJson(
           return SesoriNoticeSkillLearned.fromJson(
             json
           );
+                case 'reassignDuties':
+          return SesoriNoticeReassignDuties.fromJson(
+            json
+          );
                 case 'sesoriRestarted':
           return SesoriNoticeSesoriRestarted.fromJson(
             json
           );
                 case 'questionGuidance':
           return SesoriNoticeQuestionGuidance.fromJson(
+            json
+          );
+                case 'pagesAnswered':
+          return SesoriNoticePagesAnswered.fromJson(
             json
           );
         
@@ -498,6 +506,87 @@ as String,
 /// @nodoc
 @JsonSerializable()
 
+class SesoriNoticeReassignDuties implements SesoriNotice {
+  const SesoriNoticeReassignDuties({required  List<String> dutyIds,  String? $type}): _dutyIds = dutyIds,$type = $type ?? 'reassignDuties';
+  factory SesoriNoticeReassignDuties.fromJson(Map<String, dynamic> json) => _$SesoriNoticeReassignDutiesFromJson(json);
+
+ final  List<String> _dutyIds;
+ List<String> get dutyIds {
+  if (_dutyIds is EqualUnmodifiableListView) return _dutyIds;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_dutyIds);
+}
+
+
+@JsonKey(name: 'kind')
+final String $type;
+
+
+/// Create a copy of SesoriNotice
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriNoticeReassignDutiesCopyWith<SesoriNoticeReassignDuties> get copyWith => _$SesoriNoticeReassignDutiesCopyWithImpl<SesoriNoticeReassignDuties>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriNoticeReassignDutiesToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriNoticeReassignDuties&&const DeepCollectionEquality().equals(other.dutyIds, _dutyIds));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_dutyIds));
+}
+
+@override
+String toString() {
+    return 'SesoriNotice.reassignDuties(dutyIds: $dutyIds)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriNoticeReassignDutiesCopyWith<$Res> implements $SesoriNoticeCopyWith<$Res> {
+  factory $SesoriNoticeReassignDutiesCopyWith(SesoriNoticeReassignDuties value, $Res Function(SesoriNoticeReassignDuties) _then) = _$SesoriNoticeReassignDutiesCopyWithImpl;
+@useResult
+$Res call({
+ List<String> dutyIds
+});
+
+
+
+
+}
+/// @nodoc
+class _$SesoriNoticeReassignDutiesCopyWithImpl<$Res>
+    implements $SesoriNoticeReassignDutiesCopyWith<$Res> {
+  _$SesoriNoticeReassignDutiesCopyWithImpl(this._self, this._then);
+
+  final SesoriNoticeReassignDuties _self;
+  final $Res Function(SesoriNoticeReassignDuties) _then;
+
+/// Create a copy of SesoriNotice
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? dutyIds = null,}) {
+  return _then(SesoriNoticeReassignDuties(
+dutyIds: null == dutyIds ? _self._dutyIds : dutyIds // ignore: cast_nullable_to_non_nullable
+as List<String>,
+  ));
+}
+
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
 class SesoriNoticeSesoriRestarted implements SesoriNotice {
   const SesoriNoticeSesoriRestarted({required this.pluginId, required this.harnessName,  String? $type}): $type = $type ?? 'sesoriRestarted';
   factory SesoriNoticeSesoriRestarted.fromJson(Map<String, dynamic> json) => _$SesoriNoticeSesoriRestartedFromJson(json);
@@ -610,6 +699,95 @@ String toString() {
 
 
 
+
+/// @nodoc
+@JsonSerializable()
+
+class SesoriNoticePagesAnswered implements SesoriNotice {
+  const SesoriNoticePagesAnswered({required  List<String> pageIds, required  List<String> todoIds,  String? $type}): _pageIds = pageIds,_todoIds = todoIds,$type = $type ?? 'pagesAnswered';
+  factory SesoriNoticePagesAnswered.fromJson(Map<String, dynamic> json) => _$SesoriNoticePagesAnsweredFromJson(json);
+
+ final  List<String> _pageIds;
+ List<String> get pageIds {
+  if (_pageIds is EqualUnmodifiableListView) return _pageIds;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_pageIds);
+}
+
+ final  List<String> _todoIds;
+ List<String> get todoIds {
+  if (_todoIds is EqualUnmodifiableListView) return _todoIds;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_todoIds);
+}
+
+
+@JsonKey(name: 'kind')
+final String $type;
+
+
+/// Create a copy of SesoriNotice
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriNoticePagesAnsweredCopyWith<SesoriNoticePagesAnswered> get copyWith => _$SesoriNoticePagesAnsweredCopyWithImpl<SesoriNoticePagesAnswered>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriNoticePagesAnsweredToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriNoticePagesAnswered&&const DeepCollectionEquality().equals(other.pageIds, _pageIds)&&const DeepCollectionEquality().equals(other.todoIds, _todoIds));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_pageIds),const DeepCollectionEquality().hash(_todoIds));
+}
+
+@override
+String toString() {
+    return 'SesoriNotice.pagesAnswered(pageIds: $pageIds, todoIds: $todoIds)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriNoticePagesAnsweredCopyWith<$Res> implements $SesoriNoticeCopyWith<$Res> {
+  factory $SesoriNoticePagesAnsweredCopyWith(SesoriNoticePagesAnswered value, $Res Function(SesoriNoticePagesAnswered) _then) = _$SesoriNoticePagesAnsweredCopyWithImpl;
+@useResult
+$Res call({
+ List<String> pageIds, List<String> todoIds
+});
+
+
+
+
+}
+/// @nodoc
+class _$SesoriNoticePagesAnsweredCopyWithImpl<$Res>
+    implements $SesoriNoticePagesAnsweredCopyWith<$Res> {
+  _$SesoriNoticePagesAnsweredCopyWithImpl(this._self, this._then);
+
+  final SesoriNoticePagesAnswered _self;
+  final $Res Function(SesoriNoticePagesAnswered) _then;
+
+/// Create a copy of SesoriNotice
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? pageIds = null,Object? todoIds = null,}) {
+  return _then(SesoriNoticePagesAnswered(
+pageIds: null == pageIds ? _self._pageIds : pageIds // ignore: cast_nullable_to_non_nullable
+as List<String>,todoIds: null == todoIds ? _self._todoIds : todoIds // ignore: cast_nullable_to_non_nullable
+as List<String>,
+  ));
+}
+
+
+}
 
 /// @nodoc
 @JsonSerializable()

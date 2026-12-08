@@ -52,6 +52,10 @@ sealed class SesoriNotice with _$SesoriNotice {
     required String agentName,
   }) = SesoriNoticeSkillLearned;
 
+  /// The duties [dutyIds], adopted from the scheduled tasks the computer ran
+  /// before Sesori was set up, were handed to Sesori to give each an owner.
+  const factory reassignDuties({required List<String> dutyIds}) = SesoriNoticeReassignDuties;
+
   /// Sesori lost its conversation and starts a new one on the harness
   /// [harnessName], plugin [pluginId], keeping its profile.
   const factory sesoriRestarted({required String pluginId, required String harnessName}) = SesoriNoticeSesoriRestarted;
@@ -59,6 +63,12 @@ sealed class SesoriNotice with _$SesoriNotice {
   /// An agent asked the user a question of its own, which Sesori refused:
   /// agents ask through Sesori.
   const factory questionGuidance() = SesoriNoticeQuestionGuidance;
+
+  /// The user answered the question pages [pageIds] and settled the To-dos
+  /// [todoIds] since Sesori last heard, oldest first. The summary line says
+  /// what the user did.
+  const factory pagesAnswered({required List<String> pageIds, required List<String> todoIds}) =
+      SesoriNoticePagesAnswered;
 
   /// A kind this build does not know, shown as its summary line only.
   const factory unknown() = SesoriNoticeUnknown;

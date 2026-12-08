@@ -74,6 +74,17 @@ void main() {
       expect(SesoriNotice.fromJson(json), notice);
     });
 
+    test("round-trips a pagesAnswered notice", () {
+      const notice = SesoriNotice.pagesAnswered(pageIds: ["question-page-a"], todoIds: ["todo-a", "todo-b"]);
+
+      expect(notice.toJson(), {
+        "kind": "pagesAnswered",
+        "pageIds": ["question-page-a"],
+        "todoIds": ["todo-a", "todo-b"],
+      });
+      expect(SesoriNotice.fromJson(notice.toJson()), notice);
+    });
+
     test("round-trips a dutyFired notice", () {
       const notice = SesoriNotice.dutyFired(dutyName: "Daily audit", itemName: "Audit pricing", subtaskCount: 2);
       final json = jsonDecode(jsonEncode(notice)) as Map<String, dynamic>;
@@ -102,6 +113,17 @@ void main() {
         "name": "Check Search Console",
         "agentId": "agent-1",
         "agentName": "SEO",
+      });
+      expect(SesoriNotice.fromJson(json), notice);
+    });
+
+    test("round-trips a reassignDuties notice", () {
+      const notice = SesoriNotice.reassignDuties(dutyIds: ["duty-a", "duty-b"]);
+      final json = jsonDecode(jsonEncode(notice)) as Map<String, dynamic>;
+
+      expect(json, {
+        "kind": "reassignDuties",
+        "dutyIds": ["duty-a", "duty-b"],
       });
       expect(SesoriNotice.fromJson(json), notice);
     });

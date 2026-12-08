@@ -9,6 +9,7 @@ import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/routing/get_sesori_handler.dart";
 import "package:sesori_bridge/src/routing/post_sesori_setup_handler.dart";
 import "package:sesori_bridge/src/runtime/plugin_runtime.dart";
+import "package:sesori_bridge/src/services/legacy_task_adoption_service.dart";
 import "package:sesori_bridge/src/services/sesori_setup_service.dart";
 import "package:sesori_bridge/src/services/session_creation_service.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
@@ -28,6 +29,7 @@ void main() {
   late SesoriAgentRepository agents;
   late _SessionCreation creation;
   late _Notices notices;
+  late _LegacyTasks legacyTasks;
   late SesoriSetupService service;
 
   setUp(() async {
@@ -48,6 +50,7 @@ void main() {
     agents = await loadTestSesoriAgents(database: db);
     creation = _SessionCreation(db: db, profiles: profiles);
     notices = _Notices();
+    legacyTasks = _LegacyTasks(notices: notices);
     service = SesoriSetupService(
       profiles: profiles,
       agents: agents,
@@ -55,6 +58,7 @@ void main() {
       sessionCreation: creation,
       notices: notices,
       plugins: lifecycle,
+      legacyTasks: legacyTasks,
     );
   });
 
@@ -91,7 +95,34 @@ void main() {
       final [profile] = (await service.state()).profiles;
       expect(profile.name, "Work");
       expect(profile.openCount, 0);
-      expect(profile.orchestratorMissing, isFalse);
+      final stored = await db.sessionDao.getSession(sessionId: "orchestrator");
+      expect(profile.orchestrator?.sessionId, "orchestrator");
+      expect(profile.orchestrator?.projectId, stored?.projectId);
+    });
+
+    test(
+      "adopts the tasks from before into the new profile, then asks Sesori to reassign them after the brief",
+      () async {
+        await service.setUp(profileName: "Main", pluginId: "fake");
+        await pumpEventQueue();
+
+        final [profile] = (await service.state()).profiles;
+        expect(legacyTasks.calls, [
+          (call: "adopt ${profile.id}", briefsSent: 0),
+          (call: "resumePending", briefsSent: 1),
+        ]);
+      },
+    );
+
+    test("adopts only at setup, not when a lost orchestrator is recreated", () async {
+      expect(legacyTasks.calls, isEmpty);
+      creation.failure = StateError("harness refused");
+      await expectLater(service.setUp(profileName: "Work", pluginId: "fake"), throwsStateError);
+      creation.failure = null;
+      await service.ensureOrchestrators();
+
+      final [profile] = (await service.state()).profiles;
+      expect(legacyTasks.calls, [(call: "adopt ${profile.id}", briefsSent: 0)]);
     });
 
     test("reports the orchestrator missing when its session could not be made", () async {
@@ -100,7 +131,7 @@ void main() {
       await expectLater(service.setUp(profileName: "Work", pluginId: "fake"), throwsStateError);
 
       expect(profiles.hasProfiles, isTrue);
-      expect((await service.state()).profiles.single.orchestratorMissing, isTrue);
+      expect((await service.state()).profiles.single.orchestrator, isNull);
       expect(notices.delivered, isEmpty);
     });
 
@@ -158,7 +189,7 @@ void main() {
       await service.ensureOrchestrators();
 
       final [profile] = (await service.state()).profiles;
-      expect(profile.orchestratorMissing, isFalse);
+      expect(profile.orchestrator?.sessionId, "orchestrator");
       expect((await agents.agentForSession(sessionId: "orchestrator"))?.profileId, profile.id);
       expect((await db.sessionDao.getSession(sessionId: "orchestrator"))?.approvalOverride, SessionApprovalMode.yolo);
       final (:sessionId, :notice, :timing) = notices.delivered.single;
@@ -175,7 +206,7 @@ void main() {
       runtime.emitRuntimeState(pluginId: "fake", state: const PluginRuntimeDisabled());
       await pumpEventQueue();
       await service.ensureOrchestrators();
-      expect(await agents.profileIdsWithOrchestrator(), isEmpty);
+      expect(await agents.orchestratorsByProfile(), isEmpty);
 
       runtime.emitRuntimeState(pluginId: "fake", state: const PluginRuntimeActive());
       await pumpEventQueue();
@@ -186,12 +217,12 @@ void main() {
       runtime.sesoriToolsPluginIds.clear();
       gate.complete();
       await recovery;
-      expect(await agents.profileIdsWithOrchestrator(), isEmpty);
+      expect(await agents.orchestratorsByProfile(), isEmpty);
 
       runtime.sesoriToolsPluginIds.add("fake");
       await db.customStatement("UPDATE sesori_profiles SET archived_at = 1");
       await service.ensureOrchestrators();
-      expect(await agents.profileIdsWithOrchestrator(), isEmpty);
+      expect(await agents.orchestratorsByProfile(), isEmpty);
       expect(notices.delivered, isEmpty);
     });
   });
@@ -300,6 +331,24 @@ class _Notices() implements SessionNoticeService {
     final notice = await build() ?? fail("the brief was not built");
     delivered.add((sessionId: sessionId, notice: notice, timing: timing));
     return SessionNoticeOutcome.sent;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Records each call and how many notices were delivered by then.
+class _LegacyTasks({required final _Notices _notices}) implements LegacyTaskAdoptionService {
+  final List<({String call, int briefsSent})> calls = [];
+
+  @override
+  Future<void> adopt({required String profileId}) async {
+    calls.add((call: "adopt $profileId", briefsSent: _notices.delivered.length));
+  }
+
+  @override
+  Future<void> resumePending() async {
+    calls.add((call: "resumePending", briefsSent: _notices.delivered.length));
   }
 
   @override

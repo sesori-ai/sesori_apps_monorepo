@@ -295,8 +295,10 @@ and `message_sesori`, with no harness-specific code. A message arrives as a
 notice with the outcome notice's timing, so it reaches a busy recipient
 mid-turn only where the harness steers. Not yet verified live; the timing
 comes from each plugin's declared `busyPromptHandling`. The `workChanged`
-notice an agent gets when the orchestrator changes its work list has the same
-timing, so the table below covers it too.
+notice an agent gets when the orchestrator changes its work list, and the
+`pagesAnswered` notice the orchestrator gets when the user answers question
+pages or settles To-dos, have the same timing, so the table below covers them
+too.
 
 | Harness | Message reaches a busy recipient |
 |---|---|
