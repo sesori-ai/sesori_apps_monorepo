@@ -14,12 +14,14 @@ import 'package:get_it/get_it.dart' as _i174;
 import 'package:http/http.dart' as _i519;
 import 'package:injectable/injectable.dart' as _i526;
 import 'package:sesori_auth/sesori_auth.dart' as _i442;
+import 'package:sesori_dart_core/src/api/agents_api.dart' as _i611;
 import 'package:sesori_dart_core/src/api/analytics_api.dart' as _i727;
 import 'package:sesori_dart_core/src/api/analytics_release_cutoff_api.dart'
     as _i649;
 import 'package:sesori_dart_core/src/api/attribution_api.dart' as _i557;
 import 'package:sesori_dart_core/src/api/bridge_api.dart' as _i385;
 import 'package:sesori_dart_core/src/api/bridge_settings_api.dart' as _i415;
+import 'package:sesori_dart_core/src/api/calendar_api.dart' as _i256;
 import 'package:sesori_dart_core/src/api/client/relay_http_client.dart'
     as _i857;
 import 'package:sesori_dart_core/src/api/connection_notification_observation_api.dart'
@@ -134,6 +136,8 @@ import 'package:sesori_dart_core/src/platform/route_dispatcher.dart' as _i951;
 import 'package:sesori_dart_core/src/platform/route_source.dart' as _i366;
 import 'package:sesori_dart_core/src/platform/url_launcher.dart' as _i305;
 import 'package:sesori_dart_core/src/platform/voice_capture.dart' as _i359;
+import 'package:sesori_dart_core/src/repositories/agents_repository.dart'
+    as _i322;
 import 'package:sesori_dart_core/src/repositories/analytics_release_cutoff_repository.dart'
     as _i672;
 import 'package:sesori_dart_core/src/repositories/analytics_repository.dart'
@@ -148,6 +152,8 @@ import 'package:sesori_dart_core/src/repositories/bridge_repository.dart'
     as _i205;
 import 'package:sesori_dart_core/src/repositories/bridge_settings_repository.dart'
     as _i102;
+import 'package:sesori_dart_core/src/repositories/calendar_repository.dart'
+    as _i10;
 import 'package:sesori_dart_core/src/repositories/chat_input_mode_store.dart'
     as _i901;
 import 'package:sesori_dart_core/src/repositories/composer_draft_repository.dart'
@@ -725,8 +731,14 @@ extension GetItInjectableX on _i174.GetIt {
         repository: gh<_i678.ConnectionNotificationObservationRepository>(),
       ),
     );
+    gh.lazySingleton<_i611.AgentsApi>(
+      () => _i611.AgentsApi(client: gh<_i857.RelayHttpApiClient>()),
+    );
     gh.lazySingleton<_i415.BridgeSettingsApi>(
       () => _i415.BridgeSettingsApi(client: gh<_i857.RelayHttpApiClient>()),
+    );
+    gh.lazySingleton<_i256.CalendarApi>(
+      () => _i256.CalendarApi(client: gh<_i857.RelayHttpApiClient>()),
     );
     gh.lazySingleton<_i222.DesktopUpdateOfferApi>(
       () => _i222.DesktopUpdateOfferApi(client: gh<_i857.RelayHttpApiClient>()),
@@ -793,6 +805,9 @@ extension GetItInjectableX on _i174.GetIt {
       ),
       dispose: (i) => i.dispose(),
     );
+    gh.lazySingleton<_i10.CalendarRepository>(
+      () => _i10.CalendarRepository(api: gh<_i256.CalendarApi>()),
+    );
     gh.lazySingleton<_i704.FilePreviewRepository>(
       () => _i704.FilePreviewRepository(api: gh<_i1068.FilesystemApi>()),
     );
@@ -812,6 +827,9 @@ extension GetItInjectableX on _i174.GetIt {
         connectionService: gh<_i369.ConnectionService>(),
       ),
       dispose: (i) => i.dispose(),
+    );
+    gh.lazySingleton<_i322.AgentsRepository>(
+      () => _i322.AgentsRepository(api: gh<_i611.AgentsApi>()),
     );
     gh.lazySingleton<_i7.SessionRepository>(
       () => _i7.SessionRepository(api: gh<_i603.SessionApi>()),

@@ -28,7 +28,7 @@ Status values: `pending`, `in-progress`, `done`, `blocked`. Step details live in
 | 19 | Profile switcher | pending |
 | 20 | Chat cards and folded agent talk | in-progress: split in two. 20a puts Sesori tool details on the wire: tool parts carry no input, so the app could not name the agent or show the text of Sesori's own `message_agent` call, nor find the skill a `share_skill` call shared for Undo. `message_agent` and `share_skill` now start their result with a `[SESORI TOOL DETAIL]` line, which the bridge reads into `MessagePartTool.sesoriDetail` (the message’s first 200 characters, the skill’s id) from the plugin’s output, before the shared part drops it. 20b is the app's folding and cards. |
 | 21 | Questions and To-dos | pending |
-| 22 | Agents, the agent page and Calendar | pending |
+| 22 | Agents, the agent page and Calendar | in-progress: split in two. 22a is the data and cubits: `AgentsApi` → `AgentsRepository` (agents, work, messages, an agent's skills) and `CalendarApi` → `CalendarRepository`; `AgentsCubit`, `AgentDetailCubit` and `CalendarCubit` follow `SesoriProfileService`. 22b is the screens. Deviations: what an agent is doing (idle, or working with N sub-tasks) comes from its session's activity (`SseEventTracker`), since the roster carries only the pause; the agent page reloads when one of the agent's turns ends, the only signal that its messages, work or skills changed; `/skills?profile=` and unshare are left to step 24 and #3063, their first users. |
 | 23 | Desktop D1 shell | pending |
 | 24 | Settings | pending |
 | 25 | Remove sessions and New session | pending |

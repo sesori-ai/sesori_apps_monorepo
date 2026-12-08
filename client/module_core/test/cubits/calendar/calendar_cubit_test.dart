@@ -1,0 +1,180 @@
+import "package:mocktail/mocktail.dart";
+import "package:rxdart/rxdart.dart";
+import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_dart_core/testing.dart";
+import "package:sesori_shared/sesori_shared.dart";
+import "package:test/test.dart";
+
+import "../agents/sesori_agents_fixtures.dart";
+
+final _seoCheck = calendarDuty(id: "seo-check", owner: "seo", nextDueAt: null, label: "Website");
+final _payments = calendarDuty(id: "payments", owner: "billing", nextDueAt: null, label: "Shop");
+final _deps = calendarDuty(id: "deps", owner: null, nextDueAt: null, label: null);
+final _watch = calendarDuty(
+  id: "watch",
+  owner: "seo",
+  nextDueAt: null,
+  label: "Website",
+  cadence: const SesoriDutyCadence.script(everyMinutes: 5),
+);
+final _watchOff = calendarDuty(
+  id: "watch-off",
+  owner: "seo",
+  nextDueAt: null,
+  label: null,
+  enabled: false,
+  cadence: const SesoriDutyCadence.script(everyMinutes: 5),
+);
+
+// Local wall-clock times, so the days do not depend on the machine's zone.
+final _mon9 = DateTime(2026, 12, 7, 9);
+final _mon14 = DateTime(2026, 12, 7, 14);
+final _tue14 = DateTime(2026, 12, 8, 14);
+final _sun3 = DateTime(2026, 12, 13, 3);
+
+SesoriDutyOccurrence _fire({required SesoriCalendarDuty duty, required DateTime at}) =>
+    SesoriDutyOccurrence(dutyId: duty.id, at: at.millisecondsSinceEpoch);
+
+void main() {
+  late MockSesoriProfileService profileService;
+  late MockAgentsRepository agentsRepository;
+  late MockCalendarRepository calendarRepository;
+  late MockConnectionService connectionService;
+  late BehaviorSubject<SesoriComputerState> computer;
+  late BehaviorSubject<ConnectionStatus> status;
+
+  CalendarCubit createCubit() {
+    final cubit = CalendarCubit(
+      profileService: profileService,
+      calendarRepository: calendarRepository,
+      agentsRepository: agentsRepository,
+      connectionService: connectionService,
+    );
+    addTearDown(cubit.close);
+    return cubit;
+  }
+
+  setUp(() {
+    profileService = MockSesoriProfileService();
+    agentsRepository = MockAgentsRepository();
+    calendarRepository = MockCalendarRepository();
+    connectionService = MockConnectionService();
+    computer = BehaviorSubject.seeded(readyComputer(profile: mainProfile));
+    status = BehaviorSubject.seeded(connectedStatus());
+    when(() => profileService.computer).thenAnswer((_) => computer.stream);
+    when(() => connectionService.status).thenAnswer((_) => status.stream);
+    when(() => agentsRepository.listAgents(profileId: any(named: "profileId"))).thenAnswer(
+      (_) async => ApiResponse.success([
+        agentSummary(id: "seo", pause: null),
+        agentSummary(id: "billing", pause: null),
+      ]),
+    );
+    when(() => calendarRepository.loadCalendar(profileId: any(named: "profileId"))).thenAnswer(
+      (_) async => ApiResponse.success(
+        SesoriCalendar(
+          from: 0,
+          until: 100,
+          duties: [_seoCheck, _payments, _deps, _watch, _watchOff],
+          occurrences: [
+            _fire(duty: _seoCheck, at: _mon9),
+            _fire(duty: _payments, at: _mon14),
+            _fire(duty: _payments, at: _tue14),
+            _fire(duty: _deps, at: _sun3),
+          ],
+        ),
+      ),
+    );
+  });
+
+  tearDown(() async {
+    await computer.close();
+    await status.close();
+  });
+
+  test("groups the fires by local day and lists the script duties that are on", () async {
+    final cubit = createCubit();
+    expect(cubit.state, const CalendarState.loading());
+    await pumpEventQueue();
+
+    expect(
+      cubit.state,
+      CalendarState.loaded(
+        days: [
+          CalendarDay(
+            date: DateTime(2026, 12, 7),
+            fires: [
+              CalendarFire(duty: _seoCheck, at: _mon9),
+              CalendarFire(duty: _payments, at: _mon14),
+            ],
+          ),
+          CalendarDay(
+            date: DateTime(2026, 12, 8),
+            fires: [CalendarFire(duty: _payments, at: _tue14)],
+          ),
+          CalendarDay(
+            date: DateTime(2026, 12, 13),
+            fires: [CalendarFire(duty: _deps, at: _sun3)],
+          ),
+        ],
+        checks: [_watch],
+        agentNames: const {"seo": "SEO", "billing": "BILLING"},
+        labels: const ["Website", "Shop"],
+        label: null,
+      ),
+    );
+  });
+
+  test("shows only the chosen label's duties, and everything again once that label is gone", () async {
+    final cubit = createCubit();
+    await pumpEventQueue();
+
+    cubit.selectLabel(label: "Website");
+    final filtered = cubit.state as CalendarLoaded;
+    expect(filtered.label, "Website");
+    expect(filtered.days, [
+      CalendarDay(
+        date: DateTime(2026, 12, 7),
+        fires: [CalendarFire(duty: _seoCheck, at: _mon9)],
+      ),
+    ]);
+    expect(filtered.checks, [_watch]);
+
+    when(() => calendarRepository.loadCalendar(profileId: any(named: "profileId"))).thenAnswer(
+      (_) async => ApiResponse.success(SesoriCalendar(from: 0, until: 100, duties: [_deps], occurrences: const [])),
+    );
+    status.add(connectedStatus());
+    await pumpEventQueue();
+    expect((cubit.state as CalendarLoaded).label, isNull);
+  });
+
+  test("shows a failed first load until a refresh succeeds", () async {
+    when(
+      () => agentsRepository.listAgents(profileId: any(named: "profileId")),
+    ).thenAnswer((_) async => ApiResponse.error(GenericError()));
+    final cubit = createCubit();
+    await pumpEventQueue();
+    expect(cubit.state, const CalendarState.loadFailed());
+
+    when(
+      () => agentsRepository.listAgents(profileId: any(named: "profileId")),
+    ).thenAnswer((_) async => ApiResponse.success([]));
+    await cubit.refresh();
+    expect(cubit.state, isA<CalendarLoaded>());
+  });
+
+  test("starts over with every label when another profile opens", () async {
+    final cubit = createCubit();
+    await pumpEventQueue();
+    cubit.selectLabel(label: "Shop");
+
+    final states = <CalendarState>[];
+    final subscription = cubit.stream.listen(states.add);
+    addTearDown(subscription.cancel);
+    computer.add(readyComputer(profile: workProfile));
+    await pumpEventQueue();
+
+    expect(states.first, const CalendarState.loading());
+    expect((cubit.state as CalendarLoaded).label, isNull);
+    verify(() => calendarRepository.loadCalendar(profileId: "work")).called(1);
+  });
+}
