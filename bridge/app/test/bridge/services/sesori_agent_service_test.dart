@@ -1,3 +1,4 @@
+import "dart:async";
 import "dart:convert";
 import "dart:io";
 
@@ -28,6 +29,7 @@ import "../routing/routing_test_helpers.dart";
 
 void main() {
   late AppDatabase db;
+  late TestPluginRuntime runtime;
   late SesoriAgentRepository agents;
   late LearningRepository learning;
   late _SessionCreation creation;
@@ -81,7 +83,7 @@ void main() {
     addTearDown(db.close);
     final plugin = FakeBridgePlugin();
     final lifecycle = await createSinglePluginLifecycleService(plugin: plugin);
-    final runtime = runtimeForLifecycleService(service: lifecycle) as TestPluginRuntime;
+    runtime = runtimeForLifecycleService(service: lifecycle) as TestPluginRuntime;
     runtime.sesoriToolsPluginIds.add(plugin.id);
     final sessions = singlePluginSessionRepository(
       plugin: plugin,
@@ -269,6 +271,22 @@ void main() {
       sessionId: "orchestrator-b",
       arguments: {"name": "SEO", "role": "Rank.", "harness": "fake"},
     );
+  });
+
+  test("create_agent refuses a harness that turns out not to carry the tools once started", () async {
+    final gate = Completer<void>();
+    runtime.useGate = gate.future;
+    final created = call(
+      tool: "create_agent",
+      sessionId: "orchestrator-a",
+      arguments: {"name": "SEO", "role": "Rank.", "harness": "fake"},
+    );
+    await pumpEventQueue();
+    runtime.sesoriToolsPluginIds.clear();
+    gate.complete();
+
+    expect((await created).text, "That harness cannot run an agent. Pick one from list_harnesses.");
+    expect(creation.created, isEmpty);
   });
 
   test("each tool checks the caller's role and keeps the orchestrator to its own profile", () async {

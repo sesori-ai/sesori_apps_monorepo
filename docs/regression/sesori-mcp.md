@@ -73,7 +73,7 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   agent id reads as unknown.
 - `create_agent` refuses a blank or over-40-character name, a name its profile already uses (case-insensitive,
   including the orchestrator's), a label over 40 characters, a blank role or one over 4 KB, a harness that cannot run
-  an agent or cannot start now, and a `folder` that is relative, missing or not a directory. With a `folder`, the agent
+  an agent, cannot start now or, once started, turns out not to carry the tools, and a `folder` that is relative, missing or not a directory. With a `folder`, the agent
   works in that folder's catalog project (opened without git when new); without one, in Sesori's scratch folder. The
   session is created on the named model, set to Approve everything, and its role is saved as its instructions.
 - Instructions live at `<home>/.sesori/profiles/<profile>/learning/instructions/<agent id or orchestrator>.md`,

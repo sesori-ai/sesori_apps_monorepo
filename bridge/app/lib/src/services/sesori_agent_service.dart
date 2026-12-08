@@ -5,6 +5,7 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToo
 
 import "../repositories/learning_repository.dart";
 import "../repositories/models/sesori_agent.dart";
+import "../repositories/models/session_operation.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "../repositories/session_repository.dart";
 import "project_mutation_service.dart";
@@ -115,6 +116,12 @@ class SesoriAgentService({
     final harness = _setup.eligibleHarnesses().where((harness) => harness.pluginId == pluginId).firstOrNull;
     if (harness == null) throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.harnessNotEligible);
     if (!harness.available) throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.harnessUnavailable);
+    // A dormant harness declares tool support before it knows its own
+    // version, so start it and ask again before anything is stored.
+    await _sessions.ensurePluginRoutable(pluginId: pluginId, operation: SessionOperation.createSession);
+    if (!_sessions.sesoriToolsSupported(pluginId: pluginId)) {
+      throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.harnessNotEligible);
+    }
     final projectId = folder == null ? null : await _projectOf(folder: folder);
 
     final session = await _sessionCreation.createSesoriSession(
@@ -191,8 +198,9 @@ class SesoriAgentService({
   /// its first pause.
   Future<SesoriAgentPause> pauseSelf({required SesoriToolCaller caller, required String reason}) async {
     final agent = await _member(caller: caller);
-    if (agent.role != SesoriAgentRole.agent)
+    if (agent.role != SesoriAgentRole.agent) {
       throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.agentOnly);
+    }
     if (agent.pause case final pause?) return pause;
     final pause = SesoriAgentPause(
       pausedAt: DateTime.fromMillisecondsSinceEpoch(_clock.now().millisecondsSinceEpoch, isUtc: true),
