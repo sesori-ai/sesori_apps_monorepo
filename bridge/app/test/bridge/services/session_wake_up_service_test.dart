@@ -164,6 +164,25 @@ void main() {
     await pumpEventQueue();
     expect(notices.sent, hasLength(1));
     expect(await wakeUps.exists(id: wakeUp.id), isTrue);
+    expect(checkIns.counted, ["s1"]);
+  });
+
+  test("a one-shot held right before its send is not sent and stays due", () async {
+    checkIns = FakeCheckIns(heldAtSend: {"s1"});
+    final service = buildService();
+    final wakeUp = await schedule(service: service, when: const WakeUpInMinutes(minutes: 10));
+
+    now = now.add(const Duration(minutes: 10));
+    await service.runDue();
+    await pumpEventQueue();
+    expect(notices.sent, isEmpty);
+    expect(await wakeUps.exists(id: wakeUp.id), isTrue);
+
+    checkIns = FakeCheckIns();
+    await buildService().runDue();
+    await pumpEventQueue();
+    expect(notices.sent, hasLength(1));
+    expect(await wakeUps.exists(id: wakeUp.id), isFalse);
   });
 
   test("scheduling, firing, advancing and cancelling each announce the session's arming", () async {

@@ -278,6 +278,24 @@ void main() {
       await repository.dispose();
     });
 
+    test('never writes check-in settings out of bounds', () async {
+      final api = FakeBridgeSettingsApi(readResult: '{}');
+      final repository = BridgeSettingsRepository(defaultEditorApi: null, api: api);
+      await repository.loadSettings();
+      final writes = api.writeCount;
+
+      await expectLater(
+        repository.updateCheckIns(
+          checkIns: const CheckInSettings(cadenceMinutes: 1, quietHours: null, dailyCheckInCap: 5),
+        ),
+        throwsA(isA<CheckInSettingsFormatException>()),
+      );
+
+      expect(api.writeCount, writes);
+      expect(repository.currentSettings.checkIns, CheckInSettings.defaults);
+      await repository.dispose();
+    });
+
     test('manual file edits have no live effect but load in a new repository', () async {
       final api = FakeBridgeSettingsApi(readResult: '{"pullRequestRefreshIntervalSeconds":30}');
       final repository = BridgeSettingsRepository(defaultEditorApi: null, api: api);

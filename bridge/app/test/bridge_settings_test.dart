@@ -1,6 +1,7 @@
 import 'package:sesori_bridge/src/repositories/bridge_settings.dart';
 import 'package:sesori_bridge/src/repositories/models/sesori_tool_group_ids.dart';
 import 'package:sesori_bridge/src/updater/foundation/release_track.dart';
+import 'package:sesori_shared/sesori_shared.dart' show CheckInSettings;
 import 'package:sesori_tool_interface/sesori_tool_interface.dart' show SesoriToolGroupId;
 import 'package:test/test.dart';
 
@@ -24,6 +25,7 @@ void main() {
         'pullRequestRefreshIntervalSeconds': defaultPullRequestRefreshIntervalSeconds,
         'warmUpPluginsOnSessionOpen': true,
         'agentTools': true,
+        'checkIns': CheckInSettings.defaults.toJson(),
       });
     });
 

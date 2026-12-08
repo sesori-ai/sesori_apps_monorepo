@@ -49,7 +49,7 @@ class CheckInService({
   Future<void> runDue() async {
     final now = _clock.now();
     final settings = _settings.currentSettings.checkIns;
-    if (_isQuiet(now: now, settings: settings) || _capLeft(now: now, settings: settings) == 0) return;
+    if (_isQuiet(now: now, settings: settings) || _capLeft(now: now, settings: settings) <= 0) return;
     final cadence = Duration(minutes: settings.cadenceMinutes);
     for (final profile in await _profiles.listProfiles()) {
       if (profile.archivedAt != null || _waiting.contains(profile.id)) continue;
@@ -69,17 +69,24 @@ class CheckInService({
   }
 
   /// Whether the agent whose session is [sessionId] may wake now, for a
-  /// wake-up it set. A wake-up that may counts toward the daily cap; one that
-  /// may not waits: the agent is paused, it is quiet hours, the agent woke
-  /// less than a cadence ago, or the cap is used up. Wake-ups of any other
-  /// session, Sesori's orchestrators included, are not limited here.
-  Future<bool> allowProactive({required String sessionId}) async {
+  /// wake-up it set, without counting it. It may not while the agent is
+  /// paused, during quiet hours, less than a cadence after it last woke, or
+  /// once the cap is used up. Wake-ups of any other session, Sesori's
+  /// orchestrators included, are not limited here.
+  Future<bool> mayWake({required String sessionId}) => _wake(sessionId: sessionId, count: false);
+
+  /// Like [mayWake], asked right before the wake-up is sent, and counts it
+  /// toward the daily cap when it may.
+  Future<bool> allowProactive({required String sessionId}) => _wake(sessionId: sessionId, count: true);
+
+  Future<bool> _wake({required String sessionId, required bool count}) async {
     if (_agents.roleOfSession(sessionId: sessionId) != SesoriAgentRole.agent) return true;
     if ((await _agents.agentForSession(sessionId: sessionId))?.pause != null) return false;
     final now = _clock.now();
     final settings = _settings.currentSettings.checkIns;
     final last = _lastWakeUpAt[sessionId];
     if (last != null && now.difference(last) < Duration(minutes: settings.cadenceMinutes)) return false;
+    if (!count) return !_isQuiet(now: now, settings: settings) && _capLeft(now: now, settings: settings) > 0;
     if (!_take(now: now, settings: settings)) return false;
     _lastWakeUpAt[sessionId] = now;
     return true;
@@ -105,7 +112,11 @@ class CheckInService({
           final settings = _settings.currentSettings.checkIns;
           if (!_take(now: now, settings: settings)) return null;
           _lastCheckInAt[profileId] = now;
-          return _notice(now: now, settings: settings);
+          return _notice(
+            now: now,
+            settings: settings,
+            capUsedUp: _capLeft(now: now, settings: settings) <= 0,
+          );
         },
         onSent: null,
       );
@@ -118,7 +129,7 @@ class CheckInService({
   /// Counts one proactive turn at [now], unless it is quiet hours or the cap
   /// is used up.
   bool _take({required DateTime now, required CheckInSettings settings}) {
-    if (_isQuiet(now: now, settings: settings) || _capLeft(now: now, settings: settings) == 0) return false;
+    if (_isQuiet(now: now, settings: settings) || _capLeft(now: now, settings: settings) <= 0) return false;
     _countToday++;
     return true;
   }
@@ -136,17 +147,25 @@ class CheckInService({
   static bool _isQuiet({required DateTime now, required CheckInSettings settings}) =>
       settings.quietHours?.contains(minuteOfDay: now.hour * 60 + now.minute) ?? false;
 
-  static SessionNotice _notice({required DateTime now, required CheckInSettings settings}) {
+  /// [capUsedUp] is whether this check-in used the last proactive turn of
+  /// the day, so the next one waits for tomorrow.
+  static SessionNotice _notice({
+    required DateTime now,
+    required CheckInSettings settings,
+    required bool capUsedUp,
+  }) {
+    final next = capUsedUp
+        ? "that today's check-ins are used up, so the next one comes tomorrow"
+        : "that the next check-in is around ${_clockTime(
+            time: _nextCheckIn(now: now, settings: settings),
+          )}";
     return SessionNotice(
       summary: "Sesori checks in on its own",
       guidance:
           "This is your regular check-in; the user did not write. Look over your profile: your own work list, your "
           "agents (list_agents) and their work lists, and the question pages and To-dos waiting on the user. Act on "
           "what needs it, and message the agents that should do something. Then tell the user in a few short lines "
-          "what you found and did, or that all is quiet, and that the next check-in is around "
-          "${_clockTime(
-            time: _nextCheckIn(now: now, settings: settings),
-          )}.",
+          "what you found and did, or that all is quiet, and $next.",
       reference: null,
       detail: const SesoriNotice.checkIn(),
     );

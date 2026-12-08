@@ -212,7 +212,7 @@ class SessionWakeUpService({
     final now = _clock.now().toUtc();
     for (final wakeUp in await _wakeUps.due(now: now)) {
       try {
-        if (!_inFlight.contains(wakeUp.id) && !await _checkIns.allowProactive(sessionId: wakeUp.sessionId)) {
+        if (!_inFlight.contains(wakeUp.id) && !await _checkIns.mayWake(sessionId: wakeUp.sessionId)) {
           Log.v("Held wake-up ${wakeUp.id}: its agent may not wake now");
           continue;
         }
@@ -321,7 +321,12 @@ class SessionWakeUpService({
     final outcome = await _notices.deliver(
       sessionId: wakeUp.sessionId,
       timing: SessionNoticeTiming.derived,
-      build: () async => claim == null || await claim() ? notice : null,
+      build: () async {
+        // Asked again right before the send: an agent that paused, or a turn
+        // that ran into quiet hours, holds a wake-up that waited on it.
+        if (!await _checkIns.allowProactive(sessionId: wakeUp.sessionId)) return null;
+        return claim == null || await claim() ? notice : null;
+      },
       onSent: null,
     );
     switch (outcome) {
@@ -332,7 +337,7 @@ class SessionWakeUpService({
         await _wakeUps.remove(id: wakeUp.id);
         Log.i("Removed wake-up ${wakeUp.id}: session ${wakeUp.sessionId} is archived or deleted");
       case SessionNoticeOutcome.nothingToSend:
-        Log.i("Wake-up ${wakeUp.id} was cancelled before it was sent");
+        Log.i("Wake-up ${wakeUp.id} was not sent: it was cancelled, or its agent may no longer wake");
       case SessionNoticeOutcome.dropped:
         // The notice service logged why. A one-shot dropped after its claim
         // is gone; one dropped before it, and a repeating one, fire again.

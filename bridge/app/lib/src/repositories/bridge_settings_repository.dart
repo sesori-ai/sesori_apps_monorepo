@@ -123,6 +123,7 @@ class BridgeSettingsRepository({
             updated.pullRequestRefreshIntervalSeconds > maximumPullRequestRefreshIntervalSeconds) {
           throw const PullRequestRefreshIntervalFormatException();
         }
+        if (!updated.checkIns.isValid) throw const CheckInSettingsFormatException(cause: null);
         await _api.writeConfig(jsonContent: _jsonEncoder.convert(updated.toJson()));
         _currentSettings = updated;
         _settingsChanges.add(BridgeSettingsChange(previous: current, current: updated));

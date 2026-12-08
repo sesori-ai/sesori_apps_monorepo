@@ -140,7 +140,11 @@ void main() {
 
     await passAt(DateTime(2026, 12, 8, 10));
     expect(checkedIn(), unorderedEquals(["sesori-a", "sesori-b"]));
+    // Asking without counting leaves the last turn of the day.
+    expect(await service.mayWake(sessionId: seo.sessionId), isTrue);
+    expect(await service.mayWake(sessionId: billing.sessionId), isTrue);
     expect(await service.allowProactive(sessionId: seo.sessionId), isTrue);
+    expect(await service.mayWake(sessionId: billing.sessionId), isFalse);
     expect(await service.allowProactive(sessionId: billing.sessionId), isFalse);
 
     await passAt(DateTime(2026, 12, 8, 23));
@@ -150,6 +154,19 @@ void main() {
     expect(notices.sent, hasLength(4));
     expect(await service.allowProactive(sessionId: billing.sessionId), isTrue);
     expect(await service.allowProactive(sessionId: seo.sessionId), isFalse);
+  });
+
+  test("the check-in that uses the cap says so, and a cap lowered below today's count holds everything", () async {
+    await useSettings(cadenceMinutes: 60, quietHours: null, dailyCheckInCap: 2);
+    await passAt(DateTime(2026, 12, 8, 9));
+
+    await passAt(DateTime(2026, 12, 8, 10));
+    expect(notices.sent.last.notice.guidance, contains("today's check-ins are used up"));
+
+    await useSettings(cadenceMinutes: 60, quietHours: null, dailyCheckInCap: 1);
+    expect(await service.allowProactive(sessionId: seo.sessionId), isFalse);
+    await passAt(DateTime(2026, 12, 8, 11));
+    expect(notices.sent, hasLength(2));
   });
 
   test("only agent wake-ups are limited: the orchestrator's and other sessions' pass and use nothing", () async {
