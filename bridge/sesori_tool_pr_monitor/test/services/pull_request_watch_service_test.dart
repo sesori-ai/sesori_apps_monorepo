@@ -568,6 +568,17 @@ void main() {
       });
     });
 
+    test("while the group is off, a session it no longer serves does not merge through a served one's watch", () async {
+      await h.watch(sessionId: "s1", autoMerge: true);
+      await h.watch(sessionId: "s2");
+      h
+        ..host.enabled = false
+        ..host.alwaysServed.add("s2");
+      await settle(snapshot: passing);
+
+      expect(h.actions.calls, isNot(contains("merge head-1")));
+    });
+
     test("a get_pr_report that shows the merge result is not followed by a report repeating it", () async {
       await h.watch(sessionId: "s1", autoMerge: true);
       h.actions.mergeOutcome = const PullRequestMergeRejected(reason: "Required review is missing", cause: null);
