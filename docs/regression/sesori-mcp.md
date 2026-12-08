@@ -64,9 +64,9 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   A session Sesori runs itself (its orchestrator or one of its agents) gets those three groups and only those; any
   other session is narrowed to the groups still on at each call once its launch is bound: a group turned off reaches
   it at once, one turned on only at its next launch. Before binding, a launch lists every group it was minted with, so
-  a non-pivot session may briefly see the pivot groups and the orchestrator other groups still on; their calls are
-  refused. `agents` has no switch, so a bound non-pivot session never reaches it; it is not in the settings list, the
-  `toolGroups` wire or `sesori-bridge config tool-group`.
+  a non-pivot session may briefly see the pivot groups, and Sesori's own session the other groups still on; calls to
+  groups outside the narrowed grant are refused. `agents` has no switch, so a bound non-pivot session never reaches
+  it; it is not in the settings list, the `toolGroups` wire or `sesori-bridge config tool-group`.
 - Each `agents` tool checks the caller's role on its session row: a session that is neither Sesori's orchestrator nor
   an agent is refused, `list_harnesses`, `create_agent`, `list_agents` and `resume_agent` refuse an agent, and
   `pause_self` refuses the orchestrator. The orchestrator reaches only its own profile's agents; another profile's

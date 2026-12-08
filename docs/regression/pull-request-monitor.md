@@ -273,8 +273,9 @@ Use only scratch repositories and fixture text.
 
 - A report is duplicated, delivered to the wrong session, lost on an ordinary restart, or delayed by the quiet window
   when it should be urgent; running-CI progress produces reports.
-- A PR is polled twice a minute, or a disabled group still polls, lists its tools or shows watches in the app for
-  sessions Sesori does not run; or a session Sesori runs offers `watch_pr` while its watches never poll.
+- A PR is polled twice a minute; with the group disabled, a PR no session Sesori runs watches still polls, or a
+  session Sesori does not run lists the tools or shows watches in the app; or a session Sesori runs offers `watch_pr`
+  while its watches never poll.
 - A failed delivery advances the baseline, or a prefixed reply shows as new feedback.
 - A merge is not pinned to the head, goes ahead after a poll saw the PR retargeted to another base, carries a body,
   is retried on an unchanged PR, or an unknown outcome is retried without reconciling.
