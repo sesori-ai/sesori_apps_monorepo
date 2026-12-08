@@ -5223,6 +5223,57 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get sesoriProfilesSwitchHint => 'Switch profile';
+
+  @override
+  String get sesoriProfilesOthersWaiting => 'Switch profile. Another profile has something waiting';
+
+  @override
+  String get sesoriProfilesTitle => 'Profiles';
+
+  @override
+  String get sesoriProfileOpen => 'Open';
+
+  @override
+  String sesoriProfileWaiting(String profile, int count) {
+    return '$profile, $count waiting';
+  }
+
+  @override
+  String get sesoriNewProfile => 'New profile';
+
+  @override
+  String get sesoriNewProfileRowSubtitle => 'A fresh Sesori with no agents, skills or duties';
+
+  @override
+  String get sesoriProfilesFooter =>
+      'Every profile keeps running in the background. The badge counts its questions and To-dos.';
+
+  @override
+  String get sesoriNewProfileIntro =>
+      'It gets its own Sesori, agents, skills, duties, questions and To-dos. Nothing from your other profiles is shared, so their chats stay clean.';
+
+  @override
+  String get sesoriNewProfileNameLabel => 'Name';
+
+  @override
+  String get sesoriNewProfileNameHint => 'e.g. Game idea';
+
+  @override
+  String get sesoriNewProfileNameRequired => 'Name the profile first.';
+
+  @override
+  String get sesoriNewProfileHarnesses => 'Sesori here thinks with';
+
+  @override
+  String get sesoriNewProfileFooter => 'Sign-ins are shared by every profile. Everything else is separate.';
+
+  @override
+  String sesoriHarnessBusy(String harness) {
+    return 'Sesori is starting on $harness. Wait for it to finish first.';
+  }
+
+  @override
   String get sesoriTabChat => 'Chat';
 
   @override

@@ -16,6 +16,7 @@ import "../../features/login/login_screen.dart";
 import "../../features/new_session/new_session_screen.dart";
 import "../../features/scheduled_tasks/scheduled_tasks_screen.dart";
 import "../../features/sesori/sesori_home_screen.dart";
+import "../../features/sesori/sesori_new_profile_screen.dart";
 import "../../features/sesori/sesori_placeholder_screen.dart";
 import "../../features/session_detail/session_detail_screen.dart";
 import "../../features/session_list/archived_sessions_artwork.dart";
@@ -51,6 +52,7 @@ const _settingsComputersRouteSegment = "computers";
 const _settingsProjectsRouteSegment = "projects";
 const _sesoriAgentsRouteSegment = "agents";
 const _sesoriCalendarRouteSegment = "calendar";
+const _sesoriNewProfileRouteSegment = "new-profile";
 
 extension AppRouteToGoRoute on AppRouteDef {
   /// Returns the [GoRoute] for this route definition with an exhaustive
@@ -126,6 +128,7 @@ extension on AppRoute {
       ),
       AppRouteSesoriAgents() => const SesoriPlaceholderScreen(page: SesoriPlaceholder.agents),
       AppRouteSesoriCalendar() => const SesoriPlaceholderScreen(page: SesoriPlaceholder.calendar),
+      AppRouteSesoriNewProfile() => const SesoriNewProfileScreen(),
       AppRouteSettings() => const SettingsScreen(),
       AppRouteSettingsDefaultInput() => const DefaultInputSettingsScreen(),
       AppRouteSettingsNotifications() => const NotificationSettingsScreen(),
@@ -501,6 +504,10 @@ List<RouteBase> _buildSignedInRoutes({required GlobalKey<NavigatorState> session
         GoRoute(
           path: _sesoriCalendarRouteSegment,
           builder: (context, state) => AppRouteDef.sesoriCalendar._buildScreen(context: context, state: state),
+        ),
+        GoRoute(
+          path: _sesoriNewProfileRouteSegment,
+          builder: (context, state) => AppRouteDef.sesoriNewProfile._buildScreen(context: context, state: state),
         ),
       ],
     ),

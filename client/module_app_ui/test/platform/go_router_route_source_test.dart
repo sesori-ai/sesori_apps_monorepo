@@ -198,6 +198,7 @@ void main() {
       AppRouteDef.sesori: "/sesori",
       AppRouteDef.sesoriAgents: "/sesori/agents",
       AppRouteDef.sesoriCalendar: "/sesori/calendar",
+      AppRouteDef.sesoriNewProfile: "/sesori/new-profile",
       AppRouteDef.settings: "/settings",
       AppRouteDef.settingsDefaultInput: "/settings/default-input",
       AppRouteDef.settingsNotifications: "/settings/notifications",

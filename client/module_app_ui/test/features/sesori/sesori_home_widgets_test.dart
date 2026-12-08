@@ -25,9 +25,13 @@ class _MockComputerSwitcherCubit() extends MockCubit<ComputerSwitcherState> impl
 
 class _MockDesktopRestartOfferCubit() extends MockCubit<DesktopRestartOfferState> implements DesktopRestartOfferCubit;
 
+class _MockProfileSwitcherCubit() extends MockCubit<ProfileSwitcherState> implements ProfileSwitcherCubit;
+
+class _MockSesoriNewProfileCubit() extends MockCubit<SesoriNewProfileState> implements SesoriNewProfileCubit;
+
 /// The header with the cubits its computer and Settings buttons read, the
 /// computer still being looked up.
-Widget _header() {
+Widget _header({VoidCallback? onProfiles, bool othersWaiting = false}) {
   final projects = _MockProjectListCubit();
   when(() => projects.state).thenReturn(const ProjectListState.loading());
   final overlay = _MockConnectionOverlayCubit();
@@ -48,6 +52,8 @@ Widget _header() {
     ],
     child: SesoriHomeHeader(
       profileName: "Main",
+      othersWaiting: othersWaiting,
+      onProfiles: onProfiles ?? () {},
       onAgents: () {},
       onCalendar: () {},
       onSwitchComputer: ({required bridgeId, required source}) {},
@@ -131,6 +137,29 @@ void main() {
     expect(order, [...order]..sort());
   });
 
+  testWidgets("the profile's name opens the profile sheet", (tester) async {
+    var opened = 0;
+    await tester.pumpWidget(_app(child: _header(onProfiles: () => opened++)));
+
+    expect(find.text("Sesori · Main"), findsOneWidget);
+    await tester.tap(find.byKey(const Key("sesori-header-profiles")));
+
+    expect(opened, 1);
+  });
+
+  testWidgets("a dot on the chevron says another profile waits, without moving the title", (tester) async {
+    double dotScale() => tester.widget<AnimatedScale>(find.byKey(const Key("sesori-header-others-waiting"))).scale;
+    await tester.pumpWidget(_app(child: _header()));
+    final title = tester.getRect(find.text("Sesori · Main"));
+    expect(dotScale(), 0);
+
+    await tester.pumpWidget(_app(child: _header(othersWaiting: true)));
+    await tester.pumpAndSettle();
+
+    expect(dotScale(), 1);
+    expect(tester.getRect(find.text("Sesori · Main")), title);
+  });
+
   testWidgets("header actions sit at the right edge, clear of only the platform's side inset", (tester) async {
     tester.view.physicalSize = const Size(1206, 2622);
     tester.view.devicePixelRatio = 3;
@@ -147,12 +176,16 @@ void main() {
   });
 
   group("SesoriFirstRunView", () {
-    Widget view({required SesoriFirstRunSetup setup, required void Function(String) onUse}) => _app(
+    Widget view({
+      required SesoriFirstRunSetup setup,
+      required void Function(String) onUse,
+      VoidCallback? onOpenHarnessSettings,
+    }) => _app(
       child: SesoriFirstRunView(
         harnesses: const [_claude, _codex, _hermes],
         setup: setup,
         onUse: ({required pluginId}) => onUse(pluginId),
-        onOpenHarnessSettings: () {},
+        onOpenHarnessSettings: onOpenHarnessSettings ?? () {},
         onOpenSessions: () {},
       ),
     );
@@ -168,18 +201,27 @@ void main() {
       expect(find.byKey(const Key("sesori-first-run-how-hermes")), findsOneWidget);
     });
 
-    testWidgets("takes no other pick while one sets up", (tester) async {
+    testWidgets("takes no other pick or settings while one sets up, and says why", (tester) async {
       final picks = <String>[];
+      var settingsOpened = 0;
       await tester.pumpWidget(
         view(
           setup: const SesoriFirstRunSetup.settingUp(pluginId: "codex"),
           onUse: picks.add,
+          onOpenHarnessSettings: () => settingsOpened++,
         ),
       );
 
+      await tester.tap(find.byKey(const Key("sesori-first-run-how-hermes")));
       await tester.tap(find.byKey(const Key("sesori-first-run-use-claude")));
+      await tester.pump(const Duration(milliseconds: 300));
 
       expect(picks, isEmpty);
+      expect(settingsOpened, 0);
+      expect(find.text("Sesori is starting on Codex. Wait for it to finish first."), findsOneWidget);
+      // The popup dismisses itself.
+      await tester.pump(PregoPopupAlertPresenter.defaultDuration);
+      await tester.pump(const Duration(seconds: 1));
     });
 
     testWidgets("names the harness a failed pick was for", (tester) async {
@@ -212,6 +254,123 @@ void main() {
       await tester.tap(find.byKey(const Key("sesori-first-run-open-sessions")));
 
       expect(taps, ["settings", "sessions"]);
+    });
+  });
+
+  group("profile sheet", () {
+    const main = SesoriProfileSummary(id: "main", name: "Main", openCount: 3, orchestrator: null);
+    const game = SesoriProfileSummary(id: "game", name: "Game idea", openCount: 2, orchestrator: null);
+
+    Future<({_MockProfileSwitcherCubit cubit, List<String> newProfiles})> openSheet(WidgetTester tester) async {
+      final cubit = _MockProfileSwitcherCubit();
+      when(
+        () => cubit.state,
+      ).thenReturn(const ProfileSwitcherState.ready(profiles: [main, game], openProfileId: "main"));
+      when(() => cubit.select(profileId: any(named: "profileId"))).thenAnswer((_) async {});
+      final newProfiles = <String>[];
+      await tester.pumpWidget(
+        _app(
+          child: Builder(
+            builder: (context) => TextButton(
+              onPressed: () =>
+                  showSesoriProfileSheet(context: context, cubit: cubit, onNewProfile: () => newProfiles.add("new")),
+              child: const Text("open"),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text("open"));
+      await tester.pumpAndSettle();
+      return (cubit: cubit, newProfiles: newProfiles);
+    }
+
+    testWidgets("marks the open profile and badges the others", (tester) async {
+      await openSheet(tester);
+
+      final mainRow = find.byKey(const ValueKey("sesori-profile-main"));
+      final gameRow = find.byKey(const ValueKey("sesori-profile-game"));
+      expect(find.descendant(of: mainRow, matching: find.text("Open")), findsOneWidget);
+      expect(find.descendant(of: mainRow, matching: find.byType(SesoriCountBadge)), findsNothing);
+      expect(find.descendant(of: gameRow, matching: find.text("2")), findsOneWidget);
+    });
+
+    testWidgets("opens a picked profile and closes", (tester) async {
+      final (:cubit, :newProfiles) = await openSheet(tester);
+
+      await tester.tap(find.byKey(const ValueKey("sesori-profile-game")));
+      await tester.pumpAndSettle();
+
+      verify(() => cubit.select(profileId: "game")).called(1);
+      expect(find.byKey(const ValueKey("sesori-profile-game")), findsNothing);
+      expect(newProfiles, isEmpty);
+    });
+
+    testWidgets("picking the open profile only closes", (tester) async {
+      final (:cubit, newProfiles: _) = await openSheet(tester);
+
+      await tester.tap(find.byKey(const ValueKey("sesori-profile-main")));
+      await tester.pumpAndSettle();
+
+      verifyNever(() => cubit.select(profileId: any(named: "profileId")));
+    });
+
+    testWidgets("New profile closes the sheet before starting the new profile", (tester) async {
+      final (cubit: _, :newProfiles) = await openSheet(tester);
+
+      await tester.tap(find.byKey(const ValueKey("sesori-profile-new")));
+      await tester.pumpAndSettle();
+
+      expect(newProfiles, ["new"]);
+      expect(find.byKey(const ValueKey("sesori-profile-new")), findsNothing);
+    });
+  });
+
+  group("SesoriNewProfileView", () {
+    Future<_MockSesoriNewProfileCubit> pumpView(WidgetTester tester) async {
+      final cubit = _MockSesoriNewProfileCubit();
+      when(() => cubit.state).thenReturn(
+        const SesoriNewProfileState.picking(eligibleHarnesses: [_codex], setup: SesoriFirstRunSetup.idle()),
+      );
+      when(
+        () => cubit.create(
+          profileName: any(named: "profileName"),
+          pluginId: any(named: "pluginId"),
+        ),
+      ).thenAnswer((_) async => true);
+      await tester.pumpWidget(
+        _app(
+          child: BlocProvider<SesoriNewProfileCubit>.value(
+            value: cubit,
+            child: SesoriNewProfileView(onOpenHarnessSettings: () {}, onAdded: () {}),
+          ),
+        ),
+      );
+      return cubit;
+    }
+
+    testWidgets("asks for a name before a pick", (tester) async {
+      final cubit = await pumpView(tester);
+
+      await tester.tap(find.byKey(const Key("sesori-first-run-use-codex")));
+      await tester.pump();
+
+      expect(find.text("Name the profile first."), findsOneWidget);
+      verifyNever(
+        () => cubit.create(
+          profileName: any(named: "profileName"),
+          pluginId: any(named: "pluginId"),
+        ),
+      );
+    });
+
+    testWidgets("adds the named profile on the picked harness", (tester) async {
+      final cubit = await pumpView(tester);
+
+      await tester.enterText(find.byType(TextField), "Game idea");
+      await tester.tap(find.byKey(const Key("sesori-first-run-use-codex")));
+      await tester.pump();
+
+      verify(() => cubit.create(profileName: "Game idea", pluginId: "codex")).called(1);
     });
   });
 }
