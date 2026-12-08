@@ -212,10 +212,13 @@ sealed class CancelWakeUpArguments with _$CancelWakeUpArguments {
   factory fromJson(Map<String, dynamic> json) => _$CancelWakeUpArgumentsFromJson(json);
 }
 
+// The agent arguments reject unknown fields, as their schemas say, so a
+// misspelled field fails instead of being dropped.
+
 /// `model` is `provider/model`.
 @Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
 sealed class CreateAgentArguments with _$CreateAgentArguments {
-  @JsonSerializable(checked: true, createToJson: false)
+  @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
   const factory({
     required String name,
     required String role,
@@ -230,7 +233,7 @@ sealed class CreateAgentArguments with _$CreateAgentArguments {
 
 @Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
 sealed class AgentIdArguments with _$AgentIdArguments {
-  @JsonSerializable(checked: true, createToJson: false)
+  @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
   const factory({@JsonKey(name: "agent_id") required String agentId}) = _AgentIdArguments;
 
   factory fromJson(Map<String, dynamic> json) => _$AgentIdArgumentsFromJson(json);
@@ -238,7 +241,7 @@ sealed class AgentIdArguments with _$AgentIdArguments {
 
 @Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
 sealed class PauseSelfArguments with _$PauseSelfArguments {
-  @JsonSerializable(checked: true, createToJson: false)
+  @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
   const factory({required String reason}) = _PauseSelfArguments;
 
   factory fromJson(Map<String, dynamic> json) => _$PauseSelfArgumentsFromJson(json);

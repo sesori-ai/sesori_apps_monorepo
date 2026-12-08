@@ -41,7 +41,13 @@ void main() {
 
     await learning.writeInstructions(member: agent, text: "Shorter.");
     expect(await learning.readInstructions(member: agent), "Shorter.");
-    expect(File(p.join(root.path, "profile-1", "instructions", "agent-1.md")).existsSync(), isTrue);
+    // Replaced whole, through a file that is gone afterwards.
+    expect(
+      Directory(p.join(root.path, "profile-1", "instructions")).listSync().map((entry) => p.basename(entry.path)),
+      [
+        "agent-1.md",
+      ],
+    );
   });
 
   test("keeps the orchestrator's instructions by profile, whichever session runs it", () async {
@@ -65,6 +71,22 @@ void main() {
     expect(File(p.join(folder, "agent-1.md")).statSync().mode & 0x1FF, 0x180);
     expect(Directory(folder).statSync().mode & 0x1FF, 0x1C0);
   }, testOn: "!windows");
+
+  test("refuses to write instructions over 4 KB, keeping the old ones", () async {
+    final agent = member(id: "agent-1", role: SesoriAgentRole.agent, profileId: "profile-1");
+    await learning.writeInstructions(member: agent, text: "Kept.");
+
+    await expectLater(learning.writeInstructions(member: agent, text: "a" * 4097), throwsArgumentError);
+    expect(await learning.readInstructions(member: agent), "Kept.");
+  });
+
+  test("reads a file edited past 4 KB as its first 4 KB", () async {
+    final agent = member(id: "agent-1", role: SesoriAgentRole.agent, profileId: "profile-1");
+    await learning.writeInstructions(member: agent, text: "Kept.");
+    File(p.join(root.path, "profile-1", "instructions", "agent-1.md")).writeAsStringSync("a" * 5000);
+
+    expect(await learning.readInstructions(member: agent), "a" * 4096);
+  });
 
   test("instructions fit in 4 KB of UTF-8", () {
     expect(LearningRepository.instructionsFit(text: "a" * 4096), isTrue);

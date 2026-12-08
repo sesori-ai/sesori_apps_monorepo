@@ -965,7 +965,7 @@ String toString() {
 
 /// @nodoc
 
-@JsonSerializable(checked: true, createToJson: false)
+@JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
 class _CreateAgentArguments implements CreateAgentArguments {
   const _CreateAgentArguments({required this.name, required this.role, required this.harness, required this.model, required this.folder, required this.label});
   factory _CreateAgentArguments.fromJson(Map<String, dynamic> json) => _$CreateAgentArgumentsFromJson(json);
@@ -1018,7 +1018,7 @@ String toString() {
 
 /// @nodoc
 
-@JsonSerializable(checked: true, createToJson: false)
+@JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
 class _AgentIdArguments implements AgentIdArguments {
   const _AgentIdArguments({@JsonKey(name: "agent_id") required this.agentId});
   factory _AgentIdArguments.fromJson(Map<String, dynamic> json) => _$AgentIdArgumentsFromJson(json);
@@ -1066,7 +1066,7 @@ String toString() {
 
 /// @nodoc
 
-@JsonSerializable(checked: true, createToJson: false)
+@JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
 class _PauseSelfArguments implements PauseSelfArguments {
   const _PauseSelfArguments({required this.reason});
   factory _PauseSelfArguments.fromJson(Map<String, dynamic> json) => _$PauseSelfArgumentsFromJson(json);

@@ -24,21 +24,33 @@ class LearningRepository({
   /// Whether [text] fits in one instructions file.
   static bool instructionsFit({required String text}) => utf8.encode(text).length <= maxInstructionsBytes;
 
-  /// [member]'s instructions, or null when it has none yet.
+  /// [member]'s instructions, or null when it has none yet. A file edited by
+  /// hand past the cap reads as its first [maxInstructionsBytes] bytes.
   Future<String?> readInstructions({required SesoriAgent member}) async {
     try {
-      return utf8.decode(await _files.readFile(path: _instructionsPath(member: member)), allowMalformed: true);
+      final bytes = _files.readFilePrefix(
+        path: _instructionsPath(member: member),
+        maxBytes: maxInstructionsBytes,
+      );
+      return utf8.decode(bytes.take(maxInstructionsBytes).toList(), allowMalformed: true);
     } on PathNotFoundException {
       return null;
     }
   }
 
   /// Replaces [member]'s instructions with [text], which must fit
-  /// ([instructionsFit]).
+  /// ([instructionsFit]). The new file replaces the old one whole, so an
+  /// interrupted write never leaves a partial brief.
   Future<void> writeInstructions({required SesoriAgent member, required String text}) async {
+    final bytes = utf8.encode(text);
+    if (bytes.length > maxInstructionsBytes) {
+      throw ArgumentError.value(bytes.length, "text", "Instructions are over $maxInstructionsBytes bytes");
+    }
     final path = _instructionsPath(member: member);
+    final temporary = "$path.tmp";
     await _files.createOwnerOnlyDirectory(path: p.dirname(path));
-    await _files.writeOwnerOnlyFile(path: path, bytes: utf8.encode(text));
+    await _files.writeOwnerOnlyFile(path: temporary, bytes: bytes);
+    await _files.renameFile(from: temporary, to: path);
   }
 
   String _instructionsPath({required SesoriAgent member}) {

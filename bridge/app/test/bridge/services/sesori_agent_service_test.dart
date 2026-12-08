@@ -272,6 +272,12 @@ void main() {
       call(tool: "create_agent", sessionId: "orchestrator-a", arguments: {...agent(), "model": "large"}),
       throwsA(isA<InvalidToolArguments>()),
     );
+    expect(
+      call(tool: "create_agent", sessionId: "orchestrator-a", arguments: {...agent(), "harnes": "fake"}),
+      throwsA(
+        isA<InvalidToolArguments>().having((error) => error.reason, "reason", contains("harnes is not an argument")),
+      ),
+    );
     expect(creation.created, hasLength(1));
 
     // Another profile may reuse the name.

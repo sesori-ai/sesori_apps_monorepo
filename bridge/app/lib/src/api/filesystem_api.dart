@@ -158,9 +158,8 @@ class const FilesystemApi() {
     return Directory(path).resolveSymbolicLinks();
   }
 
-  /// The whole file at [path]. Throws [PathNotFoundException] when it is
-  /// missing.
-  Future<List<int>> readFile({required String path}) => File(path).readAsBytes();
+  /// Moves the file at [from] to [to], replacing any file there in one step.
+  Future<void> renameFile({required String from, required String to}) => File(from).rename(to);
 
   List<int> readFilePrefix({required String path, required int maxBytes}) {
     final file = File(path).openSync();

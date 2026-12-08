@@ -417,6 +417,17 @@ Map<String, dynamic> _$CancelWakeUpArgumentsToJson(
 
 _CreateAgentArguments _$CreateAgentArgumentsFromJson(Map json) =>
     $checkedCreate('_CreateAgentArguments', json, ($checkedConvert) {
+      $checkKeys(
+        json,
+        allowedKeys: const [
+          'name',
+          'role',
+          'harness',
+          'model',
+          'folder',
+          'label',
+        ],
+      );
       final val = _CreateAgentArguments(
         name: $checkedConvert('name', (v) => v as String),
         role: $checkedConvert('role', (v) => v as String),
@@ -430,6 +441,7 @@ _CreateAgentArguments _$CreateAgentArgumentsFromJson(Map json) =>
 
 _AgentIdArguments _$AgentIdArgumentsFromJson(Map json) =>
     $checkedCreate('_AgentIdArguments', json, ($checkedConvert) {
+      $checkKeys(json, allowedKeys: const ['agent_id']);
       final val = _AgentIdArguments(
         agentId: $checkedConvert('agent_id', (v) => v as String),
       );
@@ -438,6 +450,7 @@ _AgentIdArguments _$AgentIdArgumentsFromJson(Map json) =>
 
 _PauseSelfArguments _$PauseSelfArgumentsFromJson(Map json) =>
     $checkedCreate('_PauseSelfArguments', json, ($checkedConvert) {
+      $checkKeys(json, allowedKeys: const ['reason']);
       final val = _PauseSelfArguments(
         reason: $checkedConvert('reason', (v) => v as String),
       );

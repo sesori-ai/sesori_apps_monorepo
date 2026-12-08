@@ -4,6 +4,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolCaller;
 
 import "../repositories/learning_repository.dart";
+import "../repositories/mappers/sesori_agent_mapper.dart";
 import "../repositories/models/sesori_agent.dart";
 import "../repositories/models/session_operation.dart";
 import "../repositories/project_catalog_identity_calculator.dart";
@@ -175,23 +176,7 @@ class SesoriAgentService({
   /// The agents of [profileId], oldest first, as the app reads them. An
   /// unknown profile has none.
   Future<SesoriAgentList> agentList({required String profileId}) async => SesoriAgentList(
-    agents: [
-      for (final agent in await _agentsOf(profileId: profileId))
-        SesoriAgentSummary(
-          id: agent.id,
-          name: agent.name,
-          label: agent.label,
-          pluginId: agent.pluginId,
-          sessionId: agent.sessionId,
-          pause: switch (agent.pause) {
-            null => null,
-            SesoriAgentPause(:final pausedAt, :final reason) => SesoriAgentPauseSummary(
-              pausedAt: pausedAt.millisecondsSinceEpoch,
-              reason: reason,
-            ),
-          },
-        ),
-    ],
+    agents: [for (final agent in await _agentsOf(profileId: profileId)) agent.toSummary()],
   );
 
   Future<List<SesoriAgent>> _agentsOf({required String profileId}) async => [
