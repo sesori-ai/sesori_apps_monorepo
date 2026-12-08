@@ -314,6 +314,7 @@ export "src/repositories/models/session_pin_result.dart";
 export "src/repositories/models/session_prompt_index_result.dart";
 export "src/repositories/models/session_prompt_search_result.dart";
 export "src/repositories/models/session_rewind_result.dart";
+export "src/repositories/models/skill_share_undo.dart";
 export "src/repositories/models/tool_output_result.dart";
 export "src/repositories/notification_preferences_repository.dart";
 export "src/repositories/notification_repository.dart";

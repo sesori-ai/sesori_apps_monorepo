@@ -32,9 +32,18 @@ class const AgentTalkRow({super.key, required final TranscriptAgentTalkBlock tal
           color: null,
           trailing: null,
         ),
-        // A message that arrives while the talk is open eases the panel to its
-        // new height, so the lines above it hold still.
-        panelContentKey: ValueKey(talk.lines.length),
+        // A message that arrives, or a line that changes (Sending becoming the
+        // sent text), while the talk is open eases the panel to its new
+        // height, so the lines above it hold still.
+        panelContentKey: ValueKey(
+          Object.hashAll([
+            for (final line in talk.lines)
+              switch (line) {
+                AgentTalkFromAgent(:final text) => text,
+                AgentTalkFromSesori(:final message, :final status) => (message?.text, status),
+              },
+          ]),
+        ),
         panel: Padding(
           padding: EdgeInsetsDirectional.only(top: prego.spacing.xs),
           child: Container(
@@ -76,6 +85,8 @@ class const _Line({required final AgentTalkLine line}) extends StatelessWidget {
     final loc = context.loc;
     final (speaker, text) = switch (line) {
       AgentTalkFromAgent(:final agentName, :final text) => (agentName, text),
+      // A failed call says so even when it carries the text it tried to send.
+      AgentTalkFromSesori(status: TranscriptStepStatus.failed) => (loc.sesoriTalkSesori, loc.sesoriTalkNotSent),
       AgentTalkFromSesori(message: (agentName: _, :final text)?) => (loc.sesoriTalkSesori, text),
       AgentTalkFromSesori(message: null, :final status) => (
         loc.sesoriTalkSesori,

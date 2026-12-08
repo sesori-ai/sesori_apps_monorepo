@@ -116,7 +116,7 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
 - `GET /agents/:id/skills` returns the member's instructions, the skills only it loads, then the shared ones (404 for
   an unknown member). `GET /skills?profile=<id>` lists the profile's skills, oldest first. `POST
   /skills/:id/unshare?profile=<id>` is the share card's Undo: a shared skill goes back to the agents it lists, or to
-  the orchestrator when it lists none; an unshared one comes back unchanged; 404 for an unknown skill.
+  the orchestrator when it lists none; an unshared one stays unchanged and answers 409, so a second Undo says it was already undone; 404 for an unknown skill.
 - `pause_self` stores the reason and time and tells the agent to end its turn; a second call keeps the first pause.
   `resume_agent` refuses an agent that is not paused. `GET /agents?profile=<id>` lists one profile's agents with their
   pause (time in UTC milliseconds), and answers 400 without a profile.

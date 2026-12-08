@@ -9,6 +9,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "../capabilities/server_connection/connection_service.dart";
 import "../capabilities/server_connection/models/connection_status.dart";
 import "../logging/logging.dart";
+import "../repositories/models/skill_share_undo.dart";
 import "../repositories/open_sesori_profile_store.dart";
 import "../repositories/sesori_repository.dart";
 import "models/sesori_computer_state.dart";
@@ -84,7 +85,7 @@ class SesoriProfileService({
 
   /// Undoes Sesori sharing the skill [skillId] of profile [profileId] with
   /// everyone.
-  Future<ApiResponse<SesoriSkill>> unshareSkill({required String profileId, required String skillId}) =>
+  Future<SkillShareUndo> unshareSkill({required String profileId, required String skillId}) =>
       _repository.unshareSkill(profileId: profileId, skillId: skillId);
 
   Future<void> _onStatus({required ConnectionStatus status}) async {

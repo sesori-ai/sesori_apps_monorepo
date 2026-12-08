@@ -2,6 +2,7 @@ import "dart:async";
 
 import "package:intl/intl.dart";
 import "package:material_ui/material_ui.dart";
+import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/interactions/prego_tappable.dart";
@@ -95,21 +96,20 @@ class const SesoriSkillShareCard({super.key, required final String skillId, requ
   State<SesoriSkillShareCard> createState() => _SesoriSkillShareCardState();
 }
 
-enum _UndoState() {
-  idle,
-  undoing,
-  undone,
-  failed,
-}
-
 class _SesoriSkillShareCardState() extends State<SesoriSkillShareCard> {
-  _UndoState _undo = _UndoState.idle;
+  bool _undoing = false;
+
+  /// What the last Undo came to; null before one finishes.
+  SkillShareUndo? _outcome;
 
   Future<void> _undoShare({required SesoriChatActions actions}) async {
-    setState(() => _undo = _UndoState.undoing);
-    final undone = await actions.undoSkillShare(skillId: widget.skillId);
+    setState(() => _undoing = true);
+    final outcome = await actions.undoSkillShare(skillId: widget.skillId);
     if (!mounted) return;
-    setState(() => _undo = undone ? _UndoState.undone : _UndoState.failed);
+    setState(() {
+      _undoing = false;
+      _outcome = outcome;
+    });
   }
 
   @override
@@ -117,11 +117,15 @@ class _SesoriSkillShareCardState() extends State<SesoriSkillShareCard> {
     final prego = context.prego;
     final loc = context.loc;
     final actions = SesoriChatActions.maybeOf(context);
-    final note = switch (_undo) {
-      _UndoState.undone => loc.sesoriSkillShareUndone,
-      _UndoState.failed => loc.sesoriSkillShareUndoFailed,
-      _UndoState.idle || _UndoState.undoing => null,
+    final note = switch (_outcome) {
+      null => null,
+      SkillShareUndo.undone => loc.sesoriSkillShareUndone,
+      SkillShareUndo.alreadyUndone => loc.sesoriSkillShareAlreadyUndone,
+      SkillShareUndo.skillGone => loc.sesoriSkillShareGone,
+      SkillShareUndo.failed => loc.sesoriSkillShareUndoFailed,
     };
+    // Only a failure leaves something to try again.
+    final canUndo = _outcome == null || _outcome == SkillShareUndo.failed;
     return SesoriNoticeCard(
       icon: TablerRegular.users,
       title: loc.sesoriSkillShared,
@@ -138,16 +142,16 @@ class _SesoriSkillShareCardState() extends State<SesoriSkillShareCard> {
               Text(
                 note,
                 style: prego.textTheme.textSm.regular.copyWith(
-                  color: _undo == _UndoState.failed ? prego.colors.textErrorPrimary : prego.colors.textSecondary,
+                  color: _outcome == SkillShareUndo.failed ? prego.colors.textErrorPrimary : prego.colors.textSecondary,
                 ),
               ),
-            if (actions != null && _undo != _UndoState.undone)
+            if (actions != null && canUndo)
               PregoButtonsSolid(
                 key: SesoriSkillShareCard.undoKey,
                 label: loc.sesoriSkillShareUndo,
                 hierarchy: PregoButtonsSolidHierarchy.secondary,
                 size: PregoButtonsSolidSize.xs,
-                onPressed: _undo == _UndoState.undoing ? null : () => unawaited(_undoShare(actions: actions)),
+                onPressed: _undoing ? null : () => unawaited(_undoShare(actions: actions)),
               ),
           ],
         ),
@@ -233,6 +237,13 @@ Widget? sesoriNoticeRow({
       title: loc.sesoriNoticePagesAnswered,
       body: summary,
       onTap: actions == null || pageIds.isEmpty ? null : () => actions.openAnsweredPages(pageIds: pageIds),
+    ),
+    // The summary names the duty; its notice carries only the id.
+    SesoriNoticeDutyScriptFailing(:final lastLines) => card(
+      icon: TablerRegular.alert_triangle,
+      title: loc.sesoriNoticeDutyScriptFailing,
+      body: [summary, if (lastLines.isNotEmpty) "```\n${lastLines.join("\n")}\n```"].join("\n\n"),
+      onTap: null,
     ),
     SesoriNoticeAgentMessage() ||
     SesoriNoticeWorkChanged() ||

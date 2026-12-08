@@ -2842,6 +2842,12 @@ abstract class AppLocalizations {
   /// **'Your answers went to Sesori'**
   String get sesoriNoticePagesAnswered;
 
+  /// Title of the transcript card for a duty whose script failed several runs in a row; the body names the duty and shows the last lines of output.
+  ///
+  /// In en, this message translates to:
+  /// **'A duty\'s script keeps failing'**
+  String get sesoriNoticeDutyScriptFailing;
+
   /// Title of the transcript card where Sesori shared a skill with every agent of the profile; the user can undo it.
   ///
   /// In en, this message translates to:
@@ -2871,6 +2877,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t undo. Try again.'**
   String get sesoriSkillShareUndoFailed;
+
+  /// Shown on the shared-skill card when Undo finds the sharing was already taken back, such as by an earlier Undo.
+  ///
+  /// In en, this message translates to:
+  /// **'Already undone: only the agent that learned it uses it.'**
+  String get sesoriSkillShareAlreadyUndone;
+
+  /// Shown on the shared-skill card when Undo finds the skill was deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'This skill no longer exists, so there is nothing to undo.'**
+  String get sesoriSkillShareGone;
 
   /// Divider in Sesori's chat where it moved to another harness, followed by the date.
   ///

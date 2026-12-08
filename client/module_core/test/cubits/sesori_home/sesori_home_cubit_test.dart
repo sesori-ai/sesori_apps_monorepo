@@ -286,27 +286,13 @@ void main() {
     verify(() => profileService.refresh()).called(1);
   });
 
-  test("undoes a shared skill in the open profile and says whether it worked", () async {
+  test("undoes a shared skill in the open profile and passes on what came of it", () async {
     computer.add(_ready(profile: _work));
     final cubit = createCubit();
-    when(() => profileService.unshareSkill(profileId: "work", skillId: "deploy")).thenAnswer(
-      (_) async => ApiResponse.success(
-        const SesoriSkill(
-          id: "deploy",
-          name: "Deploy",
-          description: "d",
-          audience: SesoriSkillAudience.agents(agentIds: ["seo"]),
-          learnedByAgentId: "seo",
-          createdAt: 0,
-          text: "t",
-        ),
-      ),
-    );
-    when(() => profileService.unshareSkill(profileId: "work", skillId: "gone")).thenAnswer(
-      (_) async => ApiResponse.error(ApiError.nonSuccessCode(errorCode: 404, rawErrorString: "skill not found")),
-    );
+    when(
+      () => profileService.unshareSkill(profileId: "work", skillId: "deploy"),
+    ).thenAnswer((_) async => SkillShareUndo.alreadyUndone);
 
-    expect(await cubit.undoSkillShare(skillId: "deploy"), isTrue);
-    expect(await cubit.undoSkillShare(skillId: "gone"), isFalse);
+    expect(await cubit.undoSkillShare(skillId: "deploy"), SkillShareUndo.alreadyUndone);
   });
 }

@@ -1875,12 +1875,17 @@ void main() {
         );
     MessagePart text(String messageId, String text) =>
         MessagePart.text(id: "$messageId-text", sessionID: "session-1", messageID: messageId, text: text);
-    MessagePart sesoriTool(String id, {required String name, required SesoriToolDetail detail}) => MessagePart.tool(
+    MessagePart sesoriTool(
+      String id, {
+      required String name,
+      required SesoriToolDetail detail,
+      ToolStatus status = ToolStatus.completed,
+    }) => MessagePart.tool(
       id: id,
       sessionID: "session-1",
       messageID: "turn",
       tool: "mcp__sesori_bridge__$name",
-      state: const ToolState(status: ToolStatus.completed, title: null, shellCommand: null, output: null, error: null),
+      state: ToolState(status: status, title: null, shellCommand: null, output: null, error: null),
       sesoriTool: name,
       sesoriDetail: detail,
     );
@@ -1893,10 +1898,10 @@ void main() {
     Widget withActions({
       required Widget child,
       List<List<String>>? opened,
-      Future<bool> Function({required String skillId})? undo,
+      Future<SkillShareUndo> Function({required String skillId})? undo,
     }) => SesoriChatActions(
       openAnsweredPages: ({required pageIds}) => opened?.add(pageIds),
-      undoSkillShare: undo ?? ({required skillId}) async => true,
+      undoSkillShare: undo ?? ({required skillId}) async => SkillShareUndo.undone,
       child: child,
     );
 
@@ -1947,6 +1952,38 @@ void main() {
       expect(find.textContaining("Billing · Needs a tax ID.", findRichText: true), findsOneWidget);
     });
 
+    testWidgets("a failed message to an agent says it was not sent, even with its text", (tester) async {
+      await tester.pumpWidget(
+        _SessionDetailMessageListHarness(
+          initialMessages: [
+            sesoriRow(
+              "turn",
+              notice: null,
+              parts: [
+                sesoriTool(
+                  "ask",
+                  name: "message_agent",
+                  status: ToolStatus.error,
+                  detail: const SesoriToolDetail.messageAgent(
+                    agentId: "seo",
+                    agentName: "SEO",
+                    preview: "Check /pricing.",
+                  ),
+                ),
+              ],
+            ),
+          ],
+          initialStreamingText: const {},
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(AgentTalkRow.toggleKey));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining("Check /pricing.", findRichText: true), findsNothing);
+      expect(find.textContaining("Sesori · Couldn't send", findRichText: true), findsOneWidget);
+    });
+
     testWidgets("notices show as cards and dividers, and answered pages open from the shell", (tester) async {
       final opened = <List<String>>[];
       await tester.pumpWidget(
@@ -1971,6 +2008,14 @@ void main() {
                 parts: [text("skill", "SEO learned a skill")],
               ),
               sesoriRow(
+                "script",
+                notice: const SesoriNotice.dutyScriptFailing(
+                  dutyId: "d1",
+                  lastLines: ["curl: (6) Could not resolve host"],
+                ),
+                parts: [text("script", "The script of duty “Uptime” failed 3 times in a row.")],
+              ),
+              sesoriRow(
                 "answers",
                 notice: const SesoriNotice.pagesAnswered(pageIds: ["p1"], todoIds: []),
                 parts: [text("answers", "You answered “Tax ID”.")],
@@ -1987,6 +2032,9 @@ void main() {
       expect(find.text("Sesori checked in on its own"), findsOneWidget);
       expect(find.text("SEO learned a skill"), findsOneWidget);
       expect(find.textContaining("“Search Console first”. SEO only.", findRichText: true), findsOneWidget);
+
+      expect(find.text("A duty's script keeps failing"), findsOneWidget);
+      expect(find.textContaining("Could not resolve host", findRichText: true), findsOneWidget);
 
       await tester.tap(find.text("Your answers went to Sesori"));
       expect(opened, [
@@ -2015,12 +2063,26 @@ void main() {
       expect(find.byKey(SesoriSkillShareCard.undoKey), findsNothing);
 
       final undone = <String>[];
-      var works = false;
+      var outcome = SkillShareUndo.failed;
+      Future<void> showCard() async {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(
+          withActions(
+            undo: ({required skillId}) async {
+              undone.add(skillId);
+              return outcome;
+            },
+            child: _SessionDetailMessageListHarness(initialMessages: [share], initialStreamingText: const {}),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
       await tester.pumpWidget(
         withActions(
           undo: ({required skillId}) async {
             undone.add(skillId);
-            return works;
+            return outcome;
           },
           child: _SessionDetailMessageListHarness(initialMessages: [share], initialStreamingText: const {}),
         ),
@@ -2031,11 +2093,27 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text("Couldn't undo. Try again."), findsOneWidget);
 
-      works = true;
+      outcome = SkillShareUndo.undone;
       await tester.tap(find.byKey(SesoriSkillShareCard.undoKey));
       await tester.pumpAndSettle();
       expect(undone, ["fri", "fri"]);
       expect(find.text("Undone: only the agent that learned it uses it."), findsOneWidget);
+      expect(find.byKey(SesoriSkillShareCard.undoKey), findsNothing);
+
+      // After a reload the card offers Undo again; the bridge answers that it
+      // was already undone, or that the skill is gone.
+      outcome = SkillShareUndo.alreadyUndone;
+      await showCard();
+      await tester.tap(find.byKey(SesoriSkillShareCard.undoKey));
+      await tester.pumpAndSettle();
+      expect(find.text("Already undone: only the agent that learned it uses it."), findsOneWidget);
+      expect(find.byKey(SesoriSkillShareCard.undoKey), findsNothing);
+
+      outcome = SkillShareUndo.skillGone;
+      await showCard();
+      await tester.tap(find.byKey(SesoriSkillShareCard.undoKey));
+      await tester.pumpAndSettle();
+      expect(find.text("This skill no longer exists, so there is nothing to undo."), findsOneWidget);
       expect(find.byKey(SesoriSkillShareCard.undoKey), findsNothing);
     });
   });

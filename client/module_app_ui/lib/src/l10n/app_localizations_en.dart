@@ -1559,6 +1559,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriNoticePagesAnswered => 'Your answers went to Sesori';
 
   @override
+  String get sesoriNoticeDutyScriptFailing => 'A duty\'s script keeps failing';
+
+  @override
   String get sesoriSkillShared => 'Sesori shared a skill with everyone';
 
   @override
@@ -1574,6 +1577,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sesoriSkillShareUndoFailed => 'Couldn\'t undo. Try again.';
+
+  @override
+  String get sesoriSkillShareAlreadyUndone => 'Already undone: only the agent that learned it uses it.';
+
+  @override
+  String get sesoriSkillShareGone => 'This skill no longer exists, so there is nothing to undo.';
 
   @override
   String sesoriHarnessSet(String harnessName) {

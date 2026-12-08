@@ -234,15 +234,16 @@ class LearningService({
 
   /// The user's Undo of a share: the skill [skillId] of [profileId] goes back
   /// to the agents it is attached to, or to the orchestrator alone when it
-  /// has none. A skill that is not shared stays as it is. Null when the
-  /// profile has no such skill.
-  Future<SesoriSkill?> unshare({required String profileId, required String skillId}) {
+  /// has none. A skill that is not shared stays as it is, with
+  /// `wasShared` false, so a second Undo can say it was already undone. Null
+  /// when the profile has no such skill.
+  Future<({SesoriSkill skill, bool wasShared})?> unshare({required String profileId, required String skillId}) {
     return _lock.use(
       operation: () async {
         final skill = await _learning.readSkill(profileId: profileId, skillId: skillId);
         if (skill == null) return null;
         final audience = skill.audience;
-        if (audience is! SesoriSkillAudienceEveryone) return skill;
+        if (audience is! SesoriSkillAudienceEveryone) return (skill: skill, wasShared: false);
         final unshared = skill.copyWith(
           audience: audience.returnToAgentIds.isEmpty
               ? const SesoriSkillAudience.sesori()
@@ -250,7 +251,7 @@ class LearningService({
         );
         await _learning.writeSkill(profileId: profileId, skill: unshared);
         Log.i("The user unshared skill $skillId of profile $profileId");
-        return unshared;
+        return (skill: unshared, wasShared: true);
       },
     );
   }

@@ -669,15 +669,20 @@ defaults and queued client sends coherent.
   the earlier user prompt.
 - Some Sesori notices have their own look instead of the Sesori Automation row, live and after a reload:
   - "Sesori now runs on X · date" and "Sesori restarted on X · date" are divider lines.
-  - Check-ins, duties that fired, duties taken over, skills an agent learned and sent answers are cards.
+  - Check-ins, duties that fired (by schedule or script), duties taken over, skills an agent learned and sent
+    answers are cards. A duty whose script keeps failing shows a card with the last lines of its output.
     The answers card opens the Questions tab when Sesori's home shows the chat; elsewhere it is plain.
   - A run of agent messages and Sesori's `message_agent` calls folds into one line, "Sesori talked with SEO and
     Billing · N messages". The fold spans rows and sits where the run started. Other steps between those messages
     group right after it. A user message, Sesori's text or another notice ends it.
   - Tapping the fold opens it in place, one line per message, without moving the rows above it. A message that
-    arrives while it is open eases it taller.
+    arrives while it is open, or a Sending line that gets its text, eases it taller.
+  - Sesori's lines and the share card read `sesoriDetail`, which a `message_agent` or `share_skill` part carries
+    only when its output starts with a valid detail line. Without it Sesori's line says Sending, Sent or Couldn't
+    send, and a `share_skill` call shows as an ordinary step with no card.
   - Sesori's `share_skill` call shows a "Sesori shared a skill with everyone" card. In Sesori's home it has Undo.
-    A failed Undo says so on the card and keeps the button.
+    A failed Undo says so on the card and keeps the button. Undo after a reload, on a share already taken back,
+    says it was already undone; on a deleted skill, that the skill is gone. No Undo tap goes unanswered.
 - On Claude Code, every prompt Sesori wrote or relayed (notices, wake-ups, PR
   Monitor reports, scheduled runs, quota continuations, send-to-session
   messages) is sent as synthetic, so the model does not read it as the user's.
