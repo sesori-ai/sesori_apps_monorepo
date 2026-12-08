@@ -194,6 +194,9 @@ them or can't start. Same-session tasks can compact their session between runs (
   the SSE event is ignored.
 - A task with a schedule kind, run mode or value this app doesn't know stays listed, read-only, with "Edit on a newer
   app"; an unknown run outcome reads "Updated app needed to show this run". The bridge refuses values it doesn't know.
+- **Sesori setup:** setting Sesori up turns every task with runs left off and makes it a duty of the new profile (see
+  [Sesori MCP](sesori-mcp.md)); a v1.16 app then lists those tasks as paused. Tasks a v1.16 app creates after setup
+  stay tasks and run as before.
 
 ### Analytics
 

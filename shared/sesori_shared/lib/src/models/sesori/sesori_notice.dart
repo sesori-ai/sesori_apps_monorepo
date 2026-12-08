@@ -43,6 +43,10 @@ sealed class SesoriNotice with _$SesoriNotice {
   const factory dutyFired({required String dutyName, required String itemName, required int subtaskCount}) =
       SesoriNoticeDutyFired;
 
+  /// The duties [dutyIds], adopted from the scheduled tasks the computer ran
+  /// before Sesori was set up, were handed to Sesori to give each an owner.
+  const factory reassignDuties({required List<String> dutyIds}) = SesoriNoticeReassignDuties;
+
   /// Sesori lost its conversation and starts a new one on the harness
   /// [harnessName], plugin [pluginId], keeping its profile.
   const factory sesoriRestarted({required String pluginId, required String harnessName}) = SesoriNoticeSesoriRestarted;

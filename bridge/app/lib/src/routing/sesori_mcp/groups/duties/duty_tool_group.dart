@@ -93,6 +93,7 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
             summary: optionalToolText(value: args.itemSummary),
             details: optionalToolText(value: args.itemDetails),
             subtasks: _subtasks(texts: args.itemSubtasks ?? const []),
+            command: null,
           ),
         );
         return "Created duty “${created.name}” (id: ${created.id}). ${_next(duty: created)}";
@@ -153,6 +154,7 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
       },
       "  ${_next(duty: duty)}",
       "  item: ${template.name}${template.subtasks.isEmpty ? "" : " (${template.subtasks.length} subtasks)"}",
+      if (template.command case final command?) "  runs first, in ${command.workingDirectory}: ${command.command}",
     ].join("\n");
   }
 

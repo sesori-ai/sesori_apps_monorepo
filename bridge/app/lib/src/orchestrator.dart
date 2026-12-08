@@ -267,6 +267,7 @@ import "services/desktop_update_restart_service.dart";
 import "services/duty_service.dart";
 import "services/inbox_service.dart";
 import "services/interrupted_turn_service.dart";
+import "services/legacy_task_adoption_service.dart";
 import "services/mcp_authentication_service.dart";
 import "services/mcp_service.dart";
 import "services/page_draft_service.dart";
@@ -1040,6 +1041,15 @@ class Orchestrator({
       configDescriptions: const PullRequestConfigDescriptionBuilder(),
       clock: clock,
     );
+    final dutyRepository = DutyRepository(dao: SesoriDutyDao(database: _database));
+    final legacyTaskAdoptionService = LegacyTaskAdoptionService(
+      duties: dutyRepository,
+      tasks: scheduledTaskRepository,
+      projects: projectRepository,
+      agents: _sesoriAgents,
+      notices: sessionNoticeService,
+      clock: clock,
+    );
     final sesoriSetupService = SesoriSetupService(
       profiles: _sesoriProfiles,
       agents: _sesoriAgents,
@@ -1047,6 +1057,7 @@ class Orchestrator({
       sessionCreation: sessionCreationService,
       notices: sessionNoticeService,
       plugins: _pluginLifecycleService,
+      legacyTasks: legacyTaskAdoptionService,
     );
     final sesoriMessageService = SesoriMessageService(
       agents: _sesoriAgents,
@@ -1061,10 +1072,11 @@ class Orchestrator({
     );
     final dutyService = DutyService(
       agents: _sesoriAgents,
-      duties: DutyRepository(dao: SesoriDutyDao(database: _database)),
+      duties: dutyRepository,
       workList: workListService,
       notices: sessionNoticeService,
       calculator: scheduledTaskOccurrenceCalculator,
+      commands: scheduledCommandService,
       clock: clock,
     );
     final scheduledTaskTimer = ScheduledTaskTimerListener(service: scheduledTaskRunService, duties: dutyService);
@@ -1322,6 +1334,7 @@ class Orchestrator({
       interruptedTurnListener: interruptedTurnListener,
       sesoriMessageService: sesoriMessageService,
       workListService: workListService,
+      legacyTaskAdoptionService: legacyTaskAdoptionService,
       agentQuestionGuardListener: agentQuestionGuardListener,
       sesoriSetupService: sesoriSetupService,
       chatHistoryService: chatHistoryService,
@@ -1484,6 +1497,7 @@ class OrchestratorSession._({
   required final InterruptedTurnListener _interruptedTurnListener,
   required final SesoriMessageService _sesoriMessageService,
   required final WorkListService _workListService,
+  required final LegacyTaskAdoptionService _legacyTaskAdoptionService,
   required final AgentQuestionGuardListener _agentQuestionGuardListener,
   required final SesoriSetupService _sesoriSetupService,
   required final ChatHistoryService _chatHistoryService,
@@ -1773,6 +1787,7 @@ class OrchestratorSession._({
     await Future.wait([
       _sesoriMessageService.resumePending(agentId: null),
       _workListService.resumePending(agentId: null),
+      _legacyTaskAdoptionService.resumePending(),
     ]);
   }
 
