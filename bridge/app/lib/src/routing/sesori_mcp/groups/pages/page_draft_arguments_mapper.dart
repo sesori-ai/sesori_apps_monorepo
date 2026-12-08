@@ -2,10 +2,10 @@ import "package:sesori_shared/sesori_shared.dart" show maxTranscriptImageBytes;
 import "package:sesori_tool_interface/sesori_tool_interface.dart"
     show InvalidToolArguments, optionalToolText, requiredToolText;
 
-import "../../../../services/page_draft_composer.dart";
+import "../../../../services/page_draft_service.dart";
 import "../../models/sesori_mcp_tool_arguments.dart";
 
-/// Page tool arguments as [PageDraftComposer] takes them, and its problems
+/// Page tool arguments as [PageDraftService] takes them, and its problems
 /// as tool results, for every tool that takes a page.
 class const PageDraftArgumentsMapper() {
   static const int _mebibyte = 1024 * 1024;
@@ -49,14 +49,13 @@ class const PageDraftArgumentsMapper() {
   String problemText({required PageDraftProblem problem}) {
     return switch (problem) {
       PageOverLimit(limit: PageLimit.titleLength) =>
-        "title is longer than ${PageDraftComposer.maxTitleLength} characters.",
-      PageOverLimit(limit: PageLimit.images) => "The page has more than ${PageDraftComposer.maxImages} images.",
-      PageOverLimit(limit: PageLimit.questions) =>
-        "The page has more than ${PageDraftComposer.maxQuestions} questions.",
+        "title is longer than ${PageDraftService.maxTitleLength} characters.",
+      PageOverLimit(limit: PageLimit.images) => "The page has more than ${PageDraftService.maxImages} images.",
+      PageOverLimit(limit: PageLimit.questions) => "The page has more than ${PageDraftService.maxQuestions} questions.",
       PageOverLimit(limit: PageLimit.imageBytes) =>
-        "The page's images are over ${PageDraftComposer.maxPageImageBytes ~/ _mebibyte} MiB together.",
+        "The page's images are over ${PageDraftService.maxPageImageBytes ~/ _mebibyte} MiB together.",
       PageTooManyOptions(:final questionId) =>
-        "Question $questionId has more than ${PageDraftComposer.maxOptions} options.",
+        "Question $questionId has more than ${PageDraftService.maxOptions} options.",
       PageDuplicateQuestionId(:final questionId) => "Two questions have the id $questionId.",
       PageDuplicateOptionId(:final questionId, :final optionId) =>
         "Question $questionId has two options with the id $optionId.",
@@ -107,7 +106,7 @@ class const PageDraftArgumentsMapper() {
     for (final (index, image) in images.indexed) ?_pageImage(image: image, field: "$field[$index]"),
   ];
 
-  /// [image] as the composer takes it, or null for an image with an empty
+  /// [image] as the page draft service takes it, or null for an image with an empty
   /// path and no caption, which is how strict-schema providers fill in one
   /// they leave out.
   PageImageDraft? _pageImage({required PageImageArgument image, required String field}) {

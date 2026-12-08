@@ -11,7 +11,7 @@ import "../repositories/models/session_operation.dart";
 import "../repositories/session_repository.dart";
 import "agent_page_answer_notice_builder.dart";
 import "archived_session_validator.dart";
-import "page_draft_composer.dart";
+import "page_draft_service.dart";
 import "page_submission_validator.dart";
 import "session_notice_service.dart";
 
@@ -24,7 +24,7 @@ import "session_notice_service.dart";
 class AgentPageService({
   required final AgentPageRepository _pages,
   required final SessionRepository _sessions,
-  required final PageDraftComposer _composer,
+  required final PageDraftService _pageDrafts,
   required final PageSubmissionValidator _validator,
   required final ArchivedSessionValidator _archive,
   required final SessionNoticeService _notices,
@@ -43,7 +43,7 @@ class AgentPageService({
       return const AgentPageCallerGone();
     }
     final PageComposed composed;
-    switch (await _composer.compose(sessionId: caller.sessionId, draft: draft)) {
+    switch (await _pageDrafts.compose(sessionId: caller.sessionId, draft: draft)) {
       case final PageDraftProblem problem:
         return AgentPageRejected(problem: problem);
       case final PageComposed result:
@@ -61,7 +61,7 @@ class AgentPageService({
       Log.i("Session ${caller.sessionId} sent page ${page.id} with ${composed.copies.length} images");
       return AgentPageSent(page: page);
     } on Object {
-      await _composer.discard(composed: composed);
+      await _pageDrafts.discard(composed: composed);
       rethrow;
     }
   }

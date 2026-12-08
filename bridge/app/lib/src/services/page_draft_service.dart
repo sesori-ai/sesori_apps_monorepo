@@ -11,7 +11,7 @@ import "../repositories/prompt_upload_repository.dart";
 /// the page limits and copies the page's images, so the page keeps them
 /// however the originals change. Agents' pages and Sesori's question pages
 /// both go through it.
-class PageDraftComposer({
+class PageDraftService({
   required final FilesystemRepository _filesystem,
   required final PromptUploadRepository _images,
   required final AttachmentThumbnailBuilder _imageReader,
@@ -295,7 +295,7 @@ final class const PageDuplicateOptionId({required final String questionId, requi
 final class const PageImageRejected({required final String path, required final PageImageProblem problem})
     extends PageDraftProblem;
 
-/// The page-wide limits [PageDraftComposer] enforces.
+/// The page-wide limits [PageDraftService] enforces.
 enum PageLimit() {
   titleLength,
   images,
