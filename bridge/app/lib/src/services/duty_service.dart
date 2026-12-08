@@ -204,62 +204,73 @@ class DutyService({
   /// busy owner holds up no other duty and no later pass.
   Future<void> runDue() => _lock.use(operation: _runDueLocked);
 
-  /// Adds the duty's work item to its owner's list, with [details] after the
-  /// template's own, and starts telling the owner after its turn.
-  Future<void> fire({required SesoriDuty duty, required String? details}) async {
-    final owner = switch (duty.ownerAgentId) {
-      final agentId? => await _agents.agentById(agentId: agentId),
-      null => await _agents.orchestratorOf(profileId: duty.profileId),
-    };
-    if (owner == null) {
-      Log.w("Duty ${duty.id} fired, but profile ${duty.profileId} has no orchestrator to take its work item");
-      return;
-    }
-    final template = duty.template;
-    final item = await _workList.add(
-      owner: owner,
-      draft: WorkItemDraft(
-        name: template.name,
-        summary: template.summary,
-        details: switch ((template.details, details)) {
-          (final own?, final added?) => "$own\n\n$added",
-          (final own, final added) => own ?? added,
-        },
-        subtasks: template.subtasks,
-      ),
-    );
-    Log.i("Duty ${duty.id} added work item ${item.id} to the list of ${owner.id}");
-    if (owner.pause != null) {
-      await _workList.holdDutyAddition(agent: owner, item: item, dutyName: duty.name);
-      return;
-    }
-    unawaited(_tell(owner: owner, duty: duty, item: item));
-  }
-
   Future<void> _runDueLocked() async {
     final now = _now();
-    for (final (:duty, :dueAt) in await _duties.due(now: now)) {
+    for (final listed in await _duties.due(now: now)) {
       try {
-        final advanced = await _duties.advance(
-          duty: duty,
-          dueAt: dueAt,
-          nextDueAt: switch (duty.cadence) {
-            DutyCadenceScheduled(:final schedule, :final timeZone) => _calculator.nextDueAfterRun(
-              schedule: schedule,
-              timeZone: timeZone,
-              now: now,
-            ),
-          },
-        );
-        if (!advanced) {
-          Log.i("Duty ${duty.id} changed while it was firing; the next pass reads it again");
-          continue;
+        if (await _fire(dutyId: listed.id, now: now) case (:final owner, :final duty, :final item)) {
+          unawaited(_tell(owner: owner, duty: duty, item: item));
         }
-        await fire(duty: duty, details: null);
       } on Object catch (error, stackTrace) {
-        Log.w("Duty ${duty.id} of profile ${duty.profileId} could not fire", error, stackTrace);
+        Log.w("Duty ${listed.id} of profile ${listed.profileId} could not fire", error, stackTrace);
       }
     }
+  }
+
+  /// Fires the duty [dutyId] when it is still due at [now]: moves it on to
+  /// its next time and adds its work item to its owner's list, in one
+  /// transaction, so an edit lands wholly before or after the fire and a
+  /// crash loses neither. Returns what the owner is to be told; null when
+  /// the duty is no longer due, the owner is paused (the addition is held
+  /// for its resume), or the profile has no orchestrator to take the work,
+  /// in which case the duty stays due for a later pass.
+  Future<({SesoriAgent owner, SesoriDuty duty, WorkItem item})?> _fire({
+    required String dutyId,
+    required DateTime now,
+  }) {
+    return _duties.transaction(
+      action: () async {
+        final duty = await _duties.get(dutyId: dutyId);
+        if (duty == null || !duty.enabled) return null;
+        if (duty.nextDueAt case final dueAt? when !dueAt.isAfter(now)) {
+          // A deleted owner leaves a null ownerAgentId, so its duties go to
+          // the orchestrator.
+          final owner = switch (duty.ownerAgentId) {
+            final agentId? => await _agents.agentById(agentId: agentId),
+            null => await _agents.orchestratorOf(profileId: duty.profileId),
+          };
+          // The profile's recovery logs a missing orchestrator.
+          if (owner == null) return null;
+          await _duties.advance(
+            dutyId: duty.id,
+            nextDueAt: switch (duty.cadence) {
+              DutyCadenceScheduled(:final schedule, :final timeZone) => _calculator.nextDueAfterRun(
+                schedule: schedule,
+                timeZone: timeZone,
+                now: now,
+              ),
+            },
+          );
+          final template = duty.template;
+          final item = await _workList.add(
+            owner: owner,
+            draft: WorkItemDraft(
+              name: template.name,
+              summary: template.summary,
+              details: template.details,
+              subtasks: template.subtasks,
+            ),
+          );
+          Log.i("Duty ${duty.id} added work item ${item.id} to the list of ${owner.id}");
+          if (owner.pause != null) {
+            await _workList.holdDutyAddition(agent: owner, item: item, dutyName: duty.name);
+            return null;
+          }
+          return (owner: owner, duty: duty, item: item);
+        }
+        return null;
+      },
+    );
   }
 
   /// Tells [owner] after its turn that [duty] added [item]. An owner that
@@ -366,7 +377,7 @@ class DutyService({
     switch (cadence) {
       case DutyCadenceScheduled(:final schedule, :final timeZone):
         final firstDueAt = _calculator.firstDueAt(schedule: schedule, timeZone: timeZone, now: now);
-        if (schedule is TaskScheduleOnce && firstDueAt != null && !firstDueAt.isAfter(now)) {
+        if (schedule is TaskScheduleOnce && firstDueAt != null && firstDueAt.isBefore(now)) {
           throw const DutyRefusedException(reason: DutyRefusal.onceTimeInPast);
         }
         return firstDueAt;

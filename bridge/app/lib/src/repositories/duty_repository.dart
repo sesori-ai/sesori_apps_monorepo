@@ -56,28 +56,17 @@ class DutyRepository({required final SesoriDutyDao _dao}) {
     return [for (final row in await _dao.listByProfile(profileId: profileId)) _fromRow(row: row)];
   }
 
-  /// The enabled duties due at or before [now], earliest first, each with
-  /// the time it fell due.
-  Future<List<({SesoriDuty duty, DateTime dueAt})>> due({required DateTime now}) async {
-    return [
-      for (final row in await _dao.listDue(now: now.millisecondsSinceEpoch))
-        if (row.nextDueAt case final dueAt?) (duty: _fromRow(row: row), dueAt: _utc(milliseconds: dueAt)),
-    ];
+  /// The enabled duties due at or before [now], earliest first.
+  Future<List<SesoriDuty>> due({required DateTime now}) async {
+    return [for (final row in await _dao.listDue(now: now.millisecondsSinceEpoch)) _fromRow(row: row)];
   }
 
   /// Stores [duty] in place of its older self.
   Future<void> save({required SesoriDuty duty}) => _dao.replaceDuty(row: _toRow(duty: duty));
 
-  /// Moves the due [duty] on to [nextDueAt], as a fire does. False when the
-  /// duty was edited, deleted or moved since [duty] was read, so the fire is
-  /// left to the next pass, which reads it again.
-  Future<bool> advance({required SesoriDuty duty, required DateTime dueAt, required DateTime? nextDueAt}) {
-    return _dao.advanceNextDue(
-      id: duty.id,
-      expectedNextDueAt: dueAt.millisecondsSinceEpoch,
-      expectedUpdatedAt: duty.updatedAt.millisecondsSinceEpoch,
-      nextDueAt: nextDueAt?.millisecondsSinceEpoch,
-    );
+  /// Moves the duty [dutyId] on to [nextDueAt], as a fire does.
+  Future<void> advance({required String dutyId, required DateTime? nextDueAt}) {
+    return _dao.setNextDue(id: dutyId, nextDueAt: nextDueAt?.millisecondsSinceEpoch);
   }
 
   /// True when the duty existed.

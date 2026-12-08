@@ -8,6 +8,7 @@ import "sesori_profiles_table.dart";
 /// their bridge models.
 @DataClassName("SesoriDutyDto")
 @TableIndex(name: "idx_sesori_duties_next_due", columns: {#nextDueAt})
+@TableIndex(name: "idx_sesori_duties_profile", columns: {#profileId, #createdAt})
 class SesoriDutiesTable() extends Table {
   @override
   String get tableName => "sesori_duties";
