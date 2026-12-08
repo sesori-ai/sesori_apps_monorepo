@@ -98,7 +98,7 @@ const _noticeEnd = "\n[END SESORI NOTICE]";
 const _noticePageReference = "[SESORI PAGE] ";
 const _noticeFrameReference = "[SESORI NOTICE KIND] ";
 final _pageRequestIdPattern = RegExp(r"^\S+$");
-final _noticeFramePattern = RegExp(r"^(\S+) (\{.*\})$");
+final _noticeFramePattern = RegExp(r"^(\S+) (\{.*\})$", dotAll: true);
 
 /// What a notice is about, for apps that show it as more than its summary
 /// line: a [kind] and the JSON object [payload] that kind needs to display.

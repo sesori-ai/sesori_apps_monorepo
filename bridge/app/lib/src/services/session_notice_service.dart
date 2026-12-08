@@ -22,7 +22,7 @@ import "session_prompt_service.dart";
 /// there ended, or a wake-up its agent set.
 ///
 /// The notice is a bridge prompt marked [PromptStampNotice], so it shows as a
-/// Sesori row with only its summary. It never stops the agent's work or cuts
+/// Sesori row with its summary, plus its detail when it carries one. It never stops the agent's work or cuts
 /// across input the user has not given; [SessionNoticeTiming] says whether it
 /// may join a running turn. Nothing is kept across a bridge restart. Logs
 /// carry the session id and the reason, never the notice text.

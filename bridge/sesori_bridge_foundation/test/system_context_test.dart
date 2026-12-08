@@ -177,6 +177,7 @@ void main() {
           for (final sent in [
             frame,
             (kind: "kindNoBridgeKnows", payload: <String, Object?>{"note": "line one\nline two", "count": 2}),
+            (kind: "separators", payload: <String, Object?>{"note": "one\u2028two\u2029three"}),
             (kind: "empty", payload: <String, Object?>{}),
           ]) {
             final parsed = parseSessionNotice(

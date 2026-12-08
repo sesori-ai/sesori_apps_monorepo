@@ -8,7 +8,9 @@ import "../../helpers/test_database.dart";
 
 void main() {
   late AppDatabase db;
-  final now = DateTime.utc(2026, 12, 8, 9);
+  // A local time with microseconds, which the database keeps as UTC milliseconds.
+  final now = DateTime(2026, 12, 8, 9, 0, 0, 123, 456);
+  final stored = DateTime.fromMillisecondsSinceEpoch(now.millisecondsSinceEpoch, isUtc: true);
 
   Future<SesoriProfileRepository> load() => SesoriProfileRepository.load(
     dao: SesoriProfileDao(database: db),
@@ -29,7 +31,7 @@ void main() {
     expect(profiles.hasProfiles, isTrue);
     expect((await load()).hasProfiles, isTrue);
     expect(main.id, startsWith("profile-"));
-    expect(main.createdAt, now);
+    expect(main.createdAt, stored);
     expect(main.archivedAt, isNull);
   });
 
@@ -46,7 +48,7 @@ void main() {
         for (final profile in listed)
           (profile.name, profile.orchestratorPluginId, profile.createdAt, profile.archivedAt),
       ],
-      unorderedEquals([("Main", "claude", now, null), ("Work", "codex", now, null)]),
+      unorderedEquals([("Main", "claude", stored, null), ("Work", "codex", stored, null)]),
     );
   });
 }

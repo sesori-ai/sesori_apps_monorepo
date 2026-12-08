@@ -31,7 +31,7 @@ class SesoriProfileRepository._({
       id: generateRandomHexId(secureRandom: _secureRandom, prefix: "profile-", byteLength: 8),
       name: name,
       orchestratorPluginId: orchestratorPluginId,
-      createdAt: _clock.now(),
+      createdAt: DateTime.fromMillisecondsSinceEpoch(_clock.now().millisecondsSinceEpoch, isUtc: true),
       archivedAt: null,
     );
     await _dao.insertProfile(
