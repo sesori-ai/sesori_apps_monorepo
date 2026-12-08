@@ -8,6 +8,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../../extensions/build_context_x.dart";
+import "../../sesori/sesori_chat_actions.dart";
 import "../composer_presentation_scope.dart";
 import "../session_detail_presentation_scope.dart";
 import "agent_model_buttons.dart";
@@ -128,8 +129,11 @@ class _SessionDetailComposerControlsState() extends State<SessionDetailComposerC
         ? const []
         : context.read<SessionDetailCubit>().restoredAttachments,
     onInitialAttachmentsConsumed: context.read<SessionDetailCubit>().acknowledgeRestoredAttachments,
-    // Editing a message takes the keyboard to it.
-    autofocus: state.composerMode is SessionComposerEditing,
+    // Editing a message takes the keyboard to it, as does text landing in a
+    // Sesori chat whose shell asks for it.
+    autofocus:
+        state.composerMode is SessionComposerEditing ||
+        (SesoriChatActions.maybeOf(context)?.composerTakesKeyboard ?? false),
     initialSelection: null,
     optionsReadOnly: false,
     agents: state.availableAgents,

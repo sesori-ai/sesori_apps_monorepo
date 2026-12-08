@@ -170,7 +170,7 @@ void main() {
     addTearDown(router.dispose);
     await tester.pumpWidget(MaterialApp.router(routerConfig: router));
     await tester.pumpAndSettle();
-    expect(router.state.uri.path, AppRouteDef.home.path);
+    expect(router.state.uri.path, AppRouteDef.sesori.path);
     final dispatcher = GoRouterRouteDispatcher(
       router: router,
       routerReady: Future<void>.value(),
@@ -590,7 +590,10 @@ GoRouter _callbackRouter({required AppRoute initialRoute}) {
                             sessionId: screen.sessionId,
                           ),
                         ),
-                        button(label: "mark unread", action: screen.onMarkedUnread),
+                        button(
+                          label: "mark unread",
+                          action: () => (screen.onMarkedUnread ?? fail("no mark unread action"))(),
+                        ),
                       ],
                       ArchivedSessionsScope(child: final ArchivedSessionsView archived) => [
                         button(

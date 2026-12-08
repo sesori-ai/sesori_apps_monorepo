@@ -139,7 +139,11 @@ void main() {
     final opened = <String>[];
     await pump(
       tester,
-      child: SesoriQuestionsView(onOpenPage: ({required page}) => opened.add(page.page.id), openExternalLink: _noLinks),
+      child: SesoriQuestionsView(
+        onOpenPage: ({required page}) => opened.add(page.page.id),
+        openExternalLink: _noLinks,
+        showsHeading: true,
+      ),
     );
 
     expect(find.text("2 open"), findsOneWidget);
@@ -192,6 +196,7 @@ void main() {
           opened.add(url);
           return true;
         },
+        showsHeading: true,
       ),
     );
 
@@ -235,7 +240,7 @@ void main() {
     );
     await pump(
       tester,
-      child: SesoriQuestionsView(onOpenPage: ({required page}) {}, openExternalLink: _noLinks),
+      child: SesoriQuestionsView(onOpenPage: ({required page}) {}, openExternalLink: _noLinks, showsHeading: true),
     );
 
     expect(find.byKey(const Key("sesori-quick-tone-warm")), findsNothing);
@@ -260,15 +265,26 @@ void main() {
     );
     await pump(
       tester,
-      child: SesoriQuestionsView(onOpenPage: ({required page}) {}, openExternalLink: _noLinks),
+      child: SesoriQuestionsView(onOpenPage: ({required page}) {}, openExternalLink: _noLinks, showsHeading: true),
     );
 
     expect(find.text("Couldn't reach your computer. Try again."), findsOneWidget);
   });
 
+  testWidgets("a host whose tab strip names the tab leaves the heading out", (tester) async {
+    await pump(
+      tester,
+      child: SesoriQuestionsView(onOpenPage: ({required page}) {}, openExternalLink: _noLinks, showsHeading: false),
+    );
+
+    expect(find.text("2 open"), findsNothing);
+    expect(find.text("Questions"), findsNothing);
+    expect(find.byKey(const Key("sesori-quick-refund-Yes")), findsOneWidget);
+  });
+
   testWidgets("Can't do asks why before it sends, and closes once sent", (tester) async {
     when(() => cubit.cantDo(todoId: "dns", note: "No access")).thenAnswer((_) async => true);
-    await pump(tester, child: const SesoriTodosView(openExternalLink: _noLinks));
+    await pump(tester, child: const SesoriTodosView(openExternalLink: _noLinks, showsHeading: true));
     expect(
       find.text("Add a DNS record: blog CNAME", findRichText: true),
       findsOneWidget,

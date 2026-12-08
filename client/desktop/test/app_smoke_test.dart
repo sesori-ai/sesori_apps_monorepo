@@ -79,7 +79,7 @@ void main() {
 
     expect(find.text("Continue with GitHub"), findsOneWidget);
     expect(find.text("Continue with Google"), findsOneWidget);
-    expect(getIt<RouteSource>().currentRoute, AppRouteDef.home);
+    expect(getIt<RouteSource>().currentRoute, AppRouteDef.sesori);
     expect(systemTray.initializeCalls, 1);
 
     final scope = tester.widget<GlassAdaptiveScope>(find.byType(GlassAdaptiveScope));

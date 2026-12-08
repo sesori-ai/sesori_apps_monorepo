@@ -39,6 +39,9 @@ class const DesktopCockpitCubitProvider({super.key, required final Widget child}
     child: MultiBlocProvider(
       providers: [
         BlocProvider(create: (_) => DesktopSidebarCubit(repository: getIt())),
+        // Not lazy: Sesori's home is the first page, and its panel should not
+        // move once the saved layout has been read.
+        BlocProvider(lazy: false, create: (_) => DesktopSidePanelCubit(repository: getIt())),
         // Not lazy: besides naming the computer, it fetches the account's
         // computers whenever the relay is reachable, which the sidebar's
         // computer row relies on, as nothing else there loads the list.
@@ -81,6 +84,9 @@ class const DesktopCockpitShell({
   required final String? selectedProjectId,
   required final String? selectedSessionId,
   required final SidebarSessionOpenedCallback onOpenSession,
+
+  /// Opens Sesori's chat, the app's home.
+  required final VoidCallback onOpenSesori,
 
   /// Opens a new session in a project, including one just added.
   required final ProjectOpenedCallback onNewSession,
@@ -287,6 +293,7 @@ class const DesktopCockpitShell({
                   windowHost: windowHost,
                   selectedSessionId: selectedSessionId,
                   onOpenSession: onOpenSession,
+                  onOpenSesori: onOpenSesori,
                   onStartNewSession: startNewSession,
                   onOpenSearch: openPalette,
                   onOpenArchived: onOpenArchived,

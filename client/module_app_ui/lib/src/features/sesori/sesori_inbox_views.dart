@@ -25,6 +25,10 @@ class const SesoriQuestionsView({
   super.key,
   required final void Function({required SesoriInboxPage page}) onOpenPage,
   required final ExternalLinkOpener openExternalLink,
+
+  /// Whether the tab names itself over its list; a host whose tab strip
+  /// already names it and counts what waits leaves it out.
+  required final bool showsHeading,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -32,7 +36,7 @@ class const SesoriQuestionsView({
     return QuestionPageLinks(
       onTapLink: buildMarkdownLinkTapHandler(openExternalLink: openExternalLink),
       child: _InboxTab(
-        title: context.loc.sesoriTabQuestions,
+        title: showsHeading ? context.loc.sesoriTabQuestions : null,
         openCount: switch (state) {
           InboxLoaded(:final waitingPages) => waitingPages.length,
           InboxLoading() || InboxLoadFailed() => null,
@@ -46,14 +50,20 @@ class const SesoriQuestionsView({
 
 /// The To-dos tab: work only the user can do, most urgent first. Each is
 /// settled from its card, as Done or as Can't do with a reason.
-class const SesoriTodosView({super.key, required final ExternalLinkOpener openExternalLink}) extends StatelessWidget {
+class const SesoriTodosView({
+  super.key,
+  required final ExternalLinkOpener openExternalLink,
+
+  /// As [SesoriQuestionsView.showsHeading].
+  required final bool showsHeading,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<InboxCubit>().state;
     return QuestionPageLinks(
       onTapLink: buildMarkdownLinkTapHandler(openExternalLink: openExternalLink),
       child: _InboxTab(
-        title: context.loc.sesoriTodosTitle,
+        title: showsHeading ? context.loc.sesoriTodosTitle : null,
         openCount: switch (state) {
           InboxLoaded(:final openTodos) => openTodos.length,
           InboxLoading() || InboxLoadFailed() => null,
@@ -65,10 +75,10 @@ class const SesoriTodosView({super.key, required final ExternalLinkOpener openEx
   }
 }
 
-/// A tab's heading with its open count, over its list. Loading, failing and
-/// the list cross-fade into each other.
+/// A tab's heading with its open count, when it has a [title], over its list.
+/// Loading, failing and the list cross-fade into each other.
 class const _InboxTab({
-  required final String title,
+  required final String? title,
   required final int? openCount,
   required final InboxState state,
   required final Widget Function(InboxLoaded loaded) loaded,
@@ -77,27 +87,30 @@ class const _InboxTab({
   Widget build(BuildContext context) {
     final prego = context.prego;
     final loc = context.loc;
+    final title = this.title;
     final openCount = this.openCount;
     final duration = context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, PregoSpacing.lg, PregoSpacing.xl, PregoSpacing.md),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(title, style: prego.textTheme.textXl.bold.copyWith(color: prego.colors.textPrimary)),
-              ),
-              AnimatedOpacity(
-                opacity: openCount == null ? 0 : 1,
-                duration: duration,
-                child: _Pill(label: loc.sesoriInboxOpenCount(openCount ?? 0)),
-              ),
-            ],
+        if (title != null) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, PregoSpacing.lg, PregoSpacing.xl, PregoSpacing.md),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(title, style: prego.textTheme.textXl.bold.copyWith(color: prego.colors.textPrimary)),
+                ),
+                AnimatedOpacity(
+                  opacity: openCount == null ? 0 : 1,
+                  duration: duration,
+                  child: _Pill(label: loc.sesoriInboxOpenCount(openCount ?? 0)),
+                ),
+              ],
+            ),
           ),
-        ),
-        Divider(height: 1, thickness: 1, color: prego.colors.borderSecondary),
+          Divider(height: 1, thickness: 1, color: prego.colors.borderSecondary),
+        ],
         Expanded(
           child: AnimatedSwitcher(
             duration: duration,

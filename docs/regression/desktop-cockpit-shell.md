@@ -358,6 +358,25 @@ The main pane hosts one full-width routed page.
   dismisses for this run without blocking project navigation. Bridge Settings
   retains an independently reachable This computer permission row. Focus updates
   its status; unsupported systems hide these controls and unknown is not denial.
+- Sesori's page (`/sesori`, where launch, the route dispatcher's home and logout land) sits inside the cockpit
+  shell beside the 1.x sidebar. Its toolbar band holds the open profile's name, a menu of the computer's profiles
+  with what waits in each and New profile, with a dot while another profile waits, and the panel toggle. The
+  profile's chat fills the middle; a profile switch cross-fades to the other chat. At the trailing edge a panel
+  with tabs Questions and To-dos (named, with their counts) then Calendar and Agents (icons with tooltips) hosts
+  the shared Sesori views; a tab is built on first visit and kept, and switching cross-fades. An agent's page opens
+  inside the Agents tab, so the chat stays in view, and its Ask Sesori adds "About <name>: " to the visible
+  composer and puts the caret at its end; the composer also takes the keyboard as the chat opens. A card for answered pages opens the page, or the Questions tab when
+  several or none are listed. The chat is the home, so its toolbar menu offers no Mark as unread and
+  Shift+Cmd/Ctrl+U does nothing there.
+- The panel mirrors the sidebar's edge and motion through the same resize handle and expansion animator: width
+  defaults to 360 and clamps to 280–560, a drag saves once on release, clicking the edge hides it, a drag far past
+  the minimum hides it from the width it reached and it reopens at the width the drag began from. Hiding slides
+  the panel whole past the trailing edge while the chat's trailing edge follows it frame by frame; the connection
+  pill moves aside with it. The toggle and Option-Cmd-B (Ctrl+Alt+B elsewhere) hide and show it, with a dot on the
+  toggle while hidden and questions or To-dos wait; picking a tab from elsewhere reveals it. A page narrower than
+  the chat's 360 plus the panel's minimum hides the panel for the moment without changing the saved choice, and
+  the toggle shows disabled. The panel's saved layout is its own: width, hidden and tab, with an unknown stored
+  tab opening Questions.
 - The saved layout is the sidebar's width and its collapse choice; a stored key the build does not know is
   ignored. Missing layout uses defaults. Failed reads/writes are logged; unavailable
   storage does not prevent navigation or in-memory layout changes.
@@ -487,6 +506,13 @@ Executed checks and outstanding native/live gaps are recorded in the step eviden
 - Width clamp, anchored overshoot/reversal at both bounds, admitted drag-end/cancel persistence, click and drag-past-minimum collapse with the width it reopens at,
   intermediate collapse/restore frames with the panel sliding whole, both reduced-motion signals, temporary
   narrow-window mode, JSON round-trip with an unknown key ignored, storage failure fallback.
+- Sesori's side panel: restoring width, hidden and tab beside the chat, a drag resizing as the pointer moves and
+  saving once on release, a drag past the minimum hiding and the toggle restoring the width the drag began from,
+  the toggle sliding the panel while the chat widens with it, a picked tab shown and saved, and a narrow page
+  hiding it without changing the saved choice, and an agent's page opening in the panel with its Ask Sesori
+  drafting into the chat and focusing it (`desktop_sesori_screen_test`); clamping, a restore that does not
+  overwrite a pick made while it was pending, and failed reads and writes keeping the live layout
+  (`desktop_side_panel_cubit_test`); the stored layout's round-trip (`desktop_instance_storage_test`).
 
 ### Live macOS checks (L3)
 
@@ -505,6 +531,10 @@ Executed checks and outstanding native/live gaps are recorded in the step eviden
 - The side-chat panel on a live session: it slides in while the main turn streams with nothing in the transcript
   moving, a question and a follow-up are answered in it, the main chat scrolls and takes clicks beside it, Escape
   and its close button close it, and picking another session in the sidebar closes it.
+- Sesori's page on a live bridge: dragging and clicking the panel's edge, hiding and showing it by the toggle and
+  Option-Cmd-B while Sesori's reply streams with nothing in the chat jumping, switching profiles from the toolbar,
+  opening an agent in the Agents tab and its Ask Sesori landing in the composer, and the panel's layout kept
+  across a relaunch.
 - The full-height sidebar in light and dark: the hairline edge, and its light following the pointer and tapering off.
   Dragging the edge in and out, clicking it, and dragging far past the minimum and releasing.
 - Collapse and restore by the toggle and Cmd/Ctrl+B: the panel slides whole while
@@ -543,6 +573,8 @@ stale/missing session rows, a palette whose session rows jump or lose the highli
 refresh reporting success from old retained data, an indicator settling before its
 owning reads, duplicate refresh dispatch, unnamed icon controls, covered transcripts marked viewed,
 notification opens stranded behind a popup, a popup alert in the window's corner,
+Sesori's chat jumping as its panel slides, a panel tab losing its scroll or agent page on a tab switch,
+an automatic narrow-page hide overwriting the panel's saved choice,
 wrong session-action targets, or lost navigation after switching projects. Vary project-name lengths and
 Unicode, window sizes, theme, and sidebar width; preserve any already-running
 bridge during UI-only checks.
@@ -596,4 +628,10 @@ this computer after the user picked another one.
 - `client/module_desktop_core/lib/src/cubits/desktop_sidebar/desktop_sidebar_cubit.dart`
 - `client/module_desktop_core/test/cubits/desktop_sidebar_cubit_test.dart`
 - `client/desktop/test/core/widgets/desktop_cockpit_shell_test.dart`
+- `client/desktop/lib/core/widgets/desktop_panel_resize_handle.dart`
+- `client/desktop/lib/features/sesori/desktop_sesori_screen.dart`
+- `client/desktop/lib/features/sesori/desktop_sesori_side_panel.dart`
+- `client/desktop/test/features/sesori/desktop_sesori_screen_test.dart`
+- `client/module_desktop_core/lib/src/cubits/desktop_side_panel/desktop_side_panel_cubit.dart`
+- `client/module_desktop_core/test/cubits/desktop_side_panel_cubit_test.dart`
 - `.plan/completed/desktop-ux/PLAN.md`

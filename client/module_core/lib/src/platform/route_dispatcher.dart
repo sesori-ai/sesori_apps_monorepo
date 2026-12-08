@@ -4,7 +4,7 @@ class RouteStack({required List<String> paths}) {
 
 abstract interface class RouteDispatcher() {
   /// The path of the shell's home, where a replaced stack starts: Sesori's
-  /// home on the phone, the session list on the desktop.
+  /// home, on the phone and on the desktop.
   String get homePath;
 
   /// Dismisses root popups, preserving pages and their Back stack.

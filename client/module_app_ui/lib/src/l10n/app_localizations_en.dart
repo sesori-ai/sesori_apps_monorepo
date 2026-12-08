@@ -79,6 +79,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopToggleSidebar => 'Toggle sidebar';
 
   @override
+  String get desktopSesoriPanelHide => 'Hide side panel';
+
+  @override
+  String get desktopSesoriPanelShow => 'Show side panel';
+
+  @override
+  String get desktopSesoriPanelResize => 'Drag to resize, click to hide';
+
+  @override
   String get desktopGoBack => 'Go back';
 
   @override

@@ -1,0 +1,798 @@
+import "dart:async";
+import "dart:math" as math;
+
+import "package:flutter/foundation.dart";
+import "package:flutter/services.dart";
+import "package:flutter_bloc/flutter_bloc.dart";
+import "package:material_ui/material_ui.dart";
+import "package:sesori_app_ui/sesori_app_ui.dart";
+import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_desktop_core/sesori_desktop_core.dart";
+import "package:sesori_shared/sesori_shared.dart" show SesoriInboxPage, SesoriProfileSummary;
+import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
+import "package:theme_prego/module_prego.dart";
+
+import "../../core/di/injection.dart";
+import "../../core/external_link.dart";
+import "../../core/widgets/desktop_connection_pill_slot.dart";
+import "../../core/widgets/desktop_page_toolbar.dart";
+import "../../core/widgets/desktop_panel_resize_handle.dart";
+import "../../core/widgets/desktop_sidebar_expansion.dart";
+import "desktop_sesori_side_panel.dart";
+
+/// Builds Sesori's chat with a profile's orchestrator session; the router
+/// passes the session page in, so this feature does not import it.
+typedef DesktopSesoriChatBuilder = Widget Function({required String projectId, required String sessionId});
+
+/// The product's name, which is not translated.
+const String _sesoriName = "Sesori";
+
+/// Sesori's home on desktop: the first run on a computer without Sesori, then
+/// the open profile's chat in the middle and its Questions, To-dos, Calendar
+/// and Agents in a panel at the trailing edge.
+class const DesktopSesoriScreen({
+  super.key,
+  required final DesktopSesoriChatBuilder chatBuilder,
+
+  /// Opens the classic session list, which also connects a first computer.
+  required final VoidCallback onOpenSessions,
+
+  /// Opens harness settings, completing once they close.
+  required final Future<void> Function() onOpenHarnessSettings,
+  required final VoidCallback onNewProfile,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => MultiBlocProvider(
+    providers: [
+      BlocProvider(
+        create: (_) => SesoriHomeCubit(
+          profileService: getIt<SesoriProfileService>(),
+          inboxRepository: getIt<InboxRepository>(),
+          connectionService: getIt<ConnectionService>(),
+        ),
+      ),
+      BlocProvider(
+        create: (_) => ProfileSwitcherCubit(
+          profileService: getIt<SesoriProfileService>(),
+          inboxRepository: getIt<InboxRepository>(),
+          connectionService: getIt<ConnectionService>(),
+        ),
+      ),
+      BlocProvider(
+        create: (_) => InboxCubit(
+          profileService: getIt<SesoriProfileService>(),
+          inboxRepository: getIt<InboxRepository>(),
+          connectionService: getIt<ConnectionService>(),
+        ),
+      ),
+    ],
+    child: DesktopSesoriView(
+      chatBuilder: chatBuilder,
+      onOpenSessions: onOpenSessions,
+      onOpenHarnessSettings: onOpenHarnessSettings,
+      onNewProfile: onNewProfile,
+      createPendingPageCubit: ({required profileId, required pageId}) => PendingPageCubit(
+        source: getIt<InboxQuestionPageSource>(param1: profileId, param2: pageId),
+        drafts: getIt<PageDraftRepository>(),
+        filePreviews: getIt<FilePreviewRepository>(),
+        connectionService: getIt<ConnectionService>(),
+      ),
+      panelContent: DesktopSesoriPanelContent(
+        createAgentsCubit: () => AgentsCubit(
+          profileService: getIt<SesoriProfileService>(),
+          agentsService: getIt<SesoriAgentsService>(),
+          sseEventTracker: getIt<SseEventTracker>(),
+          connectionService: getIt<ConnectionService>(),
+        ),
+        createAgentCubit: ({required agentId}) => AgentDetailCubit(
+          agentId: agentId,
+          profileService: getIt<SesoriProfileService>(),
+          agentsService: getIt<SesoriAgentsService>(),
+          sseEventTracker: getIt<SseEventTracker>(),
+          connectionService: getIt<ConnectionService>(),
+          composerDraftRepository: getIt<ComposerDraftRepository>(),
+        ),
+        createCalendarCubit: () => CalendarCubit(
+          profileService: getIt<SesoriProfileService>(),
+          agentsService: getIt<SesoriAgentsService>(),
+          connectionService: getIt<ConnectionService>(),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Sesori's home under [SesoriHomeCubit], [ProfileSwitcherCubit],
+/// [InboxCubit] and the cockpit's [DesktopSidePanelCubit].
+@visibleForTesting
+class const DesktopSesoriView({
+  super.key,
+  required final DesktopSesoriChatBuilder chatBuilder,
+  required final VoidCallback onOpenSessions,
+  required final Future<void> Function() onOpenHarnessSettings,
+  required final VoidCallback onNewProfile,
+  required final PendingPageCubit Function({required String profileId, required String pageId}) createPendingPageCubit,
+  required final DesktopSesoriPanelContent panelContent,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    final state = context.watch<SesoriHomeCubit>().state;
+    final openSessions = PregoButtonsSolid(
+      key: const Key("sesori-open-sessions"),
+      label: loc.sesoriOpenSessions,
+      hierarchy: PregoButtonsSolidHierarchy.link,
+      size: PregoButtonsSolidSize.md,
+      onPressed: onOpenSessions,
+    );
+    Future<void> openHarnessSettings() async {
+      final cubit = context.read<SesoriHomeCubit>();
+      await onOpenHarnessSettings();
+      // A harness set up there becomes one Sesori can use.
+      if (!cubit.isClosed) await cubit.refresh();
+    }
+
+    final Widget body = switch (state) {
+      SesoriHomeLoading() => SesoriStatusView(
+        key: const ValueKey("loading"),
+        leading: const PregoActivityIndicator(color: null),
+        title: loc.sesoriConnecting,
+        body: loc.sesoriConnectingBody,
+        actions: [openSessions],
+      ),
+      SesoriHomeBridgeUpdateRequired(:final bridgeVersion) => SesoriStatusView(
+        key: const ValueKey("update"),
+        leading: null,
+        title: loc.sesoriUpdateTitle,
+        body: loc.sesoriUpdateBody(bridgeVersion),
+        actions: [
+          PregoButtonsSolid(
+            label: loc.bridgeUpdateHowTo,
+            hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
+            size: PregoButtonsSolidSize.md,
+            onPressed: () => unawaited(showBridgeUpdateSheet(context: context)),
+          ),
+          openSessions,
+        ],
+      ),
+      SesoriHomeLoadFailed() => SesoriStatusView(
+        key: const ValueKey("failed"),
+        leading: null,
+        title: loc.sesoriLoadFailed,
+        body: null,
+        actions: [
+          PregoButtonsSolid(
+            label: loc.sesoriRetry,
+            hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
+            size: PregoButtonsSolidSize.md,
+            onPressed: () => unawaited(context.read<SesoriHomeCubit>().refresh()),
+          ),
+          openSessions,
+        ],
+      ),
+      SesoriHomeFirstRun(:final eligibleHarnesses, :final setup) => SesoriFirstRunView(
+        key: const ValueKey("firstRun"),
+        harnesses: eligibleHarnesses,
+        setup: setup,
+        onUse: ({required pluginId}) => unawaited(
+          context.read<SesoriHomeCubit>().setUp(profileName: loc.sesoriDefaultProfileName, pluginId: pluginId),
+        ),
+        onOpenHarnessSettings: () => unawaited(openHarnessSettings()),
+        onOpenSessions: onOpenSessions,
+      ),
+      SesoriHomeChat(:final profile, :final counts) => _SesoriChat(
+        key: const ValueKey("chat"),
+        profile: profile,
+        counts: counts,
+        chatBuilder: chatBuilder,
+        onNewProfile: onNewProfile,
+        createPendingPageCubit: createPendingPageCubit,
+        panelContent: panelContent,
+      ),
+    };
+    final chatState = state is SesoriHomeChat ? state : null;
+    final fade = context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200);
+    Widget switcher({required Widget child}) => AnimatedSwitcher(
+      duration: fade,
+      layoutBuilder: (current, previous) =>
+          Stack(alignment: AlignmentDirectional.centerStart, children: [...previous, ?current]),
+      child: child,
+    );
+    return Material(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final autoHidden = _panelAutoHidden(pageWidth: constraints.maxWidth);
+          void togglePanel() {
+            if (!autoHidden) unawaited(context.read<DesktopSidePanelCubit>().toggleHidden());
+          }
+
+          return CallbackShortcuts(
+            bindings: {if (chatState != null) _panelShortcut: togglePanel},
+            child: Column(
+              children: [
+                // The toolbar stays while the page under it changes; only what it
+                // shows fades.
+                _SesoriToolbar(
+                  title: switcher(
+                    child: switch (chatState) {
+                      SesoriHomeChat(:final profile) => _ProfileSwitcher(
+                        key: const ValueKey("profile"),
+                        profile: profile,
+                        onNewProfile: onNewProfile,
+                      ),
+                      null => const _PlainTitle(key: ValueKey("plain")),
+                    },
+                  ),
+                  trailing: switcher(
+                    child: switch (chatState) {
+                      SesoriHomeChat(:final counts) => _PanelToggle(
+                        key: const ValueKey("toggle"),
+                        autoHidden: autoHidden,
+                        waiting: switch (counts) {
+                          final counts? => counts.questions + counts.todos > 0,
+                          null => false,
+                        },
+                        onPressed: togglePanel,
+                      ),
+                      null => const SizedBox.shrink(),
+                    },
+                  ),
+                ),
+                Expanded(
+                  child: AnimatedSwitcher(
+                    duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 300),
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeInCubic,
+                    transitionBuilder: (child, animation) => FadeTransition(opacity: animation, child: child),
+                    child: body,
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Hides and shows the panel: Option-Cmd-B on macOS, Ctrl+Alt+B elsewhere.
+final _panelShortcut = SingleActivator(
+  LogicalKeyboardKey.keyB,
+  meta: defaultTargetPlatform == TargetPlatform.macOS,
+  control: defaultTargetPlatform != TargetPlatform.macOS,
+  alt: true,
+  includeRepeats: false,
+);
+
+/// A page too narrow for the chat and the panel hides the panel, without
+/// changing the user's choice.
+bool _panelAutoHidden({required double pageWidth}) => pageWidth < _minChatWidth + DesktopSidePanelCubit.minWidth;
+
+/// The width the chat keeps beside the panel. A page narrower than this and the
+/// panel's minimum hides the panel until the room returns.
+const double _minChatWidth = 360;
+
+class const _SesoriChat({
+  super.key,
+  required final SesoriProfileSummary profile,
+  required final InboxCounts? counts,
+  required final DesktopSesoriChatBuilder chatBuilder,
+  required final VoidCallback onNewProfile,
+  required final PendingPageCubit Function({required String profileId, required String pageId}) createPendingPageCubit,
+  required final DesktopSesoriPanelContent panelContent,
+}) extends StatefulWidget {
+  @override
+  State<_SesoriChat> createState() => _SesoriChatState();
+}
+
+class _SesoriChatState() extends State<_SesoriChat> {
+  final _chatFocus = FocusScopeNode(debugLabel: "Sesori chat");
+
+  @override
+  void dispose() {
+    _chatFocus.dispose();
+    super.dispose();
+  }
+
+  /// Opens one of the profile's question pages, and loads the lists again once
+  /// it closes, so what the user answered there moves to Answered.
+  void _openPage({required SesoriInboxPage page}) {
+    final inbox = context.read<InboxCubit>();
+    final profileId = widget.profile.id;
+    unawaited(
+      showInboxQuestionPage(
+        context: context,
+        createCubit: () => widget.createPendingPageCubit(profileId: profileId, pageId: page.page.id),
+        title: page.page.title,
+        source: page.forAgent?.name,
+        openExternalLink: openDesktopExternalLink,
+      ).then((_) {
+        if (!inbox.isClosed) unawaited(inbox.refresh());
+      }),
+    );
+  }
+
+  void _openAnswered({required List<String> pageIds}) => openAnsweredInboxPages(
+    inbox: context.read<InboxCubit>().state,
+    pageIds: pageIds,
+    openPage: _openPage,
+    showQuestions: () => unawaited(context.read<DesktopSidePanelCubit>().selectTab(tab: DesktopSidePanelTab.questions)),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    final profile = widget.profile;
+    final orchestrator = profile.orchestrator;
+    final panelCubit = context.read<DesktopSidePanelCubit>();
+    // A profile switch cross-fades to the other chat rather than cutting to it.
+    final chat = FocusScope(
+      node: _chatFocus,
+      child: AnimatedSwitcher(
+        duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 220),
+        switchInCurve: Curves.easeOut,
+        switchOutCurve: Curves.easeIn,
+        layoutBuilder: (current, previous) => Stack(fit: StackFit.expand, children: [...previous, ?current]),
+        // The chat fading out takes no clicks, says nothing to screen readers
+        // and no longer counts as seen.
+        transitionBuilder: (child, animation) => FadeTransition(
+          opacity: animation,
+          child: AnimatedBuilder(
+            animation: animation,
+            builder: (context, _) {
+              final leaving = animation.status == AnimationStatus.reverse;
+              return IgnorePointer(
+                ignoring: leaving,
+                child: ExcludeSemantics(
+                  excluding: leaving,
+                  child: SessionDetailRouteVisibility(
+                    isVisible: !leaving && SessionDetailRouteVisibility.isVisibleOf(context: context),
+                    child: child,
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        child: orchestrator == null
+            ? SesoriStatusView(
+                key: ValueKey("restarting-${profile.id}"),
+                leading: const PregoActivityIndicator(color: null),
+                title: loc.sesoriRestartingTitle,
+                body: loc.sesoriRestartingBody,
+                actions: const [],
+              )
+            : KeyedSubtree(
+                key: ValueKey(orchestrator.sessionId),
+                child: SesoriChatActions(
+                  openAnsweredPages: _openAnswered,
+                  undoSkillShare: context.read<SesoriHomeCubit>().undoSkillShare,
+                  // The user types next: Ask Sesori leaves the caret in the composer.
+                  composerTakesKeyboard: true,
+                  child: widget.chatBuilder(projectId: orchestrator.projectId, sessionId: orchestrator.sessionId),
+                ),
+              ),
+      ),
+    );
+    // The panel sits below the corner a hidden sidebar leaves, so its pages'
+    // top bars need no room for it.
+    final panel = TopBarLeadingClearance.remove(
+      child: DesktopSesoriSidePanel(
+        counts: widget.counts,
+        onOpenPage: _openPage,
+        // The chat is already in view beside the panel: it takes the keyboard.
+        onOpenSesori: _chatFocus.requestFocus,
+        content: widget.panelContent,
+      ),
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final autoHidden = _panelAutoHidden(pageWidth: constraints.maxWidth);
+        bool hidden(BuildContext context) =>
+            context.select((DesktopSidePanelCubit cubit) => cubit.state.hidden) || autoHidden;
+        // Only the animation follows a toggle: the chat and the panel are not
+        // rebuilt to start one.
+        return DesktopExpansionAnimator(
+          target: hidden(context) ? 0 : 1,
+          duration: DesktopExpansionAnimator.slideDuration(context: context, toShown: !hidden(context)),
+          curve: DesktopExpansionAnimator.slideCurve,
+          builder: (expansion) => Builder(
+            builder: (context) {
+              final saved = context.select((DesktopSidePanelCubit cubit) => cubit.state.width);
+              // A narrow page keeps the chat its room; the saved width returns
+              // with the room for it.
+              final width = math.max(
+                DesktopSidePanelCubit.minWidth,
+                math.min(saved, constraints.maxWidth - _minChatWidth),
+              );
+              return _PanelLayout(
+                expansion: expansion,
+                width: width,
+                chat: chat,
+                panel: panel,
+                resizeHandle: Builder(
+                  builder: (context) => hidden(context)
+                      ? const SizedBox.shrink()
+                      : DesktopPanelResizeHandle(
+                          gestureKey: const Key("desktop-sesori-panel-resize"),
+                          tooltip: loc.desktopSesoriPanelResize,
+                          side: DesktopPanelSide.end,
+                          width: width,
+                          savedWidth: saved,
+                          minWidth: DesktopSidePanelCubit.minWidth,
+                          onResize: panelCubit.resize,
+                          onResizeEnd: () => unawaited(panelCubit.saveLayout()),
+                          onHideFromDrag: ({required reopenWidth}) =>
+                              unawaited(panelCubit.hideFromDrag(reopenWidth: reopenWidth)),
+                          onTap: () => unawaited(panelCubit.toggleHidden()),
+                        ),
+                ),
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// The chat with the panel at the page's trailing edge. The panel moves by
+/// transform and the chat's trailing edge follows it frame by frame, as the
+/// cockpit's sidebar and page do. It tells the shell how much of the edge the
+/// panel covers, so the connection pill moves aside with it.
+class const _PanelLayout({
+  required final Animation<double> expansion,
+  required final double width,
+  required final Widget chat,
+  required final Widget panel,
+  required final Widget resizeHandle,
+}) extends StatefulWidget {
+  /// How far the handle reaches each side of the edge's middle.
+  static const double handleReach = 4.5;
+
+  @override
+  State<_PanelLayout> createState() => _PanelLayoutState();
+}
+
+class _PanelLayoutState() extends State<_PanelLayout> {
+  late final DesktopTrailingPanelCover _cover;
+
+  /// Whether the page is on top, and so the one the pill keeps clear of.
+  bool _isCurrentPage = true;
+
+  @override
+  void initState() {
+    super.initState();
+    // Held, as the page clears it while it is torn down.
+    _cover = context.read();
+    widget.expansion.addListener(_coverPage);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _isCurrentPage = ModalRoute.isCurrentOf(context) ?? true;
+    _coverPage();
+  }
+
+  @override
+  void didUpdateWidget(_PanelLayout oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.expansion != widget.expansion) {
+      oldWidget.expansion.removeListener(_coverPage);
+      widget.expansion.addListener(_coverPage);
+    }
+    _coverPage();
+  }
+
+  @override
+  void dispose() {
+    widget.expansion.removeListener(_coverPage);
+    _cover.release(by: this);
+    super.dispose();
+  }
+
+  void _coverPage() {
+    if (_isCurrentPage) {
+      _cover.cover(by: this, width: widget.width, shown: widget.expansion.value);
+    } else {
+      _cover.release(by: this);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final prego = context.prego;
+    final expansion = widget.expansion;
+    final width = widget.width;
+    const reach = _PanelLayout.handleReach;
+    final extent = width + reach;
+    final towardEnd = Directionality.of(context) == TextDirection.rtl ? -1.0 : 1.0;
+    final panel = SizedBox(
+      width: extent,
+      child: Stack(
+        children: [
+          PositionedDirectional(
+            end: 0,
+            top: 0,
+            bottom: 0,
+            width: width,
+            child: DecoratedBox(
+              key: const Key("desktop-sesori-panel"),
+              position: DecorationPosition.foreground,
+              decoration: BoxDecoration(
+                border: BorderDirectional(start: BorderSide(color: prego.colors.borderSecondary)),
+              ),
+              child: Material(color: prego.colors.pointerPanelFill, child: widget.panel),
+            ),
+          ),
+          PositionedDirectional(start: 0.5, top: 0, bottom: 0, width: reach * 2, child: widget.resizeHandle),
+        ],
+      ),
+    );
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        DesktopSidebarExpansionBuilder(
+          expansion: expansion,
+          builder: (expansion, chat) => Padding(
+            padding: EdgeInsetsDirectional.only(end: width * expansion),
+            child: chat,
+          ),
+          child: widget.chat,
+        ),
+        PositionedDirectional(
+          end: 0,
+          top: 0,
+          bottom: 0,
+          child: DesktopSidebarExpansionSelector<bool>(
+            expansion: expansion,
+            select: (expansion) => expansion > 0,
+            // Hidden, it keeps its tabs and scroll offsets but leaves the focus
+            // order and the screen reader.
+            builder: (context, shown) => Visibility(
+              visible: shown,
+              maintainState: true,
+              child: DesktopSidebarExpansionBuilder(
+                expansion: expansion,
+                builder: (expansion, panel) => Transform.translate(
+                  offset: Offset(towardEnd * extent * (1 - expansion), 0),
+                  child: panel,
+                ),
+                child: panel,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Sesori's toolbar band: what the page shows on the left, the panel's toggle
+/// on the right.
+class const _SesoriToolbar({required final Widget title, required final Widget trailing}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => DesktopToolbarBand(
+    child: Row(
+      spacing: PregoSpacing.md,
+      children: [
+        Expanded(
+          child: Align(alignment: AlignmentDirectional.centerStart, child: title),
+        ),
+        trailing,
+      ],
+    ),
+  );
+}
+
+class const _PlainTitle({super.key}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final prego = context.prego;
+    return Semantics(
+      header: true,
+      child: Text(
+        _sesoriName,
+        maxLines: 1,
+        style: prego.textTheme.textMd.bold.copyWith(color: prego.colors.textPrimary),
+      ),
+    );
+  }
+}
+
+/// The open profile's name, which opens a menu of the computer's profiles with
+/// what waits in each, then New profile. A dot says another profile waits.
+class const _ProfileSwitcher({
+  super.key,
+  required final SesoriProfileSummary profile,
+  required final VoidCallback onNewProfile,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final prego = context.prego;
+    final loc = context.loc;
+    final othersWaiting = context.select<ProfileSwitcherCubit, bool>((cubit) => cubit.state.othersWaiting);
+    return PregoAnchorMenu(
+      flat: true,
+      menuWidth: 264,
+      triggerBuilder: (context, toggle) => Semantics(
+        header: true,
+        child: Tooltip(
+          message: loc.sesoriProfilesTitle,
+          child: InkWell(
+            key: const Key("desktop-sesori-profile-switcher"),
+            mouseCursor: WidgetStateMouseCursor.clickable,
+            onTap: toggle,
+            borderRadius: BorderRadius.circular(PregoRadius.sm),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.xs, vertical: PregoSpacing.xxs),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: PregoSpacing.xs,
+                children: [
+                  Flexible(
+                    child: Text(
+                      profile.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: prego.textTheme.textMd.bold.copyWith(color: prego.colors.textPrimary),
+                    ),
+                  ),
+                  Icon(TablerLight.selector, size: PregoIconSize.sm, color: prego.colors.textTertiary),
+                  AnimatedOpacity(
+                    opacity: othersWaiting ? 1 : 0,
+                    duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200),
+                    child: _Dot(key: const Key("desktop-sesori-others-waiting"), color: prego.colors.waitingDot),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+      entriesBuilder: () {
+        final state = context.read<ProfileSwitcherCubit>().state;
+        final (profiles, openProfileId) = switch (state) {
+          ProfileSwitcherReady(:final profiles, :final openProfileId) => (profiles, openProfileId),
+          ProfileSwitcherUnavailable() => (const <SesoriProfileSummary>[], profile.id),
+        };
+        return [
+          for (final other in profiles)
+            PregoMenuItem(
+              key: ValueKey("desktop-sesori-profile-${other.id}"),
+              title: other.name,
+              subtitle: null,
+              isSelected: other.id == openProfileId,
+              shortcutLabel: null,
+              trailing: other.id != openProfileId && other.openCount > 0
+                  ? SesoriCountBadge(count: other.openCount)
+                  : null,
+              onTap: () {
+                if (other.id != openProfileId) {
+                  unawaited(context.read<ProfileSwitcherCubit>().select(profileId: other.id));
+                }
+              },
+            ),
+          if (profiles.isNotEmpty) const PregoMenuDivider(),
+          PregoMenuItem(
+            key: const ValueKey("desktop-sesori-profile-new"),
+            leadingIcon: TablerRegular.plus,
+            title: loc.sesoriNewProfile,
+            subtitle: null,
+            isSelected: false,
+            shortcutLabel: null,
+            onTap: onNewProfile,
+          ),
+        ];
+      },
+    );
+  }
+}
+
+/// Hides and shows the panel. While the panel is out of sight, a dot says
+/// questions or To-dos wait in it.
+class const _PanelToggle({
+  super.key,
+  required final bool autoHidden,
+  required final bool waiting,
+  required final VoidCallback onPressed,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    final prego = context.prego;
+    final hidden = context.select((DesktopSidePanelCubit cubit) => cubit.state.hidden) || autoHidden;
+    final label = hidden ? loc.desktopSesoriPanelShow : loc.desktopSesoriPanelHide;
+    return SizedBox.square(
+      dimension: DesktopSidebarRestoreInset.buttonSize,
+      child: IconButton(
+        key: const Key("desktop-sesori-panel-toggle"),
+        // A page too narrow for the panel keeps it hidden.
+        tooltip: autoHidden
+            ? label
+            : loc.desktopShortcutHint(label, defaultTargetPlatform == TargetPlatform.macOS ? "⌥⌘B" : "Ctrl+Alt+B"),
+        padding: EdgeInsets.zero,
+        onPressed: autoHidden ? null : onPressed,
+        icon: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Icon(
+              hidden ? TablerLight.layout_sidebar_right_expand : TablerLight.layout_sidebar_right_collapse,
+              size: 16,
+              color: autoHidden ? prego.colors.textDisabled : null,
+            ),
+            if (hidden && waiting)
+              PositionedDirectional(
+                top: -2,
+                end: -2,
+                child: _Dot(key: const Key("desktop-sesori-panel-waiting"), color: prego.colors.waitingDot),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class const _Dot({super.key, required final Color color}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 7,
+    height: 7,
+    decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+  );
+}
+
+/// A new Sesori profile's own first run. It closes once the profile is added,
+/// back onto Sesori's home, which then shows the new profile's chat.
+class const DesktopSesoriNewProfileScreen({
+  super.key,
+  required final VoidCallback onBack,
+
+  /// Opens harness settings, completing once they close.
+  required final Future<void> Function() onOpenHarnessSettings,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => BlocProvider(
+    create: (_) => SesoriNewProfileCubit(profileService: getIt<SesoriProfileService>()),
+    child: Builder(
+      builder: (context) => Material(
+        color: Theme.of(context).scaffoldBackgroundColor,
+        child: Column(
+          children: [
+            DesktopPageToolbar(
+              breadcrumb: (label: _sesoriName, onPressed: onBack),
+              status: null,
+              title: context.loc.sesoriNewProfile,
+              titleDetail: null,
+              subtitle: null,
+              keptSuffix: null,
+              actions: const [],
+            ),
+            Expanded(
+              child: CustomScrollView(
+                slivers: [
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: SesoriNewProfileView(
+                      onOpenHarnessSettings: () async {
+                        final cubit = context.read<SesoriNewProfileCubit>();
+                        await onOpenHarnessSettings();
+                        // A harness set up there becomes one the profile can use.
+                        if (!cubit.isClosed) await cubit.refresh();
+                      },
+                      onAdded: onBack,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
