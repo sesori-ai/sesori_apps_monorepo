@@ -53,8 +53,8 @@ class PageDraftService({
     final images = <String, _ReadImage>{};
     // The limit counts the whole page, so the stored copies are read again to size them.
     var pageBytes = 0;
-    for (final stored in _storedImagesOf(sections: existing)) {
-      if (_filesystem.readImageFile(absolutePath: stored.path) case ImageFileContent(:final bytes)) {
+    for (final path in {for (final stored in _storedImagesOf(sections: existing)) stored.path}) {
+      if (_filesystem.readImageFile(absolutePath: path) case ImageFileContent(:final bytes)) {
         pageBytes += bytes.length;
       }
     }
