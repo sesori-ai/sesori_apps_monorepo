@@ -515,6 +515,12 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
         PregoPopupAlertsNotificationsVariant.error,
         const Duration(seconds: 5),
       ),
+      SessionDetailBackgroundCommandStopFailed(:final reason) => (
+        context.loc.sessionBackgroundCommandStopFailed,
+        reason ?? context.loc.sessionBackgroundCommandStopFailedBody,
+        PregoPopupAlertsNotificationsVariant.error,
+        const Duration(seconds: 6),
+      ),
       SessionDetailWakeUpCancelFailed() => (
         context.loc.sessionWakeUpCancelFailed,
         null,
@@ -1265,6 +1271,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
       children: const [],
       streamingText: const {},
       mainAgentRunning: false,
+      backgroundCommands: const [],
     );
   }
 

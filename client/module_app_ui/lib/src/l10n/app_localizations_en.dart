@@ -1848,6 +1848,26 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String transcriptBackgroundCommandsRunning(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count commands running in the background',
+      one: '1 command running in the background',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get transcriptBackgroundCommandsStop => 'Stop';
+
+  @override
+  String get sessionBackgroundCommandStopFailed => 'Could not stop the command';
+
+  @override
+  String get sessionBackgroundCommandStopFailedBody => 'It may still be running. Reconnect and try again.';
+
+  @override
   String transcriptSubAgentsRunning(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

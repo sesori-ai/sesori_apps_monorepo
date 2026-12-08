@@ -1,3 +1,4 @@
+import "package:collection/collection.dart";
 import "package:meta/meta.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
@@ -32,6 +33,17 @@ final class const TranscriptActivitySubAgents({
   required final int? sinceMs,
 }) extends TranscriptActivity;
 
+/// Only commands the agent left running after its turn work: the main agent
+/// and every sub-agent have stopped.
+final class const TranscriptActivityBackgroundCommands({
+  /// The running commands; at least one.
+  required final List<ActiveSessionBackgroundCommand> commands,
+
+  /// When the earliest command started, in epoch ms; null when none of them
+  /// has a known start.
+  required final int? sinceMs,
+}) extends TranscriptActivity;
+
 /// No live row: the session is idle, or streaming text, a live step, a running
 /// compaction or the retry row already shows progress.
 final class const TranscriptActivityIdle() extends TranscriptActivity;
@@ -60,6 +72,9 @@ class const TranscriptActivityBuilder() {
     required Map<String, String> streamingText,
     required List<Session> children,
     required Map<String, SessionStatus> childStatuses,
+
+    /// Commands the agent left running after its turn ended.
+    required List<ActiveSessionBackgroundCommand> backgroundCommands,
 
     /// The sent prompts shown below the messages, oldest first, each with when
     /// the bridge accepted it, or null while it is still on its way there.
@@ -96,6 +111,14 @@ class const TranscriptActivityBuilder() {
     };
     final pending = pendingPrompts.where((prompt) => !deliveredPromptIds.contains(prompt.promptId)).lastOrNull;
     if (pending != null) return TranscriptActivityWorking(sinceMs: pending.acceptedAt);
+    // Only a turn's end lists a command, so with the main agent stopped the
+    // commands are all that works.
+    if (backgroundCommands.isNotEmpty && !mainAgentRunning) {
+      return TranscriptActivityBackgroundCommands(
+        commands: backgroundCommands,
+        sinceMs: backgroundCommands.map((command) => command.startedAt).nonNulls.minOrNull,
+      );
+    }
     // A stopped or failed turn has ended with its error row, which takes the
     // working row's place, even while the session's idle is still on its way.
     if (messages.lastOrNull?.info is MessageError) return const TranscriptActivityIdle();

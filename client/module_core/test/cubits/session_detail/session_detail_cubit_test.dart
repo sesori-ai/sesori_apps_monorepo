@@ -691,6 +691,96 @@ void main() {
       });
     });
 
+    group("background commands", () {
+      const shell = ActiveSessionBackgroundCommand(id: "b1", command: "sleep 600", startedAt: 1000, stoppable: true);
+      const other = ActiveSessionBackgroundCommand(id: "b2", command: "npm run dev", startedAt: 2000, stoppable: true);
+
+      SessionActivityInfo activity(List<ActiveSessionBackgroundCommand> commands) => SessionActivityInfo(
+        sending: null,
+        backgroundTaskCount: commands.length,
+        backgroundCommands: commands,
+        isRunning: false,
+        lastUserActivityAt: null,
+        updatedAt: null,
+      );
+
+      Future<(SessionDetailCubit, MockSseEventTracker)> loadedCubit() async {
+        final tracker = MockSseEventTracker();
+        tracker.emitSessionActivity({
+          "project-1": {
+            sessionId: activity(const [shell, other]),
+          },
+        });
+        final cubit = buildCubit(sseEventTracker: tracker);
+        addTearDown(cubit.close);
+        await awaitState(
+          cubit: cubit,
+          predicate: (state) => state is SessionDetailLoaded && state.backgroundCommands.length == 2,
+          description: "loaded with two background commands",
+        );
+        return (cubit, tracker);
+      }
+
+      Set<String> stopping(SessionDetailCubit cubit) => switch (cubit.state) {
+        SessionDetailLoaded(:final stoppingBackgroundCommandIds) => stoppingBackgroundCommandIds,
+        final other => throw StateError("not loaded: $other"),
+      };
+
+      test("stop marks every command stopping until the bridge stops listing it", () async {
+        when(
+          () => mockSessionRepository.stopBackgroundCommand(
+            sessionId: sessionId,
+            commandId: any(named: "commandId"),
+          ),
+        ).thenAnswer((_) async => ApiResponse.success(const StopBackgroundCommandResponse.stopped()));
+        final (cubit, tracker) = await loadedCubit();
+
+        await cubit.stopBackgroundCommands();
+        expect(stopping(cubit), {"b1", "b2"});
+        verify(() => mockSessionRepository.stopBackgroundCommand(sessionId: sessionId, commandId: "b1")).called(1);
+        verify(() => mockSessionRepository.stopBackgroundCommand(sessionId: sessionId, commandId: "b2")).called(1);
+
+        tracker.emitSessionActivity({
+          "project-1": {
+            sessionId: activity(const [other]),
+          },
+        });
+        await awaitState(
+          cubit: cubit,
+          predicate: (state) => state is SessionDetailLoaded && state.backgroundCommands.length == 1,
+          description: "one command left",
+        );
+        expect(stopping(cubit), {"b2"});
+      });
+
+      test("failed stops put Stop back and say why in one notice", () async {
+        when(() => mockSessionRepository.stopBackgroundCommand(sessionId: sessionId, commandId: "b1")).thenAnswer(
+          (_) async => ApiResponse.success(
+            const StopBackgroundCommandResponse.refused(reason: "Claude Code refused to stop this command."),
+          ),
+        );
+        when(
+          () => mockSessionRepository.stopBackgroundCommand(sessionId: sessionId, commandId: "b2"),
+        ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+        final (cubit, _) = await loadedCubit();
+        final notices = <SessionDetailNotice>[];
+        final subscription = cubit.noticeStream.listen(notices.add);
+        addTearDown(subscription.cancel);
+
+        await cubit.stopBackgroundCommands();
+        await pumpEventQueue();
+
+        expect(stopping(cubit), isEmpty);
+        expect(notices, [
+          isA<SessionDetailBackgroundCommandStopFailed>().having(
+            (notice) => notice.reason,
+            "reason",
+            "Claude Code refused to stop this command.",
+          ),
+        ]);
+      });
+    });
+
     group("fast mode", () {
       const fastModel = AgentModel(providerID: "anthropic", modelID: "claude-3-5-sonnet", variant: "xhigh");
       // testSession's last update, which stands in for model activity because

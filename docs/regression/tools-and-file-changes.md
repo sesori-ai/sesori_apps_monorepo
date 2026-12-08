@@ -218,7 +218,23 @@ sub-agent parts, plus the signal that a tool changed files.
   shows no time. Both lines always show, so the row keeps its height as the count or
   time changes. It hides while a question or permission waits. Which harnesses
   show it, with a time, is under “Live timers” in
-  `docs/HARNESS_CAPABILITIES.md`. A retry row replaces “Working…” or the
+  `docs/HARNESS_CAPABILITIES.md`. Once the agent's turn has ended and only
+  commands it left running in the background still work (the bridge lists
+  them in `backgroundCommands`, with the main agent stopped and no sub-agent
+  running), a background commands row takes the same slot with the same ease:
+  a still terminal glyph, “1 command running in the background · 1h 42m”
+  ticking from the earliest command's start (no time when none is known), and
+  under it up to three commands, one muted monospace line each, ellipsized.
+  A prompt on its way, or the wake-up turn a command's end opens, brings
+  “Working…” back as usual. Where the harness can stop a command, a Stop
+  button on the row stops every command shown and spins until the bridge
+  stops listing them; a refused or failed stop puts Stop back and one notice
+  says why (the harness's sentence, else that the command may still run).
+  The session's own Stop is unchanged. Which harnesses list commands, and stop
+  them, is under “Background commands” in `docs/HARNESS_CAPABILITIES.md`.
+  Failure signal: a session whose turn ended on a background shell shows
+  “Working…” or Running for as long as the shell runs, the row jumps instead
+  of easing, or a Stop tap does nothing visible. A retry row replaces “Working…” or the
   sub-agent row, with the live sparkle and band, and folds away when the retry
   error clears. Streaming
   thinking shows a shimmering “Thinking...” with its latest words fading in

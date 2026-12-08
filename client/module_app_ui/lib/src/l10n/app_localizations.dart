@@ -3292,6 +3292,30 @@ abstract class AppLocalizations {
   /// **'{hours}h {minutes}m {seconds}s'**
   String transcriptTurnHours(int hours, String minutes, String seconds);
 
+  /// First line of the transcript's live row once the agent's turn has ended and only shell commands it left running still work. The elapsed time may follow after ' · ', e.g. '1 command running in the background · 1h 42m'.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 command running in the background} other{{count} commands running in the background}}'**
+  String transcriptBackgroundCommandsRunning(int count);
+
+  /// Button on the background commands row that stops the commands the agent left running, leaving the session itself alone.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get transcriptBackgroundCommandsStop;
+
+  /// Title of the notice shown when stopping a background command failed or the harness refused; the harness's reason, or sessionBackgroundCommandStopFailedBody, follows as the body.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not stop the command'**
+  String get sessionBackgroundCommandStopFailed;
+
+  /// Body of the stop-failed notice when the stop failed on the way and the harness gave no reason.
+  ///
+  /// In en, this message translates to:
+  /// **'It may still be running. Reconnect and try again.'**
+  String get sessionBackgroundCommandStopFailedBody;
+
   /// First line of the transcript's live row while only sub-agents work and the main agent does nothing itself. The elapsed time may follow after ' · ', e.g. '2 sub-agents running in the background · 3m 05s'.
   ///
   /// In en, this message translates to:
