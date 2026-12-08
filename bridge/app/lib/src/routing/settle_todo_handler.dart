@@ -1,6 +1,6 @@
 import "package:sesori_shared/sesori_shared.dart";
 
-import "../repositories/models/todo.dart";
+import "../repositories/mappers/inbox_mapper.dart";
 import "../services/inbox_service.dart";
 import "request_handler.dart";
 
@@ -21,13 +21,12 @@ class SettleTodoHandler({required final InboxService _inbox})
     required SettleTodoRequest body,
   }) async {
     requireNonEmpty(request: request, value: body.todoId, label: "To-do id");
-    final TodoOutcome outcome = switch (body.outcome) {
-      SesoriTodoDone(:final note) => TodoOutcomeDone(note: note),
-      SesoriTodoCantDo(:final note) => TodoOutcomeCantDo(
-        note: requireNonEmpty(request: request, value: note, label: "note"),
-      ),
-      SesoriTodoOutcomeUnknown() => throw buildErrorResponse(request: request, status: 400, message: "unknown outcome"),
-    };
+    if (body.outcome case SesoriTodoCantDo(:final note)) {
+      requireNonEmpty(request: request, value: note, label: "note");
+    }
+    final outcome =
+        body.outcome.toTodoOutcome() ??
+        (throw buildErrorResponse(request: request, status: 400, message: "unknown outcome"));
     return switch (await _inbox.settleTodo(todoId: body.todoId, outcome: outcome)) {
       final result? => result,
       null => throw buildErrorResponse(request: request, status: 404, message: "To-do not found."),
