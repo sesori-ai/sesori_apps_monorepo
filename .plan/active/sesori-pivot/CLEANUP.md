@@ -54,3 +54,6 @@ Each entry: what it is, where it lives, and why it is still needed.
   and they go once steps 25–31 remove those screens. The shared
   `bridge_update_sheet.dart` stays: the gate's "Update Sesori on this
   computer" opens it.
+- `BridgeSettingsResponse.checkIns` is nullable only because 1.x bridges omit
+  it. Once no client reads `/settings` from a pre-2.0 bridge, make it required
+  and drop the `checkIns: null` arguments in the client settings tests.

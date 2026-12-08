@@ -94,6 +94,13 @@ Map<String, dynamic> _$SesoriNoticeQuestionGuidanceToJson(
   SesoriNoticeQuestionGuidance instance,
 ) => <String, dynamic>{'kind': instance.$type};
 
+SesoriNoticeCheckIn _$SesoriNoticeCheckInFromJson(Map json) =>
+    SesoriNoticeCheckIn($type: json['kind'] as String?);
+
+Map<String, dynamic> _$SesoriNoticeCheckInToJson(
+  SesoriNoticeCheckIn instance,
+) => <String, dynamic>{'kind': instance.$type};
+
 SesoriNoticeUnknown _$SesoriNoticeUnknownFromJson(Map json) =>
     SesoriNoticeUnknown($type: json['kind'] as String?);
 

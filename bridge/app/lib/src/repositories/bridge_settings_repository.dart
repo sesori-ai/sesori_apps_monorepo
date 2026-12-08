@@ -4,7 +4,12 @@ import 'dart:convert';
 import 'package:sesori_bridge_foundation/sesori_bridge_foundation.dart' show ParallelLock;
 import 'package:sesori_plugin_interface/sesori_plugin_interface.dart' show Log;
 import 'package:sesori_shared/sesori_shared.dart'
-    show BridgeSettingsResponse, PullRequestRefreshSettingsResponse, YoloSettingsResponse, jsonDecodeMap;
+    show
+        BridgeSettingsResponse,
+        CheckInSettings,
+        PullRequestRefreshSettingsResponse,
+        YoloSettingsResponse,
+        jsonDecodeMap;
 import 'package:sesori_tool_interface/sesori_tool_interface.dart' show SesoriToolGroupId;
 
 import '../api/bridge_settings_api.dart';
@@ -56,6 +61,7 @@ class BridgeSettingsRepository({
       releaseTrack: null,
       // SleepPreventionService adds it, with whether the wake lock holds.
       preventSleep: null,
+      checkIns: settings.checkIns,
     );
   }
 
@@ -165,6 +171,14 @@ class BridgeSettingsRepository({
     );
   }
 
+  /// Replaces the check-in settings; the caller checks they are
+  /// [CheckInSettings.isValid].
+  Future<BridgeSettings> updateCheckIns({required CheckInSettings checkIns}) {
+    return mutateSettings(
+      mutation: ({required current}) => current.checkIns == checkIns ? current : current.copyWith(checkIns: checkIns),
+    );
+  }
+
   Future<BridgeSettings> updatePluginDisabled({required String pluginId, required bool disabled}) async {
     return await mutateSettings(
       mutation: ({required current}) => current.copyWith(
@@ -225,6 +239,9 @@ class BridgeSettingsRepository({
         errors.add((error: error, stackTrace: stackTrace));
       } on PullRequestRefreshIntervalFormatException catch (error, stackTrace) {
         repaired['pullRequestRefreshIntervalSeconds'] = defaultPullRequestRefreshIntervalSeconds;
+        errors.add((error: error, stackTrace: stackTrace));
+      } on CheckInSettingsFormatException catch (error, stackTrace) {
+        repaired.remove('checkIns');
         errors.add((error: error, stackTrace: stackTrace));
       } on WarmUpPluginsOnSessionOpenFormatException catch (error, stackTrace) {
         repaired['warmUpPluginsOnSessionOpen'] = defaultWarmUpPluginsOnSessionOpen;

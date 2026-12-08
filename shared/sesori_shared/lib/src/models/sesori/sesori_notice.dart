@@ -46,6 +46,10 @@ sealed class SesoriNotice with _$SesoriNotice {
   /// agents ask through Sesori.
   const factory questionGuidance() = SesoriNoticeQuestionGuidance;
 
+  /// Sesori's regular check-in: it looks over its profile by itself, without
+  /// a message from the user.
+  const factory checkIn() = SesoriNoticeCheckIn;
+
   /// A kind this build does not know, shown as its summary line only.
   const factory unknown() = SesoriNoticeUnknown;
 

@@ -74,6 +74,14 @@ void main() {
       expect(SesoriNotice.fromJson(json), notice);
     });
 
+    test("round-trips a checkIn notice", () {
+      const notice = SesoriNotice.checkIn();
+      final json = jsonDecode(jsonEncode(notice)) as Map<String, dynamic>;
+
+      expect(json, {"kind": "checkIn"});
+      expect(SesoriNotice.fromJson(json), notice);
+    });
+
     test("decodes a kind from a newer bridge as unknown", () {
       final message = Message.fromJson(sesoriRow(notice: {"kind": "fromANewerBridge", "anything": 1}));
 

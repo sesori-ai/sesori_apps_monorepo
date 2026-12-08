@@ -1,6 +1,7 @@
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../repositories/models/sesori_tool_group_ids.dart";
+import "../services/check_in_service.dart";
 import "../services/plugin_warmup_settings_service.dart";
 import "../services/pull_request_refresh_settings_service.dart";
 import "../services/release_track_settings_service.dart";
@@ -16,6 +17,7 @@ class PatchBridgeSettingsHandler({
   required final ToolGroupSettingsService _toolGroupSettingsService,
   required final ReleaseTrackSettingsService _releaseTrackSettingsService,
   required final SleepPreventionService _sleepPreventionService,
+  required final CheckInService _checkInService,
 }) extends BodyRequestHandler<BridgeSettingUpdate, BridgeSettingUpdate> {
   this
     : super(
@@ -82,6 +84,15 @@ class PatchBridgeSettingsHandler({
         return BridgeSettingUpdate.releaseTrack(track: committed);
       case PreventSleepSettingUpdate(:final enabled):
         return BridgeSettingUpdate.preventSleep(enabled: await _sleepPreventionService.update(enabled: enabled));
+      case CheckInsSettingUpdate(:final settings):
+        if (!settings.isValid) {
+          throw buildJsonErrorResponse(
+            request: request,
+            status: 400,
+            body: const BridgeSettingUpdateRejection.unknown().toJson(),
+          );
+        }
+        return BridgeSettingUpdate.checkIns(settings: await _checkInService.updateSettings(settings: settings));
       case UnknownBridgeSettingUpdate():
         throw buildJsonErrorResponse(
           request: request,

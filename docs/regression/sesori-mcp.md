@@ -128,6 +128,18 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   agent hears once resumed, and `resume_agent` sends one notice with every change made meanwhile.
 - `GET /agents/:id/work` lists the work list of one agent or orchestrator: open items oldest first, then completed
   ones most recently completed first, each with subtasks and times in UTC milliseconds; an unknown id answers 404.
+- Check-ins follow the global `checkIns` setting on `/settings`: `cadenceMinutes` (15 to 1440, default 120),
+  optional `quietHours` as local minutes of the day that may cross midnight (default 20:00 to 08:00) and
+  `dailyCheckInCap` (0 to 1000, default 24). A PATCH out of bounds answers 400; a stored block out of bounds or
+  malformed reads back as the defaults. Every 30 seconds the bridge sends a `checkIn` notice after the turn to the
+  orchestrator of each profile that is not archived, one cadence after it first saw the profile and one cadence
+  after its last check-in, with at most one waiting per profile. The notice asks it to review its work list, its
+  agents and their lists, and the waiting pages and To-dos, act, and report briefly, naming the next check-in time
+  moved past quiet hours. Agents get no timer check-ins.
+- An agent's own wake-up waits while the agent is paused, during quiet hours, less than a cadence after its last
+  allowed wake-up, or when the cap is used; it stays due and fires once allowed. Timer check-ins and agent wake-ups
+  share one cap for the whole computer, counted per local day. Orchestrator wake-ups, duties, scripts, messages and
+  answers neither wait nor count. A check-in that waited into quiet hours or past the cap is not sent.
 - The `inbox` tools are the orchestrator's only; an agent or any other session is refused, and `for_agent` must name
   an agent of the caller's profile. Question pages and To-dos live in `sesori_question_pages` and `sesori_todos`,
   keyed to the profile, never on a session's question flow, so the orchestrator stays promptable while items wait.
@@ -405,6 +417,8 @@ task to its start and compare it with the app's view of the session. Use fixture
 - Allowing a stale request shows a failure alert, reloads the chat ("Getting everything ready…"), or leaves the next
   waiting request unopened.
 - Transcript text, a prompt or tool arguments show up in bridge logs.
+- A check-in reaches an agent or an archived profile, lands in quiet hours, or check-ins and agent wake-ups pass the
+  daily cap together; a held agent wake-up is skipped instead of firing later.
 - A page submit after another surface's settles the page again or sends a second notice, an archived session's page
   accepts answers, or a reference line inside a user's note links the notice to another page.
 - A wake-up fires twice for one occurrence, fires inside a running turn on a harness that would stop it or in a

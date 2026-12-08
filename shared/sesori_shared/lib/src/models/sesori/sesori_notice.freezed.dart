@@ -36,6 +36,10 @@ SesoriNotice _$SesoriNoticeFromJson(
           return SesoriNoticeQuestionGuidance.fromJson(
             json
           );
+                case 'checkIn':
+          return SesoriNoticeCheckIn.fromJson(
+            json
+          );
         
           default:
             return SesoriNoticeUnknown.fromJson(
@@ -435,6 +439,45 @@ int get hashCode => runtimeType.hashCode;
 @override
 String toString() {
     return 'SesoriNotice.questionGuidance()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class SesoriNoticeCheckIn implements SesoriNotice {
+  const SesoriNoticeCheckIn({ String? $type}): $type = $type ?? 'checkIn';
+  factory SesoriNoticeCheckIn.fromJson(Map<String, dynamic> json) => _$SesoriNoticeCheckInFromJson(json);
+
+
+
+@JsonKey(name: 'kind')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriNoticeCheckInToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriNoticeCheckIn);
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'SesoriNotice.checkIn()';
 }
 
 

@@ -1,0 +1,171 @@
+import "dart:async";
+
+import "package:clock/clock.dart";
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
+import "package:sesori_shared/sesori_shared.dart" show CheckInSettings, SesoriNotice;
+
+import "../repositories/bridge_settings_repository.dart";
+import "../repositories/models/sesori_agent.dart";
+import "../repositories/models/session_notice.dart";
+import "../repositories/sesori_agent_repository.dart";
+import "../repositories/sesori_profile_repository.dart";
+import "session_notice_service.dart";
+
+/// Sesori's proactive turns: the check-ins each orchestrator gets by itself,
+/// and the wake-ups its agents set. Both stay outside the quiet hours and
+/// share one daily cap for the whole computer, across every profile; an
+/// orchestrator checks in, and an agent wakes, at most once per cadence. A
+/// profile has at most one check-in waiting for its orchestrator's turn to
+/// end. Duties, scripts, messages and answers are not proactive and never
+/// count.
+///
+/// All of it is kept in memory: a restart resets the day's count, and each
+/// profile's first check-in comes one cadence after the bridge first sees
+/// it.
+class CheckInService({
+  required final SesoriProfileRepository _profiles,
+  required final SesoriAgentRepository _agents,
+  required final BridgeSettingsRepository _settings,
+  required final SessionNoticeService _notices,
+  required final Clock _clock,
+}) {
+  /// When each profile's orchestrator last checked in, or when the bridge
+  /// first saw the profile.
+  final Map<String, DateTime> _lastCheckInAt = {};
+
+  /// The profiles whose check-in waits for their orchestrator's turn to end.
+  final Set<String> _waiting = {};
+
+  /// When each agent session last woke, by its session id.
+  final Map<String, DateTime> _lastWakeUpAt = {};
+
+  /// The local day [_countToday] counts proactive turns of.
+  DateTime? _countedDay;
+  int _countToday = 0;
+
+  /// Starts a check-in, after the turn, for the orchestrator of each profile
+  /// that is not archived and whose cadence has passed. Never awaits a
+  /// delivery, so a busy orchestrator does not hold the pass.
+  Future<void> runDue() async {
+    final now = _clock.now();
+    final settings = _settings.currentSettings.checkIns;
+    if (_isQuiet(now: now, settings: settings) || _capLeft(now: now, settings: settings) == 0) return;
+    final cadence = Duration(minutes: settings.cadenceMinutes);
+    for (final profile in await _profiles.listProfiles()) {
+      if (profile.archivedAt != null || _waiting.contains(profile.id)) continue;
+      final last = _lastCheckInAt[profile.id];
+      if (last == null) {
+        _lastCheckInAt[profile.id] = now;
+        continue;
+      }
+      if (now.difference(last) < cadence) continue;
+      final orchestrator = (await _agents.membersOfProfile(
+        profileId: profile.id,
+      )).where((member) => member.role == SesoriAgentRole.orchestrator).firstOrNull;
+      if (orchestrator == null) continue;
+      _waiting.add(profile.id);
+      unawaited(_checkIn(profileId: profile.id, orchestrator: orchestrator));
+    }
+  }
+
+  /// Whether the agent whose session is [sessionId] may wake now, for a
+  /// wake-up it set. A wake-up that may counts toward the daily cap; one that
+  /// may not waits: the agent is paused, it is quiet hours, the agent woke
+  /// less than a cadence ago, or the cap is used up. Wake-ups of any other
+  /// session, Sesori's orchestrators included, are not limited here.
+  Future<bool> allowProactive({required String sessionId}) async {
+    if (_agents.roleOfSession(sessionId: sessionId) != SesoriAgentRole.agent) return true;
+    if ((await _agents.agentForSession(sessionId: sessionId))?.pause != null) return false;
+    final now = _clock.now();
+    final settings = _settings.currentSettings.checkIns;
+    final last = _lastWakeUpAt[sessionId];
+    if (last != null && now.difference(last) < Duration(minutes: settings.cadenceMinutes)) return false;
+    if (!_take(now: now, settings: settings)) return false;
+    _lastWakeUpAt[sessionId] = now;
+    return true;
+  }
+
+  /// Replaces the check-in settings of the whole computer; they apply from
+  /// the next pass.
+  Future<CheckInSettings> updateSettings({required CheckInSettings settings}) async {
+    return (await _settings.updateCheckIns(checkIns: settings)).checkIns;
+  }
+
+  Future<void> _checkIn({required String profileId, required SesoriAgent orchestrator}) async {
+    try {
+      final outcome = await _notices.deliver(
+        sessionId: orchestrator.sessionId,
+        timing: SessionNoticeTiming.afterTurn,
+        // Decided again right before the send: a check-in that waited out a
+        // long turn into quiet hours, or past the cap, is not sent.
+        build: () {
+          final now = _clock.now();
+          final settings = _settings.currentSettings.checkIns;
+          if (!_take(now: now, settings: settings)) return null;
+          _lastCheckInAt[profileId] = now;
+          return _notice(now: now, settings: settings);
+        },
+        onSent: null,
+      );
+      Log.i("Check-in of profile $profileId: ${outcome.name}");
+    } finally {
+      _waiting.remove(profileId);
+    }
+  }
+
+  /// Counts one proactive turn at [now], unless it is quiet hours or the cap
+  /// is used up.
+  bool _take({required DateTime now, required CheckInSettings settings}) {
+    if (_isQuiet(now: now, settings: settings) || _capLeft(now: now, settings: settings) == 0) return false;
+    _countToday++;
+    return true;
+  }
+
+  /// The proactive turns left today; the count starts over at local midnight.
+  int _capLeft({required DateTime now, required CheckInSettings settings}) {
+    final day = DateTime(now.year, now.month, now.day);
+    if (day != _countedDay) {
+      _countedDay = day;
+      _countToday = 0;
+    }
+    return settings.dailyCheckInCap - _countToday;
+  }
+
+  static bool _isQuiet({required DateTime now, required CheckInSettings settings}) =>
+      settings.quietHours?.contains(minuteOfDay: now.hour * 60 + now.minute) ?? false;
+
+  static SessionNotice _notice({required DateTime now, required CheckInSettings settings}) {
+    return SessionNotice(
+      summary: "Sesori checks in on its own",
+      guidance:
+          "This is your regular check-in; the user did not write. Look over your profile: your own work list, your "
+          "agents (list_agents) and their work lists, and the question pages and To-dos waiting on the user. Act on "
+          "what needs it, and message the agents that should do something. Then tell the user in a few short lines "
+          "what you found and did, or that all is quiet, and that the next check-in is around "
+          "${_clockTime(
+            time: _nextCheckIn(now: now, settings: settings),
+          )}.",
+      reference: null,
+      detail: const SesoriNotice.checkIn(),
+    );
+  }
+
+  /// One cadence after [now], moved to the end of the quiet hours when it
+  /// falls inside them.
+  static DateTime _nextCheckIn({required DateTime now, required CheckInSettings settings}) {
+    final next = now.add(Duration(minutes: settings.cadenceMinutes));
+    final quiet = settings.quietHours;
+    final minuteOfDay = next.hour * 60 + next.minute;
+    if (quiet == null || !quiet.contains(minuteOfDay: minuteOfDay)) return next;
+    return DateTime(
+      next.year,
+      next.month,
+      next.day + (quiet.endMinute <= minuteOfDay ? 1 : 0),
+      quiet.endMinute ~/ 60,
+      quiet.endMinute % 60,
+    );
+  }
+
+  static String _clockTime({required DateTime time}) =>
+      "${time.hour.toString().padLeft(2, "0")}:${time.minute.toString().padLeft(2, "0")}";
+}

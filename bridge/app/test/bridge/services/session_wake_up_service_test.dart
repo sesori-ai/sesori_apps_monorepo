@@ -23,6 +23,7 @@ import "package:test/test.dart";
 import "package:timezone/data/latest_all.dart" as tz_data;
 
 import "../../helpers/arming_test_support.dart";
+import "../../helpers/check_in_test_support.dart";
 import "../../helpers/fakes/fake_bridge_plugin.dart";
 import "../../helpers/fakes/wake_up_command_fakes.dart";
 import "../../helpers/test_database.dart";
@@ -39,6 +40,7 @@ void main() {
   late List<AgentApproval> asked;
   late RecordingScheduledCommands commands;
   late RecordingArmingMutations mutations;
+  late FakeCheckIns checkIns;
   late DateTime now;
 
   setUpAll(tz_data.initializeTimeZones);
@@ -54,6 +56,7 @@ void main() {
     approvals: approvals,
     commandDescriptions: const WakeUpCommandDescriptionBuilder(),
     commands: commands,
+    checkIns: checkIns,
     localTimeZone: localTimeZone ?? () => "Europe/Bucharest",
     clock: Clock(() => now),
   );
@@ -82,6 +85,7 @@ void main() {
     addTearDown(subscription.cancel);
     commands = RecordingScheduledCommands();
     mutations = RecordingArmingMutations();
+    checkIns = FakeCheckIns();
     now = DateTime.utc(2026, 11, 15, 10);
     await insertTestSession(
       db: db,
@@ -139,6 +143,27 @@ void main() {
     expect(sent.notice.guidance, endsWith("Your prompt:\nLook at CI"));
     expect(sent.notice.guidance, isNot(contains("late")));
     expect(await wakeUps.exists(id: wakeUp.id), isFalse);
+  });
+
+  test("a wake-up that check-ins hold stays due, and fires once they let it through", () async {
+    checkIns = FakeCheckIns(held: {"s1"});
+    final held = buildService();
+    final wakeUp = await schedule(service: held, when: const WakeUpEveryMinutes(minutes: 10));
+
+    now = now.add(const Duration(minutes: 10));
+    await held.runDue();
+    await pumpEventQueue();
+    expect(notices.sent, isEmpty);
+    expect(checkIns.asked, ["s1"]);
+    // Still due, not moved on to its next time.
+    expect((await wakeUps.forSession(sessionId: "s1")).single.nextDueAt, DateTime.utc(2026, 11, 15, 10, 10));
+
+    checkIns = FakeCheckIns();
+    now = now.add(const Duration(minutes: 5));
+    await buildService().runDue();
+    await pumpEventQueue();
+    expect(notices.sent, hasLength(1));
+    expect(await wakeUps.exists(id: wakeUp.id), isTrue);
   });
 
   test("scheduling, firing, advancing and cancelling each announce the session's arming", () async {

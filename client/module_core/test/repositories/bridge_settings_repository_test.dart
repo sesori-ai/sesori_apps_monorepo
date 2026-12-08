@@ -19,6 +19,7 @@ void main() {
 
   test("loads the aggregate snapshot", () async {
     const response = BridgeSettingsResponse(
+      checkIns: null,
       pullRequestRefresh: PullRequestRefreshSettingsResponse(intervalSeconds: 30),
       yolo: YoloSettingsResponse(enabled: true),
       warmUpPluginsOnSessionOpen: true,

@@ -66,6 +66,7 @@ import "package:timezone/data/latest_all.dart" as tz_data;
 
 import "../../helpers/agent_page_test_support.dart";
 import "../../helpers/arming_test_support.dart";
+import "../../helpers/check_in_test_support.dart";
 import "../../helpers/fake_command_executor.dart";
 import "../../helpers/fake_filesystem_api.dart";
 import "../../helpers/fake_git_cli_api.dart";
@@ -166,6 +167,7 @@ void main() {
       approvals: approvals,
       commandDescriptions: const WakeUpCommandDescriptionBuilder(),
       commands: commands,
+      checkIns: FakeCheckIns(),
       localTimeZone: () => "Europe/Bucharest",
       clock: Clock(() => now),
     );
