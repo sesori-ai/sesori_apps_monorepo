@@ -283,7 +283,7 @@ extension PluginQueuedPromptsMapping on Iterable<PluginQueuedPrompt> {
       map((prompt) => prompt.toSharedQueuedPrompt()).toList(growable: false);
 }
 
-extension SesoriToolDetailResultMapper on SesoriToolDetail {
+extension SesoriToolDetailResultMapping on SesoriToolDetail {
   /// The result [text] of a Sesori tool, with this detail on the line
   /// [PluginMessagePartMapping.toShared] reads back into
   /// [MessagePartTool.sesoriDetail].
