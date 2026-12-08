@@ -25,7 +25,10 @@ void main() {
   const profile = SesoriProfileSummary(
     id: "main",
     name: "Main",
+    pluginId: "codex",
     openCount: 0,
+    agentCount: 0,
+    skillCount: 0,
     orchestrator: SesoriOrchestratorSummary(projectId: "project-1", sessionId: "orchestrator"),
   );
 
