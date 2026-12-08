@@ -193,7 +193,7 @@ class const _PullRequestWatchDetail({
                 onTap: open,
               ),
             // A merged pull request has nothing left to merge.
-            if (stage != PullRequestWatchStage.mergedToday)
+            if (stage != PullRequestWatchStage.merged)
               PregoGroupedRow(
                 key: const Key("pull-request-watch-auto-merge"),
                 icon: TablerRegular.arrows_join,

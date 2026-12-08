@@ -4,7 +4,7 @@ import "../services/session_view_service.dart";
 import "request_handler.dart";
 
 /// Handles `GET /pull-request-watches`: every PR this bridge watches, for
-/// any session, merged ones included until local midnight.
+/// any session, merged ones included.
 class GetPullRequestWatchesHandler({required final SessionViewService _sessionViews})
     extends GetRequestHandler<PullRequestWatchListResponse> {
   this : super(path: "/pull-request-watches");
