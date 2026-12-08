@@ -14,12 +14,15 @@ class GoRouterRouteDispatcher implements RouteDispatcher {
   final Future<void> Function(String route) _pushRoute;
   final VoidCallback _dismissPopups;
   final Future<void> _routerReady;
+  @override
+  final String homePath;
   Future<void> _pendingNavigation = Future<void>.value();
 
   new({
     required GoRouter router,
     required Future<void> routerReady,
     required List<GlobalKey<NavigatorState>> popupNavigatorKeys,
+    required AppRoute home,
   })
     // ignore: no_slop_linter/avoid_raw_go_router, typed RouteStack boundary
     : _goRoute = router.go,
@@ -30,7 +33,8 @@ class GoRouterRouteDispatcher implements RouteDispatcher {
            navigatorKey.currentState?.popUntil((route) => !_isPopupRoute(route: route));
          }
        }),
-       _routerReady = routerReady;
+       _routerReady = routerReady,
+       homePath = home.buildPath();
 
   @visibleForTesting
   new test({
@@ -38,10 +42,12 @@ class GoRouterRouteDispatcher implements RouteDispatcher {
     required Future<void> Function(String route) pushRoute,
     required VoidCallback dismissPopups,
     required Future<void> routerReady,
+    required AppRoute home,
   }) : _goRoute = goRoute,
        _pushRoute = pushRoute,
        _dismissPopups = dismissPopups,
-       _routerReady = routerReady;
+       _routerReady = routerReady,
+       homePath = home.buildPath();
 
   @override
   void dismissPopups() => _enqueue(

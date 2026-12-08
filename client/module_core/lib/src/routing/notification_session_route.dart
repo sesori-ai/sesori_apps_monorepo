@@ -3,7 +3,7 @@ import "../platform/route_dispatcher.dart";
 import "../platform/route_source.dart";
 import "app_routes.dart";
 
-/// Opens what [request] points at on top of the home screen: a session, or a
+/// Opens what [request] points at on top of the shell's home: a session, or a
 /// task's page over the Scheduled page, so going back passes through the list.
 ///
 /// Replacing the stack tears down a live session detail screen and builds a new
@@ -23,7 +23,7 @@ void openNotificationTarget({
     final location? when keepIfAlreadyShown => Uri.parse(location),
     _ => null,
   };
-  final List<AppRoute> stack;
+  final List<AppRoute> targets;
   switch (request.target) {
     case NotificationOpenSession(:final projectId, :final sessionId, :final sessionTitle):
       final sessionDetail = AppRouteSessionDetail(
@@ -35,13 +35,13 @@ void openNotificationTarget({
         fromLaunch: false,
       );
       if (location != null && sessionDetail.showsEditableLocation(location: location)) return;
-      stack = [const AppRoute.home(), sessionDetail];
+      targets = [sessionDetail];
     case NotificationOpenTask(:final taskId):
       final taskDetail = AppRouteScheduledTaskDetail(taskId: taskId);
       if (location != null && location.path == taskDetail.buildPath()) return;
-      stack = [const AppRoute.home(), const AppRoute.scheduledTasks(), taskDetail];
+      targets = [const AppRoute.scheduledTasks(), taskDetail];
   }
   routeDispatcher.replaceStack(
-    stack: RouteStack(paths: stack.map((route) => route.buildPath()).toList(growable: false)),
+    stack: RouteStack(paths: [routeDispatcher.homePath, for (final route in targets) route.buildPath()]),
   );
 }

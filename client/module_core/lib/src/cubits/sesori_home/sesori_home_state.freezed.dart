@@ -181,7 +181,7 @@ String toString() {
 
 
 class SesoriHomeFirstRun implements SesoriHomeState {
-  const SesoriHomeFirstRun({required  List<SesoriEligibleHarness> eligibleHarnesses}): _eligibleHarnesses = eligibleHarnesses;
+  const SesoriHomeFirstRun({required  List<SesoriEligibleHarness> eligibleHarnesses, required this.setup}): _eligibleHarnesses = eligibleHarnesses;
   
 
  final  List<SesoriEligibleHarness> _eligibleHarnesses;
@@ -191,6 +191,7 @@ class SesoriHomeFirstRun implements SesoriHomeState {
   return EqualUnmodifiableListView(_eligibleHarnesses);
 }
 
+ final  SesoriFirstRunSetup setup;
 
 /// Create a copy of SesoriHomeState
 /// with the given fields replaced by the non-null parameter values.
@@ -202,18 +203,18 @@ $SesoriHomeFirstRunCopyWith<SesoriHomeFirstRun> get copyWith => _$SesoriHomeFirs
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriHomeFirstRun&&const DeepCollectionEquality().equals(other.eligibleHarnesses, _eligibleHarnesses));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriHomeFirstRun&&const DeepCollectionEquality().equals(other.eligibleHarnesses, _eligibleHarnesses)&&(identical(other.setup, setup) || other.setup == setup));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_eligibleHarnesses));
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_eligibleHarnesses),setup);
 }
 
 @override
 String toString() {
-    return 'SesoriHomeState.firstRun(eligibleHarnesses: $eligibleHarnesses)';
+    return 'SesoriHomeState.firstRun(eligibleHarnesses: $eligibleHarnesses, setup: $setup)';
 }
 
 
@@ -224,11 +225,11 @@ abstract mixin class $SesoriHomeFirstRunCopyWith<$Res> implements $SesoriHomeSta
   factory $SesoriHomeFirstRunCopyWith(SesoriHomeFirstRun value, $Res Function(SesoriHomeFirstRun) _then) = _$SesoriHomeFirstRunCopyWithImpl;
 @useResult
 $Res call({
- List<SesoriEligibleHarness> eligibleHarnesses
+ List<SesoriEligibleHarness> eligibleHarnesses, SesoriFirstRunSetup setup
 });
 
 
-
+$SesoriFirstRunSetupCopyWith<$Res> get setup;
 
 }
 /// @nodoc
@@ -241,24 +242,35 @@ class _$SesoriHomeFirstRunCopyWithImpl<$Res>
 
 /// Create a copy of SesoriHomeState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? eligibleHarnesses = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? eligibleHarnesses = null,Object? setup = null,}) {
   return _then(SesoriHomeFirstRun(
 eligibleHarnesses: null == eligibleHarnesses ? _self._eligibleHarnesses : eligibleHarnesses // ignore: cast_nullable_to_non_nullable
-as List<SesoriEligibleHarness>,
+as List<SesoriEligibleHarness>,setup: null == setup ? _self.setup : setup // ignore: cast_nullable_to_non_nullable
+as SesoriFirstRunSetup,
   ));
 }
 
-
+/// Create a copy of SesoriHomeState
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$SesoriFirstRunSetupCopyWith<$Res> get setup {
+  
+  return $SesoriFirstRunSetupCopyWith<$Res>(_self.setup, (value) {
+    return _then(_self.copyWith(setup: value));
+  });
+}
 }
 
 /// @nodoc
 
 
 class SesoriHomeChat implements SesoriHomeState {
-  const SesoriHomeChat({required this.profile});
+  const SesoriHomeChat({required this.profile, required this.counts});
   
 
  final  SesoriProfileSummary profile;
+ final  InboxCounts? counts;
 
 /// Create a copy of SesoriHomeState
 /// with the given fields replaced by the non-null parameter values.
@@ -270,18 +282,18 @@ $SesoriHomeChatCopyWith<SesoriHomeChat> get copyWith => _$SesoriHomeChatCopyWith
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriHomeChat&&(identical(other.profile, profile) || other.profile == profile));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriHomeChat&&(identical(other.profile, profile) || other.profile == profile)&&(identical(other.counts, counts) || other.counts == counts));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,profile);
+    return Object.hash(runtimeType,profile,counts);
 }
 
 @override
 String toString() {
-    return 'SesoriHomeState.chat(profile: $profile)';
+    return 'SesoriHomeState.chat(profile: $profile, counts: $counts)';
 }
 
 
@@ -292,11 +304,11 @@ abstract mixin class $SesoriHomeChatCopyWith<$Res> implements $SesoriHomeStateCo
   factory $SesoriHomeChatCopyWith(SesoriHomeChat value, $Res Function(SesoriHomeChat) _then) = _$SesoriHomeChatCopyWithImpl;
 @useResult
 $Res call({
- SesoriProfileSummary profile
+ SesoriProfileSummary profile, InboxCounts? counts
 });
 
 
-$SesoriProfileSummaryCopyWith<$Res> get profile;
+$SesoriProfileSummaryCopyWith<$Res> get profile;$InboxCountsCopyWith<$Res>? get counts;
 
 }
 /// @nodoc
@@ -309,10 +321,11 @@ class _$SesoriHomeChatCopyWithImpl<$Res>
 
 /// Create a copy of SesoriHomeState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? profile = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? profile = null,Object? counts = freezed,}) {
   return _then(SesoriHomeChat(
 profile: null == profile ? _self.profile : profile // ignore: cast_nullable_to_non_nullable
-as SesoriProfileSummary,
+as SesoriProfileSummary,counts: freezed == counts ? _self.counts : counts // ignore: cast_nullable_to_non_nullable
+as InboxCounts?,
   ));
 }
 
@@ -325,7 +338,218 @@ $SesoriProfileSummaryCopyWith<$Res> get profile {
   return $SesoriProfileSummaryCopyWith<$Res>(_self.profile, (value) {
     return _then(_self.copyWith(profile: value));
   });
+}/// Create a copy of SesoriHomeState
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$InboxCountsCopyWith<$Res>? get counts {
+    if (_self.counts == null) {
+    return null;
+  }
+
+  return $InboxCountsCopyWith<$Res>(_self.counts!, (value) {
+    return _then(_self.copyWith(counts: value));
+  });
 }
+}
+
+/// @nodoc
+mixin _$SesoriFirstRunSetup {
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriFirstRunSetup);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'SesoriFirstRunSetup()';
+}
+
+
+}
+
+/// @nodoc
+class $SesoriFirstRunSetupCopyWith<$Res>  {
+$SesoriFirstRunSetupCopyWith(SesoriFirstRunSetup _, $Res Function(SesoriFirstRunSetup) __);
+}
+
+
+
+/// @nodoc
+
+
+class SesoriFirstRunIdle implements SesoriFirstRunSetup {
+  const SesoriFirstRunIdle();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriFirstRunIdle);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'SesoriFirstRunSetup.idle()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class SesoriFirstRunSettingUp implements SesoriFirstRunSetup {
+  const SesoriFirstRunSettingUp({required this.pluginId});
+  
+
+ final  String pluginId;
+
+/// Create a copy of SesoriFirstRunSetup
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriFirstRunSettingUpCopyWith<SesoriFirstRunSettingUp> get copyWith => _$SesoriFirstRunSettingUpCopyWithImpl<SesoriFirstRunSettingUp>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriFirstRunSettingUp&&(identical(other.pluginId, pluginId) || other.pluginId == pluginId));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,pluginId);
+}
+
+@override
+String toString() {
+    return 'SesoriFirstRunSetup.settingUp(pluginId: $pluginId)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriFirstRunSettingUpCopyWith<$Res> implements $SesoriFirstRunSetupCopyWith<$Res> {
+  factory $SesoriFirstRunSettingUpCopyWith(SesoriFirstRunSettingUp value, $Res Function(SesoriFirstRunSettingUp) _then) = _$SesoriFirstRunSettingUpCopyWithImpl;
+@useResult
+$Res call({
+ String pluginId
+});
+
+
+
+
+}
+/// @nodoc
+class _$SesoriFirstRunSettingUpCopyWithImpl<$Res>
+    implements $SesoriFirstRunSettingUpCopyWith<$Res> {
+  _$SesoriFirstRunSettingUpCopyWithImpl(this._self, this._then);
+
+  final SesoriFirstRunSettingUp _self;
+  final $Res Function(SesoriFirstRunSettingUp) _then;
+
+/// Create a copy of SesoriFirstRunSetup
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? pluginId = null,}) {
+  return _then(SesoriFirstRunSettingUp(
+pluginId: null == pluginId ? _self.pluginId : pluginId // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class SesoriFirstRunFailed implements SesoriFirstRunSetup {
+  const SesoriFirstRunFailed({required this.pluginId});
+  
+
+ final  String pluginId;
+
+/// Create a copy of SesoriFirstRunSetup
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriFirstRunFailedCopyWith<SesoriFirstRunFailed> get copyWith => _$SesoriFirstRunFailedCopyWithImpl<SesoriFirstRunFailed>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriFirstRunFailed&&(identical(other.pluginId, pluginId) || other.pluginId == pluginId));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,pluginId);
+}
+
+@override
+String toString() {
+    return 'SesoriFirstRunSetup.failed(pluginId: $pluginId)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriFirstRunFailedCopyWith<$Res> implements $SesoriFirstRunSetupCopyWith<$Res> {
+  factory $SesoriFirstRunFailedCopyWith(SesoriFirstRunFailed value, $Res Function(SesoriFirstRunFailed) _then) = _$SesoriFirstRunFailedCopyWithImpl;
+@useResult
+$Res call({
+ String pluginId
+});
+
+
+
+
+}
+/// @nodoc
+class _$SesoriFirstRunFailedCopyWithImpl<$Res>
+    implements $SesoriFirstRunFailedCopyWith<$Res> {
+  _$SesoriFirstRunFailedCopyWithImpl(this._self, this._then);
+
+  final SesoriFirstRunFailed _self;
+  final $Res Function(SesoriFirstRunFailed) _then;
+
+/// Create a copy of SesoriFirstRunSetup
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? pluginId = null,}) {
+  return _then(SesoriFirstRunFailed(
+pluginId: null == pluginId ? _self.pluginId : pluginId // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
 }
 
 // dart format on

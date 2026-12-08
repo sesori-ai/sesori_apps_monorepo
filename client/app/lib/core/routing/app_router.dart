@@ -15,6 +15,8 @@ import "../../features/home/onboarding/bridge_onboarding.dart";
 import "../../features/login/login_screen.dart";
 import "../../features/new_session/new_session_screen.dart";
 import "../../features/scheduled_tasks/scheduled_tasks_screen.dart";
+import "../../features/sesori/sesori_home_screen.dart";
+import "../../features/sesori/sesori_placeholder_screen.dart";
 import "../../features/session_detail/session_detail_screen.dart";
 import "../../features/session_list/archived_sessions_artwork.dart";
 import "../../features/settings/computers_screen.dart";
@@ -47,6 +49,8 @@ const _settingsNotificationsRouteSegment = "notifications";
 const _settingsProfileRouteSegment = "profile";
 const _settingsComputersRouteSegment = "computers";
 const _settingsProjectsRouteSegment = "projects";
+const _sesoriAgentsRouteSegment = "agents";
+const _sesoriCalendarRouteSegment = "calendar";
 
 extension AppRouteToGoRoute on AppRouteDef {
   /// Returns the [GoRoute] for this route definition with an exhaustive
@@ -114,6 +118,12 @@ extension on AppRoute {
       AppRouteSplash() => const SplashScreen(),
       AppRouteLogin() => const LoginScreen(),
       AppRouteHome() => const HomeScreen(),
+      AppRouteSesori() => SesoriHomeScreen(
+        chatBuilder: ({required projectId, required sessionId}) =>
+            SesoriChatSession(projectId: projectId, sessionId: sessionId),
+      ),
+      AppRouteSesoriAgents() => const SesoriPlaceholderScreen(page: SesoriPlaceholder.agents),
+      AppRouteSesoriCalendar() => const SesoriPlaceholderScreen(page: SesoriPlaceholder.calendar),
       AppRouteSettings() => const SettingsScreen(),
       AppRouteSettingsDefaultInput() => const DefaultInputSettingsScreen(),
       AppRouteSettingsNotifications() => const NotificationSettingsScreen(),
@@ -477,6 +487,18 @@ List<RouteBase> _buildSignedInRoutes({required GlobalKey<NavigatorState> session
               },
             ),
           ],
+        ),
+      ],
+    ),
+    AppRouteDef.sesori.toGoRoute(
+      routes: [
+        GoRoute(
+          path: _sesoriAgentsRouteSegment,
+          builder: (context, state) => AppRouteDef.sesoriAgents._buildScreen(context: context, state: state),
+        ),
+        GoRoute(
+          path: _sesoriCalendarRouteSegment,
+          builder: (context, state) => AppRouteDef.sesoriCalendar._buildScreen(context: context, state: state),
         ),
       ],
     ),

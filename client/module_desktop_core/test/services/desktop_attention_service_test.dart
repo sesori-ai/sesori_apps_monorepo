@@ -68,6 +68,7 @@ void main() {
     desktopInstanceRepository = _MockDesktopInstanceRepository();
     authSession = _MockAuthSession();
     routeDispatcher = _MockRouteDispatcher();
+    when(() => routeDispatcher.homePath).thenReturn(const AppRoute.home().buildPath());
     routeSource = _MockRouteSource();
     connectionEvents = StreamController<SseEvent>.broadcast(sync: true);
     windowStates = StreamController<WindowHostState>.broadcast(sync: true);

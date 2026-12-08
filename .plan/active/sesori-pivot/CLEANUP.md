@@ -57,3 +57,18 @@ Each entry: what it is, where it lives, and why it is still needed.
   and they go once steps 25–31 remove those screens. The shared
   `bridge_update_sheet.dart` stays: the gate's "Update Sesori on this
   computer" opens it.
+- The phone's way from Sesori's home to the 1.x session list ("Open sessions"
+  on the waiting, update and failure states of `SesoriHomeScreen`, in
+  `client/app/lib/features/sesori/`): it is how a phone with no computer yet
+  reaches the connect-a-computer onboarding, which still lives on the 1.x home,
+  and how a pre-2.0 bridge stays usable. It goes when step 25 replaces the 1.x
+  home and the onboarding moves to Sesori's home.
+- The phone's "nothing below" fallbacks still go to the 1.x home
+  (`AppRoute.home()`): closing the harness or archive flow, a deleted
+  session's route, notification settings, the Scheduled pages and session
+  detail's back button when opened with no page beneath. Computer switches
+  and notification opens already start from the shell's home
+  (`RouteDispatcher.homePath`). The fallbacks move to Sesori's home when step
+  25 replaces the 1.x home.
+- `SessionDetailScreen`'s `auditView` and the 1.x routes it serves stay beside
+  `SesoriChatSession`, which reuses the same body for Sesori's chat.

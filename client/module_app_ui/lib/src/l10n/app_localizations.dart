@@ -8955,6 +8955,210 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Image unavailable'**
   String get questionPageImageUnavailable;
+
+  /// Header of Sesori's home. 'Sesori' is the product name; the placeholder is the open profile's name.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori · {profile}'**
+  String sesoriHomeTitle(String profile);
+
+  /// No description provided for @sesoriTabChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat'**
+  String get sesoriTabChat;
+
+  /// No description provided for @sesoriTabQuestions.
+  ///
+  /// In en, this message translates to:
+  /// **'Questions'**
+  String get sesoriTabQuestions;
+
+  /// No description provided for @sesoriTabTodos.
+  ///
+  /// In en, this message translates to:
+  /// **'To-dos'**
+  String get sesoriTabTodos;
+
+  /// Screen reader label of a Sesori tab whose badge shows how many items wait for the user.
+  ///
+  /// In en, this message translates to:
+  /// **'{tab}, {count} waiting'**
+  String sesoriTabWaiting(String tab, int count);
+
+  /// No description provided for @sesoriAgents.
+  ///
+  /// In en, this message translates to:
+  /// **'Agents'**
+  String get sesoriAgents;
+
+  /// No description provided for @sesoriCalendar.
+  ///
+  /// In en, this message translates to:
+  /// **'Calendar'**
+  String get sesoriCalendar;
+
+  /// No description provided for @sesoriAgentsPlaceholder.
+  ///
+  /// In en, this message translates to:
+  /// **'The agents Sesori runs for you will show here.'**
+  String get sesoriAgentsPlaceholder;
+
+  /// No description provided for @sesoriCalendarPlaceholder.
+  ///
+  /// In en, this message translates to:
+  /// **'What Sesori and its agents have planned will show here.'**
+  String get sesoriCalendarPlaceholder;
+
+  /// Questions tab body until the question list arrives.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No questions wait for you.} =1{1 question waits for you.} other{{count} questions wait for you.}}'**
+  String sesoriQuestionsPlaceholder(int count);
+
+  /// To-dos tab body until the To-do list arrives.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No To-dos wait for you.} =1{1 To-do waits for you.} other{{count} To-dos wait for you.}}'**
+  String sesoriTodosPlaceholder(int count);
+
+  /// No description provided for @sesoriQuestionsComingSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'ll answer them here in a coming update. Sesori asks in the chat meanwhile.'**
+  String get sesoriQuestionsComingSoon;
+
+  /// No description provided for @sesoriTodosComingSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'ll see and settle them here in a coming update.'**
+  String get sesoriTodosComingSoon;
+
+  /// No description provided for @sesoriConnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for your computer…'**
+  String get sesoriConnecting;
+
+  /// No description provided for @sesoriConnectingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori opens once your computer is connected. Not set up yet? Open sessions to connect it.'**
+  String get sesoriConnectingBody;
+
+  /// Link from Sesori's home to the classic session list, where a computer can also be connected.
+  ///
+  /// In en, this message translates to:
+  /// **'Open sessions'**
+  String get sesoriOpenSessions;
+
+  /// No description provided for @sesoriUpdateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Sesori on this computer'**
+  String get sesoriUpdateTitle;
+
+  /// No description provided for @sesoriUpdateBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer runs Sesori {version}. Sesori\'s chat needs version 2.0 or newer.'**
+  String sesoriUpdateBody(String version);
+
+  /// No description provided for @sesoriLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load Sesori from your computer.'**
+  String get sesoriLoadFailed;
+
+  /// No description provided for @sesoriRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get sesoriRetry;
+
+  /// No description provided for @sesoriRestartingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori is restarting…'**
+  String get sesoriRestartingTitle;
+
+  /// No description provided for @sesoriRestartingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori\'s chat comes back when the bridge on your computer starts again.'**
+  String get sesoriRestartingBody;
+
+  /// No description provided for @sesoriFirstRunTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Meet Sesori'**
+  String get sesoriFirstRunTitle;
+
+  /// No description provided for @sesoriFirstRunIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori runs your agents and keeps you posted. Pick the AI it thinks with.'**
+  String get sesoriFirstRunIntro;
+
+  /// No description provided for @sesoriFirstRunFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Found on this computer'**
+  String get sesoriFirstRunFound;
+
+  /// No description provided for @sesoriFirstRunReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready'**
+  String get sesoriFirstRunReady;
+
+  /// No description provided for @sesoriFirstRunNotSetUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set up'**
+  String get sesoriFirstRunNotSetUp;
+
+  /// Link beside a harness that is not set up; opens the harness settings that explain how to set it up.
+  ///
+  /// In en, this message translates to:
+  /// **'How'**
+  String get sesoriFirstRunHow;
+
+  /// No description provided for @sesoriFirstRunUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Use'**
+  String get sesoriFirstRunUse;
+
+  /// No description provided for @sesoriFirstRunFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t start Sesori on {harness}. Try again or pick another.'**
+  String sesoriFirstRunFailed(String harness);
+
+  /// No description provided for @sesoriFirstRunNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No AI on this computer can run Sesori yet.'**
+  String get sesoriFirstRunNone;
+
+  /// No description provided for @sesoriFirstRunSetUpAi.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up an AI'**
+  String get sesoriFirstRunSetUpAi;
+
+  /// No description provided for @sesoriFirstRunFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'You can change this later in Settings › Sesori\'s AI.'**
+  String get sesoriFirstRunFooter;
+
+  /// Name of the first Sesori profile, created by the first run.
+  ///
+  /// In en, this message translates to:
+  /// **'Main'**
+  String get sesoriDefaultProfileName;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

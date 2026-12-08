@@ -70,8 +70,11 @@ class SesoriAgentRepository._({
     );
   }
 
-  /// The profiles that have an orchestrator.
-  Future<Set<String>> profileIdsWithOrchestrator() async => {...await _dao.listOrchestratorProfileIds()};
+  /// Every profile's orchestrator, by profile id. A profile without one is
+  /// absent.
+  Future<Map<String, SesoriAgent>> orchestratorsByProfile() async => {
+    for (final row in await _dao.listOrchestrators()) row.profileId: _fromRow(row: row),
+  };
 
   /// Stores a new, running roster member of [profileId] on [sessionId]. The
   /// profile and session rows must exist, the session must have no other

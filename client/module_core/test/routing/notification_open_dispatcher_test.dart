@@ -377,6 +377,9 @@ class RecordingRouteDispatcher() implements RouteDispatcher {
   final List<RouteStack> replacedStacks = <RouteStack>[];
 
   @override
+  String get homePath => const AppRoute.home().buildPath();
+
+  @override
   void dismissPopups() {}
 
   @override
