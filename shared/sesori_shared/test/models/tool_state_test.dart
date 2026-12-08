@@ -25,6 +25,7 @@ void main() {
       tool: "mcp__sesori_bridge__send_page",
       state: ToolState(status: ToolStatus.running, title: null, shellCommand: null, output: null, error: null),
       sesoriTool: "send_page",
+      sesoriDetail: null,
     );
 
     expect(part.toJson(), containsPair("sesoriTool", "send_page"));
@@ -40,6 +41,7 @@ void main() {
       tool: "bash",
       state: ToolState(status: ToolStatus.error, title: "t", shellCommand: "ls", output: "o", error: "e"),
       sesoriTool: null,
+      sesoriDetail: null,
     );
     final state = part.toJson()["state"] as Map<String, dynamic>;
 
@@ -62,6 +64,7 @@ void main() {
         attachments: [MessageAttachment.metadata(mime: "image/png", filename: "shot.png")],
       ),
       sesoriTool: null,
+      sesoriDetail: null,
     );
     final state = part.toJson()["state"] as Map<String, dynamic>;
 

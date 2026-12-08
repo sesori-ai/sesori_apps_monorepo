@@ -229,3 +229,26 @@ SessionNoticeFrame? _parseNoticeFrame({required String line}) {
     _ => null,
   };
 }
+
+const _toolDetailReference = "[SESORI TOOL DETAIL] ";
+
+/// What one of Sesori's own tools did as [detail], on a first line of its
+/// own, followed by the call's result [text]. The agent reads that line too;
+/// [parseSesoriToolDetail] reads it back from the tool part's output, so apps
+/// can show the call as what it did rather than as a tool. It comes first
+/// because plugins keep only the start of a long tool output.
+String withSesoriToolDetail({required String text, required SessionNoticeFrame detail}) =>
+    "$_toolDetailReference${detail.kind} ${jsonEncode(detail.payload)}\n$text";
+
+/// The text and detail of a tool result [withSesoriToolDetail] wrote, or null
+/// when [output] does not start with a detail line. Harnesses may add
+/// whitespace around the result, so leading whitespace is skipped.
+({String text, SessionNoticeFrame detail})? parseSesoriToolDetail({required String output}) {
+  final trimmed = output.trimLeft();
+  if (!trimmed.startsWith(_toolDetailReference)) return null;
+  final end = trimmed.indexOf("\n");
+  final line = trimmed.substring(_toolDetailReference.length, end < 0 ? null : end);
+  final detail = _parseNoticeFrame(line: line);
+  if (detail == null) return null;
+  return (text: end < 0 ? "" : trimmed.substring(end + 1), detail: detail);
+}

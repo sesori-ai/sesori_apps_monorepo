@@ -11,6 +11,20 @@ final class PageDraft({required Map<String, PageAnswer> answers, required final 
   /// Whether the user has picked or written anything on the page.
   bool get hasInput => answers.isNotEmpty || note != null;
 
+  /// The questions of [page] this draft leaves unanswered, required or
+  /// optional, in page order. A question of a kind this app doesn't know can't
+  /// be answered here, so it never counts.
+  List<PageQuestion> unansweredIn({required PendingPage page}) => [
+    for (final question in page.sections.expand((section) => section.questions))
+      if (question.kind is! PageQuestionKindUnknown && !_isAnswered(question: question, answer: answers[question.id]))
+        question,
+  ];
+
+  /// The answers to send for [page], in page order.
+  List<PageAnswer> answersIn({required PendingPage page}) => [
+    for (final question in page.sections.expand((section) => section.questions)) ?answers[question.id],
+  ];
+
   /// A null [optionId] clears a single-choice pick.
   PageDraft withChoice({required String questionId, required String? optionId}) => _withAnswer(
     questionId: questionId,
@@ -52,6 +66,13 @@ final class PageDraft({required Map<String, PageAnswer> answers, required final 
     }
     return PageDraft(answers: next, note: this.note);
   }
+
+  static bool _isAnswered({required PageQuestion question, required PageAnswer? answer}) =>
+      switch ((question.kind, answer?.value)) {
+        (PageSingleChoice(), PageChoiceAnswer()) || (PageTextInput(), PageTextAnswer()) => true,
+        (PageMultipleChoice(), PageChoicesAnswer(:final optionIds)) => optionIds.isNotEmpty,
+        _ => false,
+      };
 
   static String? _present({required String? text}) => text == null || text.trim().isEmpty ? null : text;
 }

@@ -348,6 +348,14 @@ with `sesori_bridge_` would also read as Sesori's.
 | Hermes | ⬜ Waits on Hermes getting the server (the gap above); its tool calls then need their naming checked. |
 | Antigravity, Cursor, DeepSeek | Not applicable: they get no Sesori server. |
 
+A marked `message_agent` or `share_skill` part can also carry `sesoriDetail`
+(the agent and message, or the shared skill), read from the first line of the
+tool's result as the plugin reports it. It carries one only when that output
+still starts with a valid detail line: an OpenCode `execute` wraps the result,
+and a harness that reports no output or changes it leaves the call without
+detail, shown as the plain tool. Checked by mapper tests, not yet in a live
+run.
+
 ## Transcript turn boundaries
 
 The client groups a transcript into turns from its messages alone, so a

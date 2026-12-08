@@ -118,7 +118,7 @@ void main() {
   });
 
   test("unanswered lists required and optional gaps in page order, and an emptied multiple choice counts", () {
-    String ids(PageDraft draft) => service.unanswered(page: page, draft: draft).map((q) => q.id).join(",");
+    String ids(PageDraft draft) => draft.unansweredIn(page: page).map((q) => q.id).join(",");
     expect(ids(PageDraft.empty), "plan,extras,why");
     expect(ids(answeredDraft), "extras");
     expect(ids(answeredDraft.withChoices(questionId: "extras", optionIds: [])), "extras");

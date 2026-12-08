@@ -3608,6 +3608,7 @@ MessageWithParts _assistantToolMessage({
         error: null,
       ),
       sesoriTool: null,
+      sesoriDetail: null,
     ),
   ],
 );

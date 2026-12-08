@@ -631,6 +631,7 @@ void main() {
               sessionID: "session-a",
               messageID: "m-1",
               sesoriTool: null,
+              sesoriDetail: null,
             ),
           ),
         );

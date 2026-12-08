@@ -212,12 +212,10 @@ class const _MobileSessionDetailBody({
         sessionId: sessionId,
       ),
       createPendingPageCubit: ({required requestId, required sessionId}) => PendingPageCubit(
-        service: getIt<PendingPageService>(),
+        source: getIt<AgentQuestionPageSource>(param1: requestId, param2: sessionId),
         drafts: getIt<PageDraftRepository>(),
         filePreviews: getIt<FilePreviewRepository>(),
         connectionService: getIt<ConnectionService>(),
-        requestId: requestId,
-        sessionId: sessionId,
       ),
       createExternalActionCubit: ({required requestId, required sessionId}) => SessionExternalActionCubit(
         service: getIt<SessionExternalActionService>(),

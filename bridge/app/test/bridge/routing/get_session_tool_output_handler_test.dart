@@ -35,6 +35,7 @@ void main() {
           tool: "bash",
           state: ToolState(status: ToolStatus.error, title: null, shellCommand: "ls", output: null, error: "denied"),
           sesoriTool: null,
+          sesoriDetail: null,
         ),
       );
     });

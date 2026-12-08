@@ -43,6 +43,7 @@ MessagePartTool _part({
     error: error,
   ),
   sesoriTool: null,
+  sesoriDetail: null,
 );
 
 Widget _app({
@@ -505,6 +506,7 @@ void main() {
       tool: "Any normalized tool name",
       state: ToolState.summary(status: ToolStatus.completed, title: null, shellCommand: "make check", attachments: []),
       sesoriTool: null,
+      sesoriDetail: null,
     );
     late _Cubit cubit;
     late StreamController<SessionDetailState> states;
@@ -671,6 +673,7 @@ void main() {
         tool: "Lookup",
         state: ToolState.summary(status: ToolStatus.completed, title: null, shellCommand: null, attachments: []),
         sesoriTool: null,
+        sesoriDetail: null,
       );
       await tester.pumpWidget(transcript(toolOutputs: const {key: ToolOutputLoading()}, part: tool));
       await tester.tap(find.byKey(_toggle));
@@ -702,6 +705,7 @@ void main() {
           attachments: [],
         ),
         sesoriTool: null,
+        sesoriDetail: null,
       );
       double sidewaysOffset() => tester
           .state<ScrollableState>(
