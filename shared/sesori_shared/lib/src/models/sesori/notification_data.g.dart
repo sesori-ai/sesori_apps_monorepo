@@ -48,5 +48,6 @@ const _$NotificationEventTypeEnumMap = {
       'installation_update_available',
   NotificationEventType.agentTurnCompleted: 'agent_turn_completed',
   NotificationEventType.scheduledTaskRunFailed: 'scheduled_task_run_failed',
+  NotificationEventType.inboxUrgent: 'inbox_urgent',
   NotificationEventType.unknown: 'unknown',
 };

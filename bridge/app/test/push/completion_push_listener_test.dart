@@ -417,6 +417,11 @@ class _FakePushDispatcher() implements PushDispatcher {
   void dispatchScheduledTaskFailure({required String taskId, required String title, required String body}) {
     throw UnimplementedError();
   }
+
+  @override
+  void dispatchInboxUrgent({required String itemId, required String title, required String body}) {
+    throw UnimplementedError();
+  }
 }
 
 Session _session({

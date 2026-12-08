@@ -32,7 +32,7 @@ enum PageTool({
       "properties": {
         "title": {"type": "string"},
         "intro": {"type": "string", "description": "Markdown under the title."},
-        "sections": {"type": "array", "items": _pageSectionSchema},
+        "sections": {"type": "array", "items": pageSectionSchema},
       },
       "required": ["title", "sections"],
       "additionalProperties": false,
@@ -90,7 +90,8 @@ const Map<String, Object?> _pageQuestionSchema = {
   "additionalProperties": false,
 };
 
-const Map<String, Object?> _pageSectionSchema = {
+/// One page section, for every tool that takes a page.
+const Map<String, Object?> pageSectionSchema = {
   "type": "object",
   "properties": {
     "heading": {"type": "string"},

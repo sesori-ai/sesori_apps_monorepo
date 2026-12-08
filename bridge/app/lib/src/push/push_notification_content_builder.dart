@@ -8,7 +8,10 @@ class const PushNotificationContentBuilder() {
     }
 
     final cutoffIndex = normalized.lastIndexOf(" ", maxChars);
-    final safeCutoff = cutoffIndex > 0 ? cutoffIndex : maxChars;
+    var safeCutoff = cutoffIndex > 0 ? cutoffIndex : maxChars;
+    // Never split an emoji's surrogate pair when the title has no space to cut at.
+    final lastKept = normalized.codeUnitAt(safeCutoff - 1);
+    if (lastKept >= 0xD800 && lastKept <= 0xDBFF) safeCutoff--;
     return "${normalized.substring(0, safeCutoff).trimRight()}...";
   }
 
@@ -71,6 +74,7 @@ class const PushNotificationContentBuilder() {
       SesoriMcpAuthenticationChanged() ||
       SesoriScheduledTasksChanged() ||
       SesoriPullRequestWatchesChanged() ||
+      SesoriInboxCounts() ||
       SesoriDesktopUpdateChanged() ||
       SesoriPluginInstallProgress() ||
       SesoriPluginAuthenticationProgress() ||
@@ -148,6 +152,12 @@ class const PushNotificationContentBuilder() {
       TaskRunFailureReason.modelUnavailable => "Couldn't start: the model is no longer offered.",
       TaskRunFailureReason.startFailed || TaskRunFailureReason.unknown => "Couldn't start this run.",
     },
+  );
+
+  /// Names the profile, since each profile is its own Sesori.
+  ({String title, String body}) inboxUrgent({required String profileName, required String itemTitle}) => (
+    title: truncateTitle(title: "Sesori · $profileName"),
+    body: "Urgent: ${truncateTitle(title: itemTitle, maxChars: 100)}",
   );
 
   /// A permission description is Markdown rendered by the app; the OS shows

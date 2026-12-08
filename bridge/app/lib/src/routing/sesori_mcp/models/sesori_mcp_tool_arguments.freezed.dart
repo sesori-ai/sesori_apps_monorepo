@@ -1186,4 +1186,168 @@ String toString() {
 
 
 
+
+/// @nodoc
+mixin _$FileQuestionPageArguments {
+
+ String get title; String? get intro; List<PageSectionArgument> get sections; SesoriInboxPriority get priority;@JsonKey(name: "for_agent") String? get forAgent;
+
+
+
+
+
+@override
+String toString() {
+  final _this = this as FileQuestionPageArguments;
+  return 'FileQuestionPageArguments(title: ${_this.title}, intro: ${_this.intro}, sections: ${_this.sections}, priority: ${_this.priority}, forAgent: ${_this.forAgent})';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+
+@JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+class _FileQuestionPageArguments implements FileQuestionPageArguments {
+  const _FileQuestionPageArguments({required this.title, required this.intro, required  List<PageSectionArgument> sections, this.priority = SesoriInboxPriority.normal, @JsonKey(name: "for_agent") required this.forAgent}): _sections = sections;
+  factory _FileQuestionPageArguments.fromJson(Map<String, dynamic> json) => _$FileQuestionPageArgumentsFromJson(json);
+
+@override final  String title;
+@override final  String? intro;
+ final  List<PageSectionArgument> _sections;
+@override List<PageSectionArgument> get sections {
+  if (_sections is EqualUnmodifiableListView) return _sections;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_sections);
+}
+
+@override@JsonKey() final  SesoriInboxPriority priority;
+@override@JsonKey(name: "for_agent") final  String? forAgent;
+
+
+
+
+
+
+@override
+String toString() {
+    return 'FileQuestionPageArguments(title: $title, intro: $intro, sections: $sections, priority: $priority, forAgent: $forAgent)';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+mixin _$AddToQuestionPageArguments {
+
+@JsonKey(name: "page_id") String get pageId; List<PageSectionArgument> get sections;
+
+
+
+
+
+@override
+String toString() {
+  final _this = this as AddToQuestionPageArguments;
+  return 'AddToQuestionPageArguments(pageId: ${_this.pageId}, sections: ${_this.sections})';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+
+@JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+class _AddToQuestionPageArguments implements AddToQuestionPageArguments {
+  const _AddToQuestionPageArguments({@JsonKey(name: "page_id") required this.pageId, required  List<PageSectionArgument> sections}): _sections = sections;
+  factory _AddToQuestionPageArguments.fromJson(Map<String, dynamic> json) => _$AddToQuestionPageArgumentsFromJson(json);
+
+@override@JsonKey(name: "page_id") final  String pageId;
+ final  List<PageSectionArgument> _sections;
+@override List<PageSectionArgument> get sections {
+  if (_sections is EqualUnmodifiableListView) return _sections;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_sections);
+}
+
+
+
+
+
+
+
+@override
+String toString() {
+    return 'AddToQuestionPageArguments(pageId: $pageId, sections: $sections)';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+mixin _$FileTodoArguments {
+
+ String get title; String get details; SesoriInboxPriority get priority;@JsonKey(name: "for_agent") String? get forAgent;
+
+
+
+
+
+@override
+String toString() {
+  final _this = this as FileTodoArguments;
+  return 'FileTodoArguments(title: ${_this.title}, details: ${_this.details}, priority: ${_this.priority}, forAgent: ${_this.forAgent})';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+
+@JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+class _FileTodoArguments implements FileTodoArguments {
+  const _FileTodoArguments({required this.title, required this.details, this.priority = SesoriInboxPriority.normal, @JsonKey(name: "for_agent") required this.forAgent});
+  factory _FileTodoArguments.fromJson(Map<String, dynamic> json) => _$FileTodoArgumentsFromJson(json);
+
+@override final  String title;
+@override final  String details;
+@override@JsonKey() final  SesoriInboxPriority priority;
+@override@JsonKey(name: "for_agent") final  String? forAgent;
+
+
+
+
+
+
+@override
+String toString() {
+    return 'FileTodoArguments(title: $title, details: $details, priority: $priority, forAgent: $forAgent)';
+}
+
+
+}
+
+
+
+
 // dart format on

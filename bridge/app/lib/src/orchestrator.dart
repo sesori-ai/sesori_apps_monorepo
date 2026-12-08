@@ -23,6 +23,8 @@ import "api/database/daos/agent_pages_dao.dart";
 import "api/database/daos/new_session_defaults_dao.dart";
 import "api/database/daos/scheduled_task_dao.dart";
 import "api/database/daos/sesori_duty_dao.dart";
+import "api/database/daos/sesori_question_page_dao.dart";
+import "api/database/daos/sesori_todo_dao.dart";
 import "api/database/daos/sesori_tool_record_dao.dart";
 import "api/database/daos/session_continuation_dao.dart";
 import "api/database/daos/session_interruption_dao.dart";
@@ -70,6 +72,7 @@ import "listeners/viewed_session_plugin_warmup_listener.dart";
 import "models/bridge_config.dart";
 import "push/completion_notifier.dart";
 import "push/completion_push_listener.dart";
+import "push/inbox_push_listener.dart";
 import "push/maintenance_push_listener.dart";
 import "push/push_dispatcher.dart";
 import "push/push_notification_client.dart";
@@ -113,6 +116,7 @@ import "repositories/project_glossary_scope_repository.dart";
 import "repositories/project_repository.dart";
 import "repositories/prompt_upload_repository.dart";
 import "repositories/provider_repository.dart";
+import "repositories/question_page_repository.dart";
 import "repositories/question_repository.dart";
 import "repositories/scheduled_command_repository.dart";
 import "repositories/scheduled_task_repository.dart";
@@ -132,6 +136,7 @@ import "repositories/session_unseen_calculator.dart";
 import "repositories/session_unseen_repository.dart";
 import "repositories/session_wake_up_repository.dart";
 import "repositories/side_chat_repository.dart";
+import "repositories/todo_repository.dart";
 import "repositories/trackers/session_event_tracker.dart";
 import "repositories/work_list_repository.dart";
 import "repositories/worktree_repository.dart";
@@ -160,6 +165,7 @@ import "routing/get_catalog_import_statuses_handler.dart";
 import "routing/get_child_sessions_handler.dart";
 import "routing/get_commands_handler.dart";
 import "routing/get_current_project_handler.dart";
+import "routing/get_inbox_handler.dart";
 import "routing/get_mcp_authentication_handler.dart";
 import "routing/get_plugin_management_handler.dart";
 import "routing/get_plugins_handler.dart";
@@ -191,6 +197,7 @@ import "routing/lookup_page_handler.dart";
 import "routing/mark_session_seen_handler.dart";
 import "routing/merge_side_chat_handler.dart";
 import "routing/move_session_pin_handler.dart";
+import "routing/open_inbox_page_handler.dart";
 import "routing/open_project_handler.dart";
 import "routing/patch_bridge_settings_handler.dart";
 import "routing/patch_plugin_idle_timeout_handler.dart";
@@ -222,6 +229,7 @@ import "routing/send_prompt_handler.dart";
 import "routing/send_to_session_handler.dart";
 import "routing/sesori_mcp/groups/agents/agent_tool_group.dart";
 import "routing/sesori_mcp/groups/duties/duty_tool_group.dart";
+import "routing/sesori_mcp/groups/inbox/inbox_tool_group.dart";
 import "routing/sesori_mcp/groups/messages/message_tool_group.dart";
 import "routing/sesori_mcp/groups/pages/page_tool_group.dart";
 import "routing/sesori_mcp/groups/tasks/scheduled_task_tool_group.dart";
@@ -235,10 +243,12 @@ import "routing/set_scheduled_task_enabled_handler.dart";
 import "routing/set_session_approval_override_handler.dart";
 import "routing/set_session_auto_continuation_handler.dart";
 import "routing/set_session_pinned_handler.dart";
+import "routing/settle_todo_handler.dart";
 import "routing/start_catalog_import_handler.dart";
 import "routing/stop_accepting_edits_handler.dart";
 import "routing/stop_background_command_handler.dart";
 import "routing/stop_pull_request_watch_handler.dart";
+import "routing/submit_inbox_page_handler.dart";
 import "routing/submit_page_handler.dart";
 import "routing/update_scheduled_task_handler.dart";
 import "routing/update_session_archive_status_handler.dart";
@@ -255,6 +265,7 @@ import "services/chat_history_service.dart";
 import "services/deleted_session_storage_cleanup_service.dart";
 import "services/desktop_update_restart_service.dart";
 import "services/duty_service.dart";
+import "services/inbox_service.dart";
 import "services/interrupted_turn_service.dart";
 import "services/mcp_authentication_service.dart";
 import "services/mcp_service.dart";
@@ -1057,6 +1068,27 @@ class Orchestrator({
       clock: clock,
     );
     final scheduledTaskTimer = ScheduledTaskTimerListener(service: scheduledTaskRunService, duties: dutyService);
+    final inboxService = InboxService(
+      agents: _sesoriAgents,
+      profiles: _sesoriProfiles,
+      pages: QuestionPageRepository(
+        dao: SesoriQuestionPageDao(database: _database),
+        clock: clock,
+      ),
+      todos: TodoRepository(
+        dao: SesoriTodoDao(database: _database),
+        clock: clock,
+      ),
+      pageDrafts: pageDraftService,
+      validator: const PageSubmissionValidator(),
+    );
+    final inboxPushListener = InboxPushListener(
+      source: inboxService.urgentItems.map(
+        (item) => (profileName: item.profileName, itemId: item.itemId, title: item.title),
+      ),
+      contentBuilder: pushContentBuilder,
+      dispatcher: pushDispatcher,
+    );
     final sesoriAgentService = SesoriAgentService(
       agents: _sesoriAgents,
       learning: LearningRepository(files: const FilesystemApi(), directoryOf: sesoriProfileLearningDirectory),
@@ -1084,6 +1116,7 @@ class Orchestrator({
       AgentToolGroup(agents: sesoriAgentService),
       MessageToolGroup(messages: sesoriMessageService),
       WorkToolGroup(work: workListService),
+      InboxToolGroup(inbox: inboxService),
       DutyToolGroup(duties: dutyService),
     ];
     // Launches grant groups by SesoriToolGroupIds before these are built.
@@ -1239,6 +1272,10 @@ class Orchestrator({
         GetAgentMessagesHandler(messages: sesoriMessageService),
         GetAgentWorkHandler(work: workListService),
         GetCalendarHandler(duties: dutyService),
+        GetInboxHandler(inbox: inboxService),
+        OpenInboxPageHandler(inbox: inboxService),
+        SubmitInboxPageHandler(inbox: inboxService),
+        SettleTodoHandler(inbox: inboxService),
         GetBaseBranchHandler(projectRepository: projectRepository),
         SetBaseBranchHandler(projectRepository: projectRepository),
         FilesystemSuggestionsHandler(filesystemRepository: filesystemRepository),
@@ -1318,6 +1355,8 @@ class Orchestrator({
       pullRequestWatchesChanged: pullRequestWatchService.watchesChanged,
       scheduledTaskTimer: scheduledTaskTimer,
       scheduledTaskFailurePushListener: scheduledTaskFailurePushListener,
+      inboxService: inboxService,
+      inboxPushListener: inboxPushListener,
       localWireEventsController: localWireEventsController,
       bytesSentController: bytesSentController,
       failureReporter: _failureReporter,
@@ -1476,6 +1515,8 @@ class OrchestratorSession._({
   required Stream<Set<String>> pullRequestWatchesChanged,
   required final ScheduledTaskTimerListener _scheduledTaskTimer,
   required final ScheduledTaskFailurePushListener _scheduledTaskFailurePushListener,
+  required final InboxService _inboxService,
+  required final InboxPushListener _inboxPushListener,
   required Stream<CatalogImportProgress> catalogImportProgress,
   required Stream<SessionOptionsCacheUpdate> sessionOptionsCacheUpdates,
   required Stream<String> pluginManagementSnapshotTokens,
@@ -1549,6 +1590,17 @@ class OrchestratorSession._({
         .addTo(_subscriptions);
     Rx.merge([_scheduledTaskService.changes, _scheduledTaskRunService.changes])
         .listen((_) => _enqueueWireEvent(const SesoriSseEvent.scheduledTasksChanged()))
+        .addTo(_subscriptions);
+    _inboxService.countChanges
+        .listen(
+          (counts) => _enqueueWireEvent(
+            SesoriSseEvent.sesoriInboxCounts(
+              profileId: counts.profileId,
+              questions: counts.questions,
+              todos: counts.todos,
+            ),
+          ),
+        )
         .addTo(_subscriptions);
     _desktopUpdateRestartService?.changes
         .listen((offer) => _enqueueWireEvent(SesoriSseEvent.desktopUpdateChanged(offer: offer)))
@@ -1661,6 +1713,7 @@ class OrchestratorSession._({
         .addTo(_subscriptions);
     _completionListener.start();
     _scheduledTaskFailurePushListener.start();
+    _inboxPushListener.start();
     _normalizedEventSubscription = _pluginEvents.listen(
       (source) {
         unawaited(_processPluginEventInOrder(source));
@@ -2041,6 +2094,9 @@ class OrchestratorSession._({
     Log.v("[shutdown] project activity service disposed (+${teardownSw.elapsedMilliseconds}ms)");
     await attempt(_completionListener.dispose);
     await attempt(_scheduledTaskFailurePushListener.dispose);
+    await attempt(_inboxPushListener.dispose);
+    // After its push listener; the SSE subscription goes with the session's.
+    await attempt(_inboxService.dispose);
     Log.v("[shutdown] completion listener disposed (+${teardownSw.elapsedMilliseconds}ms)");
     await attempt(_maintenanceListener.dispose);
     await Future.wait([
@@ -2636,6 +2692,7 @@ class OrchestratorSession._({
       SesoriMcpAuthenticationChanged() ||
       SesoriScheduledTasksChanged() ||
       SesoriPullRequestWatchesChanged() ||
+      SesoriInboxCounts() ||
       SesoriDesktopUpdateChanged() ||
       SesoriPluginInstallProgress() ||
       SesoriPluginAuthenticationProgress() ||
@@ -2937,6 +2994,7 @@ class OrchestratorSession._({
           SesoriMcpAuthenticationChanged() ||
           SesoriScheduledTasksChanged() ||
           SesoriPullRequestWatchesChanged() ||
+          SesoriInboxCounts() ||
           SesoriDesktopUpdateChanged() ||
           SesoriPluginInstallProgress() ||
           SesoriPluginAuthenticationProgress() ||
