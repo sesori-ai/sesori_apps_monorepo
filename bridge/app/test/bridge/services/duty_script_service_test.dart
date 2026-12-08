@@ -250,6 +250,7 @@ void main() {
     }
 
     expect(scripts.runs, isEmpty);
+    expect(notices.sent.single.notice.guidance, contains("only the user can set that session back"));
     expect(
       notices.sent.single.notice.detail,
       SesoriNotice.dutyScriptFailing(

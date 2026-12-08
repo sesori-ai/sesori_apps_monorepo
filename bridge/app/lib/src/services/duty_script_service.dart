@@ -179,8 +179,9 @@ class DutyScriptService({
       guidance:
           "The script of the duty “${duty.name}” (id: ${duty.id}) failed its last $failuresBeforeNotice runs, so the "
           "duty cannot fire. The last run ended:\n${lastLines.map((line) => "  $line").join("\n")}\n"
-          "Fix the script with update_duty, or tell the duty's owner to. You hear about this duty's script again only "
-          "after it has run well once.",
+          "Fix the script with update_duty, or tell the duty's owner to. When it could not start because its owner's "
+          "session no longer approves everything, the script is fine: only the user can set that session back to "
+          "approving everything. You hear about this duty's script again only after it has run well once.",
       reference: null,
       detail: SesoriNotice.dutyScriptFailing(dutyId: duty.id, lastLines: lastLines),
     );
