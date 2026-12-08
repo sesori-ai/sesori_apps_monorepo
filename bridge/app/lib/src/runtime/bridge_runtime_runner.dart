@@ -2,6 +2,7 @@ import "dart:async";
 import "dart:io" as io;
 import "dart:math";
 
+import "package:clock/clock.dart";
 import "package:http/http.dart" as http;
 import "package:meta/meta.dart";
 import "package:path/path.dart" as path;
@@ -30,6 +31,8 @@ import "../api/archived_session_storage.dart";
 import "../api/attachment_spill_storage.dart";
 import "../api/bridge_settings_api.dart";
 import "../api/control_secret_api.dart";
+import "../api/database/daos/sesori_agent_dao.dart";
+import "../api/database/daos/sesori_profile_dao.dart";
 import "../api/database/database.dart";
 import "../api/database/history/chat_history_database.dart";
 import "../api/macos_system_power_observer_api.dart";
@@ -73,7 +76,9 @@ import "../repositories/app_onboarding_state_repository.dart";
 import "../repositories/bridge_settings.dart";
 import "../repositories/bridge_settings_repository.dart";
 import "../repositories/plugin_lifecycle_repository.dart";
+import "../repositories/sesori_agent_repository.dart";
 import "../repositories/sesori_mcp_grant_repository.dart";
+import "../repositories/sesori_profile_repository.dart";
 import "../repositories/sesori_skill_bundle_repository.dart";
 import "../repositories/system_power_event_repository.dart";
 import "../repositories/wake_lock_repository.dart";
@@ -143,6 +148,9 @@ class const BridgeRuntimeRunner._() {
     PluginRuntime? pluginRuntime;
     PluginLifecycleService? pluginLifecycleService;
     BridgeRuntime? runtime;
+    // Loaded once the database opens. No session launches before that, so no
+    // launch reads it while it is still null.
+    SesoriProfileRepository? sesoriProfiles;
     CatalogImportConsoleListener? catalogImportConsoleListener;
     Future<void>? sessionRun;
     // The single typed slot for a deliberate supervised exit (auth-required /
@@ -677,6 +685,7 @@ class const BridgeRuntimeRunner._() {
         sesoriMcpUrl: sesoriMcpServer.url,
         sesoriMcpGrants: sesoriMcpGrants,
         enabledToolGroups: () => bridgeSettingsRepository.currentSettings.enabledToolGroups,
+        hasSesoriProfiles: () => sesoriProfiles?.hasProfiles ?? false,
         skillBundles: skillBundles,
       );
       final activePluginRuntime = PluginRuntime(
@@ -824,6 +833,12 @@ class const BridgeRuntimeRunner._() {
       final database = AppDatabase.create(
         dataDirectory: options.dataDirectory,
       );
+      final loadedSesoriProfiles = await SesoriProfileRepository.load(
+        dao: SesoriProfileDao(database: database),
+        clock: clock,
+      );
+      sesoriProfiles = loadedSesoriProfiles;
+      final sesoriAgents = await SesoriAgentRepository.load(dao: SesoriAgentDao(database: database), clock: clock);
       final chatHistoryDatabase = ChatHistoryDatabase.create(
         dataDirectory: options.dataDirectory,
       );
@@ -869,6 +884,8 @@ class const BridgeRuntimeRunner._() {
         sesoriMcpRequests: sesoriMcpServer.requests,
         sesoriMcpGrants: sesoriMcpGrants,
         skillBundles: skillBundles,
+        sesoriProfiles: loadedSesoriProfiles,
+        sesoriAgents: sesoriAgents,
       ).create();
       runtime = BridgeRuntime(
         database: database,

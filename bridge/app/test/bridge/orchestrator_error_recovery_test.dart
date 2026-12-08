@@ -19,6 +19,7 @@ import "package:test/test.dart";
 import "../helpers/fakes/fake_bridge_plugin.dart";
 import "../helpers/plugin_lifecycle_test_support.dart";
 import "../helpers/plugin_runtime_test_support.dart";
+import "../helpers/sesori_roster_test_support.dart";
 import "../helpers/skill_bundle_test_support.dart";
 import "../helpers/sleep_prevention_test_support.dart";
 import "../helpers/test_chat_history.dart";
@@ -105,6 +106,8 @@ void main() {
       sesoriMcpRequests: const Stream.empty(),
       sesoriMcpGrants: SesoriMcpGrantRepository(random: Random()),
       skillBundles: temporarySkillBundles(),
+      sesoriProfiles: await loadTestSesoriProfiles(database: database),
+      sesoriAgents: await loadTestSesoriAgents(database: database),
       reconnectBackoff: ReconnectBackoffPolicy.standard,
     ).create();
     final running = await startTestOrchestratorSession(session: composition.session);
@@ -195,6 +198,8 @@ void main() {
       sesoriMcpRequests: const Stream.empty(),
       sesoriMcpGrants: SesoriMcpGrantRepository(random: Random()),
       skillBundles: temporarySkillBundles(),
+      sesoriProfiles: await loadTestSesoriProfiles(database: database),
+      sesoriAgents: await loadTestSesoriAgents(database: database),
       reconnectBackoff: ReconnectBackoffPolicy.standard,
     ).create().session;
 
@@ -264,6 +269,8 @@ void main() {
         sesoriMcpRequests: const Stream.empty(),
         sesoriMcpGrants: SesoriMcpGrantRepository(random: Random()),
         skillBundles: temporarySkillBundles(),
+        sesoriProfiles: await loadTestSesoriProfiles(database: database),
+        sesoriAgents: await loadTestSesoriAgents(database: database),
         reconnectBackoff: ReconnectBackoffPolicy.standard,
       );
 
@@ -398,6 +405,8 @@ class _TestHarness._({
       sesoriMcpRequests: const Stream.empty(),
       sesoriMcpGrants: SesoriMcpGrantRepository(random: Random()),
       skillBundles: temporarySkillBundles(),
+      sesoriProfiles: await loadTestSesoriProfiles(database: database),
+      sesoriAgents: await loadTestSesoriAgents(database: database),
       reconnectBackoff: ReconnectBackoffPolicy.standard,
     );
 

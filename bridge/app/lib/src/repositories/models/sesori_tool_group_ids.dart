@@ -13,6 +13,11 @@ abstract final class SesoriToolGroupIds() {
   /// asserts that its groups match.
   static const List<SesoriToolGroupId> all = [tasks, pages, wakeUps, prMonitor];
 
+  /// The groups the session of a Sesori orchestrator or agent gets whatever
+  /// the toggles say: every group but [tasks] and [pages], which only 1.x
+  /// sessions use. Each group a Sesori step adds joins this set.
+  static const Set<SesoriToolGroupId> pivot = {wakeUps, prMonitor};
+
   /// The served group [value] names, or null for any other id.
   static SesoriToolGroupId? parse({required String value}) {
     for (final id in all) {

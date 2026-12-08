@@ -34,6 +34,9 @@ class SesoriAgentRepository._({
     return row == null ? null : _fromRow(row: row);
   }
 
+  /// The profiles that have an orchestrator.
+  Future<Set<String>> profileIdsWithOrchestrator() async => {...await _dao.listOrchestratorProfileIds()};
+
   /// Stores a new, running roster member of [profileId] on [sessionId]. The
   /// profile and session rows must exist, the session must have no other
   /// member, and a profile has at most one [SesoriAgentRole.orchestrator].

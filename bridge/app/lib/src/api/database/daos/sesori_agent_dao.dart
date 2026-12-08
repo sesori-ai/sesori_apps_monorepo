@@ -22,4 +22,13 @@ class SesoriAgentDao({required AppDatabase database}) extends DatabaseAccessor<A
     final rows = await (selectOnly(sesoriAgentsTable)..addColumns([sesoriAgentsTable.sessionId])).get();
     return [for (final row in rows) ?row.read(sesoriAgentsTable.sessionId)];
   }
+
+  /// The profile of every orchestrator.
+  Future<List<String>> listOrchestratorProfileIds() async {
+    final query = selectOnly(sesoriAgentsTable)
+      ..addColumns([sesoriAgentsTable.profileId])
+      ..where(sesoriAgentsTable.kind.equalsValue(SesoriAgentKind.orchestrator));
+    final rows = await query.get();
+    return [for (final row in rows) ?row.read(sesoriAgentsTable.profileId)];
+  }
 }

@@ -207,6 +207,14 @@ class PluginLifecycleService({
     ]);
   }
 
+  /// Every harness this bridge runs on this computer, enabled or not, in
+  /// presentation order.
+  List<PluginMetadata> get metadataSnapshot => _orderedMetadata();
+
+  /// Whether [pluginId]'s harness can start a session now.
+  bool canStartSessions({required String pluginId}) =>
+      _lifecycleRepository.snapshot.any((snapshot) => snapshot.pluginId == pluginId && _isSelectable(snapshot));
+
   /// What [pluginId]'s harness does with a prompt sent while a turn runs, or
   /// null when no such plugin is registered.
   PluginBusyPromptHandling? busyPromptHandling({required String pluginId}) =>

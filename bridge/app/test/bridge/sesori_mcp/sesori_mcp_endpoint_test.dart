@@ -63,6 +63,7 @@ import "../../helpers/fake_git_cli_api.dart";
 import "../../helpers/fakes/fake_bridge_plugin.dart";
 import "../../helpers/fakes/wake_up_command_fakes.dart";
 import "../../helpers/in_memory_bridge_settings_api.dart";
+import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/test_chat_history.dart";
 import "../../helpers/test_database.dart";
 
@@ -181,7 +182,12 @@ void main() {
         autoApproval: autoApproval,
       ),
     );
-    access = SesoriMcpAccessService(grants: grants, sessions: sessions);
+    access = SesoriMcpAccessService(
+      grants: grants,
+      sessions: sessions,
+      agents: await loadTestSesoriAgents(database: db),
+      enabledToolGroups: () => SesoriToolGroupIds.all.toSet(),
+    );
     final dispatcher = SesoriMcpRequestDispatcher(
       access: access,
       groups: [

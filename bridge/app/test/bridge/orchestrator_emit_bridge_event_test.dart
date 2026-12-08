@@ -34,6 +34,7 @@ import "../helpers/fake_control_channel_client.dart";
 import "../helpers/fake_process_runner.dart";
 import "../helpers/plugin_lifecycle_test_support.dart";
 import "../helpers/plugin_runtime_test_support.dart";
+import "../helpers/sesori_roster_test_support.dart";
 import "../helpers/skill_bundle_test_support.dart";
 import "../helpers/sleep_prevention_test_support.dart";
 import "../helpers/test_chat_history.dart";
@@ -2103,6 +2104,8 @@ class const _OrchestratorHarness({
       sesoriMcpRequests: sesoriMcpRequests,
       sesoriMcpGrants: sesoriMcpGrants ?? SesoriMcpGrantRepository(random: Random()),
       skillBundles: temporarySkillBundles(),
+      sesoriProfiles: await loadTestSesoriProfiles(database: database),
+      sesoriAgents: await loadTestSesoriAgents(database: database),
       reconnectBackoff: ReconnectBackoffPolicy.standard,
     ).create();
     final runtime = BridgeRuntime(

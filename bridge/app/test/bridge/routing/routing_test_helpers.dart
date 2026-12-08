@@ -554,6 +554,7 @@ class FakeSessionRepository({
     required String? lastAgent,
     required AgentModel? lastAgentModel,
     required ScheduledRunSessionLink? scheduledRun,
+    required Future<void> Function({required String sessionId})? completeInTransaction,
     required PluginPromptOrigin origin,
   }) async => const Session(
     approvalOverride: null,

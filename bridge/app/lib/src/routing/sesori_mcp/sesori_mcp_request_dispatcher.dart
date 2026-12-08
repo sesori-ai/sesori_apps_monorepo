@@ -73,7 +73,7 @@ class SesoriMcpRequestDispatcher({
   Future<void> drain() => _inFlight.drain();
 
   Future<SesoriMcpReply> _dispatch({required String token, required String body}) async {
-    final granted = _access.grantedGroups(token: token);
+    final granted = await _access.groupsFor(token: token);
     if (granted == null) return const SesoriMcpUnauthorizedReply();
     final groups = [
       for (final group in _groups)

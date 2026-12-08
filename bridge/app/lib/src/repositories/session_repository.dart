@@ -355,6 +355,10 @@ class SessionRepository({
     /// Written in the insert transaction, so a permission the first prompt
     /// asks is held until the binding commits and then sees the override.
     required ScheduledRunSessionLink? scheduledRun,
+
+    /// Runs last in the insert transaction, so what it writes about the new
+    /// session commits with it or not at all.
+    required Future<void> Function({required String sessionId})? completeInTransaction,
   }) async {
     final parentBinding = parentSessionId == null
         ? null
@@ -417,6 +421,7 @@ class SessionRepository({
                 parentSessionId: parentBinding.sessionId,
               );
             }
+            await completeInTransaction?.call(sessionId: sessionId);
           },
         );
         return (row: committedRow, backendSessionId: created.id, generation: generation);

@@ -1,8 +1,10 @@
 import "dart:math";
 
 import "package:sesori_bridge/src/api/database/database.dart";
+import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_mcp_grant.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_tool_group_ids.dart";
+import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_mcp_grant_repository.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/server/host/bridge_sesori_mcp_access_impl.dart";
@@ -12,6 +14,7 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToo
 import "package:test/test.dart";
 
 import "../../helpers/fakes/fake_bridge_plugin.dart";
+import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/skill_bundle_test_support.dart";
 import "../../helpers/test_database.dart";
 
@@ -65,6 +68,7 @@ void main() {
         url: url,
         grants: grants,
         enabledToolGroups: () => tasksOnly,
+        hasSesoriProfiles: () => false,
         skillBundles: temporarySkillBundles(),
       );
 
@@ -84,13 +88,14 @@ void main() {
       expect(grants.lookup(token: token), isA<SesoriMcpGrantBound>());
     });
 
-    test("mints nothing while no tool group is on", () {
+    test("mints nothing while no tool group is on and no profile exists", () {
       var enabled = <SesoriToolGroupId>{};
       final access = BridgeSesoriMcpAccessImpl(
         pluginId: "codex",
         url: url,
         grants: SesoriMcpGrantRepository(random: Random.secure()),
         enabledToolGroups: () => enabled,
+        hasSesoriProfiles: () => false,
         skillBundles: temporarySkillBundles(),
       );
 
@@ -98,18 +103,65 @@ void main() {
       enabled = tasksOnly;
       expect(access.mint(), isNotNull);
     });
+
+    test("adds the pivot groups to the toggles once a profile exists, master switch off or not", () {
+      final grants = SesoriMcpGrantRepository(random: Random.secure());
+      var enabled = <SesoriToolGroupId>{};
+      final access = BridgeSesoriMcpAccessImpl(
+        pluginId: "codex",
+        url: url,
+        grants: grants,
+        enabledToolGroups: () => enabled,
+        hasSesoriProfiles: () => true,
+        skillBundles: temporarySkillBundles(),
+      );
+
+      Set<SesoriToolGroupId> mintedGroups() {
+        final launch = access.mint() ?? fail("a profile exists, so a launch is minted");
+        return grants.lookup(token: launch.token)?.groups ?? fail("the token was just minted");
+      }
+
+      expect(mintedGroups(), SesoriToolGroupIds.pivot);
+      enabled = tasksOnly;
+      expect(mintedGroups(), {...tasksOnly, ...SesoriToolGroupIds.pivot});
+    });
   });
 
   group("SesoriMcpAccessService", () {
     late AppDatabase db;
     late SesoriMcpGrantRepository grants;
+    late SesoriAgentRepository agents;
     late SesoriMcpAccessService service;
+    late Set<SesoriToolGroupId> enabled;
+
+    Future<void> insertSession({required String sessionId, required String backendSessionId}) => insertTestSession(
+      db: db,
+      sessionId: sessionId,
+      backendSessionId: backendSessionId,
+      pluginId: "fake",
+      projectId: "/repo",
+      isDedicated: false,
+      createdAt: 1,
+      worktreePath: null,
+      baseBranch: null,
+      baseCommit: null,
+      agent: null,
+      agentModel: null,
+    );
+
+    String boundToken({required Set<SesoriToolGroupId> groups, required String backendSessionId}) {
+      final token = grants.mint(pluginId: "fake", groups: groups);
+      grants.bind(token: token, backendSessionId: backendSessionId);
+      return token;
+    }
 
     setUp(() async {
       db = createTestDatabase();
       addTearDown(db.close);
       final plugin = FakeBridgePlugin();
       grants = SesoriMcpGrantRepository(random: Random.secure());
+      agents = await loadTestSesoriAgents(database: db);
+      enabled = SesoriToolGroupIds.all.toSet();
       service = SesoriMcpAccessService(
         grants: grants,
         sessions: singlePluginSessionRepository(
@@ -118,28 +170,16 @@ void main() {
           projectsDao: db.projectsDao,
           unseenCalculator: const SessionUnseenCalculator(),
         ),
+        agents: agents,
+        enabledToolGroups: () => enabled,
       );
-      await insertTestSession(
-        db: db,
-        sessionId: "s1",
-        backendSessionId: "backend-s1",
-        pluginId: plugin.id,
-        projectId: "/repo",
-        isDedicated: false,
-        createdAt: 1,
-        worktreePath: null,
-        baseBranch: null,
-        baseCommit: null,
-        agent: null,
-        agentModel: null,
-      );
+      await insertSession(sessionId: "s1", backendSessionId: "backend-s1");
     });
 
     test("resolves a bound token to the Sesori session holding its backend session", () async {
-      final token = grants.mint(pluginId: "fake", groups: tasksOnly);
-      grants.bind(token: token, backendSessionId: "backend-s1");
+      final token = boundToken(groups: tasksOnly, backendSessionId: "backend-s1");
 
-      expect(service.grantedGroups(token: token), tasksOnly);
+      expect(await service.groupsFor(token: token), tasksOnly);
       expect(
         await service.resolve(token: token),
         isA<SesoriToolCaller>().having((caller) => caller.sessionId, "sessionId", "s1"),
@@ -148,16 +188,66 @@ void main() {
 
     test("resolves no caller while unbound, for an unknown backend session or another plugin", () async {
       final unbound = grants.mint(pluginId: "fake", groups: tasksOnly);
-      final unknownSession = grants.mint(pluginId: "fake", groups: tasksOnly);
-      grants.bind(token: unknownSession, backendSessionId: "backend-missing");
+      final unknownSession = boundToken(groups: tasksOnly, backendSessionId: "backend-missing");
       final otherPlugin = grants.mint(pluginId: "codex", groups: tasksOnly);
       grants.bind(token: otherPlugin, backendSessionId: "backend-s1");
 
       expect(await service.resolve(token: unbound), isNull);
       expect(await service.resolve(token: unknownSession), isNull);
       expect(await service.resolve(token: otherPlugin), isNull);
-      expect(service.grantedGroups(token: "made-up"), isNull);
+      expect(await service.groupsFor(token: "made-up"), isNull);
       expect(await service.resolve(token: "made-up"), isNull);
+    });
+
+    test("grants the minted groups until the caller resolves to a session", () async {
+      final minted = {...tasksOnly, ...SesoriToolGroupIds.pivot};
+      enabled = {};
+
+      expect(await service.groupsFor(token: grants.mint(pluginId: "fake", groups: minted)), minted);
+      expect(await service.groupsFor(token: boundToken(groups: minted, backendSessionId: "backend-missing")), minted);
+    });
+
+    test("with the master switch off, a pivot session keeps its groups and any other session has none", () async {
+      final profiles = await loadTestSesoriProfiles(database: db);
+      final profile = await profiles.createProfile(name: "Work", orchestratorPluginId: "fake");
+      await insertSession(sessionId: "orchestrator", backendSessionId: "backend-orchestrator");
+      await agents.addAgent(
+        profileId: profile.id,
+        role: SesoriAgentRole.orchestrator,
+        name: "Sesori",
+        label: null,
+        sessionId: "orchestrator",
+        pluginId: "fake",
+      );
+      enabled = {};
+
+      final pivot = boundToken(groups: SesoriToolGroupIds.pivot, backendSessionId: "backend-orchestrator");
+      final other = boundToken(groups: SesoriToolGroupIds.pivot, backendSessionId: "backend-s1");
+
+      expect(await service.groupsFor(token: pivot), SesoriToolGroupIds.pivot);
+      expect(await service.groupsFor(token: other), isEmpty);
+    });
+
+    test("a pivot session never gets tasks or pages; any other session keeps only the groups still on", () async {
+      final profiles = await loadTestSesoriProfiles(database: db);
+      final profile = await profiles.createProfile(name: "Work", orchestratorPluginId: "fake");
+      await insertSession(sessionId: "orchestrator", backendSessionId: "backend-orchestrator");
+      await agents.addAgent(
+        profileId: profile.id,
+        role: SesoriAgentRole.orchestrator,
+        name: "Sesori",
+        label: null,
+        sessionId: "orchestrator",
+        pluginId: "fake",
+      );
+      final minted = SesoriToolGroupIds.all.toSet();
+      enabled = tasksOnly;
+
+      expect(
+        await service.groupsFor(token: boundToken(groups: minted, backendSessionId: "backend-orchestrator")),
+        SesoriToolGroupIds.pivot,
+      );
+      expect(await service.groupsFor(token: boundToken(groups: minted, backendSessionId: "backend-s1")), tasksOnly);
     });
   });
 }
