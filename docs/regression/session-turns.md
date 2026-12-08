@@ -371,15 +371,23 @@ defaults and queued client sends coherent.
   while a prompt that starts later settles on that later result. Slash commands
   and model, effort, or permission-mode changes wait for a turn boundary
   instead of changing the active turn.
-- A Claude session stays busy while any background task the CLI reported
-  (`task_started`) is still running, even after the launching turn's result,
-  and returns to idle only after the last task notification and the wake-up
-  turn it triggers settle, so one continuous busy span covers launch →
-  background work → wake-up and the completion push fires once. The activity
+- A Claude session stays busy while any background sub-agent or workflow the
+  CLI reported (`task_started`) is still running, even after the launching
+  turn's result, and returns to idle only after the last task notification and
+  the wake-up turn it triggers settle. A shell (`local_bash`) left running
+  after the turn's result does not keep it busy: the reply is done, so the
+  session goes idle, the composer shows Send, and the completion push fires
+  when the reply ends. The process stays resident (no idle reap, and a plugin
+  update waits) until the shell ends. Its completion wakes the agent into a
+  new busy turn with its own completion push, and a prompt sent while it runs
+  starts a normal turn at once, neither queued nor steering. Failure signal: a
+  session with only a shell left running stays busy, the shell dies with an
+  idle reap, or a prompt sent meanwhile is held. The activity
   summary tells the work apart: a background workflow is the main agent's own
   work and keeps `mainAgentRunning` true, while a shell (`local_bash`, from
   `Bash` or `Monitor`) still running after the turn's result is listed in
-  `backgroundCommands` with the main agent stopped. Each entry carries the
+  `backgroundCommands` with the main agent stopped, and stays listed while
+  the session is idle. Each entry carries the
   task id, the first line of its command capped at 200 characters (null when
   no tool call named it), its start time, and `stoppable`. Mid-turn a shell
   stays main-agent work, since the CLI announces foreground shells with the
@@ -407,10 +415,10 @@ defaults and queued client sends coherent.
 - `POST /session/background-command/stop` stops one listed command and
   answers `stopped`, or `refused` with a sentence for the user. Claude sends
   `stop_task`; the CLI ends the shell with `status: stopped`, which opens no
-  wake-up turn, so the session settles idle once nothing else runs. A command
+  wake-up turn and, after the turn already ended, no second idle. A command
   that already ended answers `stopped`. A harness without the capability
-  answers a failure. Failure signal: a stopped command keeps the session busy,
-  or stopping it starts a wake-up turn.
+  answers a failure. Failure signal: a stopped command stays listed, starts a
+  wake-up turn, or sends a second completion push.
 - When a resumed Claude process closes a background task its transcript left
   running (`task_notification` with `reason: unfinished_at_resume`), the CLI
   ends that notice with a result of its own (`origin.kind:
@@ -1326,8 +1334,8 @@ and require authoritative lifecycle plus plugin settlement before claiming pass.
   shows a transient idle between the task notification and its wake-up turn;
   a shell still running after the turn's result, including one a finished
   sub-agent left running, is missing from `backgroundCommands` or keeps
-  `mainAgentRunning` true; a foreground shell mid-turn is listed as a
-  background command; the list's background-task count or Retrying label lags the
+  `mainAgentRunning` true, or keeps the session busy once the turn ended; a
+  foreground shell mid-turn is listed as a background command; the list's background-task count or Retrying label lags the
   transcript until the turn ends; a
   `<task-notification>` envelope renders as a user bubble, or a prompt that
   quotes the envelope disappears; sub-agent text appears in the root transcript.

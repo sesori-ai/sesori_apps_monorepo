@@ -407,7 +407,8 @@ credentials; a completed helper must not hide failed load, replay or teardown.
   CLI reported) is busy for lifecycle purposes: the idle reap does not arm, the plugin
   work state stays busy so a safe stop or suspension refuses, and only a forced stop, a
   full-scope session stop, delete, or process exit ends it. A main-agent-only stop
-  keeps the process resident for its tasks.
+  keeps the process resident for its tasks. A shell left running after the turn
+  keeps the process this way while the session's status reads idle.
 - Cursor keeps its process resident through the held-open root prompt and its
   running native sub-agent children, background ones included.
 - A busy harness conflicts explicitly, forcing needs confirmation and is sent once, the

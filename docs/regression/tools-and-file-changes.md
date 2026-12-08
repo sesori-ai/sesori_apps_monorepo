@@ -221,7 +221,8 @@ sub-agent parts, plus the signal that a tool changed files.
   `docs/HARNESS_CAPABILITIES.md`. Once the agent's turn has ended and only
   commands it left running in the background still work (the bridge lists
   them in `backgroundCommands`, with the main agent stopped and no sub-agent
-  running), a background commands row takes the same slot with the same ease:
+  running; the session is idle meanwhile, so the composer shows Send), a
+  background commands row takes the same slot with the same ease:
   a still terminal glyph, “1 command running in the background · 1h 42m”
   ticking from the earliest command's start (no time when none is known), and
   under it up to three commands, one muted monospace line each, ellipsized.
@@ -235,7 +236,8 @@ sub-agent parts, plus the signal that a tool changed files.
   The session's own Stop is unchanged. Which harnesses list commands, and stop
   them, is under “Background commands” in `docs/HARNESS_CAPABILITIES.md`.
   Failure signal: a session whose turn ended on a background shell shows
-  “Working…” or Running for as long as the shell runs, the row jumps instead
+  “Working…”, Running or the abort control for as long as the shell runs, the
+  commands row is missing while the session is idle, the row jumps instead
   of easing, or a Stop tap does nothing visible. A retry row replaces “Working…” or the
   sub-agent row, with the live sparkle and band, and folds away when the retry
   error clears. Streaming
