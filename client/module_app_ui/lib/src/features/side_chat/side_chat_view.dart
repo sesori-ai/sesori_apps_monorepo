@@ -54,6 +54,9 @@ class const SideChatView({
   /// Finds the header's button that starts a new chat.
   static const newChatButtonKey = ValueKey("sideChat.newChat");
 
+  /// Finds the header's button that merges the shown chat into the session.
+  static const mergeButtonKey = ValueKey("sideChat.merge");
+
   @override
   State<SideChatView> createState() => _SideChatViewState();
 }
@@ -74,6 +77,10 @@ class _SideChatViewState() extends State<SideChatView> {
 
   /// Each shown turn's key, by its index, to bring an answered turn into view.
   final Map<int, GlobalKey> _turnKeys = {};
+
+  /// Whether a merge request is in flight, so a second tap can't send it
+  /// twice.
+  bool _merging = false;
 
   @override
   void dispose() {
@@ -100,6 +107,28 @@ class _SideChatViewState() extends State<SideChatView> {
       variant: PregoPopupAlertsNotificationsVariant.warning,
       duration: PregoPopupAlertPresenter.defaultDuration,
     );
+  }
+
+  /// Merges the shown chat into the session. A merged chat closes the side
+  /// chat, since what it said now lives in the main chat.
+  Future<void> _merge() async {
+    if (_merging) return;
+    _merging = true;
+    final loc = context.loc;
+    final alerts = PregoPopupAlertPresenter.of(context);
+    final outcome = await context.read<SideChatCubit>().merge();
+    _merging = false;
+    if (!mounted) return;
+    final (title, variant) = switch (outcome) {
+      SideChatMergeOutcome.merged => (loc.sideChatMerged, PregoPopupAlertsNotificationsVariant.success),
+      SideChatMergeOutcome.bridgeUpdateRequired => (
+        loc.sideChatMergeBridgeUpdateRequired,
+        PregoPopupAlertsNotificationsVariant.warning,
+      ),
+      SideChatMergeOutcome.failed => (loc.sideChatMergeFailed, PregoPopupAlertsNotificationsVariant.warning),
+    };
+    if (outcome == SideChatMergeOutcome.merged) widget.onClose();
+    alerts.show(title: title, variant: variant, duration: PregoPopupAlertPresenter.defaultDuration);
   }
 
   void _openChat({required SideChat chat}) {
@@ -197,7 +226,7 @@ class _SideChatViewState() extends State<SideChatView> {
       listener: (_, _) {},
       child: Column(
         children: [
-          _buildHeader(state: state, canAsk: cubit.canAsk),
+          _buildHeader(state: state, canAsk: cubit.canAsk, canMerge: cubit.canMerge),
           Expanded(
             child: AnimatedSwitcher(
               duration: _motion(_fadeDuration),
@@ -262,7 +291,7 @@ class _SideChatViewState() extends State<SideChatView> {
     );
   }
 
-  Widget _buildHeader({required SideChatState state, required bool canAsk}) {
+  Widget _buildHeader({required SideChatState state, required bool canAsk, required bool canMerge}) {
     final loc = context.loc;
     final ready = state is SideChatReady ? state : null;
     final waiting = ready?.ask is SideQuestionWaiting;
@@ -280,7 +309,7 @@ class _SideChatViewState() extends State<SideChatView> {
       showGrabber: false,
       onBack: showingEarlier ? () => setState(() => _showingEarlier = false) : null,
       onClose: widget.onClose,
-      // One action holding both buttons: the header spaces its actions at
+      // One action holding all buttons: the header spaces its actions at
       // once, so a button coming or going there would shift its neighbour in
       // a single frame. Here each one eases its own slot open and shut.
       actions: ready == null || showingEarlier
@@ -299,6 +328,19 @@ class _SideChatViewState() extends State<SideChatView> {
                       count: ready.earlierChats.length,
                       waiting: waiting,
                       onPressed: () => setState(() => _showingEarlier = true),
+                      onPressedWhileWaiting: _sayWaitForAnswer,
+                    ),
+                  ),
+                  _HeaderSlot(
+                    visible: canMerge,
+                    gap: PregoSpacing.md,
+                    child: _HeaderButton(
+                      key: SideChatView.mergeButtonKey,
+                      icon: TablerRegular.arrow_merge,
+                      label: loc.sideChatMerge,
+                      count: null,
+                      waiting: waiting,
+                      onPressed: () => unawaited(_merge()),
                       onPressedWhileWaiting: _sayWaitForAnswer,
                     ),
                   ),

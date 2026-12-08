@@ -18,7 +18,23 @@ sealed class SideChatState with _$SideChatState {
     required List<SideChat> earlierChats,
     required SideChatThread thread,
     required SideQuestionAsk ask,
+
+    /// Whether the bridge can merge a side chat into its session; false
+    /// until the chats have loaded, and from bridges without the route.
+    required bool supportsMerge,
   }) = SideChatReady;
+}
+
+/// How merging the shown side chat into its session ended.
+enum SideChatMergeOutcome() {
+  /// The bridge took the merge on; it summarizes and delivers it on its own.
+  merged,
+
+  /// The bridge has no merge route, so nothing was sent.
+  bridgeUpdateRequired,
+
+  /// The request failed; nothing was merged.
+  failed,
 }
 
 /// The side chat being shown.

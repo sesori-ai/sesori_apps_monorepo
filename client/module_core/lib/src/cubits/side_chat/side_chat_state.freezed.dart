@@ -111,7 +111,7 @@ String toString() {
 
 
 class SideChatReady implements SideChatState {
-  const SideChatReady({required  List<SideChat> earlierChats, required this.thread, required this.ask}): _earlierChats = earlierChats;
+  const SideChatReady({required  List<SideChat> earlierChats, required this.thread, required this.ask, required this.supportsMerge}): _earlierChats = earlierChats;
   
 
 /// The session's other side chats, newest first by their last answer.
@@ -127,6 +127,9 @@ class SideChatReady implements SideChatState {
 
  final  SideChatThread thread;
  final  SideQuestionAsk ask;
+/// Whether the bridge can merge a side chat into its session; false
+/// until the chats have loaded, and from bridges without the route.
+ final  bool supportsMerge;
 
 /// Create a copy of SideChatState
 /// with the given fields replaced by the non-null parameter values.
@@ -138,18 +141,18 @@ $SideChatReadyCopyWith<SideChatReady> get copyWith => _$SideChatReadyCopyWithImp
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is SideChatReady&&const DeepCollectionEquality().equals(other.earlierChats, _earlierChats)&&(identical(other.thread, thread) || other.thread == thread)&&(identical(other.ask, ask) || other.ask == ask));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SideChatReady&&const DeepCollectionEquality().equals(other.earlierChats, _earlierChats)&&(identical(other.thread, thread) || other.thread == thread)&&(identical(other.ask, ask) || other.ask == ask)&&(identical(other.supportsMerge, supportsMerge) || other.supportsMerge == supportsMerge));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_earlierChats),thread,ask);
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_earlierChats),thread,ask,supportsMerge);
 }
 
 @override
 String toString() {
-    return 'SideChatState.ready(earlierChats: $earlierChats, thread: $thread, ask: $ask)';
+    return 'SideChatState.ready(earlierChats: $earlierChats, thread: $thread, ask: $ask, supportsMerge: $supportsMerge)';
 }
 
 
@@ -160,7 +163,7 @@ abstract mixin class $SideChatReadyCopyWith<$Res> implements $SideChatStateCopyW
   factory $SideChatReadyCopyWith(SideChatReady value, $Res Function(SideChatReady) _then) = _$SideChatReadyCopyWithImpl;
 @useResult
 $Res call({
- List<SideChat> earlierChats, SideChatThread thread, SideQuestionAsk ask
+ List<SideChat> earlierChats, SideChatThread thread, SideQuestionAsk ask, bool supportsMerge
 });
 
 
@@ -177,12 +180,13 @@ class _$SideChatReadyCopyWithImpl<$Res>
 
 /// Create a copy of SideChatState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? earlierChats = null,Object? thread = null,Object? ask = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? earlierChats = null,Object? thread = null,Object? ask = null,Object? supportsMerge = null,}) {
   return _then(SideChatReady(
 earlierChats: null == earlierChats ? _self._earlierChats : earlierChats // ignore: cast_nullable_to_non_nullable
 as List<SideChat>,thread: null == thread ? _self.thread : thread // ignore: cast_nullable_to_non_nullable
 as SideChatThread,ask: null == ask ? _self.ask : ask // ignore: cast_nullable_to_non_nullable
-as SideQuestionAsk,
+as SideQuestionAsk,supportsMerge: null == supportsMerge ? _self.supportsMerge : supportsMerge // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 

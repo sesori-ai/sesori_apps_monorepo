@@ -8578,11 +8578,47 @@ abstract class AppLocalizations {
   /// **'New side chat'**
   String get sideChatNew;
 
-  /// Shown when the user taps Send, New or Earlier in the side chat while a side question is still being answered.
+  /// Shown when the user taps Send, New, Earlier or Merge in the side chat while a side question is still being answered.
   ///
   /// In en, this message translates to:
   /// **'Wait for the answer to arrive first.'**
   String get sideChatWaitForAnswer;
+
+  /// Label of the side-chat sheet's header button that sends a summary of the shown side chat into the session's main chat.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge into chat'**
+  String get sideChatMerge;
+
+  /// Short confirmation after the side chat was merged into the session's main chat; the side chat closes.
+  ///
+  /// In en, this message translates to:
+  /// **'Side chat sent to the chat'**
+  String get sideChatMerged;
+
+  /// Shown when Merge into chat is tapped on a session whose bridge is too old to merge side chats.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Sesori on this computer to merge side chats.'**
+  String get sideChatMergeBridgeUpdateRequired;
+
+  /// Shown when merging the side chat into the session's main chat failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t merge this side chat. Try again.'**
+  String get sideChatMergeFailed;
+
+  /// Bold label of the folded line in a session's transcript where a side chat was merged into it. Tapping the line shows the summary that was sent.
+  ///
+  /// In en, this message translates to:
+  /// **'Side chat merged'**
+  String get sessionDetailSideChatMerged;
+
+  /// After 'Side chat merged ·' on the folded transcript line: how many question-and-answer exchanges the merged side chat held.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 exchange} other{{count} exchanges}}'**
+  String sessionDetailSideChatMergedExchanges(int count);
 
   /// Under an earlier side chat's first question in the list of earlier side chats: how many questions it holds.
   ///

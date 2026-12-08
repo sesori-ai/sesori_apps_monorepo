@@ -61,7 +61,7 @@ void main() {
     ).thenAnswer((_) => answer.future);
   });
 
-  Future<void> pumpView(WidgetTester tester, {bool isArchived = false}) async {
+  Future<void> pumpView(WidgetTester tester, {bool isArchived = false, VoidCallback? onClose}) async {
     // Made inside the test's fake-async zone, so its answer reaches the cubit.
     answer = Completer();
     final cubit = SideChatCubit(
@@ -87,7 +87,7 @@ void main() {
             child: SideChatView(
               scrollController: scrollController,
               harnessName: "Claude Code",
-              onClose: () {},
+              onClose: onClose ?? () {},
               autofocusQuestion: false,
             ),
           ),
@@ -117,6 +117,7 @@ void main() {
     await pumpView(tester);
     expect(find.text("Side question"), findsOneWidget);
     expect(find.byKey(SideChatView.newChatButtonKey), findsNothing, reason: "the chat is already new");
+    expect(find.byKey(SideChatView.mergeButtonKey), findsNothing, reason: "a new chat has nothing to merge");
 
     await ask(tester, "Where is the cache?");
 
@@ -321,6 +322,7 @@ void main() {
     expect(find.text("The lexer file."), findsOneWidget);
     expect(find.text("Which file holds the parser?"), findsNWidgets(2), reason: "the title and its bubble");
     expect(find.byKey(SideChatView.newChatButtonKey), findsOneWidget);
+    expect(find.byKey(SideChatView.mergeButtonKey), findsOneWidget);
   });
 
   testWidgets("an archived session opens on its newest chat, read-only", (tester) async {
@@ -331,6 +333,109 @@ void main() {
     expect(find.text("This session is archived. Its side chats are read-only."), findsOneWidget);
     expect(find.byKey(SideChatView.questionFieldKey), findsNothing);
     expect(find.byKey(SideChatView.newChatButtonKey), findsNothing);
+    expect(find.byKey(SideChatView.mergeButtonKey), findsNothing);
+  });
+
+  group("merging", () {
+    void listChats({required bool supportsMerge}) =>
+        when(
+          () => repository.listSideChats(sessionId: any(named: "sessionId")),
+        ).thenAnswer(
+          (_) async => ApiResponse.success(
+            SideChatListResponse(sideChats: [_newestChat, _earlierChat], supportsMerge: supportsMerge),
+          ),
+        );
+
+    Future<void> openEarlierChat(WidgetTester tester) async {
+      await tester.tap(find.byKey(SideChatView.earlierButtonKey));
+      await settle(tester);
+      await tester.tap(find.byKey(const ValueKey("chat-earlier")));
+      await settle(tester);
+    }
+
+    testWidgets("a merged chat closes the side chat and says so, sent once however often tapped", (tester) async {
+      listChats(supportsMerge: true);
+      final merged = Completer<ApiResponse<SuccessEmptyResponse>>();
+      when(
+        () => repository.mergeSideChat(
+          sessionId: any(named: "sessionId"),
+          sideChatId: any(named: "sideChatId"),
+        ),
+      ).thenAnswer((_) => merged.future);
+      var closes = 0;
+      await pumpView(tester, onClose: () => closes++);
+      await openEarlierChat(tester);
+
+      await tester.tap(find.byKey(SideChatView.mergeButtonKey));
+      await tester.tap(find.byKey(SideChatView.mergeButtonKey));
+      merged.complete(ApiResponse.success(const SuccessEmptyResponse()));
+      await tester.pump();
+
+      expect(closes, 1);
+      expect(find.text("Side chat sent to the chat"), findsOneWidget);
+      verify(() => repository.mergeSideChat(sessionId: "session-1", sideChatId: "chat-earlier")).called(1);
+      await settle(tester, step: const Duration(seconds: 4));
+    });
+
+    testWidgets("an older bridge says to update Sesori and sends nothing", (tester) async {
+      listChats(supportsMerge: false);
+      var closes = 0;
+      await pumpView(tester, onClose: () => closes++);
+      await openEarlierChat(tester);
+
+      await tester.tap(find.byKey(SideChatView.mergeButtonKey));
+      await tester.pump();
+
+      expect(find.text("Update Sesori on this computer to merge side chats."), findsOneWidget);
+      expect(closes, 0);
+      verifyNever(
+        () => repository.mergeSideChat(
+          sessionId: any(named: "sessionId"),
+          sideChatId: any(named: "sideChatId"),
+        ),
+      );
+      await settle(tester, step: const Duration(seconds: 4));
+    });
+
+    testWidgets("a failed merge keeps the side chat open and says so", (tester) async {
+      listChats(supportsMerge: true);
+      when(
+        () => repository.mergeSideChat(
+          sessionId: any(named: "sessionId"),
+          sideChatId: any(named: "sideChatId"),
+        ),
+      ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+      var closes = 0;
+      await pumpView(tester, onClose: () => closes++);
+      await openEarlierChat(tester);
+
+      await tester.tap(find.byKey(SideChatView.mergeButtonKey));
+      await tester.pump();
+
+      expect(find.text("Couldn't merge this side chat. Try again."), findsOneWidget);
+      expect(closes, 0);
+      await settle(tester, step: const Duration(seconds: 4));
+    });
+
+    testWidgets("while an answer is on its way, Merge says why instead of merging", (tester) async {
+      listChats(supportsMerge: true);
+      await pumpView(tester);
+      await openEarlierChat(tester);
+      await ask(tester, "And the queue?");
+
+      await tester.tap(find.byKey(SideChatView.mergeButtonKey));
+      await tester.pump();
+
+      expect(find.text("Wait for the answer to arrive first."), findsOneWidget);
+      verifyNever(
+        () => repository.mergeSideChat(
+          sessionId: any(named: "sessionId"),
+          sideChatId: any(named: "sideChatId"),
+        ),
+      );
+      answer.complete(ApiResponse.success(const AskSideQuestionResponse.refused(reason: SideQuestionRefusal.noAnswer)));
+      await settle(tester, step: const Duration(seconds: 4));
+    });
   });
 
   testWidgets("a thread that fits stays still while the earlier chats cover it", (tester) async {

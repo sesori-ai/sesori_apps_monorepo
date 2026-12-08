@@ -242,6 +242,7 @@ void main() {
           earlierChats: [],
           thread: SideChatThread.newChat(),
           ask: SideQuestionAsk.waiting(question: "from btw"),
+          supportsMerge: false,
         ),
         reason: "the sheet opens on the question, not a spinner",
       );
@@ -364,9 +365,11 @@ void main() {
           earlierChats: [_olderChat],
           thread: SideChatThread.existing(chat: _newerChat),
           ask: const SideQuestionAsk.idle(),
+          supportsMerge: false,
         ),
       );
       expect(cubit.canAsk, isFalse);
+      expect(cubit.canMerge, isFalse, reason: "an archived session's chats can't be merged");
       await cubit.ask(text: "why?");
 
       cubit.openChat(id: _olderChat.id);
@@ -402,6 +405,83 @@ void main() {
           reason: "$availability",
         );
       }
+    });
+  });
+
+  group("merging", () {
+    void listChats({required bool supportsMerge}) =>
+        when(
+          () => repository.listSideChats(sessionId: any(named: "sessionId")),
+        ).thenAnswer(
+          (_) async => ApiResponse.success(
+            SideChatListResponse(sideChats: [_newerChat, _olderChat], supportsMerge: supportsMerge),
+          ),
+        );
+
+    void answerMerge(ApiResponse<SuccessEmptyResponse> response) => when(
+      () => repository.mergeSideChat(
+        sessionId: any(named: "sessionId"),
+        sideChatId: any(named: "sideChatId"),
+      ),
+    ).thenAnswer((_) async => response);
+
+    test("keeps whether the bridge can merge from the list", () async {
+      listChats(supportsMerge: true);
+      expect((await ready(createCubit())).supportsMerge, isTrue);
+
+      listChats(supportsMerge: false);
+      expect((await ready(createCubit())).supportsMerge, isFalse);
+    });
+
+    test("only a stored chat with exchanges, where asking can, is mergeable", () async {
+      listChats(supportsMerge: true);
+      final cubit = createCubit();
+      await ready(cubit);
+      expect(cubit.canMerge, isFalse, reason: "a new chat has nothing to merge");
+
+      cubit.openChat(id: _olderChat.id);
+      expect(cubit.canMerge, isTrue);
+
+      final unavailable = createCubit(availability: SideQuestionAvailability.harnessUnsupported);
+      await ready(unavailable);
+      unavailable.openChat(id: _olderChat.id);
+      expect(unavailable.canMerge, isFalse);
+    });
+
+    test("merges the shown chat", () async {
+      listChats(supportsMerge: true);
+      answerMerge(ApiResponse.success(const SuccessEmptyResponse()));
+      final cubit = createCubit();
+      await ready(cubit);
+      cubit.openChat(id: _olderChat.id);
+
+      expect(await cubit.merge(), SideChatMergeOutcome.merged);
+      verify(() => repository.mergeSideChat(sessionId: "session-1", sideChatId: _olderChat.id)).called(1);
+    });
+
+    test("an older bridge needs an update and nothing is sent", () async {
+      listChats(supportsMerge: false);
+      final cubit = createCubit();
+      await ready(cubit);
+      cubit.openChat(id: _olderChat.id);
+
+      expect(await cubit.merge(), SideChatMergeOutcome.bridgeUpdateRequired);
+      verifyNever(
+        () => repository.mergeSideChat(
+          sessionId: any(named: "sessionId"),
+          sideChatId: any(named: "sideChatId"),
+        ),
+      );
+    });
+
+    test("a failed request reports failure", () async {
+      listChats(supportsMerge: true);
+      answerMerge(ApiResponse.error(ApiError.generic()));
+      final cubit = createCubit();
+      await ready(cubit);
+      cubit.openChat(id: _olderChat.id);
+
+      expect(await cubit.merge(), SideChatMergeOutcome.failed);
     });
   });
 
