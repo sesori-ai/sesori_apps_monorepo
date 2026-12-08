@@ -183,6 +183,20 @@ void main() {
     expect((cubit.state as InboxLoaded).waitingPages, isEmpty);
   });
 
+  test("closing the profile drops its lists and the load still on its way", () async {
+    final slow = Completer<ApiResponse<SesoriInbox>>();
+    when(() => inboxRepository.loadInbox(profileId: "main")).thenAnswer((_) => slow.future);
+    final cubit = createCubit();
+    await pumpEventQueue();
+
+    computer.add(const SesoriComputerState.pending());
+    await pumpEventQueue();
+    slow.complete(ApiResponse.success(SesoriInbox(pages: [_normalOld], todos: const [])));
+    await pumpEventQueue();
+
+    expect(cubit.state, const InboxState.loading());
+  });
+
   test("a failed first load fails, and Try again loads again", () async {
     when(
       () => inboxRepository.loadInbox(profileId: "main"),

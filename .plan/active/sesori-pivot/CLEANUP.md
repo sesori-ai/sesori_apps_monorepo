@@ -88,5 +88,6 @@ Each entry: what it is, where it lives, and why it is still needed.
 - `AgentQuestionPageSource` and `DismissibleQuestionPageSource`
   (`client/module_core/lib/src/services/`) feed an agent's 1.x session page
   (`send_page`) to the shared question page. They go with session pages,
-  together with `PendingPageCubit`'s dismiss, its required-answer gate
-  (`requiresAnswers`) and `showQuestionPage`; `InboxQuestionPageSource` stays.
+  together with `PendingPageCubit`'s dismiss and `showQuestionPage`. The
+  shared `requiresAnswers` gate stays for `InboxQuestionPageSource` and
+  `showInboxQuestionPage`.
