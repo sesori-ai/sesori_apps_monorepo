@@ -1,8 +1,8 @@
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../services/sesori_setup_service.dart";
-import "post_sesori_setup_handler.dart";
 import "request_handler.dart";
+import "sesori_setup_refusal_response.dart";
 
 /// Handles `POST /sesori/profiles`: adds an empty profile, with its own
 /// orchestrator on the harness asked for, to a computer where Sesori is set

@@ -16,6 +16,7 @@ import "package:sesori_bridge/src/routing/get_sesori_handler.dart";
 import "package:sesori_bridge/src/routing/post_sesori_profile_handler.dart";
 import "package:sesori_bridge/src/routing/post_sesori_setup_handler.dart";
 import "package:sesori_bridge/src/runtime/plugin_runtime.dart";
+import "package:sesori_bridge/src/services/check_in_service.dart";
 import "package:sesori_bridge/src/services/legacy_task_adoption_service.dart";
 import "package:sesori_bridge/src/services/sesori_setup_service.dart";
 import "package:sesori_bridge/src/services/session_creation_service.dart";
@@ -23,6 +24,7 @@ import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
+import "../../helpers/in_memory_bridge_settings_api.dart";
 import "../../helpers/plugin_lifecycle_test_support.dart";
 import "../../helpers/plugin_runtime_test_support.dart";
 import "../../helpers/sesori_roster_test_support.dart";
@@ -246,6 +248,11 @@ void main() {
     });
   });
 
+  /// The listed profile named [name]. Profiles made in the same millisecond
+  /// list in any order.
+  Future<SesoriProfileSummary> listed(String name) async =>
+      (await service.state()).profiles.singleWhere((profile) => profile.name == name);
+
   group("More than one profile", () {
     Future<SesoriSetupRefusal?> addRefusal({required String profileName, required String pluginId}) async {
       try {
@@ -264,8 +271,9 @@ void main() {
       expect(home.name, "Home");
       expect(home.openCount, 0);
       expect(home.orchestrator?.sessionId, "orchestrator-2");
-      final [work, listedHome] = (await service.state()).profiles;
-      expect(listedHome, home);
+      expect((await service.state()).profiles, hasLength(2));
+      expect(await listed("Home"), home);
+      final work = await listed("Work");
       expect(work.orchestrator?.sessionId, "orchestrator");
 
       // Each roster holds only its own orchestrator.
@@ -296,7 +304,7 @@ void main() {
     test("counts each profile's open questions and To-dos apart", () async {
       await service.setUp(profileName: "Work", pluginId: "fake");
       final home = await service.addProfile(profileName: "Home", pluginId: "fake");
-      final work = (await service.state()).profiles.first;
+      final work = await listed("Work");
 
       await pages.add(
         profileId: work.id,
@@ -330,20 +338,54 @@ void main() {
       expect(await openCounts(), {"Work": 1, "Home": 1});
     });
 
+    test("a profile added after setup checks in, drawing on the one daily cap the first profile uses", () async {
+      final settings = await loadTestBridgeSettings(config: null);
+      addTearDown(settings.dispose);
+      await settings.updateCheckIns(
+        checkIns: const CheckInSettings(cadenceMinutes: 60, quietHours: null, dailyCheckInCap: 3),
+      );
+      var now = DateTime(2026, 12, 8, 9);
+      final checkIns = CheckInService(
+        profiles: profiles,
+        agents: agents,
+        settings: settings,
+        notices: notices,
+        clock: Clock(() => now),
+      );
+      Future<List<String>> checkedInAt(DateTime at) async {
+        now = at;
+        notices.delivered.clear();
+        await checkIns.runDue();
+        await pumpEventQueue();
+        return [
+          for (final delivery in notices.delivered)
+            if (delivery.notice.detail == const SesoriNotice.checkIn()) delivery.sessionId,
+        ];
+      }
+
+      await service.setUp(profileName: "Work", pluginId: "fake");
+      await service.addProfile(profileName: "Home", pluginId: "fake");
+      expect(await checkedInAt(DateTime(2026, 12, 8, 9)), isEmpty);
+
+      expect(await checkedInAt(DateTime(2026, 12, 8, 10)), unorderedEquals(["orchestrator", "orchestrator-2"]));
+      // Both are due again, but only one check-in is left for the computer.
+      expect(await checkedInAt(DateTime(2026, 12, 8, 11)), hasLength(1));
+      expect(await checkedInAt(DateTime(2026, 12, 8, 12)), isEmpty);
+    });
+
     test("recovers a lost orchestrator in one profile and leaves the other untouched", () async {
       await service.setUp(profileName: "Work", pluginId: "fake");
       creation.failure = StateError("harness refused");
       await expectLater(service.addProfile(profileName: "Home", pluginId: "fake"), throwsStateError);
       creation.failure = null;
-      final [work, home] = (await service.state()).profiles;
-      expect(home.orchestrator, isNull);
+      final work = await listed("Work");
+      expect((await listed("Home")).orchestrator, isNull);
       notices.delivered.clear();
 
       await service.ensureOrchestrators();
 
-      final [workAfter, homeAfter] = (await service.state()).profiles;
-      expect(workAfter, work);
-      expect(homeAfter.orchestrator?.sessionId, "orchestrator-2");
+      expect(await listed("Work"), work);
+      expect((await listed("Home")).orchestrator?.sessionId, "orchestrator-2");
       final (:sessionId, :notice, timing: _) = notices.delivered.single;
       expect(sessionId, "orchestrator-2");
       expect(notice.detail, const SesoriNotice.sesoriRestarted(pluginId: "fake", harnessName: "fake"));
@@ -385,7 +427,7 @@ void main() {
       await service.setUp(profileName: "Work", pluginId: "fake");
       final home = await handler.handle(request: makeRequest("POST", "/sesori/profiles"), body: body);
       expect(home.name, "Home");
-      expect((await service.state()).profiles.last, home);
+      expect(await listed("Home"), home);
     });
 
     test("POST /sesori/setup answers 400 for a harness that cannot run Sesori", () async {
@@ -470,7 +512,9 @@ class _Notices() implements SessionNoticeService {
     required FutureOr<SessionNotice?> Function() build,
     required Future<void> Function()? onSent,
   }) async {
-    final notice = await build() ?? fail("the brief was not built");
+    // A check-in past the cap builds nothing.
+    final notice = await build();
+    if (notice == null) return SessionNoticeOutcome.nothingToSend;
     delivered.add((sessionId: sessionId, notice: notice, timing: timing));
     return SessionNoticeOutcome.sent;
   }
