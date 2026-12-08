@@ -19,7 +19,8 @@ enum WakeUpTool({
         "sleep or a polling loop: the user sees each wake-up in the Sesori app and can cancel it, and it survives a "
         "bridge restart. The prompt arrives as a message at its time, joining this session's running turn when "
         "the harness allows it and otherwise once the turn ends; a sub-agent's goes to its root session. Needs no approval unless it runs a command. A repeating wake-up "
-        "repeats until you call cancel_wakeup, so never set it again yourself.",
+        "repeats until you call cancel_wakeup, so never set it again yourself. Don't run caffeinate or another "
+        "keep-awake command for it: the Sesori bridge keeps this computer awake as the user's settings ask.",
     inputSchema: {
       "type": "object",
       "properties": {
