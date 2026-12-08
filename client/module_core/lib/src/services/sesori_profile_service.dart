@@ -82,6 +82,37 @@ class SesoriProfileService({
     return response;
   }
 
+  /// Adds the empty profile [profileName] to the current computer, with its
+  /// own orchestrator on the harness [pluginId]. The new profile opens on
+  /// success; a refusal or failure is returned for the caller to show.
+  Future<ApiResponse<SesoriProfileSummary>> addProfile({required String profileName, required String pluginId}) async {
+    final bridgeId = _connectionService.currentStatus.targetBridgeId;
+    final response = await _repository.addProfile(profileName: profileName, pluginId: pluginId);
+    final current = _computer.value;
+    final stillThere = current is SesoriComputerReady && current.bridgeId == bridgeId;
+    switch (response) {
+      case SuccessResponse(:final data) when stillThere:
+        // A load still in flight predates the new profile, so it is dropped.
+        ++_generation;
+        _chosenProfileIds[current.bridgeId] = data.id;
+        final profiles = [...current.sesori.profiles, data];
+        _publish(
+          state: current.copyWith(
+            sesori: current.sesori.copyWith(profiles: profiles),
+            openProfile: data,
+          ),
+        );
+        await _openProfileStore.write(bridgeId: current.bridgeId, profileId: data.id);
+      case SuccessResponse():
+        break;
+      case ErrorResponse():
+        // The bridge keeps a profile it stored before a later step failed;
+        // reloading lists it, as Sesori restarting.
+        await refresh();
+    }
+    return response;
+  }
+
   Future<void> _onStatus({required ConnectionStatus status}) async {
     final generation = ++_generation;
     final bridgeId = status.targetBridgeId;

@@ -31,6 +31,8 @@ export "src/features/scheduled_tasks/scheduled_task_editor_view.dart";
 export "src/features/scheduled_tasks/scheduled_tasks_view.dart" show ScheduledPageExit, ScheduledTasksView;
 export "src/features/sesori/sesori_first_run_view.dart";
 export "src/features/sesori/sesori_home_chrome.dart";
+export "src/features/sesori/sesori_new_profile_view.dart";
+export "src/features/sesori/sesori_profile_sheet.dart";
 export "src/features/sesori/sesori_status_view.dart";
 export "src/features/session_detail/composer_presentation_scope.dart";
 export "src/features/session_detail/question_page/question_page_screen.dart" show QuestionPageScreen;

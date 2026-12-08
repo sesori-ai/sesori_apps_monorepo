@@ -17,11 +17,13 @@ enum SesoriTab() {
   todos,
 }
 
-/// The header above every tab of Sesori's home: the open profile, the pages
-/// beside the chat, and, as on the session list, the computer and Settings.
+/// The header above every tab of Sesori's home: the open profile, which
+/// opens the profile sheet, the pages beside the chat, and, as on the session
+/// list, the computer and Settings.
 class const SesoriHomeHeader({
   super.key,
   required final String profileName,
+  required final VoidCallback onProfiles,
   required final VoidCallback onAgents,
   required final VoidCallback onCalendar,
   required final ComputerSwitchCallback onSwitchComputer,
@@ -42,12 +44,7 @@ class const SesoriHomeHeader({
             spacing: PregoSpacing.sm,
             children: [
               Expanded(
-                child: Text(
-                  loc.sesoriHomeTitle(profileName),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: prego.textTheme.textLg.bold.copyWith(color: prego.colors.textPrimary),
-                ),
+                child: _ProfileTitle(profileName: profileName, onPressed: onProfiles),
               ),
               PregoButtonsIconGlass(
                 key: const Key("sesori-header-agents"),
@@ -68,6 +65,54 @@ class const SesoriHomeHeader({
                 onPressed: onSettings,
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Sesori · `profile` ▾", cross-fading to the next profile's name on a
+/// switch.
+class const _ProfileTitle({required final String profileName, required final VoidCallback onPressed})
+    extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final prego = context.prego;
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: Semantics(
+        button: true,
+        hint: context.loc.sesoriProfilesSwitchHint,
+        child: InkWell(
+          key: const Key("sesori-header-profiles"),
+          borderRadius: BorderRadius.circular(PregoRadius.md),
+          onTap: onPressed,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: PregoSpacing.xs),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: PregoSpacing.xs,
+              children: [
+                Flexible(
+                  child: AnimatedSwitcher(
+                    duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 220),
+                    layoutBuilder: (current, previous) => Stack(
+                      alignment: AlignmentDirectional.centerStart,
+                      children: [...previous, ?current],
+                    ),
+                    child: Text(
+                      context.loc.sesoriHomeTitle(profileName),
+                      key: ValueKey(profileName),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: prego.textTheme.textLg.bold.copyWith(color: prego.colors.textPrimary),
+                    ),
+                  ),
+                ),
+                Icon(TablerRegular.chevron_down, size: PregoIconSize.sm, color: prego.colors.textTertiary),
+              ],
+            ),
           ),
         ),
       ),
@@ -173,7 +218,7 @@ class const _TabIcon({super.key, required final IconData icon, required final in
               opacity: animation,
               child: ScaleTransition(scale: animation, child: child),
             ),
-            child: count > 0 ? _Badge(key: ValueKey(count), count: count) : const SizedBox.shrink(),
+            child: count > 0 ? SesoriCountBadge(key: ValueKey(count), count: count) : const SizedBox.shrink(),
           ),
         ),
       ],
@@ -181,7 +226,8 @@ class const _TabIcon({super.key, required final IconData icon, required final in
   }
 }
 
-class const _Badge({super.key, required final int count}) extends StatelessWidget {
+/// How many items wait, as a small dark pill.
+class const SesoriCountBadge({super.key, required final int count}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final prego = context.prego;
