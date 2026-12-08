@@ -151,6 +151,21 @@ void main() {
     expect(loaded().composerRestorations, restorations + 1);
   });
 
+  test("text added during a message edit leaves the edit alone and comes back when it ends", () async {
+    await openSession(sideQuestions: SideQuestionAvailability.available);
+    cubit.saveComposerDraft(draft: ComposerDraft.typed(text: "Also"));
+    await cubit.editMessage(message: earlier);
+    cubit.saveComposerDraft(draft: ComposerDraft.typed(text: "edited"));
+
+    drafts.appendToSession(sessionId: _sessionId, text: "About SEO: ");
+    await pumpEventQueue();
+    expect(loaded().composerMode, isA<SessionComposerEditing>());
+    expect(cubit.composerDraft.text, "edited");
+
+    cubit.cancelEditing();
+    expect(cubit.composerDraft.text, "Also\nAbout SEO: ");
+  });
+
   test('"/btw " anywhere but the start stays plain text', () async {
     await openSession(sideQuestions: SideQuestionAvailability.available);
 

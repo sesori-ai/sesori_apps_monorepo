@@ -58,15 +58,12 @@ class AgentDetailCubit({
   }
 
   /// Adds [text] to what Sesori's composer holds, for the user to finish and
-  /// send. False while Sesori restarts and has no chat to add it to.
-  bool askSesori({required String text}) {
-    if (_profileService.computer.value case SesoriComputerReady(
-      openProfile: SesoriProfileSummary(orchestrator: final orchestrator?),
-    )) {
-      _composerDraftRepository.appendToSession(sessionId: orchestrator.sessionId, text: text);
-      return true;
-    }
-    return false;
+  /// send. While Sesori restarts it has no chat to add it to, which that chat
+  /// then says.
+  void askSesori({required String text}) {
+    final sessionId = _orchestratorSessionId;
+    if (sessionId == null) return;
+    _composerDraftRepository.appendToSession(sessionId: sessionId, text: text);
   }
 
   void _onComputer(SesoriComputerState computer) {

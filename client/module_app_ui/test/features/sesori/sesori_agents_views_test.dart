@@ -161,7 +161,6 @@ void main() {
   testWidgets("an agent's Talk tab shows the exchange and asks Sesori about the agent", (tester) async {
     final cubit = _MockAgentDetailCubit();
     when(() => cubit.state).thenReturn(_page);
-    when(() => cubit.askSesori(text: any(named: "text"))).thenReturn(true);
     var asked = 0;
     await tester.pumpWidget(
       _app(
