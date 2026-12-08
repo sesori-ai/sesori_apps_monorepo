@@ -23,6 +23,15 @@ _ActiveSession _$ActiveSessionFromJson(Map json) => _ActiveSession(
       : ActiveSessionSending.fromJson(
           Map<String, dynamic>.from(json['sending'] as Map),
         ),
+  backgroundCommands:
+      (json['backgroundCommands'] as List<dynamic>?)
+          ?.map(
+            (e) => ActiveSessionBackgroundCommand.fromJson(
+              Map<String, dynamic>.from(e as Map),
+            ),
+          )
+          .toList() ??
+      const [],
 );
 
 Map<String, dynamic> _$ActiveSessionToJson(_ActiveSession instance) =>
@@ -35,7 +44,28 @@ Map<String, dynamic> _$ActiveSessionToJson(_ActiveSession instance) =>
       'lastUserActivityAt': ?instance.lastUserActivityAt,
       'updatedAt': ?instance.updatedAt,
       'sending': ?instance.sending?.toJson(),
+      'backgroundCommands': instance.backgroundCommands
+          .map((e) => e.toJson())
+          .toList(),
     };
+
+_ActiveSessionBackgroundCommand _$ActiveSessionBackgroundCommandFromJson(
+  Map json,
+) => _ActiveSessionBackgroundCommand(
+  id: json['id'] as String,
+  command: json['command'] as String?,
+  startedAt: (json['startedAt'] as num?)?.toInt(),
+  stoppable: json['stoppable'] as bool,
+);
+
+Map<String, dynamic> _$ActiveSessionBackgroundCommandToJson(
+  _ActiveSessionBackgroundCommand instance,
+) => <String, dynamic>{
+  'id': instance.id,
+  'command': ?instance.command,
+  'startedAt': ?instance.startedAt,
+  'stoppable': instance.stoppable,
+};
 
 _ActiveSessionSending _$ActiveSessionSendingFromJson(Map json) =>
     _ActiveSessionSending(targetTitle: json['targetTitle'] as String?);

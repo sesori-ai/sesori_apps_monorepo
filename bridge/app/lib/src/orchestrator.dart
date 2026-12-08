@@ -221,6 +221,7 @@ import "routing/set_session_auto_continuation_handler.dart";
 import "routing/set_session_pinned_handler.dart";
 import "routing/start_catalog_import_handler.dart";
 import "routing/stop_accepting_edits_handler.dart";
+import "routing/stop_background_command_handler.dart";
 import "routing/stop_pull_request_watch_handler.dart";
 import "routing/submit_page_handler.dart";
 import "routing/update_scheduled_task_handler.dart";
@@ -1139,6 +1140,7 @@ class Orchestrator({
           pendingInteractionService: pendingInteractionService,
         ),
         StopAcceptingEditsHandler(permissionRepository: permissionRepository),
+        StopBackgroundCommandHandler(sessionRepository: sessionRepository),
         RenameProjectHandler(projectRepository: projectRepository),
         CreateProjectHandler(projectMutationService: projectMutationService),
         OpenProjectHandler(projectMutationService: projectMutationService),

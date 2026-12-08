@@ -4,6 +4,7 @@ import "dart:math";
 import "package:clock/clock.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
     show
+        BackgroundCommandStopPluginApi,
         BridgeDerivedProjectsPluginApi,
         BridgePluginApi,
         Log,
@@ -19,6 +20,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
         PluginProjectActivitySummary,
         PluginPromptOrigin,
         PluginQuotaReportingSupport,
+        PluginRefusalException,
         PluginSession,
         PluginSessionActivityAvailable,
         PluginSessionActivityUnavailable,
@@ -65,6 +67,7 @@ import "package:sesori_shared/sesori_shared.dart"
         SessionStatusRetry,
         SessionVariant,
         SideQuestionRefusal,
+        StopBackgroundCommandResponse,
         TaskRunFoldCalculator,
         matchTexts,
         projectOwnName,
@@ -971,6 +974,35 @@ class SessionRepository({
     );
   }
 
+  /// Stops one background command of [sessionId], leaving its turn and other
+  /// background work alone. A stopped backend holds no command, so there is
+  /// nothing left to stop and it answers stopped without starting one.
+  Future<StopBackgroundCommandResponse> stopBackgroundCommand({
+    required String sessionId,
+    required String commandId,
+  }) async {
+    const operation = SessionOperation.stopBackgroundCommand;
+    final binding = await _requireBinding(sessionId: sessionId, operation: operation);
+    final response = await _runtime.useIfActive(
+      pluginId: binding.pluginId,
+      operation: operation,
+      body: (plugin, _) async {
+        if (plugin case final BackgroundCommandStopPluginApi api) {
+          try {
+            await api.stopBackgroundCommand(sessionId: binding.backendSessionId, commandId: commandId);
+            return const StopBackgroundCommandResponse.stopped();
+          } on PluginRefusalException catch (error) {
+            // The plugin logged the harness's own answer; the user gets its sentence.
+            return StopBackgroundCommandResponse.refused(reason: error.userFacingReason);
+          }
+        }
+        // Only a client holding a summary from before a plugin change gets here.
+        return const StopBackgroundCommandResponse.refused(reason: "This harness cannot stop a background command.");
+      },
+    );
+    return response ?? const StopBackgroundCommandResponse.stopped();
+  }
+
   /// The prompts accepted for [sessionId] but not yet dispatched to its
   /// backend, in dispatch order, mapped to the shared wire model.
   ///
@@ -1585,13 +1617,30 @@ class SessionRepository({
 
   /// Whether [sessionId] is running by the rule the Running filter and the
   /// apps apply. Only active root sessions can be; an archived one never is.
-  Future<bool> isSessionRunning({required String sessionId}) async {
+  Future<bool> isSessionRunning({required String sessionId}) async => switch (await _activeSession(
+    sessionId: sessionId,
+  )) {
+    final active? => _runningCalculator.isRunning(session: active),
+    null => false,
+  };
+
+  /// Whether anything still runs for [sessionId]: it is running, or a command
+  /// it left running in the background still does. Actions that need the
+  /// session at rest check this rather than [isSessionRunning].
+  Future<bool> sessionHasWork({required String sessionId}) async => switch (await _activeSession(
+    sessionId: sessionId,
+  )) {
+    final active? => _runningCalculator.hasWork(session: active),
+    null => false,
+  };
+
+  Future<ActiveSession?> _activeSession({required String sessionId}) async {
     for (final summary in await getProjectActivitySummaries()) {
       for (final active in summary.activeSessions) {
-        if (active.id == sessionId) return _runningCalculator.isRunning(session: active);
+        if (active.id == sessionId) return active;
       }
     }
-    return false;
+    return null;
   }
 
   Future<_PluginActivityObservation> _collectPluginProjectActivity({
@@ -1639,6 +1688,7 @@ class SessionRepository({
       summaries: summaries,
       backendSessionIds: backendSessionIds,
       hydrations: hydrations,
+      canStopBackgroundCommands: plugin is BackgroundCommandStopPluginApi,
     );
   }
 
@@ -1665,6 +1715,7 @@ class SessionRepository({
         ],
         lastUserActivityAt: binding.lastUserMessageAt,
         updatedAt: binding.updatedAt,
+        canStopBackgroundCommands: observation.canStopBackgroundCommands,
       );
     }
 
@@ -2606,6 +2657,7 @@ class const _PluginActivityObservation({
   required final List<PluginProjectActivitySummary> summaries,
   required final Set<String> backendSessionIds,
   required final List<_ActiveRootHydration> hydrations,
+  required final bool canStopBackgroundCommands,
 });
 
 /// What the bridge saw of a session's busy runs in this process.

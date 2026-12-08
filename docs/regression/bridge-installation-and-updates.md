@@ -125,7 +125,8 @@ client's update steps shown wherever a feature needs a newer bridge.
     - **Restart now** asks Desktop to restart at once. The row shows "Restarting Sesori
       Desktop…" until the connection changes.
     - **Restart when idle** waits until no session has run on that computer for a
-      continuous 15 minutes. A running session resets the clock, and the clock starts
+      continuous 15 minutes. A running session, or one with a background command still
+      running, resets the clock, and the clock starts
       at the request when nothing runs.
   - While a restart is pending, the row says "Restarts after 15 quiet minutes" and
     offers **Cancel**. Its sheet offers **Restart now** and **Cancel scheduled

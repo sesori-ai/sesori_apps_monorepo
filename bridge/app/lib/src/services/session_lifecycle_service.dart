@@ -311,10 +311,10 @@ class SessionLifecycleService({
     return session;
   }
 
-  /// Stops a running session the way Stop does, sub-agents included, so no
-  /// turn keeps working unseen, or waits on input nobody can give, once it is
-  /// archived. The user asked to archive, so a failed, refused or slow stop
-  /// is logged and the archive goes on.
+  /// Stops a session with work the way Stop does, sub-agents and background
+  /// commands included, so nothing keeps working unseen, or waits on input
+  /// nobody can give, once it is archived. The user asked to archive, so a
+  /// failed, refused or slow stop is logged and the archive goes on.
   ///
   /// A worktree cleanup the archive would refuse is refused first, so a
   /// refused archive leaves the session running. Cleanup checks again after
@@ -325,7 +325,7 @@ class SessionLifecycleService({
     required bool force,
   }) async {
     final sessionId = storedSession.id;
-    if (!await _sessionRepository.isSessionRunning(sessionId: sessionId)) {
+    if (!await _sessionRepository.sessionHasWork(sessionId: sessionId)) {
       return;
     }
     if (deleteWorktree) {

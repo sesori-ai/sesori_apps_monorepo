@@ -16,6 +16,7 @@ import "../repositories/claude_session_process_repository.dart";
 import "../repositories/claude_transcript_catalog_repository.dart";
 import "../repositories/mappers/claude_content_mapper.dart";
 import "../repositories/mappers/claude_quota_interruption_mapper.dart";
+import "../repositories/mappers/claude_shell_command_mapper.dart";
 import "../repositories/models/claude_fork_result.dart";
 import "../repositories/models/claude_rewind_point.dart";
 
@@ -47,6 +48,10 @@ final class _QueuedPrompt({
 }) {
   bool dispatched = false;
 }
+
+/// A running shell task's command line, null when its call carried none, and
+/// when the bridge saw it start.
+final class const _CommandLaunch({required final String? command, required final DateTime startedAt});
 
 final class _SessionTurnState() {
   Future<void> dispatchTail = Future<void>.value();
@@ -87,8 +92,30 @@ final class _SessionTurnState() {
   /// the process resident but are not the main agent's work.
   final Set<String> subAgentOwnedTaskIds = {};
 
+  /// The command line and start of each running [ClaudeTaskType.command]
+  /// task, by task id.
+  final Map<String, _CommandLaunch> commandLaunches = {};
+
+  /// Command lines of `tool_use` calls whose task has not started yet, by
+  /// tool-use id: `task_started` names the call but not its command.
+  final Map<String, String> commandsByToolUseId = {};
+
   /// Whether the CLI is doing anything the bridge must keep the process for.
   bool get hasWork => pending > 0 || selfStartedTurn != null || runningTaskIds.isNotEmpty;
+
+  void forgetTask({required String taskId}) {
+    runningTaskIds.remove(taskId);
+    subAgentOwnedTaskIds.remove(taskId);
+    commandLaunches.remove(taskId);
+  }
+
+  /// Every resident task died with the process.
+  void forgetAllTasks() {
+    runningTaskIds.clear();
+    subAgentOwnedTaskIds.clear();
+    commandLaunches.clear();
+    commandsByToolUseId.clear();
+  }
 
   final List<_QueuedPrompt> queue = [];
   PluginQuotaInterruption? quotaCandidate;
@@ -138,22 +165,80 @@ final class ClaudeSessionService({
   });
 
   /// Whether the main agent itself works: a queued or self-started turn, or a
-  /// background shell or workflow it launched. Background sub-agents and the
-  /// tasks they run keep the session busy without it; the sub-agents report as
-  /// child sessions instead. A sub-agent's task still running once no
-  /// sub-agent runs counts as the main agent's, since no running child shows it.
+  /// background workflow it launched. Background sub-agents and the tasks
+  /// they run keep the session busy without it; the sub-agents report as
+  /// child sessions instead. A shell left running in the background is no
+  /// work of the agent either: it reports as a background command. A
+  /// sub-agent's task still running once no sub-agent runs counts as the main
+  /// agent's, since no running child shows it.
   bool isMainAgentRunning({required String sessionId}) => switch (_turns[sessionId]) {
     final state? =>
       state.pending > 0 ||
           state.selfStartedTurn != null ||
           state.runningTaskIds.entries.any(
             (task) =>
-                task.value != ClaudeTaskType.subAgent &&
-                (!state.subAgentOwnedTaskIds.contains(task.key) ||
-                    !state.runningTaskIds.containsValue(ClaudeTaskType.subAgent)),
+                task.value == ClaudeTaskType.other &&
+                (!state.subAgentOwnedTaskIds.contains(task.key) || !_runsSubAgent(state: state)),
           ),
     null => false,
   };
+
+  /// The shells [sessionId] left running in the background, oldest first.
+  ///
+  /// Empty while the main agent runs: the CLI announces a foreground shell
+  /// with the same frame as a background one, and only once the turn ended is
+  /// every shell still running certain to run in the background. A
+  /// sub-agent's own shell shows only once no sub-agent runs, since until then
+  /// the running child shows it.
+  List<PluginBackgroundCommand> backgroundCommands({required String sessionId}) {
+    final state = _turns[sessionId];
+    if (state == null || isMainAgentRunning(sessionId: sessionId)) return const [];
+    final runsSubAgent = _runsSubAgent(state: state);
+    return [
+      for (final MapEntry(key: taskId, value: launch) in state.commandLaunches.entries)
+        if (!runsSubAgent || !state.subAgentOwnedTaskIds.contains(taskId))
+          PluginBackgroundCommand(id: taskId, command: launch.command, startedAt: launch.startedAt),
+    ];
+  }
+
+  static bool _runsSubAgent({required _SessionTurnState state}) =>
+      state.runningTaskIds.containsValue(ClaudeTaskType.subAgent);
+
+  /// Stops one background shell with the CLI's `stop_task`, leaving the turn
+  /// and every other task running. A shell that already ended, or a process
+  /// that is gone, needs nothing more. The shell's `task_notification`
+  /// (`stopped`, which opens no wake-up turn) then settles the session.
+  Future<void> stopBackgroundCommand({required String sessionId, required String commandId}) async {
+    final state = _turns[sessionId];
+    // Every shell dies with its process, so one the bridge no longer holds,
+    // or one of a process that is gone, already ended.
+    if (state == null ||
+        !state.commandLaunches.containsKey(commandId) ||
+        !_processes.isResident(sessionId: sessionId)) {
+      return;
+    }
+    final failure = await _processes.stopTask(sessionId: sessionId, taskId: commandId);
+    if (failure == null) return;
+    final (:cause, :stackTrace) = failure;
+    if (cause is TimeoutException) {
+      Log.w("[claude] stop_task for $commandId of $sessionId got no answer", cause, stackTrace);
+      throw PluginRefusalException(
+        operation: "stop_task",
+        userFacingReason: "Claude Code did not answer the stop request.",
+        cause: cause,
+      );
+    }
+    // The process exited meanwhile, and the shell with it.
+    if (!state.commandLaunches.containsKey(commandId)) return;
+    // The CLI answers a shell that is gone or already ended with success, so
+    // an error is a refusal. Its own words name task ids: they stay in the log.
+    Log.w("[claude] stop_task for $commandId of $sessionId refused", cause, stackTrace);
+    throw PluginRefusalException(
+      operation: "stop_task",
+      userFacingReason: "Claude Code refused to stop this command.",
+      cause: cause,
+    );
+  }
 
   /// Named-session readiness, including retries, queued work and pending input.
   /// [sessionExists] establishes idle for a known nonresident transcript.
@@ -848,9 +933,7 @@ final class ClaudeSessionService({
         // allowing that transport backlog to enter the next user turn.
         await _processes.teardown(sessionId: sessionId);
       }
-      // Every resident task died with the process.
-      state.runningTaskIds.clear();
-      state.subAgentOwnedTaskIds.clear();
+      state.forgetAllTasks();
       if (identical(_turns[sessionId], state)) {
         _completeSelfStartedTurn(state: state);
         _settleIdle(sessionId: sessionId, state: state);
@@ -1050,8 +1133,7 @@ final class ClaudeSessionService({
           // and `--resume` does not rearm or restart them.
           state.wakeupAt = null;
           final hadWork = state.selfStartedTurn != null || state.runningTaskIds.isNotEmpty;
-          state.runningTaskIds.clear();
-          state.subAgentOwnedTaskIds.clear();
+          state.forgetAllTasks();
           _completeSelfStartedTurn(state: state);
           // Only work this exit ended may settle idle: the reap's own teardown
           // exits an already-idle session and must not rearm the reap.
@@ -1073,24 +1155,40 @@ final class ClaudeSessionService({
         // A sub-agent's shell can outlive the sub-agent, so it stays tracked
         // for the process, but it is not the main agent's work.
         if (message.ownedBySubAgent) state.subAgentOwnedTaskIds.add(taskId);
+        final command = switch (message.toolUseId) {
+          final toolUseId? => state.commandsByToolUseId.remove(toolUseId),
+          null => null,
+        };
+        if (message.taskType == ClaudeTaskType.command) {
+          state.commandLaunches[taskId] = _CommandLaunch(command: command, startedAt: _clock.now());
+        }
       case ClaudeTaskNotificationMessage(taskId: final taskId?):
-        state.runningTaskIds.remove(taskId);
-        state.subAgentOwnedTaskIds.remove(taskId);
+        state.forgetTask(taskId: taskId);
         // A stopped task opens no wake-up turn; if it was the last work, the
         // session is idle now rather than at some later turn.
         _settleIdle(sessionId: sessionId, state: state);
+      case ClaudeAssistantMessage():
+        // Main- and sub-agent calls alike: a sub-agent's shell can outlive it.
+        for (final toolUse in const ClaudeContentMapper().toolUses(content: message.message["content"])) {
+          if (ClaudeShellCommandMapper.command(input: toolUse.input) case final command?) {
+            state.commandsByToolUseId[toolUse.id] = command;
+          }
+        }
+      case ClaudeResultMessage():
+        // A call's task starts before its result returns, so a command whose
+        // task has not started by the turn's end never runs as a task.
+        state.commandsByToolUseId.clear();
       case ClaudeUserMessage(parentToolUseId: null):
         switch (message.toolUseResult) {
           case ClaudeToolUseResultAsyncLaunched(:final agentId):
             state.runningTaskIds.putIfAbsent(agentId, () => ClaudeTaskType.subAgent);
           case ClaudeToolUseResultCompleted(agentId: final agentId?):
-            state.runningTaskIds.remove(agentId);
+            state.forgetTask(taskId: agentId);
           case ClaudeToolUseResultCompleted() || ClaudeToolUseResultAbsent() || ClaudeToolUseResultUnknown():
             break;
         }
         for (final notification in message.taskNotifications) {
-          state.runningTaskIds.remove(notification.taskId);
-          state.subAgentOwnedTaskIds.remove(notification.taskId);
+          state.forgetTask(taskId: notification.taskId);
         }
         if (message.taskNotifications.isNotEmpty) _settleIdle(sessionId: sessionId, state: state);
       case ClaudeInitMessage() ||
@@ -1099,10 +1197,8 @@ final class ClaudeSessionService({
           ClaudeTaskStartedMessage() ||
           ClaudeTaskNotificationMessage() ||
           ClaudeApiRetryMessage() ||
-          ClaudeAssistantMessage() ||
           ClaudeUserMessage() ||
           ClaudeStreamEventMessage() ||
-          ClaudeResultMessage() ||
           ClaudeControlRequestMessage() ||
           ClaudeControlCancelRequestMessage() ||
           ClaudeControlResponseMessage() ||

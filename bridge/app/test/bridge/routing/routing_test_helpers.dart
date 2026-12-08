@@ -504,6 +504,22 @@ class FakeSessionRepository({
   @override
   Future<bool> isSessionRunning({required String sessionId}) async => false;
 
+  @override
+  Future<bool> sessionHasWork({required String sessionId}) async => false;
+
+  /// What [stopBackgroundCommand] answers, and the commands it was asked to stop.
+  StopBackgroundCommandResponse stopBackgroundCommandResponse = const StopBackgroundCommandResponse.stopped();
+  final List<({String sessionId, String commandId})> stoppedBackgroundCommands = [];
+
+  @override
+  Future<StopBackgroundCommandResponse> stopBackgroundCommand({
+    required String sessionId,
+    required String commandId,
+  }) async {
+    stoppedBackgroundCommands.add((sessionId: sessionId, commandId: commandId));
+    return stopBackgroundCommandResponse;
+  }
+
   /// Quietness by session id; a session absent here reads as quiet.
   final Map<String, SessionQuietness> quietness = {};
 

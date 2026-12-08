@@ -53,12 +53,13 @@ class DesktopUpdateRestartService({required final ControlChannelClient _client})
     });
   }
 
-  /// While a request waits, a running session stops the idle clock and the
-  /// last one finishing starts a fresh [idleWindow].
+  /// While a request waits, a session with work, a background command
+  /// included, stops the idle clock and the last one finishing starts a fresh
+  /// [idleWindow].
   void handleProjectsSummary({required SesoriProjectsSummary summary}) {
     _runningSessionCount = summary.projects
         .expand((project) => project.activeSessions)
-        .where((session) => _runningCalculator.isRunning(session: session))
+        .where((session) => _runningCalculator.hasWork(session: session))
         .length;
     if (_offer.value is! DesktopUpdateOfferRestartWhenIdle) return;
     if (_runningSessionCount > 0) {
