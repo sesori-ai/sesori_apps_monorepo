@@ -58,4 +58,5 @@ MessagePart _tool({required String title, required String? shellCommand}) => Mes
     output: "clean",
     error: null,
   ),
+  sesoriTool: null,
 );

@@ -212,6 +212,7 @@ List<PluginMessageWithParts> _replay({required List<Map<String, dynamic>> frames
       sessionUpdateNormalizer: mapper.normalizeSessionUpdate,
       shellCommandResolver: null,
       toolNameResolver: null,
+      sesoriToolResolver: null,
       sessionId: _sessionId,
       agentId: "hermes",
       initialUserMessage: null,

@@ -37,6 +37,7 @@ AcpReplayCollector _collector({required AcpEventMapper mapper}) => AcpReplayColl
   sessionUpdateNormalizer: mapper.normalizeSessionUpdate,
   shellCommandResolver: mapper.shellCommandForToolUpdate,
   toolNameResolver: mapper.toolNameForToolUpdate,
+  sesoriToolResolver: mapper.sesoriToolForToolUpdate,
   sessionId: "s",
   agentId: "antigravity",
   initialUserMessage: null,

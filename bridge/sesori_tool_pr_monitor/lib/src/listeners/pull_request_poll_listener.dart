@@ -8,7 +8,8 @@ import "../services/pull_request_watch_service.dart";
 /// only while a session watching it is still granted the group, so watches
 /// stay stored while the user has it off and resume with it.
 ///
-/// The app shows watches only while the group is on, so turning it off
+/// The app shows a session's watches only while it is granted the group, so
+/// turning the group off
 /// republishes their sessions at once, and turning it on polls first, so
 /// they come back with fresh statuses.
 class PullRequestPollListener({
@@ -42,14 +43,17 @@ class PullRequestPollListener({
   }
 
   /// Runs after any tick in flight, so polls never overlap. Turning the group
-  /// on polls and restarts the ticks.
+  /// on polls and restarts the ticks; turning it off keeps them, for the
+  /// sessions still granted it.
   void _onEnabledChanged(bool enabled) {
     final previous = _tick;
     _tick = () async {
       await previous;
-      _timer?.cancel();
       if (_disposed) return;
-      if (enabled) await _run();
+      if (enabled) {
+        _timer?.cancel();
+        await _run();
+      }
       try {
         await _service.announceAll();
       } on Object catch (error, stackTrace) {

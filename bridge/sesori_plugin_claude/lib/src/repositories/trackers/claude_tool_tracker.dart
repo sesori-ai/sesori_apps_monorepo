@@ -5,6 +5,7 @@ import "../../models/claude_subagent_session_id.dart";
 import "../../models/claude_task_notification.dart";
 import "../../models/claude_task_status.dart";
 import "../../models/claude_tool_use_result.dart";
+import "../mappers/claude_sesori_tool_mapper.dart";
 import "../mappers/claude_shell_command_mapper.dart";
 import "../mappers/claude_task_status_mapping.dart";
 import "../mappers/claude_tool_title_mapper.dart";
@@ -36,6 +37,7 @@ sealed class const ClaudeTrackedTool({
       messageID: messageId,
       tool: name,
       state: state,
+      sesoriTool: ClaudeSesoriToolMapper.map(name: name),
     ),
     ClaudeTrackedTask(:final childSessionId) => switch (input) {
       {"description": final String description, "prompt": final String prompt} => PluginMessagePart.subtask(

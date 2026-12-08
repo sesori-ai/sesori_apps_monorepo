@@ -56,6 +56,24 @@ void main() {
     ),
   ]);
 
+  test("marks only calls to Sesori's MCP tools, however OMP runs them", () {
+    for (final (name, rawInput, expected) in <(String, Map<String, dynamic>, String?)>[
+      ("mcp__sesori_bridge_send_page", {}, "send_page"),
+      ("bash", {"command": "mcp__sesori_bridge_message_agent --agent-id a1 --message hi"}, "message_agent"),
+      ("bash", {"command": "mcp__sesori_bridge_send_page --help"}, null),
+      ("bash", {"command": "ls mcp__sesori_bridge_send_page"}, null),
+      ("write", {"path": "xd://mcp__sesori_bridge_send_page", "content": "{}"}, "send_page"),
+      ("write", {"path": "/repo/mcp__sesori_bridge_send_page"}, null),
+      ("mcp__github_search", {}, null),
+    ]) {
+      expect(
+        mapper.sesoriToolForToolUpdate(update: {"name": name, "rawInput": rawInput}),
+        expected,
+        reason: "$name $rawInput",
+      );
+    }
+  });
+
   test("a start shows the running row and a successful end settles it as an automatic compaction", () {
     final started = start();
     clock.current = DateTime.fromMillisecondsSinceEpoch(9000);
@@ -225,6 +243,7 @@ void main() {
           sessionUpdateNormalizer: mapper.normalizeSessionUpdate,
           shellCommandResolver: null,
           toolNameResolver: null,
+          sesoriToolResolver: null,
           sessionId: "session-1",
           agentId: OmpPluginIdentity.id,
           initialUserMessage: null,

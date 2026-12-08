@@ -474,6 +474,7 @@ class CodexEventMapper({
           output: _rolloutToolMapper.clipOutput(output: aggregatedOutput),
           error: null,
           attachments: const [],
+          sesoriTool: null,
         );
       case CodexFileChangeEventDto(:final changes):
         return _toolItemEvents(
@@ -487,6 +488,7 @@ class CodexEventMapper({
           output: _fileChangeOutput(changes: changes),
           error: null,
           attachments: const [],
+          sesoriTool: null,
         );
       case null:
         break;
@@ -507,6 +509,7 @@ class CodexEventMapper({
           tool: tool ?? "mcp",
           shellCommand: null,
           title: _mcpToolTitle(server: server, tool: tool),
+          sesoriTool: _rolloutToolMapper.sesoriToolForMcpItem(server: server, tool: tool),
           status: _parsedToolStatus(status: status, completed: completed),
           time: time,
           output: _imageBearingToolOutput(content: content),
@@ -553,6 +556,7 @@ class CodexEventMapper({
                   ),
             ],
           ),
+          sesoriTool: null,
         );
       // The tool lifecycle tracker projects every image generation before the
       // plugin reaches this mapper.
@@ -616,6 +620,7 @@ class CodexEventMapper({
           output: null,
           error: null,
           attachments: const [],
+          sesoriTool: null,
         );
       case "contextCompaction":
         // Codex reports no failure, tokens, trigger or live summary: a missing
@@ -662,6 +667,7 @@ class CodexEventMapper({
     required String? title,
     required String? output,
     required String? error,
+    required String? sesoriTool,
   }) {
     return [
       BridgeSseMessageUpdated(
@@ -681,6 +687,7 @@ class CodexEventMapper({
             error: error ?? (status == PluginToolStatus.error ? output : null),
             attachments: attachments,
           ),
+          sesoriTool: sesoriTool,
         ),
       ),
     ];

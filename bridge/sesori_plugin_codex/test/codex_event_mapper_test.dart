@@ -1717,6 +1717,27 @@ void main() {
       expect(part.state.error, "element not found");
       expect(part.state.attachments, hasLength(4));
       expect(part.state.attachments, everyElement(isA<PluginMessageAttachmentInlineImage>()));
+      expect(part.sesoriTool, isNull);
+    });
+
+    test("mcpToolCall on the Sesori server is marked", () {
+      final events = mapper.mapParsed(
+        notification: const CodexServerNotification(
+          method: "item/started",
+          params: {
+            "threadId": "t-1",
+            "item": {
+              "type": "mcpToolCall",
+              "id": "i-sesori",
+              "server": "sesori_bridge",
+              "tool": "send_page",
+              "status": "inProgress",
+            },
+          },
+        ),
+      );
+
+      expect(events.whereType<BridgeSseMessagePartUpdated>().single.part.sesoriTool, "send_page");
     });
 
     test("dynamicToolCall streams a running tool and its completed output", () {

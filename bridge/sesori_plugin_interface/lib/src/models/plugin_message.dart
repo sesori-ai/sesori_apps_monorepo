@@ -85,6 +85,11 @@ sealed class const PluginMessagePart._() with _$PluginMessagePart {
     required String messageID,
     required String? tool,
     required PluginToolState state,
+
+    /// The Sesori MCP tool this part calls, by its bare name such as
+    /// `send_page`, whatever name the harness gives it. Null for every other
+    /// tool, and wherever the harness hides which server a tool belongs to.
+    required String? sesoriTool,
   }) = PluginMessagePartTool;
 
   @FreezedUnionValue("subtask")
@@ -197,7 +202,8 @@ sealed class const PluginMessagePart._() with _$PluginMessagePart {
     required String messageID,
     required String tool,
     required PluginToolState state,
-  }) => .tool(id: id, sessionID: sessionID, messageID: messageID, tool: tool, state: state);
+    required String? sesoriTool,
+  }) => .tool(id: id, sessionID: sessionID, messageID: messageID, tool: tool, state: state, sesoriTool: sesoriTool);
 }
 
 /// A backend-normalized attachment that is safe to expose outside the plugin.

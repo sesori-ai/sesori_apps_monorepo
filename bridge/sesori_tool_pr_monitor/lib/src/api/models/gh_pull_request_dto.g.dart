@@ -331,23 +331,6 @@ _GhLabelConnectionDto _$GhLabelConnectionDtoFromJson(Map json) =>
 _GhLabelDto _$GhLabelDtoFromJson(Map json) =>
     _GhLabelDto(name: json['name'] as String);
 
-_GhLabeledEventConnectionDto _$GhLabeledEventConnectionDtoFromJson(Map json) =>
-    _GhLabeledEventConnectionDto(
-      nodes: (json['nodes'] as List<dynamic>)
-          .map(
-            (e) =>
-                GhLabeledEventDto.fromJson(Map<String, dynamic>.from(e as Map)),
-          )
-          .toList(),
-    );
-
-_GhLabeledEventDto _$GhLabeledEventDtoFromJson(Map json) => _GhLabeledEventDto(
-  actor: json['actor'] == null
-      ? null
-      : GhActorDto.fromJson(Map<String, dynamic>.from(json['actor'] as Map)),
-  label: GhLabelDto.fromJson(Map<String, dynamic>.from(json['label'] as Map)),
-);
-
 _GhThreadReplyDto _$GhThreadReplyDtoFromJson(Map json) => _GhThreadReplyDto(
   comment: GhThreadReplyCommentDto.fromJson(
     Map<String, dynamic>.from(json['comment'] as Map),

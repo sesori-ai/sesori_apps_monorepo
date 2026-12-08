@@ -17,6 +17,7 @@ import "package:sesori_app_ui/src/features/session_detail/widgets/handoff_card.d
 import "package:sesori_app_ui/src/features/session_detail/widgets/handoff_marker_row.dart";
 import "package:sesori_app_ui/src/features/session_detail/widgets/invocation_card.dart";
 import "package:sesori_app_ui/src/features/session_detail/widgets/sent_bubble_landing.dart";
+import "package:sesori_app_ui/src/features/session_detail/widgets/side_chat_merged_row.dart";
 import "package:sesori_app_ui/src/features/session_detail/widgets/transcript_jump_notifier.dart";
 import "package:sesori_app_ui/src/features/session_detail/widgets/transcript_motion.dart";
 import "package:sesori_app_ui/src/features/session_detail/widgets/transcript_prompt_slot.dart";
@@ -1822,6 +1823,38 @@ void main() {
     expect(find.text("Future sender"), findsOneWidget);
   });
 
+  testWidgets("a merged side chat's notice folds to its line instead of a card", (tester) async {
+    const merged = MessageWithParts(
+      info: Message.assistant(
+        id: "merged",
+        sessionID: "session-1",
+        agent: null,
+        modelID: null,
+        providerID: null,
+        sender: MessageSender.sesori,
+        time: null,
+      ),
+      parts: [
+        MessagePart.text(
+          id: "merged-part",
+          sessionID: "session-1",
+          messageID: "merged",
+          text: "The cache lives in the store module.",
+          mergedSideChatExchanges: 2,
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      const _SessionDetailMessageListHarness(initialMessages: [merged], initialStreamingText: {}),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SystemMessageCard), findsNothing);
+    expect(find.byType(SideChatMergedRow), findsOneWidget);
+    expect(find.textContaining("Side chat merged · 2 exchanges", findRichText: true), findsOneWidget);
+    expect(find.text("The cache lives in the store module."), findsNothing, reason: "the summary stays folded");
+  });
+
   testWidgets("a Sesori notice about a page reopens it on tap; a notice without one is no button", (tester) async {
     final session = _MockSessionDetailCubit();
     whenListen(
@@ -1912,6 +1945,7 @@ void main() {
           output: null,
           error: null,
         ),
+        sesoriTool: null,
       );
       MessageWithParts assistant({
         required String id,
@@ -3731,6 +3765,7 @@ void main() {
           messageID: id,
           tool: "bash",
           state: ToolState(status: status, title: null, shellCommand: "make check", output: null, error: null),
+          sesoriTool: null,
         ),
       ],
     );
@@ -3788,6 +3823,7 @@ void main() {
           messageID: "assistant-1",
           tool: "read",
           state: ToolState(status: status, title: "notes.md", shellCommand: null, output: null, error: null),
+          sesoriTool: null,
         ),
         // Shows only once it streams.
         const MessagePart.text(id: "assistant-1-text", sessionID: "session-1", messageID: "assistant-1", text: ""),
@@ -4124,6 +4160,7 @@ void main() {
       messageID: "assistant-1",
       tool: "read",
       state: ToolState(status: status, title: id, shellCommand: null, output: null, error: null),
+      sesoriTool: null,
     );
     MessageWithParts assistant({required ToolStatus last}) => MessageWithParts(
       info: const Message.assistant(
@@ -4263,6 +4300,7 @@ void main() {
           messageID: id,
           tool: "read",
           state: ToolState(status: status, title: file, shellCommand: null, output: null, error: null),
+          sesoriTool: null,
         ),
       ],
     );
@@ -4347,6 +4385,7 @@ void main() {
               output: null,
               error: null,
             ),
+            sesoriTool: null,
           ),
         ],
       ),

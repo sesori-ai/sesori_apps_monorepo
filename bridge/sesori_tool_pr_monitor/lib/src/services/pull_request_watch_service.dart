@@ -73,17 +73,19 @@ class PullRequestWatchService({
   Future<String?> watchSessionOf({required SesoriToolCaller caller}) async =>
       (await _host.sessions(sessionIds: {caller.sessionId}))[caller.sessionId]?.rootSessionId;
 
-  /// Loads every stored watch. Each PR's first poll then compares each
-  /// watch's stored baseline with GitHub, so what changed while the bridge
-  /// was off is reported.
+  /// Loads every stored watch and its PR's readiness grant. Each PR's first
+  /// poll then compares each watch's stored baseline with GitHub, so what
+  /// changed while the bridge was off is reported.
   Future<void> resume() async {
     _config = await _watches.loadConfig();
     for (final (:sessionId, :watch) in await _watches.loadAll()) {
       // A merged watch whose last report was sent only stays listed.
       if (watch.baseline.state != PullRequestState.open) continue;
-      _runtimeOf(
+      final runtime = _runtimeOf(
         target: PullRequestTarget(owner: watch.owner, repo: watch.repo, number: watch.number),
-      ).watches.putIfAbsent(sessionId, () => _Watch(sessionId: sessionId, stored: watch, resumed: true));
+      );
+      runtime.watches.putIfAbsent(sessionId, () => _Watch(sessionId: sessionId, stored: watch, resumed: true));
+      if (watch.readinessGrant case final grant?) runtime.merge = runtime.merge.copyWith(grant: grant);
     }
   }
 
@@ -145,6 +147,7 @@ class PullRequestWatchService({
             snapshot: snapshot,
             autoMerge: autoMerge || _autoMerge(runtime: runtime),
           ),
+          readinessGrant: runtime.merge.grant,
         );
         await _watches.save(sessionId: sessionId, watch: stored);
         runtime.watches[sessionId] = _Watch(sessionId: sessionId, stored: stored, resumed: false);
@@ -461,8 +464,9 @@ class PullRequestWatchService({
   }) => _setAutoMerge(sessionId: sessionId, target: target, enabled: enabled, shown: null);
 
   /// The user's own auto-merge switch for [sessionId]'s watch, from the app.
-  /// Turning it on for an open PR that carries the ready label, while no
-  /// watch auto-merges it yet, is the user's merge approval: the one squash
+  /// Turning it on for an open PR whose ready label the bridge granted for
+  /// its current head and base, while no watch auto-merges it yet, is the
+  /// user's merge approval: the one squash
   /// merge at the last polled head happens at once, then a fresh poll shows
   /// its result. When that merge fails, auto-merge stays off. Anything else
   /// is [setAutoMerge].
@@ -664,7 +668,7 @@ class PullRequestWatchService({
   /// Updates the PR's activity clock and readiness from [snapshot] (spec
   /// §4, §6) and returns the PR as it now stands. The first snapshot after a
   /// restart is compared with each watch's stored baseline instead of a
-  /// previous poll; for readiness, only a head no baseline has counts.
+  /// previous poll, and readiness with the stored grant.
   Future<PullRequestSnapshot> _applySnapshot({
     required _PullRequestRuntime runtime,
     required PullRequestSnapshot snapshot,
@@ -726,10 +730,7 @@ class PullRequestWatchService({
           ? await _merges.applyFirstPoll(
               target: runtime.target,
               snapshot: snapshot,
-              // A new watch's first poll has no resumed watch and nothing missed.
-              reportedHead:
-                  runtime.watches.isEmpty ||
-                  runtime.watches.values.any((watch) => watch.stored.baseline.headSha == snapshot.headSha),
+              activity: activity,
               state: runtime.merge,
             )
           : await _merges.applyPoll(
@@ -1054,8 +1055,9 @@ class PullRequestWatchService({
     _announce(sessionIds: {sessionId});
   }
 
-  /// Stores each watch's status when the PR's last poll changed it. A merge
-  /// shows at once, while the watch waits to send its last report.
+  /// Stores each watch's status and the PR's readiness grant when the PR's
+  /// last poll changed them. A merge shows at once, while the watch waits to
+  /// send its last report.
   Future<void> _syncStatuses({required _PullRequestRuntime runtime}) async {
     final snapshot = runtime.snapshot;
     if (snapshot == null) return;
@@ -1063,23 +1065,27 @@ class PullRequestWatchService({
       // After a failed merge the PR waits for someone, not for auto-merge.
       PullRequestState.open => _readiness.watchStatus(
         snapshot: snapshot,
-        autoMerge: _autoMerge(runtime: runtime) && runtime.merge.failedMerge == null,
+        autoMerge: _autoMerge(runtime: runtime) && runtime.merge.grant?.failedMerge == null,
       ),
       PullRequestState.merged => _mergedStatus(runtime: runtime),
       // A closed PR's watches end with their next report.
       PullRequestState.closed => null,
     };
     if (status == null) return;
+    final grant = runtime.merge.grant;
     final changed = <String>{};
     for (final watch in [...runtime.watches.values]) {
-      if (watch.stored.status == status || watch.stored.status is PullRequestWatchStatusMerged) continue;
-      if (await _saveIfCurrent(
+      final statusChanged = watch.stored.status != status && watch.stored.status is! PullRequestWatchStatusMerged;
+      if (!statusChanged && watch.stored.readinessGrant == grant) continue;
+      final saved = await _saveIfCurrent(
         runtime: runtime,
         watch: watch,
-        stored: watch.stored.copyWith(status: status),
-      )) {
-        changed.add(watch.sessionId);
-      }
+        stored: watch.stored.copyWith(
+          status: statusChanged ? status : watch.stored.status,
+          readinessGrant: grant,
+        ),
+      );
+      if (saved && statusChanged) changed.add(watch.sessionId);
     }
     _announce(sessionIds: changed);
   }

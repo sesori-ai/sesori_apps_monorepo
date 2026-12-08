@@ -1043,7 +1043,6 @@ class Orchestrator({
       agents: _sesoriAgents,
       sessions: sessionRepository,
       sessionCreation: sessionCreationService,
-      mutations: sessionMutationDispatcher,
       notices: sessionNoticeService,
       plugins: _pluginLifecycleService,
     );

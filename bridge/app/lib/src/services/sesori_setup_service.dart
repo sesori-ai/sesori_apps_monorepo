@@ -9,7 +9,6 @@ import "../repositories/sesori_profile_repository.dart";
 import "../repositories/session_repository.dart";
 import "plugin_lifecycle_service.dart";
 import "session_creation_service.dart";
-import "session_mutation_dispatcher.dart";
 import "session_notice_service.dart";
 
 /// Why [SesoriSetupService.setUp] refused to set Sesori up.
@@ -38,7 +37,6 @@ class SesoriSetupService({
   required final SesoriAgentRepository _agents,
   required final SessionRepository _sessions,
   required final SessionCreationService _sessionCreation,
-  required final SessionMutationDispatcher _mutations,
   required final SessionNoticeService _notices,
   required final PluginLifecycleService _plugins,
 }) {
@@ -152,17 +150,20 @@ class SesoriSetupService({
   }) async {
     final session = await _sessionCreation.createSesoriSession(
       pluginId: pluginId,
-      register: ({required sessionId}) => _agents.addAgent(
-        profileId: profileId,
-        role: SesoriAgentRole.orchestrator,
-        name: "Sesori",
-        label: null,
-        sessionId: sessionId,
-        pluginId: pluginId,
-      ),
+      // With the session row, so the orchestrator never exists outside the
+      // roster or outside YOLO, and the brief's turn already runs in YOLO.
+      register: ({required sessionId}) async {
+        await _sessions.setApprovalOverride(sessionId: sessionId, approvalOverride: SessionApprovalMode.yolo);
+        await _agents.addAgent(
+          profileId: profileId,
+          role: SesoriAgentRole.orchestrator,
+          name: "Sesori",
+          label: null,
+          sessionId: sessionId,
+          pluginId: pluginId,
+        );
+      },
     );
-    // No turn has run yet, so the brief's turn already runs in YOLO.
-    await _mutations.setApprovalOverride(sessionId: session.id, approvalOverride: SessionApprovalMode.yolo);
     await _notices.deliver(
       sessionId: session.id,
       notice: SessionNotice(

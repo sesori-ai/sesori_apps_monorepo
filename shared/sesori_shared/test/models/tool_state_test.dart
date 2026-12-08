@@ -14,6 +14,22 @@ void main() {
       (part as MessagePartTool).state,
       const ToolState(status: ToolStatus.completed, title: null, shellCommand: "ls", output: "a.txt", error: "warn"),
     );
+    expect(part.sesoriTool, isNull);
+  });
+
+  test("a Sesori tool round-trips, and an unmarked tool sends no key", () {
+    const part = MessagePart.tool(
+      id: "part-1",
+      sessionID: "session-1",
+      messageID: "message-1",
+      tool: "mcp__sesori_bridge__send_page",
+      state: ToolState(status: ToolStatus.running, title: null, shellCommand: null, output: null, error: null),
+      sesoriTool: "send_page",
+    );
+
+    expect(part.toJson(), containsPair("sesoriTool", "send_page"));
+    expect(MessagePart.fromJson(part.toJson()), part);
+    expect((part as MessagePartTool).copyWith(sesoriTool: null).toJson().keys, isNot(contains("sesoriTool")));
   });
 
   test("a full state round-trips and keeps the keys a v1.9.0 app reads", () {
@@ -23,6 +39,7 @@ void main() {
       messageID: "message-1",
       tool: "bash",
       state: ToolState(status: ToolStatus.error, title: "t", shellCommand: "ls", output: "o", error: "e"),
+      sesoriTool: null,
     );
     final state = part.toJson()["state"] as Map<String, dynamic>;
 
@@ -44,6 +61,7 @@ void main() {
         shellCommand: "ls",
         attachments: [MessageAttachment.metadata(mime: "image/png", filename: "shot.png")],
       ),
+      sesoriTool: null,
     );
     final state = part.toJson()["state"] as Map<String, dynamic>;
 

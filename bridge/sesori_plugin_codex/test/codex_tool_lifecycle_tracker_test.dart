@@ -98,6 +98,32 @@ void main() {
     });
   }
 
+  for (final (namespace, name, sesoriTool) in [
+    ("mcp__sesori_bridge", "send_page", "send_page"),
+    ("mcp__sesori_bridge__", "send_page", "send_page"),
+    (null, "mcp__sesori_bridge__message_agent", "message_agent"),
+    ("mcp__github", "send_page", null),
+    (null, "shell", null),
+  ]) {
+    test("a rollout function call marks only Sesori's tools: $namespace $name", () {
+      final tools = tracker().observeRolloutLine(
+        threadId: "thread-1",
+        line: CodexRolloutLineDto.fromJson({
+          "type": "response_item",
+          "payload": {
+            "type": "function_call",
+            "call_id": "call-1",
+            "name": name,
+            "namespace": ?namespace,
+            "arguments": "{}",
+          },
+        }),
+      );
+
+      expect(tools.single.sesoriTool, sesoriTool);
+    });
+  }
+
   test("leaves commands native when rollout turn metadata is unavailable", () {
     final target = tracker();
     target.observeRolloutLine(

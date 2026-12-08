@@ -340,6 +340,7 @@ CodexRolloutFunctionCallDto _$CodexRolloutFunctionCallDtoFromJson(Map json) =>
       id: json['id'] as String?,
       callId: json['call_id'] as String,
       name: json['name'] as String,
+      namespace: json['namespace'] as String?,
       arguments: json['arguments'] as String,
       metadata: json['internal_chat_message_metadata_passthrough'] == null
           ? null

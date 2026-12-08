@@ -7,7 +7,10 @@ part "sesori_notice.g.dart";
 /// What a message Sesori sent into a session is about, so apps can show it as
 /// more than its summary line. Each kind carries everything it needs to
 /// display.
-// Only ever add optional or defaulted fields to an existing kind: `Message.fromJson` has no fallback for a known kind whose fields no longer fit.
+///
+/// Only ever add optional or defaulted fields to an existing kind; never
+/// remove, rename or retype one. `Message.fromJson` has no fallback for a
+/// known kind whose fields no longer fit.
 @Freezed(unionKey: "kind", fallbackUnion: "unknown", fromJson: true, toJson: true)
 sealed class SesoriNotice with _$SesoriNotice {
   /// Sesori now runs on the harness [harnessName], plugin [pluginId].

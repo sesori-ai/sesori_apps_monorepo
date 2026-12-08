@@ -92,4 +92,4 @@ MessageWithParts _message({required List<MessagePart> parts}) => MessageWithPart
 );
 
 MessagePart _tool({required ToolState state}) =>
-    MessagePart.tool(id: "p1", sessionID: "ses_a", messageID: "m1", tool: "bash", state: state);
+    MessagePart.tool(id: "p1", sessionID: "ses_a", messageID: "m1", tool: "bash", state: state, sesoriTool: null);

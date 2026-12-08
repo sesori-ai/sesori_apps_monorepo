@@ -63,7 +63,7 @@ void main() {
     const variants = <String, MessagePart>{
       "text": MessagePart.text(id: "part-1", sessionID: "session-1", messageID: "message-1"),
       "reasoning": MessagePart.reasoning(id: "part-1", sessionID: "session-1", messageID: "message-1"),
-      "tool": MessagePart.tool(id: "part-1", sessionID: "session-1", messageID: "message-1"),
+      "tool": MessagePart.tool(id: "part-1", sessionID: "session-1", messageID: "message-1", sesoriTool: null),
       "subtask": MessagePart.subtask(
         id: "part-1",
         sessionID: "session-1",

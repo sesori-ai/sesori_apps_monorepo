@@ -180,6 +180,7 @@ class const V2EventMapper({required final V2ModelMapper _modelMapper, required f
                 error: null,
                 attachments: [],
               ),
+              sesoriTool: V2MessageMapper.sesoriToolFor(toolName: event.name, state: null),
             ),
           ),
         ],

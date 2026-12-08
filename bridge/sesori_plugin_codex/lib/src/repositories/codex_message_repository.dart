@@ -584,6 +584,7 @@ class CodexMessageRepository({
               output: tool.output,
               time: tool.time,
               attachments: tool.attachments,
+              sesoriTool: tool.sesoriTool,
             ),
           ),
         ],
@@ -1107,6 +1108,7 @@ class CodexMessageRepository({
             error: status == PluginToolStatus.error ? output : null,
             attachments: attachments,
           ),
+          sesoriTool: null,
         ),
       ],
     );

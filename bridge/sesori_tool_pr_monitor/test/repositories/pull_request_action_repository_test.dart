@@ -209,38 +209,6 @@ void main() {
       ]);
       expect(await actions.removeReadyLabel(target: target), isFalse);
     });
-
-    test("is the user's own when they made its latest add, in any letter case", () async {
-      Future<bool> addedBySelf({required List<(String?, String)> events}) {
-        executor.enqueueStdout(
-          stdout: jsonEncode({
-            "data": {
-              "repository": {
-                "pullRequest": {
-                  "timelineItems": {
-                    "nodes": [
-                      for (final (login, label) in events)
-                        {
-                          "actor": login == null ? null : {"login": login, "__typename": "User"},
-                          "label": {"name": label},
-                        },
-                    ],
-                  },
-                },
-              },
-            },
-          }),
-        );
-        return actions.readyLabelAddedBySelf(target: target);
-      }
-
-      executor.enqueueStdout(stdout: "owner\n");
-      await actions.selfLogin();
-      expect(await addedBySelf(events: [("triager", "agent-ready"), ("owner", "Agent-Ready"), ("x", "bug")]), isTrue);
-      expect(await addedBySelf(events: [("owner", "agent-ready"), ("triager", "agent-ready")]), isFalse);
-      expect(await addedBySelf(events: [(null, "agent-ready")]), isFalse);
-      expect(await addedBySelf(events: []), isFalse);
-    });
   });
 
   group("reply", () {
