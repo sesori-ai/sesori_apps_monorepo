@@ -3686,7 +3686,7 @@
   "@sesoriFirstRunFailed": {"placeholders": {"harness": {"type": "String"}}},
   "sesoriFirstRunNone": "No AI on this computer can run Sesori yet.",
   "sesoriFirstRunSetUpAi": "Set up an AI",
-  "sesoriFirstRunFooter": "You can change this later in Settings › Sesori's AI.",
+  "sesoriFirstRunFooter": "Sesori's AI is shown in Settings.",
   "sesoriDefaultProfileName": "Main",
   "@sesoriDefaultProfileName": {"description": "Name of the first Sesori profile, created by the first run."},
   "settingsSesoriSection": "Sesori · {profile}",

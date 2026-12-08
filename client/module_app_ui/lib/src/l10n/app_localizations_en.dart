@@ -5581,7 +5581,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriFirstRunSetUpAi => 'Set up an AI';
 
   @override
-  String get sesoriFirstRunFooter => 'You can change this later in Settings › Sesori\'s AI.';
+  String get sesoriFirstRunFooter => 'Sesori\'s AI is shown in Settings.';
 
   @override
   String get sesoriDefaultProfileName => 'Main';

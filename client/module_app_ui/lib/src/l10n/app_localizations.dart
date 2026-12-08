@@ -9523,7 +9523,7 @@ abstract class AppLocalizations {
   /// No description provided for @sesoriFirstRunFooter.
   ///
   /// In en, this message translates to:
-  /// **'You can change this later in Settings › Sesori\'s AI.'**
+  /// **'Sesori\'s AI is shown in Settings.'**
   String get sesoriFirstRunFooter;
 
   /// Name of the first Sesori profile, created by the first run.
