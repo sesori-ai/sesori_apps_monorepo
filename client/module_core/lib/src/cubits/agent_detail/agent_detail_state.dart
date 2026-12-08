@@ -1,0 +1,39 @@
+import "package:freezed_annotation/freezed_annotation.dart";
+import "package:sesori_shared/sesori_shared.dart";
+
+import "../../services/models/sesori_agent_activity.dart";
+
+part "agent_detail_state.freezed.dart";
+
+/// One of the open profile's agents: what it and Sesori said, its work and
+/// what it knows.
+@Freezed()
+sealed class AgentDetailState with _$AgentDetailState {
+  const factory loading() = AgentDetailLoading;
+
+  /// The first load failed; a page already shown stays through later
+  /// failures.
+  const factory loadFailed() = AgentDetailLoadFailed;
+
+  /// The agent is not one of the open profile's, such as after another
+  /// profile opened.
+  const factory missing() = AgentDetailMissing;
+
+  const factory loaded({
+    required SesoriAgentSummary agent,
+    required SesoriAgentActivity activity,
+
+    /// What it and Sesori said to each other, oldest first.
+    required List<SesoriAgentMessage> messages,
+
+    /// Its open work items, oldest first.
+    required List<SesoriWorkItem> openItems,
+
+    /// Its recently completed items, newest first.
+    required List<SesoriWorkItem> doneItems,
+
+    /// The duties that add items to its list, oldest first.
+    required List<SesoriCalendarDuty> recurring,
+    required SesoriAgentSkills skills,
+  }) = AgentDetailLoaded;
+}

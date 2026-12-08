@@ -1,0 +1,172 @@
+import "package:mocktail/mocktail.dart";
+import "package:rxdart/rxdart.dart";
+import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_dart_core/testing.dart";
+import "package:sesori_shared/sesori_shared.dart";
+import "package:test/test.dart";
+
+import "../agents/sesori_agents_fixtures.dart";
+
+final _seo = agentSummary(id: "seo", pause: null);
+
+const _message = SesoriAgentMessage(
+  id: "m1",
+  direction: SesoriMessageDirection.toAgent,
+  text: "The Monday SEO check is due.",
+  createdAt: 1,
+  sentAt: 2,
+);
+
+SesoriWorkItem _item({required String id, required SesoriWorkCompletion? completion}) => SesoriWorkItem(
+  id: id,
+  name: id,
+  summary: null,
+  details: null,
+  subtasks: const [],
+  createdAt: 1,
+  updatedAt: 1,
+  completion: completion,
+);
+
+final _open = _item(id: "open", completion: null);
+final _done = _item(id: "done", completion: const SesoriWorkCompletion(completedAt: 5, note: null));
+final _seoDuty = calendarDuty(id: "monday", owner: "seo", nextDueAt: 10, label: null);
+
+const _skills = SesoriAgentSkills(instructions: "Keep reports short.", own: [], shared: []);
+
+void main() {
+  late MockSesoriProfileService profileService;
+  late MockAgentsRepository agentsRepository;
+  late MockCalendarRepository calendarRepository;
+  late MockSseEventTracker sseEventTracker;
+  late MockConnectionService connectionService;
+  late BehaviorSubject<SesoriComputerState> computer;
+  late BehaviorSubject<ConnectionStatus> status;
+
+  AgentDetailCubit createCubit() {
+    final cubit = AgentDetailCubit(
+      agentId: "seo",
+      profileService: profileService,
+      agentsService: SesoriAgentsService(agentsRepository: agentsRepository, calendarRepository: calendarRepository),
+      sseEventTracker: sseEventTracker,
+      connectionService: connectionService,
+    );
+    addTearDown(cubit.close);
+    return cubit;
+  }
+
+  setUp(() {
+    profileService = MockSesoriProfileService();
+    agentsRepository = MockAgentsRepository();
+    calendarRepository = MockCalendarRepository();
+    sseEventTracker = MockSseEventTracker();
+    connectionService = MockConnectionService();
+    computer = BehaviorSubject.seeded(readyComputer(profile: mainProfile));
+    status = BehaviorSubject.seeded(connectedStatus());
+    when(() => profileService.computer).thenAnswer((_) => computer.stream);
+    when(() => connectionService.status).thenAnswer((_) => status.stream);
+    when(() => agentsRepository.listAgents(profileId: "main")).thenAnswer((_) async => ApiResponse.success([_seo]));
+    when(() => agentsRepository.listAgents(profileId: "work")).thenAnswer((_) async => ApiResponse.success([]));
+    when(
+      () => agentsRepository.loadMessages(agentId: "seo"),
+    ).thenAnswer((_) async => ApiResponse.success(const [_message]));
+    when(() => agentsRepository.loadWork(agentId: "seo")).thenAnswer((_) async => ApiResponse.success([_open, _done]));
+    when(() => agentsRepository.loadSkills(agentId: "seo")).thenAnswer((_) async => ApiResponse.success(_skills));
+    when(() => calendarRepository.loadCalendar(profileId: any(named: "profileId"))).thenAnswer(
+      (_) async => ApiResponse.success(
+        SesoriCalendar(
+          from: 0,
+          until: 100,
+          duties: [
+            calendarDuty(id: "other", owner: "billing", nextDueAt: 10, label: null),
+            _seoDuty,
+          ],
+          occurrences: const [],
+        ),
+      ),
+    );
+  });
+
+  tearDown(() async {
+    await computer.close();
+    await status.close();
+    await sseEventTracker.onDispose();
+  });
+
+  test("loads the agent's talk, work split into open and done, its duties and skills", () async {
+    final cubit = createCubit();
+    expect(cubit.state, const AgentDetailState.loading());
+    await pumpEventQueue();
+
+    expect(
+      cubit.state,
+      AgentDetailState.loaded(
+        agent: _seo,
+        activity: const SesoriAgentActivity.idle(),
+        messages: const [_message],
+        openItems: [_open],
+        doneItems: [_done],
+        recurring: [_seoDuty],
+        skills: _skills,
+      ),
+    );
+  });
+
+  test("follows its session and loads again when a turn ends", () async {
+    final cubit = createCubit();
+    await pumpEventQueue();
+    clearInteractions(agentsRepository);
+
+    sseEventTracker.emitSessionActivity(runningSessions(["seo-session"], backgroundTasks: 1));
+    await pumpEventQueue();
+    expect((cubit.state as AgentDetailLoaded).activity, const SesoriAgentActivity.working(backgroundTasks: 1));
+    verifyNever(() => agentsRepository.loadWork(agentId: "seo"));
+
+    sseEventTracker.emitSessionActivity(const {});
+    await pumpEventQueue();
+    expect((cubit.state as AgentDetailLoaded).activity, const SesoriAgentActivity.idle());
+    verify(() => agentsRepository.loadWork(agentId: "seo")).called(1);
+  });
+
+  test("loads again when a turn of Sesori ends, which changes a paused agent's talk and work", () async {
+    createCubit();
+    await pumpEventQueue();
+    clearInteractions(agentsRepository);
+
+    sseEventTracker.emitSessionActivity(runningSessions(["sesori-session"]));
+    await pumpEventQueue();
+    verifyNever(() => agentsRepository.loadWork(agentId: "seo"));
+
+    sseEventTracker.emitSessionActivity(const {});
+    await pumpEventQueue();
+    verify(() => agentsRepository.loadWork(agentId: "seo")).called(1);
+  });
+
+  test("is missing once another profile without the agent opens", () async {
+    final cubit = createCubit();
+    await pumpEventQueue();
+
+    // The agent's own routes answer 404 once it is gone.
+    when(() => agentsRepository.loadWork(agentId: "seo")).thenAnswer((_) async => ApiResponse.error(GenericError()));
+    computer.add(readyComputer(profile: workProfile));
+    await pumpEventQueue();
+
+    expect(cubit.state, const AgentDetailState.missing());
+  });
+
+  test("shows a failed first load, and keeps a shown page through later failures", () async {
+    when(() => agentsRepository.loadSkills(agentId: "seo")).thenAnswer((_) async => ApiResponse.error(GenericError()));
+    final cubit = createCubit();
+    await pumpEventQueue();
+    expect(cubit.state, const AgentDetailState.loadFailed());
+
+    when(() => agentsRepository.loadSkills(agentId: "seo")).thenAnswer((_) async => ApiResponse.success(_skills));
+    await cubit.refresh();
+    expect(cubit.state, isA<AgentDetailLoaded>());
+
+    when(() => agentsRepository.loadWork(agentId: "seo")).thenAnswer((_) async => ApiResponse.error(GenericError()));
+    status.add(connectedStatus());
+    await pumpEventQueue();
+    expect((cubit.state as AgentDetailLoaded).openItems, [_open]);
+  });
+}

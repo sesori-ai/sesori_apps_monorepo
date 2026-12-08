@@ -1,0 +1,40 @@
+import "package:freezed_annotation/freezed_annotation.dart";
+import "package:sesori_shared/sesori_shared.dart";
+
+part "sesori_agent_loads.freezed.dart";
+
+/// A profile's agents, and when each one's next scheduled duty fires, in UTC
+/// milliseconds by agent id. An agent with no scheduled duty has no entry.
+@Freezed()
+abstract class SesoriAgentRoster with _$SesoriAgentRoster {
+  const factory({
+    required List<SesoriAgentSummary> agents,
+    required Map<String, int> nextDueAt,
+  }) = _SesoriAgentRoster;
+}
+
+/// One agent's page, or that the profile has no such agent.
+@Freezed()
+sealed class SesoriAgentPage with _$SesoriAgentPage {
+  /// The agent with what it said, its work, the duties it owns and its
+  /// skills.
+  const factory found({
+    required SesoriAgentSummary agent,
+    required List<SesoriAgentMessage> messages,
+    required List<SesoriWorkItem> work,
+    required List<SesoriCalendarDuty> recurring,
+    required SesoriAgentSkills skills,
+  }) = SesoriAgentPageFound;
+
+  /// The profile has no agent with that id, such as after it was removed.
+  const factory missing() = SesoriAgentPageMissing;
+}
+
+/// A profile's calendar with the names of the agents that own its duties.
+@Freezed()
+abstract class SesoriProfileCalendar with _$SesoriProfileCalendar {
+  const factory({
+    required SesoriCalendar calendar,
+    required Map<String, String> agentNames,
+  }) = _SesoriProfileCalendar;
+}
