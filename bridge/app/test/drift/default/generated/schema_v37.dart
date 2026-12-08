@@ -8597,50 +8597,53 @@ class SesoriAgentsCompanion extends UpdateCompanion<SesoriAgentsData> {
   }
 }
 
-mixin SesoriDutiesToColumns implements Insertable<SesoriDutiesData> {
+mixin SesoriQuestionPagesToColumns
+    implements Insertable<SesoriQuestionPagesData> {
   String get id;
   String get profileId;
-  String? get ownerAgentId;
-  String get name;
-  String? get label;
-  String get cadenceJson;
-  String get workTemplateJson;
-  int get enabled;
-  int? get nextDueAt;
-  int get needsReassignment;
+  String get pageJson;
+  String get priority;
+  String? get forAgentId;
+  String get status;
+  String? get outcomeJson;
   int get createdAt;
-  int get updatedAt;
+  int? get openedAt;
+  int? get settledAt;
+  int? get notifiedAt;
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<String>(id);
     map['profile_id'] = Variable<String>(profileId);
-    if (!nullToAbsent || ownerAgentId != null) {
-      map['owner_agent_id'] = Variable<String>(ownerAgentId);
+    map['page_json'] = Variable<String>(pageJson);
+    map['priority'] = Variable<String>(priority);
+    if (!nullToAbsent || forAgentId != null) {
+      map['for_agent_id'] = Variable<String>(forAgentId);
     }
-    map['name'] = Variable<String>(name);
-    if (!nullToAbsent || label != null) {
-      map['label'] = Variable<String>(label);
+    map['status'] = Variable<String>(status);
+    if (!nullToAbsent || outcomeJson != null) {
+      map['outcome_json'] = Variable<String>(outcomeJson);
     }
-    map['cadence_json'] = Variable<String>(cadenceJson);
-    map['work_template_json'] = Variable<String>(workTemplateJson);
-    map['enabled'] = Variable<int>(enabled);
-    if (!nullToAbsent || nextDueAt != null) {
-      map['next_due_at'] = Variable<int>(nextDueAt);
-    }
-    map['needs_reassignment'] = Variable<int>(needsReassignment);
     map['created_at'] = Variable<int>(createdAt);
-    map['updated_at'] = Variable<int>(updatedAt);
+    if (!nullToAbsent || openedAt != null) {
+      map['opened_at'] = Variable<int>(openedAt);
+    }
+    if (!nullToAbsent || settledAt != null) {
+      map['settled_at'] = Variable<int>(settledAt);
+    }
+    if (!nullToAbsent || notifiedAt != null) {
+      map['notified_at'] = Variable<int>(notifiedAt);
+    }
     return map;
   }
 }
 
-class SesoriDuties extends Table
-    with TableInfo<SesoriDuties, SesoriDutiesData> {
+class SesoriQuestionPages extends Table
+    with TableInfo<SesoriQuestionPages, SesoriQuestionPagesData> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
-  SesoriDuties(this.attachedDatabase, [this._alias]);
+  SesoriQuestionPages(this.attachedDatabase, [this._alias]);
   late final GeneratedColumn<String> id = GeneratedColumn<String>(
     'id',
     aliasedName,
@@ -8658,69 +8661,45 @@ class SesoriDuties extends Table
     $customConstraints:
         'NOT NULL REFERENCES sesori_profiles(id)ON DELETE CASCADE',
   );
-  late final GeneratedColumn<String> ownerAgentId = GeneratedColumn<String>(
-    'owner_agent_id',
+  late final GeneratedColumn<String> pageJson = GeneratedColumn<String>(
+    'page_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<String> priority = GeneratedColumn<String>(
+    'priority',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<String> forAgentId = GeneratedColumn<String>(
+    'for_agent_id',
     aliasedName,
     true,
     type: DriftSqlType.string,
     requiredDuringInsert: false,
     $customConstraints: 'NULL REFERENCES sesori_agents(id)ON DELETE SET NULL',
   );
-  late final GeneratedColumn<String> name = GeneratedColumn<String>(
-    'name',
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
     aliasedName,
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
     $customConstraints: 'NOT NULL',
   );
-  late final GeneratedColumn<String> label = GeneratedColumn<String>(
-    'label',
+  late final GeneratedColumn<String> outcomeJson = GeneratedColumn<String>(
+    'outcome_json',
     aliasedName,
     true,
     type: DriftSqlType.string,
     requiredDuringInsert: false,
     $customConstraints: 'NULL',
-  );
-  late final GeneratedColumn<String> cadenceJson = GeneratedColumn<String>(
-    'cadence_json',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
-  );
-  late final GeneratedColumn<String> workTemplateJson = GeneratedColumn<String>(
-    'work_template_json',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
-  );
-  late final GeneratedColumn<int> enabled = GeneratedColumn<int>(
-    'enabled',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL CHECK (enabled IN (0, 1))',
-  );
-  late final GeneratedColumn<int> nextDueAt = GeneratedColumn<int>(
-    'next_due_at',
-    aliasedName,
-    true,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-    $customConstraints: 'NULL',
-  );
-  late final GeneratedColumn<int> needsReassignment = GeneratedColumn<int>(
-    'needs_reassignment',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL CHECK (needs_reassignment IN (0, 1))',
   );
   late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
     'created_at',
@@ -8730,40 +8709,58 @@ class SesoriDuties extends Table
     requiredDuringInsert: true,
     $customConstraints: 'NOT NULL',
   );
-  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
-    'updated_at',
+  late final GeneratedColumn<int> openedAt = GeneratedColumn<int>(
+    'opened_at',
     aliasedName,
-    false,
+    true,
     type: DriftSqlType.int,
-    requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
+    requiredDuringInsert: false,
+    $customConstraints: 'NULL',
+  );
+  late final GeneratedColumn<int> settledAt = GeneratedColumn<int>(
+    'settled_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NULL',
+  );
+  late final GeneratedColumn<int> notifiedAt = GeneratedColumn<int>(
+    'notified_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NULL',
   );
   @override
   List<GeneratedColumn> get $columns => [
     id,
     profileId,
-    ownerAgentId,
-    name,
-    label,
-    cadenceJson,
-    workTemplateJson,
-    enabled,
-    nextDueAt,
-    needsReassignment,
+    pageJson,
+    priority,
+    forAgentId,
+    status,
+    outcomeJson,
     createdAt,
-    updatedAt,
+    openedAt,
+    settledAt,
+    notifiedAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
   String get actualTableName => $name;
-  static const String $name = 'sesori_duties';
+  static const String $name = 'sesori_question_pages';
   @override
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
-  SesoriDutiesData map(Map<String, dynamic> data, {String? tablePrefix}) {
+  SesoriQuestionPagesData map(
+    Map<String, dynamic> data, {
+    String? tablePrefix,
+  }) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return SesoriDutiesData(
+    return SesoriQuestionPagesData(
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}id'],
@@ -8772,142 +8769,142 @@ class SesoriDuties extends Table
         DriftSqlType.string,
         data['${effectivePrefix}profile_id'],
       )!,
-      ownerAgentId: attachedDatabase.typeMapping.read(
+      pageJson: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
-        data['${effectivePrefix}owner_agent_id'],
+        data['${effectivePrefix}page_json'],
+      )!,
+      priority: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}priority'],
+      )!,
+      forAgentId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}for_agent_id'],
       ),
-      name: attachedDatabase.typeMapping.read(
+      status: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
-        data['${effectivePrefix}name'],
+        data['${effectivePrefix}status'],
       )!,
-      label: attachedDatabase.typeMapping.read(
+      outcomeJson: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
-        data['${effectivePrefix}label'],
+        data['${effectivePrefix}outcome_json'],
       ),
-      cadenceJson: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}cadence_json'],
-      )!,
-      workTemplateJson: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}work_template_json'],
-      )!,
-      enabled: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}enabled'],
-      )!,
-      nextDueAt: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}next_due_at'],
-      ),
-      needsReassignment: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}needs_reassignment'],
-      )!,
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}created_at'],
       )!,
-      updatedAt: attachedDatabase.typeMapping.read(
+      openedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
-        data['${effectivePrefix}updated_at'],
-      )!,
+        data['${effectivePrefix}opened_at'],
+      ),
+      settledAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}settled_at'],
+      ),
+      notifiedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}notified_at'],
+      ),
     );
   }
 
   @override
-  SesoriDuties createAlias(String alias) {
-    return SesoriDuties(attachedDatabase, alias);
+  SesoriQuestionPages createAlias(String alias) {
+    return SesoriQuestionPages(attachedDatabase, alias);
   }
 
   @override
   bool get withoutRowId => true;
   @override
-  List<String> get customConstraints => const ['PRIMARY KEY(id)'];
+  List<String> get customConstraints => const [
+    'PRIMARY KEY(id)',
+    'CHECK((status = \'pending\')=(outcome_json IS NULL))',
+    'CHECK((status = \'pending\')=(settled_at IS NULL))',
+  ];
   @override
   bool get dontWriteConstraints => true;
 }
 
-class SesoriDutiesData extends DataClass with SesoriDutiesToColumns {
+class SesoriQuestionPagesData extends DataClass
+    with SesoriQuestionPagesToColumns {
   @override
   final String id;
   @override
   final String profileId;
   @override
-  final String? ownerAgentId;
+  final String pageJson;
   @override
-  final String name;
+  final String priority;
   @override
-  final String? label;
+  final String? forAgentId;
   @override
-  final String cadenceJson;
+  final String status;
   @override
-  final String workTemplateJson;
-  @override
-  final int enabled;
-  @override
-  final int? nextDueAt;
-  @override
-  final int needsReassignment;
+  final String? outcomeJson;
   @override
   final int createdAt;
   @override
-  final int updatedAt;
-  const SesoriDutiesData({
+  final int? openedAt;
+  @override
+  final int? settledAt;
+  @override
+  final int? notifiedAt;
+  const SesoriQuestionPagesData({
     required this.id,
     required this.profileId,
-    this.ownerAgentId,
-    required this.name,
-    this.label,
-    required this.cadenceJson,
-    required this.workTemplateJson,
-    required this.enabled,
-    this.nextDueAt,
-    required this.needsReassignment,
+    required this.pageJson,
+    required this.priority,
+    this.forAgentId,
+    required this.status,
+    this.outcomeJson,
     required this.createdAt,
-    required this.updatedAt,
+    this.openedAt,
+    this.settledAt,
+    this.notifiedAt,
   });
-  SesoriDutiesCompanion toCompanion(bool nullToAbsent) {
-    return SesoriDutiesCompanion(
+  SesoriQuestionPagesCompanion toCompanion(bool nullToAbsent) {
+    return SesoriQuestionPagesCompanion(
       id: Value(id),
       profileId: Value(profileId),
-      ownerAgentId: ownerAgentId == null && nullToAbsent
+      pageJson: Value(pageJson),
+      priority: Value(priority),
+      forAgentId: forAgentId == null && nullToAbsent
           ? const Value.absent()
-          : Value(ownerAgentId),
-      name: Value(name),
-      label: label == null && nullToAbsent
+          : Value(forAgentId),
+      status: Value(status),
+      outcomeJson: outcomeJson == null && nullToAbsent
           ? const Value.absent()
-          : Value(label),
-      cadenceJson: Value(cadenceJson),
-      workTemplateJson: Value(workTemplateJson),
-      enabled: Value(enabled),
-      nextDueAt: nextDueAt == null && nullToAbsent
-          ? const Value.absent()
-          : Value(nextDueAt),
-      needsReassignment: Value(needsReassignment),
+          : Value(outcomeJson),
       createdAt: Value(createdAt),
-      updatedAt: Value(updatedAt),
+      openedAt: openedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(openedAt),
+      settledAt: settledAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(settledAt),
+      notifiedAt: notifiedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(notifiedAt),
     );
   }
 
-  factory SesoriDutiesData.fromJson(
+  factory SesoriQuestionPagesData.fromJson(
     Map<String, dynamic> json, {
     ValueSerializer? serializer,
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return SesoriDutiesData(
+    return SesoriQuestionPagesData(
       id: serializer.fromJson<String>(json['id']),
       profileId: serializer.fromJson<String>(json['profileId']),
-      ownerAgentId: serializer.fromJson<String?>(json['ownerAgentId']),
-      name: serializer.fromJson<String>(json['name']),
-      label: serializer.fromJson<String?>(json['label']),
-      cadenceJson: serializer.fromJson<String>(json['cadenceJson']),
-      workTemplateJson: serializer.fromJson<String>(json['workTemplateJson']),
-      enabled: serializer.fromJson<int>(json['enabled']),
-      nextDueAt: serializer.fromJson<int?>(json['nextDueAt']),
-      needsReassignment: serializer.fromJson<int>(json['needsReassignment']),
+      pageJson: serializer.fromJson<String>(json['pageJson']),
+      priority: serializer.fromJson<String>(json['priority']),
+      forAgentId: serializer.fromJson<String?>(json['forAgentId']),
+      status: serializer.fromJson<String>(json['status']),
+      outcomeJson: serializer.fromJson<String?>(json['outcomeJson']),
       createdAt: serializer.fromJson<int>(json['createdAt']),
-      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+      openedAt: serializer.fromJson<int?>(json['openedAt']),
+      settledAt: serializer.fromJson<int?>(json['settledAt']),
+      notifiedAt: serializer.fromJson<int?>(json['notifiedAt']),
     );
   }
   @override
@@ -8916,86 +8913,79 @@ class SesoriDutiesData extends DataClass with SesoriDutiesToColumns {
     return <String, dynamic>{
       'id': serializer.toJson<String>(id),
       'profileId': serializer.toJson<String>(profileId),
-      'ownerAgentId': serializer.toJson<String?>(ownerAgentId),
-      'name': serializer.toJson<String>(name),
-      'label': serializer.toJson<String?>(label),
-      'cadenceJson': serializer.toJson<String>(cadenceJson),
-      'workTemplateJson': serializer.toJson<String>(workTemplateJson),
-      'enabled': serializer.toJson<int>(enabled),
-      'nextDueAt': serializer.toJson<int?>(nextDueAt),
-      'needsReassignment': serializer.toJson<int>(needsReassignment),
+      'pageJson': serializer.toJson<String>(pageJson),
+      'priority': serializer.toJson<String>(priority),
+      'forAgentId': serializer.toJson<String?>(forAgentId),
+      'status': serializer.toJson<String>(status),
+      'outcomeJson': serializer.toJson<String?>(outcomeJson),
       'createdAt': serializer.toJson<int>(createdAt),
-      'updatedAt': serializer.toJson<int>(updatedAt),
+      'openedAt': serializer.toJson<int?>(openedAt),
+      'settledAt': serializer.toJson<int?>(settledAt),
+      'notifiedAt': serializer.toJson<int?>(notifiedAt),
     };
   }
 
-  SesoriDutiesData copyWith({
+  SesoriQuestionPagesData copyWith({
     String? id,
     String? profileId,
-    Value<String?> ownerAgentId = const Value.absent(),
-    String? name,
-    Value<String?> label = const Value.absent(),
-    String? cadenceJson,
-    String? workTemplateJson,
-    int? enabled,
-    Value<int?> nextDueAt = const Value.absent(),
-    int? needsReassignment,
+    String? pageJson,
+    String? priority,
+    Value<String?> forAgentId = const Value.absent(),
+    String? status,
+    Value<String?> outcomeJson = const Value.absent(),
     int? createdAt,
-    int? updatedAt,
-  }) => SesoriDutiesData(
+    Value<int?> openedAt = const Value.absent(),
+    Value<int?> settledAt = const Value.absent(),
+    Value<int?> notifiedAt = const Value.absent(),
+  }) => SesoriQuestionPagesData(
     id: id ?? this.id,
     profileId: profileId ?? this.profileId,
-    ownerAgentId: ownerAgentId.present ? ownerAgentId.value : this.ownerAgentId,
-    name: name ?? this.name,
-    label: label.present ? label.value : this.label,
-    cadenceJson: cadenceJson ?? this.cadenceJson,
-    workTemplateJson: workTemplateJson ?? this.workTemplateJson,
-    enabled: enabled ?? this.enabled,
-    nextDueAt: nextDueAt.present ? nextDueAt.value : this.nextDueAt,
-    needsReassignment: needsReassignment ?? this.needsReassignment,
+    pageJson: pageJson ?? this.pageJson,
+    priority: priority ?? this.priority,
+    forAgentId: forAgentId.present ? forAgentId.value : this.forAgentId,
+    status: status ?? this.status,
+    outcomeJson: outcomeJson.present ? outcomeJson.value : this.outcomeJson,
     createdAt: createdAt ?? this.createdAt,
-    updatedAt: updatedAt ?? this.updatedAt,
+    openedAt: openedAt.present ? openedAt.value : this.openedAt,
+    settledAt: settledAt.present ? settledAt.value : this.settledAt,
+    notifiedAt: notifiedAt.present ? notifiedAt.value : this.notifiedAt,
   );
-  SesoriDutiesData copyWithCompanion(SesoriDutiesCompanion data) {
-    return SesoriDutiesData(
+  SesoriQuestionPagesData copyWithCompanion(SesoriQuestionPagesCompanion data) {
+    return SesoriQuestionPagesData(
       id: data.id.present ? data.id.value : this.id,
       profileId: data.profileId.present ? data.profileId.value : this.profileId,
-      ownerAgentId: data.ownerAgentId.present
-          ? data.ownerAgentId.value
-          : this.ownerAgentId,
-      name: data.name.present ? data.name.value : this.name,
-      label: data.label.present ? data.label.value : this.label,
-      cadenceJson: data.cadenceJson.present
-          ? data.cadenceJson.value
-          : this.cadenceJson,
-      workTemplateJson: data.workTemplateJson.present
-          ? data.workTemplateJson.value
-          : this.workTemplateJson,
-      enabled: data.enabled.present ? data.enabled.value : this.enabled,
-      nextDueAt: data.nextDueAt.present ? data.nextDueAt.value : this.nextDueAt,
-      needsReassignment: data.needsReassignment.present
-          ? data.needsReassignment.value
-          : this.needsReassignment,
+      pageJson: data.pageJson.present ? data.pageJson.value : this.pageJson,
+      priority: data.priority.present ? data.priority.value : this.priority,
+      forAgentId: data.forAgentId.present
+          ? data.forAgentId.value
+          : this.forAgentId,
+      status: data.status.present ? data.status.value : this.status,
+      outcomeJson: data.outcomeJson.present
+          ? data.outcomeJson.value
+          : this.outcomeJson,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
-      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      openedAt: data.openedAt.present ? data.openedAt.value : this.openedAt,
+      settledAt: data.settledAt.present ? data.settledAt.value : this.settledAt,
+      notifiedAt: data.notifiedAt.present
+          ? data.notifiedAt.value
+          : this.notifiedAt,
     );
   }
 
   @override
   String toString() {
-    return (StringBuffer('SesoriDutiesData(')
+    return (StringBuffer('SesoriQuestionPagesData(')
           ..write('id: $id, ')
           ..write('profileId: $profileId, ')
-          ..write('ownerAgentId: $ownerAgentId, ')
-          ..write('name: $name, ')
-          ..write('label: $label, ')
-          ..write('cadenceJson: $cadenceJson, ')
-          ..write('workTemplateJson: $workTemplateJson, ')
-          ..write('enabled: $enabled, ')
-          ..write('nextDueAt: $nextDueAt, ')
-          ..write('needsReassignment: $needsReassignment, ')
+          ..write('pageJson: $pageJson, ')
+          ..write('priority: $priority, ')
+          ..write('forAgentId: $forAgentId, ')
+          ..write('status: $status, ')
+          ..write('outcomeJson: $outcomeJson, ')
           ..write('createdAt: $createdAt, ')
-          ..write('updatedAt: $updatedAt')
+          ..write('openedAt: $openedAt, ')
+          ..write('settledAt: $settledAt, ')
+          ..write('notifiedAt: $notifiedAt')
           ..write(')'))
         .toString();
   }
@@ -9004,141 +8994,130 @@ class SesoriDutiesData extends DataClass with SesoriDutiesToColumns {
   int get hashCode => Object.hash(
     id,
     profileId,
-    ownerAgentId,
-    name,
-    label,
-    cadenceJson,
-    workTemplateJson,
-    enabled,
-    nextDueAt,
-    needsReassignment,
+    pageJson,
+    priority,
+    forAgentId,
+    status,
+    outcomeJson,
     createdAt,
-    updatedAt,
+    openedAt,
+    settledAt,
+    notifiedAt,
   );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is SesoriDutiesData &&
+      (other is SesoriQuestionPagesData &&
           other.id == this.id &&
           other.profileId == this.profileId &&
-          other.ownerAgentId == this.ownerAgentId &&
-          other.name == this.name &&
-          other.label == this.label &&
-          other.cadenceJson == this.cadenceJson &&
-          other.workTemplateJson == this.workTemplateJson &&
-          other.enabled == this.enabled &&
-          other.nextDueAt == this.nextDueAt &&
-          other.needsReassignment == this.needsReassignment &&
+          other.pageJson == this.pageJson &&
+          other.priority == this.priority &&
+          other.forAgentId == this.forAgentId &&
+          other.status == this.status &&
+          other.outcomeJson == this.outcomeJson &&
           other.createdAt == this.createdAt &&
-          other.updatedAt == this.updatedAt);
+          other.openedAt == this.openedAt &&
+          other.settledAt == this.settledAt &&
+          other.notifiedAt == this.notifiedAt);
 }
 
-class SesoriDutiesCompanion extends UpdateCompanion<SesoriDutiesData> {
+class SesoriQuestionPagesCompanion
+    extends UpdateCompanion<SesoriQuestionPagesData> {
   final Value<String> id;
   final Value<String> profileId;
-  final Value<String?> ownerAgentId;
-  final Value<String> name;
-  final Value<String?> label;
-  final Value<String> cadenceJson;
-  final Value<String> workTemplateJson;
-  final Value<int> enabled;
-  final Value<int?> nextDueAt;
-  final Value<int> needsReassignment;
+  final Value<String> pageJson;
+  final Value<String> priority;
+  final Value<String?> forAgentId;
+  final Value<String> status;
+  final Value<String?> outcomeJson;
   final Value<int> createdAt;
-  final Value<int> updatedAt;
-  const SesoriDutiesCompanion({
+  final Value<int?> openedAt;
+  final Value<int?> settledAt;
+  final Value<int?> notifiedAt;
+  const SesoriQuestionPagesCompanion({
     this.id = const Value.absent(),
     this.profileId = const Value.absent(),
-    this.ownerAgentId = const Value.absent(),
-    this.name = const Value.absent(),
-    this.label = const Value.absent(),
-    this.cadenceJson = const Value.absent(),
-    this.workTemplateJson = const Value.absent(),
-    this.enabled = const Value.absent(),
-    this.nextDueAt = const Value.absent(),
-    this.needsReassignment = const Value.absent(),
+    this.pageJson = const Value.absent(),
+    this.priority = const Value.absent(),
+    this.forAgentId = const Value.absent(),
+    this.status = const Value.absent(),
+    this.outcomeJson = const Value.absent(),
     this.createdAt = const Value.absent(),
-    this.updatedAt = const Value.absent(),
+    this.openedAt = const Value.absent(),
+    this.settledAt = const Value.absent(),
+    this.notifiedAt = const Value.absent(),
   });
-  SesoriDutiesCompanion.insert({
+  SesoriQuestionPagesCompanion.insert({
     required String id,
     required String profileId,
-    this.ownerAgentId = const Value.absent(),
-    required String name,
-    this.label = const Value.absent(),
-    required String cadenceJson,
-    required String workTemplateJson,
-    required int enabled,
-    this.nextDueAt = const Value.absent(),
-    required int needsReassignment,
+    required String pageJson,
+    required String priority,
+    this.forAgentId = const Value.absent(),
+    required String status,
+    this.outcomeJson = const Value.absent(),
     required int createdAt,
-    required int updatedAt,
+    this.openedAt = const Value.absent(),
+    this.settledAt = const Value.absent(),
+    this.notifiedAt = const Value.absent(),
   }) : id = Value(id),
        profileId = Value(profileId),
-       name = Value(name),
-       cadenceJson = Value(cadenceJson),
-       workTemplateJson = Value(workTemplateJson),
-       enabled = Value(enabled),
-       needsReassignment = Value(needsReassignment),
-       createdAt = Value(createdAt),
-       updatedAt = Value(updatedAt);
-  static Insertable<SesoriDutiesData> custom({
+       pageJson = Value(pageJson),
+       priority = Value(priority),
+       status = Value(status),
+       createdAt = Value(createdAt);
+  static Insertable<SesoriQuestionPagesData> custom({
     Expression<String>? id,
     Expression<String>? profileId,
-    Expression<String>? ownerAgentId,
-    Expression<String>? name,
-    Expression<String>? label,
-    Expression<String>? cadenceJson,
-    Expression<String>? workTemplateJson,
-    Expression<int>? enabled,
-    Expression<int>? nextDueAt,
-    Expression<int>? needsReassignment,
+    Expression<String>? pageJson,
+    Expression<String>? priority,
+    Expression<String>? forAgentId,
+    Expression<String>? status,
+    Expression<String>? outcomeJson,
     Expression<int>? createdAt,
-    Expression<int>? updatedAt,
+    Expression<int>? openedAt,
+    Expression<int>? settledAt,
+    Expression<int>? notifiedAt,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (profileId != null) 'profile_id': profileId,
-      if (ownerAgentId != null) 'owner_agent_id': ownerAgentId,
-      if (name != null) 'name': name,
-      if (label != null) 'label': label,
-      if (cadenceJson != null) 'cadence_json': cadenceJson,
-      if (workTemplateJson != null) 'work_template_json': workTemplateJson,
-      if (enabled != null) 'enabled': enabled,
-      if (nextDueAt != null) 'next_due_at': nextDueAt,
-      if (needsReassignment != null) 'needs_reassignment': needsReassignment,
+      if (pageJson != null) 'page_json': pageJson,
+      if (priority != null) 'priority': priority,
+      if (forAgentId != null) 'for_agent_id': forAgentId,
+      if (status != null) 'status': status,
+      if (outcomeJson != null) 'outcome_json': outcomeJson,
       if (createdAt != null) 'created_at': createdAt,
-      if (updatedAt != null) 'updated_at': updatedAt,
+      if (openedAt != null) 'opened_at': openedAt,
+      if (settledAt != null) 'settled_at': settledAt,
+      if (notifiedAt != null) 'notified_at': notifiedAt,
     });
   }
 
-  SesoriDutiesCompanion copyWith({
+  SesoriQuestionPagesCompanion copyWith({
     Value<String>? id,
     Value<String>? profileId,
-    Value<String?>? ownerAgentId,
-    Value<String>? name,
-    Value<String?>? label,
-    Value<String>? cadenceJson,
-    Value<String>? workTemplateJson,
-    Value<int>? enabled,
-    Value<int?>? nextDueAt,
-    Value<int>? needsReassignment,
+    Value<String>? pageJson,
+    Value<String>? priority,
+    Value<String?>? forAgentId,
+    Value<String>? status,
+    Value<String?>? outcomeJson,
     Value<int>? createdAt,
-    Value<int>? updatedAt,
+    Value<int?>? openedAt,
+    Value<int?>? settledAt,
+    Value<int?>? notifiedAt,
   }) {
-    return SesoriDutiesCompanion(
+    return SesoriQuestionPagesCompanion(
       id: id ?? this.id,
       profileId: profileId ?? this.profileId,
-      ownerAgentId: ownerAgentId ?? this.ownerAgentId,
-      name: name ?? this.name,
-      label: label ?? this.label,
-      cadenceJson: cadenceJson ?? this.cadenceJson,
-      workTemplateJson: workTemplateJson ?? this.workTemplateJson,
-      enabled: enabled ?? this.enabled,
-      nextDueAt: nextDueAt ?? this.nextDueAt,
-      needsReassignment: needsReassignment ?? this.needsReassignment,
+      pageJson: pageJson ?? this.pageJson,
+      priority: priority ?? this.priority,
+      forAgentId: forAgentId ?? this.forAgentId,
+      status: status ?? this.status,
+      outcomeJson: outcomeJson ?? this.outcomeJson,
       createdAt: createdAt ?? this.createdAt,
-      updatedAt: updatedAt ?? this.updatedAt,
+      openedAt: openedAt ?? this.openedAt,
+      settledAt: settledAt ?? this.settledAt,
+      notifiedAt: notifiedAt ?? this.notifiedAt,
     );
   }
 
@@ -9151,54 +9130,618 @@ class SesoriDutiesCompanion extends UpdateCompanion<SesoriDutiesData> {
     if (profileId.present) {
       map['profile_id'] = Variable<String>(profileId.value);
     }
-    if (ownerAgentId.present) {
-      map['owner_agent_id'] = Variable<String>(ownerAgentId.value);
+    if (pageJson.present) {
+      map['page_json'] = Variable<String>(pageJson.value);
     }
-    if (name.present) {
-      map['name'] = Variable<String>(name.value);
+    if (priority.present) {
+      map['priority'] = Variable<String>(priority.value);
     }
-    if (label.present) {
-      map['label'] = Variable<String>(label.value);
+    if (forAgentId.present) {
+      map['for_agent_id'] = Variable<String>(forAgentId.value);
     }
-    if (cadenceJson.present) {
-      map['cadence_json'] = Variable<String>(cadenceJson.value);
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
     }
-    if (workTemplateJson.present) {
-      map['work_template_json'] = Variable<String>(workTemplateJson.value);
-    }
-    if (enabled.present) {
-      map['enabled'] = Variable<int>(enabled.value);
-    }
-    if (nextDueAt.present) {
-      map['next_due_at'] = Variable<int>(nextDueAt.value);
-    }
-    if (needsReassignment.present) {
-      map['needs_reassignment'] = Variable<int>(needsReassignment.value);
+    if (outcomeJson.present) {
+      map['outcome_json'] = Variable<String>(outcomeJson.value);
     }
     if (createdAt.present) {
       map['created_at'] = Variable<int>(createdAt.value);
     }
-    if (updatedAt.present) {
-      map['updated_at'] = Variable<int>(updatedAt.value);
+    if (openedAt.present) {
+      map['opened_at'] = Variable<int>(openedAt.value);
+    }
+    if (settledAt.present) {
+      map['settled_at'] = Variable<int>(settledAt.value);
+    }
+    if (notifiedAt.present) {
+      map['notified_at'] = Variable<int>(notifiedAt.value);
     }
     return map;
   }
 
   @override
   String toString() {
-    return (StringBuffer('SesoriDutiesCompanion(')
+    return (StringBuffer('SesoriQuestionPagesCompanion(')
           ..write('id: $id, ')
           ..write('profileId: $profileId, ')
-          ..write('ownerAgentId: $ownerAgentId, ')
-          ..write('name: $name, ')
-          ..write('label: $label, ')
-          ..write('cadenceJson: $cadenceJson, ')
-          ..write('workTemplateJson: $workTemplateJson, ')
-          ..write('enabled: $enabled, ')
-          ..write('nextDueAt: $nextDueAt, ')
-          ..write('needsReassignment: $needsReassignment, ')
+          ..write('pageJson: $pageJson, ')
+          ..write('priority: $priority, ')
+          ..write('forAgentId: $forAgentId, ')
+          ..write('status: $status, ')
+          ..write('outcomeJson: $outcomeJson, ')
           ..write('createdAt: $createdAt, ')
-          ..write('updatedAt: $updatedAt')
+          ..write('openedAt: $openedAt, ')
+          ..write('settledAt: $settledAt, ')
+          ..write('notifiedAt: $notifiedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+mixin SesoriTodosToColumns implements Insertable<SesoriTodosData> {
+  String get id;
+  String get profileId;
+  String get title;
+  String get details;
+  String get priority;
+  String? get forAgentId;
+  String get status;
+  String? get note;
+  int get createdAt;
+  int? get settledAt;
+  int? get notifiedAt;
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['profile_id'] = Variable<String>(profileId);
+    map['title'] = Variable<String>(title);
+    map['details'] = Variable<String>(details);
+    map['priority'] = Variable<String>(priority);
+    if (!nullToAbsent || forAgentId != null) {
+      map['for_agent_id'] = Variable<String>(forAgentId);
+    }
+    map['status'] = Variable<String>(status);
+    if (!nullToAbsent || note != null) {
+      map['note'] = Variable<String>(note);
+    }
+    map['created_at'] = Variable<int>(createdAt);
+    if (!nullToAbsent || settledAt != null) {
+      map['settled_at'] = Variable<int>(settledAt);
+    }
+    if (!nullToAbsent || notifiedAt != null) {
+      map['notified_at'] = Variable<int>(notifiedAt);
+    }
+    return map;
+  }
+}
+
+class SesoriTodos extends Table with TableInfo<SesoriTodos, SesoriTodosData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  SesoriTodos(this.attachedDatabase, [this._alias]);
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<String> profileId = GeneratedColumn<String>(
+    'profile_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints:
+        'NOT NULL REFERENCES sesori_profiles(id)ON DELETE CASCADE',
+  );
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<String> details = GeneratedColumn<String>(
+    'details',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<String> priority = GeneratedColumn<String>(
+    'priority',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<String> forAgentId = GeneratedColumn<String>(
+    'for_agent_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: 'NULL REFERENCES sesori_agents(id)ON DELETE SET NULL',
+  );
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: 'NULL',
+  );
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<int> settledAt = GeneratedColumn<int>(
+    'settled_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NULL',
+  );
+  late final GeneratedColumn<int> notifiedAt = GeneratedColumn<int>(
+    'notified_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NULL',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    profileId,
+    title,
+    details,
+    priority,
+    forAgentId,
+    status,
+    note,
+    createdAt,
+    settledAt,
+    notifiedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sesori_todos';
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SesoriTodosData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SesoriTodosData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      profileId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}profile_id'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      details: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}details'],
+      )!,
+      priority: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}priority'],
+      )!,
+      forAgentId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}for_agent_id'],
+      ),
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      note: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}note'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+      settledAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}settled_at'],
+      ),
+      notifiedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}notified_at'],
+      ),
+    );
+  }
+
+  @override
+  SesoriTodos createAlias(String alias) {
+    return SesoriTodos(attachedDatabase, alias);
+  }
+
+  @override
+  bool get withoutRowId => true;
+  @override
+  List<String> get customConstraints => const [
+    'PRIMARY KEY(id)',
+    'CHECK((status = \'open\')=(settled_at IS NULL))',
+    'CHECK(status != \'cantDo\' OR note IS NOT NULL)',
+  ];
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class SesoriTodosData extends DataClass with SesoriTodosToColumns {
+  @override
+  final String id;
+  @override
+  final String profileId;
+  @override
+  final String title;
+  @override
+  final String details;
+  @override
+  final String priority;
+  @override
+  final String? forAgentId;
+  @override
+  final String status;
+  @override
+  final String? note;
+  @override
+  final int createdAt;
+  @override
+  final int? settledAt;
+  @override
+  final int? notifiedAt;
+  const SesoriTodosData({
+    required this.id,
+    required this.profileId,
+    required this.title,
+    required this.details,
+    required this.priority,
+    this.forAgentId,
+    required this.status,
+    this.note,
+    required this.createdAt,
+    this.settledAt,
+    this.notifiedAt,
+  });
+  SesoriTodosCompanion toCompanion(bool nullToAbsent) {
+    return SesoriTodosCompanion(
+      id: Value(id),
+      profileId: Value(profileId),
+      title: Value(title),
+      details: Value(details),
+      priority: Value(priority),
+      forAgentId: forAgentId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(forAgentId),
+      status: Value(status),
+      note: note == null && nullToAbsent ? const Value.absent() : Value(note),
+      createdAt: Value(createdAt),
+      settledAt: settledAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(settledAt),
+      notifiedAt: notifiedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(notifiedAt),
+    );
+  }
+
+  factory SesoriTodosData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SesoriTodosData(
+      id: serializer.fromJson<String>(json['id']),
+      profileId: serializer.fromJson<String>(json['profileId']),
+      title: serializer.fromJson<String>(json['title']),
+      details: serializer.fromJson<String>(json['details']),
+      priority: serializer.fromJson<String>(json['priority']),
+      forAgentId: serializer.fromJson<String?>(json['forAgentId']),
+      status: serializer.fromJson<String>(json['status']),
+      note: serializer.fromJson<String?>(json['note']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      settledAt: serializer.fromJson<int?>(json['settledAt']),
+      notifiedAt: serializer.fromJson<int?>(json['notifiedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'profileId': serializer.toJson<String>(profileId),
+      'title': serializer.toJson<String>(title),
+      'details': serializer.toJson<String>(details),
+      'priority': serializer.toJson<String>(priority),
+      'forAgentId': serializer.toJson<String?>(forAgentId),
+      'status': serializer.toJson<String>(status),
+      'note': serializer.toJson<String?>(note),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'settledAt': serializer.toJson<int?>(settledAt),
+      'notifiedAt': serializer.toJson<int?>(notifiedAt),
+    };
+  }
+
+  SesoriTodosData copyWith({
+    String? id,
+    String? profileId,
+    String? title,
+    String? details,
+    String? priority,
+    Value<String?> forAgentId = const Value.absent(),
+    String? status,
+    Value<String?> note = const Value.absent(),
+    int? createdAt,
+    Value<int?> settledAt = const Value.absent(),
+    Value<int?> notifiedAt = const Value.absent(),
+  }) => SesoriTodosData(
+    id: id ?? this.id,
+    profileId: profileId ?? this.profileId,
+    title: title ?? this.title,
+    details: details ?? this.details,
+    priority: priority ?? this.priority,
+    forAgentId: forAgentId.present ? forAgentId.value : this.forAgentId,
+    status: status ?? this.status,
+    note: note.present ? note.value : this.note,
+    createdAt: createdAt ?? this.createdAt,
+    settledAt: settledAt.present ? settledAt.value : this.settledAt,
+    notifiedAt: notifiedAt.present ? notifiedAt.value : this.notifiedAt,
+  );
+  SesoriTodosData copyWithCompanion(SesoriTodosCompanion data) {
+    return SesoriTodosData(
+      id: data.id.present ? data.id.value : this.id,
+      profileId: data.profileId.present ? data.profileId.value : this.profileId,
+      title: data.title.present ? data.title.value : this.title,
+      details: data.details.present ? data.details.value : this.details,
+      priority: data.priority.present ? data.priority.value : this.priority,
+      forAgentId: data.forAgentId.present
+          ? data.forAgentId.value
+          : this.forAgentId,
+      status: data.status.present ? data.status.value : this.status,
+      note: data.note.present ? data.note.value : this.note,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      settledAt: data.settledAt.present ? data.settledAt.value : this.settledAt,
+      notifiedAt: data.notifiedAt.present
+          ? data.notifiedAt.value
+          : this.notifiedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SesoriTodosData(')
+          ..write('id: $id, ')
+          ..write('profileId: $profileId, ')
+          ..write('title: $title, ')
+          ..write('details: $details, ')
+          ..write('priority: $priority, ')
+          ..write('forAgentId: $forAgentId, ')
+          ..write('status: $status, ')
+          ..write('note: $note, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('settledAt: $settledAt, ')
+          ..write('notifiedAt: $notifiedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    profileId,
+    title,
+    details,
+    priority,
+    forAgentId,
+    status,
+    note,
+    createdAt,
+    settledAt,
+    notifiedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SesoriTodosData &&
+          other.id == this.id &&
+          other.profileId == this.profileId &&
+          other.title == this.title &&
+          other.details == this.details &&
+          other.priority == this.priority &&
+          other.forAgentId == this.forAgentId &&
+          other.status == this.status &&
+          other.note == this.note &&
+          other.createdAt == this.createdAt &&
+          other.settledAt == this.settledAt &&
+          other.notifiedAt == this.notifiedAt);
+}
+
+class SesoriTodosCompanion extends UpdateCompanion<SesoriTodosData> {
+  final Value<String> id;
+  final Value<String> profileId;
+  final Value<String> title;
+  final Value<String> details;
+  final Value<String> priority;
+  final Value<String?> forAgentId;
+  final Value<String> status;
+  final Value<String?> note;
+  final Value<int> createdAt;
+  final Value<int?> settledAt;
+  final Value<int?> notifiedAt;
+  const SesoriTodosCompanion({
+    this.id = const Value.absent(),
+    this.profileId = const Value.absent(),
+    this.title = const Value.absent(),
+    this.details = const Value.absent(),
+    this.priority = const Value.absent(),
+    this.forAgentId = const Value.absent(),
+    this.status = const Value.absent(),
+    this.note = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.settledAt = const Value.absent(),
+    this.notifiedAt = const Value.absent(),
+  });
+  SesoriTodosCompanion.insert({
+    required String id,
+    required String profileId,
+    required String title,
+    required String details,
+    required String priority,
+    this.forAgentId = const Value.absent(),
+    required String status,
+    this.note = const Value.absent(),
+    required int createdAt,
+    this.settledAt = const Value.absent(),
+    this.notifiedAt = const Value.absent(),
+  }) : id = Value(id),
+       profileId = Value(profileId),
+       title = Value(title),
+       details = Value(details),
+       priority = Value(priority),
+       status = Value(status),
+       createdAt = Value(createdAt);
+  static Insertable<SesoriTodosData> custom({
+    Expression<String>? id,
+    Expression<String>? profileId,
+    Expression<String>? title,
+    Expression<String>? details,
+    Expression<String>? priority,
+    Expression<String>? forAgentId,
+    Expression<String>? status,
+    Expression<String>? note,
+    Expression<int>? createdAt,
+    Expression<int>? settledAt,
+    Expression<int>? notifiedAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (profileId != null) 'profile_id': profileId,
+      if (title != null) 'title': title,
+      if (details != null) 'details': details,
+      if (priority != null) 'priority': priority,
+      if (forAgentId != null) 'for_agent_id': forAgentId,
+      if (status != null) 'status': status,
+      if (note != null) 'note': note,
+      if (createdAt != null) 'created_at': createdAt,
+      if (settledAt != null) 'settled_at': settledAt,
+      if (notifiedAt != null) 'notified_at': notifiedAt,
+    });
+  }
+
+  SesoriTodosCompanion copyWith({
+    Value<String>? id,
+    Value<String>? profileId,
+    Value<String>? title,
+    Value<String>? details,
+    Value<String>? priority,
+    Value<String?>? forAgentId,
+    Value<String>? status,
+    Value<String?>? note,
+    Value<int>? createdAt,
+    Value<int?>? settledAt,
+    Value<int?>? notifiedAt,
+  }) {
+    return SesoriTodosCompanion(
+      id: id ?? this.id,
+      profileId: profileId ?? this.profileId,
+      title: title ?? this.title,
+      details: details ?? this.details,
+      priority: priority ?? this.priority,
+      forAgentId: forAgentId ?? this.forAgentId,
+      status: status ?? this.status,
+      note: note ?? this.note,
+      createdAt: createdAt ?? this.createdAt,
+      settledAt: settledAt ?? this.settledAt,
+      notifiedAt: notifiedAt ?? this.notifiedAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (profileId.present) {
+      map['profile_id'] = Variable<String>(profileId.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (details.present) {
+      map['details'] = Variable<String>(details.value);
+    }
+    if (priority.present) {
+      map['priority'] = Variable<String>(priority.value);
+    }
+    if (forAgentId.present) {
+      map['for_agent_id'] = Variable<String>(forAgentId.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (settledAt.present) {
+      map['settled_at'] = Variable<int>(settledAt.value);
+    }
+    if (notifiedAt.present) {
+      map['notified_at'] = Variable<int>(notifiedAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SesoriTodosCompanion(')
+          ..write('id: $id, ')
+          ..write('profileId: $profileId, ')
+          ..write('title: $title, ')
+          ..write('details: $details, ')
+          ..write('priority: $priority, ')
+          ..write('forAgentId: $forAgentId, ')
+          ..write('status: $status, ')
+          ..write('note: $note, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('settledAt: $settledAt, ')
+          ..write('notifiedAt: $notifiedAt')
           ..write(')'))
         .toString();
   }
@@ -9239,7 +9782,10 @@ class DatabaseAtV37 extends GeneratedDatabase {
   late final SesoriToolRecords sesoriToolRecords = SesoriToolRecords(this);
   late final SesoriProfiles sesoriProfiles = SesoriProfiles(this);
   late final SesoriAgents sesoriAgents = SesoriAgents(this);
-  late final SesoriDuties sesoriDuties = SesoriDuties(this);
+  late final SesoriQuestionPages sesoriQuestionPages = SesoriQuestionPages(
+    this,
+  );
+  late final SesoriTodos sesoriTodos = SesoriTodos(this);
   late final Index idxProjectsUpdated = Index(
     'idx_projects_updated',
     'CREATE INDEX idx_projects_updated ON projects_table (updated_at DESC, project_id DESC)',
@@ -9300,9 +9846,13 @@ class DatabaseAtV37 extends GeneratedDatabase {
     'idx_sesori_agents_one_orchestrator',
     'CREATE UNIQUE INDEX idx_sesori_agents_one_orchestrator ON sesori_agents (profile_id) WHERE kind = \'orchestrator\'',
   );
-  late final Index idxSesoriDutiesNextDue = Index(
-    'idx_sesori_duties_next_due',
-    'CREATE INDEX idx_sesori_duties_next_due ON sesori_duties (next_due_at)',
+  late final Index idxSesoriQuestionPagesProfileStatus = Index(
+    'idx_sesori_question_pages_profile_status',
+    'CREATE INDEX idx_sesori_question_pages_profile_status ON sesori_question_pages (profile_id, status)',
+  );
+  late final Index idxSesoriTodosProfileStatus = Index(
+    'idx_sesori_todos_profile_status',
+    'CREATE INDEX idx_sesori_todos_profile_status ON sesori_todos (profile_id, status)',
   );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
@@ -9328,7 +9878,8 @@ class DatabaseAtV37 extends GeneratedDatabase {
     sesoriToolRecords,
     sesoriProfiles,
     sesoriAgents,
-    sesoriDuties,
+    sesoriQuestionPages,
+    sesoriTodos,
     idxProjectsUpdated,
     idxSessionsPluginBackend,
     idxSessionsRoots,
@@ -9344,7 +9895,8 @@ class DatabaseAtV37 extends GeneratedDatabase {
     idxSesoriToolSessionRecordsSession,
     idxSesoriAgentsSession,
     idxSesoriAgentsOneOrchestrator,
-    idxSesoriDutiesNextDue,
+    idxSesoriQuestionPagesProfileStatus,
+    idxSesoriTodosProfileStatus,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -9476,14 +10028,28 @@ class DatabaseAtV37 extends GeneratedDatabase {
         'sesori_profiles',
         limitUpdateKind: UpdateKind.delete,
       ),
-      result: [TableUpdate('sesori_duties', kind: UpdateKind.delete)],
+      result: [TableUpdate('sesori_question_pages', kind: UpdateKind.delete)],
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
         'sesori_agents',
         limitUpdateKind: UpdateKind.delete,
       ),
-      result: [TableUpdate('sesori_duties', kind: UpdateKind.update)],
+      result: [TableUpdate('sesori_question_pages', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'sesori_profiles',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('sesori_todos', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'sesori_agents',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('sesori_todos', kind: UpdateKind.update)],
     ),
   ]);
   @override

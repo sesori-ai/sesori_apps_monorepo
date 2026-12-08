@@ -2253,7 +2253,7 @@
       ],
       "type": "table",
       "data": {
-        "name": "sesori_duties",
+        "name": "sesori_question_pages",
         "was_declared_in_moor": false,
         "columns": [
           {
@@ -2293,8 +2293,36 @@
             ]
           },
           {
-            "name": "owner_agent_id",
-            "getter_name": "ownerAgentId",
+            "name": "page_json",
+            "getter_name": "pageJson",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [],
+            "type_converter": {
+              "dart_expr": "const PendingPageConverter()",
+              "dart_type_name": "PendingPage"
+            }
+          },
+          {
+            "name": "priority",
+            "getter_name": "priority",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [],
+            "type_converter": {
+              "dart_expr": "const EnumNameConverter<SesoriInboxPriority>(SesoriInboxPriority.values)",
+              "dart_type_name": "SesoriInboxPriority"
+            }
+          },
+          {
+            "name": "for_agent_id",
+            "getter_name": "forAgentId",
             "moor_type": "string",
             "nullable": true,
             "customConstraints": null,
@@ -2319,79 +2347,25 @@
             ]
           },
           {
-            "name": "name",
-            "getter_name": "name",
+            "name": "status",
+            "getter_name": "status",
             "moor_type": "string",
             "nullable": false,
             "customConstraints": null,
             "default_dart": null,
             "default_client_dart": null,
-            "dsl_features": []
+            "dsl_features": [],
+            "type_converter": {
+              "dart_expr": "const EnumNameConverter<SesoriQuestionPageStatus>(SesoriQuestionPageStatus.values)",
+              "dart_type_name": "SesoriQuestionPageStatus"
+            }
           },
           {
-            "name": "label",
-            "getter_name": "label",
+            "name": "outcome_json",
+            "getter_name": "outcomeJson",
             "moor_type": "string",
             "nullable": true,
             "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": []
-          },
-          {
-            "name": "cadence_json",
-            "getter_name": "cadenceJson",
-            "moor_type": "string",
-            "nullable": false,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": []
-          },
-          {
-            "name": "work_template_json",
-            "getter_name": "workTemplateJson",
-            "moor_type": "string",
-            "nullable": false,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": []
-          },
-          {
-            "name": "enabled",
-            "getter_name": "enabled",
-            "moor_type": "bool",
-            "nullable": false,
-            "customConstraints": null,
-            "defaultConstraints": "CHECK (\"enabled\" IN (0, 1))",
-            "dialectAwareDefaultConstraints": {
-              "sqlite": "CHECK (\"enabled\" IN (0, 1))"
-            },
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": []
-          },
-          {
-            "name": "next_due_at",
-            "getter_name": "nextDueAt",
-            "moor_type": "int",
-            "nullable": true,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": []
-          },
-          {
-            "name": "needs_reassignment",
-            "getter_name": "needsReassignment",
-            "moor_type": "bool",
-            "nullable": false,
-            "customConstraints": null,
-            "defaultConstraints": "CHECK (\"needs_reassignment\" IN (0, 1))",
-            "dialectAwareDefaultConstraints": {
-              "sqlite": "CHECK (\"needs_reassignment\" IN (0, 1))"
-            },
             "default_dart": null,
             "default_client_dart": null,
             "dsl_features": []
@@ -2407,10 +2381,30 @@
             "dsl_features": []
           },
           {
-            "name": "updated_at",
-            "getter_name": "updatedAt",
+            "name": "opened_at",
+            "getter_name": "openedAt",
             "moor_type": "int",
-            "nullable": false,
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "settled_at",
+            "getter_name": "settledAt",
+            "moor_type": "int",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "notified_at",
+            "getter_name": "notifiedAt",
+            "moor_type": "int",
+            "nullable": true,
             "customConstraints": null,
             "default_dart": null,
             "default_client_dart": null,
@@ -2419,7 +2413,10 @@
         ],
         "is_virtual": false,
         "without_rowid": true,
-        "constraints": [],
+        "constraints": [
+          "CHECK ((status = 'pending') = (outcome_json IS NULL))",
+          "CHECK ((status = 'pending') = (settled_at IS NULL))"
+        ],
         "explicit_pk": [
           "id"
         ]
@@ -2427,6 +2424,179 @@
     },
     {
       "id": 20,
+      "references": [
+        17,
+        18
+      ],
+      "type": "table",
+      "data": {
+        "name": "sesori_todos",
+        "was_declared_in_moor": false,
+        "columns": [
+          {
+            "name": "id",
+            "getter_name": "id",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "profile_id",
+            "getter_name": "profileId",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "defaultConstraints": "REFERENCES sesori_profiles (id) ON DELETE CASCADE",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "REFERENCES sesori_profiles (id) ON DELETE CASCADE"
+            },
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              {
+                "foreign_key": {
+                  "to": {
+                    "table": "sesori_profiles",
+                    "column": "id"
+                  },
+                  "initially_deferred": false,
+                  "on_update": null,
+                  "on_delete": "cascade"
+                }
+              }
+            ]
+          },
+          {
+            "name": "title",
+            "getter_name": "title",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "details",
+            "getter_name": "details",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "priority",
+            "getter_name": "priority",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [],
+            "type_converter": {
+              "dart_expr": "const EnumNameConverter<SesoriInboxPriority>(SesoriInboxPriority.values)",
+              "dart_type_name": "SesoriInboxPriority"
+            }
+          },
+          {
+            "name": "for_agent_id",
+            "getter_name": "forAgentId",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": null,
+            "defaultConstraints": "REFERENCES sesori_agents (id) ON DELETE SET NULL",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "REFERENCES sesori_agents (id) ON DELETE SET NULL"
+            },
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              {
+                "foreign_key": {
+                  "to": {
+                    "table": "sesori_agents",
+                    "column": "id"
+                  },
+                  "initially_deferred": false,
+                  "on_update": null,
+                  "on_delete": "setNull"
+                }
+              }
+            ]
+          },
+          {
+            "name": "status",
+            "getter_name": "status",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [],
+            "type_converter": {
+              "dart_expr": "const EnumNameConverter<SesoriTodoStatus>(SesoriTodoStatus.values)",
+              "dart_type_name": "SesoriTodoStatus"
+            }
+          },
+          {
+            "name": "note",
+            "getter_name": "note",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "created_at",
+            "getter_name": "createdAt",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "settled_at",
+            "getter_name": "settledAt",
+            "moor_type": "int",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "notified_at",
+            "getter_name": "notifiedAt",
+            "moor_type": "int",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          }
+        ],
+        "is_virtual": false,
+        "without_rowid": true,
+        "constraints": [
+          "CHECK ((status = 'open') = (settled_at IS NULL))",
+          "CHECK (status != 'cantDo' OR note IS NOT NULL)"
+        ],
+        "explicit_pk": [
+          "id"
+        ]
+      }
+    },
+    {
+      "id": 21,
       "references": [
         0
       ],
@@ -2449,7 +2619,7 @@
       }
     },
     {
-      "id": 21,
+      "id": 22,
       "references": [
         2
       ],
@@ -2472,7 +2642,7 @@
       }
     },
     {
-      "id": 22,
+      "id": 23,
       "references": [
         2
       ],
@@ -2503,7 +2673,7 @@
       }
     },
     {
-      "id": 23,
+      "id": 24,
       "references": [
         2
       ],
@@ -2530,7 +2700,7 @@
       }
     },
     {
-      "id": 24,
+      "id": 25,
       "references": [
         2
       ],
@@ -2549,7 +2719,7 @@
       }
     },
     {
-      "id": 25,
+      "id": 26,
       "references": [
         9
       ],
@@ -2576,7 +2746,7 @@
       }
     },
     {
-      "id": 26,
+      "id": 27,
       "references": [
         1
       ],
@@ -2595,7 +2765,7 @@
       }
     },
     {
-      "id": 27,
+      "id": 28,
       "references": [
         10
       ],
@@ -2618,7 +2788,7 @@
       }
     },
     {
-      "id": 28,
+      "id": 29,
       "references": [
         10
       ],
@@ -2637,7 +2807,7 @@
       }
     },
     {
-      "id": 29,
+      "id": 30,
       "references": [
         13
       ],
@@ -2660,7 +2830,7 @@
       }
     },
     {
-      "id": 30,
+      "id": 31,
       "references": [
         14
       ],
@@ -2679,7 +2849,7 @@
       }
     },
     {
-      "id": 31,
+      "id": 32,
       "references": [
         14
       ],
@@ -2698,7 +2868,7 @@
       }
     },
     {
-      "id": 32,
+      "id": 33,
       "references": [
         15
       ],
@@ -2717,7 +2887,7 @@
       }
     },
     {
-      "id": 33,
+      "id": 34,
       "references": [
         18
       ],
@@ -2736,7 +2906,7 @@
       }
     },
     {
-      "id": 34,
+      "id": 35,
       "references": [
         18
       ],
@@ -2750,19 +2920,46 @@
       }
     },
     {
-      "id": 35,
+      "id": 36,
       "references": [
         19
       ],
       "type": "index",
       "data": {
         "on": 19,
-        "name": "idx_sesori_duties_next_due",
+        "name": "idx_sesori_question_pages_profile_status",
         "sql": null,
         "unique": false,
         "columns": [
           {
-            "column": "next_due_at",
+            "column": "profile_id",
+            "order_by": null
+          },
+          {
+            "column": "status",
+            "order_by": null
+          }
+        ]
+      }
+    },
+    {
+      "id": 37,
+      "references": [
+        20
+      ],
+      "type": "index",
+      "data": {
+        "on": 20,
+        "name": "idx_sesori_todos_profile_status",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "profile_id",
+            "order_by": null
+          },
+          {
+            "column": "status",
             "order_by": null
           }
         ]
@@ -2942,11 +3139,20 @@
       ]
     },
     {
-      "name": "sesori_duties",
+      "name": "sesori_question_pages",
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"sesori_duties\" (\"id\" TEXT NOT NULL, \"profile_id\" TEXT NOT NULL REFERENCES sesori_profiles (id) ON DELETE CASCADE, \"owner_agent_id\" TEXT NULL REFERENCES sesori_agents (id) ON DELETE SET NULL, \"name\" TEXT NOT NULL, \"label\" TEXT NULL, \"cadence_json\" TEXT NOT NULL, \"work_template_json\" TEXT NOT NULL, \"enabled\" INTEGER NOT NULL CHECK (\"enabled\" IN (0, 1)), \"next_due_at\" INTEGER NULL, \"needs_reassignment\" INTEGER NOT NULL CHECK (\"needs_reassignment\" IN (0, 1)), \"created_at\" INTEGER NOT NULL, \"updated_at\" INTEGER NOT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID;"
+          "sql": "CREATE TABLE IF NOT EXISTS \"sesori_question_pages\" (\"id\" TEXT NOT NULL, \"profile_id\" TEXT NOT NULL REFERENCES sesori_profiles (id) ON DELETE CASCADE, \"page_json\" TEXT NOT NULL, \"priority\" TEXT NOT NULL, \"for_agent_id\" TEXT NULL REFERENCES sesori_agents (id) ON DELETE SET NULL, \"status\" TEXT NOT NULL, \"outcome_json\" TEXT NULL, \"created_at\" INTEGER NOT NULL, \"opened_at\" INTEGER NULL, \"settled_at\" INTEGER NULL, \"notified_at\" INTEGER NULL, PRIMARY KEY (\"id\"), CHECK ((status = 'pending') = (outcome_json IS NULL)), CHECK ((status = 'pending') = (settled_at IS NULL))) WITHOUT ROWID;"
+        }
+      ]
+    },
+    {
+      "name": "sesori_todos",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TABLE IF NOT EXISTS \"sesori_todos\" (\"id\" TEXT NOT NULL, \"profile_id\" TEXT NOT NULL REFERENCES sesori_profiles (id) ON DELETE CASCADE, \"title\" TEXT NOT NULL, \"details\" TEXT NOT NULL, \"priority\" TEXT NOT NULL, \"for_agent_id\" TEXT NULL REFERENCES sesori_agents (id) ON DELETE SET NULL, \"status\" TEXT NOT NULL, \"note\" TEXT NULL, \"created_at\" INTEGER NOT NULL, \"settled_at\" INTEGER NULL, \"notified_at\" INTEGER NULL, PRIMARY KEY (\"id\"), CHECK ((status = 'open') = (settled_at IS NULL)), CHECK (status != 'cantDo' OR note IS NOT NULL)) WITHOUT ROWID;"
         }
       ]
     },
@@ -3086,11 +3292,20 @@
       ]
     },
     {
-      "name": "idx_sesori_duties_next_due",
+      "name": "idx_sesori_question_pages_profile_status",
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE INDEX idx_sesori_duties_next_due ON sesori_duties (next_due_at)"
+          "sql": "CREATE INDEX idx_sesori_question_pages_profile_status ON sesori_question_pages (profile_id, status)"
+        }
+      ]
+    },
+    {
+      "name": "idx_sesori_todos_profile_status",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX idx_sesori_todos_profile_status ON sesori_todos (profile_id, status)"
         }
       ]
     }

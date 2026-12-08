@@ -22,6 +22,10 @@ class SesoriProfileDao({required AppDatabase database})
     )..orderBy([(row) => OrderingTerm.asc(row.createdAt), (row) => OrderingTerm.asc(row.id)])).get();
   }
 
+  Future<SesoriProfileDto?> getProfile({required String id}) {
+    return (select(sesoriProfilesTable)..where((row) => row.id.equals(id))).getSingleOrNull();
+  }
+
   Future<bool> hasProfiles() async {
     final query = selectOnly(sesoriProfilesTable)
       ..addColumns([sesoriProfilesTable.id])

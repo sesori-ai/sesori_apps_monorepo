@@ -16,6 +16,8 @@ import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/services/agent_page_answer_notice_builder.dart";
 import "package:sesori_bridge/src/services/agent_page_service.dart";
 import "package:sesori_bridge/src/services/archived_session_validator.dart";
+import "package:sesori_bridge/src/services/page_draft_service.dart";
+import "package:sesori_bridge/src/services/page_submission_validator.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show BridgePluginApi;
 
@@ -48,6 +50,17 @@ class RecordingSessionNotices() implements SessionNoticeService {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+/// A real [PageDraftService], copying page images under [imagesRoot].
+PageDraftService buildTestPageDraftService({required String imagesRoot}) => PageDraftService(
+  filesystem: FilesystemRepository(
+    filesystemApi: const FilesystemApi(),
+    permissionValidator: const FilesystemPermissionValidator(),
+    driveRootsApi: windowsDriveRootsApi,
+  ),
+  images: PromptUploadRepository(filesystemApi: const FilesystemApi(), uploadsRoot: imagesRoot),
+  imageReader: const AttachmentThumbnailBuilder(),
+);
+
 /// A real [AgentPageService] on [database], copying page images under
 /// [imagesRoot].
 ({AgentPageService service, AgentPageRepository pages}) buildTestAgentPageService({
@@ -62,13 +75,8 @@ class RecordingSessionNotices() implements SessionNoticeService {
     service: AgentPageService(
       pages: pages,
       sessions: sessions,
-      filesystem: FilesystemRepository(
-        filesystemApi: const FilesystemApi(),
-        permissionValidator: const FilesystemPermissionValidator(),
-        driveRootsApi: windowsDriveRootsApi,
-      ),
-      images: PromptUploadRepository(filesystemApi: const FilesystemApi(), uploadsRoot: imagesRoot),
-      imageReader: const AttachmentThumbnailBuilder(),
+      pageDrafts: buildTestPageDraftService(imagesRoot: imagesRoot),
+      validator: const PageSubmissionValidator(),
       archive: ArchivedSessionValidator(sessionRepository: sessions),
       notices: notices,
       noticeBuilder: const AgentPageAnswerNoticeBuilder(),

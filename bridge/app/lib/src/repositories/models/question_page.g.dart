@@ -1,0 +1,22 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+
+part of 'question_page.dart';
+
+// **************************************************************************
+// JsonSerializableGenerator
+// **************************************************************************
+
+_QuestionPageAnswers _$QuestionPageAnswersFromJson(Map json) =>
+    _QuestionPageAnswers(
+      answers: (json['answers'] as List<dynamic>)
+          .map((e) => PageAnswer.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList(),
+      note: json['note'] as String?,
+    );
+
+Map<String, dynamic> _$QuestionPageAnswersToJson(
+  _QuestionPageAnswers instance,
+) => <String, dynamic>{
+  'answers': instance.answers.map((e) => e.toJson()).toList(),
+  'note': ?instance.note,
+};
