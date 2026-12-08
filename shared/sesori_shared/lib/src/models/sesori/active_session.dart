@@ -48,13 +48,14 @@ sealed class ActiveSessionBackgroundCommand with _$ActiveSessionBackgroundComman
     /// The id `POST /session/background-command/stop` takes.
     required String id,
 
-    /// The command line, or null when the harness reports none.
+    /// The command's first line, at most 200 characters and ending with an
+    /// ellipsis when cut; null when the harness reports none.
     required String? command,
 
     /// When the command started, in epoch ms; null when unknown.
     required int? startedAt,
 
-    /// Whether the bridge can stop this command alone.
+    /// Whether the bridge can stop this command alone: the harness supports it.
     required bool stoppable,
   }) = _ActiveSessionBackgroundCommand;
 

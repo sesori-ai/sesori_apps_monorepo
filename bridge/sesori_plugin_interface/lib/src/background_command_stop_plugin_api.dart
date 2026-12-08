@@ -1,6 +1,6 @@
 /// Optional support for stopping one background command without touching the
 /// session's turn or its other background work. A plugin that implements it
-/// marks the commands it can stop `PluginBackgroundCommand.stoppable`.
+/// can stop every `PluginBackgroundCommand` it reports.
 abstract interface class BackgroundCommandStopPluginApi() {
   /// Stops the background command [commandId] of [sessionId]. Completes once
   /// the harness stopped it, or when it had already ended. Throws

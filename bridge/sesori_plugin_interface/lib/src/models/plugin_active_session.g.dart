@@ -25,5 +25,4 @@ Map<String, dynamic> _$PluginBackgroundCommandToJson(
   'id': instance.id,
   'command': ?instance.command,
   'startedAt': ?instance.startedAt?.toIso8601String(),
-  'stoppable': instance.stoppable,
 };

@@ -520,10 +520,19 @@ final class ClaudeSessionProcessRepository({
     return process.client.sendControlRequest(subtype: subtype, params: params);
   }
 
-  /// Stops one of the session's tasks (`stop_task`). The CLI answers success
-  /// for a task that is unknown or already ended, and an error when it refuses.
-  Future<void> stopTask({required String sessionId, required String taskId}) =>
-      sendControlRequest(sessionId: sessionId, subtype: "stop_task", params: {"task_id": taskId});
+  /// Stops one of the session's tasks (`stop_task`): null once the CLI
+  /// stopped it, else its refusal or the timeout. The CLI also answers success
+  /// for a task that is unknown or already ended.
+  Future<({Object cause, StackTrace stackTrace})?> stopTask({required String sessionId, required String taskId}) async {
+    try {
+      await sendControlRequest(sessionId: sessionId, subtype: "stop_task", params: {"task_id": taskId});
+      return null;
+    } on ClaudeControlException catch (error, stackTrace) {
+      return (cause: error, stackTrace: stackTrace);
+    } on TimeoutException catch (error, stackTrace) {
+      return (cause: error, stackTrace: stackTrace);
+    }
+  }
 
   bool answerControlRequest({
     required String sessionId,
