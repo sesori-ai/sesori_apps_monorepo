@@ -10,10 +10,7 @@ export "src/repositories/pull_request_action_repository.dart" show PullRequestAc
 export "src/repositories/pull_request_snapshot_repository.dart" show PullRequestSnapshotRepository;
 export "src/repositories/pull_request_watch_repository.dart" show PullRequestWatchRepository;
 export "src/services/models/pull_request_watch_results.dart"
-    show
-        PullRequestUserAutoMergeApplied,
-        PullRequestUserAutoMergeNotMerged,
-        PullRequestUserAutoMergeResult;
+    show PullRequestUserAutoMergeApplied, PullRequestUserAutoMergeNotMerged, PullRequestUserAutoMergeResult;
 export "src/services/pull_request_activity_calculator.dart" show PullRequestActivityCalculator;
 export "src/services/pull_request_config_description_builder.dart" show PullRequestConfigDescriptionBuilder;
 export "src/services/pull_request_feedback_builder.dart" show PullRequestFeedbackBuilder;
