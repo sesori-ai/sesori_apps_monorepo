@@ -770,7 +770,8 @@ class SessionWindowService({
         sessions: List.unmodifiable(counted.where((session) => _matchesFilter(session: session))),
         counts: SessionPageCounts(
           all: counted.length,
-          // The whole list of a bridge before /sessions/page counts every run.
+          // A bridge before /sessions/page predates scheduled tasks, so it has
+          // no recurring runs to fold and its per-session count is the folded one.
           allFolded: null,
           running: counted.where(_isRunning).length,
           unread: counted.where(_isUnseen).length,
