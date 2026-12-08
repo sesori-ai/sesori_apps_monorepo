@@ -494,31 +494,27 @@ void main() {
     expect(notices.sent.single.notice.summary, contains("duty “Daily audit” added “Audit pricing”"));
   });
 
-  test("an edit between reading a due duty and firing it leaves the fire to the next pass", () async {
+  test("a duty due while its profile has no orchestrator stays due until one is back", () async {
     final duty = await createDaily(owner: const DutyOwnerSesori());
     final dueAt = DateTime.utc(2026, 12, 8, 7);
-    now = DateTime.utc(2026, 12, 8, 7, 0, 5);
-    final seen = (await duties.due(now: now)).single;
-    expect(seen.dueAt, dueAt);
+    await db.customStatement("DELETE FROM sesori_agents WHERE id = ?", [orchestrator.id]);
 
-    await service.updateDuty(
-      caller: _sesori,
-      dutyId: duty.id,
-      edit: const DutyEdit(
-        name: "Renamed",
-        label: null,
-        owner: null,
-        schedule: null,
-        timeZone: null,
-        itemName: null,
-        itemSummary: null,
-        itemDetails: null,
-        itemSubtasks: null,
-        enabled: null,
-      ),
-    );
-    expect(await duties.advance(duty: seen.duty, dueAt: seen.dueAt, nextDueAt: null), isFalse);
+    await runDueAt(at: DateTime.utc(2026, 12, 8, 7, 0, 5));
     expect((await duties.get(dutyId: duty.id))?.nextDueAt, dueAt);
+
+    await addSession(sessionId: "orchestrator-a2");
+    await agents.addAgent(
+      profileId: orchestrator.profileId,
+      role: SesoriAgentRole.orchestrator,
+      name: "Sesori",
+      label: null,
+      sessionId: "orchestrator-a2",
+      pluginId: "fake",
+    );
+    await runDueAt(at: DateTime.utc(2026, 12, 8, 7, 0, 35));
+    expect(await work.itemsOf(sessionId: "orchestrator-a2"), hasLength(1));
+    expect(notices.sent.single.sessionId, "orchestrator-a2");
+    expect((await duties.get(dutyId: duty.id))?.nextDueAt, DateTime.utc(2026, 12, 9, 7));
   });
 
   test("the tools create, list, update and delete a duty; only Sesori reassigns or deletes one", () async {
@@ -552,6 +548,10 @@ void main() {
       const WorkTemplate(name: "Daily audit", summary: null, details: null, subtasks: ["Pro plan"]),
     );
 
+    await expectLater(
+      call(caller: _seoCaller, tool: "list_duties", arguments: {"agent_id": seo.id}),
+      throwsA(isA<InvalidToolArguments>()),
+    );
     final listed = await call(caller: _seoCaller, tool: "list_duties", arguments: {});
     expect(listed.text, contains("- Daily audit (id: ${duty.id})"));
     expect(listed.text, contains("owner: ${seo.id}"));
@@ -658,6 +658,21 @@ void main() {
       targetParams: handler.extractTargetParams(target: Uri.parse("/calendar")),
     );
     expect(missing.status, 400);
+  });
+
+  test("the calendar lists an overdue duty's due time once and counts its next fires from now", () async {
+    final duty = await createDaily(owner: const DutyOwnerSesori());
+    // Three days on and the timer has not run: Dec 8 07:00 is overdue.
+    now = DateTime.utc(2026, 12, 11, 8);
+    final calendar = await service.calendar(profileId: orchestrator.profileId);
+    expect(
+      [for (final fire in calendar.occurrences) DateTime.fromMillisecondsSinceEpoch(fire.at, isUtc: true)],
+      [
+        DateTime.utc(2026, 12, 8, 7),
+        for (var day = 12; day <= 25; day++) DateTime.utc(2026, 12, day, 7),
+      ],
+    );
+    expect(calendar.occurrences.map((fire) => fire.dutyId).toSet(), {duty.id});
   });
 }
 

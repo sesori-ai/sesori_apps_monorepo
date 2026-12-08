@@ -10245,6 +10245,7 @@ final class Schema38 extends i0.VersionedSchema {
     idxSesoriQuestionPagesProfileStatus,
     idxSesoriTodosProfileStatus,
     idxSesoriDutiesNextDue,
+    idxSesoriDutiesProfile,
   ];
   late final Shape11 projectsTable = Shape11(
     source: i0.VersionedTable(
@@ -10741,6 +10742,10 @@ final class Schema38 extends i0.VersionedSchema {
   final i1.Index idxSesoriDutiesNextDue = i1.Index(
     'idx_sesori_duties_next_due',
     'CREATE INDEX idx_sesori_duties_next_due ON sesori_duties (next_due_at)',
+  );
+  final i1.Index idxSesoriDutiesProfile = i1.Index(
+    'idx_sesori_duties_profile',
+    'CREATE INDEX idx_sesori_duties_profile ON sesori_duties (profile_id, created_at)',
   );
 }
 

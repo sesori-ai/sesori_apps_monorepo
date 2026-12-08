@@ -69,6 +69,9 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
   }) async {
     switch (DutyTool.values.firstWhere((candidate) => candidate.wireName == tool)) {
       case DutyTool.listDuties:
+        if (arguments.keys.firstOrNull case final unknown?) {
+          throw InvalidToolArguments(reason: "list_duties takes no arguments, but got $unknown.");
+        }
         final duties = await _duties.listDuties(caller: caller);
         if (duties.isEmpty) return "No duties.";
         return [for (final duty in duties) _dutyText(duty: duty)].join("\n");

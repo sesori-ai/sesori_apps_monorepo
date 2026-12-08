@@ -470,6 +470,7 @@ class AppDatabase(super.e) extends _$AppDatabase {
         // Nobody had a duty before v38, so the table starts empty.
         await m.createTable(schema.sesoriDuties);
         await m.createIndex(schema.idxSesoriDutiesNextDue);
+        await m.createIndex(schema.idxSesoriDutiesProfile);
       },
     ),
     beforeOpen: (details) async {

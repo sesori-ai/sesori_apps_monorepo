@@ -54,6 +54,8 @@ sealed class WorkTemplate with _$WorkTemplate {
 /// agents.
 sealed class const DutyOwner();
 
+/// Sesori itself, whichever session is the profile's orchestrator when the
+/// duty fires; stored as a null owner.
 final class const DutyOwnerSesori() extends DutyOwner;
 
 final class const DutyOwnerAgent({required final String agentId}) extends DutyOwner;

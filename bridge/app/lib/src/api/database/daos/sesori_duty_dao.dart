@@ -38,22 +38,10 @@ class SesoriDutyDao({required AppDatabase database}) extends DatabaseAccessor<Ap
     await update(sesoriDutiesTable).replace(row);
   }
 
-  /// Moves the duty [id] to [nextDueAt] when it is still due at
-  /// [expectedNextDueAt] and unedited since [expectedUpdatedAt]. False when
-  /// it changed meanwhile.
-  Future<bool> advanceNextDue({
-    required String id,
-    required int expectedNextDueAt,
-    required int expectedUpdatedAt,
-    required int? nextDueAt,
-  }) async {
-    final count =
-        await (update(sesoriDutiesTable)..where(
-              (row) =>
-                  row.id.equals(id) & row.nextDueAt.equals(expectedNextDueAt) & row.updatedAt.equals(expectedUpdatedAt),
-            ))
-            .write(SesoriDutiesTableCompanion(nextDueAt: Value(nextDueAt)));
-    return count == 1;
+  Future<void> setNextDue({required String id, required int? nextDueAt}) async {
+    await (update(
+      sesoriDutiesTable,
+    )..where((row) => row.id.equals(id))).write(SesoriDutiesTableCompanion(nextDueAt: Value(nextDueAt)));
   }
 
   /// True when the duty existed.

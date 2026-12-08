@@ -10466,6 +10466,10 @@ class DatabaseAtV38 extends GeneratedDatabase {
     'idx_sesori_duties_next_due',
     'CREATE INDEX idx_sesori_duties_next_due ON sesori_duties (next_due_at)',
   );
+  late final Index idxSesoriDutiesProfile = Index(
+    'idx_sesori_duties_profile',
+    'CREATE INDEX idx_sesori_duties_profile ON sesori_duties (profile_id, created_at)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -10511,6 +10515,7 @@ class DatabaseAtV38 extends GeneratedDatabase {
     idxSesoriQuestionPagesProfileStatus,
     idxSesoriTodosProfileStatus,
     idxSesoriDutiesNextDue,
+    idxSesoriDutiesProfile,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([

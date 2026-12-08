@@ -3163,6 +3163,29 @@
           }
         ]
       }
+    },
+    {
+      "id": 40,
+      "references": [
+        21
+      ],
+      "type": "index",
+      "data": {
+        "on": 21,
+        "name": "idx_sesori_duties_profile",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "profile_id",
+            "order_by": null
+          },
+          {
+            "column": "created_at",
+            "order_by": null
+          }
+        ]
+      }
     }
   ],
   "fixed_sql": [
@@ -3523,6 +3546,15 @@
         {
           "dialect": "sqlite",
           "sql": "CREATE INDEX idx_sesori_duties_next_due ON sesori_duties (next_due_at)"
+        }
+      ]
+    },
+    {
+      "name": "idx_sesori_duties_profile",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX idx_sesori_duties_profile ON sesori_duties (profile_id, created_at)"
         }
       ]
     }

@@ -27,6 +27,8 @@ class ScheduledTaskTimerListener({
     } on Object catch (error, stackTrace) {
       Log.w("Scheduled task timer failed", error, stackTrace);
     }
+    // A shutdown during the task pass fires no duty.
+    if (_disposed) return;
     try {
       await _duties.runDue();
     } on Object catch (error, stackTrace) {

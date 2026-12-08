@@ -56,9 +56,11 @@ Status values: `pending`, `in-progress`, `done`, `blocked`. Step details live in
   `WorkListService.add` tells no one, so a duty fire while its owner is paused
   should also store a change for the resume notice.
 - Step 8: `WorkTemplate` has no `command` yet (step 9 adds it with its first
-  setter; the template is JSON, so no schema change). A fire advances
-  `nextDueAt` with a conditional update before it adds the item, so a crash in
-  between loses that one fire; missed times fire once. A fire while the owner
+  setter; the template is JSON, so no schema change). A fire moves
+  `nextDueAt` on and adds the item in one transaction, re-reading the duty
+  inside it; a duty whose profile has no orchestrator stays due. There is no
+  public `fire(duty, details)` yet: step 9 (command output as details) and
+  step 10 (script fires) add the entry point they need. Missed times fire once. A fire while the owner
   is paused stores a `work_changes` row (`holdDutyAddition`), so the resume
   notice names it. `DutyCadence` has one variant, so Freezed writes no `kind`;
   step 10 must add `fallbackUnion: "scheduled"` when it adds the script variant.
