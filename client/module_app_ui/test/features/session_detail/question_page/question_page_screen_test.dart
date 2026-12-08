@@ -17,25 +17,20 @@ class _MockPendingPageCubit() extends MockCubit<PendingPageState> implements Pen
 
 class _MockSessionDetailCubit() extends MockCubit<SessionDetailState> implements SessionDetailCubit;
 
-class _MockSessionRepository() extends Mock implements SessionRepository;
-
-class _MockProductAnalyticsService() extends Mock implements ProductAnalyticsService;
-
-/// Answers [PendingPageCubit.unanswered] with the real service's rule.
+/// Stubs an agent's page cubit: answers [PendingPageCubit.unanswered] with
+/// the draft's real rule, and requires answers and allows dismissing as an
+/// agent's page does.
 void _stubUnanswered(_MockPendingPageCubit cubit) {
-  final service = PendingPageService(
-    repository: _MockSessionRepository(),
-    productAnalyticsService: _MockProductAnalyticsService(),
-  );
+  when(() => cubit.requiresAnswers).thenReturn(true);
+  when(() => cubit.canDismiss).thenReturn(true);
   when(
     () => cubit.unanswered(
       page: any(named: "page"),
       draft: any(named: "draft"),
     ),
   ).thenAnswer(
-    (invocation) => service.unanswered(
+    (invocation) => (invocation.namedArguments[#draft] as PageDraft).unansweredIn(
       page: invocation.namedArguments[#page] as PendingPage,
-      draft: invocation.namedArguments[#draft] as PageDraft,
     ),
   );
 }

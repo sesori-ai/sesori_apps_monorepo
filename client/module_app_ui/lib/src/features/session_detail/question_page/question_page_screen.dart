@@ -10,7 +10,10 @@ import "package:theme_prego/module_prego.dart";
 
 import "../../../extensions/build_context_x.dart";
 import "../../../l10n/app_localizations.dart";
+import "../../../platform/external_link_opener.dart";
+import "../../../widgets/markdown_styles.dart";
 import "../../../widgets/top_bar_leading_clearance.dart";
+import "../session_detail_markdown_link_handler.dart";
 import "../session_detail_presentation_scope.dart";
 import "question_page_image.dart";
 import "question_page_numbers.dart";
@@ -51,18 +54,11 @@ Future<void> showQuestionPage({
     final session? => [PregoBrandLogo.displayNameFor(session.pluginId), ?session.title].join(" · "),
     null => null,
   };
-  final reducedMotion = context.isReducedMotion;
-  // ignore: no_slop_linter/avoid_navigator_of, the page is a transient route over the session page
-  final navigator = Navigator.of(context);
-  late final PageRouteBuilder<void> route;
-  route = PageRouteBuilder<void>(
-    // The session stays drawn below: the wide overlay shows it around the page.
-    opaque: false,
-    transitionDuration: reducedMotion ? Duration.zero : _openDuration,
-    reverseTransitionDuration: reducedMotion ? Duration.zero : _closeDuration,
-    pageBuilder: (_, _, _) => scope.around(
+  return _pushQuestionPage(
+    context: context,
+    content: ({required close, required leave}) => scope.around(
       openSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) {
-        navigator.pop();
+        close();
         scope.openSession(projectId: projectId, sessionId: sessionId, sessionTitle: sessionTitle, readOnly: readOnly);
       },
       // The session's cubit comes along, so file links in the page's Markdown
@@ -71,24 +67,73 @@ Future<void> showQuestionPage({
         value: sessionCubit,
         child: BlocProvider(
           create: (_) => scope.createPendingPageCubit(requestId: requestId, sessionId: sessionId),
-          child: QuestionPageScreen(
-            title: title,
-            source: source,
-            onClose: navigator.pop,
-            onSettledHere: () {
-              sessionCubit.acknowledgeQuestionSettlement(requestId: requestId);
-              // The page may already be leaving, closed while its Submit was in
-              // flight, or sit under a route it opened, such as a file preview.
-              if (route.isCurrent) {
-                navigator.pop();
-              } else if (route.isActive) {
-                navigator.removeRoute(route);
-              }
-            },
+          child: Builder(
+            builder: (context) => QuestionPageLinks(
+              onTapLink: buildSessionDetailMarkdownLinkTapHandler(context: context),
+              child: QuestionPageScreen(
+                title: title,
+                source: source,
+                onClose: close,
+                onSettledHere: () {
+                  sessionCubit.acknowledgeQuestionSettlement(requestId: requestId);
+                  leave();
+                },
+              ),
+            ),
           ),
         ),
       ),
     ),
+  );
+}
+
+/// Slides a page Sesori filed up over Sesori's home, as [showQuestionPage]
+/// does over a session. [createCubit] makes the page's cubit, which lives as
+/// long as the route; the page slides down once its own Submit is accepted.
+/// Web and mail links in its Markdown open through [openExternalLink].
+Future<void> showInboxQuestionPage({
+  required BuildContext context,
+  required PendingPageCubit Function() createCubit,
+  required String title,
+  required String? source,
+  required ExternalLinkOpener openExternalLink,
+}) => _pushQuestionPage(
+  context: context,
+  content: ({required close, required leave}) => BlocProvider(
+    create: (_) => createCubit(),
+    child: QuestionPageLinks(
+      onTapLink: buildMarkdownLinkTapHandler(openExternalLink: openExternalLink),
+      child: QuestionPageScreen(title: title, source: source, onClose: close, onSettledHere: leave),
+    ),
+  ),
+);
+
+/// Pushes a page's route. [content] gets [close], which pops it, and [leave],
+/// which takes it away whether it is on top or not: the page may already be
+/// leaving, closed while its Submit was in flight, or sit under a route it
+/// opened, such as a file preview.
+Future<void> _pushQuestionPage({
+  required BuildContext context,
+  required Widget Function({required VoidCallback close, required VoidCallback leave}) content,
+}) {
+  final reducedMotion = context.isReducedMotion;
+  // ignore: no_slop_linter/avoid_navigator_of, the page is a transient route over the screen below
+  final navigator = Navigator.of(context);
+  late final PageRouteBuilder<void> route;
+  void leave() {
+    if (route.isCurrent) {
+      navigator.pop();
+    } else if (route.isActive) {
+      navigator.removeRoute(route);
+    }
+  }
+
+  route = PageRouteBuilder<void>(
+    // The screen below stays drawn: the wide overlay shows it around the page.
+    opaque: false,
+    transitionDuration: reducedMotion ? Duration.zero : _openDuration,
+    reverseTransitionDuration: reducedMotion ? Duration.zero : _closeDuration,
+    pageBuilder: (_, _, _) => content(close: navigator.pop, leave: leave),
     transitionsBuilder: (_, animation, _, child) => _QuestionPageFrame(
       animation: CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic),
       onClose: navigator.pop,
@@ -233,14 +278,15 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
     await cubit.dismiss();
   }
 
-  /// Submits the page, asking first when every required question is answered
-  /// but an optional one isn't. An unanswered required question goes straight
+  /// Submits the page, asking first when a question is left unanswered. Where
+  /// the page requires answers, an unanswered required question goes straight
   /// to Submit, which flags it.
   Future<void> _submit() async {
     final cubit = context.read<PendingPageCubit>();
     if (cubit.state case PageEditing(:final page, :final draft)) {
       final unanswered = cubit.unanswered(page: page, draft: draft);
-      if (unanswered case [final first, ...] when !unanswered.any((question) => question.isRequired)) {
+      final blocked = cubit.requiresAnswers && unanswered.any((question) => question.isRequired);
+      if (unanswered case [final first, ...] when !blocked) {
         final topInset = MediaQuery.paddingOf(context).top;
         final loc = context.loc;
         final submitAnyway = await showPregoModalRoute<bool>(
@@ -330,7 +376,9 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
                     PageEditing() => _dismiss,
                     _ => null,
                   },
-                  showsMenu: state is PageEditing || state is PageSubmitting || state is PageSettledHere,
+                  showsMenu:
+                      context.read<PendingPageCubit>().canDismiss &&
+                      (state is PageEditing || state is PageSubmitting || state is PageSettledHere),
                 ),
                 Divider(height: 1, thickness: 1, color: prego.colors.borderSecondary),
                 Expanded(
