@@ -530,6 +530,7 @@ These PRs are almost all deletions, and several are well over 1,500 lines (`sess
 - **A `spawn_subtask` tool** and optional tools per agent.
 - **A lock on first edit** for adding questions.
 - **Cloud.**
+- **Orchestrator deleted directly in the harness:** recover when a prompt or notice to it fails because the backend session is missing (recreate through `ensureOrchestrators`), instead of mirroring harness deletes.
 
 ## Open questions
 
