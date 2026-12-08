@@ -1,6 +1,7 @@
 import "package:freezed_annotation/freezed_annotation.dart";
 
 import "sesori_agent_messages.dart";
+import "sesori_work_list.dart";
 
 part "sesori_notice.freezed.dart";
 
@@ -27,6 +28,15 @@ sealed class SesoriNotice with _$SesoriNotice {
     required String agentName,
     required SesoriMessageDirection direction,
   }) = SesoriNoticeAgentMessage;
+
+  /// Sesori's orchestrator changed the work list of its agent [agentName]
+  /// ([agentId]): [items], in the order they changed. The summary line says
+  /// what changed.
+  const factory workChanged({
+    required String agentId,
+    required String agentName,
+    required List<SesoriWorkItemRef> items,
+  }) = SesoriNoticeWorkChanged;
 
   /// Sesori lost its conversation and starts a new one on the harness
   /// [harnessName], plugin [pluginId], keeping its profile.

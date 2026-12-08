@@ -179,8 +179,7 @@ as List<SesoriEligibleHarness>,
 mixin _$SesoriProfileSummary {
 
  String get id; String get name;/// How many of the profile's questions and To-dos wait for the user.
- int get openCount;/// Whether the profile has lost its orchestrator, so its chat has no
-/// session until the bridge recreates one.
+ int get openCount;/// Whether the profile has no orchestrator, so its chat has no session.
  bool get orchestratorMissing;
 /// Create a copy of SesoriProfileSummary
 /// with the given fields replaced by the non-null parameter values.
@@ -261,8 +260,7 @@ class _SesoriProfileSummary implements SesoriProfileSummary {
 @override final  String name;
 /// How many of the profile's questions and To-dos wait for the user.
 @override final  int openCount;
-/// Whether the profile has lost its orchestrator, so its chat has no
-/// session until the bridge recreates one.
+/// Whether the profile has no orchestrator, so its chat has no session.
 @override final  bool orchestratorMissing;
 
 /// Create a copy of SesoriProfileSummary
