@@ -5,10 +5,10 @@ import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../../logging/logging.dart";
-import "../../repositories/agents_repository.dart";
 import "../../repositories/models/bridge_settings_result.dart";
 import "../../services/bridge_settings_service.dart";
 import "../../services/models/sesori_computer_state.dart";
+import "../../services/sesori_agents_service.dart";
 import "../../services/sesori_profile_service.dart";
 import "sesori_settings_state.dart";
 
@@ -17,17 +17,20 @@ import "sesori_settings_state.dart";
 ///
 /// The check-ins load when a computer's profile opens, the agents and skills
 /// whenever another profile opens, and both again on [refresh] or when a
-/// reconnect follows a failed load. An edit to the check-ins shows at once
-/// and saves once the edits settle, so turning a time wheel saves once.
+/// reconnect follows a failed load. The check-ins also follow every save,
+/// so a Settings page under the one edited shows the edit on return. An
+/// edit shows at once and saves once the edits settle, so turning a time
+/// wheel saves once.
 class SesoriSettingsCubit({
   required final SesoriProfileService _profileService,
   required final BridgeSettingsService _bridgeSettings,
-  required final AgentsRepository _agentsRepository,
+  required final SesoriAgentsService _agentsService,
 }) extends Cubit<SesoriSettingsState> {
   /// How long the check-ins wait after an edit before they save.
   static const Duration checkInsSaveDelay = Duration(milliseconds: 600);
 
   late final StreamSubscription<SesoriComputerState> _computerSubscription;
+  late final StreamSubscription<CheckInSettings> _savedCheckInsSubscription;
 
   /// The computer and profile shown, or null while no profile is open.
   String? _bridgeId;
@@ -43,10 +46,6 @@ class SesoriSettingsCubit({
   CheckInSettings? _unsavedCheckIns;
   Timer? _saveTimer;
 
-  /// Bumped by every edit, so a load or save that an edit overtook does not
-  /// replace it on screen.
-  int _edits = 0;
-
   /// Bumped by every load, so only the newest one lands.
   int _checkInLoads = 0;
   int _agentLoads = 0;
@@ -55,6 +54,7 @@ class SesoriSettingsCubit({
     // The open profile is known now, so the first frame already shows it.
     _onComputer(_profileService.computer.value);
     _computerSubscription = _profileService.computer.skip(1).listen(_onComputer);
+    _savedCheckInsSubscription = _bridgeSettings.savedCheckIns.listen(_onSavedCheckIns);
   }
 
   /// Loads the check-ins, agents and skills again.
@@ -66,7 +66,6 @@ class SesoriSettingsCubit({
   /// Shows [settings] at once and saves them once the edits settle.
   void editCheckIns({required CheckInSettings settings}) {
     if (_checkIns is! SesoriCheckInsLoaded) return;
-    _edits++;
     _saveTimer?.cancel();
     // The app offers only valid cadences and caps, so only quiet hours that
     // start when they end are refused.
@@ -122,15 +121,27 @@ class SesoriSettingsCubit({
     if (!isClosed) emit(const SesoriSettingsState.closed());
   }
 
+  /// Shows check-ins the bridge confirmed, unless an edit is on screen.
+  void _onSavedCheckIns(CheckInSettings settings) {
+    if (_profile == null) return;
+    _savedCheckIns = settings;
+    final editing = switch (_checkIns) {
+      SesoriCheckInsLoaded(problem: SesoriCheckInsProblem.emptyWindow) => true,
+      SesoriCheckInsLoaded() || SesoriCheckInsLoading() || SesoriCheckInsLoadFailed() => _saveTimer?.isActive ?? false,
+    };
+    if (editing) return;
+    _checkIns = SesoriCheckIns.loaded(settings: settings, problem: null);
+    _emitOpen();
+  }
+
+  /// A load that finds check-ins shows them through [_onSavedCheckIns].
   Future<void> _loadCheckIns() async {
     final load = ++_checkInLoads;
-    final edits = _edits;
     final result = await _bridgeSettings.load();
-    if (isClosed || load != _checkInLoads || edits != _edits) return;
+    if (isClosed || load != _checkInLoads) return;
     switch (result) {
-      case BridgeSettingsLoadSupported(response: BridgeSettingsResponse(:final checkIns?)):
-        _savedCheckIns = checkIns;
-        _checkIns = SesoriCheckIns.loaded(settings: checkIns, problem: null);
+      case BridgeSettingsLoadSupported(response: BridgeSettingsResponse(checkIns: _?)):
+        return;
       case BridgeSettingsLoadFailure(:final error):
         logw("Could not load the check-in settings", error);
         if (_checkIns is! SesoriCheckInsLoaded) _checkIns = const SesoriCheckIns.loadFailed();
@@ -142,44 +153,40 @@ class SesoriSettingsCubit({
     _emitOpen();
   }
 
+  /// A committed save shows through [_onSavedCheckIns].
   Future<void> _saveCheckIns() async {
     final settings = _unsavedCheckIns;
     if (settings == null) return;
     _unsavedCheckIns = null;
-    final edits = _edits;
     final result = await _bridgeSettings.updateCheckIns(settings: settings);
-    if (result case CheckInsSettingsMutationCommitted(:final settings)) _savedCheckIns = settings;
-    if (isClosed || edits != _edits) return;
+    // A newer edit is on screen and saves on its own.
+    if (isClosed || (_saveTimer?.isActive ?? false)) return;
     switch (result) {
-      case CheckInsSettingsMutationCommitted(:final settings):
-        _checkIns = SesoriCheckIns.loaded(settings: settings, problem: null);
+      case CheckInsSettingsMutationCommitted():
+        break;
       case CheckInsSettingsMutationUncertain():
         // What the bridge holds now shows whether the edit landed.
         await _loadCheckIns();
-        return;
       case CheckInsSettingsMutationFailure(:final error):
         logw("Could not save the check-in settings", error);
         _checkIns = SesoriCheckIns.loaded(
           settings: _savedCheckIns ?? settings,
           problem: SesoriCheckInsProblem.saveFailed,
         );
+        _emitOpen();
     }
-    _emitOpen();
   }
 
   Future<void> _loadAgents() async {
     final profileId = _profile?.id;
     if (profileId == null) return;
     final load = ++_agentLoads;
-    final (agents, skills) = await (
-      _agentsRepository.listAgents(profileId: profileId),
-      _agentsRepository.listProfileSkills(profileId: profileId),
-    ).wait;
+    final result = await _agentsService.loadProfileSkills(profileId: profileId);
     if (isClosed || load != _agentLoads) return;
-    switch ((agents, skills)) {
-      case (SuccessResponse(data: final agents), SuccessResponse(data: final skills)):
-        _agents = _grouped(agents: agents, skills: skills);
-      case (ErrorResponse(:final error), _) || (_, ErrorResponse(:final error)):
+    switch (result) {
+      case SuccessResponse(data: final skills):
+        _agents = SesoriSettingsAgents.loaded(skills: skills);
+      case ErrorResponse(:final error):
         logw("Could not load the agents and skills of Sesori profile $profileId", error);
         if (_agents is! SesoriSettingsAgentsLoaded) _agents = const SesoriSettingsAgents.loadFailed();
     }
@@ -207,6 +214,7 @@ class SesoriSettingsCubit({
     _saveTimer?.cancel();
     if (unsaved != null) unawaited(_saveOnClose(settings: unsaved));
     await _computerSubscription.cancel();
+    await _savedCheckInsSubscription.cancel();
     await super.close();
   }
 
@@ -218,28 +226,4 @@ class SesoriSettingsCubit({
         break;
     }
   }
-}
-
-/// [skills] by who loads them, newest first. A skill whose audience this app
-/// does not know shows nowhere.
-SesoriSettingsAgentsLoaded _grouped({required List<SesoriAgentSummary> agents, required List<SesoriSkill> skills}) {
-  final newestFirst = [...skills]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-  return SesoriSettingsAgentsLoaded(
-    agents: agents,
-    everyone: [
-      for (final skill in newestFirst)
-        if (skill.audience is SesoriSkillAudienceEveryone) skill,
-    ],
-    sesoriOnly: [
-      for (final skill in newestFirst)
-        if (skill.audience is SesoriSkillAudienceSesori) skill,
-    ],
-    byAgent: {
-      for (final agent in agents)
-        agent.id: [
-          for (final skill in newestFirst)
-            if (skill.audience case SesoriSkillAudienceAgents(:final agentIds) when agentIds.contains(agent.id)) skill,
-        ],
-    },
-  );
 }

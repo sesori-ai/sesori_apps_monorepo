@@ -39,7 +39,7 @@ class const SkillsSettingsView({super.key, required final SettingsPageChrome chr
               SesoriSettingsOpen(agents: SesoriSettingsAgentsLoadFailed()) => PregoGroupedRows(
                 children: [SesoriSettingsFailedRow(title: loc.settingsCheckInsAgentsLoadFailed)],
               ),
-              SesoriSettingsOpen(agents: final SesoriSettingsAgentsLoaded loaded) => _SkillGroups(loaded: loaded),
+              SesoriSettingsOpen(agents: SesoriSettingsAgentsLoaded(:final skills)) => _SkillGroups(loaded: skills),
             },
           ),
         ),
@@ -48,7 +48,7 @@ class const SkillsSettingsView({super.key, required final SettingsPageChrome chr
   }
 }
 
-class const _SkillGroups({required final SesoriSettingsAgentsLoaded loaded}) extends StatelessWidget {
+class const _SkillGroups({required final SesoriProfileSkills loaded}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;

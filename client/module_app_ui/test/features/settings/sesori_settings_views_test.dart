@@ -49,12 +49,14 @@ SesoriSettingsState _open({required SesoriCheckIns checkIns}) => SesoriSettingsS
   pluginId: "claude",
   checkIns: checkIns,
   agents: SesoriSettingsAgents.loaded(
-    agents: const [_seo, _support],
-    everyone: [_updates, _console],
-    sesoriOnly: [_handOff],
-    byAgent: {
-      "seo": [_console],
-    },
+    skills: SesoriProfileSkills(
+      agents: const [_seo, _support],
+      everyone: [_updates, _console],
+      sesoriOnly: [_handOff],
+      byAgent: {
+        "seo": [_console],
+      },
+    ),
   ),
 );
 

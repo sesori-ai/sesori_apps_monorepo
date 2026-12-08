@@ -22,7 +22,7 @@ import "../../helpers/test_helpers.dart";
 
 class _MockSesoriProfileService() extends Mock implements SesoriProfileService;
 
-class _MockAgentsRepository() extends Mock implements AgentsRepository;
+class _MockSesoriAgentsService() extends Mock implements SesoriAgentsService;
 
 /// An [AuthSession] with valid local tokens but no cached [AuthUser]: the
 /// state splash leaves behind when `restoreLocalSession()` finds no stored
@@ -260,11 +260,12 @@ void main() {
         return PluginWarmupSettingsMutationCommitted(enabled: enabled);
       },
     );
+    when(() => bridgeSettingsService.savedCheckIns).thenAnswer((_) => const Stream.empty());
     GetIt.instance.registerSingleton<BridgeSettingsService>(bridgeSettingsService);
     final sesoriProfiles = _MockSesoriProfileService();
     when(() => sesoriProfiles.computer).thenAnswer((_) => BehaviorSubject.seeded(const SesoriComputerState.pending()));
     GetIt.instance.registerSingleton<SesoriProfileService>(sesoriProfiles);
-    GetIt.instance.registerSingleton<AgentsRepository>(_MockAgentsRepository());
+    GetIt.instance.registerSingleton<SesoriAgentsService>(_MockSesoriAgentsService());
 
     registeredBridges = MockRegisteredBridgesService();
     GetIt.instance.registerSingleton<RegisteredBridgesService>(registeredBridges);

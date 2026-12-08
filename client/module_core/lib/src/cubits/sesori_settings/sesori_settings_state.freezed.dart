@@ -444,47 +444,10 @@ String toString() {
 
 
 class SesoriSettingsAgentsLoaded implements SesoriSettingsAgents {
-  const SesoriSettingsAgentsLoaded({required  List<SesoriAgentSummary> agents, required  List<SesoriSkill> everyone, required  List<SesoriSkill> sesoriOnly, required  Map<String, List<SesoriSkill>> byAgent}): _agents = agents,_everyone = everyone,_sesoriOnly = sesoriOnly,_byAgent = byAgent;
+  const SesoriSettingsAgentsLoaded({required this.skills});
   
 
-/// Oldest first, without Sesori.
- final  List<SesoriAgentSummary> _agents;
-/// Oldest first, without Sesori.
- List<SesoriAgentSummary> get agents {
-  if (_agents is EqualUnmodifiableListView) return _agents;
-  // ignore: implicit_dynamic_type
-  return EqualUnmodifiableListView(_agents);
-}
-
-/// The skills Sesori and every agent load, newest first.
- final  List<SesoriSkill> _everyone;
-/// The skills Sesori and every agent load, newest first.
- List<SesoriSkill> get everyone {
-  if (_everyone is EqualUnmodifiableListView) return _everyone;
-  // ignore: implicit_dynamic_type
-  return EqualUnmodifiableListView(_everyone);
-}
-
-/// The skills only Sesori loads, newest first.
- final  List<SesoriSkill> _sesoriOnly;
-/// The skills only Sesori loads, newest first.
- List<SesoriSkill> get sesoriOnly {
-  if (_sesoriOnly is EqualUnmodifiableListView) return _sesoriOnly;
-  // ignore: implicit_dynamic_type
-  return EqualUnmodifiableListView(_sesoriOnly);
-}
-
-/// Each agent's own skills, newest first, by agent id, with an entry for
-/// every agent.
- final  Map<String, List<SesoriSkill>> _byAgent;
-/// Each agent's own skills, newest first, by agent id, with an entry for
-/// every agent.
- Map<String, List<SesoriSkill>> get byAgent {
-  if (_byAgent is EqualUnmodifiableMapView) return _byAgent;
-  // ignore: implicit_dynamic_type
-  return EqualUnmodifiableMapView(_byAgent);
-}
-
+ final  SesoriProfileSkills skills;
 
 /// Create a copy of SesoriSettingsAgents
 /// with the given fields replaced by the non-null parameter values.
@@ -496,18 +459,18 @@ $SesoriSettingsAgentsLoadedCopyWith<SesoriSettingsAgentsLoaded> get copyWith => 
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriSettingsAgentsLoaded&&const DeepCollectionEquality().equals(other.agents, _agents)&&const DeepCollectionEquality().equals(other.everyone, _everyone)&&const DeepCollectionEquality().equals(other.sesoriOnly, _sesoriOnly)&&const DeepCollectionEquality().equals(other.byAgent, _byAgent));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriSettingsAgentsLoaded&&(identical(other.skills, skills) || other.skills == skills));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_agents),const DeepCollectionEquality().hash(_everyone),const DeepCollectionEquality().hash(_sesoriOnly),const DeepCollectionEquality().hash(_byAgent));
+    return Object.hash(runtimeType,skills);
 }
 
 @override
 String toString() {
-    return 'SesoriSettingsAgents.loaded(agents: $agents, everyone: $everyone, sesoriOnly: $sesoriOnly, byAgent: $byAgent)';
+    return 'SesoriSettingsAgents.loaded(skills: $skills)';
 }
 
 
@@ -518,11 +481,11 @@ abstract mixin class $SesoriSettingsAgentsLoadedCopyWith<$Res> implements $Sesor
   factory $SesoriSettingsAgentsLoadedCopyWith(SesoriSettingsAgentsLoaded value, $Res Function(SesoriSettingsAgentsLoaded) _then) = _$SesoriSettingsAgentsLoadedCopyWithImpl;
 @useResult
 $Res call({
- List<SesoriAgentSummary> agents, List<SesoriSkill> everyone, List<SesoriSkill> sesoriOnly, Map<String, List<SesoriSkill>> byAgent
+ SesoriProfileSkills skills
 });
 
 
-
+$SesoriProfileSkillsCopyWith<$Res> get skills;
 
 }
 /// @nodoc
@@ -535,17 +498,23 @@ class _$SesoriSettingsAgentsLoadedCopyWithImpl<$Res>
 
 /// Create a copy of SesoriSettingsAgents
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? agents = null,Object? everyone = null,Object? sesoriOnly = null,Object? byAgent = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? skills = null,}) {
   return _then(SesoriSettingsAgentsLoaded(
-agents: null == agents ? _self._agents : agents // ignore: cast_nullable_to_non_nullable
-as List<SesoriAgentSummary>,everyone: null == everyone ? _self._everyone : everyone // ignore: cast_nullable_to_non_nullable
-as List<SesoriSkill>,sesoriOnly: null == sesoriOnly ? _self._sesoriOnly : sesoriOnly // ignore: cast_nullable_to_non_nullable
-as List<SesoriSkill>,byAgent: null == byAgent ? _self._byAgent : byAgent // ignore: cast_nullable_to_non_nullable
-as Map<String, List<SesoriSkill>>,
+skills: null == skills ? _self.skills : skills // ignore: cast_nullable_to_non_nullable
+as SesoriProfileSkills,
   ));
 }
 
-
+/// Create a copy of SesoriSettingsAgents
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$SesoriProfileSkillsCopyWith<$Res> get skills {
+  
+  return $SesoriProfileSkillsCopyWith<$Res>(_self.skills, (value) {
+    return _then(_self.copyWith(skills: value));
+  });
+}
 }
 
 // dart format on

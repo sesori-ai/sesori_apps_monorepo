@@ -9,7 +9,11 @@ import "../../core/di/injection.dart";
 class const CheckInsSettingsScreen({super.key}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => BlocProvider(
-    create: (_) => createSesoriSettingsCubit(),
+    create: (_) => SesoriSettingsCubit(
+      profileService: getIt<SesoriProfileService>(),
+      bridgeSettings: getIt<BridgeSettingsService>(),
+      agentsService: getIt<SesoriAgentsService>(),
+    ),
     child: Builder(
       builder: (context) => CheckInsSettingsView(
         chrome: SettingsPageOwnBar(
@@ -20,9 +24,3 @@ class const CheckInsSettingsScreen({super.key}) extends StatelessWidget {
     ),
   );
 }
-
-SesoriSettingsCubit createSesoriSettingsCubit() => SesoriSettingsCubit(
-  profileService: getIt<SesoriProfileService>(),
-  bridgeSettings: getIt<BridgeSettingsService>(),
-  agentsRepository: getIt<AgentsRepository>(),
-);

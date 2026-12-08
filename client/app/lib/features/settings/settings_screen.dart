@@ -12,7 +12,6 @@ import "../../core/platform/package_info_client.dart";
 import "../../core/routing/app_router.dart";
 import "../../core/widgets/feedback_voice_input_scope.dart";
 import "../../core/widgets/legal_document_sheet.dart";
-import "check_ins_settings_screen.dart";
 
 /// Mobile-shell composition for the shared settings view.
 class const SettingsScreen({super.key}) extends StatelessWidget {
@@ -43,7 +42,13 @@ class const SettingsScreen({super.key}) extends StatelessWidget {
           ),
         ),
         BlocProvider(create: (_) => FounderCallCubit(founderCallService: getIt<FounderCallService>())),
-        BlocProvider(create: (_) => createSesoriSettingsCubit()),
+        BlocProvider(
+          create: (_) => SesoriSettingsCubit(
+            profileService: getIt<SesoriProfileService>(),
+            bridgeSettings: getIt<BridgeSettingsService>(),
+            agentsService: getIt<SesoriAgentsService>(),
+          ),
+        ),
       ],
       child: const _MobileSettingsView(),
     );

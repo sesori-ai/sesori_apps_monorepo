@@ -1,6 +1,8 @@
 import "package:freezed_annotation/freezed_annotation.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../../services/models/sesori_agent_loads.dart";
+
 part "sesori_settings_state.freezed.dart";
 
 /// Sesori's settings: the check-ins of the whole computer, and the open
@@ -58,18 +60,5 @@ sealed class SesoriSettingsAgents with _$SesoriSettingsAgents {
   /// failures.
   const factory loadFailed() = SesoriSettingsAgentsLoadFailed;
 
-  const factory loaded({
-    /// Oldest first, without Sesori.
-    required List<SesoriAgentSummary> agents,
-
-    /// The skills Sesori and every agent load, newest first.
-    required List<SesoriSkill> everyone,
-
-    /// The skills only Sesori loads, newest first.
-    required List<SesoriSkill> sesoriOnly,
-
-    /// Each agent's own skills, newest first, by agent id, with an entry for
-    /// every agent.
-    required Map<String, List<SesoriSkill>> byAgent,
-  }) = SesoriSettingsAgentsLoaded;
+  const factory loaded({required SesoriProfileSkills skills}) = SesoriSettingsAgentsLoaded;
 }

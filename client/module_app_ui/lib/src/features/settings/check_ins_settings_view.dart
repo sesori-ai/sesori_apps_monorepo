@@ -246,10 +246,10 @@ class const _AgentRows({required final SesoriSettingsAgents agents}) extends Sta
       children: switch (agents) {
         SesoriSettingsAgentsLoading() => [SesoriSettingsLoadingRow(title: loc.settingsCheckInsAgents)],
         SesoriSettingsAgentsLoadFailed() => [SesoriSettingsFailedRow(title: loc.settingsCheckInsAgentsLoadFailed)],
-        SesoriSettingsAgentsLoaded(agents: []) => [
+        SesoriSettingsAgentsLoaded(skills: SesoriProfileSkills(agents: [])) => [
           PregoGroupedRow(icon: TablerRegular.robot, title: Text(loc.settingsCheckInsNoAgents)),
         ],
-        SesoriSettingsAgentsLoaded(:final agents) => [
+        SesoriSettingsAgentsLoaded(skills: SesoriProfileSkills(:final agents)) => [
           for (final agent in agents)
             PregoGroupedRow(
               key: ValueKey("check-ins-agent-${agent.id}"),
