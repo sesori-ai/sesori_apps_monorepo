@@ -114,7 +114,7 @@ class LearningService({
   /// Saves a skill of the caller: a new one when [skillId] is null, which an
   /// orchestrator keeps to itself and an agent to its own set, or else the
   /// skill [skillId], which an orchestrator may change when it is not the
-  /// agents' and an agent when it is attached to it.
+  /// agents' and an agent when it wrote it and it is still the agents'.
   Future<SavedSkill> saveSkill({
     required SesoriToolCaller caller,
     required String? skillId,
@@ -373,10 +373,11 @@ class LearningService({
   };
 
   /// Whether [member] may change [skill], which it loads: the orchestrator
-  /// its own and the shared ones, an agent its own.
+  /// its own and the shared ones, an agent the unshared ones it wrote, so an
+  /// agent a skill is attached to never rewrites another agent's.
   static bool _canChange({required SesoriAgent member, required SesoriSkill skill}) => switch (member.role) {
     SesoriAgentRole.orchestrator => true,
-    SesoriAgentRole.agent => skill.audience is SesoriSkillAudienceAgents,
+    SesoriAgentRole.agent => skill.audience is SesoriSkillAudienceAgents && skill.learnedByAgentId == member.id,
   };
 
   /// [text] as one trimmed line.

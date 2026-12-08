@@ -215,6 +215,10 @@ void main() {
     expect(await refusal(() => save(caller: _seoCaller, skillId: shared.id)), LearningRefusal.notYours);
     expect(await refusal(() => save(caller: _devCaller, skillId: seoSkill.id)), LearningRefusal.unknownSkill);
     expect(await refusal(() => save(caller: _sesori, skillId: seoSkill.id)), LearningRefusal.agentSkill);
+    // Attached, Dev loads SEO's skill but cannot rewrite it.
+    await service.attachSkill(caller: _sesori, skillId: seoSkill.id, agentIds: [dev.id]);
+    expect(await refusal(() => save(caller: _devCaller, skillId: seoSkill.id)), LearningRefusal.notYours);
+    expect((await service.readSkill(caller: _devCaller, skillId: seoSkill.id)).text, seoSkill.text);
     expect(
       (await save(caller: _sesori, skillId: shared.id, text: "Weekly.")).skill.audience,
       isA<SesoriSkillAudienceEveryone>(),
@@ -357,8 +361,11 @@ void main() {
       "- Routing (id: ${routing.id}): Before handing out work.\n"
       "\n"
       "Your agents' skills, by name only, to route work:\n"
-      "- SEO: Check Search Console first\n"
-      "- Dev: ${release.name}",
+      // Agents created in one millisecond list in id order.
+      "${[
+        for (final agent in await agents.membersOfProfile(profileId: orchestrator.profileId))
+          if (agent.id == seo.id) "- SEO: Check Search Console first" else if (agent.id == dev.id) "- Dev: ${release.name}",
+      ].join("\n")}",
     );
     expect(await service.skillIndex(member: billing), isNull, reason: "another profile");
   });
