@@ -42,6 +42,7 @@ MessagePart _runningTool() => const MessagePart.tool(
   messageID: "m",
   tool: "read",
   state: ToolState(status: ToolStatus.running, title: null, shellCommand: null, output: null, error: null),
+  sesoriTool: null,
 );
 
 const _sent = MessageHandoff.sent(targetSessionId: "target", targetTitle: "Fix login");

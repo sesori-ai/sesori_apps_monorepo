@@ -62,6 +62,7 @@ MessagePart _tool({ToolStatus status = ToolStatus.completed}) => MessagePart.too
   messageID: "m",
   tool: "read",
   state: _state(status: status),
+  sesoriTool: null,
 );
 MessagePart _subAgent({required ToolStatus? status}) => MessagePart.subtask(
   id: "sub",

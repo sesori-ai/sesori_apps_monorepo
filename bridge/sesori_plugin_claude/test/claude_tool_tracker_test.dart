@@ -37,6 +37,28 @@ void main() {
       expect(stopped?.input, {"file_path": "source.dart"});
     });
 
+    test("marks a live call to a Sesori MCP tool", () {
+      final sesori = tracker.start(
+        sessionId: "session-1",
+        messageId: "message-1",
+        blockIndex: 0,
+        toolId: "toolu-1",
+        name: "mcp__sesori_bridge__message_agent",
+        input: const <String, Object?>{},
+      );
+      final other = tracker.start(
+        sessionId: "session-1",
+        messageId: "message-1",
+        blockIndex: 1,
+        toolId: "toolu-2",
+        name: "Read",
+        input: const <String, Object?>{},
+      );
+
+      expect((sesori.toPart() as PluginMessagePartTool?)?.sesoriTool, "message_agent");
+      expect((other.toPart() as PluginMessagePartTool?)?.sesoriTool, isNull);
+    });
+
     test("retains input deltas that arrive before their tool start", () {
       expect(
         tracker.appendInput(

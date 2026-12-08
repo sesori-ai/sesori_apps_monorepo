@@ -866,6 +866,7 @@ void main() {
         sessionUpdateNormalizer: null,
         shellCommandResolver: null,
         toolNameResolver: null,
+        sesoriToolResolver: null,
         sessionId: sessionId,
         agentId: "acp",
         initialUserMessage: null,
@@ -2974,6 +2975,7 @@ void main() {
         sessionUpdateNormalizer: mapper.normalizeSessionUpdate,
         shellCommandResolver: null,
         toolNameResolver: null,
+        sesoriToolResolver: null,
         sessionId: sessionId,
         agentId: OmpPluginIdentity.id,
         initialUserMessage: null,
@@ -3596,6 +3598,7 @@ MessageWithParts _assistantToolMessage({
         output: "completed",
         error: null,
       ),
+      sesoriTool: null,
     ),
   ],
 );

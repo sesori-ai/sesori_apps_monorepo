@@ -16,6 +16,10 @@ typedef AcpShellCommandResolver = String? Function({required Map<String, dynamic
 /// Adapter-owned tool name shared by live mapping and history replay.
 typedef AcpToolNameResolver = String? Function({required Map<String, dynamic> update});
 
+/// Adapter-owned recognition of Sesori's own tools, shared by live mapping and
+/// history replay.
+typedef AcpSesoriToolResolver = String? Function({required Map<String, dynamic> update});
+
 /// Pure envelope normalization shared by live mapping and history replay.
 typedef AcpSessionUpdateNormalizer = Map<String, dynamic> Function({required Map<String, dynamic> params});
 
@@ -109,6 +113,11 @@ class AcpEventMapper({
   /// before the standard `kind`, then `title`. File-change detection still
   /// reads `kind`.
   String? toolNameForToolUpdate({required Map<String, dynamic> update}) => null;
+
+  /// The bare name of the Sesori tool an already-normalized tool update calls,
+  /// such as `send_page`. Standard ACP names no MCP server, so only a harness
+  /// whose updates do can recognize Sesori's tools.
+  String? sesoriToolForToolUpdate({required Map<String, dynamic> update}) => null;
 
   String _toolName({required Map<String, dynamic> update}) =>
       toolNameForToolUpdate(update: update) ?? _contentMapper.toolName(update: update);
@@ -1183,6 +1192,7 @@ class AcpEventMapper({
             _ => null,
           },
       shellCommand: prior?.shellCommand ?? shellCommandForToolUpdate(update: update),
+      sesoriTool: prior?.sesoriTool ?? sesoriToolForToolUpdate(update: update),
       status: switch (prior) {
         _LiveTool(hasExplicitStatus: true, :final status) => status,
         _ => mappedStatus ?? PluginToolStatus.pending,
@@ -1289,6 +1299,7 @@ class AcpEventMapper({
         _ => prior?.title,
       },
       shellCommand: shellCommandForToolUpdate(update: update) ?? prior?.shellCommand,
+      sesoriTool: sesoriToolForToolUpdate(update: update) ?? prior?.sesoriTool,
       // A finished call stays finished: Grok reports a shell it moved to the
       // background `completed`, then streams its output `in_progress` with no
       // later final status.
@@ -1393,6 +1404,7 @@ class AcpEventMapper({
           error: state.status == PluginToolStatus.error ? content.output : null,
           attachments: content.attachments,
         ),
+        sesoriTool: state.sesoriTool,
       ),
     );
   }
@@ -1513,6 +1525,7 @@ class AcpEventMapper({
     required String sessionId,
     required String tool,
     required PluginToolState state,
+    required String? sesoriTool,
   }) {
     return PluginMessagePart.tool(
       id: partId,
@@ -1520,6 +1533,7 @@ class AcpEventMapper({
       messageID: messageId,
       tool: tool,
       state: state,
+      sesoriTool: sesoriTool,
     );
   }
 
@@ -1593,6 +1607,7 @@ class _TextPartAccumulator({
 /// `tool_call_update` merges onto it instead of replacing it.
 class _LiveTool({
   required final String? shellCommand,
+  required final String? sesoriTool,
   required final String tool,
   required final String? title,
   required final PluginToolStatus status,

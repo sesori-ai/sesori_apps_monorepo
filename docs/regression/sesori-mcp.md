@@ -268,6 +268,15 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   none. The launch adds `mcp__sesori_bridge` to `--allowedTools`, so the bridge's approval is the only prompt, and leaves out
   `--strict-mcp-config`, so the user's own servers still load. Each launch mints a fresh token bound to the Claude
   session id. Catalog probes get no server. The session's MCP list shows `sesori_bridge` without controls.
+- A tool part that calls one of Sesori's own tools carries `sesoriTool`, the tool's bare name (`send_page`), live and
+  after history load, on every harness the [harness capabilities](../HARNESS_CAPABILITIES.md) table marks. Each plugin
+  reads its harness's naming; a same-named tool on another server stays unmarked. Covered by the plugins' mapper tests
+  (`claude_content_mapper_test.dart`, `claude_tool_tracker_test.dart`, `pi_history_mapper_test.dart`,
+  `pi_event_dispatcher_test.dart`, `codex_tool_lifecycle_tracker_test.dart`, `codex_event_mapper_test.dart`,
+  `v2_message_mapper_test.dart`, `v2_event_mapper_test.dart`, `grok_event_mapper_test.dart`,
+  `omp_event_mapper_test.dart`, and the ACP live and replay merge in `acp_event_mapper_test.dart` and
+  `acp_session_loader_test.dart`), `plugin_to_shared_mapping_test.dart` and the shared wire in `tool_state_test.dart`
+  (no key when unmarked, so an older app sees nothing new).
 
 ## Regression Levels
 
@@ -314,6 +323,7 @@ task to its start and compare it with the app's view of the session. Use fixture
 - A session stays armed after its last wake-up is gone or its task stops continuing in it, or an older bridge's
   session reads as not armed instead of unreported.
 - A tool outside the token's groups is listed or runs, or a group turned off is listed in sessions launched after.
+- Another server's tool is marked as Sesori's, or a marked call loses its mark after history load.
 - An outcome notice stops a running turn, lands while a question or permission waits on the user, reaches an
   archived session, shows as the user's own message, or moves the session's last user message time.
 

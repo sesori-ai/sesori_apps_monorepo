@@ -368,6 +368,6 @@ MessagePart _part({
         messageID: messageId,
         attachment: attachment ?? const MessageAttachment.unknown(),
       )
-    : MessagePart.tool(id: id, sessionID: "ses_a", messageID: messageId, tool: "tool", state: state);
+    : MessagePart.tool(id: id, sessionID: "ses_a", messageID: messageId, tool: "tool", state: state, sesoriTool: null);
 
 class const _BridgeIdProvider(@override final String? bridgeId) implements BridgeIdProvider;

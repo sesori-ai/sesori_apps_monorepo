@@ -38,6 +38,36 @@ class OmpEventMapper({
     return name is String && name.isNotEmpty ? name : null;
   }
 
+  /// OMP names an MCP tool `mcp__<server>_<tool>`, with one underscore
+  /// before the tool.
+  static const String _sesoriToolPrefix = "mcp__${sesoriMcpServerName}_";
+
+  /// OMP 18 runs an MCP tool by writing its arguments to this virtual file.
+  static const String _sesoriToolDevicePrefix = "xd://$_sesoriToolPrefix";
+
+  static final RegExp _whitespace = RegExp(r"\s+");
+
+  /// OMP calls a Sesori tool directly, or since 19.1 as a command its `bash`
+  /// tool runs (`<tool> <args>`), or in OMP 18 by writing to its `xd://` file.
+  /// A command asking only for the tool's `--help` calls nothing.
+  @override
+  String? sesoriToolForToolUpdate({required Map<String, dynamic> update}) {
+    final input = update["rawInput"];
+    return switch ((toolNameForToolUpdate(update: update), input)) {
+      ("bash", {"command": final String command}) => switch (command.trim().split(_whitespace)) {
+        [_, "--help" || "-h"] => null,
+        [final word, ...] => sesoriToolNameAfter(prefix: _sesoriToolPrefix, qualifiedName: word),
+        [] => null,
+      },
+      ("write", {"path": final String path}) => sesoriToolNameAfter(
+        prefix: _sesoriToolDevicePrefix,
+        qualifiedName: path,
+      ),
+      (final String name, _) => sesoriToolNameAfter(prefix: _sesoriToolPrefix, qualifiedName: name),
+      (null, _) => null,
+    };
+  }
+
   /// OMP finishes a prompt's compactions, and waits for a running idle one,
   /// before it answers the prompt. A compaction still recorded here lost its
   /// end, so the bridge's idle sweep settles its row.

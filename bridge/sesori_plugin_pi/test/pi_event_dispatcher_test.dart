@@ -659,6 +659,28 @@ void main() {
     expect(runningState.shellCommand, isNull);
   });
 
+  test("a streamed call to a Sesori MCP tool is marked", () {
+    dispatcher.map(
+      sessionId: sessionId,
+      event: _event("message_start", {"message": _assistant(content: const [], timestamp: 101)}),
+      now: now,
+    );
+    final started = dispatcher.map(
+      sessionId: sessionId,
+      event: _event("message_update", {
+        "assistantMessageEvent": {
+          "type": "toolcall_start",
+          "contentIndex": 0,
+          "id": "call-1",
+          "toolName": "mcp__sesori_bridge__message_agent",
+        },
+      }),
+      now: now,
+    );
+
+    expect(started.whereType<BridgeSseMessagePartUpdated>().single.part.sesoriTool, "message_agent");
+  });
+
   test("malformed tool results are omitted without ending the turn", () {
     final message = _assistant(
       content: [

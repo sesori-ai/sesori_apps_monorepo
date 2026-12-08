@@ -308,6 +308,22 @@ directory while the group is on.
 | Hermes | ⬜ No skill seam is wired. Once Hermes gets the server (above), `get_guide` will be its only guide path. |
 | Antigravity, Cursor, DeepSeek | Not applicable: they get no Sesori server. |
 
+Sesori tool calls in transcripts: the bridge marks a tool part that calls one
+of Sesori's own tools with the tool's bare name (`sesoriTool`, such as
+`send_page`), live and after history load, so a client can fold or label it.
+Each plugin reads its harness's own naming. Older bridges send no mark.
+
+| Harness | Sesori availability |
+|---|---|
+| Claude Code | ✅ `mcp__sesori_bridge__<tool>`. |
+| Codex | ✅ Live, an app-server `mcpToolCall` whose `server` is `sesori_bridge`. In the rollout, a `function_call` with `namespace: "mcp__sesori_bridge"` (0.174) or the older flat name `mcp__sesori_bridge__<tool>`. |
+| Pi | ✅ `mcp__sesori_bridge__<tool>`, the name the startup extension registers. |
+| OpenCode | ✅ A direct `sesori_bridge_<tool>` call, or a code-mode `execute` whose recorded `metadata.toolCalls` are all the same `sesori_bridge.<tool>`. An `execute` that mixes tools, or is still streaming its input, stays unmarked. Read from the 2.4.5 source; not checked live. |
+| Oh My Pi | ✅ A direct `mcp__sesori_bridge_<tool>` call (one underscore before the tool, from OMP's `mintMCPToolName`), a `bash` command whose first word is that name (19.1 and later; `--help` alone is not a call), or a `write` to `xd://mcp__sesori_bridge_<tool>` (18). Read from the source and the live runs above. |
+| Grok | ✅ A `use_tool` call whose `rawInput.tool_name` is `sesori_bridge__<tool>`. |
+| GitHub Copilot | ⬜ Copilot's ACP tool calls name only the bare tool, with no server, so another server's tool of the same name cannot be told apart. Needs a live capture of what its tool calls carry. |
+| Antigravity, Hermes, Cursor, DeepSeek | Not applicable: they get no Sesori server. |
+
 ## Transcript turn boundaries
 
 The client groups a transcript into turns from its messages alone, so a

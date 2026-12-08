@@ -616,6 +616,7 @@ AcpReplayCollector _collector() => AcpReplayCollector(
   sessionUpdateNormalizer: null,
   shellCommandResolver: null,
   toolNameResolver: null,
+  sesoriToolResolver: null,
   sessionId: "s1",
   agentId: "ACP",
   initialUserMessage: null,

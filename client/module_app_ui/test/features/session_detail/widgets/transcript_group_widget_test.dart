@@ -16,6 +16,7 @@ MessagePart _tool({required String id, required String name, required ToolStatus
   messageID: "m",
   tool: name,
   state: ToolState(status: status, title: null, shellCommand: null, output: null, error: null),
+  sesoriTool: null,
 );
 
 MessagePart _thought({required String id, required String text}) =>

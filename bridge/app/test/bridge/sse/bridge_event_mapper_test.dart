@@ -345,6 +345,7 @@ void main() {
               error: null,
               attachments: const [],
             ),
+            sesoriTool: null,
           ),
         ),
       );
@@ -385,6 +386,7 @@ void main() {
               error: null,
               attachments: [],
             ),
+            sesoriTool: null,
           ),
         ),
       );

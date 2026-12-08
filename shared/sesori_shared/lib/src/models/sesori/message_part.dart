@@ -137,6 +137,11 @@ sealed class const MessagePart._() with _$MessagePart {
       ),
     )
     ToolState state,
+
+    /// The Sesori tool this part calls, by its bare name such as `send_page`,
+    /// so a client can fold or label Sesori's own calls. Null for every other
+    /// tool, and from a bridge that does not mark them.
+    required String? sesoriTool,
   }) = MessagePartTool;
 
   @FreezedUnionValue("subtask")

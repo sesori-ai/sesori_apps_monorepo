@@ -176,6 +176,22 @@ void main() {
     }
   });
 
+  test("a started call to a Sesori MCP tool is marked", () {
+    for (final (name, sesoriTool) in [("sesori_bridge_send_page", "send_page"), ("shell", null)]) {
+      final start =
+          mapper
+                  .map(
+                    envelope: frame(
+                      type: "session.tool.input.started",
+                      data: {"sessionID": "s", "assistantMessageID": "m", "id": name, "name": name},
+                    ),
+                  )
+                  .single
+              as BridgeSseMessagePartUpdated;
+      expect(start.part.asTool.sesoriTool, sesoriTool);
+    }
+  });
+
   test("tool updates retain the native ID and never replay other snapshot parts", () {
     final start =
         mapper

@@ -114,6 +114,7 @@ MessageWithParts _reply({required int index}) => MessageWithParts(
         output: "00:01 +12: All tests passed!\n" * 16,
         error: null,
       ),
+      sesoriTool: null,
     ),
     MessagePart.text(id: "a$index-text", sessionID: syntheticSessionId, messageID: "a$index", text: "Done. " * 140),
   ],

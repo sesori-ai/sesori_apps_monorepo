@@ -19,6 +19,9 @@ class const CodexRolloutToolCall({
   required final String? title,
   required final String? shellCommand,
   required final CodexToolPresentation presentation,
+
+  /// The bare Sesori tool name when this call is one of Sesori's own tools.
+  required final String? sesoriTool,
 });
 
 sealed class const CodexRolloutToolResult({
@@ -257,6 +260,7 @@ class const CodexRolloutToolMapper({
         :final id,
         :final callId,
         :final name,
+        :final namespace,
         :final arguments,
         :final metadata,
       ) =>
@@ -266,6 +270,7 @@ class const CodexRolloutToolMapper({
           turnId: metadata?.turnId,
           name: name,
           input: arguments,
+          sesoriTool: sesoriToolForFunctionCall(namespace: namespace, name: name),
         ),
       CodexRolloutCustomToolCallDto(
         :final id,
@@ -280,6 +285,7 @@ class const CodexRolloutToolMapper({
           turnId: metadata?.turnId,
           name: name,
           input: input,
+          sesoriTool: null,
         ),
       CodexRolloutMessageDto() ||
       CodexRolloutAgentMessageDto() ||
@@ -383,6 +389,7 @@ class const CodexRolloutToolMapper({
     required String? turnId,
     required String name,
     required String input,
+    required String? sesoriTool,
   }) {
     final usefulId = _usefulText(value: callId) ?? _usefulText(value: id);
     if (usefulId == null) return null;
@@ -398,6 +405,7 @@ class const CodexRolloutToolMapper({
         presentation: CodexWaitAgentToolPresentation(
           agentCount: targets is List && targets.isNotEmpty ? targets.length : null,
         ),
+        sesoriTool: null,
       );
     }
     final fileChangePatch = usefulName.toLowerCase() == "exec" ? _codeModeFileChangePatch(input: input) : null;
@@ -412,8 +420,26 @@ class const CodexRolloutToolMapper({
         _ => null,
       },
       presentation: const CodexOrdinaryToolPresentation(),
+      sesoriTool: sesoriTool,
     );
   }
+
+  /// Codex's flat name for an MCP tool: `mcp__<server>__<tool>`.
+  static const _sesoriToolPrefix = "mcp__${sesoriMcpServerName}__";
+
+  /// The bare Sesori tool name a rollout `function_call` calls, or null.
+  /// Codex stores an MCP call as [name] inside [namespace] `mcp__<server>`;
+  /// older versions stored the flat name alone.
+  String? sesoriToolForFunctionCall({required String? namespace, required String name}) {
+    final qualifiedName = namespace == null ? name : "${namespace.replaceFirst(_trailingUnderscores, "")}__$name";
+    return sesoriToolNameAfter(prefix: _sesoriToolPrefix, qualifiedName: qualifiedName);
+  }
+
+  static final _trailingUnderscores = RegExp(r"_+$");
+
+  /// The bare Sesori tool name an app-server `mcpToolCall` item calls, or null.
+  String? sesoriToolForMcpItem({required String? server, required String? tool}) =>
+      server == sesoriMcpServerName ? tool : null;
 
   String? _codeModeFileChangePatch({required String input}) {
     final invocation = _codeModeFileChangeInvocationPattern.firstMatch(input);

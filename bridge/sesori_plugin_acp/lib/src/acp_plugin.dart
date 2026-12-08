@@ -2668,6 +2668,7 @@ abstract class AcpPlugin({
           sessionUpdateNormalizer: eventMapper.normalizeSessionUpdate,
           shellCommandResolver: eventMapper.shellCommandForToolUpdate,
           toolNameResolver: eventMapper.toolNameForToolUpdate,
+          sesoriToolResolver: eventMapper.sesoriToolForToolUpdate,
           sessionId: sessionId,
           // Replayed messages must carry the same `agent` the live mapper stamps,
           // or a reloaded session reports a different agent than the live one did.
