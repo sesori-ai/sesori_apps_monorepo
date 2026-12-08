@@ -186,6 +186,12 @@ class const _SesoriChatShell({
 class _SesoriChatShellState() extends State<_SesoriChatShell> {
   SesoriTab _tab = SesoriTab.chat;
 
+  void _select({required SesoriTab tab}) {
+    if (tab == _tab) return;
+    FocusScope.of(context).unfocus();
+    setState(() => _tab = tab);
+  }
+
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
@@ -235,9 +241,15 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
                                 )
                               : KeyedSubtree(
                                   key: ValueKey(orchestrator.sessionId),
-                                  child: widget.chatBuilder(
-                                    projectId: orchestrator.projectId,
-                                    sessionId: orchestrator.sessionId,
+                                  child: SesoriChatActions(
+                                    // Shows the Questions tab; once a page can open on its own
+                                    // (step 21), this opens the answered page.
+                                    openAnsweredPages: ({required pageIds}) => _select(tab: SesoriTab.questions),
+                                    undoSkillShare: context.read<SesoriHomeCubit>().undoSkillShare,
+                                    child: widget.chatBuilder(
+                                      projectId: orchestrator.projectId,
+                                      sessionId: orchestrator.sessionId,
+                                    ),
                                   ),
                                 ),
                         ),
@@ -271,11 +283,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
                 child: SesoriTabBar(
                   selected: _tab,
                   counts: counts,
-                  onSelect: (tab) {
-                    if (tab == _tab) return;
-                    FocusScope.of(context).unfocus();
-                    setState(() => _tab = tab);
-                  },
+                  onSelect: (tab) => _select(tab: tab),
                 ),
               ),
             ],

@@ -1474,6 +1474,118 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionDetailSesoriAutomation => 'Sesori Automation';
 
   @override
+  String sesoriTalkWith(String names) {
+    return 'Sesori talked with $names';
+  }
+
+  @override
+  String get sesoriTalkWithAgent => 'Sesori talked with an agent';
+
+  @override
+  String sesoriTalkNamesPair(String first, String second) {
+    return '$first and $second';
+  }
+
+  @override
+  String sesoriTalkNamesList(String first, String rest) {
+    return '$first, $rest';
+  }
+
+  @override
+  String sesoriTalkMessages(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count messages',
+      one: '1 message',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get sesoriTalkSesori => 'Sesori';
+
+  @override
+  String get sesoriTalkSending => 'Sending a message…';
+
+  @override
+  String get sesoriTalkSent => 'Sent a message';
+
+  @override
+  String get sesoriTalkNotSent => 'Couldn\'t send a message';
+
+  @override
+  String get sesoriNoticeCheckIn => 'Sesori checked in on its own';
+
+  @override
+  String sesoriNoticeDutyFired(String dutyName) {
+    return 'Duty “$dutyName” ran';
+  }
+
+  @override
+  String sesoriNoticeDutyFiredBody(String itemName, int subtaskCount) {
+    String _temp0 = intl.Intl.pluralLogic(
+      subtaskCount,
+      locale: localeName,
+      other: 'Added “$itemName” with $subtaskCount subtasks to the work list.',
+      one: 'Added “$itemName” with 1 subtask to the work list.',
+      zero: 'Added “$itemName” to the work list.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sesoriNoticeReassignDuties(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Sesori took over $count duties from before it was set up',
+      one: 'Sesori took over 1 duty from before it was set up',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sesoriNoticeSkillLearned(String agentName) {
+    return '$agentName learned a skill';
+  }
+
+  @override
+  String sesoriNoticeSkillLearnedBody(String skillName, String agentName) {
+    return '“$skillName”. $agentName only.';
+  }
+
+  @override
+  String get sesoriNoticePagesAnswered => 'Your answers went to Sesori';
+
+  @override
+  String get sesoriSkillShared => 'Sesori shared a skill with everyone';
+
+  @override
+  String sesoriSkillSharedBody(String skillName) {
+    return '“$skillName”. It now applies to every agent.';
+  }
+
+  @override
+  String get sesoriSkillShareUndo => 'Undo';
+
+  @override
+  String get sesoriSkillShareUndone => 'Undone: only the agent that learned it uses it.';
+
+  @override
+  String get sesoriSkillShareUndoFailed => 'Couldn\'t undo. Try again.';
+
+  @override
+  String sesoriHarnessSet(String harnessName) {
+    return 'Sesori now runs on $harnessName';
+  }
+
+  @override
+  String sesoriRestarted(String harnessName) {
+    return 'Sesori restarted on $harnessName';
+  }
+
+  @override
   String get sessionDetailRetry => 'Retry';
 
   @override
