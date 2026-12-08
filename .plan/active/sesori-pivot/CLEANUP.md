@@ -19,8 +19,8 @@ Each entry: what it is, where it lives, and why it is still needed.
 - `marksOfSessions`: still marks 1.x scheduled-task sessions.
 - The toggle-based grant for non-pivot sessions (the `agent-tools` master
   switch and per-group toggles narrowing `SesoriMcpAccessService.groupsFor`,
-  and `mint` adding the toggles before any profile exists): 1.x sessions still
-  get their tools from the settings toggles.
+  and `mint` adding the groups that are on to every launch): 1.x sessions
+  still get their tools from the settings toggles.
 
 ## Client
 

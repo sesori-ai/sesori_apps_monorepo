@@ -57,8 +57,8 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   Sesori runs itself (its orchestrator or one of its agents) gets those two groups and only those; any other session
   is narrowed to the groups still on at each call once its launch is bound: a group turned off reaches it at once,
   one turned on only at its next launch. Before binding, a launch lists every group it was minted with, so a
-  non-pivot session may briefly see the pivot groups and the orchestrator other groups still on; their calls are
-  refused.
+  non-pivot session may briefly see the pivot groups, and Sesori's own session the other groups still on; calls to
+  groups outside the narrowed grant are refused.
 - A group with a guide (today `pr_monitor`) adds `get_guide` to `tools/list`, whose `topic` enum names only the token's
   groups that have one; an unknown topic is an `isError` result, and a token without such a group lists no `get_guide`.
   The `initialize` instructions and the `get_guide` description name the matching skill under each harness's spelling
