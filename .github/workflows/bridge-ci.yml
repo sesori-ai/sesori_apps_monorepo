@@ -106,7 +106,8 @@ jobs:
           TASK: ${{ matrix.task }}
           SHARD: ${{ matrix.shard }}
         run: |
-          for module in $(sed -n 's/^MODULES := //p' Makefile); do
+          read -r -a modules <<< "$(sed -n 's/^MODULES := //p' Makefile)"
+          for module in "${modules[@]}"; do
             if [ "$TASK" = test-app ] && [ "$module" != app ]; then continue; fi
             if [ "$TASK" = test-packages ] && [ "$module" = app ]; then continue; fi
             if [ -d "$module/test" ]; then

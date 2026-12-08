@@ -30,7 +30,10 @@ class SesoriMcpRequestDispatcher({
   /// echoes the client's when listed and offers the newest otherwise.
   static const List<String> protocolVersions = ["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"];
 
-  static const String _instructionsLead = "Sesori's tools, served by the Sesori bridge on this computer.";
+  static const String _instructionsLead =
+      "Sesori's tools, served by the Sesori bridge on this computer. The bridge keeps this computer awake as the "
+      "user's Keep computer awake setting asks, so never run caffeinate, systemd-inhibit, powercfg or another "
+      "keep-awake command yourself, not even before a wake-up or while waiting on a PR.";
 
   /// Lists and returns the granted groups' guides, for harnesses that load no
   /// Sesori skill.
