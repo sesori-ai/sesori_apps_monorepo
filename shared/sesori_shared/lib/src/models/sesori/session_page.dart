@@ -78,7 +78,7 @@ sealed class SessionPageCounts with _$SessionPageCounts {
     /// its newest run's row, as the app lists them without a query: an older
     /// run still counts on its own while it is pinned, works, waits for the
     /// user or was cut off.
-    // COMPATIBILITY 2026-12-08 (v1.16.0): bridges before folded counts omit
+    // COMPATIBILITY 2026-12-08 (v1.17.0): bridges before folded counts omit
     // this field, and the app counts [all] instead. Make it required and
     // non-null once no supported bridge predates folded counts.
     required int? allFolded,

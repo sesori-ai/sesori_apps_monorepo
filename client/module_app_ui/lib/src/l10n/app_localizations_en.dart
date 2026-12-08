@@ -3986,9 +3986,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pullRequestWatchesGroupWaiting => 'Waiting';
 
   @override
-  String get pullRequestWatchesGroupMergedToday => 'Merged today';
-
-  @override
   String get pullRequestWatchNeedCiFailing => 'CI failing';
 
   @override

@@ -38,7 +38,7 @@ void main() {
     );
     expect(
       PullRequestWatchStage.of(status: const PullRequestWatchStatus.merged(mergedAt: 1)),
-      PullRequestWatchStage.mergedToday,
+      PullRequestWatchStage.merged,
     );
   });
 }
