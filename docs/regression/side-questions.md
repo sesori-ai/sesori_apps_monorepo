@@ -111,6 +111,10 @@ declaration into a `SideQuestionAvailability`: `available`,
   "New" starts a new chat.
 - A question is a compact bubble and its answer renders as transcript Markdown,
   with Copy; a notice is a small caption.
+- Questions and answers are selectable as in the transcript: a mouse drag runs
+  from a question into its answer and on, and a long press selects a word on
+  phone; the footnote, notices and buttons stay out of the selection. Links,
+  scrolling and the sheet's drag still work.
 - While waiting it shows "Thinking…", then the whole answer at once. A refusal
   or failure replaces that row in place with its reason and Retry, and the
   question stays in the field.
@@ -162,6 +166,8 @@ bridge first.
   composer text is lost when leaving the mode.
 - A refused or failed ask is stored, or loses the typed question.
 - A Claude Code side answer shows the main turn's reply word for word.
+- Side-chat question or answer text cannot be selected, or selecting it
+  blocks a link tap, a scroll or the sheet's drag.
 - An archived session accepts a new ask, or a deleted session leaves side
   chats behind.
 
