@@ -194,11 +194,9 @@ mixin _$PluginBackgroundCommand {
 
 /// The harness's id for the command, opaque outside the plugin; what
 /// `BackgroundCommandStopPluginApi.stopBackgroundCommand` takes.
- String get id;/// The command line, or null when the harness reports none.
+ String get id;/// The full command, or null when the harness reports none.
  String? get command;/// When the plugin saw the command start, or null when unknown.
- DateTime? get startedAt;/// Whether `BackgroundCommandStopPluginApi.stopBackgroundCommand` can stop
-/// this command alone.
- bool get stoppable;
+ DateTime? get startedAt;
 /// Create a copy of PluginBackgroundCommand
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -212,20 +210,20 @@ $PluginBackgroundCommandCopyWith<PluginBackgroundCommand> get copyWith => _$Plug
 @override
 bool operator ==(Object other) {
   final _this = this as PluginBackgroundCommand;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PluginBackgroundCommand&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.command, _this.command) || other.command == _this.command)&&(identical(other.startedAt, _this.startedAt) || other.startedAt == _this.startedAt)&&(identical(other.stoppable, _this.stoppable) || other.stoppable == _this.stoppable));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PluginBackgroundCommand&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.command, _this.command) || other.command == _this.command)&&(identical(other.startedAt, _this.startedAt) || other.startedAt == _this.startedAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as PluginBackgroundCommand;
-  return Object.hash(runtimeType,_this.id,_this.command,_this.startedAt,_this.stoppable);
+  return Object.hash(runtimeType,_this.id,_this.command,_this.startedAt);
 }
 
 @override
 String toString() {
   final _this = this as PluginBackgroundCommand;
-  return 'PluginBackgroundCommand(id: ${_this.id}, command: ${_this.command}, startedAt: ${_this.startedAt}, stoppable: ${_this.stoppable})';
+  return 'PluginBackgroundCommand(id: ${_this.id}, command: ${_this.command}, startedAt: ${_this.startedAt})';
 }
 
 
@@ -236,7 +234,7 @@ abstract mixin class $PluginBackgroundCommandCopyWith<$Res>  {
   factory $PluginBackgroundCommandCopyWith(PluginBackgroundCommand value, $Res Function(PluginBackgroundCommand) _then) = _$PluginBackgroundCommandCopyWithImpl;
 @useResult
 $Res call({
- String id, String? command, DateTime? startedAt, bool stoppable
+ String id, String? command, DateTime? startedAt
 });
 
 
@@ -253,13 +251,12 @@ class _$PluginBackgroundCommandCopyWithImpl<$Res>
 
 /// Create a copy of PluginBackgroundCommand
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? command = freezed,Object? startedAt = freezed,Object? stoppable = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? command = freezed,Object? startedAt = freezed,}) {
   return _then(PluginBackgroundCommand(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,command: freezed == command ? _self.command : command // ignore: cast_nullable_to_non_nullable
 as String?,startedAt: freezed == startedAt ? _self.startedAt : startedAt // ignore: cast_nullable_to_non_nullable
-as DateTime?,stoppable: null == stoppable ? _self.stoppable : stoppable // ignore: cast_nullable_to_non_nullable
-as bool,
+as DateTime?,
   ));
 }
 
@@ -271,19 +268,16 @@ as bool,
 @JsonSerializable(createFactory: false)
 
 class _PluginBackgroundCommand implements PluginBackgroundCommand {
-  const _PluginBackgroundCommand({required this.id, required this.command, required this.startedAt, required this.stoppable});
+  const _PluginBackgroundCommand({required this.id, required this.command, required this.startedAt});
   
 
 /// The harness's id for the command, opaque outside the plugin; what
 /// `BackgroundCommandStopPluginApi.stopBackgroundCommand` takes.
 @override final  String id;
-/// The command line, or null when the harness reports none.
+/// The full command, or null when the harness reports none.
 @override final  String? command;
 /// When the plugin saw the command start, or null when unknown.
 @override final  DateTime? startedAt;
-/// Whether `BackgroundCommandStopPluginApi.stopBackgroundCommand` can stop
-/// this command alone.
-@override final  bool stoppable;
 
 /// Create a copy of PluginBackgroundCommand
 /// with the given fields replaced by the non-null parameter values.
@@ -298,18 +292,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PluginBackgroundCommand&&(identical(other.id, id) || other.id == id)&&(identical(other.command, command) || other.command == command)&&(identical(other.startedAt, startedAt) || other.startedAt == startedAt)&&(identical(other.stoppable, stoppable) || other.stoppable == stoppable));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PluginBackgroundCommand&&(identical(other.id, id) || other.id == id)&&(identical(other.command, command) || other.command == command)&&(identical(other.startedAt, startedAt) || other.startedAt == startedAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,command,startedAt,stoppable);
+    return Object.hash(runtimeType,id,command,startedAt);
 }
 
 @override
 String toString() {
-    return 'PluginBackgroundCommand(id: $id, command: $command, startedAt: $startedAt, stoppable: $stoppable)';
+    return 'PluginBackgroundCommand(id: $id, command: $command, startedAt: $startedAt)';
 }
 
 
@@ -320,7 +314,7 @@ abstract mixin class _$PluginBackgroundCommandCopyWith<$Res> implements $PluginB
   factory _$PluginBackgroundCommandCopyWith(_PluginBackgroundCommand value, $Res Function(_PluginBackgroundCommand) _then) = __$PluginBackgroundCommandCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String? command, DateTime? startedAt, bool stoppable
+ String id, String? command, DateTime? startedAt
 });
 
 
@@ -337,13 +331,12 @@ class __$PluginBackgroundCommandCopyWithImpl<$Res>
 
 /// Create a copy of PluginBackgroundCommand
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? command = freezed,Object? startedAt = freezed,Object? stoppable = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? command = freezed,Object? startedAt = freezed,}) {
   return _then(_PluginBackgroundCommand(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,command: freezed == command ? _self.command : command // ignore: cast_nullable_to_non_nullable
 as String?,startedAt: freezed == startedAt ? _self.startedAt : startedAt // ignore: cast_nullable_to_non_nullable
-as DateTime?,stoppable: null == stoppable ? _self.stoppable : stoppable // ignore: cast_nullable_to_non_nullable
-as bool,
+as DateTime?,
   ));
 }
 

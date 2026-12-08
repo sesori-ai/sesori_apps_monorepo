@@ -34,14 +34,10 @@ sealed class PluginBackgroundCommand with _$PluginBackgroundCommand {
     /// `BackgroundCommandStopPluginApi.stopBackgroundCommand` takes.
     required String id,
 
-    /// The command line, or null when the harness reports none.
+    /// The full command, or null when the harness reports none.
     required String? command,
 
     /// When the plugin saw the command start, or null when unknown.
     required DateTime? startedAt,
-
-    /// Whether `BackgroundCommandStopPluginApi.stopBackgroundCommand` can stop
-    /// this command alone.
-    required bool stoppable,
   }) = _PluginBackgroundCommand;
 }

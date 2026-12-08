@@ -7,6 +7,9 @@ extension PluginActiveSessionMapper on PluginActiveSession {
     required List<String> childSessionIds,
     required int? lastUserActivityAt,
     required int updatedAt,
+
+    /// Whether the session's plugin can stop one background command.
+    required bool canStopBackgroundCommands,
   }) {
     return ActiveSession(
       id: sessionId,
@@ -22,11 +25,24 @@ extension PluginActiveSessionMapper on PluginActiveSession {
         for (final command in backgroundCommands)
           ActiveSessionBackgroundCommand(
             id: command.id,
-            command: command.command,
+            command: _commandSummary(command: command.command),
             startedAt: command.startedAt?.millisecondsSinceEpoch,
-            stoppable: command.stoppable,
+            stoppable: canStopBackgroundCommands,
           ),
       ],
     );
   }
+}
+
+const _commandSummaryLimit = 200;
+
+/// The first line of [command], capped at 200 characters, for naming a
+/// running command on one line. A cut command ends with an ellipsis.
+String? _commandSummary({required String? command}) {
+  if (command == null) return null;
+  final lines = command.trim().split("\n");
+  final first = lines.first.trimRight();
+  if (first.isEmpty) return null;
+  if (first.length > _commandSummaryLimit) return "${first.substring(0, _commandSummaryLimit)}\u2026";
+  return lines.length > 1 ? "$first \u2026" : first;
 }

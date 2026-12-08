@@ -2049,9 +2049,8 @@ void main() {
       expect(session.backgroundCommands, hasLength(1));
       final command = session.backgroundCommands.single;
       expect(command.id, "shell-task-1");
-      expect(command.command, "caffeinate -dimsu -t 7100 \u2026");
+      expect(command.command, "caffeinate -dimsu -t 7100\necho done");
       expect(command.startedAt, isNotNull);
-      expect(command.stoppable, isTrue);
 
       events.clear();
       process.emit({

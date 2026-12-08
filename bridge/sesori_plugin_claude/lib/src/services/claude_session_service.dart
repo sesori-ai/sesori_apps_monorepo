@@ -4,7 +4,6 @@ import "package:rxdart/rxdart.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show PendingOperations;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
-import "../api/claude_stream_client.dart" show ClaudeControlException;
 import "../api/models/claude_stream_message.dart";
 import "../claude_approval_registry.dart";
 import "../models/claude_effort_level.dart";
@@ -198,7 +197,7 @@ final class ClaudeSessionService({
     return [
       for (final MapEntry(key: taskId, value: launch) in state.commandLaunches.entries)
         if (!runsSubAgent || !state.subAgentOwnedTaskIds.contains(taskId))
-          PluginBackgroundCommand(id: taskId, command: launch.command, startedAt: launch.startedAt, stoppable: true),
+          PluginBackgroundCommand(id: taskId, command: launch.command, startedAt: launch.startedAt),
     ];
   }
 
@@ -218,27 +217,27 @@ final class ClaudeSessionService({
         !_processes.isResident(sessionId: sessionId)) {
       return;
     }
-    try {
-      await _processes.stopTask(sessionId: sessionId, taskId: commandId);
-    } on TimeoutException catch (error, stack) {
-      Log.w("[claude] stop_task for $commandId of $sessionId got no answer", error, stack);
+    final failure = await _processes.stopTask(sessionId: sessionId, taskId: commandId);
+    if (failure == null) return;
+    final (:cause, :stackTrace) = failure;
+    if (cause is TimeoutException) {
+      Log.w("[claude] stop_task for $commandId of $sessionId got no answer", cause, stackTrace);
       throw PluginRefusalException(
         operation: "stop_task",
         userFacingReason: "Claude Code did not answer the stop request.",
-        cause: error,
-      );
-    } on ClaudeControlException catch (error, stack) {
-      // The process exited meanwhile, and the shell with it.
-      if (!state.commandLaunches.containsKey(commandId)) return;
-      // The CLI answers a shell that is gone or already ended with success, so
-      // an error is a refusal. Its own words name task ids: they stay in the log.
-      Log.w("[claude] stop_task for $commandId of $sessionId refused", error, stack);
-      throw PluginRefusalException(
-        operation: "stop_task",
-        userFacingReason: "Claude Code refused to stop this command.",
-        cause: error,
+        cause: cause,
       );
     }
+    // The process exited meanwhile, and the shell with it.
+    if (!state.commandLaunches.containsKey(commandId)) return;
+    // The CLI answers a shell that is gone or already ended with success, so
+    // an error is a refusal. Its own words name task ids: they stay in the log.
+    Log.w("[claude] stop_task for $commandId of $sessionId refused", cause, stackTrace);
+    throw PluginRefusalException(
+      operation: "stop_task",
+      userFacingReason: "Claude Code refused to stop this command.",
+      cause: cause,
+    );
   }
 
   /// Named-session readiness, including retries, queued work and pending input.
@@ -1171,7 +1170,7 @@ final class ClaudeSessionService({
       case ClaudeAssistantMessage():
         // Main- and sub-agent calls alike: a sub-agent's shell can outlive it.
         for (final toolUse in const ClaudeContentMapper().toolUses(content: message.message["content"])) {
-          if (ClaudeShellCommandMapper.summary(input: toolUse.input) case final command?) {
+          if (ClaudeShellCommandMapper.command(input: toolUse.input) case final command?) {
             state.commandsByToolUseId[toolUse.id] = command;
           }
         }

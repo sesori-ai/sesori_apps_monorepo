@@ -58,14 +58,16 @@ void main() {
     expect(response, const StopBackgroundCommandResponse.refused(reason: "Claude Code refused to stop this command."));
   });
 
-  test("fails for a harness that cannot stop a command", () async {
+  test("refuses for a harness that cannot stop a command", () async {
     final repository = await repositoryFor(
       FakeDerivedBridgePlugin(id: "plain", launchDirectory: "/fixture", allSessions: []),
     );
 
-    await expectLater(
-      repository.stopBackgroundCommand(sessionId: "root", commandId: "shell-1"),
-      throwsA(isA<PluginOperationException>()),
+    final response = await repository.stopBackgroundCommand(sessionId: "root", commandId: "shell-1");
+
+    expect(
+      response,
+      const StopBackgroundCommandResponse.refused(reason: "This harness cannot stop a background command."),
     );
   });
 }

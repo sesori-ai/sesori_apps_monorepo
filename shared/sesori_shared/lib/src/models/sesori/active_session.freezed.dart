@@ -233,9 +233,10 @@ $ActiveSessionSendingCopyWith<$Res>? get sending {
 mixin _$ActiveSessionBackgroundCommand {
 
 /// The id `POST /session/background-command/stop` takes.
- String get id;/// The command line, or null when the harness reports none.
+ String get id;/// The command's first line, at most 200 characters and ending with an
+/// ellipsis when cut; null when the harness reports none.
  String? get command;/// When the command started, in epoch ms; null when unknown.
- int? get startedAt;/// Whether the bridge can stop this command alone.
+ int? get startedAt;/// Whether the bridge can stop this command alone: the harness supports it.
  bool get stoppable;
 /// Create a copy of ActiveSessionBackgroundCommand
 /// with the given fields replaced by the non-null parameter values.
@@ -314,11 +315,12 @@ class _ActiveSessionBackgroundCommand implements ActiveSessionBackgroundCommand 
 
 /// The id `POST /session/background-command/stop` takes.
 @override final  String id;
-/// The command line, or null when the harness reports none.
+/// The command's first line, at most 200 characters and ending with an
+/// ellipsis when cut; null when the harness reports none.
 @override final  String? command;
 /// When the command started, in epoch ms; null when unknown.
 @override final  int? startedAt;
-/// Whether the bridge can stop this command alone.
+/// Whether the bridge can stop this command alone: the harness supports it.
 @override final  bool stoppable;
 
 /// Create a copy of ActiveSessionBackgroundCommand

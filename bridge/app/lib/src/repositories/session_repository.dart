@@ -969,13 +969,8 @@ class SessionRepository({
             return StopBackgroundCommandResponse.refused(reason: error.userFacingReason);
           }
         }
-        throw PluginOperationException(
-          operation: operation.name,
-          statusCode: 500,
-          message:
-              "plugin ${binding.pluginId} reports stoppable commands but does not implement "
-              "BackgroundCommandStopPluginApi",
-        );
+        // Only a client holding a summary from before a plugin change gets here.
+        return const StopBackgroundCommandResponse.refused(reason: "This harness cannot stop a background command.");
       },
     );
     return response ?? const StopBackgroundCommandResponse.stopped();
@@ -1666,6 +1661,7 @@ class SessionRepository({
       summaries: summaries,
       backendSessionIds: backendSessionIds,
       hydrations: hydrations,
+      canStopBackgroundCommands: plugin is BackgroundCommandStopPluginApi,
     );
   }
 
@@ -1692,6 +1688,7 @@ class SessionRepository({
         ],
         lastUserActivityAt: binding.lastUserMessageAt,
         updatedAt: binding.updatedAt,
+        canStopBackgroundCommands: observation.canStopBackgroundCommands,
       );
     }
 
@@ -2633,6 +2630,7 @@ class const _PluginActivityObservation({
   required final List<PluginProjectActivitySummary> summaries,
   required final Set<String> backendSessionIds,
   required final List<_ActiveRootHydration> hydrations,
+  required final bool canStopBackgroundCommands,
 });
 
 /// What the bridge saw of a session's busy runs in this process.
