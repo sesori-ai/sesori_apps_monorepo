@@ -19,6 +19,15 @@ sealed class PullRequestMergeState with _$PullRequestMergeState {
     /// The automatic merge attempt, for the next report only.
     required PullRequestMergeAttempt? mergeAttempt,
 
+    /// The ready label's merge attempt that did not merge. Until the label
+    /// changes or a retry merges it, the PR waits for someone rather than for
+    /// auto-merge.
+    required PullRequestMergeAttempt? failedMerge,
+
+    /// The PR changed since [failedMerge], so the next report tries the merge
+    /// again; an unchanged PR is never retried.
+    required bool mergeRetryDue,
+
     /// Turning auto-merge on removed the label from an eligible PR. Until new
     /// activity, readiness waits for the agent's own judgment.
     required bool resetPending,
@@ -32,6 +41,8 @@ sealed class PullRequestMergeState with _$PullRequestMergeState {
     retry: null,
     reportedRetry: null,
     mergeAttempt: null,
+    failedMerge: null,
+    mergeRetryDue: false,
     resetPending: false,
     restoreAfterReport: false,
   );
