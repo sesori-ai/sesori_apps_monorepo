@@ -335,19 +335,25 @@ class _SesoriChatState() extends State<_SesoriChat> {
         switchInCurve: Curves.easeOut,
         switchOutCurve: Curves.easeIn,
         layoutBuilder: (current, previous) => Stack(fit: StackFit.expand, children: [...previous, ?current]),
-        // The chat fading out takes no clicks and says nothing to screen readers.
+        // The chat fading out takes no clicks, says nothing to screen readers
+        // and no longer counts as seen.
         transitionBuilder: (child, animation) => FadeTransition(
           opacity: animation,
           child: AnimatedBuilder(
             animation: animation,
-            builder: (context, child) {
+            builder: (context, _) {
               final leaving = animation.status == AnimationStatus.reverse;
               return IgnorePointer(
                 ignoring: leaving,
-                child: ExcludeSemantics(excluding: leaving, child: child),
+                child: ExcludeSemantics(
+                  excluding: leaving,
+                  child: SessionDetailRouteVisibility(
+                    isVisible: !leaving && SessionDetailRouteVisibility.isVisibleOf(context: context),
+                    child: child,
+                  ),
+                ),
               );
             },
-            child: child,
           ),
         ),
         child: orchestrator == null

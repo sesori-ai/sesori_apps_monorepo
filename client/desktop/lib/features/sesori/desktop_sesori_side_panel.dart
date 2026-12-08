@@ -223,6 +223,7 @@ class const _TabButton({
       button: true,
       selected: isSelected,
       label: count > 0 ? loc.sesoriTabWaiting(label, count) : label,
+      onTap: onPressed,
       excludeSemantics: true,
       child: InkWell(
         mouseCursor: WidgetStateMouseCursor.clickable,

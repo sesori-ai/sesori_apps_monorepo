@@ -23,6 +23,8 @@ void main() {
   late DesktopTrailingPanelCover cover;
   late _MockAgentsCubit agents;
   late _MockAgentDetailCubit agent;
+  late StreamController<SesoriHomeState> homeStates;
+  late Map<String, bool> chatVisible;
 
   const seo = SesoriAgentSummary(
     id: "seo",
@@ -50,9 +52,12 @@ void main() {
     when(repository.readSidePanelLayout).thenAnswer((_) async => const DesktopSidePanelLayout(width: 400));
     when(() => repository.writeSidePanelLayout(layout: any(named: "layout"))).thenAnswer((_) async {});
     home = _MockSesoriHomeCubit();
+    homeStates = StreamController<SesoriHomeState>();
+    addTearDown(homeStates.close);
+    chatVisible = {};
     whenListen(
       home,
-      const Stream<SesoriHomeState>.empty(),
+      homeStates.stream,
       initialState: const SesoriHomeState.chat(
         profile: profile,
         counts: InboxCounts(profileId: "main", questions: 2, todos: 1),
@@ -114,8 +119,12 @@ void main() {
             BlocProvider<InboxCubit>.value(value: inbox),
           ],
           child: DesktopSesoriView(
-            chatBuilder: ({required projectId, required sessionId}) =>
-                const SizedBox.expand(key: Key("orchestrator-chat")),
+            chatBuilder: ({required projectId, required sessionId}) => Builder(
+              builder: (context) {
+                chatVisible[sessionId] = SessionDetailRouteVisibility.isVisibleOf(context: context);
+                return const SizedBox.expand(key: Key("orchestrator-chat"));
+              },
+            ),
             onOpenSessions: () {},
             onOpenHarnessSettings: () async {},
             onNewProfile: () {},
@@ -236,6 +245,30 @@ void main() {
     tester.view.physicalSize = const Size(1200, 800);
     await tester.pumpAndSettle();
     expect(tester.getSize(panel).width, 400);
+  });
+
+  testWidgets("a profile switch stops counting the chat fading out as seen", (tester) async {
+    await pumpPage(tester);
+    expect(chatVisible, {"orchestrator": true});
+
+    homeStates.add(
+      const SesoriHomeState.chat(
+        profile: SesoriProfileSummary(
+          id: "side",
+          name: "Side",
+          pluginId: "codex",
+          openCount: 0,
+          agentCount: 0,
+          skillCount: 0,
+          orchestrator: SesoriOrchestratorSummary(projectId: "project-2", sessionId: "side-orchestrator"),
+        ),
+        counts: null,
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(chatVisible, {"orchestrator": false, "side-orchestrator": true});
+    await tester.pumpAndSettle();
   });
 
   testWidgets("an agent's page opens in the panel, and Ask Sesori fills the chat's composer and focuses it", (
