@@ -20,4 +20,11 @@ class SesoriApi({required final RelayHttpApiClient _client}) {
     body: request,
     timeout: _setUpTimeout,
   );
+
+  Future<ApiResponse<SesoriSkill>> unshareSkill({required String profileId, required String skillId}) => _client.post(
+    "/skills/${Uri.encodeComponent(skillId)}/unshare",
+    fromJson: SesoriSkill.fromJson,
+    body: null,
+    queryParameters: {"profile": profileId},
+  );
 }

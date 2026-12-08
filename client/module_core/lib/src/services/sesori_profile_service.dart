@@ -82,6 +82,11 @@ class SesoriProfileService({
     return response;
   }
 
+  /// Undoes Sesori sharing the skill [skillId] of profile [profileId] with
+  /// everyone.
+  Future<ApiResponse<SesoriSkill>> unshareSkill({required String profileId, required String skillId}) =>
+      _repository.unshareSkill(profileId: profileId, skillId: skillId);
+
   Future<void> _onStatus({required ConnectionStatus status}) async {
     final generation = ++_generation;
     final bridgeId = status.targetBridgeId;

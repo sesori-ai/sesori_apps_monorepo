@@ -134,8 +134,49 @@ List<String> _shape(Transcript transcript, String messageId) => [
     switch (block) {
       TranscriptPartsBlock(:final parts) => "parts[${parts.map((part) => part.id).join(",")}]",
       TranscriptGroupBlock(:final id, :final steps) => "group($id: ${steps.map((step) => step.id).join(",")})",
+      TranscriptAgentTalkBlock(:final id, :final lines) => "talk($id: ${lines.map((line) => line.id).join(",")})",
+      TranscriptSkillShareBlock(:final id) => "share($id)",
     },
 ];
+
+/// Sesori's `message_agent` call, with its detail once it has a result.
+MessagePart _messageAgent(String id, {ToolStatus status = ToolStatus.completed, String? to}) => MessagePart.tool(
+  id: id,
+  sessionID: "s",
+  messageID: "m",
+  tool: "mcp__sesori_bridge__message_agent",
+  state: ToolState(status: status, title: null, shellCommand: null, output: null, error: null),
+  sesoriTool: "message_agent",
+  sesoriDetail: to == null ? null : SesoriToolDetail.messageAgent(agentId: to, agentName: to, preview: "to $to"),
+);
+
+/// An agent's messages to Sesori, as the bridge's notice row.
+MessageWithParts _agentNotice(
+  String id, {
+  required String agent,
+  required List<String> texts,
+  SesoriMessageDirection direction = SesoriMessageDirection.toSesori,
+}) => MessageWithParts(
+  info: Message.assistant(
+    id: id,
+    sessionID: "s",
+    agent: null,
+    modelID: null,
+    providerID: null,
+    sender: MessageSender.sesori,
+    time: null,
+    notice: SesoriNotice.agentMessage(
+      messageIds: [for (final (index, _) in texts.indexed) "$id-$index"],
+      agentId: agent,
+      agentName: agent,
+      direction: direction,
+    ),
+  ),
+  parts: [_text("$id-text", text: texts.join("\n\n---\n\n"))],
+);
+
+TranscriptAgentTalkBlock _onlyTalk(Transcript transcript, String messageId) =>
+    transcript.blocksFor(messageId: messageId).whereType<TranscriptAgentTalkBlock>().single;
 
 TranscriptGroupBlock _onlyGroup(Transcript transcript, String messageId) =>
     transcript.blocksFor(messageId: messageId).whereType<TranscriptGroupBlock>().single;
@@ -315,6 +356,110 @@ void main() {
 
       expect(transcript.blocksFor(messageId: "m1"), isEmpty);
       expect(transcript.blocksFor(messageId: "missing"), isEmpty);
+    });
+  });
+
+  group("TranscriptBuilder agent talk", () {
+    test("Sesori's messages and its agents' replies fold into one talk", () {
+      final transcript = _build([
+        _assistant("m1", [
+          _text("x1"),
+          _messageAgent("a1", to: "SEO"),
+          _thought("r1"),
+          _messageAgent("a2", to: "Billing"),
+        ]),
+        _agentNotice("n1", agent: "SEO", texts: ["Done.", "Also this."]),
+        _agentNotice("n2", agent: "Billing", texts: ["Paid."]),
+        _assistant("m2", [_messageAgent("a3", to: "SEO"), _text("x2")]),
+      ]);
+
+      expect(_shape(transcript, "m1"), ["parts[x1]", "talk(a1: a1,a2,n1-0,n1-1,n2-0,a3)", "group(r1: r1)"]);
+      expect(_shape(transcript, "n1"), isEmpty);
+      expect(_shape(transcript, "n2"), isEmpty);
+      expect(_shape(transcript, "m2"), ["parts[x2]"]);
+      final talk = _onlyTalk(transcript, "m1");
+      expect(talk.agentNames, ["SEO", "Billing"]);
+      expect(talk.lines[2], isA<AgentTalkFromAgent>().having((line) => line.text, "text", "Done."));
+      expect(
+        talk.lines.first,
+        isA<AgentTalkFromSesori>().having((line) => line.message, "message", (agentName: "SEO", text: "to SEO")),
+      );
+      expect(transcript.endsInOpenGroup, isFalse);
+    });
+
+    test("an agent's reply starts a talk in its own row and stays open", () {
+      final transcript = _build([
+        _assistant("m1", [_tool("t1")]),
+        _agentNotice("n1", agent: "SEO", texts: ["Done."]),
+        _assistant("m2", [_thought("r2"), _messageAgent("a2", status: ToolStatus.running)]),
+      ]);
+
+      expect(_shape(transcript, "m1"), ["group(t1: t1)"]);
+      expect(_shape(transcript, "n1"), ["talk(n1: n1-0,a2)", "group(r2: r2)"]);
+      expect(
+        _onlyTalk(transcript, "n1").lines.last,
+        isA<AgentTalkFromSesori>()
+            .having((line) => line.message, "message", isNull)
+            .having((line) => line.status, "status", TranscriptStepStatus.running),
+      );
+      expect(transcript.endsInOpenGroup, isTrue);
+    });
+
+    test("a user message or another Sesori row ends the talk", () {
+      final transcript = _build([
+        _agentNotice("n1", agent: "SEO", texts: ["Done."]),
+        _user("u1"),
+        _agentNotice("n2", agent: "SEO", texts: ["More."]),
+        _assistant("c1", [_text("x1")], sender: MessageSender.sesori),
+        _agentNotice("n3", agent: "SEO", texts: ["Again."]),
+      ]);
+
+      expect(_shape(transcript, "n1"), ["talk(n1: n1-0)"]);
+      expect(_shape(transcript, "n2"), ["talk(n2: n2-0)"]);
+      expect(_shape(transcript, "n3"), ["talk(n3: n3-0)"]);
+    });
+
+    test("a summary whose pieces do not match its messages is one line", () {
+      final notice = _agentNotice("n1", agent: "SEO", texts: ["One.", "Two."]);
+      final transcript = _build([
+        MessageWithParts(
+          info: notice.info,
+          parts: [_text("n1-text", text: "One and two.")],
+        ),
+      ]);
+
+      expect(
+        _onlyTalk(transcript, "n1").lines.single,
+        isA<AgentTalkFromAgent>().having((line) => line.id, "id", "n1").having((l) => l.text, "text", "One and two."),
+      );
+    });
+
+    test("Sesori's messages in an agent's chat read as Sesori's lines", () {
+      final transcript = _build([
+        _agentNotice("n1", agent: "SEO", texts: ["Audit pricing."], direction: SesoriMessageDirection.toAgent),
+      ]);
+
+      expect(
+        _onlyTalk(transcript, "n1").lines.single,
+        isA<AgentTalkFromSesori>().having((line) => line.message?.text, "text", "Audit pricing."),
+      );
+    });
+
+    test("a shared skill is a block of its own that ends the talk", () {
+      final share = MessagePart.tool(
+        id: "s1",
+        sessionID: "s",
+        messageID: "m",
+        tool: "mcp__sesori_bridge__share_skill",
+        state: _taskState(ToolStatus.completed),
+        sesoriTool: "share_skill",
+        sesoriDetail: const SesoriToolDetail.shareSkill(skillId: "deploy", name: "Deploy"),
+      );
+      final transcript = _build([
+        _assistant("m1", [_messageAgent("a1", to: "SEO"), share, _tool("t1")]),
+      ]);
+
+      expect(_shape(transcript, "m1"), ["talk(a1: a1)", "share(s1)", "group(t1: t1)"]);
     });
   });
 

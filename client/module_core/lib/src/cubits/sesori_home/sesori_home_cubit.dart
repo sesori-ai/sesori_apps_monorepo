@@ -62,6 +62,21 @@ class SesoriHomeCubit({
     }
   }
 
+  /// Undoes Sesori sharing the skill [skillId] of the open profile with
+  /// everyone. Whether it worked, for the card to say.
+  Future<bool> undoSkillShare({required String skillId}) async {
+    final current = state;
+    if (current is! SesoriHomeChat) return false;
+    final profileId = current.profile.id;
+    switch (await _profileService.unshareSkill(profileId: profileId, skillId: skillId)) {
+      case SuccessResponse():
+        return true;
+      case ErrorResponse(:final error):
+        logw("Could not undo sharing skill $skillId of Sesori profile $profileId", error);
+        return false;
+    }
+  }
+
   void _onComputer(SesoriComputerState computer) {
     final previous = state;
     final next = _toHomeState(computer: computer, previous: previous);

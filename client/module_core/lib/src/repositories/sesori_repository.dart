@@ -17,4 +17,9 @@ class SesoriRepository({required final SesoriApi _api}) {
   Future<ApiResponse<SesoriState>> setUp({required String profileName, required String pluginId}) => _api.setUp(
     request: SesoriSetupRequest(profileName: profileName, pluginId: pluginId),
   );
+
+  /// Undoes Sesori sharing the skill [skillId] of profile [profileId] with
+  /// everyone: only the agent that learned it loads it again.
+  Future<ApiResponse<SesoriSkill>> unshareSkill({required String profileId, required String skillId}) =>
+      _api.unshareSkill(profileId: profileId, skillId: skillId);
 }
