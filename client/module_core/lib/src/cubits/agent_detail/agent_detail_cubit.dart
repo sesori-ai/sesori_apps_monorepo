@@ -2,6 +2,7 @@ import "dart:async";
 
 import "package:bloc/bloc.dart";
 import "package:sesori_auth/sesori_auth.dart";
+import "package:sesori_shared/sesori_shared.dart";
 
 import "../../capabilities/server_connection/connection_service.dart";
 import "../../capabilities/server_connection/models/connection_status.dart";
@@ -16,8 +17,8 @@ import "../../services/sse_event_tracker.dart";
 import "agent_detail_state.dart";
 
 /// The page of agent [_agentId] in the open profile. It loads again on every
-/// connect, when another profile opens, and each time one of the agent's
-/// turns ends, since a turn is what changes its messages, work and skills.
+/// connect, when another profile opens, and each time a turn of the agent or
+/// of Sesori ends, since a turn is what changes its messages, work and skills.
 class AgentDetailCubit({
   required final String _agentId,
   required final SesoriProfileService _profileService,
@@ -34,6 +35,9 @@ class AgentDetailCubit({
 
   /// Bumped by every load, so only the newest one lands.
   int _loads = 0;
+
+  /// The session activity last seen, to tell when a turn ends.
+  late Map<String, Map<String, SessionActivityInfo>> _activity = _sseEventTracker.currentSessionActivity;
 
   this : super(const AgentDetailState.loading()) {
     _computerSubscription = _profileService.computer.listen(_onComputer);
@@ -68,13 +72,22 @@ class AgentDetailCubit({
   }
 
   void _onActivity(Map<String, Map<String, SessionActivityInfo>> activity) {
+    final previous = _activity;
+    _activity = activity;
     final current = state;
     if (current is! AgentDetailLoaded) return;
     final next = activity.activityOf(sessionId: current.agent.sessionId);
-    if (next == current.activity) return;
-    emit(current.copyWith(activity: next));
-    if (current.activity is SesoriAgentWorking && next is SesoriAgentIdle) unawaited(_load());
+    if (next != current.activity) emit(current.copyWith(activity: next));
+    // Sesori's turns message the agent and change its work, even while it is
+    // paused and so never runs a turn of its own.
+    final sessionIds = [current.agent.sessionId, ?_orchestratorSessionId];
+    if (activity.endsTurnOf(previous: previous, sessionIds: sessionIds)) unawaited(_load());
   }
+
+  String? get _orchestratorSessionId => switch (_profileService.computer.value) {
+    SesoriComputerReady(openProfile: SesoriProfileSummary(:final orchestrator?)) => orchestrator.sessionId,
+    _ => null,
+  };
 
   Future<void> _load() async {
     final profileId = _profileId;

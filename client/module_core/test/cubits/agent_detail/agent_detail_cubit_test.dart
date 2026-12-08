@@ -128,6 +128,20 @@ void main() {
     verify(() => agentsRepository.loadWork(agentId: "seo")).called(1);
   });
 
+  test("loads again when a turn of Sesori ends, which changes a paused agent's talk and work", () async {
+    createCubit();
+    await pumpEventQueue();
+    clearInteractions(agentsRepository);
+
+    sseEventTracker.emitSessionActivity(runningSessions(["sesori-session"]));
+    await pumpEventQueue();
+    verifyNever(() => agentsRepository.loadWork(agentId: "seo"));
+
+    sseEventTracker.emitSessionActivity(const {});
+    await pumpEventQueue();
+    verify(() => agentsRepository.loadWork(agentId: "seo")).called(1);
+  });
+
   test("is missing once another profile without the agent opens", () async {
     final cubit = createCubit();
     await pumpEventQueue();

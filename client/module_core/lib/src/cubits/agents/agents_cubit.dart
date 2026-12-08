@@ -17,9 +17,10 @@ import "../../services/sse_event_tracker.dart";
 import "agents_state.dart";
 
 /// The open profile's Sesori and its agents, each with what it is doing and
-/// when its next scheduled duty fires. It loads them again on every connect
-/// and when another profile opens; what each one is doing follows its
-/// session live.
+/// when its next scheduled duty fires. It loads them again on every connect,
+/// when another profile opens and when a turn of Sesori or an agent ends,
+/// since a turn is what adds, pauses or resumes agents; what each one is
+/// doing follows its session live.
 class AgentsCubit({
   required final SesoriProfileService _profileService,
   required final SesoriAgentsService _agentsService,
@@ -39,9 +40,12 @@ class AgentsCubit({
   /// Bumped by every load, so only the newest one lands.
   int _loads = 0;
 
+  /// The session activity last seen, to tell when a turn ends.
+  late Map<String, Map<String, SessionActivityInfo>> _activity = _sseEventTracker.currentSessionActivity;
+
   this : super(const AgentsState.loading()) {
     _computerSubscription = _profileService.computer.listen(_onComputer);
-    _activitySubscription = _sseEventTracker.sessionActivity.listen((_) => _emitLoaded());
+    _activitySubscription = _sseEventTracker.sessionActivity.listen(_onActivity);
     // Changes made while the app was away are not replayed.
     _statusSubscription = _connectionService.status
         .skip(1)
@@ -76,6 +80,17 @@ class AgentsCubit({
       return;
     }
     unawaited(_load());
+  }
+
+  void _onActivity(Map<String, Map<String, SessionActivityInfo>> activity) {
+    final previous = _activity;
+    _activity = activity;
+    _emitLoaded();
+    final sessionIds = [
+      ?_profile?.orchestrator?.sessionId,
+      for (final agent in _roster?.agents ?? const <SesoriAgentSummary>[]) agent.sessionId,
+    ];
+    if (activity.endsTurnOf(previous: previous, sessionIds: sessionIds)) unawaited(_load());
   }
 
   Future<void> _load() async {
