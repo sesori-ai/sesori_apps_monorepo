@@ -86,6 +86,13 @@ void main() {
       );
     });
 
+    test("puts a duty's script state in <home>/.sesori/profiles/<id>/duties/<dutyId>", () {
+      expect(
+        sesoriDutyStateDirectory(profileId: "profile-1", dutyId: "duty-1"),
+        path.join(home, ".sesori", "profiles", "profile-1", "duties", "duty-1"),
+      );
+    });
+
     test("keeps both roots under one .sesori folder", () {
       expect(path.dirname(sesoriWorktreesDirectory()), path.dirname(sesoriScratchDirectory()));
     });

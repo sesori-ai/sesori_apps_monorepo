@@ -22,15 +22,25 @@ void main() {
           enabled: true,
           nextDueAt: 1,
         ),
+        SesoriCalendarDuty(
+          id: "duty-2",
+          name: "Price watch",
+          label: null,
+          ownerAgentId: "agent-1",
+          cadence: SesoriDutyCadence.script(everyMinutes: 5),
+          itemName: "Check the new prices",
+          enabled: true,
+          nextDueAt: 1,
+        ),
       ],
       occurrences: [SesoriDutyOccurrence(dutyId: "duty-1", at: 1)],
     );
     final json = jsonDecode(jsonEncode(calendar)) as Map<String, dynamic>;
     expect(SesoriCalendar.fromJson(json), calendar);
 
-    final duty = (json["duties"] as List<dynamic>).single as Map<String, dynamic>;
+    final duty = (json["duties"] as List<dynamic>).first as Map<String, dynamic>;
     expect((duty["cadence"] as Map<String, dynamic>)["kind"], "scheduled");
     duty["cadence"] = {"kind": "fromANewerBridge", "everyMinutes": 5};
-    expect(SesoriCalendar.fromJson(json).duties.single.cadence, const SesoriDutyCadence.unknown());
+    expect(SesoriCalendar.fromJson(json).duties.first.cadence, const SesoriDutyCadence.unknown());
   });
 }

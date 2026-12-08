@@ -101,6 +101,24 @@ Map<String, dynamic> _$SesoriNoticeReassignDutiesToJson(
   SesoriNoticeReassignDuties instance,
 ) => <String, dynamic>{'dutyIds': instance.dutyIds, 'kind': instance.$type};
 
+SesoriNoticeDutyScriptFailing _$SesoriNoticeDutyScriptFailingFromJson(
+  Map json,
+) => SesoriNoticeDutyScriptFailing(
+  dutyId: json['dutyId'] as String,
+  lastLines: (json['lastLines'] as List<dynamic>)
+      .map((e) => e as String)
+      .toList(),
+  $type: json['kind'] as String?,
+);
+
+Map<String, dynamic> _$SesoriNoticeDutyScriptFailingToJson(
+  SesoriNoticeDutyScriptFailing instance,
+) => <String, dynamic>{
+  'dutyId': instance.dutyId,
+  'lastLines': instance.lastLines,
+  'kind': instance.$type,
+};
+
 SesoriNoticeSesoriRestarted _$SesoriNoticeSesoriRestartedFromJson(Map json) =>
     SesoriNoticeSesoriRestarted(
       pluginId: json['pluginId'] as String,

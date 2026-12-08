@@ -1845,7 +1845,7 @@
     },
     {
       "name": "list_duties",
-      "description": "List duties with their ids, owners, schedules and next fire: every duty of your profile for Sesori, the duties you own for an agent.",
+      "description": "List duties with their ids, owners, schedules or scripts and next fire: every duty of your profile for Sesori, the duties you own for an agent.",
       "inputSchema": {
         "type": "object",
         "properties": {},
@@ -1857,7 +1857,7 @@
     },
     {
       "name": "create_duty",
-      "description": "Sesori only. Create a duty: recurring work that, each time it is due, adds one item to its owner's work list and tells the owner after its turn. The user sees duties in their Calendar.",
+      "description": "Sesori only. Create a duty: recurring work that, each time it is due, adds one item to its owner's work list and tells the owner after its turn. It is due on a schedule, or when its script reports something new. The user sees duties in their Calendar.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1982,11 +1982,20 @@
             "required": [
               "kind"
             ],
-            "description": "One of {\"kind\":\"once\",\"at\":DATE_TIME}, {\"kind\":\"daily\",\"time\":TIME}, {\"kind\":\"weekdays\",\"time\":TIME} (Monday to Friday), {\"kind\":\"weekly\",\"days\":[\"monday\",...],\"time\":TIME} or {\"kind\":\"everyHours\",\"hours\":1-12,\"start\":DATE_TIME}. TIME is {\"hour\":0-23,\"minute\":0-59}; DATE_TIME is {\"year\",\"month\",\"day\",\"hour\",\"minute\"}; both are wall-clock time in time_zone."
+            "description": "One of {\"kind\":\"once\",\"at\":DATE_TIME}, {\"kind\":\"daily\",\"time\":TIME}, {\"kind\":\"weekdays\",\"time\":TIME} (Monday to Friday), {\"kind\":\"weekly\",\"days\":[\"monday\",...],\"time\":TIME} or {\"kind\":\"everyHours\",\"hours\":1-12,\"start\":DATE_TIME}. TIME is {\"hour\":0-23,\"minute\":0-59}; DATE_TIME is {\"year\",\"month\",\"day\",\"hour\",\"minute\"}; both are wall-clock time in time_zone. Give schedule or script."
           },
           "time_zone": {
             "type": "string",
-            "description": "An IANA time zone, such as Europe/Bucharest."
+            "description": "An IANA time zone, such as Europe/Bucharest. Required with schedule."
+          },
+          "script": {
+            "type": "string",
+            "description": "Instead of a schedule: a shell command line run every every_minutes minutes in the owner's folder, with a 60-second limit. Each time it exits 0 and prints something, the duty fires with what it printed (its first 4 KB) after the item's details; otherwise nothing happens, so print only what is new. It can keep what it has seen in the folder the environment variable SESORI_DUTY_STATE_DIR names; SESORI_DUTY_ID holds the duty's id. Three failed runs in a row tell Sesori once. Up to 16,000 characters."
+          },
+          "every_minutes": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "How often script runs, in minutes. Required with script."
           },
           "item_name": {
             "type": "string",
@@ -2009,9 +2018,7 @@
           }
         },
         "required": [
-          "name",
-          "schedule",
-          "time_zone"
+          "name"
         ],
         "additionalProperties": false
       },
@@ -2021,7 +2028,7 @@
     },
     {
       "name": "update_duty",
-      "description": "Change a duty; leave out what stays. Sesori changes any duty of its profile and alone changes its owner; an agent changes the duties it owns. A new schedule or time zone, or turning it back on, counts its next fire from now.",
+      "description": "Change a duty; leave out what stays. Sesori changes any duty of its profile and alone changes its owner; an agent changes the duties it owns. A new schedule, time zone, script or interval, or turning it back on, counts its next fire from now. To turn a scheduled duty into a script duty, give script and every_minutes, and the other way round schedule and time_zone.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2152,6 +2159,15 @@
           },
           "time_zone": {
             "type": "string"
+          },
+          "script": {
+            "type": "string",
+            "description": "Same as create_duty."
+          },
+          "every_minutes": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "How often script runs, in minutes. Required with script."
           },
           "item_name": {
             "type": "string"

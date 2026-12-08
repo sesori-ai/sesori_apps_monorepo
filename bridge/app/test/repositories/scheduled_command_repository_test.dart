@@ -41,11 +41,13 @@ void main() {
     required String command,
     Duration timeout = const Duration(seconds: 30),
     Future<void>? stop,
+    Map<String, String>? environment,
   }) async {
     return await commands.run(
       folder: await outputs.reserveFolder(sessionId: "s1"),
       command: command,
       workingDirectory: project.path,
+      environment: environment,
       timeout: timeout,
       stop: stop ?? Completer<void>().future,
     );
@@ -135,6 +137,7 @@ void main() {
       folder: p.join(root.path, "missing"),
       command: "echo hello",
       workingDirectory: project.path,
+      environment: null,
       timeout: const Duration(seconds: 30),
       stop: Completer<void>().future,
     );
@@ -156,11 +159,26 @@ void main() {
       folder: await outputs.reserveFolder(sessionId: "s1"),
       command: "true",
       workingDirectory: p.join(root.path, "gone"),
+      environment: null,
       timeout: const Duration(seconds: 30),
       stop: Completer<void>().future,
     );
 
     expect(result, isA<ScheduledCommandCouldNotStart>());
+  });
+
+  test("adds the given environment to the bridge's own", () async {
+    final result = await run(
+      command: r'echo "$SESORI_DUTY_ID"; test -n "$PATH"',
+      environment: const {"SESORI_DUTY_ID": "duty-1"},
+    );
+
+    expect(
+      result,
+      isA<ScheduledCommandExited>()
+          .having((exited) => exited.exitCode, "exitCode", 0)
+          .having((exited) => exited.stdout.text, "stdout", "duty-1\n"),
+    );
   });
 
   test("a command that reads stdin does not wait for it", () async {

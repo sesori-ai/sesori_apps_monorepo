@@ -86,8 +86,23 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
             final owner? => _owner(value: owner),
             null => const DutyOwnerSesori(),
           },
-          schedule: args.schedule,
-          timeZone: args.timeZone,
+          cadence: switch ((args.schedule, args.script)) {
+            (final schedule?, null) => DutyCadence.scheduled(
+              schedule: schedule,
+              timeZone: requiredToolText(
+                value: args.timeZone ?? (throw const InvalidToolArguments(reason: "schedule needs time_zone.")),
+                field: "time_zone",
+              ),
+            ),
+            (null, final script?) => DutyCadence.script(
+              script: script,
+              everyMinutes:
+                  args.everyMinutes ?? (throw const InvalidToolArguments(reason: "script needs every_minutes.")),
+            ),
+            _ => throw const InvalidToolArguments(
+              reason: "Give either schedule with time_zone, or script with every_minutes.",
+            ),
+          },
           template: WorkTemplate(
             name: optionalToolText(value: args.itemName) ?? name,
             summary: optionalToolText(value: args.itemSummary),
@@ -111,6 +126,8 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
             },
             schedule: args.schedule,
             timeZone: optionalToolText(value: args.timeZone),
+            script: args.script,
+            everyMinutes: args.everyMinutes,
             itemName: optionalToolText(value: args.itemName),
             itemSummary: optionalToolText(value: args.itemSummary),
             itemDetails: optionalToolText(value: args.itemDetails),
@@ -151,6 +168,8 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
       switch (duty.cadence) {
         DutyCadenceScheduled(:final schedule, :final timeZone) =>
           "  schedule: ${jsonEncode(schedule.toJson())} in $timeZone",
+        DutyCadenceScript(:final script, :final everyMinutes) =>
+          "  runs every $everyMinutes min, firing when it prints something: $script",
       },
       "  ${_next(duty: duty)}",
       "  item: ${template.name}${template.subtasks.isEmpty ? "" : " (${template.subtasks.length} subtasks)"}",
@@ -180,6 +199,13 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
       DutyRefusal.unsupportedSchedule => "This bridge does not know that schedule kind.",
       DutyRefusal.unknownTimeZone => "time_zone is not an IANA time zone this bridge knows.",
       DutyRefusal.onceTimeInPast => "A once schedule's time has already passed.",
+      DutyRefusal.blankScript => "script is empty.",
+      DutyRefusal.scriptTooLong => "script is longer than ${DutyService.maxScriptLength} characters.",
+      DutyRefusal.everyMinutesOutOfRange => "every_minutes takes 1 or more minutes.",
+      DutyRefusal.mixedCadence => "Give either schedule and time_zone, or script and every_minutes, not both.",
+      DutyRefusal.incompleteCadence =>
+        "To turn a duty from a schedule to a script, give script and every_minutes; to turn it back, give schedule "
+            "and time_zone.",
     };
   }
 }

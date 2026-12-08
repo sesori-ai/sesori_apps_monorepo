@@ -30,7 +30,36 @@ class ScheduledCommandService({
   /// session yet. Never throws: a failure to run reads as a command that
   /// could not start.
   Future<String> run({required String outputKey, required String command, required String workingDirectory}) {
-    final run = _runAndSweep(outputKey: outputKey, command: command, workingDirectory: workingDirectory);
+    return _tracked(
+      run: _runAndSweep(outputKey: outputKey, command: command, workingDirectory: workingDirectory),
+    );
+  }
+
+  /// Runs [command] in [workingDirectory] with [environment] added to the
+  /// bridge's own, kills it after [timeout], and returns how it ended, for a
+  /// caller that reads the output itself. Nothing names its output files, so
+  /// they are deleted with the [outputKey] folder once it ends: no other run
+  /// may use that key meanwhile. Never throws, like [run].
+  Future<ScheduledCommandResult> runForResult({
+    required String outputKey,
+    required String command,
+    required String workingDirectory,
+    required Duration timeout,
+    required Map<String, String> environment,
+  }) {
+    return _tracked(
+      run: _runThenDelete(
+        outputKey: outputKey,
+        command: command,
+        workingDirectory: workingDirectory,
+        timeout: timeout,
+        environment: environment,
+      ),
+    );
+  }
+
+  /// [run], which [dispose] waits for while it runs.
+  Future<T> _tracked<T>({required Future<T> run}) {
     _running.add(run);
     return run.whenComplete(() => _running.remove(run));
   }
@@ -60,15 +89,45 @@ class ScheduledCommandService({
     required String command,
     required String workingDirectory,
   }) async {
-    final result = await _runOrFailure(outputKey: outputKey, command: command, workingDirectory: workingDirectory);
+    final result = await _runOrFailure(
+      outputKey: outputKey,
+      command: command,
+      workingDirectory: workingDirectory,
+      timeout: timeout,
+      environment: null,
+    );
     await sweepExpiredOutputs();
     return _formatter.format(result: result);
+  }
+
+  Future<ScheduledCommandResult> _runThenDelete({
+    required String outputKey,
+    required String command,
+    required String workingDirectory,
+    required Duration timeout,
+    required Map<String, String> environment,
+  }) async {
+    final result = await _runOrFailure(
+      outputKey: outputKey,
+      command: command,
+      workingDirectory: workingDirectory,
+      timeout: timeout,
+      environment: environment,
+    );
+    try {
+      await _outputs.deleteSessions(sessionIds: [outputKey]);
+    } on Object catch (error, stackTrace) {
+      Log.w("Could not delete the command output of $outputKey", error, stackTrace);
+    }
+    return result;
   }
 
   Future<ScheduledCommandResult> _runOrFailure({
     required String outputKey,
     required String command,
     required String workingDirectory,
+    required Duration timeout,
+    required Map<String, String>? environment,
   }) async {
     try {
       final folder = await _outputs.reserveFolder(sessionId: outputKey);
@@ -76,6 +135,7 @@ class ScheduledCommandService({
         folder: folder,
         command: command,
         workingDirectory: workingDirectory,
+        environment: environment,
         timeout: timeout,
         stop: _stop.future,
       );

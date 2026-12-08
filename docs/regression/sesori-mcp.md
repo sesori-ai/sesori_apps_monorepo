@@ -47,9 +47,9 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
 | `list_question_pages` | Orchestrator: its profile's waiting pages, oldest first, with priority, question count and whether the user opened each. |
 | `add_to_question_page` | Orchestrator: appends sections to a waiting page by `page_id`, refused once the user opened or answered it. |
 | `file_todo` | Orchestrator: files a To-do from `title`, Markdown `details`, `priority` and an optional `for_agent` tag. |
-| `list_duties` | Orchestrator: every duty of its profile; agent: the duties it owns. Each with id, label, owner, schedule and time zone, next fire (or off, or done) and the item it adds. |
-| `create_duty` | Orchestrator: a duty from `name`, `schedule`, `time_zone` and optional `label`, `owner` (an agent id or `sesori`, the default) and the item's `item_name` (default the duty's name), `item_summary`, `item_details` and `item_subtasks`. Answers with the next fire. |
-| `update_duty` | Orchestrator, or the agent that owns the duty: change any of `create_duty`'s fields and `enabled` by `duty_id`; left-out fields keep their value. Only the orchestrator changes `owner`. |
+| `list_duties` | Orchestrator: every duty of its profile; agent: the duties it owns. Each with id, label, owner, schedule and time zone (or script and interval), next fire (or off, or done) and the item it adds. |
+| `create_duty` | Orchestrator: a duty from `name`, either `schedule` with `time_zone` or `script` with `every_minutes` (1 or more; both kinds or a half of one is refused), and optional `label`, `owner` (an agent id or `sesori`, the default) and the item's `item_name` (default the duty's name), `item_summary`, `item_details` and `item_subtasks`. Answers with the next fire. |
+| `update_duty` | Orchestrator, or the agent that owns the duty: change any of `create_duty`'s fields and `enabled` by `duty_id`; left-out fields keep their value; turning a duty from one kind to the other takes both fields of the new kind. Only the orchestrator changes `owner`. |
 | `delete_duty` | Orchestrator: deletes a duty by `duty_id`; items it already added stay. |
 
 ## Required Behavior
@@ -160,9 +160,23 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   marked and asking it to give each to the right agent; the marks clear only once it is sent, so a drop, a crash
   before the stamp, or a missing orchestrator sends it at a later start. Only setup adopts: no duty exists before
   it, a recreated orchestrator adopts nothing, and tasks a v1.16 app creates later stay tasks.
+- A script duty runs its `script`, a shell command line, every `every_minutes` minutes instead of on a schedule. The
+  timer pass runs it after the duty pass and never waits for it: taking a run moves the duty's next time on by its
+  interval, and a run still going when the next is due skips that one, so one duty's script never runs twice at once.
+  It runs in the owner's session folder (Sesori's scratch folder for Sesori) with a 60-second limit and
+  `SESORI_DUTY_STATE_DIR` (`~/.sesori/profiles/<profileId>/duties/<dutyId>`, owner-only, created before each run)
+  and `SESORI_DUTY_ID` added to the bridge's environment; its output files are deleted once it ends. Exit 0 with
+  output fires the duty: the item's details end with "Its script printed:" and the first 4 KB of stdout, and the
+  usual `dutyFired` notice follows. Exit 0 with blank output is a quiet run. Any other ending (exit code, timeout,
+  could not start) counts a failure; the third in a row sends Sesori one after-turn `dutyScriptFailing{dutyId,
+  lastLines}` notice (how it ended, then up to 10 last lines of stderr, or stdout when stderr is empty, notice
+  brackets softened), and the next comes only after a run that exits 0. The counts restart with the bridge, and a
+  shutdown stops a running script without firing or counting it. Script runs are not check-ins and never count
+  against the check-in cap.
 - `GET /calendar?profile=<id>` lists the profile's duties, oldest first and including those turned off, with owner
   (null for Sesori), cadence, the item name, on or off and next fire; and every fire from now until 14 days from now,
-  soonest first, as `{dutyId, at}` in UTC milliseconds. An overdue duty lists its due time once, before `from`, and its
+  soonest first, as `{dutyId, at}` in UTC milliseconds. A script duty's cadence is `script{everyMinutes}` and it
+  lists no fires, as they depend on its script. An overdue duty lists its due time once, before `from`, and its
   later fires count from now, as the timer fires it once. A missing profile answers 400; an unknown one lists nothing.
   An app reads a cadence kind from a newer bridge as `unknown`.
 - The `inbox` tools are the orchestrator's only; an agent or any other session is refused, and `for_agent` must name
@@ -472,6 +486,8 @@ task to its start and compare it with the app's view of the session. Use fixture
   or a command whose folder is still there, runs its command in another checkout, or is adopted on when it asked
   before acting; a command duty runs its command twice at once, holds up the pass, or waits on its notice; or Sesori
   never hears about the adopted duties or hears about them again after the notice was stamped.
+- A duty's script runs twice at once, holds up the pass, runs without its state folder or id, fires on blank output
+  or a failure, or Sesori hears about a failing script other than once per three failures after a success.
 - Another server's tool is marked as Sesori's, or a marked call loses its mark after history load.
 - An outcome notice stops a running turn, lands while a question or permission waits on the user, reaches an
   archived session, shows as the user's own message, or moves the session's last user message time.
@@ -557,7 +573,9 @@ The endpoint and tools are harness-neutral and live in `bridge/app`. Injected: C
   `WorkListService`, `WorkListRepository` and `GetAgentWorkHandler`, with `work_list_service_test.dart`.
   Duties: `DutyToolGroup` (`routing/sesori_mcp/groups/duties/`), `DutyService`, `DutyRepository`,
   `GetCalendarHandler` and `ScheduledTaskTimerListener`, with `duty_service_test.dart`,
-  `scheduled_task_timer_listener_test.dart` and `sesori_duties_migration_test.dart`. Adopting pre-pivot tasks:
+  `scheduled_task_timer_listener_test.dart` and `sesori_duties_migration_test.dart`. Script duties:
+  `DutyScriptService`, `DutyStateRepository` and `ScheduledCommandService.runForResult`, with
+  `duty_script_service_test.dart` (one test runs a real POSIX shell). Adopting pre-pivot tasks:
   `LegacyTaskAdoptionService`, called by `SesoriSetupService` and at start, with
   `legacy_task_adoption_service_test.dart`.
 - Plan: [.plan/completed/sesori-mcp/PLAN.md](../../.plan/completed/sesori-mcp/PLAN.md); agents in

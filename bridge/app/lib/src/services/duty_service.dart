@@ -51,7 +51,22 @@ enum DutyRefusal() {
 
   /// A one-off duty's time has passed.
   onceTimeInPast,
+  blankScript,
+  scriptTooLong,
+
+  /// A script runs less often than every minute.
+  everyMinutesOutOfRange,
+
+  /// An edit gives both a schedule and a script.
+  mixedCadence,
+
+  /// An edit turns a duty from a schedule to a script, or back, without all
+  /// the new kind's fields.
+  incompleteCadence,
 }
+
+/// A script duty whose script is to run now for [owner], in its folder.
+typedef DueScript = ({SesoriDuty duty, SesoriAgent owner, String script});
 
 class const DutyRefusedException({required final DutyRefusal reason}) implements Exception {
   @override
@@ -68,7 +83,9 @@ class const DutyRefusedException({required final DutyRefusal reason}) implements
 /// never steers. A paused owner is told nothing, but the item is stored as a
 /// change its resume notice carries. A duty adopted from a pre-pivot task
 /// may carry a command, which each fire runs first; its result joins the
-/// item's details.
+/// item's details. A script duty fires when its script reports something,
+/// which `DutyScriptService` runs: this service only hands it the due ones
+/// and adds the item.
 class DutyService({
   required final SesoriAgentRepository _agents,
   required final DutyRepository _duties,
@@ -80,6 +97,7 @@ class DutyService({
 }) {
   static const int maxNameLength = 200;
   static const int maxLabelLength = 40;
+  static const int maxScriptLength = 16000;
   static const Duration calendarSpan = Duration(days: 14);
 
   /// Serializes passes, so no two fire the same duty.
@@ -95,15 +113,14 @@ class DutyService({
     required String name,
     required String? label,
     required DutyOwner owner,
-    required TaskSchedule schedule,
-    required String timeZone,
+    required DutyCadence cadence,
     required WorkTemplate template,
   }) async {
     final orchestrator = await _orchestrator(caller: caller);
     final checkedName = _name(text: name);
     final checkedLabel = _label(text: label);
     final checkedTemplate = _template(template: template);
-    final cadence = _cadence(schedule: schedule, timeZone: timeZone);
+    final checkedCadence = _checkedCadence(cadence: cadence);
     final ownerAgentId = await _ownerAgentId(profileId: orchestrator.profileId, owner: owner);
     final now = _now();
     return await _duties.create(
@@ -111,10 +128,10 @@ class DutyService({
       ownerAgentId: ownerAgentId,
       name: checkedName,
       label: checkedLabel,
-      cadence: cadence,
+      cadence: checkedCadence,
       template: checkedTemplate,
       enabled: true,
-      nextDueAt: _firstDueAt(cadence: cadence, now: now),
+      nextDueAt: _firstDueAt(cadence: checkedCadence, now: now),
       needsReassignment: false,
       now: now,
     );
@@ -122,8 +139,8 @@ class DutyService({
 
   /// Applies [edit] to the duty [dutyId]. The orchestrator edits any duty of
   /// its profile and alone gives one to another owner; an agent edits the
-  /// duties it owns. A new schedule, time zone or enabling starts the duty
-  /// over from now.
+  /// duties it owns. A new schedule, time zone, script, interval or enabling
+  /// starts the duty over from now.
   Future<SesoriDuty> updateDuty({
     required SesoriToolCaller caller,
     required String dutyId,
@@ -145,14 +162,9 @@ class DutyService({
           final owner? => await _ownerAgentId(profileId: current.profileId, owner: owner),
           null => current.ownerAgentId,
         };
-        final rescheduled = edit.schedule != null || edit.timeZone != null;
-        final cadence = switch (current.cadence) {
-          DutyCadenceScheduled(:final schedule, :final timeZone) when rescheduled => _cadence(
-            schedule: edit.schedule ?? schedule,
-            timeZone: edit.timeZone ?? timeZone,
-          ),
-          final unchanged => unchanged,
-        };
+        final edited = _editedCadence(current: current.cadence, edit: edit);
+        final rescheduled = edited != null;
+        final cadence = edited ?? current.cadence;
         final enabled = edit.enabled ?? current.enabled;
         final now = _now();
         final DateTime? nextDueAt;
@@ -229,6 +241,9 @@ class DutyService({
   /// the times after it count from [from], as the pass that fires it moves
   /// it on from then.
   Iterable<DateTime> _fires({required SesoriDuty duty, required DateTime from, required DateTime until}) sync* {
+    // A script duty's fires depend on what its script reports, so none is
+    // known ahead.
+    if (duty.cadence is DutyCadenceScript) return;
     var next = duty.nextDueAt;
     while (next != null && next.isBefore(until)) {
       yield next;
@@ -239,18 +254,20 @@ class DutyService({
           timeZone: timeZone,
           now: after,
         ),
+        DutyCadenceScript() => null,
       };
     }
   }
 
-  /// Fires every due duty once, however many of its times were missed, and
-  /// moves it on to its next time after now. Never waits for a notice, so a
-  /// busy owner holds up no other duty and no later pass.
+  /// Fires every due scheduled duty once, however many of its times were
+  /// missed, and moves it on to its next time after now. Never waits for a
+  /// notice, so a busy owner holds up no other duty and no later pass.
   Future<void> runDue() => _lock.use(operation: _runDueLocked);
 
   Future<void> _runDueLocked() async {
     final now = _now();
     for (final listed in await _duties.due(now: now)) {
+      if (listed.cadence is DutyCadenceScript) continue;
       if (listed.template.command case final command?) {
         _startCommand(duty: listed, command: command);
         continue;
@@ -278,6 +295,52 @@ class DutyService({
     _commandRuns[duty.id] = _runCommandThenFire(duty: duty, command: command).whenComplete(() {
       _commandRuns.remove(duty.id);
     });
+  }
+
+  /// Moves every due script duty on to its next run, [DutyCadenceScript.everyMinutes]
+  /// from now, and returns each with the owner its script runs for. A duty
+  /// whose profile has no orchestrator stays due until one is back. A run
+  /// lost to a crash is not run again: the next one comes soon enough.
+  Future<List<DueScript>> takeDueScripts() {
+    return _duties.transaction(
+      action: () async {
+        final now = _now();
+        final taken = <DueScript>[];
+        for (final duty in await _duties.due(now: now)) {
+          if (duty.cadence case DutyCadenceScript(:final script, :final everyMinutes)) {
+            final owner = await _owner(duty: duty);
+            // The profile's recovery logs a missing orchestrator.
+            if (owner == null) continue;
+            await _duties.advance(
+              dutyId: duty.id,
+              nextDueAt: now.add(Duration(minutes: everyMinutes)),
+            );
+            taken.add((duty: duty, owner: owner, script: script));
+          }
+        }
+        return taken;
+      },
+    );
+  }
+
+  /// Fires the script duty [dutyId] because its script printed [output]:
+  /// adds its item, with [output] after its details, to its owner's list and
+  /// tells the owner after its turn without waiting for it. Taking its run
+  /// already moved it on. Does nothing when the duty was deleted, turned off
+  /// or given a schedule meanwhile, or its profile lost its orchestrator.
+  Future<void> fire({required String dutyId, required String output}) async {
+    final fired = await _duties.transaction(
+      action: () async {
+        final duty = await _duties.get(dutyId: dutyId);
+        if (duty == null || !duty.enabled || duty.cadence is! DutyCadenceScript) return null;
+        final owner = await _owner(duty: duty);
+        if (owner == null) return null;
+        return await _addItem(duty: duty, owner: owner, appended: "Its script printed:\n$output");
+      },
+    );
+    if (fired case (:final owner, :final duty, :final item)) {
+      unawaited(_tell(owner: owner, duty: duty, item: item));
+    }
   }
 
   /// Waits for the running commands, which the command service's own
@@ -361,31 +424,43 @@ class DutyService({
                 timeZone: timeZone,
                 now: now,
               ),
+              DutyCadenceScript(:final everyMinutes) => now.add(Duration(minutes: everyMinutes)),
             },
           );
-          final template = duty.template;
-          final item = await _workList.add(
-            owner: owner,
-            draft: WorkItemDraft(
-              name: template.name,
-              summary: template.summary,
-              details: switch (commandResult) {
-                final result? => _appended(details: template.details, text: result),
-                null => template.details,
-              },
-              subtasks: template.subtasks,
-            ),
-          );
-          Log.i("Duty ${duty.id} added work item ${item.id} to the list of ${owner.id}");
-          if (owner.pause != null) {
-            await _workList.holdDutyAddition(agent: owner, item: item, dutyName: duty.name);
-            return null;
-          }
-          return (owner: owner, duty: duty, item: item);
+          return await _addItem(duty: duty, owner: owner, appended: commandResult);
         }
         return null;
       },
     );
+  }
+
+  /// Adds [duty]'s work item, with [appended] after its details, to
+  /// [owner]'s list. Returns what the owner is to be told; null when the
+  /// owner is paused, which holds the addition for its resume.
+  Future<({SesoriAgent owner, SesoriDuty duty, WorkItem item})?> _addItem({
+    required SesoriDuty duty,
+    required SesoriAgent owner,
+    required String? appended,
+  }) async {
+    final template = duty.template;
+    final item = await _workList.add(
+      owner: owner,
+      draft: WorkItemDraft(
+        name: template.name,
+        summary: template.summary,
+        details: switch (appended) {
+          final text? => _appended(details: template.details, text: text),
+          null => template.details,
+        },
+        subtasks: template.subtasks,
+      ),
+    );
+    Log.i("Duty ${duty.id} added work item ${item.id} to the list of ${owner.id}");
+    if (owner.pause != null) {
+      await _workList.holdDutyAddition(agent: owner, item: item, dutyName: duty.name);
+      return null;
+    }
+    return (owner: owner, duty: duty, item: item);
   }
 
   /// Who takes [duty]'s work now: its agent, or the profile's orchestrator
@@ -476,6 +551,51 @@ class DutyService({
     }
   }
 
+  /// [cadence] checked, with its script trimmed.
+  DutyCadence _checkedCadence({required DutyCadence cadence}) => switch (cadence) {
+    DutyCadenceScheduled(:final schedule, :final timeZone) => _cadence(schedule: schedule, timeZone: timeZone),
+    DutyCadenceScript(:final script, :final everyMinutes) => _scriptCadence(script: script, everyMinutes: everyMinutes),
+  };
+
+  /// The cadence [edit] gives a duty on [current], checked; null when it
+  /// changes none of it. Turning a duty from one kind to the other takes
+  /// every field of the new kind.
+  DutyCadence? _editedCadence({required DutyCadence current, required DutyEdit edit}) {
+    final scheduling = edit.schedule != null || edit.timeZone != null;
+    final scripting = edit.script != null || edit.everyMinutes != null;
+    if (scheduling && scripting) throw const DutyRefusedException(reason: DutyRefusal.mixedCadence);
+    const incomplete = DutyRefusedException(reason: DutyRefusal.incompleteCadence);
+    if (scheduling) {
+      final (TaskSchedule? schedule, String? timeZone) = switch (current) {
+        DutyCadenceScheduled(:final schedule, :final timeZone) => (schedule, timeZone),
+        DutyCadenceScript() => (null, null),
+      };
+      return _cadence(
+        schedule: edit.schedule ?? schedule ?? (throw incomplete),
+        timeZone: edit.timeZone ?? timeZone ?? (throw incomplete),
+      );
+    }
+    if (scripting) {
+      final (String? script, int? everyMinutes) = switch (current) {
+        DutyCadenceScript(:final script, :final everyMinutes) => (script, everyMinutes),
+        DutyCadenceScheduled() => (null, null),
+      };
+      return _scriptCadence(
+        script: edit.script ?? script ?? (throw incomplete),
+        everyMinutes: edit.everyMinutes ?? everyMinutes ?? (throw incomplete),
+      );
+    }
+    return null;
+  }
+
+  DutyCadence _scriptCadence({required String script, required int everyMinutes}) {
+    final trimmed = script.trim();
+    if (trimmed.isEmpty) throw const DutyRefusedException(reason: DutyRefusal.blankScript);
+    if (trimmed.length > maxScriptLength) throw const DutyRefusedException(reason: DutyRefusal.scriptTooLong);
+    if (everyMinutes < 1) throw const DutyRefusedException(reason: DutyRefusal.everyMinutesOutOfRange);
+    return DutyCadence.script(script: trimmed, everyMinutes: everyMinutes);
+  }
+
   DutyCadence _cadence({required TaskSchedule schedule, required String timeZone}) {
     switch (_calculator.scheduleProblem(schedule: schedule)) {
       case null:
@@ -493,10 +613,13 @@ class DutyService({
     return DutyCadence.scheduled(schedule: schedule, timeZone: timeZone);
   }
 
-  /// When a duty on [cadence], saved or enabled at [now], first fires.
-  /// Refuses a one-off time that has passed.
+  /// When a duty on [cadence], saved or enabled at [now], first fires; a
+  /// script first runs on the next pass. Refuses a one-off time that has
+  /// passed.
   DateTime? _firstDueAt({required DutyCadence cadence, required DateTime now}) {
     switch (cadence) {
+      case DutyCadenceScript():
+        return now;
       case DutyCadenceScheduled(:final schedule, :final timeZone):
         final firstDueAt = _calculator.firstDueAt(schedule: schedule, timeZone: timeZone, now: now);
         if (schedule is TaskScheduleOnce && firstDueAt != null && firstDueAt.isBefore(now)) {

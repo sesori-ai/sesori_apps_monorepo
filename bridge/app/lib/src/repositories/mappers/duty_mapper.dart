@@ -18,6 +18,7 @@ extension SesoriDutyMapper on SesoriDuty {
         schedule: schedule,
         timeZone: timeZone,
       ),
+      DutyCadenceScript(:final everyMinutes) => SesoriDutyCadence.script(everyMinutes: everyMinutes),
     },
     itemName: template.name,
     enabled: enabled,

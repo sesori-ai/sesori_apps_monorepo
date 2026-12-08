@@ -1,0 +1,536 @@
+import "dart:async";
+import "dart:convert";
+import "dart:io";
+
+import "package:clock/clock.dart";
+import "package:path/path.dart" as p;
+import "package:sesori_bridge/src/api/database/daos/sesori_duty_dao.dart";
+import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
+import "package:sesori_bridge/src/api/database/database.dart";
+import "package:sesori_bridge/src/api/filesystem_api.dart";
+import "package:sesori_bridge/src/api/shell_command_api.dart";
+import "package:sesori_bridge/src/foundation/process_runner.dart";
+import "package:sesori_bridge/src/foundation/streaming_process_runner.dart";
+import "package:sesori_bridge/src/repositories/duty_repository.dart";
+import "package:sesori_bridge/src/repositories/duty_state_repository.dart";
+import "package:sesori_bridge/src/repositories/models/scheduled_command_result.dart";
+import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
+import "package:sesori_bridge/src/repositories/models/sesori_duty.dart";
+import "package:sesori_bridge/src/repositories/models/stored_session.dart";
+import "package:sesori_bridge/src/repositories/prompt_upload_repository.dart";
+import "package:sesori_bridge/src/repositories/scheduled_command_repository.dart";
+import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
+import "package:sesori_bridge/src/repositories/session_repository.dart";
+import "package:sesori_bridge/src/repositories/work_list_repository.dart";
+import "package:sesori_bridge/src/routing/get_calendar_handler.dart";
+import "package:sesori_bridge/src/routing/sesori_mcp/groups/duties/duty_tool_group.dart";
+import "package:sesori_bridge/src/services/duty_script_service.dart";
+import "package:sesori_bridge/src/services/duty_service.dart";
+import "package:sesori_bridge/src/services/scheduled_command_result_formatter.dart";
+import "package:sesori_bridge/src/services/scheduled_command_service.dart";
+import "package:sesori_bridge/src/services/scheduled_task_occurrence_calculator.dart";
+import "package:sesori_bridge/src/services/session_notice_service.dart";
+import "package:sesori_bridge/src/services/work_list_service.dart";
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show PlatformOs;
+import "package:sesori_shared/sesori_shared.dart";
+import "package:sesori_tool_interface/sesori_tool_interface.dart";
+import "package:test/test.dart";
+import "package:timezone/data/latest_all.dart" as tz_data;
+
+import "../../helpers/fakes/wake_up_command_fakes.dart";
+import "../../helpers/scripted_session_notices.dart";
+import "../../helpers/sesori_roster_test_support.dart";
+import "../../helpers/test_database.dart";
+import "../routing/routing_test_helpers.dart";
+
+const SesoriToolCaller _sesori = SesoriToolCaller(sessionId: "orchestrator-a");
+
+const WorkTemplate _watch = WorkTemplate(
+  name: "Check the new prices",
+  summary: null,
+  details: "Update the pricing page.",
+  subtasks: [],
+  command: null,
+);
+
+void main() {
+  setUpAll(tz_data.initializeTimeZones);
+
+  late Directory root;
+  late AppDatabase db;
+  late DateTime now;
+  late SesoriAgentRepository agents;
+  late WorkListRepository work;
+  late DutyRepository duties;
+  late ScriptedSessionNotices notices;
+  late DutyService dutyService;
+  late _ScriptCommands scripts;
+  late DutyScriptService service;
+  late SesoriAgent orchestrator;
+  late SesoriAgent seo;
+
+  String stateDirectoryOf({required String profileId, required String dutyId}) =>
+      p.join(root.path, "state", profileId, dutyId);
+
+  /// [states] defaults to one that names each folder without creating it, so
+  /// a run starts without waiting for the disk.
+  DutyScriptService scriptService({required ScheduledCommandService commands, required DutyStateRepository? states}) =>
+      DutyScriptService(
+        duties: dutyService,
+        agents: agents,
+        sessions: _Sessions(directoryOf: (sessionId) => p.join(root.path, "work", sessionId)),
+        states: states ?? _NamedStates(directoryOf: stateDirectoryOf),
+        commands: commands,
+        notices: notices,
+      );
+
+  Future<SesoriDuty> createScript({required String script, required int everyMinutes}) => dutyService.createDuty(
+    caller: _sesori,
+    name: "Price watch",
+    label: null,
+    owner: DutyOwnerAgent(agentId: seo.id),
+    cadence: DutyCadence.script(script: script, everyMinutes: everyMinutes),
+    template: _watch,
+  );
+
+  Future<void> runDueAt({required DateTime at}) async {
+    now = at;
+    await service.runDue();
+    // Scripts and notices run after the pass, unawaited.
+    await pumpEventQueue();
+  }
+
+  setUp(() async {
+    root = Directory.systemTemp.createTempSync("duty_script_service_test_");
+    addTearDown(() => root.deleteSync(recursive: true));
+    db = createTestDatabase();
+    addTearDown(db.close);
+    now = DateTime.utc(2026, 12, 8, 6);
+    final testClock = Clock(() => now);
+    final profiles = await loadTestSesoriProfiles(database: db);
+    agents = await loadTestSesoriAgents(database: db);
+    work = WorkListRepository(dao: SesoriToolRecordDao(database: db));
+    duties = DutyRepository(dao: SesoriDutyDao(database: db));
+    notices = ScriptedSessionNotices();
+    dutyService = DutyService(
+      agents: agents,
+      duties: duties,
+      workList: WorkListService(agents: agents, work: work, notices: notices, clock: testClock),
+      notices: notices,
+      calculator: const ScheduledTaskOccurrenceCalculator(),
+      commands: RecordingScheduledCommands(),
+      clock: testClock,
+    );
+    scripts = _ScriptCommands();
+    service = scriptService(commands: scripts, states: null);
+
+    final profile = await profiles.createProfile(name: "A", orchestratorPluginId: "fake");
+    for (final sessionId in ["orchestrator-a", "seo"]) {
+      await insertTestSession(
+        db: db,
+        sessionId: sessionId,
+        backendSessionId: "backend-$sessionId",
+        pluginId: "fake",
+        projectId: "/scratch",
+        isDedicated: false,
+        createdAt: 1,
+        worktreePath: null,
+        baseBranch: null,
+        baseCommit: null,
+        agent: null,
+        agentModel: null,
+      );
+    }
+    orchestrator = await agents.addAgent(
+      profileId: profile.id,
+      role: SesoriAgentRole.orchestrator,
+      name: "Sesori",
+      label: null,
+      sessionId: "orchestrator-a",
+      pluginId: "fake",
+    );
+    seo = await agents.addAgent(
+      profileId: profile.id,
+      role: SesoriAgentRole.agent,
+      name: "SEO",
+      label: null,
+      sessionId: "seo",
+      pluginId: "fake",
+    );
+  });
+
+  test("a run that prints fires the duty with what it printed; a quiet run adds nothing", () async {
+    final duty = await createScript(script: "./check-prices", everyMinutes: 5);
+    scripts.results.add(_exited(exitCode: 0, stdout: "Pro plan: 12 → 15\n", stderr: ""));
+
+    await runDueAt(at: now);
+    final run = scripts.runs.single;
+    expect(run.command, "./check-prices");
+    expect(run.workingDirectory, p.join(root.path, "work", "seo"), reason: "the owner's folder");
+    expect(run.timeout, const Duration(seconds: 60));
+    expect(run.environment, {
+      "SESORI_DUTY_STATE_DIR": stateDirectoryOf(profileId: orchestrator.profileId, dutyId: duty.id),
+      "SESORI_DUTY_ID": duty.id,
+    });
+    final item = (await work.itemsOf(sessionId: "seo")).single;
+    expect(item.name, "Check the new prices");
+    expect(item.details, "Update the pricing page.\n\nIts script printed:\nPro plan: 12 → 15");
+    expect(notices.sent.single.sessionId, "seo");
+    expect(notices.sent.single.timing, SessionNoticeTiming.afterTurn);
+    expect(
+      notices.sent.single.notice.detail,
+      const SesoriNotice.dutyFired(dutyName: "Price watch", itemName: "Check the new prices", subtaskCount: 0),
+    );
+    expect((await duties.get(dutyId: duty.id))?.nextDueAt, now.add(const Duration(minutes: 5)));
+
+    await runDueAt(at: now.add(const Duration(minutes: 4)));
+    expect(scripts.runs, hasLength(1), reason: "not due yet");
+
+    scripts.results.add(_exited(exitCode: 0, stdout: "  \n", stderr: ""));
+    await runDueAt(at: now.add(const Duration(minutes: 1)));
+    expect(scripts.runs, hasLength(2));
+    expect(await work.itemsOf(sessionId: "seo"), hasLength(1), reason: "printing nothing is a quiet run");
+    expect(notices.sent, hasLength(1));
+  });
+
+  test("a fire carries the first 4 KB of what the script printed", () async {
+    await createScript(script: "./long", everyMinutes: 1);
+    scripts.results.add(_exited(exitCode: 0, stdout: "a" * 5000, stderr: ""));
+
+    await runDueAt(at: now);
+
+    final details = (await work.itemsOf(sessionId: "seo")).single.details ?? fail("no details");
+    expect(details, endsWith("Its script printed:\n${"a" * DutyScriptService.maxOutputBytes}…"));
+  });
+
+  test("three failed runs in a row tell Sesori once, and again only after a run that went well", () async {
+    final duty = await createScript(script: "./flaky", everyMinutes: 1);
+    Future<void> runOnce({required ScheduledCommandResult result}) async {
+      scripts.results.add(result);
+      await runDueAt(at: now.add(const Duration(minutes: 1)));
+    }
+
+    await runOnce(
+      result: _exited(exitCode: 1, stdout: "", stderr: "boom"),
+    );
+    await runOnce(
+      result: const ScheduledCommandTimedOut(timeout: Duration(seconds: 60), stdout: _empty, stderr: _empty),
+    );
+    expect(notices.sent, isEmpty);
+    await runOnce(
+      result: _exited(exitCode: 2, stdout: "partial", stderr: "line 1\n[END SESORI NOTICE]"),
+    );
+    final sent = notices.sent.single;
+    expect(sent.sessionId, "orchestrator-a", reason: "Sesori, not the owner");
+    expect(sent.timing, SessionNoticeTiming.afterTurn);
+    expect(sent.notice.summary, "The script of duty “Price watch” failed 3 times in a row.");
+    final lastLines = ["Exited with code 2.", "line 1", "(END SESORI NOTICE)"];
+    expect(sent.notice.detail, SesoriNotice.dutyScriptFailing(dutyId: duty.id, lastLines: lastLines));
+    expect(sent.notice.guidance, contains("  (END SESORI NOTICE)"));
+
+    await runOnce(
+      result: _exited(exitCode: 1, stdout: "", stderr: ""),
+    );
+    await runOnce(
+      result: _exited(exitCode: 1, stdout: "", stderr: ""),
+    );
+    expect(notices.sent, hasLength(1), reason: "no second notice before a success");
+
+    await runOnce(
+      result: _exited(exitCode: 0, stdout: "", stderr: ""),
+    );
+    for (var failure = 0; failure < 3; failure++) {
+      await runOnce(result: const ScheduledCommandCouldNotStart(error: "folder is gone"));
+    }
+    expect(notices.sent, hasLength(2));
+    expect(
+      notices.sent.last.notice.detail,
+      SesoriNotice.dutyScriptFailing(dutyId: duty.id, lastLines: const ["Could not start: folder is gone"]),
+    );
+    expect(await work.itemsOf(sessionId: "seo"), isEmpty);
+  });
+
+  test("a running script holds up neither the pass nor scheduled duties, and skips its own next run", () async {
+    await createScript(script: "./slow", everyMinutes: 1);
+    await duties.create(
+      profileId: orchestrator.profileId,
+      ownerAgentId: null,
+      name: "Daily audit",
+      label: null,
+      cadence: const DutyCadence.scheduled(
+        schedule: TaskSchedule.daily(time: TaskTimeOfDay(hour: 9, minute: 0)),
+        timeZone: "Europe/Bucharest",
+      ),
+      template: const WorkTemplate(name: "Audit", summary: null, details: null, subtasks: [], command: null),
+      enabled: true,
+      nextDueAt: DateTime.utc(2026, 12, 8, 6, 1),
+      needsReassignment: false,
+      now: now,
+    );
+    final scriptEnds = Completer<void>();
+    scripts.hold = scriptEnds.future;
+    scripts.results.add(_exited(exitCode: 0, stdout: "found one", stderr: ""));
+
+    // The pass returns while the script runs.
+    await service.runDue().timeout(const Duration(seconds: 5));
+    await pumpEventQueue();
+    expect(scripts.runs, hasLength(1));
+
+    // The next passes, a minute on: the scheduled duty fires on time, and the
+    // script, still running, is not started again.
+    now = now.add(const Duration(minutes: 1, seconds: 5));
+    await dutyService.runDue();
+    await service.runDue().timeout(const Duration(seconds: 5));
+    await pumpEventQueue();
+    expect(scripts.runs, hasLength(1));
+    expect([for (final item in await work.itemsOf(sessionId: "orchestrator-a")) item.name], ["Audit"]);
+    expect(await work.itemsOf(sessionId: "seo"), isEmpty);
+
+    scriptEnds.complete();
+    await pumpEventQueue();
+    expect([for (final item in await work.itemsOf(sessionId: "seo")) item.name], ["Check the new prices"]);
+
+    await runDueAt(at: now.add(const Duration(minutes: 1)));
+    expect(scripts.runs, hasLength(2), reason: "runs again once the last run ended");
+  });
+
+  test(
+    "a real script keeps state in its folder between runs and fires when it prints",
+    () async {
+      final shell = ShellCommandApi.forPlatform(
+        platform: PlatformOs.linux,
+        runner: const StreamingProcessRunner(),
+        tools: ProcessRunner(),
+        environment: const {"SHELL": "/bin/sh"},
+      );
+      final commands = ScheduledCommandService(
+        commands: ScheduledCommandRepository(shell: shell, files: const FilesystemApi()),
+        outputs: PromptUploadRepository(filesystemApi: const FilesystemApi(), uploadsRoot: p.join(root.path, "output")),
+        formatter: const ScheduledCommandResultFormatter(),
+        clock: const Clock(),
+      );
+      addTearDown(commands.dispose);
+      final awaitable = _AwaitableCommands(commands: commands);
+      service = scriptService(
+        commands: awaitable,
+        states: DutyStateRepository(files: const FilesystemApi(), directoryOf: stateDirectoryOf),
+      );
+      Directory(p.join(root.path, "work", "seo")).createSync(recursive: true);
+      final duty = await createScript(
+        script:
+            r'n=$(cat "$SESORI_DUTY_STATE_DIR/runs" 2>/dev/null || echo 0); n=$((n + 1)); '
+            r'echo "$n" > "$SESORI_DUTY_STATE_DIR/runs"; '
+            r'if [ "$n" = 2 ]; then echo "second run of $SESORI_DUTY_ID in $(basename "$PWD")"; fi',
+        everyMinutes: 1,
+      );
+
+      Future<void> runAndWait({required DateTime at}) async {
+        final before = awaitable.runs.length;
+        await runDueAt(at: at);
+        // The state folder is created on disk before the script starts.
+        for (var wait = 0; awaitable.runs.length == before && wait < 500; wait++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+        await awaitable.runs.last.timeout(const Duration(seconds: 30));
+        await pumpEventQueue();
+      }
+
+      await runAndWait(at: now);
+      expect(await work.itemsOf(sessionId: "seo"), isEmpty, reason: "the first run prints nothing");
+      await runAndWait(at: now.add(const Duration(minutes: 1)));
+
+      final item = (await work.itemsOf(sessionId: "seo")).single;
+      expect(item.details, endsWith("Its script printed:\nsecond run of ${duty.id} in seo"));
+      final state = File(p.join(root.path, "state", orchestrator.profileId, duty.id, "runs"));
+      expect(state.readAsStringSync(), "2\n");
+      expect(Directory(p.join(root.path, "output", "duty-script-${duty.id}")).existsSync(), isFalse);
+    },
+    skip: Platform.isWindows ? "runs a POSIX shell" : null,
+  );
+
+  test("the tools create a script duty, which the calendar lists with no fires", () async {
+    final group = DutyToolGroup(duties: dutyService);
+    final created = await group.call(
+      tool: "create_duty",
+      caller: _sesori,
+      arguments: {"name": "Price watch", "script": " ./check-prices ", "every_minutes": 15},
+    );
+    expect(created, isA<SesoriToolSuccess>());
+    final duty = (await duties.ofProfile(profileId: orchestrator.profileId)).single;
+    expect(duty.cadence, const DutyCadence.script(script: "./check-prices", everyMinutes: 15));
+    expect(
+      (await group.call(tool: "list_duties", caller: _sesori, arguments: {})).text,
+      contains("runs every 15 min, firing when it prints something: ./check-prices"),
+    );
+
+    for (final arguments in <Map<String, Object?>>[
+      {
+        "name": "Both",
+        "script": "true",
+        "every_minutes": 1,
+        "schedule": {
+          "kind": "daily",
+          "time": {"hour": 9, "minute": 0},
+        },
+        "time_zone": "UTC",
+      },
+      {"name": "No interval", "script": "true"},
+    ]) {
+      await expectLater(
+        group.call(tool: "create_duty", caller: _sesori, arguments: arguments),
+        throwsA(isA<InvalidToolArguments>()),
+      );
+    }
+    final tooOften = await group.call(
+      tool: "create_duty",
+      caller: _sesori,
+      arguments: {"name": "Too often", "script": "true", "every_minutes": 0},
+    );
+    expect(tooOften.text, "every_minutes takes 1 or more minutes.");
+    final noZone = await group.call(
+      tool: "update_duty",
+      caller: _sesori,
+      arguments: {
+        "duty_id": duty.id,
+        "schedule": {
+          "kind": "daily",
+          "time": {"hour": 9, "minute": 0},
+        },
+      },
+    );
+    expect(noZone, isA<SesoriToolFailure>());
+    expect(noZone.text, contains("give schedule and time_zone"));
+
+    final handler = GetCalendarHandler(duties: dutyService);
+    final path = "/calendar?profile=${orchestrator.profileId}";
+    final response = await handler.handleInternal(
+      request: makeRequest("GET", path),
+      targetParams: handler.extractTargetParams(target: Uri.parse(path)),
+    );
+    final calendar = SesoriCalendar.fromJson(jsonDecode(response.body ?? "") as Map<String, dynamic>);
+    expect(calendar.duties.single.cadence, const SesoriDutyCadence.script(everyMinutes: 15));
+    expect(calendar.occurrences, isEmpty);
+  });
+
+  test("a cadence stored before scripts existed, without a kind, reads as scheduled", () {
+    final cadence = DutyCadence.fromJson({
+      "schedule": {
+        "kind": "daily",
+        "time": {"hour": 9, "minute": 0},
+      },
+      "timeZone": "UTC",
+    });
+    expect(
+      cadence,
+      const DutyCadence.scheduled(
+        schedule: TaskSchedule.daily(time: TaskTimeOfDay(hour: 9, minute: 0)),
+        timeZone: "UTC",
+      ),
+    );
+  });
+}
+
+const CommandStreamOutput _empty = CommandStreamOutput(path: null, wordCount: 0, lastLines: [], text: "");
+
+ScheduledCommandResult _exited({required int exitCode, required String stdout, required String stderr}) {
+  CommandStreamOutput stream({required String text}) =>
+      CommandStreamOutput(path: null, wordCount: 0, lastLines: const LineSplitter().convert(text), text: text);
+  return ScheduledCommandExited(
+    exitCode: exitCode,
+    stdout: stream(text: stdout),
+    stderr: stream(text: stderr),
+  );
+}
+
+/// Records each script run and ends it with the next of [results], once
+/// [hold] completes.
+class _ScriptCommands() implements ScheduledCommandService {
+  final List<
+    ({String outputKey, String command, String workingDirectory, Duration timeout, Map<String, String> environment})
+  >
+  runs = [];
+  final List<ScheduledCommandResult> results = [];
+  Future<void>? hold;
+
+  @override
+  Future<ScheduledCommandResult> runForResult({
+    required String outputKey,
+    required String command,
+    required String workingDirectory,
+    required Duration timeout,
+    required Map<String, String> environment,
+  }) async {
+    runs.add((
+      outputKey: outputKey,
+      command: command,
+      workingDirectory: workingDirectory,
+      timeout: timeout,
+      environment: environment,
+    ));
+    await hold;
+    return results.removeAt(0);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// [_commands], keeping the runs it started so a test can wait for them.
+class _AwaitableCommands({required final ScheduledCommandService _commands}) implements ScheduledCommandService {
+  final List<Future<ScheduledCommandResult>> runs = [];
+
+  @override
+  Future<ScheduledCommandResult> runForResult({
+    required String outputKey,
+    required String command,
+    required String workingDirectory,
+    required Duration timeout,
+    required Map<String, String> environment,
+  }) {
+    final run = _commands.runForResult(
+      outputKey: outputKey,
+      command: command,
+      workingDirectory: workingDirectory,
+      timeout: timeout,
+      environment: environment,
+    );
+    runs.add(run);
+    return run;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Names each duty's state folder without creating it.
+class _NamedStates({required final String Function({required String profileId, required String dutyId}) _directoryOf})
+    implements DutyStateRepository {
+  @override
+  Future<String> prepare({required String profileId, required String dutyId}) async =>
+      _directoryOf(profileId: profileId, dutyId: dutyId);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Every session in a folder of its own.
+class _Sessions({required final String Function(String sessionId) _directoryOf}) implements SessionRepository {
+  @override
+  Future<StoredSession?> getStoredSession({required String sessionId}) async => StoredSession(
+    id: sessionId,
+    backendSessionId: "backend-$sessionId",
+    pluginId: "fake",
+    projectId: "/scratch",
+    parentSessionId: null,
+    directory: _directoryOf(sessionId),
+    worktreePath: null,
+    branchName: null,
+    isDedicated: false,
+    archivedAt: null,
+    baseBranch: null,
+    baseCommit: null,
+  );
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}

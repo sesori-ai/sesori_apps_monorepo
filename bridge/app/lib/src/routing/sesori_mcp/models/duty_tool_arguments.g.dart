@@ -18,6 +18,8 @@ _CreateDutyArguments _$CreateDutyArgumentsFromJson(Map json) => $checkedCreate(
         'owner',
         'schedule',
         'time_zone',
+        'script',
+        'every_minutes',
         'item_name',
         'item_summary',
         'item_details',
@@ -30,9 +32,16 @@ _CreateDutyArguments _$CreateDutyArgumentsFromJson(Map json) => $checkedCreate(
       owner: $checkedConvert('owner', (v) => v as String?),
       schedule: $checkedConvert(
         'schedule',
-        (v) => TaskSchedule.fromJson(Map<String, dynamic>.from(v as Map)),
+        (v) => v == null
+            ? null
+            : TaskSchedule.fromJson(Map<String, dynamic>.from(v as Map)),
       ),
-      timeZone: $checkedConvert('time_zone', (v) => v as String),
+      timeZone: $checkedConvert('time_zone', (v) => v as String?),
+      script: $checkedConvert('script', (v) => v as String?),
+      everyMinutes: $checkedConvert(
+        'every_minutes',
+        (v) => (v as num?)?.toInt(),
+      ),
       itemName: $checkedConvert('item_name', (v) => v as String?),
       itemSummary: $checkedConvert('item_summary', (v) => v as String?),
       itemDetails: $checkedConvert('item_details', (v) => v as String?),
@@ -45,6 +54,7 @@ _CreateDutyArguments _$CreateDutyArgumentsFromJson(Map json) => $checkedCreate(
   },
   fieldKeyMap: const {
     'timeZone': 'time_zone',
+    'everyMinutes': 'every_minutes',
     'itemName': 'item_name',
     'itemSummary': 'item_summary',
     'itemDetails': 'item_details',
@@ -65,6 +75,8 @@ _UpdateDutyArguments _$UpdateDutyArgumentsFromJson(Map json) => $checkedCreate(
         'owner',
         'schedule',
         'time_zone',
+        'script',
+        'every_minutes',
         'item_name',
         'item_summary',
         'item_details',
@@ -84,6 +96,11 @@ _UpdateDutyArguments _$UpdateDutyArgumentsFromJson(Map json) => $checkedCreate(
             : TaskSchedule.fromJson(Map<String, dynamic>.from(v as Map)),
       ),
       timeZone: $checkedConvert('time_zone', (v) => v as String?),
+      script: $checkedConvert('script', (v) => v as String?),
+      everyMinutes: $checkedConvert(
+        'every_minutes',
+        (v) => (v as num?)?.toInt(),
+      ),
       itemName: $checkedConvert('item_name', (v) => v as String?),
       itemSummary: $checkedConvert('item_summary', (v) => v as String?),
       itemDetails: $checkedConvert('item_details', (v) => v as String?),
@@ -98,6 +115,7 @@ _UpdateDutyArguments _$UpdateDutyArgumentsFromJson(Map json) => $checkedCreate(
   fieldKeyMap: const {
     'dutyId': 'duty_id',
     'timeZone': 'time_zone',
+    'everyMinutes': 'every_minutes',
     'itemName': 'item_name',
     'itemSummary': 'item_summary',
     'itemDetails': 'item_details',
