@@ -1,7 +1,6 @@
 import "dart:async";
 
 import "package:flutter_bloc/flutter_bloc.dart";
-import "package:intl/intl.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -222,7 +221,7 @@ class const _Agenda({required final CalendarLoaded loaded}) extends StatelessWid
 /// "Today · Mon, Dec 8", "Tomorrow · Tue, Dec 9", else "Sun, Dec 14".
 String _dayHeading({required BuildContext context, required DateTime date}) {
   final loc = context.loc;
-  final day = DateFormat.MMMEd(loc.localeName).format(date);
+  final day = context.dateFormatFor(skeleton: "MMMEd").format(date);
   final now = DateTime.now();
   final today = DateTime(now.year, now.month, now.day);
   if (date == today) return loc.sesoriCalendarToday(day);

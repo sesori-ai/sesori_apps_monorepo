@@ -151,6 +151,10 @@ void main() {
     expect(find.text("Website"), findsOneWidget);
     expect(find.textContaining("paused · card expired"), findsOneWidget);
     expect(find.textContaining("working"), findsOneWidget);
+    expect(
+      find.descendant(of: find.byKey(const Key("sesori-agents-sesori")), matching: find.byType(SesoriLogo)),
+      findsOneWidget,
+    );
 
     await tester.tap(find.byKey(const Key("sesori-agent-billing")));
     await tester.tap(find.byKey(const Key("sesori-agents-sesori")));
@@ -177,6 +181,21 @@ void main() {
     await tester.tap(find.byKey(const Key("sesori-agent-ask")));
     verify(() => cubit.askSesori(text: "About SEO: ")).called(1);
     expect(asked, 1);
+  });
+
+  testWidgets("an agent's name reads as written beside its messages", (tester) async {
+    final cubit = _MockAgentDetailCubit();
+    when(() => cubit.state).thenReturn(
+      (_page as AgentDetailLoaded).copyWith(agent: _seo.copyWith(name: "seo_bot_*2*")),
+    );
+    await tester.pumpWidget(
+      _app(
+        child: SesoriAgentView(createCubit: () => cubit, name: null, onAskedSesori: () {}),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining("seo_bot_*2* · Rankings are up"), findsOneWidget);
   });
 
   testWidgets("an agent's Work tab lists open work, its recurring duties and folds what is done", (tester) async {

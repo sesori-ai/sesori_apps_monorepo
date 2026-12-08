@@ -1,5 +1,4 @@
 import "package:flutter_markdown_plus/flutter_markdown_plus.dart";
-import "package:intl/intl.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -8,6 +7,7 @@ import "package:theme_prego/module_prego.dart";
 import "../../extensions/build_context_x.dart";
 import "../../l10n/app_localizations.dart";
 import "../../widgets/markdown_styles.dart";
+import "../../widgets/sesori_logo.dart";
 import "../scheduled_tasks/scheduled_task_formatter.dart";
 
 /// The orchestrator's name wherever it stands beside its agents.
@@ -63,14 +63,12 @@ String? sesoriDutyCadenceShort({required AppLocalizations loc, required SesoriDu
 String sesoriWhenText({required BuildContext context, required int ms}) {
   final at = DateTime.fromMillisecondsSinceEpoch(ms);
   final now = DateTime.now();
-  final today = DateTime(now.year, now.month, now.day);
-  final day = DateTime(at.year, at.month, at.day);
+  // UTC dates count whole days even across a daylight saving change.
+  final days = DateTime.utc(at.year, at.month, at.day).difference(DateTime.utc(now.year, now.month, now.day)).inDays;
   final time = context.formatTimeOfDay(ms);
-  final locale = context.loc.localeName;
-  if (day == today) return time;
-  final days = day.difference(today).inDays;
-  if (days > 0 && days < 7) return "${DateFormat.E(locale).format(at)} $time";
-  return "${DateFormat.MMMd(locale).format(at)} $time";
+  if (days == 0) return time;
+  if (days > 0 && days < 7) return "${context.dateFormatFor(skeleton: "E").format(at)} $time";
+  return "${context.dateFormatFor(skeleton: "MMMd").format(at)} $time";
 }
 
 /// A name's first two letters in a small circle, as an agent's avatar.
@@ -84,11 +82,33 @@ class const SesoriAgentInitials({super.key, required final String name}) extends
         width: 32,
         height: 32,
         alignment: Alignment.center,
-        decoration: BoxDecoration(color: prego.colors.bgSurface4, shape: BoxShape.circle),
+        // Light rows are white, as is the light bgSurface4.
+        decoration: BoxDecoration(
+          color: prego.colors.brightness == .light ? prego.colors.bgSurface1 : prego.colors.bgSurface4,
+          shape: BoxShape.circle,
+        ),
         child: Text(initials, style: prego.textTheme.textXs.bold.copyWith(color: prego.colors.textSecondary)),
       ),
     );
   }
+}
+
+/// Sesori's own mark at an agent avatar's size, so the orchestrator's row can't
+/// be mistaken for an agent whose name starts the same way. The logo's shadow
+/// paints past the 32-point box, as it does around the full-size logo.
+class const SesoriAgentMark({super.key}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => const ExcludeSemantics(
+    child: SizedBox.square(
+      dimension: 32,
+      child: OverflowBox(
+        maxWidth: double.infinity,
+        maxHeight: double.infinity,
+        alignment: Alignment.topCenter,
+        child: SesoriLogo(squareSize: 32),
+      ),
+    ),
+  );
 }
 
 /// Markdown an agent wrote, such as a skill, in the chat's styles. Links and

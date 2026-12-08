@@ -170,13 +170,14 @@ class const _TalkTab({required final AgentDetailLoaded loaded, required final Vo
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Agents write Markdown; the speaker leads its first line.
+                  // Agents write Markdown; the speaker, escaped as plain text,
+                  // leads its first line.
                   SesoriAgentMarkdown(
                     data:
-                        "**${switch (message.direction) {
+                        "**${_escapeMarkdown(text: switch (message.direction) {
                           SesoriMessageDirection.toAgent => sesoriName,
                           SesoriMessageDirection.toSesori => agent.name,
-                        }}** · ${message.text}",
+                        })}** · ${message.text}",
                   ),
                   if (message.sentAt == null)
                     Padding(
@@ -456,3 +457,8 @@ class const _EmptyNote({required final String text}) extends StatelessWidget {
     ),
   );
 }
+
+/// [text] with every Markdown punctuation mark backslash-escaped, so it reads
+/// as written: "my_agent" stays upright.
+String _escapeMarkdown({required String text}) =>
+    text.replaceAllMapped(RegExp(r"[\\`*_{}\[\]()#+\-.!|<>~]"), (m) => "\\${m[0]}");

@@ -49,14 +49,9 @@ class const SesoriAgentScreen({super.key, required final String agentId, require
       composerDraftRepository: getIt<ComposerDraftRepository>(),
     ),
     name: name,
-    onAskedSesori: () {
-      // A link may open the page with nothing below it.
-      if (context.canPop()) {
-        context.pop<SesoriReturnedToChat>(true);
-      } else {
-        context.goRoute(const AppRoute.sesori());
-      }
-    },
+    // Only the Agents page opens an agent's page, and it hands the result on
+    // to the chat.
+    onAskedSesori: () => context.pop<SesoriReturnedToChat>(true),
   );
 }
 

@@ -95,7 +95,7 @@ class const _AgentRows({
           children: [
             PregoGroupedRow(
               key: const Key("sesori-agents-sesori"),
-              leading: const SesoriAgentInitials(name: sesoriName),
+              leading: const SesoriAgentMark(),
               title: const Text(sesoriName),
               subtitle: Text(
                 [
