@@ -1,3 +1,4 @@
+import "package:injectable/injectable.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../capabilities/server_connection/connection_service.dart";
@@ -7,11 +8,12 @@ import "question_page_source.dart";
 
 /// An agent's question page [requestId], asked in session [sessionId] through
 /// the question pipeline.
+@injectable
 class AgentQuestionPageSource({
   required final PendingPageService _service,
   required final ConnectionService _connectionService,
-  required final String requestId,
-  required final String sessionId,
+  @factoryParam required final String requestId,
+  @factoryParam required final String sessionId,
 }) implements DismissibleQuestionPageSource {
   @override
   String get pageId => requestId;

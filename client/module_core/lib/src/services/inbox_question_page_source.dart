@@ -1,3 +1,4 @@
+import "package:injectable/injectable.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
@@ -9,10 +10,11 @@ import "question_page_source.dart";
 /// adding questions to it, and any subset of its answers may be sent. Nothing
 /// dismisses it, and a page answered on another surface shows once a submit
 /// here is refused or the page is looked up again.
+@injectable
 class InboxQuestionPageSource({
   required final InboxRepository _repository,
-  required final String profileId,
-  @override required final String pageId,
+  @factoryParam required final String profileId,
+  @factoryParam @override required final String pageId,
 }) implements QuestionPageSource {
   @override
   bool get requiresAnswers => false;

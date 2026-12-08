@@ -93,12 +93,7 @@ class const DesktopSessionDetailScreen({
                 sessionId: sessionId,
               ),
               createPendingPageCubit: ({required requestId, required sessionId}) => PendingPageCubit(
-                source: AgentQuestionPageSource(
-                  service: getIt<PendingPageService>(),
-                  connectionService: getIt<ConnectionService>(),
-                  requestId: requestId,
-                  sessionId: sessionId,
-                ),
+                source: getIt<AgentQuestionPageSource>(param1: requestId, param2: sessionId),
                 drafts: getIt<PageDraftRepository>(),
                 filePreviews: getIt<FilePreviewRepository>(),
                 connectionService: getIt<ConnectionService>(),
