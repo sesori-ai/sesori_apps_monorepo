@@ -71,6 +71,7 @@ class const PushNotificationContentBuilder() {
       SesoriMcpAuthenticationChanged() ||
       SesoriScheduledTasksChanged() ||
       SesoriPullRequestWatchesChanged() ||
+      SesoriInboxCounts() ||
       SesoriDesktopUpdateChanged() ||
       SesoriPluginInstallProgress() ||
       SesoriPluginAuthenticationProgress() ||
@@ -148,6 +149,12 @@ class const PushNotificationContentBuilder() {
       TaskRunFailureReason.modelUnavailable => "Couldn't start: the model is no longer offered.",
       TaskRunFailureReason.startFailed || TaskRunFailureReason.unknown => "Couldn't start this run.",
     },
+  );
+
+  /// Names the profile, since each profile is its own Sesori.
+  ({String title, String body}) inboxUrgent({required String profileName, required String itemTitle}) => (
+    title: truncateTitle(title: "Sesori · $profileName"),
+    body: "Urgent: ${truncateTitle(title: itemTitle, maxChars: 100)}",
   );
 
   /// A permission description is Markdown rendered by the app; the OS shows

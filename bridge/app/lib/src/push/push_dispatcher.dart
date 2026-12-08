@@ -36,6 +36,7 @@ class PushDispatcher({
       sessionId: rootSessionId,
       projectId: projectId,
       taskId: null,
+      scope: null,
     );
   }
 
@@ -50,6 +51,22 @@ class PushDispatcher({
       sessionId: null,
       projectId: null,
       taskId: taskId,
+      scope: "task-$taskId",
+    );
+  }
+
+  /// An urgent question page or To-do Sesori filed. It names no session, so
+  /// it is collapsed per item: two urgent items both stay on screen.
+  void dispatchInboxUrgent({required String itemId, required String title, required String body}) {
+    _sendNotification(
+      category: NotificationCategory.aiInteraction,
+      eventType: NotificationEventType.inboxUrgent,
+      title: title,
+      body: body,
+      sessionId: null,
+      projectId: null,
+      taskId: null,
+      scope: "inbox-$itemId",
     );
   }
 
@@ -81,6 +98,7 @@ class PushDispatcher({
       sessionId: sessionId,
       projectId: projectId,
       taskId: null,
+      scope: null,
     );
   }
 
@@ -92,14 +110,15 @@ class PushDispatcher({
     required String? sessionId,
     required String? projectId,
     required String? taskId,
+
+    /// What a push without a session is about, such as its task, so two
+    /// tasks failing at the same time are neither throttled nor collapsed
+    /// into one. Null for a push about nothing narrower than its category.
+    required String? scope,
   }) {
-    // A push without a session is scoped to its task when it has one, so two
-    // tasks failing at the same time are neither throttled nor collapsed
-    // into one.
-    final taskScope = taskId == null ? null : "task-$taskId";
     // Completion cooldowns stay per category + session. Blocking questions and
     // permissions bypass cooldowns in the limiter.
-    final rateLimitKey = "${category.id}-${sessionId ?? taskScope ?? "global"}";
+    final rateLimitKey = "${category.id}-${sessionId ?? scope ?? "global"}";
     if (!_rateLimiter.shouldSend(category: category, rateLimitKey: rateLimitKey)) {
       return;
     }
@@ -110,7 +129,7 @@ class PushDispatcher({
     // mobile derives the same value via sessionNotificationId for local rendering.
     final collapseKey = sessionId != null
         ? sessionNotificationId(sessionId: sessionId).toString()
-        : "${category.id}-${taskScope ?? "global"}";
+        : "${category.id}-${scope ?? "global"}";
 
     final payload = _contentBuilder.buildNotificationPayload(
       category: category,

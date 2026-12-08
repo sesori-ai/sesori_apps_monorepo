@@ -38,6 +38,10 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
 | `pause_self` | Agent: pauses itself with a `reason` until the orchestrator resumes it. |
 | `message_agent` | Orchestrator: sends one of its profile's agents a message by `agent_id` and `text`. |
 | `message_sesori` | Agent: sends the orchestrator a message with `text`. |
+| `file_question_page` | Orchestrator: files a page in its profile's Questions inbox: the `send_page` page plus `priority` (`urgent`, `high`, `normal` by default, `whenever`) and an optional `for_agent` tag. Never blocks the orchestrator. |
+| `list_question_pages` | Orchestrator: its profile's waiting pages, oldest first, with priority, question count and whether the user opened each. |
+| `add_to_question_page` | Orchestrator: appends sections to a waiting page by `page_id`, refused once the user opened or answered it. |
+| `file_todo` | Orchestrator: files a To-do from `title`, Markdown `details`, `priority` and an optional `for_agent` tag. |
 
 ## Required Behavior
 
@@ -62,13 +66,13 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   on when it was minted, and `mint()` returns null when none is. `tools/list` and the `initialize` instructions cover
   only those groups, and a call to another group's tool is the same -32602 "Unknown tool" as a name that does not
   exist. A change applies to launches after it. With the `tasks` group off, scheduled runs get no improvement note.
-- Once Sesori is set up, every launch also mints `wake_ups`, `pr_monitor`, `agents` and `messages`, even with
-  `agent-tools` off. A session Sesori runs itself (its orchestrator or one of its agents) gets those four groups and
-  only those; any
+- Once Sesori is set up, every launch also mints `wake_ups`, `pr_monitor`, `agents`, `messages` and `inbox`, even
+  with `agent-tools` off. A session Sesori runs itself (its orchestrator or one of its agents) gets those five groups
+  and only those; any
   other session is narrowed to the groups still on at each call once its launch is bound: a group turned off reaches
   it at once, one turned on only at its next launch. Before binding, a launch lists every group it was minted with, so
   a non-pivot session may briefly see the pivot groups, and Sesori's own session the other groups still on; calls to
-  groups outside the narrowed grant are refused. `agents` and `messages` have no switch, so a bound non-pivot session
+  groups outside the narrowed grant are refused. `agents`, `messages` and `inbox` have no switch, so a bound non-pivot session
   never reaches them; they are not in the settings list, the `toolGroups` wire or `sesori-bridge config tool-group`.
 - Each `agents` tool checks the caller's role on its session row: a session that is neither Sesori's orchestrator nor
   an agent is refused, `list_harnesses`, `create_agent`, `list_agents` and `resume_agent` refuse an agent, and
@@ -102,6 +106,25 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   and the mark may send it once more.
 - `GET /agents/:id/messages` lists one agent's conversation, oldest first, with direction, text, `createdAt` and
   `sentAt` (UTC milliseconds, null while waiting); an unknown id or the orchestrator's answers 404.
+- The `inbox` tools are the orchestrator's only; an agent or any other session is refused, and `for_agent` must name
+  an agent of the caller's profile. Question pages and To-dos live in `sesori_question_pages` and `sesori_todos`,
+  keyed to the profile, never on a session's question flow, so the orchestrator stays promptable while items wait.
+  A page takes `send_page`'s limits counted over the whole page, with question ids unique across it. Adding questions
+  is a conditional write refused once the user opened the page (`openedAt`) or answered it, including when the open
+  lands while the new images are copied. A To-do title is at most 200 characters and its details 16,000.
+- `GET /inbox?profile=<id>` lists one profile's waiting pages and open To-dos, oldest first, then the 50 most recently
+  settled of each, newest first; it answers 400 without a profile. Each item carries its priority, `for_agent` tag
+  (null once that agent is gone) and UTC-millisecond times. `POST /inbox/page/open` stamps the first open;
+  `POST /inbox/page/submit` takes `/page/submit`'s answers and note but allows unanswered required questions, refuses
+  answers to unknown questions or options with `invalid`, and a second submit gets `alreadySettled`;
+  `POST /todo/settle` takes `done` with an optional note or `cantDo` with a required note, and the first settle wins.
+  Unknown ids answer 404.
+- Filing, answering or settling an item sends the `sesori.inbox.counts` SSE event with the profile's waiting page
+  and open To-do counts. Older apps skip the unknown event type. Answers reach the orchestrator from step 12 of the
+  pivot; until then they are stored only.
+- An urgent page or To-do sends one push titled `Sesori · <profile>` with the item title, event type
+  `inbox_urgent`, collapsed per item; other priorities never push. A v1.16 app decodes the type as `unknown` and a tap
+  just opens the app.
 - Every non-archived Sesori profile keeps one orchestrator. Setup writes the profile before it starts the
   orchestrator; when that start fails, the profile reports `orchestratorMissing`. At each start the bridge gives every
   such profile a new orchestrator on its harness, in YOLO, briefed with a `sesoriRestarted` notice; the profile's

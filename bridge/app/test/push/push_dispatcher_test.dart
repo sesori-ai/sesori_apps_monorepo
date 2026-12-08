@@ -1,9 +1,11 @@
+import "dart:async";
 import "dart:io";
 
 import "package:fake_async/fake_async.dart";
 import "package:http/http.dart" as http;
 import "package:sesori_bridge/src/push/completion_notifier.dart";
 import "package:sesori_bridge/src/push/completion_push_listener.dart";
+import "package:sesori_bridge/src/push/inbox_push_listener.dart";
 import "package:sesori_bridge/src/push/maintenance_push_listener.dart";
 import "package:sesori_bridge/src/push/push_dispatcher.dart";
 import "package:sesori_bridge/src/push/push_notification_client.dart";
@@ -212,6 +214,41 @@ void main() {
       expect(payloads.first.data?.eventType, NotificationEventType.scheduledTaskRunFailed);
       expect(payloads.first.data?.sessionId, isNull);
       expect(payloads.first.data?.bridgeId, "br_this_computer");
+    });
+
+    test("an urgent inbox item names its profile and stays on screen beside another", () async {
+      final harness = _newHarness(now: () => DateTime.utc(2026, 12, 8, 9));
+      final items = StreamController<InboxUrgentPushItem>();
+      final listener = InboxPushListener(
+        source: items.stream,
+        contentBuilder: const PushNotificationContentBuilder(),
+        dispatcher: harness.dispatcher,
+      )..start();
+      addTearDown(listener.dispose);
+
+      items
+        ..add((profileName: "Work", itemId: "question-page-a", title: "Pick the launch date"))
+        ..add((profileName: "Home", itemId: "todo-b", title: "Renew the domain"));
+      await pumpEventQueue();
+
+      final payloads = harness.client.sentPayloads;
+      expect(
+        [for (final payload in payloads) (payload.title, payload.body)],
+        [
+          ("Sesori · Work", "Urgent: Pick the launch date"),
+          ("Sesori · Home", "Urgent: Renew the domain"),
+        ],
+      );
+      expect(
+        [for (final payload in payloads) payload.collapseKey],
+        [
+          "${NotificationCategory.aiInteraction.id}-inbox-question-page-a",
+          "${NotificationCategory.aiInteraction.id}-inbox-todo-b",
+        ],
+      );
+      expect(payloads.first.data?.eventType, NotificationEventType.inboxUrgent);
+      expect(payloads.first.data?.sessionId, isNull);
+      expect(payloads.first.data?.taskId, isNull);
     });
 
     test("completion dispatch sends provided outbound completion payload", () {

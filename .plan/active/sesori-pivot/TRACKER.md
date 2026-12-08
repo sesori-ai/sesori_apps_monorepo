@@ -16,7 +16,7 @@ Status values: `pending`, `in-progress`, `done`, `blocked`. Step details live in
 | 8 | Duties and Calendar data | pending |
 | 9 | Pre-pivot tasks join Main | pending |
 | 10 | Duties triggered by a script | pending |
-| 11 | Inbox storage, tools, routes and push | pending |
+| 11 | Inbox storage, tools, routes and push | done (#3046 storage and service, 11b tools, routes and push). Deviations: schema 37, not 38; pages have no `dismissed` status, since nothing dismisses them; `/inbox/page/submit` takes `{pageId, answers, note}`, because `/page/submit`'s body is keyed by session; `send_page`'s draft composing moved into a shared `PageDraftComposer` along with the validator; `/inbox` returns the 50 most recently settled items of each kind; urgent pushes use the AI-interaction category, collapsed per item; the client gained only the `SesoriInboxCounts` case in its exhaustive SSE switches. |
 | 12 | Combined answers to Sesori | pending |
 | 13 | Check-ins | pending |
 | 14 | Spotting Sesori tool calls | done |

@@ -4,7 +4,14 @@
 
 import "package:freezed_annotation/freezed_annotation.dart";
 import "package:sesori_shared/sesori_shared.dart"
-    show PromptModel, TaskApprovalMode, TaskMissedRunPolicy, TaskRunMode, TaskSchedule, TaskWeekday;
+    show
+        PromptModel,
+        SesoriInboxPriority,
+        TaskApprovalMode,
+        TaskMissedRunPolicy,
+        TaskRunMode,
+        TaskSchedule,
+        TaskWeekday;
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show InvalidToolArguments;
 
 part "sesori_mcp_tool_arguments.freezed.dart";
@@ -261,6 +268,46 @@ sealed class MessageSesoriArguments with _$MessageSesoriArguments {
   const factory({required String text}) = _MessageSesoriArguments;
 
   factory fromJson(Map<String, dynamic> json) => _$MessageSesoriArgumentsFromJson(json);
+}
+
+// The inbox arguments reject unknown fields too.
+
+@Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
+sealed class FileQuestionPageArguments with _$FileQuestionPageArguments {
+  @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+  const factory({
+    required String title,
+    required String? intro,
+    required List<PageSectionArgument> sections,
+    @Default(SesoriInboxPriority.normal) SesoriInboxPriority priority,
+    @JsonKey(name: "for_agent") required String? forAgent,
+  }) = _FileQuestionPageArguments;
+
+  factory fromJson(Map<String, dynamic> json) => _$FileQuestionPageArgumentsFromJson(json);
+}
+
+@Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
+sealed class AddToQuestionPageArguments with _$AddToQuestionPageArguments {
+  @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+  const factory({
+    @JsonKey(name: "page_id") required String pageId,
+    required List<PageSectionArgument> sections,
+  }) = _AddToQuestionPageArguments;
+
+  factory fromJson(Map<String, dynamic> json) => _$AddToQuestionPageArgumentsFromJson(json);
+}
+
+@Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
+sealed class FileTodoArguments with _$FileTodoArguments {
+  @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+  const factory({
+    required String title,
+    required String details,
+    @Default(SesoriInboxPriority.normal) SesoriInboxPriority priority,
+    @JsonKey(name: "for_agent") required String? forAgent,
+  }) = _FileTodoArguments;
+
+  factory fromJson(Map<String, dynamic> json) => _$FileTodoArgumentsFromJson(json);
 }
 
 /// A `model` argument, `provider/model`; the model id may itself contain
