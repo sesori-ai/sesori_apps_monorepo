@@ -55,6 +55,12 @@ class SesoriAgentRepository._({
     return [for (final row in await _dao.listByProfile(profileId: profileId)) _fromRow(row: row)];
   }
 
+  /// The orchestrator of [profileId], or null while it has none.
+  Future<SesoriAgent?> orchestratorOfProfile({required String profileId}) async =>
+      (await membersOfProfile(profileId: profileId))
+          .where((member) => member.role == SesoriAgentRole.orchestrator)
+          .firstOrNull;
+
   /// Pauses the agent [agentId], or with a null [pause] resumes it.
   Future<void> setPause({required String agentId, required SesoriAgentPause? pause}) async {
     await _dao.updatePause(

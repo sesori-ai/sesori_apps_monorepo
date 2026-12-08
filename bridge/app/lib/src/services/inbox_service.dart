@@ -292,9 +292,7 @@ class InboxService({
   /// delivery ends; never throws.
   Future<void> deliverAnswers({required String profileId}) async {
     try {
-      final orchestrator = (await _agents.membersOfProfile(
-        profileId: profileId,
-      )).where((member) => member.role == SesoriAgentRole.orchestrator).firstOrNull;
+      final orchestrator = await _agents.orchestratorOfProfile(profileId: profileId);
       if (orchestrator == null) {
         Log.i("Answers in profile $profileId wait: it has no orchestrator");
         return;
