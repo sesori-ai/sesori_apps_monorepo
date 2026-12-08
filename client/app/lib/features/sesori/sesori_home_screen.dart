@@ -257,6 +257,27 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
                             switchOutCurve: Curves.easeIn,
                             layoutBuilder: (current, previous) =>
                                 Stack(fit: StackFit.expand, children: [...previous, ?current]),
+                            // The chat fading out takes no taps, says nothing
+                            // to screen readers and no longer counts as seen.
+                            transitionBuilder: (child, animation) => FadeTransition(
+                              opacity: animation,
+                              child: AnimatedBuilder(
+                                animation: animation,
+                                builder: (context, _) {
+                                  final leaving = animation.status == AnimationStatus.reverse;
+                                  return IgnorePointer(
+                                    ignoring: leaving,
+                                    child: ExcludeSemantics(
+                                      excluding: leaving,
+                                      child: SessionDetailRouteVisibility(
+                                        isVisible: !leaving && _tab == SesoriTab.chat,
+                                        child: child,
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
                             child: orchestrator == null
                                 ? SesoriStatusView(
                                     key: ValueKey("restarting-${profile.id}"),

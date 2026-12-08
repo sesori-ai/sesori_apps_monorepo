@@ -11,23 +11,22 @@ import "sesori_home_chrome.dart";
 
 /// Opens the profile sheet: every profile on the computer with a badge of
 /// what waits in it, and "New profile", which calls [onNewProfile] once the
-/// sheet has closed. Picking another profile opens it as the sheet slides
-/// away.
+/// sheet has finished sliding away, so the two transitions never overlap.
+/// Picking another profile opens it as the sheet slides away.
 Future<void> showSesoriProfileSheet({
   required BuildContext context,
   required ProfileSwitcherCubit cubit,
   required VoidCallback onNewProfile,
-}) async {
-  final addProfile = await showPregoModal<bool>(
-    context: context,
-    title: context.loc.sesoriProfilesTitle,
-    builder: (_) => BlocProvider.value(value: cubit, child: const _ProfileSheet()),
-  );
-  if (addProfile ?? false) onNewProfile();
-}
+}) => showPregoModal<void>(
+  context: context,
+  title: context.loc.sesoriProfilesTitle,
+  builder: (_) => BlocProvider.value(
+    value: cubit,
+    child: _ProfileSheet(onNewProfile: onNewProfile),
+  ),
+);
 
-/// Pops `true` for "New profile"; any other close pops nothing.
-class const _ProfileSheet() extends StatelessWidget {
+class const _ProfileSheet({required final VoidCallback onNewProfile}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final prego = context.prego;
@@ -61,7 +60,8 @@ class const _ProfileSheet() extends StatelessWidget {
                           loc.sesoriProfileOpen,
                           style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textTertiary),
                         )
-                      : _WaitingBadge(count: profile.openCount),
+                      // The title's label already says the count.
+                      : ExcludeSemantics(child: _WaitingBadge(count: profile.openCount)),
                   onTap: () {
                     final cubit = context.read<ProfileSwitcherCubit>();
                     Navigator.of(context).pop();
@@ -73,7 +73,11 @@ class const _ProfileSheet() extends StatelessWidget {
                 icon: TablerRegular.plus,
                 title: Text(loc.sesoriNewProfile),
                 subtitle: Text(loc.sesoriNewProfileRowSubtitle),
-                onTap: () => Navigator.of(context).pop(true),
+                onTap: () {
+                  final closed = ModalRoute.of(context)?.completed ?? Future<void>.value();
+                  Navigator.of(context).pop();
+                  unawaited(closed.then((_) => onNewProfile()));
+                },
               ),
             ],
           ),
