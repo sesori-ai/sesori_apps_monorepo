@@ -265,11 +265,13 @@ import "services/chat_history_service.dart";
 import "services/deleted_session_storage_cleanup_service.dart";
 import "services/desktop_update_restart_service.dart";
 import "services/duty_service.dart";
+import "services/inbox_answer_notice_builder.dart";
 import "services/inbox_service.dart";
 import "services/interrupted_turn_service.dart";
 import "services/legacy_task_adoption_service.dart";
 import "services/mcp_authentication_service.dart";
 import "services/mcp_service.dart";
+import "services/page_answer_text_builder.dart";
 import "services/page_draft_service.dart";
 import "services/page_submission_validator.dart";
 import "services/pending_interaction_service.dart";
@@ -979,7 +981,7 @@ class Orchestrator({
       validator: const PageSubmissionValidator(),
       archive: archivedSessionValidator,
       notices: sessionNoticeService,
-      noticeBuilder: const AgentPageAnswerNoticeBuilder(),
+      noticeBuilder: const AgentPageAnswerNoticeBuilder(text: PageAnswerTextBuilder()),
     );
     final sessionWakeUpService = SessionWakeUpService(
       wakeUps: sessionWakeUps,
@@ -1094,6 +1096,8 @@ class Orchestrator({
       ),
       pageDrafts: pageDraftService,
       validator: const PageSubmissionValidator(),
+      notices: sessionNoticeService,
+      answerNotices: const InboxAnswerNoticeBuilder(text: PageAnswerTextBuilder()),
     );
     final inboxPushListener = InboxPushListener(
       source: inboxService.urgentItems.map(
@@ -1779,8 +1783,9 @@ class OrchestratorSession._({
   }
 
   /// Repairs a profile whose orchestrator is missing, then delivers every
-  /// message and work-list change that waited across the restart, so a
-  /// recovered orchestrator gets the messages its agents sent it.
+  /// message, work-list change, inbox answer and reassignment request that
+  /// waited across the restart, so a recovered orchestrator gets what was
+  /// sent to it.
   Future<void> _recoverSesori() async {
     try {
       await _sesoriSetupService.ensureOrchestrators();
@@ -1790,6 +1795,7 @@ class OrchestratorSession._({
     await Future.wait([
       _sesoriMessageService.resumePending(agentId: null),
       _workListService.resumePending(agentId: null),
+      _inboxService.resumePending(),
       _legacyTaskAdoptionService.resumePending(),
     ]);
   }

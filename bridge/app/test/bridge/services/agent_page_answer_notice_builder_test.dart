@@ -1,9 +1,10 @@
 import "package:sesori_bridge/src/services/agent_page_answer_notice_builder.dart";
+import "package:sesori_bridge/src/services/page_answer_text_builder.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show SessionNoticePage;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
-const _builder = AgentPageAnswerNoticeBuilder();
+const _builder = AgentPageAnswerNoticeBuilder(text: PageAnswerTextBuilder());
 
 PendingPage _page({required String? displaySessionId}) => PendingPage(
   id: "sesori-page-1",
@@ -110,6 +111,22 @@ void main() {
       );
 
       expect(notice.guidance, startsWith("Sub-agent session ses-child sent this page.\n"));
+    });
+
+    test("a multiple-choice answer with no option chosen says so", () {
+      final notice = _builder.answered(
+        page: _page(displaySessionId: null),
+        answers: const [
+          PageAnswer(
+            questionId: "screens",
+            value: PageAnswerValue.choices(optionIds: []),
+            note: null,
+          ),
+        ],
+        note: null,
+      );
+
+      expect(notice.guidance, contains("- screens “Screens”: none chosen\n"));
     });
 
     test("a dismissal notice carries the page reference", () {

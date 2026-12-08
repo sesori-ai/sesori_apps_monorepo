@@ -55,6 +55,12 @@ sealed class SesoriNotice with _$SesoriNotice {
   /// agents ask through Sesori.
   const factory questionGuidance() = SesoriNoticeQuestionGuidance;
 
+  /// The user answered the question pages [pageIds] and settled the To-dos
+  /// [todoIds] since Sesori last heard, oldest first. The summary line says
+  /// what the user did.
+  const factory pagesAnswered({required List<String> pageIds, required List<String> todoIds}) =
+      SesoriNoticePagesAnswered;
+
   /// A kind this build does not know, shown as its summary line only.
   const factory unknown() = SesoriNoticeUnknown;
 

@@ -12,8 +12,10 @@ import "../repositories/question_page_repository.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "../repositories/sesori_profile_repository.dart";
 import "../repositories/todo_repository.dart";
+import "inbox_answer_notice_builder.dart";
 import "page_draft_service.dart";
 import "page_submission_validator.dart";
+import "session_notice_service.dart";
 
 /// Why [InboxService] refused a call.
 enum InboxRefusal() {
@@ -65,6 +67,11 @@ final class const InboxUrgentPush({
 /// The question pages and To-dos each profile's orchestrator files for the
 /// user. Neither blocks a session: the orchestrator stays promptable while
 /// items wait, and answers come back later through the routes.
+///
+/// Each answer and To-do outcome then goes to the profile's orchestrator, in
+/// one notice with everything it has not heard yet, stamped only after the
+/// send. Delivery is at least once: a dropped send stays unstamped for the
+/// next answer or [resumePending].
 class InboxService({
   required final SesoriAgentRepository _agents,
   required final SesoriProfileRepository _profiles,
@@ -72,6 +79,8 @@ class InboxService({
   required final TodoRepository _todos,
   required final PageDraftService _pageDrafts,
   required final PageSubmissionValidator _validator,
+  required final SessionNoticeService _notices,
+  required final InboxAnswerNoticeBuilder _answerNotices,
 }) {
   static const int maxTodoTitleLength = PageDraftService.maxTitleLength;
   static const int maxTodoDetailsLength = 16000;
@@ -261,6 +270,8 @@ class InboxService({
     if (answered == null) return const PageSubmitAlreadySettled();
     Log.i("Question page $pageId was answered");
     await _emitCounts(profileId: answered.profileId);
+    // The notice may wait for Sesori's turn to end; the submit does not.
+    unawaited(deliverAnswers(profileId: answered.profileId));
     return const PageSubmitAccepted();
   }
 
@@ -272,7 +283,65 @@ class InboxService({
     if (settled == null) return const TodoSettleAlreadySettled();
     Log.i("To-do $todoId was settled");
     await _emitCounts(profileId: settled.profileId);
+    unawaited(deliverAnswers(profileId: settled.profileId));
     return const TodoSettleAccepted();
+  }
+
+  /// Tells [profileId]'s orchestrator, resolved now, every answer and To-do
+  /// outcome it has not heard yet, in one notice. Completes once the
+  /// delivery ends; never throws.
+  Future<void> deliverAnswers({required String profileId}) async {
+    try {
+      final orchestrator = await _agents.orchestratorOf(profileId: profileId);
+      if (orchestrator == null) {
+        Log.i("Answers in profile $profileId wait: it has no orchestrator");
+        return;
+      }
+      var pages = const <QuestionPage>[];
+      var todos = const <Todo>[];
+      final outcome = await _notices.deliver(
+        sessionId: orchestrator.sessionId,
+        timing: SessionNoticeTiming.derived,
+        build: () async {
+          // Read on Sesori's lane: another delivery may have told some of
+          // these meanwhile, and more may have been answered.
+          final members = await _agents.membersOfProfile(profileId: profileId);
+          (pages, todos) = await (
+            _pages.unnotified(profileId: profileId),
+            _todos.unnotified(profileId: profileId),
+          ).wait;
+          if (pages.isEmpty && todos.isEmpty) return null;
+          return _answerNotices.answered(
+            pages: pages,
+            todos: todos,
+            agentNames: {for (final member in members) member.id: member.name},
+          );
+        },
+        onSent: () async {
+          await _pages.markNotified(ids: [for (final page in pages) page.page.id]);
+          await _todos.markNotified(ids: [for (final todo in todos) todo.id]);
+        },
+      );
+      Log.i("Answers for profile $profileId: ${outcome.name}");
+    } on Object catch (error, stackTrace) {
+      Log.w("Could not tell profile $profileId's orchestrator about the user's answers", error, stackTrace);
+    }
+  }
+
+  /// Delivers the answers that waited across a restart, in every profile.
+  /// Completes once each delivery ends; never throws.
+  Future<void> resumePending() async {
+    try {
+      final (pageProfiles, todoProfiles) = await (
+        _pages.profileIdsWithUnnotified(),
+        _todos.profileIdsWithUnnotified(),
+      ).wait;
+      await Future.wait([
+        for (final profileId in {...pageProfiles, ...todoProfiles}) deliverAnswers(profileId: profileId),
+      ]);
+    } on Object catch (error, stackTrace) {
+      Log.w("Could not resume the waiting inbox answers", error, stackTrace);
+    }
   }
 
   Future<void> dispose() async {
