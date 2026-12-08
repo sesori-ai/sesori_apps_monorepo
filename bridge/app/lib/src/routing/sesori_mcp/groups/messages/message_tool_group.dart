@@ -13,7 +13,9 @@ class MessageToolGroup({required final SesoriMessageService _messages}) implemen
   static const SesoriToolArgumentParser _arguments = SesoriToolArgumentParser(nestedPlaces: {}, kindFields: {});
 
   /// How much of a message to an agent its result repeats for the app's line.
-  static const _previewLength = 280;
+  /// Short enough that the detail line, JSON escaping included, stays within
+  /// the 500 runes plugins keep of a tool's output for any ordinary message.
+  static const _previewLength = 200;
 
   @override
   SesoriToolGroupId get id => SesoriToolGroupIds.messages;
@@ -70,9 +72,9 @@ class MessageToolGroup({required final SesoriMessageService _messages}) implemen
         final detail = SesoriToolDetail.messageAgent(
           agentId: agent.id,
           agentName: agent.name,
-          preview: String.fromCharCodes(text.runes.take(_previewLength)),
+          preview: String.fromCharCodes(text.trim().runes.take(_previewLength)),
         );
-        return detail.appendedTo(
+        return detail.leading(
           text: switch (agent.pause) {
             final pause? =>
               "${agent.name} is paused (${pause.reason}), so your message waits until you resume it with "

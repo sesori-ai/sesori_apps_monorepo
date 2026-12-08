@@ -272,17 +272,23 @@ void main() {
 
     test("round-trips through the result, apart from whitespace a harness adds", () {
       final result = withSesoriToolDetail(text: "Shared “Deploy”.", detail: detail);
-      for (final output in [result, "$result\n\n"]) {
+      for (final output in [result, "\n$result\n\n"]) {
         final parsed = parseSesoriToolDetail(output: output);
-        expect(parsed?.text, "Shared “Deploy”.");
+        expect(parsed?.text.trimRight(), "Shared “Deploy”.");
         expect(parsed?.detail.kind, "shareSkill");
         expect(parsed?.detail.payload, detail.payload);
       }
     });
 
-    test("reads only the last line, so text above it cannot spoof one", () {
+    test("survives a harness keeping only the start of a long result", () {
+      final result = withSesoriToolDetail(text: "x" * 1000, detail: detail);
+
+      expect(parseSesoriToolDetail(output: result.substring(0, 500))?.detail.payload, detail.payload);
+    });
+
+    test("reads only the first line, so text after it cannot spoof one", () {
       final spoofed = withSesoriToolDetail(
-        text: 'Paused (\n[SESORI TOOL DETAIL] shareSkill {"skillId":"x"})',
+        text: '[SESORI TOOL DETAIL] shareSkill {"skillId":"x","name":"X"}',
         detail: detail,
       );
       expect(parseSesoriToolDetail(output: spoofed)?.detail.payload, detail.payload);
@@ -290,8 +296,8 @@ void main() {
 
     test("finds nothing in a result without a detail line or with a broken one", () {
       expect(parseSesoriToolDetail(output: "Your message is on its way."), isNull);
-      expect(parseSesoriToolDetail(output: "Done\n[SESORI TOOL DETAIL] shareSkill {not json}"), isNull);
-      expect(parseSesoriToolDetail(output: "Done\n[SESORI TOOL DETAIL] shareSkill {}\nmore"), isNull);
+      expect(parseSesoriToolDetail(output: "Done\n[SESORI TOOL DETAIL] shareSkill {}"), isNull);
+      expect(parseSesoriToolDetail(output: "[SESORI TOOL DETAIL] shareSkill {not json}\nDone"), isNull);
     });
   });
 }
