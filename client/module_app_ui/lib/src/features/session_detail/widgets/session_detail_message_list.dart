@@ -24,6 +24,7 @@ import "queued_message_bubble.dart";
 import "retry_error_message_card.dart";
 import "scroll_follow_tracker.dart";
 import "sent_bubble_landing.dart";
+import "sesori_notice_card.dart";
 import "session_fork_flow.dart";
 import "session_launch_submission_view.dart";
 import "side_chat_merged_row.dart";
@@ -1867,6 +1868,15 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
     final createdAtMs = message.info.time?.created;
     if (_handoffRow(message: message) case final handoff?) return _revealable(createdAtMs: createdAtMs, child: handoff);
     final mergedSideChat = _mergedSideChat(message: message);
+    final noticeRow = switch (message.info) {
+      MessageAssistant(:final notice?) => sesoriNoticeRow(
+        context: context,
+        notice: notice,
+        summary: message.parts.whereType<MessagePartText>().map((part) => part.text).join(),
+        createdAtMs: createdAtMs,
+      ),
+      _ => null,
+    };
     final card = switch (message.info) {
       // The launch bubble's echo keeps easing like the bubble it replaced.
       MessageUser() when entryId == _launchSlotRowId => _deliveredPromptRow(message: message),
@@ -1891,6 +1901,21 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
           child: SideChatMergedRow(exchanges: mergedSideChat.exchanges, summary: mergedSideChat.summary),
         ),
       ),
+      // Sesori's messages with its agents fold into the talk the builder
+      // made; a row whose messages joined an earlier talk is empty.
+      MessageAssistant(notice: SesoriNoticeAgentMessage(), :final id) => _endingInterruptedTurn(
+        messageId: id,
+        child: AssistantMessageCard(
+          projectId: widget.projectId,
+          blocks: transcript.blocksFor(messageId: id),
+          streamingText: streamingText,
+          createdAtMs: createdAtMs,
+          contentPadding: _kReplyPadding,
+          selectionArea: null,
+          showsLoneStep: false,
+        ),
+      ),
+      MessageAssistant(:final id) when noticeRow != null => _endingInterruptedTurn(messageId: id, child: noticeRow),
       MessageAssistant(:final id, :final sender) => _endingInterruptedTurn(
         messageId: id,
         child: SystemMessageCard(

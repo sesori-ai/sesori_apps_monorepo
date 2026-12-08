@@ -287,14 +287,19 @@ void main() {
     expect((await service.readSkill(caller: _seoCaller, skillId: seoSkill.id)).id, seoSkill.id);
     // Sesori's own skill goes back to Sesori.
     expect(
-      (await service.unshare(profileId: orchestrator.profileId, skillId: own.id))?.audience,
+      (await service.unshare(profileId: orchestrator.profileId, skillId: own.id))?.skill.audience,
       const SesoriSkillAudience.sesori(),
     );
-    // An Undo twice changes nothing.
-    expect(
-      (await service.unshare(profileId: orchestrator.profileId, skillId: own.id))?.audience,
-      const SesoriSkillAudience.sesori(),
+    // An Undo twice changes nothing and says the skill was not shared.
+    final again = await service.unshare(profileId: orchestrator.profileId, skillId: own.id);
+    expect(again?.skill.audience, const SesoriSkillAudience.sesori());
+    expect(again?.wasShared, isFalse);
+    final againRoute = await route(
+      handler: handler,
+      method: "POST",
+      path: "/skills/${seoSkill.id}/unshare?profile=${orchestrator.profileId}",
     );
+    expect(againRoute.status, 409);
 
     final otherProfile = await route(
       handler: handler,

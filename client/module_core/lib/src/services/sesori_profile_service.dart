@@ -9,6 +9,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "../capabilities/server_connection/connection_service.dart";
 import "../capabilities/server_connection/models/connection_status.dart";
 import "../logging/logging.dart";
+import "../repositories/models/skill_share_undo.dart";
 import "../repositories/open_sesori_profile_store.dart";
 import "../repositories/sesori_repository.dart";
 import "models/sesori_computer_state.dart";
@@ -86,6 +87,11 @@ class SesoriProfileService({
     }
     return response;
   }
+
+  /// Undoes Sesori sharing the skill [skillId] of profile [profileId] with
+  /// everyone.
+  Future<SkillShareUndo> unshareSkill({required String profileId, required String skillId}) =>
+      _repository.unshareSkill(profileId: profileId, skillId: skillId);
 
   /// Adds the empty profile [profileName] to the current computer, with its
   /// own orchestrator on the harness [pluginId]. The new profile opens on

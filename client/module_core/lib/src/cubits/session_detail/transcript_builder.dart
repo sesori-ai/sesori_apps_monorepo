@@ -75,6 +75,53 @@ final class const TranscriptGroupBlock({
   ];
 }
 
+/// A run of messages between Sesori and its agents, folded into one line that
+/// opens in place. It may span several messages, like a group.
+final class const TranscriptAgentTalkBlock({
+  /// The first line's id, stable while the talk grows.
+  required final String id,
+  required final List<AgentTalkLine> lines,
+}) extends TranscriptBlock {
+  /// The agents Sesori talked with, in the order they first appear.
+  List<String> get agentNames => {
+    for (final line in lines)
+      switch (line) {
+        AgentTalkFromAgent(:final agentName) => agentName,
+        AgentTalkFromSesori(message: (:final agentName, text: _)?) => agentName,
+        AgentTalkFromSesori(message: null) => null,
+      },
+  }.nonNulls.toList(growable: false);
+}
+
+/// One message inside a [TranscriptAgentTalkBlock].
+@immutable
+sealed class const AgentTalkLine({required final String id});
+
+/// An agent's message to Sesori.
+final class const AgentTalkFromAgent({
+  required super.id,
+  required final String agentName,
+  required final String text,
+}) extends AgentTalkLine;
+
+/// Sesori's message to an agent.
+final class const AgentTalkFromSesori({
+  required super.id,
+
+  /// Who it went to and what it said, or null while the call runs or when the
+  /// bridge sent no detail for it.
+  required final ({String agentName, String text})? message,
+  required final TranscriptStepStatus status,
+}) extends AgentTalkLine;
+
+/// Sesori shared the skill [name] ([skillId]) with everyone in its profile,
+/// which the user can undo.
+final class const TranscriptSkillShareBlock({
+  required final String id,
+  required final String skillId,
+  required final String name,
+}) extends TranscriptBlock;
+
 /// The loaded messages arranged for rendering.
 final class const Transcript({
   /// Blocks for each assistant or error message row. A group that spans messages sits
@@ -85,8 +132,8 @@ final class const Transcript({
   /// is scrolled away from it; null when nothing runs.
   required final TranscriptStep? liveStep,
 
-  /// Whether the newest group is still open, so a step that arrives next joins
-  /// it.
+  /// Whether the newest group or agent talk is still open, so a step that
+  /// arrives next joins it.
   required final bool endsInOpenGroup,
 }) {
   List<TranscriptBlock> blocksFor({required String messageId}) => blocksByMessageId[messageId] ?? const [];
@@ -104,6 +151,9 @@ class const TranscriptBuilder() {
   }) {
     final pendingByMessageId = <String, List<_PendingBlock>>{};
     _OpenGroup? group;
+    // While a talk is open, every other step joins one group right after it,
+    // so thinking between messages does not split the fold.
+    _OpenTalk? talk;
     TranscriptStep? liveStep;
 
     for (final message in messages) {
@@ -114,6 +164,19 @@ class const TranscriptBuilder() {
       switch (message.info) {
         case MessageUser():
           group = null;
+          talk = null;
+          continue;
+        // An agent's message joins the open talk, or starts one in its own
+        // row, which then shows nothing else.
+        case MessageAssistant(:final SesoriNoticeAgentMessage notice):
+          final blocks = pendingByMessageId[message.info.id] = [];
+          var open = talk;
+          if (open == null) {
+            group = null;
+            open = talk = _OpenTalk(id: message.info.id, row: blocks);
+            blocks.add(open);
+          }
+          open.lines.addAll(_noticeLines(message: message, notice: notice));
           continue;
         // Automation messages render in their own frame, so their steps never
         // join a group from outside it.
@@ -125,10 +188,55 @@ class const TranscriptBuilder() {
           joinsGroup = true;
           leavesGroupOpen = false;
       }
-      if (!joinsGroup) group = null;
+      if (!joinsGroup) group = talk = null;
       final blocks = pendingByMessageId[message.info.id] = [];
 
       for (final part in message.parts) {
+        if (part case MessagePartTool(:final state, :final sesoriTool, :final sesoriDetail)) {
+          if (sesoriDetail case SesoriToolDetailShareSkill(:final skillId, :final name)) {
+            group = talk = null;
+            blocks.add(
+              _Ready(
+                block: TranscriptSkillShareBlock(id: part.id, skillId: skillId, name: name),
+              ),
+            );
+            continue;
+          }
+          if (sesoriTool == _messageAgentTool) {
+            var open = talk;
+            if (open == null) {
+              group = null;
+              open = talk = _OpenTalk(id: part.id, row: blocks);
+              blocks.add(open);
+            }
+            final status = _toolStatus(status: state.status);
+            // The fold's header is live meanwhile; the jump button names the call.
+            if (status == TranscriptStepStatus.running) {
+              liveStep =
+                  _stepFor(
+                    part: part,
+                    streamingText: streamingText,
+                    children: children,
+                    childStatuses: childStatuses,
+                  ) ??
+                  liveStep;
+            }
+            open.lines.add(
+              AgentTalkFromSesori(
+                id: part.id,
+                message: switch (sesoriDetail) {
+                  SesoriToolDetailMessageAgent(:final agentName, :final preview) => (
+                    agentName: agentName,
+                    text: preview,
+                  ),
+                  _ => null,
+                },
+                status: status,
+              ),
+            );
+            continue;
+          }
+        }
         final step = _stepFor(
           part: part,
           streamingText: streamingText,
@@ -139,7 +247,7 @@ class const TranscriptBuilder() {
           var open = group;
           if (open == null) {
             open = group = _OpenGroup(id: part.id);
-            blocks.add(open);
+            (talk?.row ?? blocks).add(open);
           }
           open.steps.add(step);
           if (step.status == TranscriptStepStatus.running) liveStep = step;
@@ -151,7 +259,7 @@ class const TranscriptBuilder() {
           if (blocks.lastOrNull case _PendingParts(:final parts)) parts.add(part);
           continue;
         }
-        group = null;
+        group = talk = null;
         if (blocks.lastOrNull case _PendingParts(:final parts)) {
           parts.add(part);
         } else {
@@ -159,12 +267,12 @@ class const TranscriptBuilder() {
         }
       }
 
-      if (!leavesGroupOpen) group = null;
+      if (!leavesGroupOpen) group = talk = null;
     }
 
     return Transcript(
       liveStep: liveStep,
-      endsInOpenGroup: group != null,
+      endsInOpenGroup: group != null || talk != null,
       blocksByMessageId: {
         for (final MapEntry(:key, :value) in pendingByMessageId.entries)
           key: [
@@ -172,10 +280,43 @@ class const TranscriptBuilder() {
               switch (block) {
                 _PendingParts(:final parts) => TranscriptPartsBlock(parts: List.unmodifiable(parts)),
                 _OpenGroup() => block.close(),
+                _OpenTalk() => block.close(),
+                _Ready(:final block) => block,
               },
           ],
       },
     );
+  }
+
+  /// The bridge's name for Sesori's tool that messages one of its agents.
+  static const _messageAgentTool = "message_agent";
+
+  /// One line per message of an agent-message notice. Its summary joins the
+  /// messages with a rule; when the pieces do not match the messages, the
+  /// summary is one line.
+  static List<AgentTalkLine> _noticeLines({
+    required MessageWithParts message,
+    required SesoriNoticeAgentMessage notice,
+  }) {
+    final summary = [
+      for (final part in message.parts)
+        if (part case MessagePartText(:final text)) text,
+    ].join();
+    final pieces = summary.split(sesoriAgentMessageSeparator);
+    final messages = pieces.length == notice.messageIds.length
+        ? [for (final (index, id) in notice.messageIds.indexed) (id: id, text: pieces[index])]
+        : [(id: message.info.id, text: summary)];
+    return [
+      for (final (:id, :text) in messages)
+        switch (notice.direction) {
+          SesoriMessageDirection.toSesori => AgentTalkFromAgent(id: id, agentName: notice.agentName, text: text),
+          SesoriMessageDirection.toAgent => AgentTalkFromSesori(
+            id: id,
+            message: (agentName: notice.agentName, text: text),
+            status: TranscriptStepStatus.finished,
+          ),
+        },
+    ];
   }
 
   /// The child session a sub-agent runs in.
@@ -295,3 +436,14 @@ final class _OpenGroup({required final String id}) extends _PendingBlock {
 
   TranscriptGroupBlock close() => TranscriptGroupBlock(id: id, steps: List.unmodifiable(steps));
 }
+
+/// A talk still collecting lines; frozen into [TranscriptAgentTalkBlock]. It
+/// keeps the [row] it sits in, where the steps between its lines group.
+final class _OpenTalk({required final String id, required final List<_PendingBlock> row}) extends _PendingBlock {
+  final List<AgentTalkLine> lines = [];
+
+  TranscriptAgentTalkBlock close() => TranscriptAgentTalkBlock(id: id, lines: List.unmodifiable(lines));
+}
+
+/// A block that is complete as soon as it is read.
+final class const _Ready({required final TranscriptBlock block}) extends _PendingBlock;

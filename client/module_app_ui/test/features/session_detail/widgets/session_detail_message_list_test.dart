@@ -12,11 +12,13 @@ import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:mocktail/mocktail.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
+import "package:sesori_app_ui/src/features/session_detail/widgets/agent_talk_row.dart";
 import "package:sesori_app_ui/src/features/session_detail/widgets/compaction_part_widget.dart";
 import "package:sesori_app_ui/src/features/session_detail/widgets/handoff_card.dart";
 import "package:sesori_app_ui/src/features/session_detail/widgets/handoff_marker_row.dart";
 import "package:sesori_app_ui/src/features/session_detail/widgets/invocation_card.dart";
 import "package:sesori_app_ui/src/features/session_detail/widgets/sent_bubble_landing.dart";
+import "package:sesori_app_ui/src/features/session_detail/widgets/sesori_notice_card.dart";
 import "package:sesori_app_ui/src/features/session_detail/widgets/side_chat_merged_row.dart";
 import "package:sesori_app_ui/src/features/session_detail/widgets/transcript_jump_notifier.dart";
 import "package:sesori_app_ui/src/features/session_detail/widgets/transcript_motion.dart";
@@ -1854,6 +1856,268 @@ void main() {
     expect(find.byType(SideChatMergedRow), findsOneWidget);
     expect(find.textContaining("Side chat merged · 2 exchanges", findRichText: true), findsOneWidget);
     expect(find.text("The cache lives in the store module."), findsNothing, reason: "the summary stays folded");
+  });
+
+  group("Sesori's chat", () {
+    MessageWithParts sesoriRow(String id, {required SesoriNotice? notice, required List<MessagePart> parts}) =>
+        MessageWithParts(
+          info: Message.assistant(
+            id: id,
+            sessionID: "session-1",
+            agent: null,
+            modelID: null,
+            providerID: null,
+            sender: notice == null ? MessageSender.agent : MessageSender.sesori,
+            time: null,
+            notice: notice,
+          ),
+          parts: parts,
+        );
+    MessagePart text(String messageId, String text) =>
+        MessagePart.text(id: "$messageId-text", sessionID: "session-1", messageID: messageId, text: text);
+    MessagePart sesoriTool(
+      String id, {
+      required String name,
+      required SesoriToolDetail detail,
+      ToolStatus status = ToolStatus.completed,
+    }) => MessagePart.tool(
+      id: id,
+      sessionID: "session-1",
+      messageID: "turn",
+      tool: "mcp__sesori_bridge__$name",
+      state: ToolState(status: status, title: null, shellCommand: null, output: null, error: null),
+      sesoriTool: name,
+      sesoriDetail: detail,
+    );
+    SesoriNotice fromAgent(String name, {required int count}) => SesoriNotice.agentMessage(
+      messageIds: [for (var index = 0; index < count; index++) "$name-$index"],
+      agentId: name,
+      agentName: name,
+      direction: SesoriMessageDirection.toSesori,
+    );
+    Widget withActions({
+      required Widget child,
+      List<List<String>>? opened,
+      Future<SkillShareUndo> Function({required String skillId})? undo,
+    }) => SesoriChatActions(
+      openAnsweredPages: ({required pageIds}) => opened?.add(pageIds),
+      undoSkillShare: undo ?? ({required skillId}) async => SkillShareUndo.undone,
+      child: child,
+    );
+
+    testWidgets("Sesori's talk with its agents folds to one line that opens in place", (tester) async {
+      await tester.pumpWidget(
+        _SessionDetailMessageListHarness(
+          initialMessages: [
+            sesoriRow(
+              "turn",
+              notice: null,
+              parts: [
+                sesoriTool(
+                  "ask",
+                  name: "message_agent",
+                  detail: const SesoriToolDetail.messageAgent(
+                    agentId: "seo",
+                    agentName: "SEO",
+                    preview: "Check /pricing.",
+                  ),
+                ),
+              ],
+            ),
+            sesoriRow(
+              "seo",
+              notice: fromAgent("SEO", count: 2),
+              parts: [text("seo", "Dropped 4.\n\n---\n\nReverted.")],
+            ),
+            sesoriRow("billing", notice: fromAgent("Billing", count: 1), parts: [text("billing", "Needs a tax ID.")]),
+          ],
+          initialStreamingText: const {},
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SystemMessageCard), findsNothing);
+      expect(find.byType(AgentTalkRow), findsOneWidget);
+      expect(
+        find.textContaining("Sesori talked with SEO and Billing · 4 messages", findRichText: true),
+        findsOneWidget,
+      );
+      expect(find.textContaining("Needs a tax ID.", findRichText: true), findsNothing);
+
+      await tester.tap(find.byKey(AgentTalkRow.toggleKey));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining("Sesori · Check /pricing.", findRichText: true), findsOneWidget);
+      expect(find.textContaining("SEO · Reverted.", findRichText: true), findsOneWidget);
+      expect(find.textContaining("Billing · Needs a tax ID.", findRichText: true), findsOneWidget);
+    });
+
+    testWidgets("a failed message to an agent says it was not sent, even with its text", (tester) async {
+      await tester.pumpWidget(
+        _SessionDetailMessageListHarness(
+          initialMessages: [
+            sesoriRow(
+              "turn",
+              notice: null,
+              parts: [
+                sesoriTool(
+                  "ask",
+                  name: "message_agent",
+                  status: ToolStatus.error,
+                  detail: const SesoriToolDetail.messageAgent(
+                    agentId: "seo",
+                    agentName: "SEO",
+                    preview: "Check /pricing.",
+                  ),
+                ),
+              ],
+            ),
+          ],
+          initialStreamingText: const {},
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(AgentTalkRow.toggleKey));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining("Check /pricing.", findRichText: true), findsNothing);
+      expect(find.textContaining("Sesori · Couldn't send", findRichText: true), findsOneWidget);
+    });
+
+    testWidgets("notices show as cards and dividers, and answered pages open from the shell", (tester) async {
+      final opened = <List<String>>[];
+      await tester.pumpWidget(
+        withActions(
+          opened: opened,
+          child: _SessionDetailMessageListHarness(
+            initialMessages: [
+              sesoriRow(
+                "codex",
+                notice: const SesoriNotice.harnessSet(pluginId: "codex", harnessName: "Codex"),
+                parts: [text("codex", "Sesori now runs on Codex")],
+              ),
+              sesoriRow("check", notice: const SesoriNotice.checkIn(), parts: [text("check", "Sesori checks in")]),
+              sesoriRow(
+                "skill",
+                notice: const SesoriNotice.skillLearned(
+                  skillId: "gsc",
+                  name: "Search Console first",
+                  agentId: "seo",
+                  agentName: "SEO",
+                ),
+                parts: [text("skill", "SEO learned a skill")],
+              ),
+              sesoriRow(
+                "script",
+                notice: const SesoriNotice.dutyScriptFailing(
+                  dutyId: "d1",
+                  lastLines: ["```", "curl: (6) Could not resolve host"],
+                ),
+                parts: [text("script", "The script of duty “Uptime” failed 3 times in a row.")],
+              ),
+              sesoriRow(
+                "answers",
+                notice: const SesoriNotice.pagesAnswered(pageIds: ["p1"], todoIds: []),
+                parts: [text("answers", "You answered “Tax ID”.")],
+              ),
+            ],
+            initialStreamingText: const {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SystemMessageCard), findsNothing);
+      expect(find.text("Sesori now runs on Codex"), findsOneWidget);
+      expect(find.text("Sesori checked in on its own"), findsOneWidget);
+      expect(find.text("SEO learned a skill"), findsOneWidget);
+      expect(find.textContaining("“Search Console first”. SEO only.", findRichText: true), findsOneWidget);
+
+      expect(find.text("A duty's script keeps failing"), findsOneWidget);
+      expect(find.textContaining("Could not resolve host", findRichText: true), findsOneWidget);
+      // A fence in the output stays output: the block's own fence is longer.
+      expect(find.textContaining("```", findRichText: true), findsOneWidget);
+
+      await tester.tap(find.text("Your answers went to Sesori"));
+      expect(opened, [
+        ["p1"],
+      ]);
+    });
+
+    testWidgets("a shared skill offers Undo only where the shell can take it back", (tester) async {
+      final share = sesoriRow(
+        "turn",
+        notice: null,
+        parts: [
+          sesoriTool(
+            "share",
+            name: "share_skill",
+            detail: const SesoriToolDetail.shareSkill(skillId: "fri", name: "No Friday pushes"),
+          ),
+        ],
+      );
+      await tester.pumpWidget(
+        _SessionDetailMessageListHarness(initialMessages: [share], initialStreamingText: const {}),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text("Sesori shared a skill with everyone"), findsOneWidget);
+      expect(find.byKey(SesoriSkillShareCard.undoKey), findsNothing);
+
+      final undone = <String>[];
+      var outcome = SkillShareUndo.failed;
+      Future<void> showCard() async {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(
+          withActions(
+            undo: ({required skillId}) async {
+              undone.add(skillId);
+              return outcome;
+            },
+            child: _SessionDetailMessageListHarness(initialMessages: [share], initialStreamingText: const {}),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await tester.pumpWidget(
+        withActions(
+          undo: ({required skillId}) async {
+            undone.add(skillId);
+            return outcome;
+          },
+          child: _SessionDetailMessageListHarness(initialMessages: [share], initialStreamingText: const {}),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(SesoriSkillShareCard.undoKey));
+      await tester.pumpAndSettle();
+      expect(find.text("Couldn't undo. Try again."), findsOneWidget);
+
+      outcome = SkillShareUndo.undone;
+      await tester.tap(find.byKey(SesoriSkillShareCard.undoKey));
+      await tester.pumpAndSettle();
+      expect(undone, ["fri", "fri"]);
+      expect(find.text("Undone: it no longer applies to every agent."), findsOneWidget);
+      expect(find.byKey(SesoriSkillShareCard.undoKey), findsNothing);
+
+      // After a reload the card offers Undo again; the bridge answers that it
+      // was already undone, or that the skill is gone.
+      outcome = SkillShareUndo.alreadyUndone;
+      await showCard();
+      await tester.tap(find.byKey(SesoriSkillShareCard.undoKey));
+      await tester.pumpAndSettle();
+      expect(find.text("Already undone: it no longer applies to every agent."), findsOneWidget);
+      expect(find.byKey(SesoriSkillShareCard.undoKey), findsNothing);
+
+      outcome = SkillShareUndo.skillGone;
+      await showCard();
+      await tester.tap(find.byKey(SesoriSkillShareCard.undoKey));
+      await tester.pumpAndSettle();
+      expect(find.text("This skill no longer exists, so there is nothing to undo."), findsOneWidget);
+      expect(find.byKey(SesoriSkillShareCard.undoKey), findsNothing);
+    });
   });
 
   testWidgets("a Sesori notice about a page reopens it on tap; a notice without one is no button", (tester) async {

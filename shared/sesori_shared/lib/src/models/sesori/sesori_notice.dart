@@ -14,14 +14,18 @@ part "sesori_notice.g.dart";
 /// Only ever add optional or defaulted fields to an existing kind; never
 /// remove, rename or retype one. `Message.fromJson` has no fallback for a
 /// known kind whose fields no longer fit.
+/// Joins the texts of a [SesoriNotice.agentMessage] in its summary, one
+/// piece per message id.
+const sesoriAgentMessageSeparator = "\n\n---\n\n";
+
 @Freezed(unionKey: "kind", fallbackUnion: "unknown", fromJson: true, toJson: true)
 sealed class SesoriNotice with _$SesoriNotice {
   /// Sesori now runs on the harness [harnessName], plugin [pluginId].
   const factory harnessSet({required String pluginId, required String harnessName}) = SesoriNoticeHarnessSet;
 
   /// The messages [messageIds] between Sesori's orchestrator and its agent
-  /// [agentName] ([agentId]), going [direction]. The summary line carries
-  /// their text.
+  /// [agentName] ([agentId]), going [direction]. The summary carries their
+  /// text, joined by [sesoriAgentMessageSeparator].
   const factory agentMessage({
     required List<String> messageIds,
     required String agentId,

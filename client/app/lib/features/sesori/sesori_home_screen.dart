@@ -207,6 +207,12 @@ class const _SesoriChatShell({
 class _SesoriChatShellState() extends State<_SesoriChatShell> {
   SesoriTab _tab = SesoriTab.chat;
 
+  void _select({required SesoriTab tab}) {
+    if (tab == _tab) return;
+    FocusScope.of(context).unfocus();
+    setState(() => _tab = tab);
+  }
+
   /// Opens one of the profile's question pages, and loads the lists again
   /// once it closes, so what the user answered there moves to Answered.
   void _openPage({required SesoriInboxPage page}) {
@@ -228,6 +234,21 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
         if (!inbox.isClosed) unawaited(inbox.refresh());
       }),
     );
+  }
+
+  /// Opens the page an answered-pages card names, from the Answered list.
+  /// Several pages, or one the list no longer holds, show the Questions tab,
+  /// where Answered lists them.
+  void _openAnswered({required List<String> pageIds}) {
+    final answered = switch (context.read<InboxCubit>().state) {
+      InboxLoaded(:final answeredPages) => answeredPages,
+      _ => const <SesoriInboxPage>[],
+    };
+    if (pageIds case [final pageId]) {
+      final page = answered.where((page) => page.page.id == pageId).firstOrNull;
+      if (page != null) return _openPage(page: page);
+    }
+    _select(tab: SesoriTab.questions);
   }
 
   @override
@@ -319,9 +340,13 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
                                   )
                                 : KeyedSubtree(
                                     key: ValueKey(orchestrator.sessionId),
-                                    child: widget.chatBuilder(
-                                      projectId: orchestrator.projectId,
-                                      sessionId: orchestrator.sessionId,
+                                    child: SesoriChatActions(
+                                      openAnsweredPages: _openAnswered,
+                                      undoSkillShare: context.read<SesoriHomeCubit>().undoSkillShare,
+                                      child: widget.chatBuilder(
+                                        projectId: orchestrator.projectId,
+                                        sessionId: orchestrator.sessionId,
+                                      ),
                                     ),
                                   ),
                           ),
@@ -346,11 +371,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
                 child: SesoriTabBar(
                   selected: _tab,
                   counts: counts,
-                  onSelect: (tab) {
-                    if (tab == _tab) return;
-                    FocusScope.of(context).unfocus();
-                    setState(() => _tab = tab);
-                  },
+                  onSelect: (tab) => _select(tab: tab),
                 ),
               ),
             ],
