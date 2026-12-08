@@ -1,0 +1,115 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+
+part of 'duty_tool_arguments.dart';
+
+// **************************************************************************
+// JsonSerializableGenerator
+// **************************************************************************
+
+_CreateDutyArguments _$CreateDutyArgumentsFromJson(Map json) => $checkedCreate(
+  '_CreateDutyArguments',
+  json,
+  ($checkedConvert) {
+    $checkKeys(
+      json,
+      allowedKeys: const [
+        'name',
+        'label',
+        'owner',
+        'schedule',
+        'time_zone',
+        'item_name',
+        'item_summary',
+        'item_details',
+        'item_subtasks',
+      ],
+    );
+    final val = _CreateDutyArguments(
+      name: $checkedConvert('name', (v) => v as String),
+      label: $checkedConvert('label', (v) => v as String?),
+      owner: $checkedConvert('owner', (v) => v as String?),
+      schedule: $checkedConvert(
+        'schedule',
+        (v) => TaskSchedule.fromJson(Map<String, dynamic>.from(v as Map)),
+      ),
+      timeZone: $checkedConvert('time_zone', (v) => v as String),
+      itemName: $checkedConvert('item_name', (v) => v as String?),
+      itemSummary: $checkedConvert('item_summary', (v) => v as String?),
+      itemDetails: $checkedConvert('item_details', (v) => v as String?),
+      itemSubtasks: $checkedConvert(
+        'item_subtasks',
+        (v) => (v as List<dynamic>?)?.map((e) => e as String).toList(),
+      ),
+    );
+    return val;
+  },
+  fieldKeyMap: const {
+    'timeZone': 'time_zone',
+    'itemName': 'item_name',
+    'itemSummary': 'item_summary',
+    'itemDetails': 'item_details',
+    'itemSubtasks': 'item_subtasks',
+  },
+);
+
+_UpdateDutyArguments _$UpdateDutyArgumentsFromJson(Map json) => $checkedCreate(
+  '_UpdateDutyArguments',
+  json,
+  ($checkedConvert) {
+    $checkKeys(
+      json,
+      allowedKeys: const [
+        'duty_id',
+        'name',
+        'label',
+        'owner',
+        'schedule',
+        'time_zone',
+        'item_name',
+        'item_summary',
+        'item_details',
+        'item_subtasks',
+        'enabled',
+      ],
+    );
+    final val = _UpdateDutyArguments(
+      dutyId: $checkedConvert('duty_id', (v) => v as String),
+      name: $checkedConvert('name', (v) => v as String?),
+      label: $checkedConvert('label', (v) => v as String?),
+      owner: $checkedConvert('owner', (v) => v as String?),
+      schedule: $checkedConvert(
+        'schedule',
+        (v) => v == null
+            ? null
+            : TaskSchedule.fromJson(Map<String, dynamic>.from(v as Map)),
+      ),
+      timeZone: $checkedConvert('time_zone', (v) => v as String?),
+      itemName: $checkedConvert('item_name', (v) => v as String?),
+      itemSummary: $checkedConvert('item_summary', (v) => v as String?),
+      itemDetails: $checkedConvert('item_details', (v) => v as String?),
+      itemSubtasks: $checkedConvert(
+        'item_subtasks',
+        (v) => (v as List<dynamic>?)?.map((e) => e as String).toList(),
+      ),
+      enabled: $checkedConvert('enabled', (v) => v as bool?),
+    );
+    return val;
+  },
+  fieldKeyMap: const {
+    'dutyId': 'duty_id',
+    'timeZone': 'time_zone',
+    'itemName': 'item_name',
+    'itemSummary': 'item_summary',
+    'itemDetails': 'item_details',
+    'itemSubtasks': 'item_subtasks',
+  },
+);
+
+_DutyIdArguments _$DutyIdArgumentsFromJson(Map json) =>
+    $checkedCreate('_DutyIdArguments', json, ($checkedConvert) {
+      $checkKeys(json, allowedKeys: const ['duty_id']);
+      final val = _DutyIdArguments(
+        dutyId: $checkedConvert('duty_id', (v) => v as String),
+      );
+      return val;
+    }, fieldKeyMap: const {'dutyId': 'duty_id'});

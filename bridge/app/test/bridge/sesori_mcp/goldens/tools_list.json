@@ -1844,6 +1844,367 @@
       }
     },
     {
+      "name": "list_duties",
+      "description": "List duties with their ids, owners, schedules and next fire: every duty of your profile for Sesori, the duties you own for an agent.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "create_duty",
+      "description": "Sesori only. Create a duty: recurring work that, each time it is due, adds one item to its owner's work list and tells the owner after its turn. The user sees duties in their Calendar.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The duty's name, up to 200 characters."
+          },
+          "label": {
+            "type": "string",
+            "description": "A short tag shown beside the duty in the user's Calendar, up to 40 characters."
+          },
+          "owner": {
+            "type": "string",
+            "description": "An agent id from list_agents, or \"sesori\" for yourself. Defaults to yourself."
+          },
+          "schedule": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "once",
+                  "daily",
+                  "weekdays",
+                  "weekly",
+                  "everyHours"
+                ]
+              },
+              "at": {
+                "type": "object",
+                "properties": {
+                  "year": {
+                    "type": "integer"
+                  },
+                  "month": {
+                    "type": "integer"
+                  },
+                  "day": {
+                    "type": "integer"
+                  },
+                  "hour": {
+                    "type": "integer"
+                  },
+                  "minute": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "year",
+                  "month",
+                  "day",
+                  "hour",
+                  "minute"
+                ],
+                "description": "once: when it runs."
+              },
+              "time": {
+                "type": "object",
+                "properties": {
+                  "hour": {
+                    "type": "integer"
+                  },
+                  "minute": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "hour",
+                  "minute"
+                ],
+                "description": "daily, weekdays and weekly: the time of day."
+              },
+              "days": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "monday",
+                    "tuesday",
+                    "wednesday",
+                    "thursday",
+                    "friday",
+                    "saturday",
+                    "sunday"
+                  ]
+                },
+                "description": "weekly: the days it runs."
+              },
+              "hours": {
+                "type": "integer",
+                "description": "everyHours: 1 to 12 hours between runs."
+              },
+              "start": {
+                "type": "object",
+                "properties": {
+                  "year": {
+                    "type": "integer"
+                  },
+                  "month": {
+                    "type": "integer"
+                  },
+                  "day": {
+                    "type": "integer"
+                  },
+                  "hour": {
+                    "type": "integer"
+                  },
+                  "minute": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "year",
+                  "month",
+                  "day",
+                  "hour",
+                  "minute"
+                ],
+                "description": "everyHours: the first run."
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "description": "One of {\"kind\":\"once\",\"at\":DATE_TIME}, {\"kind\":\"daily\",\"time\":TIME}, {\"kind\":\"weekdays\",\"time\":TIME} (Monday to Friday), {\"kind\":\"weekly\",\"days\":[\"monday\",...],\"time\":TIME} or {\"kind\":\"everyHours\",\"hours\":1-12,\"start\":DATE_TIME}. TIME is {\"hour\":0-23,\"minute\":0-59}; DATE_TIME is {\"year\",\"month\",\"day\",\"hour\",\"minute\"}; both are wall-clock time in time_zone."
+          },
+          "time_zone": {
+            "type": "string",
+            "description": "An IANA time zone, such as Europe/Bucharest."
+          },
+          "item_name": {
+            "type": "string",
+            "description": "The name of the item each fire adds, up to 200 characters. Defaults to the duty's name."
+          },
+          "item_summary": {
+            "type": "string",
+            "description": "The item's summary: what done looks like, up to 2,000 characters."
+          },
+          "item_details": {
+            "type": "string",
+            "description": "The item's details, up to 16,000 characters."
+          },
+          "item_subtasks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The item's steps, in order, each up to 500 characters."
+          }
+        },
+        "required": [
+          "name",
+          "schedule",
+          "time_zone"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "update_duty",
+      "description": "Change a duty; leave out what stays. Sesori changes any duty of its profile and alone changes its owner; an agent changes the duties it owns. A new schedule or time zone, or turning it back on, counts its next fire from now.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "duty_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string",
+            "description": "A short tag shown beside the duty in the user's Calendar, up to 40 characters."
+          },
+          "owner": {
+            "type": "string",
+            "description": "An agent id from list_agents, or \"sesori\" for yourself."
+          },
+          "schedule": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "once",
+                  "daily",
+                  "weekdays",
+                  "weekly",
+                  "everyHours"
+                ]
+              },
+              "at": {
+                "type": "object",
+                "properties": {
+                  "year": {
+                    "type": "integer"
+                  },
+                  "month": {
+                    "type": "integer"
+                  },
+                  "day": {
+                    "type": "integer"
+                  },
+                  "hour": {
+                    "type": "integer"
+                  },
+                  "minute": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "year",
+                  "month",
+                  "day",
+                  "hour",
+                  "minute"
+                ],
+                "description": "once: when it runs."
+              },
+              "time": {
+                "type": "object",
+                "properties": {
+                  "hour": {
+                    "type": "integer"
+                  },
+                  "minute": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "hour",
+                  "minute"
+                ],
+                "description": "daily, weekdays and weekly: the time of day."
+              },
+              "days": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "monday",
+                    "tuesday",
+                    "wednesday",
+                    "thursday",
+                    "friday",
+                    "saturday",
+                    "sunday"
+                  ]
+                },
+                "description": "weekly: the days it runs."
+              },
+              "hours": {
+                "type": "integer",
+                "description": "everyHours: 1 to 12 hours between runs."
+              },
+              "start": {
+                "type": "object",
+                "properties": {
+                  "year": {
+                    "type": "integer"
+                  },
+                  "month": {
+                    "type": "integer"
+                  },
+                  "day": {
+                    "type": "integer"
+                  },
+                  "hour": {
+                    "type": "integer"
+                  },
+                  "minute": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "year",
+                  "month",
+                  "day",
+                  "hour",
+                  "minute"
+                ],
+                "description": "everyHours: the first run."
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "description": "Same as create_duty."
+          },
+          "time_zone": {
+            "type": "string"
+          },
+          "item_name": {
+            "type": "string"
+          },
+          "item_summary": {
+            "type": "string",
+            "description": "The item's summary: what done looks like, up to 2,000 characters."
+          },
+          "item_details": {
+            "type": "string",
+            "description": "The item's details, up to 16,000 characters."
+          },
+          "item_subtasks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Replaces every step; each up to 500 characters."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "false stops the duty firing until it is turned back on."
+          }
+        },
+        "required": [
+          "duty_id"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "delete_duty",
+      "description": "Sesori only. Delete a duty. Items it already added stay on their work lists.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "duty_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "duty_id"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
       "name": "get_guide",
       "description": "Read the how-to for a Sesori tool group before you first use it. Its Sesori skill (sesori-pr-monitor, sesori:pr-monitor or pr-monitor) holds the same text: when that skill is loaded or listed, use it and don't call this tool. Topics: pr_monitor: Use right after you open a GitHub PR, when asked to watch or babysit a PR, and every time a [PR Monitor] message arrives.",
       "inputSchema": {
