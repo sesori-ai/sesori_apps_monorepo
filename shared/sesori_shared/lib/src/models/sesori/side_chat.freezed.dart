@@ -317,7 +317,9 @@ as List<SideChatExchange>,
 /// @nodoc
 mixin _$SideChatListResponse {
 
- List<SideChat> get sideChats;
+ List<SideChat> get sideChats;/// Whether the bridge has `POST /session/side-chats/merge`, which sends a
+/// side chat into its session.
+ bool get supportsMerge;
 /// Create a copy of SideChatListResponse
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -331,20 +333,20 @@ $SideChatListResponseCopyWith<SideChatListResponse> get copyWith => _$SideChatLi
 @override
 bool operator ==(Object other) {
   final _this = this as SideChatListResponse;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SideChatListResponse&&const DeepCollectionEquality().equals(other.sideChats, _this.sideChats));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SideChatListResponse&&const DeepCollectionEquality().equals(other.sideChats, _this.sideChats)&&(identical(other.supportsMerge, _this.supportsMerge) || other.supportsMerge == _this.supportsMerge));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as SideChatListResponse;
-  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.sideChats));
+  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.sideChats),_this.supportsMerge);
 }
 
 @override
 String toString() {
   final _this = this as SideChatListResponse;
-  return 'SideChatListResponse(sideChats: ${_this.sideChats})';
+  return 'SideChatListResponse(sideChats: ${_this.sideChats}, supportsMerge: ${_this.supportsMerge})';
 }
 
 
@@ -355,7 +357,7 @@ abstract mixin class $SideChatListResponseCopyWith<$Res>  {
   factory $SideChatListResponseCopyWith(SideChatListResponse value, $Res Function(SideChatListResponse) _then) = _$SideChatListResponseCopyWithImpl;
 @useResult
 $Res call({
- List<SideChat> sideChats
+ List<SideChat> sideChats, bool supportsMerge
 });
 
 
@@ -372,10 +374,11 @@ class _$SideChatListResponseCopyWithImpl<$Res>
 
 /// Create a copy of SideChatListResponse
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? sideChats = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? sideChats = null,Object? supportsMerge = null,}) {
   return _then(SideChatListResponse(
 sideChats: null == sideChats ? _self.sideChats : sideChats // ignore: cast_nullable_to_non_nullable
-as List<SideChat>,
+as List<SideChat>,supportsMerge: null == supportsMerge ? _self.supportsMerge : supportsMerge // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 
@@ -387,7 +390,7 @@ as List<SideChat>,
 @JsonSerializable()
 
 class _SideChatListResponse implements SideChatListResponse {
-  const _SideChatListResponse({required  List<SideChat> sideChats}): _sideChats = sideChats;
+  const _SideChatListResponse({required  List<SideChat> sideChats, this.supportsMerge = false}): _sideChats = sideChats;
   factory _SideChatListResponse.fromJson(Map<String, dynamic> json) => _$SideChatListResponseFromJson(json);
 
  final  List<SideChat> _sideChats;
@@ -397,6 +400,9 @@ class _SideChatListResponse implements SideChatListResponse {
   return EqualUnmodifiableListView(_sideChats);
 }
 
+/// Whether the bridge has `POST /session/side-chats/merge`, which sends a
+/// side chat into its session.
+@override@JsonKey() final  bool supportsMerge;
 
 /// Create a copy of SideChatListResponse
 /// with the given fields replaced by the non-null parameter values.
@@ -411,18 +417,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SideChatListResponse&&const DeepCollectionEquality().equals(other.sideChats, _sideChats));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SideChatListResponse&&const DeepCollectionEquality().equals(other.sideChats, _sideChats)&&(identical(other.supportsMerge, supportsMerge) || other.supportsMerge == supportsMerge));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_sideChats));
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_sideChats),supportsMerge);
 }
 
 @override
 String toString() {
-    return 'SideChatListResponse(sideChats: $sideChats)';
+    return 'SideChatListResponse(sideChats: $sideChats, supportsMerge: $supportsMerge)';
 }
 
 
@@ -433,7 +439,7 @@ abstract mixin class _$SideChatListResponseCopyWith<$Res> implements $SideChatLi
   factory _$SideChatListResponseCopyWith(_SideChatListResponse value, $Res Function(_SideChatListResponse) _then) = __$SideChatListResponseCopyWithImpl;
 @override @useResult
 $Res call({
- List<SideChat> sideChats
+ List<SideChat> sideChats, bool supportsMerge
 });
 
 
@@ -450,10 +456,155 @@ class __$SideChatListResponseCopyWithImpl<$Res>
 
 /// Create a copy of SideChatListResponse
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? sideChats = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? sideChats = null,Object? supportsMerge = null,}) {
   return _then(_SideChatListResponse(
 sideChats: null == sideChats ? _self._sideChats : sideChats // ignore: cast_nullable_to_non_nullable
-as List<SideChat>,
+as List<SideChat>,supportsMerge: null == supportsMerge ? _self.supportsMerge : supportsMerge // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
+mixin _$MergeSideChatRequest {
+
+ String get sessionId; String get sideChatId;
+/// Create a copy of MergeSideChatRequest
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$MergeSideChatRequestCopyWith<MergeSideChatRequest> get copyWith => _$MergeSideChatRequestCopyWithImpl<MergeSideChatRequest>(this as MergeSideChatRequest, _$identity);
+
+  /// Serializes this MergeSideChatRequest to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as MergeSideChatRequest;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is MergeSideChatRequest&&(identical(other.sessionId, _this.sessionId) || other.sessionId == _this.sessionId)&&(identical(other.sideChatId, _this.sideChatId) || other.sideChatId == _this.sideChatId));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as MergeSideChatRequest;
+  return Object.hash(runtimeType,_this.sessionId,_this.sideChatId);
+}
+
+@override
+String toString() {
+  final _this = this as MergeSideChatRequest;
+  return 'MergeSideChatRequest(sessionId: ${_this.sessionId}, sideChatId: ${_this.sideChatId})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $MergeSideChatRequestCopyWith<$Res>  {
+  factory $MergeSideChatRequestCopyWith(MergeSideChatRequest value, $Res Function(MergeSideChatRequest) _then) = _$MergeSideChatRequestCopyWithImpl;
+@useResult
+$Res call({
+ String sessionId, String sideChatId
+});
+
+
+
+
+}
+/// @nodoc
+class _$MergeSideChatRequestCopyWithImpl<$Res>
+    implements $MergeSideChatRequestCopyWith<$Res> {
+  _$MergeSideChatRequestCopyWithImpl(this._self, this._then);
+
+  final MergeSideChatRequest _self;
+  final $Res Function(MergeSideChatRequest) _then;
+
+/// Create a copy of MergeSideChatRequest
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? sessionId = null,Object? sideChatId = null,}) {
+  return _then(MergeSideChatRequest(
+sessionId: null == sessionId ? _self.sessionId : sessionId // ignore: cast_nullable_to_non_nullable
+as String,sideChatId: null == sideChatId ? _self.sideChatId : sideChatId // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class _MergeSideChatRequest implements MergeSideChatRequest {
+  const _MergeSideChatRequest({required this.sessionId, required this.sideChatId});
+  factory _MergeSideChatRequest.fromJson(Map<String, dynamic> json) => _$MergeSideChatRequestFromJson(json);
+
+@override final  String sessionId;
+@override final  String sideChatId;
+
+/// Create a copy of MergeSideChatRequest
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$MergeSideChatRequestCopyWith<_MergeSideChatRequest> get copyWith => __$MergeSideChatRequestCopyWithImpl<_MergeSideChatRequest>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$MergeSideChatRequestToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _MergeSideChatRequest&&(identical(other.sessionId, sessionId) || other.sessionId == sessionId)&&(identical(other.sideChatId, sideChatId) || other.sideChatId == sideChatId));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,sessionId,sideChatId);
+}
+
+@override
+String toString() {
+    return 'MergeSideChatRequest(sessionId: $sessionId, sideChatId: $sideChatId)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$MergeSideChatRequestCopyWith<$Res> implements $MergeSideChatRequestCopyWith<$Res> {
+  factory _$MergeSideChatRequestCopyWith(_MergeSideChatRequest value, $Res Function(_MergeSideChatRequest) _then) = __$MergeSideChatRequestCopyWithImpl;
+@override @useResult
+$Res call({
+ String sessionId, String sideChatId
+});
+
+
+
+
+}
+/// @nodoc
+class __$MergeSideChatRequestCopyWithImpl<$Res>
+    implements _$MergeSideChatRequestCopyWith<$Res> {
+  __$MergeSideChatRequestCopyWithImpl(this._self, this._then);
+
+  final _MergeSideChatRequest _self;
+  final $Res Function(_MergeSideChatRequest) _then;
+
+/// Create a copy of MergeSideChatRequest
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? sessionId = null,Object? sideChatId = null,}) {
+  return _then(_MergeSideChatRequest(
+sessionId: null == sessionId ? _self.sessionId : sessionId // ignore: cast_nullable_to_non_nullable
+as String,sideChatId: null == sideChatId ? _self.sideChatId : sideChatId // ignore: cast_nullable_to_non_nullable
+as String,
   ));
 }
 

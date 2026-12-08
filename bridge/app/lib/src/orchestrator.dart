@@ -179,6 +179,7 @@ import "routing/health_check_handler.dart";
 import "routing/hide_project_handler.dart";
 import "routing/lookup_page_handler.dart";
 import "routing/mark_session_seen_handler.dart";
+import "routing/merge_side_chat_handler.dart";
 import "routing/move_session_pin_handler.dart";
 import "routing/open_project_handler.dart";
 import "routing/patch_bridge_settings_handler.dart";
@@ -286,6 +287,7 @@ import "services/session_view_service.dart";
 import "services/session_view_tracker.dart";
 import "services/session_wake_up_description_builder.dart";
 import "services/session_wake_up_service.dart";
+import "services/side_chat_merge_service.dart";
 import "services/side_question_service.dart";
 import "services/sleep_prevention_service.dart";
 import "services/tool_group_approval_service.dart";
@@ -927,6 +929,12 @@ class Orchestrator({
       plugins: _pluginLifecycleService,
       tasks: scheduledTaskRepository,
     );
+    final sideChatMergeService = SideChatMergeService(
+      archivedSessionValidator: archivedSessionValidator,
+      sessionRepository: sessionRepository,
+      sideChatRepository: sideChatRepository,
+      notices: sessionNoticeService,
+    );
     final agentPageRepository = AgentPageRepository(dao: AgentPagesDao(database: _database));
     final agentPageService = AgentPageService(
       pages: agentPageRepository,
@@ -1105,6 +1113,7 @@ class Orchestrator({
         AbortSessionHandler(sessionAbortService: sessionAbortService),
         GetSideChatsHandler(sideChatRepository: sideChatRepository),
         AskSideQuestionHandler(sideQuestionService: sideQuestionService),
+        MergeSideChatHandler(sideChatMergeService: sideChatMergeService),
         GetScheduledTasksHandler(scheduledTaskService: scheduledTaskService),
         CreateScheduledTaskHandler(scheduledTaskService: scheduledTaskService),
         UpdateScheduledTaskHandler(scheduledTaskService: scheduledTaskService),

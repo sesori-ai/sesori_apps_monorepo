@@ -103,7 +103,7 @@ void main() {
       expect(sent.timing, SessionNoticeTiming.derived);
       expect(sent.notice.summary, "PR monitor: a/b#1 — CI failing");
       expect(sent.notice.guidance, "The report.");
-      expect(sent.notice.pageRequestId, isNull);
+      expect(sent.notice.reference, isNull);
       expect(await host.store.getSessionRecord(sessionId: "root", key: "a/b#1"), {"reported": true});
     });
 

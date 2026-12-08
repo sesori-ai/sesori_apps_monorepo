@@ -45,7 +45,7 @@ class BridgeSesoriToolHostImpl({
   }) async {
     final outcome = await _notices.deliver(
       sessionId: sessionId,
-      notice: SessionNotice(summary: summary, guidance: guidance, pageRequestId: null),
+      notice: SessionNotice(summary: summary, guidance: guidance, reference: null),
       timing: switch (timing) {
         SesoriToolNoticeTiming.derived => SessionNoticeTiming.derived,
         SesoriToolNoticeTiming.afterTurn => SessionNoticeTiming.afterTurn,

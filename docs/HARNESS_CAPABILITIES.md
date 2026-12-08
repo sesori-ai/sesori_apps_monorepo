@@ -441,6 +441,12 @@ leaves a running turn alone and is never written to the main transcript.
 | Oh My Pi | RPC-only `btw`, not over ACP; ACP `session/fork` | ⬜ Phase-2 fork fallback |
 | Hermes, Grok Build, Cursor, GitHub Copilot, Antigravity, DeepSeek | TUI-only; whole-session fork via the vendor or the ACP draft | ⬜ Phase-2 fork fallback where the fork plan provides a fork. Otherwise 🚫, with the verified version |
 
+Merging a side chat into its session (Merge into chat) is available wherever
+side questions are, so on Claude Code and Codex. The summary is one more side
+question, and a refusal falls back to the raw exchanges. The merged notice
+joins a running turn on a harness that steers and otherwise arrives after the
+turn ends.
+
 Claude Code (live probe against 2.1.322 with haiku, 2026-11-15):
 
 - An ask during a streaming main turn answered in about 3 s; the main turn kept

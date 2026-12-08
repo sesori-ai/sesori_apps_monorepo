@@ -12,7 +12,7 @@ import "package:sesori_bridge/src/services/session_event_dispatcher.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_bridge/src/services/session_operation_dispatcher.dart";
 import "package:sesori_bridge/src/services/session_prompt_service.dart";
-import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show parseSessionNotice;
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show SessionNoticePage, parseSessionNotice;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show PluginBusyPromptHandling;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
@@ -20,7 +20,7 @@ import "package:test/test.dart";
 const _notice = SessionNotice(
   summary: "You allowed pausing “Nightly”.",
   guidance: "The change is saved.",
-  pageRequestId: null,
+  reference: null,
 );
 
 void main() {
@@ -56,7 +56,7 @@ void main() {
     expect(sent.mark, isA<PromptStampNotice>());
     expect(sent.text, contains("You allowed pausing “Nightly”."));
     expect(sent.text, contains("The change is saved."));
-    expect(parseSessionNotice(text: sent.text)?.pageRequestId, isNull);
+    expect(parseSessionNotice(text: sent.text)?.reference, isNull);
   });
 
   test("a page notice carries its page reference into the frame", () async {
@@ -65,7 +65,7 @@ void main() {
       notice: const SessionNotice(
         summary: "You answered “Palette”.",
         guidance: "Fixture",
-        pageRequestId: "sesori-page-1",
+        reference: SessionNoticePage(requestId: "sesori-page-1"),
       ),
       timing: SessionNoticeTiming.derived,
       claim: null,
@@ -73,7 +73,7 @@ void main() {
 
     expect(
       parseSessionNotice(text: prompts.sent.single.text),
-      (summary: "You answered “Palette”.", pageRequestId: "sesori-page-1"),
+      (summary: "You answered “Palette”.", reference: const SessionNoticePage(requestId: "sesori-page-1")),
     );
   });
 

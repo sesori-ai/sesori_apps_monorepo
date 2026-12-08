@@ -1,3 +1,4 @@
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show SessionNoticePage;
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../repositories/models/session_notice.dart";
@@ -25,7 +26,7 @@ class const AgentPageAnswerNoticeBuilder() {
         if (note != null) "Anything else: ${_userText(text: note)}",
         "Act on the answers, and acknowledge them in one short line.",
       ].join("\n"),
-      pageRequestId: page.id,
+      reference: SessionNoticePage(requestId: page.id),
     );
   }
 
@@ -38,7 +39,7 @@ class const AgentPageAnswerNoticeBuilder() {
         "The user closed the page without answering it. Don't send it again unless they ask.",
         "Reply in one short line.",
       ].join(" "),
-      pageRequestId: page.id,
+      reference: SessionNoticePage(requestId: page.id),
     );
   }
 

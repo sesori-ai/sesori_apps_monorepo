@@ -105,6 +105,11 @@ sealed class const MessagePart._() with _$MessagePart {
 
     /// The agent page a Sesori notice answers, so the line can reopen it.
     String? noticePageRequestId,
+
+    /// How many side-chat exchanges a Sesori notice merged into the session,
+    /// whose [text] is then the summary that was sent; null for any other
+    /// text.
+    int? mergedSideChatExchanges,
   }) = MessagePartText;
 
   @FreezedUnionValue("reasoning")
