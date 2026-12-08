@@ -19,6 +19,15 @@ sealed class PullRequestMergeState with _$PullRequestMergeState {
     /// The automatic merge attempt, for the next report only.
     required PullRequestMergeAttempt? mergeAttempt,
 
+    /// The base branch the PR was ready for, when a retarget withdrew the
+    /// ready label; for the next report only.
+    required String? retargetedFrom,
+
+    /// Where the ready label's failed merge stands, or null when its merge
+    /// has not failed. Until the label changes or a retry merges it, the PR
+    /// waits for someone rather than for auto-merge.
+    required PullRequestFailedMerge? failedMerge,
+
     /// Turning auto-merge on removed the label from an eligible PR. Until new
     /// activity, readiness waits for the agent's own judgment.
     required bool resetPending,
@@ -32,6 +41,8 @@ sealed class PullRequestMergeState with _$PullRequestMergeState {
     retry: null,
     reportedRetry: null,
     mergeAttempt: null,
+    retargetedFrom: null,
+    failedMerge: null,
     resetPending: false,
     restoreAfterReport: false,
   );
@@ -58,6 +69,15 @@ final class const PullRequestMergeAttempt({
   required final String headSha,
   required final PullRequestMergeOutcome outcome,
 });
+
+/// A failed auto-merge is never retried on an unchanged PR.
+enum PullRequestFailedMerge() {
+  /// Waits for new activity.
+  awaitingChange,
+
+  /// The PR changed since, so the next report tries the merge again.
+  retryDue,
+}
 
 /// When the PR needs a report because of a readiness change.
 enum PullRequestReportNeed() {

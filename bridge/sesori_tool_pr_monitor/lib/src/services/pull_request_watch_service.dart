@@ -1,7 +1,8 @@
 import "dart:async";
 
 import "package:clock/clock.dart";
-import "package:sesori_shared/sesori_shared.dart" show PullRequestWatchStatus, PullRequestWatchStatusMerged;
+import "package:sesori_shared/sesori_shared.dart"
+    show PullRequestMergeFailureReason, PullRequestWatchStatus, PullRequestWatchStatusMerged;
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 
 import "../models/gh_cli_exception.dart";
@@ -158,6 +159,7 @@ class PullRequestWatchService({
             autoMergeEnabled: _autoMerge(runtime: runtime),
             readinessFailure: runtime.merge.retry,
             mergeAttempt: null,
+            retargetedFrom: null,
             opening: PullRequestReportOpening.watchStarted,
           ),
           autoMerge: _autoMerge(runtime: runtime),
@@ -458,6 +460,64 @@ class PullRequestWatchService({
     required bool enabled,
   }) => _setAutoMerge(sessionId: sessionId, target: target, enabled: enabled, shown: null);
 
+  /// The user's own auto-merge switch for [sessionId]'s watch, from the app.
+  /// Turning it on for an open PR that carries the ready label, while no
+  /// watch auto-merges it yet, is the user's merge approval: the one squash
+  /// merge at the last polled head happens at once, then a fresh poll shows
+  /// its result. When that merge fails, auto-merge stays off. Anything else
+  /// is [setAutoMerge].
+  Future<PullRequestUserAutoMergeResult> setAutoMergeByUser({
+    required String sessionId,
+    required PullRequestTarget target,
+    required bool enabled,
+  }) async {
+    final runtime = _runtimes[target.registryKey];
+    if (!enabled || runtime == null) {
+      await setAutoMerge(sessionId: sessionId, target: target, enabled: enabled);
+      return const PullRequestUserAutoMergeApplied();
+    }
+    return await _run(
+      runtime: runtime,
+      operation: () async {
+        final watch = runtime.watches[sessionId];
+        if (watch == null || watch.stored.autoMerge) return const PullRequestUserAutoMergeApplied();
+        final approval = await _merges.approveByUser(
+          target: target,
+          snapshot: await _currentSnapshot(runtime: runtime),
+          autoMerge: _autoMerge(runtime: runtime),
+          state: runtime.merge,
+        );
+        _applyStep(runtime: runtime, step: approval.step);
+        if (approval.attempt?.outcome is PullRequestMerged) runtime.autoMerged = true;
+        final failure = switch (approval.attempt?.outcome) {
+          null || PullRequestMerged() => null,
+          PullRequestMergeRejected(:final reason) => PullRequestUserAutoMergeNotMerged(
+            reason: PullRequestMergeFailureReason.refused,
+            detail: reason,
+          ),
+          PullRequestMergeHeadChanged() => const PullRequestUserAutoMergeNotMerged(
+            reason: PullRequestMergeFailureReason.headMoved,
+            detail: null,
+          ),
+          PullRequestMergeOutcomeUnknown() => const PullRequestUserAutoMergeNotMerged(
+            reason: PullRequestMergeFailureReason.unconfirmed,
+            detail: null,
+          ),
+        };
+        if (failure == null &&
+            await _saveIfCurrent(
+              runtime: runtime,
+              watch: watch,
+              stored: watch.stored.copyWith(autoMerge: true),
+            )) {
+          _announce(sessionIds: {sessionId});
+        }
+        if (approval.attempt != null) await _poll(runtime: runtime);
+        return failure ?? const PullRequestUserAutoMergeApplied();
+      },
+    );
+  }
+
   /// [setAutoMerge], for [shown] only when it is set: an Allow card's watch
   /// that ended, or was replaced by a new watch, counts as not watched.
   // ponytail: a watch whose auto-merge went on and back off while its card
@@ -595,7 +655,7 @@ class PullRequestWatchService({
   /// Updates the PR's activity clock and readiness from [snapshot] (spec
   /// §4, §6) and returns the PR as it now stands. The first snapshot after a
   /// restart is compared with each watch's stored baseline instead of a
-  /// previous poll, and has no earlier state to invalidate readiness against.
+  /// previous poll; for readiness, only a head no baseline has counts.
   Future<PullRequestSnapshot> _applySnapshot({
     required _PullRequestRuntime runtime,
     required PullRequestSnapshot snapshot,
@@ -651,21 +711,28 @@ class PullRequestWatchService({
     runtime
       ..snapshot = snapshot
       ..lastPolledAt = _clock.now();
-    var current = snapshot;
-    if (previous != null) {
-      current = _applyStep(
-        runtime: runtime,
-        step: await _merges.applyPoll(
-          target: runtime.target,
-          previous: previous,
-          next: snapshot,
-          lastDefiniteMergeable: runtime.lastDefiniteMergeable,
-          activity: activity,
-          autoMerge: _autoMerge(runtime: runtime),
-          state: runtime.merge,
-        ),
-      );
-    }
+    final current = _applyStep(
+      runtime: runtime,
+      step: previous == null
+          ? await _merges.applyFirstPoll(
+              target: runtime.target,
+              snapshot: snapshot,
+              // A new watch's first poll has no resumed watch and nothing missed.
+              reportedHead:
+                  runtime.watches.isEmpty ||
+                  runtime.watches.values.any((watch) => watch.stored.baseline.headSha == snapshot.headSha),
+              state: runtime.merge,
+            )
+          : await _merges.applyPoll(
+              target: runtime.target,
+              previous: previous,
+              next: snapshot,
+              lastDefiniteMergeable: runtime.lastDefiniteMergeable,
+              activity: activity,
+              autoMerge: _autoMerge(runtime: runtime),
+              state: runtime.merge,
+            ),
+    );
     if (snapshot.mergeable != PullRequestMergeable.unknown) runtime.lastDefiniteMergeable = snapshot.mergeable;
     return current;
   }
@@ -726,8 +793,9 @@ class PullRequestWatchService({
     }
     final current = await _prepareReport(runtime: runtime, snapshot: snapshot);
     // A readiness failure or merge result is news even with the PR unchanged.
-    final PullRequestMergeState(:retry, :reportedRetry, :mergeAttempt) = runtime.merge;
-    final readinessNews = mergeAttempt != null || (retry != null && !retry.sameFailureAs(other: reportedRetry));
+    final PullRequestMergeState(:retry, :reportedRetry, :mergeAttempt, :retargetedFrom) = runtime.merge;
+    final readinessNews =
+        mergeAttempt != null || retargetedFrom != null || (retry != null && !retry.sameFailureAs(other: reportedRetry));
     // A watch whose previous report still waits gets this activity in its
     // next one, so the PR stays due until every watch has had it.
     var waiting = false;
@@ -756,7 +824,7 @@ class PullRequestWatchService({
     required PullRequestSnapshot snapshot,
     required int? forcedHoldMinutes,
   }) {
-    final mergeAttempt = runtime.merge.mergeAttempt;
+    final PullRequestMergeState(:mergeAttempt, :retargetedFrom) = runtime.merge;
     _deliver(
       runtime: runtime,
       watch: watch,
@@ -770,7 +838,11 @@ class PullRequestWatchService({
         final merge = runtime.merge;
         runtime
           ..dirty = true
-          ..merge = merge.copyWith(mergeAttempt: merge.mergeAttempt ?? mergeAttempt, reportedRetry: null);
+          ..merge = merge.copyWith(
+            mergeAttempt: merge.mergeAttempt ?? mergeAttempt,
+            retargetedFrom: merge.retargetedFrom ?? retargetedFrom,
+            reportedRetry: null,
+          );
       },
     );
   }
@@ -979,9 +1051,10 @@ class PullRequestWatchService({
     final snapshot = runtime.snapshot;
     if (snapshot == null) return;
     final status = switch (snapshot.state) {
+      // After a failed merge the PR waits for someone, not for auto-merge.
       PullRequestState.open => _readiness.watchStatus(
         snapshot: snapshot,
-        autoMerge: _autoMerge(runtime: runtime),
+        autoMerge: _autoMerge(runtime: runtime) && runtime.merge.failedMerge == null,
       ),
       PullRequestState.merged => _mergedStatus(runtime: runtime),
       // A closed PR's watches end with their next report.
@@ -1024,6 +1097,7 @@ class PullRequestWatchService({
     autoMergeEnabled: _autoMerge(runtime: runtime),
     readinessFailure: runtime.merge.retry,
     mergeAttempt: runtime.merge.mergeAttempt,
+    retargetedFrom: runtime.merge.retargetedFrom,
     opening: watch.resumed ? PullRequestReportOpening.resumed : PullRequestReportOpening.ongoing,
   );
 

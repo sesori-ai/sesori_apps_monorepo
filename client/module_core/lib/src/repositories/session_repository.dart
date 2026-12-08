@@ -10,6 +10,7 @@ import "../foundation/models/composer/composer_attachment.dart";
 import "../foundation/models/composer/prompt_send_failure.dart";
 import "../foundation/models/session_options/session_options_request_mode.dart";
 import "../logging/logging.dart";
+import "models/pull_request_watch_auto_merge_result.dart";
 import "models/send_to_session_result.dart";
 import "models/session_abort_not_accepted_exception.dart";
 import "models/session_abort_rejected_exception.dart";
@@ -77,18 +78,36 @@ class SessionRepository({
     return _api.stopPullRequestWatch(sessionId: sessionId, repository: repository, number: number);
   }
 
-  Future<ApiResponse<Session>> setPullRequestWatchAutoMerge({
+  Future<PullRequestWatchAutoMergeResult> setPullRequestWatchAutoMerge({
     required String sessionId,
     required String repository,
     required int number,
     required bool enabled,
-  }) {
-    return _api.setPullRequestWatchAutoMerge(
+  }) async {
+    final response = await _api.setPullRequestWatchAutoMerge(
       sessionId: sessionId,
       repository: repository,
       number: number,
       enabled: enabled,
     );
+    return switch (response) {
+      SuccessResponse(:final data) => PullRequestWatchAutoMergeUpdated(session: data),
+      ErrorResponse(:final error) => _mapAutoMergeError(error: error),
+    };
+  }
+
+  /// The bridge's 409 says why turning auto-merge on did not merge the ready
+  /// pull request; any other error is a failed change.
+  PullRequestWatchAutoMergeResult _mapAutoMergeError({required ApiError error}) {
+    if (error case NonSuccessCodeError(errorCode: 409, :final rawErrorString?)) {
+      try {
+        final body = PullRequestWatchMergeErrorResponse.fromJson(jsonDecodeMap(rawErrorString));
+        return PullRequestWatchAutoMergeNotMerged(reason: body.reason, detail: body.detail);
+      } on Object catch (parseError, stackTrace) {
+        logw("Auto-merge conflict carried no structured merge failure", parseError, stackTrace);
+      }
+    }
+    return PullRequestWatchAutoMergeFailure(error: error);
   }
 
   Future<ApiResponse<Session>> setApprovalOverride({

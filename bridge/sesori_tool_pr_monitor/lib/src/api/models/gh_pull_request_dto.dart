@@ -80,6 +80,7 @@ sealed class GhPullRequestDto with _$GhPullRequestDto {
     required GhPullRequestStateDto state,
     @JsonKey(unknownEnumValue: GhMergeableStateDto.unknown) required GhMergeableStateDto mergeable,
     required String headRefOid,
+    required String baseRefName,
     required GhCommitConnectionDto commits,
     required GhReviewRequestConnectionDto reviewRequests,
     required GhReviewConnectionDto latestReviews,
@@ -311,6 +312,22 @@ sealed class GhLabelDto with _$GhLabelDto {
   const factory({required String name}) = _GhLabelDto;
 
   factory fromJson(Map<String, dynamic> json) => _$GhLabelDtoFromJson(json);
+}
+
+/// The PR's latest `LABELED_EVENT` timeline items, oldest first.
+@Freezed(fromJson: true, toJson: false)
+sealed class GhLabeledEventConnectionDto with _$GhLabeledEventConnectionDto {
+  const factory({required List<GhLabeledEventDto> nodes}) = _GhLabeledEventConnectionDto;
+
+  factory fromJson(Map<String, dynamic> json) => _$GhLabeledEventConnectionDtoFromJson(json);
+}
+
+/// [actor] is null when the account that added [label] is gone.
+@Freezed(fromJson: true, toJson: false)
+sealed class GhLabeledEventDto with _$GhLabeledEventDto {
+  const factory({required GhActorDto? actor, required GhLabelDto label}) = _GhLabeledEventDto;
+
+  factory fromJson(Map<String, dynamic> json) => _$GhLabeledEventDtoFromJson(json);
 }
 
 /// The `addPullRequestReviewThreadReply` mutation's payload.

@@ -527,9 +527,26 @@ class const _WatchRow({
 
   Future<void> _setAutoMerge({required BuildContext context, required bool enabled}) async {
     final presenter = PregoPopupAlertPresenter.of(context);
-    final message = context.loc.pullRequestWatchAutoMergeFailed;
-    final changed = await context.read<PullRequestWatchListCubit>().setAutoMerge(item: item, enabled: enabled);
-    if (!changed) presenter.show(title: message, variant: PregoPopupAlertsNotificationsVariant.error);
+    final loc = context.loc;
+    switch (await context.read<PullRequestWatchListCubit>().setAutoMerge(item: item, enabled: enabled)) {
+      case PullRequestAutoMergeChanged():
+        break;
+      case PullRequestAutoMergeChangeFailed():
+        presenter.show(title: loc.pullRequestWatchAutoMergeFailed, variant: PregoPopupAlertsNotificationsVariant.error);
+      case PullRequestAutoMergeNotMerged(:final reason, :final detail):
+        presenter.show(
+          title: loc.pullRequestWatchMergeFailed,
+          variant: PregoPopupAlertsNotificationsVariant.error,
+          content: PregoPopupAlertContent(
+            message: switch (reason) {
+              PullRequestMergeFailureReason.refused => detail ?? loc.pullRequestWatchMergeRefused,
+              PullRequestMergeFailureReason.headMoved => loc.pullRequestWatchMergeHeadMoved,
+              PullRequestMergeFailureReason.unconfirmed => loc.pullRequestWatchMergeUnconfirmed,
+              PullRequestMergeFailureReason.unknown => detail ?? loc.pullRequestWatchMergeOtherReason,
+            },
+          ),
+        );
+    }
   }
 
   Future<void> _stop({required BuildContext context}) async {

@@ -104,6 +104,14 @@ class GhCliApi({required final CommandExecutor _commandExecutor}) {
     );
   }
 
+  /// The PR's latest 100 label additions, oldest first.
+  Future<GhLabeledEventConnectionDto> fetchLabeledEvents({required PullRequestTarget target}) async {
+    final data = await _query(query: _labeledEventsQuery, target: target, extraFields: const {}, includeNumber: true);
+    return _decode<GhLabeledEventConnectionDto>(
+      () => GhLabeledEventConnectionDto.fromJson(_pullRequestField(data: data, target: target, field: "timelineItems")),
+    );
+  }
+
   /// The PR as REST shows it, which says whether it is merged at its head.
   Future<GhRestPullRequestDto> fetchRestPullRequest({required PullRequestTarget target}) async {
     final stdout = await _run(
@@ -361,7 +369,7 @@ const String _pullRequestQuery =
 query(\$owner: String!, \$repo: String!, \$number: Int!) {
   repository(owner: \$owner, name: \$repo) {
     pullRequest(number: \$number) {
-      title url state mergeable headRefOid
+      title url state mergeable headRefOid baseRefName
       commits(last: 1) { nodes { commit { statusCheckRollup {
         contexts(first: 100) {
           pageInfo { hasNextPage endCursor }
@@ -386,6 +394,17 @@ $_reviewThreadNodes
       labels(first: 100) {
         pageInfo { hasNextPage endCursor }
         nodes { name }
+      }
+    }
+  }
+}""";
+
+const String _labeledEventsQuery = r"""
+query($owner: String!, $repo: String!, $number: Int!) {
+  repository(owner: $owner, name: $repo) {
+    pullRequest(number: $number) {
+      timelineItems(itemTypes: [LABELED_EVENT], last: 100) {
+        nodes { ... on LabeledEvent { actor { login __typename } label { name } } }
       }
     }
   }

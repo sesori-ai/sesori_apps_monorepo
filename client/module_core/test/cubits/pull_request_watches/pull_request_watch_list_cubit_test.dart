@@ -133,7 +133,7 @@ void main() {
       answerList([item]);
       final cubit = create();
       await pumpEventQueue();
-      final answer = Completer<ApiResponse<Session>>();
+      final answer = Completer<PullRequestWatchAutoMergeResult>();
       when(
         () => sessions.setPullRequestWatchAutoMerge(
           sessionId: "session-1",
@@ -148,31 +148,54 @@ void main() {
       expect(watchesOf(cubit).single.watch.autoMerge, isTrue);
 
       answer.complete(
-        ApiResponse.success(
-          testSession(id: "session-1").copyWith(
+        PullRequestWatchAutoMergeUpdated(
+          session: testSession(id: "session-1").copyWith(
             pullRequestWatches: [item.watch.copyWith(autoMerge: true, status: const PullRequestWatchStatus.ready())],
           ),
         ),
       );
-      expect(await result, isTrue);
+      expect(await result, isA<PullRequestAutoMergeChanged>());
       expect(watchesOf(cubit).single.watch.status, isA<PullRequestWatchStatusReady>());
     });
+
+    void answerAutoMerge({required PullRequestWatchAutoMergeResult result}) => when(
+      () => sessions.setPullRequestWatchAutoMerge(
+        sessionId: any(named: "sessionId"),
+        repository: any(named: "repository"),
+        number: any(named: "number"),
+        enabled: any(named: "enabled"),
+      ),
+    ).thenAnswer((_) async => result);
 
     test("a failure goes back and says so", () async {
       final item = _item(number: 1);
       answerList([item]);
       final cubit = create();
       await pumpEventQueue();
-      when(
-        () => sessions.setPullRequestWatchAutoMerge(
-          sessionId: any(named: "sessionId"),
-          repository: any(named: "repository"),
-          number: any(named: "number"),
-          enabled: any(named: "enabled"),
-        ),
-      ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+      answerAutoMerge(result: PullRequestWatchAutoMergeFailure(error: ApiError.generic()));
 
-      expect(await cubit.setAutoMerge(item: item, enabled: true), isFalse);
+      expect(await cubit.setAutoMerge(item: item, enabled: true), isA<PullRequestAutoMergeChangeFailed>());
+      expect(watchesOf(cubit).single.watch.autoMerge, isFalse);
+    });
+
+    test("a ready pull request whose merge failed goes back with GitHub's reason", () async {
+      final item = _item(number: 1);
+      answerList([item]);
+      final cubit = create();
+      await pumpEventQueue();
+      answerAutoMerge(
+        result: const PullRequestWatchAutoMergeNotMerged(
+          reason: PullRequestMergeFailureReason.refused,
+          detail: "Required review is missing",
+        ),
+      );
+
+      expect(
+        await cubit.setAutoMerge(item: item, enabled: true),
+        isA<PullRequestAutoMergeNotMerged>()
+            .having((change) => change.reason, "reason", PullRequestMergeFailureReason.refused)
+            .having((change) => change.detail, "detail", "Required review is missing"),
+      );
       expect(watchesOf(cubit).single.watch.autoMerge, isFalse);
     });
   });

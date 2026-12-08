@@ -83,7 +83,8 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
 - Readiness: a PR is eligible when it is open, its CI has no checks or all of them passed, it is mergeable, and every
   review thread and the PR's comments and review summaries since the last reply are answered with `[Sesori reply]`.
   An eligible PR gets `agent-ready` (created with its colour when the repository lacks it) only as a quiet report goes
-  out. A push, a new conflict, a new failure or new feedback withdraws a present label at once with an urgent report;
+  out. A push, a retarget to another base branch, a new conflict, a new failure or new feedback withdraws a present
+  label at once with an urgent report, which names the old and new base for a retarget;
   a resolution-only change or an approval does not. A failed label change reports at once, is retried each poll, and
   reports again once it works. A merged or closed PR is never labelled. `mark_pr_ready` and `unmark_pr_ready` on a PR
   nobody watches change only the label; an unmarked PR that still qualifies is labelled again after its next quiet
@@ -94,8 +95,20 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
   last polled, titled with the PR title and an empty body, then the `automatically-merged` label. HTTP 409 means the
   head changed; an indeterminate answer is reconciled against the PR (merged at that head is success, open at another
   head is a changed head, anything else unknown). A rejected or unknown merge keeps the label and is not retried on an
-  unchanged PR; the result goes to every watcher once. A merge stays a success when the merged label cannot be added.
-  Turning auto-merge on removes a ready label the PR already carries, so it merges only after a fresh judgment.
+  unchanged PR; the result goes to every watcher once. Until a merge succeeds the PR is listed as To merge, not
+  Merges automatically. Activity that keeps the label (an approval, finished checks) retries the merge in the report
+  that follows; a push or new feedback first withdraws the label, and the quiet report that labels it again makes a
+  fresh attempt. A pending label change holds the retry back. Failure signal: a PR whose auto-merge failed stays under Merges automatically, or is merged again
+  without any change. A merge stays a success when the merged label cannot be added.
+  An agent turning auto-merge on removes a ready label the PR already carries, so it merges only after a fresh
+  judgment. The user turning it on from the app for a PR that carries the label, while no watch auto-merges it yet,
+  is their merge approval instead when the label's latest add came from the signed-in `gh` user (the monitor labels as
+  them): the label stays, the one squash merge at the last polled head happens at once, and a fresh poll follows, so
+  a merged PR is listed as merged and the agent hears of it. A label anyone else added (for example a triage-only
+  collaborator) is removed instead, as for an agent, and waits for a fresh judgment. When that merge fails, auto-merge
+  stays off and the route answers 409 with the reason (refused with GitHub's explanation, new commits, or no clear
+  answer). Failure signal: the app's toggle on a To merge PR the user's own login labelled removes the label or lists
+  it as Agent on it or Waiting, or a label someone else added merges at once.
 - An agent turning auto-merge on for one PR (`watch_pr` with `auto_merge: true`, or `set_pr_auto_merge` turning it
   on) asks the calling session's user with an Allow card while the repository's default is off, unless that session
   approves everything. `watch_pr` starts the watch at once without auto-merge. The root session hears the answer
@@ -122,7 +135,8 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
   skipping deleted sessions. `POST /session/pull-request-watch/stop` and `/session/pull-request-watch/auto-merge` end
   a watch or set its auto-merge without an Allow card or a notice to the agent, answer with the updated session (also
   when the watch was already gone), and refuse a repository that is not `owner/repo` with 400. Older bridges omit
-  the list, which reads as no watches; an unknown status or reason from a newer bridge reads as `unknown`.
+  the list, which reads as no watches; an unknown status, reason or merge failure reason from a newer bridge reads as
+  `unknown`. An older app reads the auto-merge route's 409 as a failed change.
 
 ### App
 
@@ -133,8 +147,8 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
   merge for CI and conflicts. Unanswered comments count only without the ready label: marking ready accepts the
   comments seen so far, so a labelled PR whose last comment is an unanswered bot summary stays To merge, and only
   later feedback withdraws the label. **Waiting** (grey, "Waiting for checks or review", unknown statuses too), **Merges automatically** (a quiet
-  green, labelled ready) and **Merged** (GitHub's merged purple, merge glyph) need nothing. Nothing in the PR UI
-  is red.
+  green, labelled ready, with no failed merge still waiting for a successful retry) and **Merged** (GitHub's merged
+  purple, merge glyph) need nothing. Nothing in the PR UI is red.
 - A session row with watched PRs and no timed wake-up shows one soft pill: a pull-request glyph (a merge glyph for To
   merge and Merged), the lead PR's `#number` and a quiet `+N` for the others, tinted green for To merge, purple
   for Merged and grey otherwise. The
@@ -166,7 +180,10 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
   `owner/repo#N`, and each of the agent's reasons with a line on what it means. Its actions: Open on GitHub (the
   watch's URL in the browser), Go to session (closes the card and list and opens it; absent inside that session), an
   Auto-merge switch (absent once merged), and Stop watching in red. The card follows the list while open, so a status
-  or auto-merge change shows in place. Auto-merge moves at once and a failed change goes back and says so; Stop
+  or auto-merge change shows in place. Auto-merge moves at once and a failed change goes back and says so. On a To
+  merge PR it merges the PR, which moves to Merged; a failed merge puts the switch back and shows "Could not
+  merge the pull request" with GitHub's explanation for a refusal, or the new-commits or no-clear-answer reason, and
+  the row keeps the stage the fresh poll gives it; Stop
   watching closes the card and shows a spinner on the row, and a failed stop keeps the row and says so. A computer switch clears the list until the new
   computer's loads. A bridge without the list route shows an update note instead.
 - On desktop the sidebar has an always-shown "Pull requests" row under Scheduled, with the same muted To merge count
@@ -250,8 +267,8 @@ Use only scratch repositories and fixture text.
   when it should be urgent; running-CI progress produces reports.
 - A PR is polled twice a minute, or a disabled group still polls, lists its tools or shows watches in the app.
 - A failed delivery advances the baseline, or a prefixed reply shows as new feedback.
-- A merge is not pinned to the head, carries a body, is retried on an unchanged PR, or an unknown outcome is retried
-  without reconciling.
+- A merge is not pinned to the head, goes ahead after a poll saw the PR retargeted to another base, carries a body,
+  is retried on an unchanged PR, or an unknown outcome is retried without reconciling.
 - An agent turns auto-merge on for a PR where the default is off without the calling session's Allow outside Approve
   everything, or an Allow applies to a later watch of the PR.
 - Auto-merge turns on by default anywhere without the calling session's Allow outside Approve everything, an Allow
@@ -272,11 +289,15 @@ Use only scratch repositories and fixture text.
 
 - PR comments and each review thread's comments are read from the latest 100, and review requests from the first 50;
   older ones are not seen, as in the plugin this ports.
-- Readiness retries and the last merge attempt live in memory. After a restart they start empty, so the first poll
-  cannot withdraw a ready label for what changed while the bridge was off, and at most one extra idle reminder goes
-  out.
+- Readiness retries and the last merge attempt live in memory. After a restart they start empty. The first poll
+  withdraws a ready label at once only when the PR's head is one no watch's last report showed (a push while the
+  bridge was off); a retarget or new feedback while it was off does not withdraw it. At most one extra idle reminder
+  goes out, and a PR whose auto-merge had failed shows as Merges automatically again; only a change that withdraws its
+  label (a push, a retarget, new feedback) leads to another merge.
 - Whether the bridge made a merge is also held in memory: a restart between its merge and the poll that stores it
   stores the merge without the Auto-merged mark.
+- Readiness compares the base with the last poll, while GitHub merges into the PR's current base: a retarget after
+  that poll and before the merge request can still merge into the new base.
 - An Allow card for an agent's per-PR auto-merge still applies when that watch's auto-merge went on and back off while
   the card was open.
 - On harnesses that load the skill per process (Codex's app-server until its next thread start, resume or fork; Oh

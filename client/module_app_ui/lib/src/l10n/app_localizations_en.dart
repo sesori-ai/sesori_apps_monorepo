@@ -4032,6 +4032,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pullRequestWatchAutoMergeFailed => 'Could not change auto-merge. Reconnect and try again.';
 
   @override
+  String get pullRequestWatchMergeFailed => 'Could not merge the pull request';
+
+  @override
+  String get pullRequestWatchMergeRefused => 'GitHub did not merge it. Auto-merge stays off.';
+
+  @override
+  String get pullRequestWatchMergeHeadMoved => 'New commits arrived since it was marked ready. Auto-merge stays off.';
+
+  @override
+  String get pullRequestWatchMergeUnconfirmed => 'GitHub did not confirm the merge. Check the pull request on GitHub.';
+
+  @override
+  String get pullRequestWatchMergeOtherReason => 'Auto-merge stays off. Check the pull request on GitHub.';
+
+  @override
   String get pullRequestWatchStop => 'Stop watching';
 
   @override

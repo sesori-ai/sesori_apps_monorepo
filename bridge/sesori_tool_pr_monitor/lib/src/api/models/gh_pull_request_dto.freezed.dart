@@ -16,7 +16,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$GhPullRequestDto {
 
- String get title; String get url; GhPullRequestStateDto get state;@JsonKey(unknownEnumValue: GhMergeableStateDto.unknown) GhMergeableStateDto get mergeable; String get headRefOid; GhCommitConnectionDto get commits; GhReviewRequestConnectionDto get reviewRequests; GhReviewConnectionDto get latestReviews; GhReviewThreadConnectionDto get reviewThreads; GhIssueCommentConnectionDto get comments; GhLabelConnectionDto get labels;
+ String get title; String get url; GhPullRequestStateDto get state;@JsonKey(unknownEnumValue: GhMergeableStateDto.unknown) GhMergeableStateDto get mergeable; String get headRefOid; String get baseRefName; GhCommitConnectionDto get commits; GhReviewRequestConnectionDto get reviewRequests; GhReviewConnectionDto get latestReviews; GhReviewThreadConnectionDto get reviewThreads; GhIssueCommentConnectionDto get comments; GhLabelConnectionDto get labels;
 /// Create a copy of GhPullRequestDto
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -28,20 +28,20 @@ $GhPullRequestDtoCopyWith<GhPullRequestDto> get copyWith => _$GhPullRequestDtoCo
 @override
 bool operator ==(Object other) {
   final _this = this as GhPullRequestDto;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is GhPullRequestDto&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.url, _this.url) || other.url == _this.url)&&(identical(other.state, _this.state) || other.state == _this.state)&&(identical(other.mergeable, _this.mergeable) || other.mergeable == _this.mergeable)&&(identical(other.headRefOid, _this.headRefOid) || other.headRefOid == _this.headRefOid)&&(identical(other.commits, _this.commits) || other.commits == _this.commits)&&(identical(other.reviewRequests, _this.reviewRequests) || other.reviewRequests == _this.reviewRequests)&&(identical(other.latestReviews, _this.latestReviews) || other.latestReviews == _this.latestReviews)&&(identical(other.reviewThreads, _this.reviewThreads) || other.reviewThreads == _this.reviewThreads)&&(identical(other.comments, _this.comments) || other.comments == _this.comments)&&(identical(other.labels, _this.labels) || other.labels == _this.labels));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is GhPullRequestDto&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.url, _this.url) || other.url == _this.url)&&(identical(other.state, _this.state) || other.state == _this.state)&&(identical(other.mergeable, _this.mergeable) || other.mergeable == _this.mergeable)&&(identical(other.headRefOid, _this.headRefOid) || other.headRefOid == _this.headRefOid)&&(identical(other.baseRefName, _this.baseRefName) || other.baseRefName == _this.baseRefName)&&(identical(other.commits, _this.commits) || other.commits == _this.commits)&&(identical(other.reviewRequests, _this.reviewRequests) || other.reviewRequests == _this.reviewRequests)&&(identical(other.latestReviews, _this.latestReviews) || other.latestReviews == _this.latestReviews)&&(identical(other.reviewThreads, _this.reviewThreads) || other.reviewThreads == _this.reviewThreads)&&(identical(other.comments, _this.comments) || other.comments == _this.comments)&&(identical(other.labels, _this.labels) || other.labels == _this.labels));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as GhPullRequestDto;
-  return Object.hash(runtimeType,_this.title,_this.url,_this.state,_this.mergeable,_this.headRefOid,_this.commits,_this.reviewRequests,_this.latestReviews,_this.reviewThreads,_this.comments,_this.labels);
+  return Object.hash(runtimeType,_this.title,_this.url,_this.state,_this.mergeable,_this.headRefOid,_this.baseRefName,_this.commits,_this.reviewRequests,_this.latestReviews,_this.reviewThreads,_this.comments,_this.labels);
 }
 
 @override
 String toString() {
   final _this = this as GhPullRequestDto;
-  return 'GhPullRequestDto(title: ${_this.title}, url: ${_this.url}, state: ${_this.state}, mergeable: ${_this.mergeable}, headRefOid: ${_this.headRefOid}, commits: ${_this.commits}, reviewRequests: ${_this.reviewRequests}, latestReviews: ${_this.latestReviews}, reviewThreads: ${_this.reviewThreads}, comments: ${_this.comments}, labels: ${_this.labels})';
+  return 'GhPullRequestDto(title: ${_this.title}, url: ${_this.url}, state: ${_this.state}, mergeable: ${_this.mergeable}, headRefOid: ${_this.headRefOid}, baseRefName: ${_this.baseRefName}, commits: ${_this.commits}, reviewRequests: ${_this.reviewRequests}, latestReviews: ${_this.latestReviews}, reviewThreads: ${_this.reviewThreads}, comments: ${_this.comments}, labels: ${_this.labels})';
 }
 
 
@@ -52,7 +52,7 @@ abstract mixin class $GhPullRequestDtoCopyWith<$Res>  {
   factory $GhPullRequestDtoCopyWith(GhPullRequestDto value, $Res Function(GhPullRequestDto) _then) = _$GhPullRequestDtoCopyWithImpl;
 @useResult
 $Res call({
- String title, String url, GhPullRequestStateDto state,@JsonKey(unknownEnumValue: GhMergeableStateDto.unknown) GhMergeableStateDto mergeable, String headRefOid, GhCommitConnectionDto commits, GhReviewRequestConnectionDto reviewRequests, GhReviewConnectionDto latestReviews, GhReviewThreadConnectionDto reviewThreads, GhIssueCommentConnectionDto comments, GhLabelConnectionDto labels
+ String title, String url, GhPullRequestStateDto state,@JsonKey(unknownEnumValue: GhMergeableStateDto.unknown) GhMergeableStateDto mergeable, String headRefOid, String baseRefName, GhCommitConnectionDto commits, GhReviewRequestConnectionDto reviewRequests, GhReviewConnectionDto latestReviews, GhReviewThreadConnectionDto reviewThreads, GhIssueCommentConnectionDto comments, GhLabelConnectionDto labels
 });
 
 
@@ -69,13 +69,14 @@ class _$GhPullRequestDtoCopyWithImpl<$Res>
 
 /// Create a copy of GhPullRequestDto
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? title = null,Object? url = null,Object? state = null,Object? mergeable = null,Object? headRefOid = null,Object? commits = null,Object? reviewRequests = null,Object? latestReviews = null,Object? reviewThreads = null,Object? comments = null,Object? labels = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? title = null,Object? url = null,Object? state = null,Object? mergeable = null,Object? headRefOid = null,Object? baseRefName = null,Object? commits = null,Object? reviewRequests = null,Object? latestReviews = null,Object? reviewThreads = null,Object? comments = null,Object? labels = null,}) {
   return _then(GhPullRequestDto(
 title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
 as String,url: null == url ? _self.url : url // ignore: cast_nullable_to_non_nullable
 as String,state: null == state ? _self.state : state // ignore: cast_nullable_to_non_nullable
 as GhPullRequestStateDto,mergeable: null == mergeable ? _self.mergeable : mergeable // ignore: cast_nullable_to_non_nullable
 as GhMergeableStateDto,headRefOid: null == headRefOid ? _self.headRefOid : headRefOid // ignore: cast_nullable_to_non_nullable
+as String,baseRefName: null == baseRefName ? _self.baseRefName : baseRefName // ignore: cast_nullable_to_non_nullable
 as String,commits: null == commits ? _self.commits : commits // ignore: cast_nullable_to_non_nullable
 as GhCommitConnectionDto,reviewRequests: null == reviewRequests ? _self.reviewRequests : reviewRequests // ignore: cast_nullable_to_non_nullable
 as GhReviewRequestConnectionDto,latestReviews: null == latestReviews ? _self.latestReviews : latestReviews // ignore: cast_nullable_to_non_nullable
@@ -148,7 +149,7 @@ $GhLabelConnectionDtoCopyWith<$Res> get labels {
 @JsonSerializable(createToJson: false)
 
 class _GhPullRequestDto implements GhPullRequestDto {
-  const _GhPullRequestDto({required this.title, required this.url, required this.state, @JsonKey(unknownEnumValue: GhMergeableStateDto.unknown) required this.mergeable, required this.headRefOid, required this.commits, required this.reviewRequests, required this.latestReviews, required this.reviewThreads, required this.comments, required this.labels});
+  const _GhPullRequestDto({required this.title, required this.url, required this.state, @JsonKey(unknownEnumValue: GhMergeableStateDto.unknown) required this.mergeable, required this.headRefOid, required this.baseRefName, required this.commits, required this.reviewRequests, required this.latestReviews, required this.reviewThreads, required this.comments, required this.labels});
   factory _GhPullRequestDto.fromJson(Map<String, dynamic> json) => _$GhPullRequestDtoFromJson(json);
 
 @override final  String title;
@@ -156,6 +157,7 @@ class _GhPullRequestDto implements GhPullRequestDto {
 @override final  GhPullRequestStateDto state;
 @override@JsonKey(unknownEnumValue: GhMergeableStateDto.unknown) final  GhMergeableStateDto mergeable;
 @override final  String headRefOid;
+@override final  String baseRefName;
 @override final  GhCommitConnectionDto commits;
 @override final  GhReviewRequestConnectionDto reviewRequests;
 @override final  GhReviewConnectionDto latestReviews;
@@ -173,18 +175,18 @@ _$GhPullRequestDtoCopyWith<_GhPullRequestDto> get copyWith => __$GhPullRequestDt
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _GhPullRequestDto&&(identical(other.title, title) || other.title == title)&&(identical(other.url, url) || other.url == url)&&(identical(other.state, state) || other.state == state)&&(identical(other.mergeable, mergeable) || other.mergeable == mergeable)&&(identical(other.headRefOid, headRefOid) || other.headRefOid == headRefOid)&&(identical(other.commits, commits) || other.commits == commits)&&(identical(other.reviewRequests, reviewRequests) || other.reviewRequests == reviewRequests)&&(identical(other.latestReviews, latestReviews) || other.latestReviews == latestReviews)&&(identical(other.reviewThreads, reviewThreads) || other.reviewThreads == reviewThreads)&&(identical(other.comments, comments) || other.comments == comments)&&(identical(other.labels, labels) || other.labels == labels));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _GhPullRequestDto&&(identical(other.title, title) || other.title == title)&&(identical(other.url, url) || other.url == url)&&(identical(other.state, state) || other.state == state)&&(identical(other.mergeable, mergeable) || other.mergeable == mergeable)&&(identical(other.headRefOid, headRefOid) || other.headRefOid == headRefOid)&&(identical(other.baseRefName, baseRefName) || other.baseRefName == baseRefName)&&(identical(other.commits, commits) || other.commits == commits)&&(identical(other.reviewRequests, reviewRequests) || other.reviewRequests == reviewRequests)&&(identical(other.latestReviews, latestReviews) || other.latestReviews == latestReviews)&&(identical(other.reviewThreads, reviewThreads) || other.reviewThreads == reviewThreads)&&(identical(other.comments, comments) || other.comments == comments)&&(identical(other.labels, labels) || other.labels == labels));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,title,url,state,mergeable,headRefOid,commits,reviewRequests,latestReviews,reviewThreads,comments,labels);
+    return Object.hash(runtimeType,title,url,state,mergeable,headRefOid,baseRefName,commits,reviewRequests,latestReviews,reviewThreads,comments,labels);
 }
 
 @override
 String toString() {
-    return 'GhPullRequestDto(title: $title, url: $url, state: $state, mergeable: $mergeable, headRefOid: $headRefOid, commits: $commits, reviewRequests: $reviewRequests, latestReviews: $latestReviews, reviewThreads: $reviewThreads, comments: $comments, labels: $labels)';
+    return 'GhPullRequestDto(title: $title, url: $url, state: $state, mergeable: $mergeable, headRefOid: $headRefOid, baseRefName: $baseRefName, commits: $commits, reviewRequests: $reviewRequests, latestReviews: $latestReviews, reviewThreads: $reviewThreads, comments: $comments, labels: $labels)';
 }
 
 
@@ -195,7 +197,7 @@ abstract mixin class _$GhPullRequestDtoCopyWith<$Res> implements $GhPullRequestD
   factory _$GhPullRequestDtoCopyWith(_GhPullRequestDto value, $Res Function(_GhPullRequestDto) _then) = __$GhPullRequestDtoCopyWithImpl;
 @override @useResult
 $Res call({
- String title, String url, GhPullRequestStateDto state,@JsonKey(unknownEnumValue: GhMergeableStateDto.unknown) GhMergeableStateDto mergeable, String headRefOid, GhCommitConnectionDto commits, GhReviewRequestConnectionDto reviewRequests, GhReviewConnectionDto latestReviews, GhReviewThreadConnectionDto reviewThreads, GhIssueCommentConnectionDto comments, GhLabelConnectionDto labels
+ String title, String url, GhPullRequestStateDto state,@JsonKey(unknownEnumValue: GhMergeableStateDto.unknown) GhMergeableStateDto mergeable, String headRefOid, String baseRefName, GhCommitConnectionDto commits, GhReviewRequestConnectionDto reviewRequests, GhReviewConnectionDto latestReviews, GhReviewThreadConnectionDto reviewThreads, GhIssueCommentConnectionDto comments, GhLabelConnectionDto labels
 });
 
 
@@ -212,13 +214,14 @@ class __$GhPullRequestDtoCopyWithImpl<$Res>
 
 /// Create a copy of GhPullRequestDto
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? title = null,Object? url = null,Object? state = null,Object? mergeable = null,Object? headRefOid = null,Object? commits = null,Object? reviewRequests = null,Object? latestReviews = null,Object? reviewThreads = null,Object? comments = null,Object? labels = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? title = null,Object? url = null,Object? state = null,Object? mergeable = null,Object? headRefOid = null,Object? baseRefName = null,Object? commits = null,Object? reviewRequests = null,Object? latestReviews = null,Object? reviewThreads = null,Object? comments = null,Object? labels = null,}) {
   return _then(_GhPullRequestDto(
 title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
 as String,url: null == url ? _self.url : url // ignore: cast_nullable_to_non_nullable
 as String,state: null == state ? _self.state : state // ignore: cast_nullable_to_non_nullable
 as GhPullRequestStateDto,mergeable: null == mergeable ? _self.mergeable : mergeable // ignore: cast_nullable_to_non_nullable
 as GhMergeableStateDto,headRefOid: null == headRefOid ? _self.headRefOid : headRefOid // ignore: cast_nullable_to_non_nullable
+as String,baseRefName: null == baseRefName ? _self.baseRefName : baseRefName // ignore: cast_nullable_to_non_nullable
 as String,commits: null == commits ? _self.commits : commits // ignore: cast_nullable_to_non_nullable
 as GhCommitConnectionDto,reviewRequests: null == reviewRequests ? _self.reviewRequests : reviewRequests // ignore: cast_nullable_to_non_nullable
 as GhReviewRequestConnectionDto,latestReviews: null == latestReviews ? _self.latestReviews : latestReviews // ignore: cast_nullable_to_non_nullable
@@ -3929,6 +3932,329 @@ as String,
 }
 
 
+}
+
+
+/// @nodoc
+mixin _$GhLabeledEventConnectionDto {
+
+ List<GhLabeledEventDto> get nodes;
+/// Create a copy of GhLabeledEventConnectionDto
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$GhLabeledEventConnectionDtoCopyWith<GhLabeledEventConnectionDto> get copyWith => _$GhLabeledEventConnectionDtoCopyWithImpl<GhLabeledEventConnectionDto>(this as GhLabeledEventConnectionDto, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as GhLabeledEventConnectionDto;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is GhLabeledEventConnectionDto&&const DeepCollectionEquality().equals(other.nodes, _this.nodes));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as GhLabeledEventConnectionDto;
+  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.nodes));
+}
+
+@override
+String toString() {
+  final _this = this as GhLabeledEventConnectionDto;
+  return 'GhLabeledEventConnectionDto(nodes: ${_this.nodes})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $GhLabeledEventConnectionDtoCopyWith<$Res>  {
+  factory $GhLabeledEventConnectionDtoCopyWith(GhLabeledEventConnectionDto value, $Res Function(GhLabeledEventConnectionDto) _then) = _$GhLabeledEventConnectionDtoCopyWithImpl;
+@useResult
+$Res call({
+ List<GhLabeledEventDto> nodes
+});
+
+
+
+
+}
+/// @nodoc
+class _$GhLabeledEventConnectionDtoCopyWithImpl<$Res>
+    implements $GhLabeledEventConnectionDtoCopyWith<$Res> {
+  _$GhLabeledEventConnectionDtoCopyWithImpl(this._self, this._then);
+
+  final GhLabeledEventConnectionDto _self;
+  final $Res Function(GhLabeledEventConnectionDto) _then;
+
+/// Create a copy of GhLabeledEventConnectionDto
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? nodes = null,}) {
+  return _then(GhLabeledEventConnectionDto(
+nodes: null == nodes ? _self.nodes : nodes // ignore: cast_nullable_to_non_nullable
+as List<GhLabeledEventDto>,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+@JsonSerializable(createToJson: false)
+
+class _GhLabeledEventConnectionDto implements GhLabeledEventConnectionDto {
+  const _GhLabeledEventConnectionDto({required  List<GhLabeledEventDto> nodes}): _nodes = nodes;
+  factory _GhLabeledEventConnectionDto.fromJson(Map<String, dynamic> json) => _$GhLabeledEventConnectionDtoFromJson(json);
+
+ final  List<GhLabeledEventDto> _nodes;
+@override List<GhLabeledEventDto> get nodes {
+  if (_nodes is EqualUnmodifiableListView) return _nodes;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_nodes);
+}
+
+
+/// Create a copy of GhLabeledEventConnectionDto
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$GhLabeledEventConnectionDtoCopyWith<_GhLabeledEventConnectionDto> get copyWith => __$GhLabeledEventConnectionDtoCopyWithImpl<_GhLabeledEventConnectionDto>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _GhLabeledEventConnectionDto&&const DeepCollectionEquality().equals(other.nodes, _nodes));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_nodes));
+}
+
+@override
+String toString() {
+    return 'GhLabeledEventConnectionDto(nodes: $nodes)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$GhLabeledEventConnectionDtoCopyWith<$Res> implements $GhLabeledEventConnectionDtoCopyWith<$Res> {
+  factory _$GhLabeledEventConnectionDtoCopyWith(_GhLabeledEventConnectionDto value, $Res Function(_GhLabeledEventConnectionDto) _then) = __$GhLabeledEventConnectionDtoCopyWithImpl;
+@override @useResult
+$Res call({
+ List<GhLabeledEventDto> nodes
+});
+
+
+
+
+}
+/// @nodoc
+class __$GhLabeledEventConnectionDtoCopyWithImpl<$Res>
+    implements _$GhLabeledEventConnectionDtoCopyWith<$Res> {
+  __$GhLabeledEventConnectionDtoCopyWithImpl(this._self, this._then);
+
+  final _GhLabeledEventConnectionDto _self;
+  final $Res Function(_GhLabeledEventConnectionDto) _then;
+
+/// Create a copy of GhLabeledEventConnectionDto
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? nodes = null,}) {
+  return _then(_GhLabeledEventConnectionDto(
+nodes: null == nodes ? _self._nodes : nodes // ignore: cast_nullable_to_non_nullable
+as List<GhLabeledEventDto>,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
+mixin _$GhLabeledEventDto {
+
+ GhActorDto? get actor; GhLabelDto get label;
+/// Create a copy of GhLabeledEventDto
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$GhLabeledEventDtoCopyWith<GhLabeledEventDto> get copyWith => _$GhLabeledEventDtoCopyWithImpl<GhLabeledEventDto>(this as GhLabeledEventDto, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as GhLabeledEventDto;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is GhLabeledEventDto&&(identical(other.actor, _this.actor) || other.actor == _this.actor)&&(identical(other.label, _this.label) || other.label == _this.label));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as GhLabeledEventDto;
+  return Object.hash(runtimeType,_this.actor,_this.label);
+}
+
+@override
+String toString() {
+  final _this = this as GhLabeledEventDto;
+  return 'GhLabeledEventDto(actor: ${_this.actor}, label: ${_this.label})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $GhLabeledEventDtoCopyWith<$Res>  {
+  factory $GhLabeledEventDtoCopyWith(GhLabeledEventDto value, $Res Function(GhLabeledEventDto) _then) = _$GhLabeledEventDtoCopyWithImpl;
+@useResult
+$Res call({
+ GhActorDto? actor, GhLabelDto label
+});
+
+
+$GhActorDtoCopyWith<$Res>? get actor;$GhLabelDtoCopyWith<$Res> get label;
+
+}
+/// @nodoc
+class _$GhLabeledEventDtoCopyWithImpl<$Res>
+    implements $GhLabeledEventDtoCopyWith<$Res> {
+  _$GhLabeledEventDtoCopyWithImpl(this._self, this._then);
+
+  final GhLabeledEventDto _self;
+  final $Res Function(GhLabeledEventDto) _then;
+
+/// Create a copy of GhLabeledEventDto
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? actor = freezed,Object? label = null,}) {
+  return _then(GhLabeledEventDto(
+actor: freezed == actor ? _self.actor : actor // ignore: cast_nullable_to_non_nullable
+as GhActorDto?,label: null == label ? _self.label : label // ignore: cast_nullable_to_non_nullable
+as GhLabelDto,
+  ));
+}
+/// Create a copy of GhLabeledEventDto
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$GhActorDtoCopyWith<$Res>? get actor {
+    if (_self.actor == null) {
+    return null;
+  }
+
+  return $GhActorDtoCopyWith<$Res>(_self.actor!, (value) {
+    return _then(_self.copyWith(actor: value));
+  });
+}/// Create a copy of GhLabeledEventDto
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$GhLabelDtoCopyWith<$Res> get label {
+  
+  return $GhLabelDtoCopyWith<$Res>(_self.label, (value) {
+    return _then(_self.copyWith(label: value));
+  });
+}
+}
+
+
+
+/// @nodoc
+@JsonSerializable(createToJson: false)
+
+class _GhLabeledEventDto implements GhLabeledEventDto {
+  const _GhLabeledEventDto({required this.actor, required this.label});
+  factory _GhLabeledEventDto.fromJson(Map<String, dynamic> json) => _$GhLabeledEventDtoFromJson(json);
+
+@override final  GhActorDto? actor;
+@override final  GhLabelDto label;
+
+/// Create a copy of GhLabeledEventDto
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$GhLabeledEventDtoCopyWith<_GhLabeledEventDto> get copyWith => __$GhLabeledEventDtoCopyWithImpl<_GhLabeledEventDto>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _GhLabeledEventDto&&(identical(other.actor, actor) || other.actor == actor)&&(identical(other.label, label) || other.label == label));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,actor,label);
+}
+
+@override
+String toString() {
+    return 'GhLabeledEventDto(actor: $actor, label: $label)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$GhLabeledEventDtoCopyWith<$Res> implements $GhLabeledEventDtoCopyWith<$Res> {
+  factory _$GhLabeledEventDtoCopyWith(_GhLabeledEventDto value, $Res Function(_GhLabeledEventDto) _then) = __$GhLabeledEventDtoCopyWithImpl;
+@override @useResult
+$Res call({
+ GhActorDto? actor, GhLabelDto label
+});
+
+
+@override $GhActorDtoCopyWith<$Res>? get actor;@override $GhLabelDtoCopyWith<$Res> get label;
+
+}
+/// @nodoc
+class __$GhLabeledEventDtoCopyWithImpl<$Res>
+    implements _$GhLabeledEventDtoCopyWith<$Res> {
+  __$GhLabeledEventDtoCopyWithImpl(this._self, this._then);
+
+  final _GhLabeledEventDto _self;
+  final $Res Function(_GhLabeledEventDto) _then;
+
+/// Create a copy of GhLabeledEventDto
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? actor = freezed,Object? label = null,}) {
+  return _then(_GhLabeledEventDto(
+actor: freezed == actor ? _self.actor : actor // ignore: cast_nullable_to_non_nullable
+as GhActorDto?,label: null == label ? _self.label : label // ignore: cast_nullable_to_non_nullable
+as GhLabelDto,
+  ));
+}
+
+/// Create a copy of GhLabeledEventDto
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$GhActorDtoCopyWith<$Res>? get actor {
+    if (_self.actor == null) {
+    return null;
+  }
+
+  return $GhActorDtoCopyWith<$Res>(_self.actor!, (value) {
+    return _then(_self.copyWith(actor: value));
+  });
+}/// Create a copy of GhLabeledEventDto
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$GhLabelDtoCopyWith<$Res> get label {
+  
+  return $GhLabelDtoCopyWith<$Res>(_self.label, (value) {
+    return _then(_self.copyWith(label: value));
+  });
+}
 }
 
 

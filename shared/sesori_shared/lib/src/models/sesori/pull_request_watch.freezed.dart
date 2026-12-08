@@ -1151,4 +1151,152 @@ as bool,
 
 }
 
+
+/// @nodoc
+mixin _$PullRequestWatchMergeErrorResponse {
+
+@JsonKey(unknownEnumValue: PullRequestMergeFailureReason.unknown) PullRequestMergeFailureReason get reason;/// GitHub's own explanation of a [PullRequestMergeFailureReason.refused]
+/// merge; null otherwise.
+ String? get detail;
+/// Create a copy of PullRequestWatchMergeErrorResponse
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$PullRequestWatchMergeErrorResponseCopyWith<PullRequestWatchMergeErrorResponse> get copyWith => _$PullRequestWatchMergeErrorResponseCopyWithImpl<PullRequestWatchMergeErrorResponse>(this as PullRequestWatchMergeErrorResponse, _$identity);
+
+  /// Serializes this PullRequestWatchMergeErrorResponse to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as PullRequestWatchMergeErrorResponse;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PullRequestWatchMergeErrorResponse&&(identical(other.reason, _this.reason) || other.reason == _this.reason)&&(identical(other.detail, _this.detail) || other.detail == _this.detail));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as PullRequestWatchMergeErrorResponse;
+  return Object.hash(runtimeType,_this.reason,_this.detail);
+}
+
+@override
+String toString() {
+  final _this = this as PullRequestWatchMergeErrorResponse;
+  return 'PullRequestWatchMergeErrorResponse(reason: ${_this.reason}, detail: ${_this.detail})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $PullRequestWatchMergeErrorResponseCopyWith<$Res>  {
+  factory $PullRequestWatchMergeErrorResponseCopyWith(PullRequestWatchMergeErrorResponse value, $Res Function(PullRequestWatchMergeErrorResponse) _then) = _$PullRequestWatchMergeErrorResponseCopyWithImpl;
+@useResult
+$Res call({
+@JsonKey(unknownEnumValue: PullRequestMergeFailureReason.unknown) PullRequestMergeFailureReason reason, String? detail
+});
+
+
+
+
+}
+/// @nodoc
+class _$PullRequestWatchMergeErrorResponseCopyWithImpl<$Res>
+    implements $PullRequestWatchMergeErrorResponseCopyWith<$Res> {
+  _$PullRequestWatchMergeErrorResponseCopyWithImpl(this._self, this._then);
+
+  final PullRequestWatchMergeErrorResponse _self;
+  final $Res Function(PullRequestWatchMergeErrorResponse) _then;
+
+/// Create a copy of PullRequestWatchMergeErrorResponse
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? reason = null,Object? detail = freezed,}) {
+  return _then(PullRequestWatchMergeErrorResponse(
+reason: null == reason ? _self.reason : reason // ignore: cast_nullable_to_non_nullable
+as PullRequestMergeFailureReason,detail: freezed == detail ? _self.detail : detail // ignore: cast_nullable_to_non_nullable
+as String?,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class _PullRequestWatchMergeErrorResponse implements PullRequestWatchMergeErrorResponse {
+  const _PullRequestWatchMergeErrorResponse({@JsonKey(unknownEnumValue: PullRequestMergeFailureReason.unknown) required this.reason, required this.detail});
+  factory _PullRequestWatchMergeErrorResponse.fromJson(Map<String, dynamic> json) => _$PullRequestWatchMergeErrorResponseFromJson(json);
+
+@override@JsonKey(unknownEnumValue: PullRequestMergeFailureReason.unknown) final  PullRequestMergeFailureReason reason;
+/// GitHub's own explanation of a [PullRequestMergeFailureReason.refused]
+/// merge; null otherwise.
+@override final  String? detail;
+
+/// Create a copy of PullRequestWatchMergeErrorResponse
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$PullRequestWatchMergeErrorResponseCopyWith<_PullRequestWatchMergeErrorResponse> get copyWith => __$PullRequestWatchMergeErrorResponseCopyWithImpl<_PullRequestWatchMergeErrorResponse>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$PullRequestWatchMergeErrorResponseToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PullRequestWatchMergeErrorResponse&&(identical(other.reason, reason) || other.reason == reason)&&(identical(other.detail, detail) || other.detail == detail));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,reason,detail);
+}
+
+@override
+String toString() {
+    return 'PullRequestWatchMergeErrorResponse(reason: $reason, detail: $detail)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$PullRequestWatchMergeErrorResponseCopyWith<$Res> implements $PullRequestWatchMergeErrorResponseCopyWith<$Res> {
+  factory _$PullRequestWatchMergeErrorResponseCopyWith(_PullRequestWatchMergeErrorResponse value, $Res Function(_PullRequestWatchMergeErrorResponse) _then) = __$PullRequestWatchMergeErrorResponseCopyWithImpl;
+@override @useResult
+$Res call({
+@JsonKey(unknownEnumValue: PullRequestMergeFailureReason.unknown) PullRequestMergeFailureReason reason, String? detail
+});
+
+
+
+
+}
+/// @nodoc
+class __$PullRequestWatchMergeErrorResponseCopyWithImpl<$Res>
+    implements _$PullRequestWatchMergeErrorResponseCopyWith<$Res> {
+  __$PullRequestWatchMergeErrorResponseCopyWithImpl(this._self, this._then);
+
+  final _PullRequestWatchMergeErrorResponse _self;
+  final $Res Function(_PullRequestWatchMergeErrorResponse) _then;
+
+/// Create a copy of PullRequestWatchMergeErrorResponse
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? reason = null,Object? detail = freezed,}) {
+  return _then(_PullRequestWatchMergeErrorResponse(
+reason: null == reason ? _self.reason : reason // ignore: cast_nullable_to_non_nullable
+as PullRequestMergeFailureReason,detail: freezed == detail ? _self.detail : detail // ignore: cast_nullable_to_non_nullable
+as String?,
+  ));
+}
+
+
+}
+
 // dart format on

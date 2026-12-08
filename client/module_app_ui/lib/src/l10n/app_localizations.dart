@@ -6838,6 +6838,36 @@ abstract class AppLocalizations {
   /// **'Could not change auto-merge. Reconnect and try again.'**
   String get pullRequestWatchAutoMergeFailed;
 
+  /// Alert title after turning Auto-merge on for a ready pull request: the merge failed, so the switch went back off.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not merge the pull request'**
+  String get pullRequestWatchMergeFailed;
+
+  /// Alert message when GitHub refused the merge without saying why.
+  ///
+  /// In en, this message translates to:
+  /// **'GitHub did not merge it. Auto-merge stays off.'**
+  String get pullRequestWatchMergeRefused;
+
+  /// Alert message when the pull request got new commits since it was marked ready, so it was not merged.
+  ///
+  /// In en, this message translates to:
+  /// **'New commits arrived since it was marked ready. Auto-merge stays off.'**
+  String get pullRequestWatchMergeHeadMoved;
+
+  /// Alert message when GitHub gave no clear answer about the merge.
+  ///
+  /// In en, this message translates to:
+  /// **'GitHub did not confirm the merge. Check the pull request on GitHub.'**
+  String get pullRequestWatchMergeUnconfirmed;
+
+  /// Alert message when the computer gave a reason for the failed merge that this app version does not know.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-merge stays off. Check the pull request on GitHub.'**
+  String get pullRequestWatchMergeOtherReason;
+
   /// Destructive row in a watched pull request's detail card: the agent stops watching it.
   ///
   /// In en, this message translates to:

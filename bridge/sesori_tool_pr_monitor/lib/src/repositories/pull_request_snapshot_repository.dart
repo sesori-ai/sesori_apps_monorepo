@@ -162,6 +162,7 @@ class PullRequestSnapshotRepository({required final GhCliApi _api}) {
         GhMergeableStateDto.unknown => PullRequestMergeable.unknown,
       },
       headSha: pullRequest.headRefOid,
+      baseBranch: pullRequest.baseRefName,
       checks: [
         for (final context in contexts)
           if (_check(context: context) case final PullRequestCheck check) check,

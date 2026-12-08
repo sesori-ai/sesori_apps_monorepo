@@ -7,6 +7,7 @@ import "package:sesori_dart_core/src/api/session_api.dart";
 import "package:sesori_dart_core/src/capabilities/relay/relay_client.dart";
 import "package:sesori_dart_core/src/foundation/models/composer/prompt_send_failure.dart";
 import "package:sesori_dart_core/src/foundation/models/session_options/session_options_request_mode.dart";
+import "package:sesori_dart_core/src/repositories/models/pull_request_watch_auto_merge_result.dart";
 import "package:sesori_dart_core/src/repositories/models/send_to_session_result.dart";
 import "package:sesori_dart_core/src/repositories/models/session_abort_not_accepted_exception.dart";
 import "package:sesori_dart_core/src/repositories/models/session_fork_result.dart";
@@ -867,6 +868,45 @@ void main() {
 
       expect(unsupported, isA<SessionPinUnsupported>());
       expect(failed, isA<SessionPinFailure>());
+    });
+  });
+
+  group("setPullRequestWatchAutoMerge", () {
+    Future<PullRequestWatchAutoMergeResult> autoMergeFor({required ApiError error}) {
+      final api = MockSessionApi();
+      when(
+        () => api.setPullRequestWatchAutoMerge(sessionId: "s1", repository: "acme/web", number: 7, enabled: true),
+      ).thenAnswer((_) async => ApiResponse.error(error));
+      return SessionRepository(
+        api: api,
+      ).setPullRequestWatchAutoMerge(sessionId: "s1", repository: "acme/web", number: 7, enabled: true);
+    }
+
+    test("the bridge's 409 says why the ready pull request was not merged", () async {
+      final result = await autoMergeFor(
+        error: ApiError.nonSuccessCode(
+          errorCode: 409,
+          rawErrorString: jsonEncode(
+            const PullRequestWatchMergeErrorResponse(
+              reason: PullRequestMergeFailureReason.refused,
+              detail: "Required review is missing",
+            ).toJson(),
+          ),
+        ),
+      );
+
+      expect(
+        result,
+        isA<PullRequestWatchAutoMergeNotMerged>()
+            .having((value) => value.reason, "reason", PullRequestMergeFailureReason.refused)
+            .having((value) => value.detail, "detail", "Required review is missing"),
+      );
+    });
+
+    test("any other error is a failed change", () async {
+      final result = await autoMergeFor(error: ApiError.nonSuccessCode(errorCode: 409, rawErrorString: "conflict"));
+
+      expect(result, isA<PullRequestWatchAutoMergeFailure>());
     });
   });
 

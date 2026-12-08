@@ -21,6 +21,7 @@ const PullRequestSnapshot emptySnapshot = PullRequestSnapshot(
   state: PullRequestState.open,
   mergeable: PullRequestMergeable.mergeable,
   headSha: "head-1",
+  baseBranch: "main",
   checks: [],
   reviews: [],
   reviewSummaries: [],

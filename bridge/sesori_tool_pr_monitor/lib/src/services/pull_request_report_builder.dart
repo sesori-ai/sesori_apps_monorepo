@@ -39,6 +39,7 @@ class const PullRequestReportBuilder({
     required bool autoMergeEnabled,
     required PullRequestReadinessRetry? readinessFailure,
     required PullRequestMergeAttempt? mergeAttempt,
+    required String? retargetedFrom,
     required PullRequestReportOpening opening,
   }) {
     final stateSuffix = switch (snapshot.state) {
@@ -67,6 +68,7 @@ class const PullRequestReportBuilder({
         autoMergeEnabled: autoMergeEnabled,
         readinessFailure: readinessFailure,
         mergeAttempt: mergeAttempt,
+        retargetedFrom: retargetedFrom,
       ),
       if (snapshot.labels.isNotEmpty) "- Labels: ${snapshot.labels.join(", ")}",
       ?switch (snapshot.state) {
@@ -137,6 +139,7 @@ class const PullRequestReportBuilder({
         autoMergeEnabled: autoMergeEnabled,
         readinessFailure: readinessFailure,
         mergeAttempt: null,
+        retargetedFrom: null,
       ),
   ].join("\n");
 
@@ -184,6 +187,7 @@ class const PullRequestReportBuilder({
         autoMergeEnabled: autoMergeEnabled,
         readinessFailure: readinessFailure,
         mergeAttempt: null,
+        retargetedFrom: null,
       ),
       if (autoMergeEnabled && _readiness.hasReadyLabel(snapshot: snapshot)) _stuckMergeLine(target: target),
     ].join("\n");
@@ -258,6 +262,7 @@ class const PullRequestReportBuilder({
     required bool autoMergeEnabled,
     required PullRequestReadinessRetry? readinessFailure,
     required PullRequestMergeAttempt? mergeAttempt,
+    required String? retargetedFrom,
   }) {
     final ready = _readiness.hasReadyLabel(snapshot: snapshot);
     final blockers = ready || snapshot.state != PullRequestState.open
@@ -271,6 +276,8 @@ class const PullRequestReportBuilder({
       if (autoMergeEnabled) _autoMergeLine,
       if (readinessFailure != null) "- Readiness automation failed: ${readinessFailureText(retry: readinessFailure)}",
       if (mergeAttempt != null) "- ${mergeAttemptText(target: target, attempt: mergeAttempt)}",
+      if (retargetedFrom != null)
+        '- Retargeted from "$retargetedFrom" to "${snapshot.baseBranch}": readiness for the old base no longer applies.',
       if (blockers.isNotEmpty) "- Automatic readiness blocked by: ${blockers.join("; ")}.",
       if (!ready && snapshot.state == PullRequestState.open) _requiredNextStepLine(target: target),
     ];

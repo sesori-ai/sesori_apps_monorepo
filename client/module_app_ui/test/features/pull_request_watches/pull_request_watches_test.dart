@@ -327,6 +327,54 @@ void main() {
     await tester.pumpAndSettle(const Duration(seconds: 5));
   });
 
+  testWidgets("auto-merge on a ready pull request whose merge fails goes back off and shows GitHub's reason", (
+    tester,
+  ) async {
+    answerList([
+      _item(
+        number: 1,
+        title: "Add search",
+        status: const PullRequestWatchStatus.needsYou(reasons: [PullRequestWatchNeed.readyWithoutAutoMerge]),
+      ),
+    ]);
+    when(
+      () => sessions.setPullRequestWatchAutoMerge(
+        sessionId: any(named: "sessionId"),
+        repository: any(named: "repository"),
+        number: any(named: "number"),
+        enabled: any(named: "enabled"),
+      ),
+    ).thenAnswer(
+      (_) async => const PullRequestWatchAutoMergeNotMerged(
+        reason: PullRequestMergeFailureReason.refused,
+        detail: "At least 1 approving review is required.",
+      ),
+    );
+    await pump(
+      tester,
+      PullRequestWatchesList(
+        sessionId: null,
+        openExternalLink: ({required url, required mode}) async => true,
+        onOpenSession: ({
+          required projectId,
+          required projectName,
+          required sessionId,
+          required sessionTitle,
+        }) {},
+      ),
+    );
+
+    await tester.tap(find.text("Add search"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key("pull-request-watch-auto-merge")));
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<PregoSwitch>(find.byType(PregoSwitch)).value, isFalse);
+    expect(find.text("Could not merge the pull request"), findsOneWidget);
+    expect(find.text("At least 1 approving review is required."), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+  });
+
   testWidgets("a tap opens the detail card: every reason in full, GitHub, the session, and auto-merge in place", (
     tester,
   ) async {
@@ -347,8 +395,8 @@ void main() {
         enabled: any(named: "enabled"),
       ),
     ).thenAnswer(
-      (_) async => ApiResponse.success(
-        testSession(id: "session-1").copyWith(
+      (_) async => PullRequestWatchAutoMergeUpdated(
+        session: testSession(id: "session-1").copyWith(
           pullRequestWatches: [
             _item(number: 1, title: "Add search", status: _ciFailing, autoMerge: true).watch,
           ],

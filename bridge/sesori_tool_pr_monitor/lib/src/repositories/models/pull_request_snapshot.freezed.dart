@@ -15,7 +15,8 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$PullRequestSnapshot {
 
- String get title; String get url; PullRequestState get state; PullRequestMergeable get mergeable; String get headSha;/// Empty when the head commit has no CI at all.
+ String get title; String get url; PullRequestState get state; PullRequestMergeable get mergeable; String get headSha;/// The branch the PR merges into; a retarget withdraws the ready label.
+ String get baseBranch;/// Empty when the head commit has no CI at all.
  List<PullRequestCheck> get checks;/// The latest submitted review per reviewer.
  List<PullRequestReview> get reviews;/// Reviews with a non-blank body, plus changes-requested reviews that have
 /// no inline comments.
@@ -36,20 +37,20 @@ $PullRequestSnapshotCopyWith<PullRequestSnapshot> get copyWith => _$PullRequestS
 @override
 bool operator ==(Object other) {
   final _this = this as PullRequestSnapshot;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PullRequestSnapshot&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.url, _this.url) || other.url == _this.url)&&(identical(other.state, _this.state) || other.state == _this.state)&&(identical(other.mergeable, _this.mergeable) || other.mergeable == _this.mergeable)&&(identical(other.headSha, _this.headSha) || other.headSha == _this.headSha)&&const DeepCollectionEquality().equals(other.checks, _this.checks)&&const DeepCollectionEquality().equals(other.reviews, _this.reviews)&&const DeepCollectionEquality().equals(other.reviewSummaries, _this.reviewSummaries)&&const DeepCollectionEquality().equals(other.pendingReviewers, _this.pendingReviewers)&&const DeepCollectionEquality().equals(other.reviewThreads, _this.reviewThreads)&&(identical(other.issueCommentsTotal, _this.issueCommentsTotal) || other.issueCommentsTotal == _this.issueCommentsTotal)&&const DeepCollectionEquality().equals(other.issueComments, _this.issueComments)&&const DeepCollectionEquality().equals(other.labels, _this.labels));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PullRequestSnapshot&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.url, _this.url) || other.url == _this.url)&&(identical(other.state, _this.state) || other.state == _this.state)&&(identical(other.mergeable, _this.mergeable) || other.mergeable == _this.mergeable)&&(identical(other.headSha, _this.headSha) || other.headSha == _this.headSha)&&(identical(other.baseBranch, _this.baseBranch) || other.baseBranch == _this.baseBranch)&&const DeepCollectionEquality().equals(other.checks, _this.checks)&&const DeepCollectionEquality().equals(other.reviews, _this.reviews)&&const DeepCollectionEquality().equals(other.reviewSummaries, _this.reviewSummaries)&&const DeepCollectionEquality().equals(other.pendingReviewers, _this.pendingReviewers)&&const DeepCollectionEquality().equals(other.reviewThreads, _this.reviewThreads)&&(identical(other.issueCommentsTotal, _this.issueCommentsTotal) || other.issueCommentsTotal == _this.issueCommentsTotal)&&const DeepCollectionEquality().equals(other.issueComments, _this.issueComments)&&const DeepCollectionEquality().equals(other.labels, _this.labels));
 }
 
 
 @override
 int get hashCode {
   final _this = this as PullRequestSnapshot;
-  return Object.hash(runtimeType,_this.title,_this.url,_this.state,_this.mergeable,_this.headSha,const DeepCollectionEquality().hash(_this.checks),const DeepCollectionEquality().hash(_this.reviews),const DeepCollectionEquality().hash(_this.reviewSummaries),const DeepCollectionEquality().hash(_this.pendingReviewers),const DeepCollectionEquality().hash(_this.reviewThreads),_this.issueCommentsTotal,const DeepCollectionEquality().hash(_this.issueComments),const DeepCollectionEquality().hash(_this.labels));
+  return Object.hash(runtimeType,_this.title,_this.url,_this.state,_this.mergeable,_this.headSha,_this.baseBranch,const DeepCollectionEquality().hash(_this.checks),const DeepCollectionEquality().hash(_this.reviews),const DeepCollectionEquality().hash(_this.reviewSummaries),const DeepCollectionEquality().hash(_this.pendingReviewers),const DeepCollectionEquality().hash(_this.reviewThreads),_this.issueCommentsTotal,const DeepCollectionEquality().hash(_this.issueComments),const DeepCollectionEquality().hash(_this.labels));
 }
 
 @override
 String toString() {
   final _this = this as PullRequestSnapshot;
-  return 'PullRequestSnapshot(title: ${_this.title}, url: ${_this.url}, state: ${_this.state}, mergeable: ${_this.mergeable}, headSha: ${_this.headSha}, checks: ${_this.checks}, reviews: ${_this.reviews}, reviewSummaries: ${_this.reviewSummaries}, pendingReviewers: ${_this.pendingReviewers}, reviewThreads: ${_this.reviewThreads}, issueCommentsTotal: ${_this.issueCommentsTotal}, issueComments: ${_this.issueComments}, labels: ${_this.labels})';
+  return 'PullRequestSnapshot(title: ${_this.title}, url: ${_this.url}, state: ${_this.state}, mergeable: ${_this.mergeable}, headSha: ${_this.headSha}, baseBranch: ${_this.baseBranch}, checks: ${_this.checks}, reviews: ${_this.reviews}, reviewSummaries: ${_this.reviewSummaries}, pendingReviewers: ${_this.pendingReviewers}, reviewThreads: ${_this.reviewThreads}, issueCommentsTotal: ${_this.issueCommentsTotal}, issueComments: ${_this.issueComments}, labels: ${_this.labels})';
 }
 
 
@@ -60,7 +61,7 @@ abstract mixin class $PullRequestSnapshotCopyWith<$Res>  {
   factory $PullRequestSnapshotCopyWith(PullRequestSnapshot value, $Res Function(PullRequestSnapshot) _then) = _$PullRequestSnapshotCopyWithImpl;
 @useResult
 $Res call({
- String title, String url, PullRequestState state, PullRequestMergeable mergeable, String headSha, List<PullRequestCheck> checks, List<PullRequestReview> reviews, List<PullRequestComment> reviewSummaries, List<String> pendingReviewers, List<PullRequestReviewThread> reviewThreads, int issueCommentsTotal, List<PullRequestComment> issueComments, List<String> labels
+ String title, String url, PullRequestState state, PullRequestMergeable mergeable, String headSha, String baseBranch, List<PullRequestCheck> checks, List<PullRequestReview> reviews, List<PullRequestComment> reviewSummaries, List<String> pendingReviewers, List<PullRequestReviewThread> reviewThreads, int issueCommentsTotal, List<PullRequestComment> issueComments, List<String> labels
 });
 
 
@@ -77,13 +78,14 @@ class _$PullRequestSnapshotCopyWithImpl<$Res>
 
 /// Create a copy of PullRequestSnapshot
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? title = null,Object? url = null,Object? state = null,Object? mergeable = null,Object? headSha = null,Object? checks = null,Object? reviews = null,Object? reviewSummaries = null,Object? pendingReviewers = null,Object? reviewThreads = null,Object? issueCommentsTotal = null,Object? issueComments = null,Object? labels = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? title = null,Object? url = null,Object? state = null,Object? mergeable = null,Object? headSha = null,Object? baseBranch = null,Object? checks = null,Object? reviews = null,Object? reviewSummaries = null,Object? pendingReviewers = null,Object? reviewThreads = null,Object? issueCommentsTotal = null,Object? issueComments = null,Object? labels = null,}) {
   return _then(PullRequestSnapshot(
 title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
 as String,url: null == url ? _self.url : url // ignore: cast_nullable_to_non_nullable
 as String,state: null == state ? _self.state : state // ignore: cast_nullable_to_non_nullable
 as PullRequestState,mergeable: null == mergeable ? _self.mergeable : mergeable // ignore: cast_nullable_to_non_nullable
 as PullRequestMergeable,headSha: null == headSha ? _self.headSha : headSha // ignore: cast_nullable_to_non_nullable
+as String,baseBranch: null == baseBranch ? _self.baseBranch : baseBranch // ignore: cast_nullable_to_non_nullable
 as String,checks: null == checks ? _self.checks : checks // ignore: cast_nullable_to_non_nullable
 as List<PullRequestCheck>,reviews: null == reviews ? _self.reviews : reviews // ignore: cast_nullable_to_non_nullable
 as List<PullRequestReview>,reviewSummaries: null == reviewSummaries ? _self.reviewSummaries : reviewSummaries // ignore: cast_nullable_to_non_nullable
@@ -104,7 +106,7 @@ as List<String>,
 
 
 class _PullRequestSnapshot implements PullRequestSnapshot {
-  const _PullRequestSnapshot({required this.title, required this.url, required this.state, required this.mergeable, required this.headSha, required  List<PullRequestCheck> checks, required  List<PullRequestReview> reviews, required  List<PullRequestComment> reviewSummaries, required  List<String> pendingReviewers, required  List<PullRequestReviewThread> reviewThreads, required this.issueCommentsTotal, required  List<PullRequestComment> issueComments, required  List<String> labels}): _checks = checks,_reviews = reviews,_reviewSummaries = reviewSummaries,_pendingReviewers = pendingReviewers,_reviewThreads = reviewThreads,_issueComments = issueComments,_labels = labels;
+  const _PullRequestSnapshot({required this.title, required this.url, required this.state, required this.mergeable, required this.headSha, required this.baseBranch, required  List<PullRequestCheck> checks, required  List<PullRequestReview> reviews, required  List<PullRequestComment> reviewSummaries, required  List<String> pendingReviewers, required  List<PullRequestReviewThread> reviewThreads, required this.issueCommentsTotal, required  List<PullRequestComment> issueComments, required  List<String> labels}): _checks = checks,_reviews = reviews,_reviewSummaries = reviewSummaries,_pendingReviewers = pendingReviewers,_reviewThreads = reviewThreads,_issueComments = issueComments,_labels = labels;
   
 
 @override final  String title;
@@ -112,6 +114,8 @@ class _PullRequestSnapshot implements PullRequestSnapshot {
 @override final  PullRequestState state;
 @override final  PullRequestMergeable mergeable;
 @override final  String headSha;
+/// The branch the PR merges into; a retarget withdraws the ready label.
+@override final  String baseBranch;
 /// Empty when the head commit has no CI at all.
  final  List<PullRequestCheck> _checks;
 /// Empty when the head commit has no CI at all.
@@ -189,18 +193,18 @@ _$PullRequestSnapshotCopyWith<_PullRequestSnapshot> get copyWith => __$PullReque
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PullRequestSnapshot&&(identical(other.title, title) || other.title == title)&&(identical(other.url, url) || other.url == url)&&(identical(other.state, state) || other.state == state)&&(identical(other.mergeable, mergeable) || other.mergeable == mergeable)&&(identical(other.headSha, headSha) || other.headSha == headSha)&&const DeepCollectionEquality().equals(other.checks, _checks)&&const DeepCollectionEquality().equals(other.reviews, _reviews)&&const DeepCollectionEquality().equals(other.reviewSummaries, _reviewSummaries)&&const DeepCollectionEquality().equals(other.pendingReviewers, _pendingReviewers)&&const DeepCollectionEquality().equals(other.reviewThreads, _reviewThreads)&&(identical(other.issueCommentsTotal, issueCommentsTotal) || other.issueCommentsTotal == issueCommentsTotal)&&const DeepCollectionEquality().equals(other.issueComments, _issueComments)&&const DeepCollectionEquality().equals(other.labels, _labels));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PullRequestSnapshot&&(identical(other.title, title) || other.title == title)&&(identical(other.url, url) || other.url == url)&&(identical(other.state, state) || other.state == state)&&(identical(other.mergeable, mergeable) || other.mergeable == mergeable)&&(identical(other.headSha, headSha) || other.headSha == headSha)&&(identical(other.baseBranch, baseBranch) || other.baseBranch == baseBranch)&&const DeepCollectionEquality().equals(other.checks, _checks)&&const DeepCollectionEquality().equals(other.reviews, _reviews)&&const DeepCollectionEquality().equals(other.reviewSummaries, _reviewSummaries)&&const DeepCollectionEquality().equals(other.pendingReviewers, _pendingReviewers)&&const DeepCollectionEquality().equals(other.reviewThreads, _reviewThreads)&&(identical(other.issueCommentsTotal, issueCommentsTotal) || other.issueCommentsTotal == issueCommentsTotal)&&const DeepCollectionEquality().equals(other.issueComments, _issueComments)&&const DeepCollectionEquality().equals(other.labels, _labels));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,title,url,state,mergeable,headSha,const DeepCollectionEquality().hash(_checks),const DeepCollectionEquality().hash(_reviews),const DeepCollectionEquality().hash(_reviewSummaries),const DeepCollectionEquality().hash(_pendingReviewers),const DeepCollectionEquality().hash(_reviewThreads),issueCommentsTotal,const DeepCollectionEquality().hash(_issueComments),const DeepCollectionEquality().hash(_labels));
+    return Object.hash(runtimeType,title,url,state,mergeable,headSha,baseBranch,const DeepCollectionEquality().hash(_checks),const DeepCollectionEquality().hash(_reviews),const DeepCollectionEquality().hash(_reviewSummaries),const DeepCollectionEquality().hash(_pendingReviewers),const DeepCollectionEquality().hash(_reviewThreads),issueCommentsTotal,const DeepCollectionEquality().hash(_issueComments),const DeepCollectionEquality().hash(_labels));
 }
 
 @override
 String toString() {
-    return 'PullRequestSnapshot(title: $title, url: $url, state: $state, mergeable: $mergeable, headSha: $headSha, checks: $checks, reviews: $reviews, reviewSummaries: $reviewSummaries, pendingReviewers: $pendingReviewers, reviewThreads: $reviewThreads, issueCommentsTotal: $issueCommentsTotal, issueComments: $issueComments, labels: $labels)';
+    return 'PullRequestSnapshot(title: $title, url: $url, state: $state, mergeable: $mergeable, headSha: $headSha, baseBranch: $baseBranch, checks: $checks, reviews: $reviews, reviewSummaries: $reviewSummaries, pendingReviewers: $pendingReviewers, reviewThreads: $reviewThreads, issueCommentsTotal: $issueCommentsTotal, issueComments: $issueComments, labels: $labels)';
 }
 
 
@@ -211,7 +215,7 @@ abstract mixin class _$PullRequestSnapshotCopyWith<$Res> implements $PullRequest
   factory _$PullRequestSnapshotCopyWith(_PullRequestSnapshot value, $Res Function(_PullRequestSnapshot) _then) = __$PullRequestSnapshotCopyWithImpl;
 @override @useResult
 $Res call({
- String title, String url, PullRequestState state, PullRequestMergeable mergeable, String headSha, List<PullRequestCheck> checks, List<PullRequestReview> reviews, List<PullRequestComment> reviewSummaries, List<String> pendingReviewers, List<PullRequestReviewThread> reviewThreads, int issueCommentsTotal, List<PullRequestComment> issueComments, List<String> labels
+ String title, String url, PullRequestState state, PullRequestMergeable mergeable, String headSha, String baseBranch, List<PullRequestCheck> checks, List<PullRequestReview> reviews, List<PullRequestComment> reviewSummaries, List<String> pendingReviewers, List<PullRequestReviewThread> reviewThreads, int issueCommentsTotal, List<PullRequestComment> issueComments, List<String> labels
 });
 
 
@@ -228,13 +232,14 @@ class __$PullRequestSnapshotCopyWithImpl<$Res>
 
 /// Create a copy of PullRequestSnapshot
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? title = null,Object? url = null,Object? state = null,Object? mergeable = null,Object? headSha = null,Object? checks = null,Object? reviews = null,Object? reviewSummaries = null,Object? pendingReviewers = null,Object? reviewThreads = null,Object? issueCommentsTotal = null,Object? issueComments = null,Object? labels = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? title = null,Object? url = null,Object? state = null,Object? mergeable = null,Object? headSha = null,Object? baseBranch = null,Object? checks = null,Object? reviews = null,Object? reviewSummaries = null,Object? pendingReviewers = null,Object? reviewThreads = null,Object? issueCommentsTotal = null,Object? issueComments = null,Object? labels = null,}) {
   return _then(_PullRequestSnapshot(
 title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
 as String,url: null == url ? _self.url : url // ignore: cast_nullable_to_non_nullable
 as String,state: null == state ? _self.state : state // ignore: cast_nullable_to_non_nullable
 as PullRequestState,mergeable: null == mergeable ? _self.mergeable : mergeable // ignore: cast_nullable_to_non_nullable
 as PullRequestMergeable,headSha: null == headSha ? _self.headSha : headSha // ignore: cast_nullable_to_non_nullable
+as String,baseBranch: null == baseBranch ? _self.baseBranch : baseBranch // ignore: cast_nullable_to_non_nullable
 as String,checks: null == checks ? _self._checks : checks // ignore: cast_nullable_to_non_nullable
 as List<PullRequestCheck>,reviews: null == reviews ? _self._reviews : reviews // ignore: cast_nullable_to_non_nullable
 as List<PullRequestReview>,reviewSummaries: null == reviewSummaries ? _self._reviewSummaries : reviewSummaries // ignore: cast_nullable_to_non_nullable

@@ -107,7 +107,9 @@ sealed class StopPullRequestWatchRequest with _$StopPullRequestWatchRequest {
 
 /// Request body for `POST /session/pull-request-watch/auto-merge`: turns
 /// auto-merge on or off for one session's watch, and answers with the updated
-/// session. The agent is not told.
+/// session. The agent is not told. Turning it on for a PR that is already
+/// ready merges it at once; when that merge fails, auto-merge stays off and
+/// the answer is a 409 with a [PullRequestWatchMergeErrorResponse].
 @Freezed(fromJson: true, toJson: true)
 sealed class SetPullRequestWatchAutoMergeRequest with _$SetPullRequestWatchAutoMergeRequest {
   const factory({
@@ -121,4 +123,35 @@ sealed class SetPullRequestWatchAutoMergeRequest with _$SetPullRequestWatchAutoM
   }) = _SetPullRequestWatchAutoMergeRequest;
 
   factory fromJson(Map<String, dynamic> json) => _$SetPullRequestWatchAutoMergeRequestFromJson(json);
+}
+
+/// Why the merge made by turning auto-merge on for a ready PR did not happen.
+enum PullRequestMergeFailureReason() {
+  /// GitHub refused it, for example for a missing review or failing required
+  /// checks.
+  refused,
+
+  /// New commits arrived since the PR was last checked.
+  headMoved,
+
+  /// GitHub gave no clear answer, so the merge may or may not have happened.
+  unconfirmed,
+
+  /// A reason this build does not know.
+  unknown,
+}
+
+/// The 409 body of `POST /session/pull-request-watch/auto-merge` when the
+/// merge failed and auto-merge stayed off.
+@Freezed(fromJson: true, toJson: true)
+sealed class PullRequestWatchMergeErrorResponse with _$PullRequestWatchMergeErrorResponse {
+  const factory({
+    @JsonKey(unknownEnumValue: PullRequestMergeFailureReason.unknown) required PullRequestMergeFailureReason reason,
+
+    /// GitHub's own explanation of a [PullRequestMergeFailureReason.refused]
+    /// merge; null otherwise.
+    required String? detail,
+  }) = _PullRequestWatchMergeErrorResponse;
+
+  factory fromJson(Map<String, dynamic> json) => _$PullRequestWatchMergeErrorResponseFromJson(json);
 }

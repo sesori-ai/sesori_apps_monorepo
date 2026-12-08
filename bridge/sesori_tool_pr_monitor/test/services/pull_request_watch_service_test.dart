@@ -1,6 +1,6 @@
 import "package:clock/clock.dart";
 import "package:sesori_shared/sesori_shared.dart"
-    show PullRequestWatchNeed, PullRequestWatchStatus, SessionPullRequestWatch;
+    show PullRequestMergeFailureReason, PullRequestWatchNeed, PullRequestWatchStatus, SessionPullRequestWatch;
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 import "package:sesori_tool_pr_monitor/src/listeners/pull_request_poll_listener.dart";
 import "package:sesori_tool_pr_monitor/src/models/gh_cli_exception.dart";
@@ -583,6 +583,54 @@ void main() {
       expect(h.actions.calls, ["add label", "merge head-1"]);
     });
 
+    test("a refused auto-merge lists the PR to merge, and only new activity tries it again", () async {
+      await h.watch(sessionId: "s1", autoMerge: true);
+      h.actions.mergeOutcome = const PullRequestMergeRejected(reason: "Required review is missing", cause: null);
+      await settle(snapshot: passing);
+      expect(h.actions.calls, ["add label", "merge head-1"]);
+      expect(h.host.sent.single.guidance, contains("Auto-merge failed after the ready label was added"));
+
+      // Unchanged polls never retry, and the PR waits for someone.
+      h.snapshots.enqueue(ready);
+      await h.poll(after: const Duration(minutes: 2));
+      await h.poll(after: const Duration(minutes: 10));
+      expect(h.actions.calls, ["add label", "merge head-1"]);
+      expect(h.storedStatus(sessionId: "s1"), {
+        "kind": "needsYou",
+        "reasons": ["readyWithoutAutoMerge"],
+      });
+
+      // An approval is new activity: the report it brings tries once more.
+      h.actions.mergeOutcome = const PullRequestMerged(labelError: null);
+      await settle(
+        snapshot: ready.copyWith(
+          reviews: [
+            PullRequestReview(
+              login: "reviewer",
+              state: PullRequestReviewState.approved,
+              submittedAt: h.now,
+            ),
+          ],
+        ),
+      );
+      expect(h.actions.calls, ["add label", "merge head-1", "merge head-1"]);
+      expect(h.host.sent.last.guidance, contains("Auto-merge succeeded"));
+    });
+
+    test("a push whose label withdrawal fails never retries a refused auto-merge", () async {
+      await h.watch(sessionId: "s1", autoMerge: true);
+      h.actions.mergeOutcome = const PullRequestMergeRejected(reason: "Required review is missing", cause: null);
+      await settle(snapshot: passing);
+      h.snapshots.enqueue(ready);
+      await h.poll(after: const Duration(minutes: 2));
+
+      h.actions.labelFailure = Exception("label API down");
+      await settle(snapshot: ready.copyWith(headSha: "head-2"));
+
+      expect(h.actions.calls.where((call) => call.startsWith("merge")), ["merge head-1"]);
+      expect(h.actions.calls, contains("remove label"));
+    });
+
     test("without auto-merge the label hands the PR to a human: no merge and no idle reminder", () async {
       await h.watch(sessionId: "s1");
       await settle(snapshot: passing);
@@ -648,6 +696,131 @@ void main() {
       expect(h.actions.calls, ["remove label", "add label", "merge head-2"]);
     });
 
+    group("the user's own auto-merge switch", () {
+      // Marking ready accepted the bot's summary, which has no Sesori reply.
+      final handedOff = ready.copyWith(
+        issueComments: [comment(id: "c1", author: "bot", at: "2026-11-25T12:00:30Z")],
+        issueCommentsTotal: 1,
+      );
+
+      Future<void> watchHandedOff() async {
+        await h.watch(sessionId: "s1");
+        h.snapshots.enqueue(handedOff);
+        await h.poll();
+        expect(h.storedStatus(sessionId: "s1"), {
+          "kind": "needsYou",
+          "reasons": ["readyWithoutAutoMerge"],
+        });
+      }
+
+      test("on a ready PR merges it at once at the polled head and lists it merged", () async {
+        await watchHandedOff();
+        h.snapshots.enqueue(handedOff.copyWith(state: PullRequestState.merged));
+
+        expect(
+          await h.service.setAutoMergeByUser(sessionId: "s1", target: target, enabled: true),
+          isA<PullRequestUserAutoMergeApplied>(),
+        );
+        expect(h.actions.calls, ["merge head-1"], reason: "the ready label stays: it is the user's approval");
+        expect(h.storedStatus(sessionId: "s1"), {
+          "kind": "merged",
+          "mergedAt": h.now.millisecondsSinceEpoch,
+          "autoMerged": true,
+        });
+        await pumpEventQueue();
+        expect(h.sentTo, ["s1"], reason: "the agent hears of the merge right away");
+        expect(h.store.sessionRecords["s1"]?.values.single["autoMerge"], isTrue);
+      });
+
+      test("on a ready label someone else added removes it instead of merging", () async {
+        await watchHandedOff();
+        h.actions.readyLabelBySelf = false;
+
+        expect(
+          await h.service.setAutoMergeByUser(sessionId: "s1", target: target, enabled: true),
+          isA<PullRequestUserAutoMergeApplied>(),
+        );
+        expect(h.actions.calls, ["remove label"], reason: "only a fresh judgment may merge it");
+        expect(h.store.sessionRecords["s1"]?.values.single["autoMerge"], isTrue);
+      });
+
+      test("on a label whose withdrawal is still retried removes it instead of merging", () async {
+        await watchHandedOff();
+        h.actions.labelFailure = const GhCliCommandFailedException(exitCode: 1, httpStatus: 403, detail: "forbidden");
+        h.snapshots.enqueue(handedOff.copyWith(baseBranch: "release"));
+        await h.poll();
+        h.actions.labelFailure = null;
+
+        expect(
+          await h.service.setAutoMergeByUser(sessionId: "s1", target: target, enabled: true),
+          isA<PullRequestUserAutoMergeApplied>(),
+        );
+        expect(h.actions.calls, ["remove label", "remove label"], reason: "the retarget took its approval");
+      });
+
+      test("a failed merge leaves auto-merge off and says why", () async {
+        await watchHandedOff();
+        h.actions.mergeOutcome = const PullRequestMergeRejected(reason: "Required review is missing", cause: null);
+
+        expect(
+          await h.service.setAutoMergeByUser(sessionId: "s1", target: target, enabled: true),
+          isA<PullRequestUserAutoMergeNotMerged>()
+              .having((result) => result.reason, "reason", PullRequestMergeFailureReason.refused)
+              .having((result) => result.detail, "detail", "Required review is missing"),
+        );
+        expect(h.actions.calls, ["merge head-1"]);
+        expect(h.store.sessionRecords["s1"]?.values.single["autoMerge"], isFalse);
+        expect(h.storedStatus(sessionId: "s1"), {
+          "kind": "needsYou",
+          "reasons": ["readyWithoutAutoMerge"],
+        });
+      });
+
+      test("a merge that finds a conflict lists the PR for the agent", () async {
+        await watchHandedOff();
+        h.actions.mergeOutcome = const PullRequestMergeRejected(reason: "Pull request is not mergeable", cause: null);
+        h.snapshots.enqueue(handedOff.copyWith(mergeable: PullRequestMergeable.conflicting));
+
+        expect(
+          await h.service.setAutoMergeByUser(sessionId: "s1", target: target, enabled: true),
+          isA<PullRequestUserAutoMergeNotMerged>(),
+        );
+        expect((h.storedStatus(sessionId: "s1") as Map?)?["reasons"], contains("conflict"));
+      });
+
+      test("on a PR without the ready label only turns auto-merge on", () async {
+        await h.watch(sessionId: "s1");
+        h.snapshots.enqueue(passing);
+        await h.poll();
+
+        expect(
+          await h.service.setAutoMergeByUser(sessionId: "s1", target: target, enabled: true),
+          isA<PullRequestUserAutoMergeApplied>(),
+        );
+        expect(h.actions.calls, isEmpty);
+        expect(h.store.sessionRecords["s1"]?.values.single["autoMerge"], isTrue);
+      });
+    });
+
+    test("after a restart a ready label on a head no report showed is withdrawn at once", () async {
+      await h.watch(sessionId: "s1");
+      await settle(snapshot: ready);
+      expect(h.host.sent, hasLength(1));
+
+      h.service = h.build();
+      await h.service.resume();
+      await h.poll();
+      expect(h.actions.calls, isEmpty, reason: "the label is on the head the last report showed");
+
+      h.service = h.build();
+      await h.service.resume();
+      h.snapshots.enqueue(ready.copyWith(headSha: "head-2"));
+      await h.poll();
+      expect(h.actions.calls, ["remove label"], reason: "a push while the bridge was off");
+      expect(h.host.sent, hasLength(2));
+      expect(h.host.sent.last.guidance, contains("- Ready: NO"));
+    });
+
     test("a push withdraws the ready label at once, and a later quiet report adds it back", () async {
       await h.watch(sessionId: "s1");
       await settle(snapshot: ready);
@@ -667,6 +840,19 @@ void main() {
       await settle(snapshot: passing.copyWith(headSha: "head-2"));
       expect(h.actions.calls, ["remove label", "add label"]);
       expect(h.host.sent.last.guidance, contains("- Ready: YES"));
+    });
+
+    test("a retarget to another base withdraws the ready label instead of merging, and says why", () async {
+      await h.watch(sessionId: "s1", autoMerge: true);
+      h.actions.mergeOutcome = const PullRequestMergeRejected(reason: "Required review is missing", cause: null);
+      await settle(snapshot: passing);
+      expect(h.actions.calls, ["add label", "merge head-1"]);
+      h.actions.mergeOutcome = const PullRequestMerged(labelError: null);
+
+      h.snapshots.enqueue(ready.copyWith(baseBranch: "release"));
+      await h.poll();
+      expect(h.actions.calls, ["add label", "merge head-1", "remove label"]);
+      expect(h.host.sent.last.guidance, contains('- Retargeted from "main" to "release"'));
     });
 
     test("a failed label change reports at once, retries each poll, and reports again once it works", () async {

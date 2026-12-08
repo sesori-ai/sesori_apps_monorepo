@@ -60,6 +60,7 @@ void main() {
       expect(snapshot.state, PullRequestState.open);
       expect(snapshot.mergeable, PullRequestMergeable.mergeable);
       expect(snapshot.headSha, "0123456789abcdef0123456789abcdef01234567");
+      expect(snapshot.baseBranch, "main");
       expect(snapshot.labels, ["agent-ready", "Needs-Review"]);
       expect(snapshot.pendingReviewers, ["reviewer-a", "core-team", "review-bot"]);
     });
@@ -298,6 +299,7 @@ String _pullRequestJson({
           "state": "OPEN",
           "mergeable": mergeable,
           "headRefOid": "abc",
+          "baseRefName": "main",
           "commits": {
             "nodes": [
               {

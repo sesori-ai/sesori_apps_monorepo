@@ -9,6 +9,7 @@ import "../../capabilities/server_connection/connection_service.dart";
 import "../../capabilities/server_connection/models/connection_status.dart";
 import "../../capabilities/server_connection/target_bridge_change_tracker.dart";
 import "../../logging/logging.dart";
+import "../../repositories/models/pull_request_watch_auto_merge_result.dart";
 import "../../repositories/models/pull_request_watch_list_result.dart";
 import "../../repositories/pull_request_watch_repository.dart";
 import "../../repositories/session_repository.dart";
@@ -104,41 +105,48 @@ class PullRequestWatchListCubit({
   }
 
   /// Turns the bridge's auto-merge for [item] on or off. The mark moves at
-  /// once; the bridge's answer decides where it ends, and false means it went
-  /// back.
-  Future<bool> setAutoMerge({required PullRequestWatchListItem item, required bool enabled}) async {
+  /// once; the bridge's answer decides where it ends. Turning it on for a
+  /// ready pull request merges it, and a failed merge puts the mark back.
+  Future<PullRequestAutoMergeChange> setAutoMerge({
+    required PullRequestWatchListItem item,
+    required bool enabled,
+  }) async {
     final key = item.key;
     final pending = (enabled: enabled, request: ++_autoMergeRequests);
     _pendingAutoMerge[key] = pending;
     _emitLoaded();
-    final response = await _sessionRepository.setPullRequestWatchAutoMerge(
+    final result = await _sessionRepository.setPullRequestWatchAutoMerge(
       sessionId: key.sessionId,
       repository: key.repository,
       number: key.number,
       enabled: enabled,
     );
-    if (isClosed) return false;
-    if (response case ErrorResponse(:final error)) {
+    final PullRequestAutoMergeChange change = switch (result) {
+      PullRequestWatchAutoMergeUpdated() => const PullRequestAutoMergeChanged(),
+      PullRequestWatchAutoMergeNotMerged(:final reason, :final detail) => PullRequestAutoMergeNotMerged(
+        reason: reason,
+        detail: detail,
+      ),
+      PullRequestWatchAutoMergeFailure() => const PullRequestAutoMergeChangeFailed(),
+    };
+    if (isClosed) return change;
+    if (result case PullRequestWatchAutoMergeFailure(:final error)) {
       logw("Failed to turn auto-merge ${enabled ? "on" : "off"} for ${key.repository}#${key.number}", error);
     }
     // A newer tap owns the mark until its own answer settles it.
-    if (_pendingAutoMerge[key] != pending) return response is SuccessResponse;
+    if (_pendingAutoMerge[key] != pending) return change;
     _pendingAutoMerge.remove(key);
-    switch (response) {
-      case SuccessResponse(:final data):
-        final updated = data.pullRequestWatches.where(
-          (watch) => watch.repository == key.repository && watch.number == key.number,
-        );
-        _watches = [
-          for (final listed in _watches)
-            if (listed.key == key && updated.isNotEmpty) listed.copyWith(watch: updated.first) else listed,
-        ];
-        _emitLoaded();
-        return true;
-      case ErrorResponse():
-        _emitLoaded();
-        return false;
+    if (result case PullRequestWatchAutoMergeUpdated(session: final data)) {
+      final updated = data.pullRequestWatches.where(
+        (watch) => watch.repository == key.repository && watch.number == key.number,
+      );
+      _watches = [
+        for (final listed in _watches)
+          if (listed.key == key && updated.isNotEmpty) listed.copyWith(watch: updated.first) else listed,
+      ];
     }
+    _emitLoaded();
+    return change;
   }
 
   /// Stops the session's watch of [item]'s pull request. The row shows that

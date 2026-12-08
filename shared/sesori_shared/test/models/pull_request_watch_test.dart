@@ -61,4 +61,11 @@ void main() {
       const PullRequestWatchStatus.needsYou(reasons: [PullRequestWatchNeed.conflict, PullRequestWatchNeed.unknown]),
     );
   });
+
+  test("a merge failure reason from a newer bridge reads as unknown", () {
+    expect(
+      PullRequestWatchMergeErrorResponse.fromJson({"reason": "rateLimited", "detail": null}),
+      const PullRequestWatchMergeErrorResponse(reason: PullRequestMergeFailureReason.unknown, detail: null),
+    );
+  });
 }
