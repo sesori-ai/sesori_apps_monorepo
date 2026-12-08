@@ -26,6 +26,7 @@ import "scroll_follow_tracker.dart";
 import "sent_bubble_landing.dart";
 import "session_fork_flow.dart";
 import "session_launch_submission_view.dart";
+import "side_chat_merged_row.dart";
 import "system_message_card.dart";
 import "transcript_glide_activity.dart";
 import "transcript_jump_notifier.dart";
@@ -1865,6 +1866,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
     }
     final createdAtMs = message.info.time?.created;
     if (_handoffRow(message: message) case final handoff?) return _revealable(createdAtMs: createdAtMs, child: handoff);
+    final mergedSideChat = _mergedSideChat(message: message);
     final card = switch (message.info) {
       // The launch bubble's echo keeps easing like the bubble it replaced.
       MessageUser() when entryId == _launchSlotRowId => _deliveredPromptRow(message: message),
@@ -1879,6 +1881,15 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
         streamingText: streamingText,
         createdAtMs: createdAtMs,
         end: null,
+      ),
+      // A merged side chat folds to one step-like line, inset as a reply's
+      // steps are, so its summary reads only when asked for.
+      MessageAssistant(sender: MessageSender.sesori, :final id) when mergedSideChat != null => _endingInterruptedTurn(
+        messageId: id,
+        child: Padding(
+          padding: _kReplyPadding,
+          child: SideChatMergedRow(exchanges: mergedSideChat.exchanges, summary: mergedSideChat.summary),
+        ),
       ),
       MessageAssistant(:final id, :final sender) => _endingInterruptedTurn(
         messageId: id,
@@ -1926,6 +1937,17 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
       ),
     };
     return _revealable(createdAtMs: createdAtMs, child: card);
+  }
+
+  /// The merged side chat a Sesori notice carries: its exchange count and the
+  /// summary that was sent. Null for any other message.
+  static ({int exchanges, String summary})? _mergedSideChat({required MessageWithParts message}) {
+    for (final part in message.parts) {
+      if (part case MessagePartText(mergedSideChatExchanges: final exchanges?, :final text)) {
+        return (exchanges: exchanges, summary: text);
+      }
+    }
+    return null;
   }
 
   /// An agent reply's row: what it streamed, then, once the turn stopped or

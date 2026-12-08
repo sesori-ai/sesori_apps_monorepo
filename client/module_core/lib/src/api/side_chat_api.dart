@@ -26,4 +26,14 @@ class SideChatApi({required final RelayHttpApiClient _client}) {
         body: request,
         timeout: _askTimeout,
       );
+
+  /// The bridge answers once it has taken the merge on and summarizes on its
+  /// own afterwards, so the default timeout fits.
+  Future<ApiResponse<SuccessEmptyResponse>> mergeSideChat({required MergeSideChatRequest request}) =>
+      _client.postWithTimeout(
+        "/session/side-chats/merge",
+        fromJson: SuccessEmptyResponse.fromJson,
+        body: request,
+        timeout: RelayHttpApiClient.defaultRequestTimeout,
+      );
 }
