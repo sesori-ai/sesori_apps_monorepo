@@ -17,16 +17,20 @@ class DesktopSidePanelCubit({required final DesktopInstanceRepository repository
   double? _reopenWidth;
   Future<void> _writes = Future<void>.value();
 
+  /// Whether the user has changed or committed the layout, which a restore
+  /// still on its way must not overwrite.
+  bool _touched = false;
+
   this : super(const DesktopSidePanelLayout()) {
     _writes = _restore();
   }
 
   Future<void> _restore() async {
-    final initial = state;
     try {
       final layout = await repository.readSidePanelLayout();
-      // The user can drag, toggle or pick a tab while the disk read is pending.
-      if (!isClosed && identical(state, initial)) {
+      // The user can drag, toggle or pick a tab while the disk read is pending,
+      // even a drag that leaves the width as it was.
+      if (!isClosed && !_touched) {
         emit(layout.copyWith(width: layout.width.clamp(minWidth, maxWidth)));
       }
     } on Object catch (error, stackTrace) {
@@ -36,10 +40,12 @@ class DesktopSidePanelCubit({required final DesktopInstanceRepository repository
 
   /// Drag updates are memory-only; the view commits once the gesture ends.
   void resize({required double width}) {
+    _touched = true;
     emit(state.copyWith(width: width.clamp(minWidth, maxWidth)));
   }
 
   Future<void> toggleHidden() {
+    _touched = true;
     final reopening = state.hidden;
     emit(state.copyWith(hidden: !reopening, width: reopening ? _reopenWidth ?? state.width : state.width));
     if (reopening) _reopenWidth = null;
@@ -50,6 +56,7 @@ class DesktopSidePanelCubit({required final DesktopInstanceRepository repository
   /// squeezed width while it slides out, so nothing jumps, and reopens at
   /// [reopenWidth], the width the drag began from.
   Future<void> hideFromDrag({required double reopenWidth}) {
+    _touched = true;
     _reopenWidth = reopenWidth;
     emit(state.copyWith(hidden: true));
     return saveLayout();
@@ -58,6 +65,7 @@ class DesktopSidePanelCubit({required final DesktopInstanceRepository repository
   /// Shows [tab], revealing the panel when it is hidden.
   Future<void> selectTab({required DesktopSidePanelTab tab}) {
     if (state.tab == tab && !state.hidden) return _writes;
+    _touched = true;
     final revealing = state.hidden;
     emit(state.copyWith(tab: tab, hidden: false, width: revealing ? _reopenWidth ?? state.width : state.width));
     if (revealing) _reopenWidth = null;
@@ -65,6 +73,7 @@ class DesktopSidePanelCubit({required final DesktopInstanceRepository repository
   }
 
   Future<void> saveLayout() {
+    _touched = true;
     final layout = state.copyWith(width: _reopenWidth ?? state.width);
     return _writes = _writes.then((_) async {
       try {
