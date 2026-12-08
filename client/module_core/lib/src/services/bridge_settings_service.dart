@@ -11,8 +11,9 @@ import "../logging/logging.dart";
 import "../repositories/bridge_settings_repository.dart";
 import "../repositories/models/bridge_settings_result.dart";
 
-/// Reads and saves the connected bridge's settings, and owns the last-known
-/// YOLO setting so every session page can show it without its own request.
+/// Reads and saves the connected bridge's settings, owns the last-known
+/// YOLO setting so every session page can show it without its own request,
+/// and publishes every check-in setting the bridge confirms.
 ///
 /// The flag loads on every connect and follows each load or YOLO save that
 /// goes through here. A change made on another surface shows after the next

@@ -53,7 +53,7 @@ class const SettingsView({
 
   /// The open Sesori profile's section, under Account. It brings its own
   /// bottom gap, so a section that shows nothing leaves none.
-  required final Widget? sesoriSettings,
+  required final Widget sesoriSettings,
 
   /// Opens the CEO's booking page; null hides the Support row.
   required final VoidCallback? onBookCall,
@@ -126,7 +126,7 @@ class const SettingsView({
                   ),
                 ),
                 const SizedBox(height: PregoSpacing.xl),
-                ?sesoriSettings,
+                sesoriSettings,
                 BridgeSettingsSection(
                   title: loc.settingsSectionBridge,
                   description: null,
