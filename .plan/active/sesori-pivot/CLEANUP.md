@@ -106,3 +106,9 @@ Each entry: what it is, where it lives, and why it is still needed.
   only so Sesori's chat can reuse it without the 1.x breadcrumb toolbar.
   Once the 1.x session pages go, the screen serves only Sesori's chat and
   both parameters can collapse into it.
+- `desktop_sidebar_expansion.dart` (`DesktopExpansionAnimator`,
+  `DesktopSidebarExpansionBuilder`, `DesktopSidebarExpansionSelector`) now
+  also drives Sesori's panel, and `DesktopSidePanelCubit` repeats
+  `DesktopSidebarCubit`'s restore, resize and hide-from-drag logic. When the
+  1.x sidebar goes (step 31), rename the file and helpers to
+  `desktop_expansion*` and drop whichever cubit no longer has a panel.
