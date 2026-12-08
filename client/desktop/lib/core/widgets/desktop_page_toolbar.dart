@@ -53,129 +53,136 @@ class const DesktopPageToolbar({
       style: prego.textTheme.textMd.bold.copyWith(color: prego.colors.textPrimary),
     );
     final tertiary = prego.colors.textTertiary;
-    return Container(
-      // A floor, not a fixed slot: scaled-up text grows the bar instead of spilling out of it.
-      constraints: const BoxConstraints(minHeight: height),
-      // Its content's middle is the title line, one point above the bar's.
-      padding: const EdgeInsetsDirectional.fromSTEB(PregoSpacing.xl, 0, PregoSpacing.xl, 2),
-      decoration: BoxDecoration(
-        color: Theme.of(context).scaffoldBackgroundColor,
-        border: Border(bottom: BorderSide(color: prego.colors.borderSecondary)),
-      ),
-      child: DesktopSidebarRestoreInset(
-        child: Row(
-          spacing: PregoSpacing.md,
-          children: [
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      if (breadcrumb != null) ...[
-                        // A long project name gives way to the title rather than sharing the row with it,
-                        // and shrinks with it when the actions leave the row little room.
-                        Flexible(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 360),
-                            child: InkWell(
-                              mouseCursor: WidgetStateMouseCursor.clickable,
-                              key: const Key("desktop-page-breadcrumb"),
-                              onTap: breadcrumb.onPressed,
-                              borderRadius: BorderRadius.circular(PregoRadius.sm),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(TablerRegular.chevron_left, size: 16, color: prego.colors.textSecondary),
-                                  Flexible(
-                                    child: PregoKeptSuffixText(
-                                      text: breadcrumb.label,
-                                      keptSuffix: keptSuffix,
-                                      style: prego.textTheme.textMd.medium.copyWith(color: prego.colors.textSecondary),
-                                    ),
+    return DesktopToolbarBand(
+      child: Row(
+        spacing: PregoSpacing.md,
+        children: [
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    if (breadcrumb != null) ...[
+                      // A long project name gives way to the title rather than sharing the row with it,
+                      // and shrinks with it when the actions leave the row little room.
+                      Flexible(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 360),
+                          child: InkWell(
+                            mouseCursor: WidgetStateMouseCursor.clickable,
+                            key: const Key("desktop-page-breadcrumb"),
+                            onTap: breadcrumb.onPressed,
+                            borderRadius: BorderRadius.circular(PregoRadius.sm),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(TablerRegular.chevron_left, size: 16, color: prego.colors.textSecondary),
+                                Flexible(
+                                  child: PregoKeptSuffixText(
+                                    text: breadcrumb.label,
+                                    keptSuffix: keptSuffix,
+                                    style: prego.textTheme.textMd.medium.copyWith(color: prego.colors.textSecondary),
                                   ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
-                        // One size and baseline with the title, so a text slash lines up where an icon would not.
-                        ExcludeSemantics(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.sm),
-                            child: Text("/", style: prego.textTheme.textMd.regular.copyWith(color: tertiary)),
-                          ),
+                      ),
+                      // One size and baseline with the title, so a text slash lines up where an icon would not.
+                      ExcludeSemantics(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.sm),
+                          child: Text("/", style: prego.textTheme.textMd.regular.copyWith(color: tertiary)),
                         ),
-                      ],
-                      if (status != null)
-                        SizedBox(
-                          width: DesktopSessionSignals.width,
-                          child: Center(child: status),
-                        ),
-                      if (titleDetail == null)
-                        Flexible(
-                          child: Semantics(header: true, label: title, excludeSemantics: true, child: titleText),
-                        )
-                      else
-                        Expanded(
-                          child: LayoutBuilder(
-                            builder: (context, constraints) {
-                              final painter = TextPainter(
-                                text: TextSpan(
-                                  text: title,
-                                  style: withTextSpacingOverrides(
-                                    context: context,
-                                    style: titleText.style ?? const TextStyle(),
+                      ),
+                    ],
+                    if (status != null)
+                      SizedBox(
+                        width: DesktopSessionSignals.width,
+                        child: Center(child: status),
+                      ),
+                    if (titleDetail == null)
+                      Flexible(
+                        child: Semantics(header: true, label: title, excludeSemantics: true, child: titleText),
+                      )
+                    else
+                      Expanded(
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            final painter = TextPainter(
+                              text: TextSpan(
+                                text: title,
+                                style: withTextSpacingOverrides(
+                                  context: context,
+                                  style: titleText.style ?? const TextStyle(),
+                                ),
+                              ),
+                              maxLines: 1,
+                              textDirection: Directionality.of(context),
+                              textScaler: MediaQuery.textScalerOf(context),
+                            )..layout();
+                            final titleWidth = painter.width.ceilToDouble();
+                            painter.dispose();
+                            final room = constraints.maxWidth - titleWidth - PregoSpacing.md;
+                            return Row(
+                              crossAxisAlignment: CrossAxisAlignment.baseline,
+                              textBaseline: TextBaseline.alphabetic,
+                              children: [
+                                SizedBox(
+                                  width: titleWidth.clamp(0, constraints.maxWidth),
+                                  child: Semantics(
+                                    header: true,
+                                    label: title,
+                                    excludeSemantics: true,
+                                    child: titleText,
                                   ),
                                 ),
-                                maxLines: 1,
-                                textDirection: Directionality.of(context),
-                                textScaler: MediaQuery.textScalerOf(context),
-                              )..layout();
-                              final titleWidth = painter.width.ceilToDouble();
-                              painter.dispose();
-                              final room = constraints.maxWidth - titleWidth - PregoSpacing.md;
-                              return Row(
-                                crossAxisAlignment: CrossAxisAlignment.baseline,
-                                textBaseline: TextBaseline.alphabetic,
-                                children: [
-                                  SizedBox(
-                                    width: titleWidth.clamp(0, constraints.maxWidth),
-                                    child: Semantics(
-                                      header: true,
-                                      label: title,
-                                      excludeSemantics: true,
-                                      child: titleText,
+                                // Under a name's worth of room, a clipped fragment would say nothing.
+                                if (room >= 80) ...[
+                                  const SizedBox(width: PregoSpacing.md),
+                                  Flexible(
+                                    child: Text(
+                                      titleDetail,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: prego.textTheme.textXs.regular.copyWith(color: tertiary),
                                     ),
                                   ),
-                                  // Under a name's worth of room, a clipped fragment would say nothing.
-                                  if (room >= 80) ...[
-                                    const SizedBox(width: PregoSpacing.md),
-                                    Flexible(
-                                      child: Text(
-                                        titleDetail,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: prego.textTheme.textXs.regular.copyWith(color: tertiary),
-                                      ),
-                                    ),
-                                  ],
                                 ],
-                              );
-                            },
-                          ),
+                              ],
+                            );
+                          },
                         ),
-                    ],
-                  ),
-                  ?subtitle,
-                ],
-              ),
+                      ),
+                  ],
+                ),
+                ?subtitle,
+              ],
             ),
-            ...actions,
-          ],
-        ),
+          ),
+          ...actions,
+        ],
       ),
     );
   }
+}
+
+/// The band of a desktop page's toolbar around a page's own [child], for a
+/// page whose title is a control rather than text.
+class const DesktopToolbarBand({super.key, required final Widget child}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => Container(
+    // A floor, not a fixed slot: scaled-up text grows the bar instead of spilling out of it.
+    constraints: const BoxConstraints(minHeight: DesktopPageToolbar.height),
+    // Its content's middle is the title line, one point above the bar's.
+    padding: const EdgeInsetsDirectional.fromSTEB(PregoSpacing.xl, 0, PregoSpacing.xl, 2),
+    decoration: BoxDecoration(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      border: Border(bottom: BorderSide(color: context.prego.colors.borderSecondary)),
+    ),
+    child: DesktopSidebarRestoreInset(child: child),
+  );
 }
