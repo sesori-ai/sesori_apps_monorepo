@@ -655,7 +655,7 @@ class PullRequestWatchService({
   /// Updates the PR's activity clock and readiness from [snapshot] (spec
   /// §4, §6) and returns the PR as it now stands. The first snapshot after a
   /// restart is compared with each watch's stored baseline instead of a
-  /// previous poll, and has no earlier state to invalidate readiness against.
+  /// previous poll; for readiness, only a head no baseline has counts.
   Future<PullRequestSnapshot> _applySnapshot({
     required _PullRequestRuntime runtime,
     required PullRequestSnapshot snapshot,
@@ -711,21 +711,28 @@ class PullRequestWatchService({
     runtime
       ..snapshot = snapshot
       ..lastPolledAt = _clock.now();
-    var current = snapshot;
-    if (previous != null) {
-      current = _applyStep(
-        runtime: runtime,
-        step: await _merges.applyPoll(
-          target: runtime.target,
-          previous: previous,
-          next: snapshot,
-          lastDefiniteMergeable: runtime.lastDefiniteMergeable,
-          activity: activity,
-          autoMerge: _autoMerge(runtime: runtime),
-          state: runtime.merge,
-        ),
-      );
-    }
+    final current = _applyStep(
+      runtime: runtime,
+      step: previous == null
+          ? await _merges.applyFirstPoll(
+              target: runtime.target,
+              snapshot: snapshot,
+              // A new watch's first poll has no resumed watch and nothing missed.
+              reportedHead:
+                  runtime.watches.isEmpty ||
+                  runtime.watches.values.any((watch) => watch.stored.baseline.headSha == snapshot.headSha),
+              state: runtime.merge,
+            )
+          : await _merges.applyPoll(
+              target: runtime.target,
+              previous: previous,
+              next: snapshot,
+              lastDefiniteMergeable: runtime.lastDefiniteMergeable,
+              activity: activity,
+              autoMerge: _autoMerge(runtime: runtime),
+              state: runtime.merge,
+            ),
+    );
     if (snapshot.mergeable != PullRequestMergeable.unknown) runtime.lastDefiniteMergeable = snapshot.mergeable;
     return current;
   }

@@ -111,6 +111,23 @@ class PullRequestMergeService({
     return _step(snapshot: next, state: current);
   }
 
+  /// The first poll after a restart, which has no earlier poll for
+  /// [applyPoll] to compare. Nothing in memory vouches for a ready label
+  /// then, so one on a head no report has shown ([reportedHead] is false) was
+  /// given before a push the bridge missed and is withdrawn, as [applyPoll]
+  /// does for a push it sees.
+  Future<PullRequestMergeStep> applyFirstPoll({
+    required PullRequestTarget target,
+    required PullRequestSnapshot snapshot,
+    required bool reportedHead,
+    required PullRequestMergeState state,
+  }) async {
+    if (reportedHead || snapshot.state != PullRequestState.open || !_readiness.hasReadyLabel(snapshot: snapshot)) {
+      return _step(snapshot: snapshot, state: state);
+    }
+    return await _withdraw(target: target, snapshot: snapshot, state: state);
+  }
+
   /// Right before a report: labels an eligible PR ready, and with
   /// [autoMerge] makes the one merge attempt whose result the report shows.
   Future<PullRequestMergeStep> prepareReport({

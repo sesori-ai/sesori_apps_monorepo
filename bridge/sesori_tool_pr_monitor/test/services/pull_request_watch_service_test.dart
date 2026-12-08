@@ -788,6 +788,25 @@ void main() {
       });
     });
 
+    test("after a restart a ready label on a head no report showed is withdrawn at once", () async {
+      await h.watch(sessionId: "s1");
+      await settle(snapshot: ready);
+      expect(h.host.sent, hasLength(1));
+
+      h.service = h.build();
+      await h.service.resume();
+      await h.poll();
+      expect(h.actions.calls, isEmpty, reason: "the label is on the head the last report showed");
+
+      h.service = h.build();
+      await h.service.resume();
+      h.snapshots.enqueue(ready.copyWith(headSha: "head-2"));
+      await h.poll();
+      expect(h.actions.calls, ["remove label"], reason: "a push while the bridge was off");
+      expect(h.host.sent, hasLength(2));
+      expect(h.host.sent.last.guidance, contains("- Ready: NO"));
+    });
+
     test("a push withdraws the ready label at once, and a later quiet report adds it back", () async {
       await h.watch(sessionId: "s1");
       await settle(snapshot: ready);

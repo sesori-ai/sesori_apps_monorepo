@@ -289,10 +289,11 @@ Use only scratch repositories and fixture text.
 
 - PR comments and each review thread's comments are read from the latest 100, and review requests from the first 50;
   older ones are not seen, as in the plugin this ports.
-- Readiness retries and the last merge attempt live in memory. After a restart they start empty, so the first poll
-  cannot withdraw a ready label for what changed while the bridge was off (a push or a retarget), at most one extra
-  idle reminder goes out, and a PR whose auto-merge had failed shows as Merges automatically again; only a change that
-  withdraws its label (a push, a retarget, new feedback) leads to another merge.
+- Readiness retries and the last merge attempt live in memory. After a restart they start empty. The first poll
+  withdraws a ready label at once only when the PR's head is one no watch's last report showed (a push while the
+  bridge was off); a retarget or new feedback while it was off does not withdraw it. At most one extra idle reminder
+  goes out, and a PR whose auto-merge had failed shows as Merges automatically again; only a change that withdraws its
+  label (a push, a retarget, new feedback) leads to another merge.
 - Whether the bridge made a merge is also held in memory: a restart between its merge and the poll that stores it
   stores the merge without the Auto-merged mark.
 - Readiness compares the base with the last poll, while GitHub merges into the PR's current base: a retarget after
