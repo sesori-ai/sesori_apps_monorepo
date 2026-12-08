@@ -87,12 +87,17 @@ Map<String, dynamic> _$PullRequestWatchStatusReadyToJson(
 PullRequestWatchStatusMerged _$PullRequestWatchStatusMergedFromJson(Map json) =>
     PullRequestWatchStatusMerged(
       mergedAt: (json['mergedAt'] as num).toInt(),
+      autoMerged: json['autoMerged'] as bool? ?? false,
       $type: json['kind'] as String?,
     );
 
 Map<String, dynamic> _$PullRequestWatchStatusMergedToJson(
   PullRequestWatchStatusMerged instance,
-) => <String, dynamic>{'mergedAt': instance.mergedAt, 'kind': instance.$type};
+) => <String, dynamic>{
+  'mergedAt': instance.mergedAt,
+  'autoMerged': instance.autoMerged,
+  'kind': instance.$type,
+};
 
 _PullRequestWatchListResponse _$PullRequestWatchListResponseFromJson(
   Map json,

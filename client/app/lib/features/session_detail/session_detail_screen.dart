@@ -79,6 +79,7 @@ const _sessionActions = SessionListActionDispatcher(
   onSessionMarkedUnread: _leaveMarkedUnreadSession,
   openSession: openSentSession,
   createSessionSearch: createSendSessionSearch,
+  openTaskRuns: openTaskRuns,
 );
 
 void _openSideChat({

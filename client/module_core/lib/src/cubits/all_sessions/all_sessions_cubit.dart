@@ -170,15 +170,20 @@ class AllSessionsCubit({
               // the source is idle, so it wins over the bridge's.
               sending: sending[session.id] ?? activity[project.id]?[session.id]?.sending,
               scheduledMark: _scheduledMarks.mark(session: session),
+              recurringTaskId: null,
             ),
     ];
+    // A query or a chip looks for sessions, so it lists every matching run.
+    final shownRows = !searched && quickFilter == SessionListQuickFilter.all ? _foldTaskRuns(rows: rows) : rows;
     final next = AllSessionsState(
       projectId: projectId,
       query: query,
       quickFilter: quickFilter,
       // Unchanged rows stay the same list, so the list reuses what it worked
       // out for them, as while a typed query waits for the window.
-      rows: const ListEquality<AllSessionsRow>().equals(rows, state.rows) ? state.rows : List.unmodifiable(rows),
+      rows: const ListEquality<AllSessionsRow>().equals(shownRows, state.rows)
+          ? state.rows
+          : List.unmodifiable(shownRows),
       counts: switch (window) {
         SessionWindowLoaded(:final counts) => SessionListChipCounts(
           all: counts.all,
@@ -215,6 +220,35 @@ class AllSessionsCubit({
     );
     // A cubit's first emit goes out even when equal to its initial state.
     if (next != state) emit(next);
+  }
+
+  /// Folds each recurring task's runs into the row of its newest run, which
+  /// stands for the task. A task whose runs share one session already has one
+  /// row. An older run still pinned, working, waiting for the user or cut off
+  /// keeps its own row, so the fold never hides a run that needs the user; a
+  /// pinned run never stands for its task.
+  static List<AllSessionsRow> _foldTaskRuns({required List<AllSessionsRow> rows}) {
+    String? foldedTaskId({required AllSessionsRow row}) => switch (row.session.scheduledTask) {
+      SessionScheduledTaskMark(:final taskId, kind: ScheduledTaskKind.recurring) when !row.session.pinned => taskId,
+      _ => null,
+    };
+    int created({required AllSessionsRow row}) => row.session.time?.created ?? 0;
+    final newest = <String, AllSessionsRow>{};
+    for (final row in rows) {
+      if (foldedTaskId(row: row) case final taskId?) {
+        final current = newest[taskId];
+        if (current == null || created(row: row) > created(row: current)) newest[taskId] = row;
+      }
+    }
+    return [
+      for (final row in rows)
+        ?switch (foldedTaskId(row: row)) {
+          null => row,
+          final taskId when identical(newest[taskId], row) => row.copyWith(recurringTaskId: taskId),
+          _ when row.isRunning || row.isAwaitingInput || row.isInterrupted => row,
+          _ => null,
+        },
+    ];
   }
 
   @override

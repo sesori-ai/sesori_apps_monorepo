@@ -120,6 +120,36 @@ void main() {
     expect(find.bySemanticsLabel("Pull requests, 1 to merge"), findsOneWidget);
   });
 
+  testWidgets("a merged row is marked Auto-merged only when the bridge merged it", (tester) async {
+    final mergedAt = DateTime.now().millisecondsSinceEpoch;
+    answerList([
+      _item(
+        number: 1,
+        title: "Add search",
+        status: PullRequestWatchStatus.merged(mergedAt: mergedAt, autoMerged: true),
+        autoMerge: true,
+      ),
+      _item(
+        number: 2,
+        title: "Bump deps",
+        status: PullRequestWatchStatus.merged(mergedAt: mergedAt, autoMerged: false),
+        autoMerge: true,
+      ),
+    ]);
+    await pump(
+      tester,
+      PullRequestWatchesList(
+        sessionId: null,
+        openExternalLink: ({required url, required mode}) async => true,
+        onOpenSession: null,
+      ),
+    );
+
+    expect(find.text("Merged"), findsOneWidget, reason: "one heading for both");
+    expect(find.text("Auto-merged"), findsOneWidget);
+    expect(find.text("Auto-merge"), findsNothing);
+  });
+
   testWidgets("rows group by stage and change in place while the list is open", (tester) async {
     answerList([
       _item(number: 2, title: "Bump deps", status: const PullRequestWatchStatus.waiting(), autoMerge: true),

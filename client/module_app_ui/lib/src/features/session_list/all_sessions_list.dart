@@ -929,8 +929,14 @@ class _SessionsState() extends State<_Sessions> with TickerProviderStateMixin {
                 SessionListItemEntry(item: _LaunchItem(:final launch)) => ValueKey<Object>(launch.launchId),
                 SessionListItemEntry(item: _LoaderItem()) => const ValueKey<Object>("all-sessions-loader"),
                 // A session that took a launch's place keeps that row's key.
+                // A recurring task's row keeps its key as a new run takes it
+                // over, so it updates in place.
                 SessionListItemEntry(item: _SessionItem(:final row)) => ValueKey<Object>(
-                  launchRows[row.project.id]?.rowKeys[row.session.id] ?? (row.project.id, row.session.id),
+                  launchRows[row.project.id]?.rowKeys[row.session.id] ??
+                      switch (row.recurringTaskId) {
+                        final taskId? => ("recurring-task", taskId),
+                        null => (row.project.id, row.session.id),
+                      },
                 ),
               },
               itemBuilder: (_, index, entry) {
