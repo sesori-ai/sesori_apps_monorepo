@@ -787,7 +787,7 @@ void main() {
       h.snapshots.enqueue(ready.copyWith(baseBranch: "release"));
       await h.poll();
       expect(h.actions.calls, ["add label", "merge head-1", "remove label"]);
-      expect(h.host.sent.last.guidance, contains('retargeted from "main" to "release"'));
+      expect(h.host.sent.last.guidance, contains('- Retargeted from "main" to "release"'));
     });
 
     test("a failed label change reports at once, retries each poll, and reports again once it works", () async {

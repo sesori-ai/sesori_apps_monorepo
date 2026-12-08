@@ -262,8 +262,8 @@ Use only scratch repositories and fixture text.
   when it should be urgent; running-CI progress produces reports.
 - A PR is polled twice a minute, or a disabled group still polls, lists its tools or shows watches in the app.
 - A failed delivery advances the baseline, or a prefixed reply shows as new feedback.
-- A merge is not pinned to the head, goes into a base the PR was retargeted to after readiness, carries a body, is retried on an unchanged PR, or an unknown outcome is retried
-  without reconciling.
+- A merge is not pinned to the head, goes ahead after a poll saw the PR retargeted to another base, carries a body,
+  is retried on an unchanged PR, or an unknown outcome is retried without reconciling.
 - An agent turns auto-merge on for a PR where the default is off without the calling session's Allow outside Approve
   everything, or an Allow applies to a later watch of the PR.
 - Auto-merge turns on by default anywhere without the calling session's Allow outside Approve everything, an Allow
@@ -285,10 +285,11 @@ Use only scratch repositories and fixture text.
 - PR comments and each review thread's comments are read from the latest 100, and review requests from the first 50;
   older ones are not seen, as in the plugin this ports.
 - Readiness retries and the last merge attempt live in memory. After a restart they start empty, so the first poll
-  cannot withdraw a ready label for what changed while the bridge was off (a push or a retarget), at most one extra idle reminder goes out,
-  and a PR whose auto-merge had failed shows as Merges automatically again; only a change that withdraws its label
-  (a push, new feedback) leads to another merge.
-- A merge checks the base against the last poll, not GitHub at merge time; a retarget since that poll is not seen.
+  cannot withdraw a ready label for what changed while the bridge was off (a push or a retarget), at most one extra
+  idle reminder goes out, and a PR whose auto-merge had failed shows as Merges automatically again; only a change that
+  withdraws its label (a push, a retarget, new feedback) leads to another merge.
+- Readiness compares the base with the last poll, while GitHub merges into the PR's current base: a retarget after
+  that poll and before the merge request can still merge into the new base.
 - An Allow card for an agent's per-PR auto-merge still applies when that watch's auto-merge went on and back off while
   the card was open.
 - On harnesses that load the skill per process (Codex's app-server until its next thread start, resume or fork; Oh

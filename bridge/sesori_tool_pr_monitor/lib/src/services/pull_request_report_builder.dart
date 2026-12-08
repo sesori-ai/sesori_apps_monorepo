@@ -277,14 +277,11 @@ class const PullRequestReportBuilder({
       if (readinessFailure != null) "- Readiness automation failed: ${readinessFailureText(retry: readinessFailure)}",
       if (mergeAttempt != null) "- ${mergeAttemptText(target: target, attempt: mergeAttempt)}",
       if (retargetedFrom != null)
-        "- Ready label withdrawn: ${_retargetText(from: retargetedFrom, to: snapshot.baseBranch)}",
+        '- Retargeted from "$retargetedFrom" to "${snapshot.baseBranch}": readiness for the old base no longer applies.',
       if (blockers.isNotEmpty) "- Automatic readiness blocked by: ${blockers.join("; ")}.",
       if (!ready && snapshot.state == PullRequestState.open) _requiredNextStepLine(target: target),
     ];
   }
-
-  String _retargetText({required String from, required String to}) =>
-      'the PR was retargeted from "$from" to "$to", so readiness given for the old base no longer applies.';
 
   String _markReadyCall({required PullRequestTarget target}) =>
       _inlineCode(value: 'mark_pr_ready(pr: "${target.displayKey}")');
