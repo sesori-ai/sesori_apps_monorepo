@@ -615,8 +615,7 @@ reconnect or restart.
   replaces cumulative output, and `toolcall_start` metadata
   announces a pending tool before execution begins without duplicating it at
   `toolcall_end`; a start without metadata waits for the terminal tool-call metadata.
-  `message_end` remains authoritative, edit/write completion invalidates the
-  diff once, and only `agent_settled` marks the session idle.
+  `message_end` remains authoritative, and only `agent_settled` marks the session idle.
 - A turn a bridge stop cut off is recorded, for every harness. The bridge keeps a
   durable running row for each session with a turn in flight (busy or retry
   marks it, idle clears it). Once shutdown begins, idles no longer clear rows,
@@ -755,7 +754,7 @@ rules where supported.
   rewrites backend-provided error text in mapped history.
 - A Pi streamed part changes identity when finalized, a tool remains invisible
   until execution ends despite valid start metadata, a duplicate terminal tool
-  event repeats the pending card or a diff invalidation, or `agent_end` marks
+  event repeats the pending card, or `agent_end` marks
   the session idle before `agent_settled`.
 - Buffered events are lost after a reconnect inside the replay window, or a slow
   request stalls other requests, plugins, or reconnects.

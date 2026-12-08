@@ -12,8 +12,8 @@ desktop main-pane transitions distinct.
   Cupertino slide on iOS and macOS, and the configured Material transition on
   Android.
 - On the phone, signed-in navigation starts at the home (`/sessions`). Session
-  detail (`/sessions/<projectId>/<sessionId>`), new session
-  (`/sessions/new?project=<id>`) and diffs open over it with the same platform
+  detail (`/sessions/<projectId>/<sessionId>`) and new session
+  (`/sessions/new?project=<id>`) open over it with the same platform
   transition. From 700 pt the home is a floating sidebar panel beside them,
   as on desktop, and its own pane is a new session, and pane changes fade
   instead of sliding. Collapsing the sidebar slides the panel out at its full

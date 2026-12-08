@@ -135,12 +135,6 @@ sealed class SesoriSseEvent with _$SesoriSseEvent {
     required Session info,
   }) = SesoriSessionDeleted;
 
-  @FreezedUnionValue("session.diff")
-  @Implements<SesoriSessionEvent>()
-  const factory sessionDiff({
-    required String sessionID,
-  }) = SesoriSessionDiff;
-
   @FreezedUnionValue("session.error")
   @Implements<SesoriSessionEvent>()
   const factory sessionError({

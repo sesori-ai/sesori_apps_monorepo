@@ -21,9 +21,6 @@ sealed class const ClaudeTrackedTool({
   required final Object? input,
   required final PluginToolState state,
 
-  /// Whether this update should emit the session's one-shot diff signal.
-  required final bool sessionDiffRequired,
-
   /// Whether this terminal update invalidates the session's todo projection.
   required final bool todoRefreshRequired,
 }) {
@@ -68,7 +65,6 @@ final class const ClaudeTrackedToolCall({
   required super.name,
   required super.input,
   required super.state,
-  required super.sessionDiffRequired,
   required super.todoRefreshRequired,
 }) extends ClaudeTrackedTool;
 
@@ -83,7 +79,6 @@ final class const ClaudeTrackedTask({
   required super.name,
   required super.input,
   required super.state,
-  required super.sessionDiffRequired,
   required super.todoRefreshRequired,
 }) extends ClaudeTrackedTool;
 
@@ -144,7 +139,7 @@ final class ClaudeToolTracker() {
     );
     if (input != null) tool.input = input;
     if (!_isTerminal(tool.status) && block.partialInput.isNotEmpty) tool.status = PluginToolStatus.running;
-    return tool.snapshot(sessionDiffRequired: false);
+    return tool.snapshot();
   }
 
   /// Applies the complete tool block carried by an assistant message.
@@ -175,7 +170,7 @@ final class ClaudeToolTracker() {
     tool.input = input;
     _trackTask(tool);
     if (!_isTerminal(tool.status)) tool.status = PluginToolStatus.running;
-    return tool.snapshot(sessionDiffRequired: false);
+    return tool.snapshot();
   }
 
   _TrackedTool _track({
@@ -223,7 +218,7 @@ final class ClaudeToolTracker() {
     final tool = session.tools[toolId];
     if (tool == null) return null;
     if (!_isTerminal(tool.status)) tool.status = PluginToolStatus.running;
-    return tool.snapshot(sessionDiffRequired: false);
+    return tool.snapshot();
   }
 
   /// Finalizes the buffered input for one content block.
@@ -253,7 +248,7 @@ final class ClaudeToolTracker() {
     }
     _trackTask(tool);
     if (!_isTerminal(tool.status)) tool.status = PluginToolStatus.running;
-    return tool.snapshot(sessionDiffRequired: false);
+    return tool.snapshot();
   }
 
   /// Applies a normalized `tool_result`. Unknown ids do not create orphan tool
@@ -282,22 +277,17 @@ final class ClaudeToolTracker() {
         case ClaudeToolUseResultAbsent() || ClaudeToolUseResultUnknown():
           break;
       }
-      if (tool.notified) return tool.snapshot(sessionDiffRequired: false);
+      if (tool.notified) return tool.snapshot();
     }
     if (_isTerminal(tool.status)) {
-      return tool.snapshot(sessionDiffRequired: false, todoRefreshRequired: false);
+      return tool.snapshot();
     }
     tool
       ..status = isError ? PluginToolStatus.error : PluginToolStatus.completed
       ..output = isError ? null : output
       ..error = isError ? output : null
       ..attachments = List.unmodifiable(attachments);
-    final sessionDiffRequired = tool.isEdit && !tool.diffEmitted;
-    if (sessionDiffRequired) tool.diffEmitted = true;
-    return tool.snapshot(
-      sessionDiffRequired: sessionDiffRequired,
-      todoRefreshRequired: tool.isTodoWrite,
-    );
+    return tool.snapshot(todoRefreshRequired: tool.isTodoWrite);
   }
 
   /// Binds a `task_started` frame to its launching call.
@@ -333,7 +323,7 @@ final class ClaudeToolTracker() {
       ..output = null
       ..error = null
       ..attachments = const [];
-    return task.snapshot(sessionDiffRequired: false);
+    return task.snapshot();
   }
 
   /// Applies the authoritative terminal notification for a task, replacing
@@ -355,7 +345,7 @@ final class ClaudeToolTracker() {
       ..status = mapped
       ..output = mapped == PluginToolStatus.completed ? _bounded(result ?? summary) : null
       ..error = mapped == PluginToolStatus.error ? _bounded(summary) : null;
-    return task.snapshot(sessionDiffRequired: false);
+    return task.snapshot();
   }
 
   /// [taskNotified] for a `<task-notification>` envelope; null when it names
@@ -391,7 +381,7 @@ final class ClaudeToolTracker() {
 
   bool isKnownTask({required String toolUseId}) => _tasks.containsKey(toolUseId);
 
-  ClaudeTrackedTool? task({required String toolUseId}) => _tasks[toolUseId]?.snapshot(sessionDiffRequired: false);
+  ClaudeTrackedTool? task({required String toolUseId}) => _tasks[toolUseId]?.snapshot();
 
   /// The child session a sub-agent frame's `parent_tool_use_id` belongs to,
   /// once the launching task knows its sub-agent id.
@@ -411,7 +401,7 @@ final class ClaudeToolTracker() {
     final task = _tasks[toolUseId];
     if (task == null || _isTerminal(task.status)) return null;
     task.status = PluginToolStatus.cancelled;
-    return task.snapshot(sessionDiffRequired: false);
+    return task.snapshot();
   }
 
   /// Marks every running task owned by [sessionId] cancelled — the process
@@ -478,7 +468,6 @@ final class _TrackedTool({
   String? output;
   String? error;
   List<PluginMessageAttachment> attachments = const [];
-  bool diffEmitted = false;
 
   /// The sub-agent id, once a task frame or tool result named it.
   String? taskId;
@@ -487,7 +476,6 @@ final class _TrackedTool({
   /// must not overwrite the authoritative status.
   bool notified = false;
 
-  bool get isEdit => kind == _ClaudeToolKind.edit;
   bool get isTodoWrite => kind == _ClaudeToolKind.todoWrite;
   bool get isTask => kind == _ClaudeToolKind.task;
 
@@ -500,7 +488,7 @@ final class _TrackedTool({
         _ => false,
       };
 
-  ClaudeTrackedTool snapshot({required bool sessionDiffRequired, bool todoRefreshRequired = false}) {
+  ClaudeTrackedTool snapshot({bool todoRefreshRequired = false}) {
     final state = PluginToolState(
       status: status,
       title: ClaudeToolTitleMapper.map(input: input),
@@ -521,7 +509,6 @@ final class _TrackedTool({
             name: name,
             input: input,
             state: state,
-            sessionDiffRequired: sessionDiffRequired,
             todoRefreshRequired: todoRefreshRequired,
           )
         : ClaudeTrackedToolCall(
@@ -531,7 +518,6 @@ final class _TrackedTool({
             name: name,
             input: input,
             state: state,
-            sessionDiffRequired: sessionDiffRequired,
             todoRefreshRequired: todoRefreshRequired,
           );
   }
@@ -543,13 +529,11 @@ String? _bounded(String? value) =>
     value == null || value.isEmpty ? null : String.fromCharCodes(value.runes.take(maxToolOutputLength));
 
 enum _ClaudeToolKind() {
-  edit,
   todoWrite,
   task,
   other;
 
   static _ClaudeToolKind parse(String raw) => switch (raw.toLowerCase()) {
-    "edit" || "multiedit" || "notebookedit" || "write" => edit,
     "todowrite" => todoWrite,
     "agent" || "task" => task,
     _ => other,

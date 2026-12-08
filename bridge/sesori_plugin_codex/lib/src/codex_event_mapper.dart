@@ -314,11 +314,6 @@ class CodexEventMapper({
         if (threadId != null) _forgetItemTimes(threadId: threadId);
         return const [];
 
-      case "turn/diff/updated":
-        final threadId = _optionalString(map: params, key: "threadId");
-        if (threadId == null) return const [];
-        return [BridgeSseSessionDiff(sessionID: threadId)];
-
       case "skills/changed":
         return const [BridgeSseCommandCatalogUpdated()];
     }
@@ -330,6 +325,7 @@ class CodexEventMapper({
     //   - thread/archived | unarchived — the bridge DB is authoritative for
     //     archive state.
     //   - thread/closed — a lifecycle detail, not a user-facing delete.
+    //   - turn/diff/updated — the bridge does not track per-session changes.
     //   - item/commandExecution/outputDelta, command/exec/outputDelta —
     //     streaming command output; the full `aggregatedOutput` arrives on the
     //     `item/completed` tool item, which we DO map (see _itemToEvents).

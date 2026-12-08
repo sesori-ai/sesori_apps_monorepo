@@ -451,9 +451,14 @@ variant, and worktree mode, and creating the session with its first input.
   found there, and worktrees that older bridges created in `<project>/.worktrees/` stay removable. It checks
   filesystem-path occupancy across three distinct pairs, then makes bounded attempts with a secure hexadecimal suffix.
   It falls back to the project directory when the repository is absent, commitless, or creation fails, and records
-  worktree, base branch, and base commit; in-place mode records the HEAD commit as baseline. The session note tells
+  worktree, base branch, and base commit; in-place mode records none of them. The session note tells
   the agent the worktree is detached at the base branch's latest commit and asks it to create a branch for the task,
   named by the repository's own instructions, before its first commit or after the work.
+- The project base branch can be read and set through `/project/base-branch`; setting rejects empty input, applies to
+  later dedicated worktrees, and resolves the stable project identifier to the live directory before git runs.
+- A session's reported branch is the one the bridge stored for its dedicated worktree, never the branch checked
+  out now, so a new dedicated worktree, a session in the project folder and a "No project" session report none.
+  No current client screen shows it; v1.9.1 apps show it on session rows.
 - The session note does not appear in the user's message, live or after history load, on every harness except the
   OpenCode command gap below. The bridge
   strips it from every text part it receives, before storing or delivering it: a part that is only the note is dropped,
@@ -1006,6 +1011,8 @@ startup-extension file failure, retry once the filesystem is usable.
 - A dedicated workspace name comes from generated metadata, is not lowercase
   `color-animal` form, or collides with an existing path.
 - A new dedicated worktree starts on a branch, or its detached HEAD is not the latest base-branch commit.
+- A session reports a branch the bridge did not store for its worktree, such as the project folder's checkout.
+- A base-branch change does not reach later dedicated worktrees, or git runs in a moved project's old directory.
 - Bridge-owned context renders as the user's own message or command arguments.
 - DeepSeek's default catalog omits V4.1 Flash after installing the target runtime,
   or selecting it sends a different upstream model ID.
@@ -1112,7 +1119,7 @@ startup-extension file failure, retry once the filesystem is usable.
 - Bridge: `bridge/app/lib/src/api/sesori_server_api.dart`,
   `bridge/app/lib/src/repositories/session_metadata_repository.dart`,
   `bridge/app/lib/src/services/` (session creation, mutation, events,
-  options, worktree), the create-session and options handlers, and their tests
+  options, worktree), the create-session, options and base-branch handlers, and their tests
 - OpenCode v2: `bridge/sesori_plugin_opencode/lib/src/v2/services/opencode_v2_service.dart`,
   `bridge/sesori_plugin_opencode/lib/src/v2/repositories/v2_model_mapper.dart`,
   `bridge/sesori_plugin_opencode/test/v2/v2_service_writes_test.dart`, and

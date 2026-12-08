@@ -4,16 +4,6 @@ import "package:test/test.dart";
 
 void main() {
   group("SseEvent.sessionId lazy getter", () {
-    test("extracts sessionId from SesoriSessionDiff", () {
-      final event = SseEvent(
-        data: const SesoriSessionDiff(
-          sessionID: "session-diff-1",
-        ),
-      );
-
-      expect(event.sessionId, equals("session-diff-1"));
-    });
-
     test("extracts sessionId from SesoriSessionError", () {
       final event = SseEvent(
         data: const SesoriSessionError(
@@ -142,7 +132,7 @@ void main() {
 
     test("sessionId is lazy-evaluated only once", () {
       final event = SseEvent(
-        data: const SesoriSessionDiff(
+        data: const SesoriSessionCompacted(
           sessionID: "session-lazy-1",
         ),
       );

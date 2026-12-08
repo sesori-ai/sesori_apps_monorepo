@@ -299,7 +299,6 @@ class SessionEventService({
           BridgeSseSessionEditsAutoAcceptedChanged() ||
           BridgeSseSessionPromptDefaultsChanged() ||
           BridgeSseSessionDeleted() ||
-          BridgeSseSessionDiff() ||
           BridgeSseSessionError() ||
           BridgeSseSessionCompacted() ||
           BridgeSsePromptSettled() ||
@@ -575,7 +574,6 @@ class SessionEventService({
       BridgeSseSessionQuotaBlocked() ||
       BridgeSseSessionEditsAutoAcceptedChanged() ||
       BridgeSseSessionDeleted() ||
-      BridgeSseSessionDiff() ||
       BridgeSseSessionError() ||
       BridgeSseSessionCompacted() ||
       BridgeSsePromptSettled() ||
@@ -657,7 +655,6 @@ class SessionEventService({
       BridgeSseSessionQuotaBlocked() ||
       BridgeSseSessionEditsAutoAcceptedChanged() ||
       BridgeSseSessionPromptDefaultsChanged() ||
-      BridgeSseSessionDiff() ||
       BridgeSseSessionError() ||
       BridgeSseSessionCompacted() ||
       BridgeSsePromptSettled() ||

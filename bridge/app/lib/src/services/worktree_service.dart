@@ -282,14 +282,6 @@ class WorktreeService({required final WorktreeRepository _worktreeRepository}) {
     );
   }
 
-  Future<String?> resolveHeadCommit({
-    required String projectId,
-  }) async {
-    return await _worktreeRepository.resolveHeadCommit(
-      projectPath: await _worktreeRepository.resolveProjectPath(projectId: projectId),
-    );
-  }
-
   Future<WorktreeSafetyResult> checkWorktreeSafety({
     required String worktreePath,
     required String? baseCommit,

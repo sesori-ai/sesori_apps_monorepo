@@ -44,7 +44,6 @@ class SessionOptionsChangedRefreshListener({
           BridgeSseSessionEditsAutoAcceptedChanged() ||
           BridgeSseSessionPromptDefaultsChanged() ||
           BridgeSseSessionDeleted() ||
-          BridgeSseSessionDiff() ||
           BridgeSseSessionError() ||
           BridgeSseSessionCompacted() ||
           BridgeSsePromptSettled() ||

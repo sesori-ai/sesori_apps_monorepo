@@ -226,7 +226,7 @@ entirely along with its transcript and its dedicated worktree.
 - Mobile and desktop detail activity share one visibility rule: the top route
   must match the expected normal or archived detail kind and the nearest detail
   page must be current. A pushed same-kind child, root Settings/Harness settings,
-  archive flow, or diffs suppresses the retained detail's viewed declaration and
+  or archive flow suppresses the retained detail's viewed declaration and
   activity analytics. Late loads and refreshes while covered do not mark output
   seen. Returning reasserts only a loaded retained detail, preserving its draft;
   app background/resume handling remains owned by the existing cubit and analytics
@@ -238,7 +238,7 @@ entirely along with its transcript and its dedicated worktree.
   loss only when a dedicated worktree exists, and keeps its confirm action
   visually destructive. Cancelling deletes nothing.
 - After successful deletion, mobile and desktop leave the deleted session's
-  current detail or diffs route for the home. Deleting another session, or
+  current detail route for the home. Deleting another session, or
   completing deletion after navigation to another session, does not change the
   current route. The callback also works from list contexts without a
   route-local `GoRouterState`.

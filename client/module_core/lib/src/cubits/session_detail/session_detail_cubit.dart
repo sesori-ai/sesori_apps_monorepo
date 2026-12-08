@@ -1840,7 +1840,6 @@ class SessionDetailCubit(
           _settlePromptRepresentation(promptId: promptID);
         case SesoriSessionCreated() ||
             SesoriSessionDeleted() ||
-            SesoriSessionDiff() ||
             SesoriSessionError() ||
             SesoriSessionCompacted() ||
             SesoriTodoUpdated() ||
@@ -1937,7 +1936,6 @@ class SessionDetailCubit(
       SesoriPluginInstallProgress() ||
       SesoriPluginAuthenticationProgress() ||
       SesoriSessionDeleted() ||
-      SesoriSessionDiff() ||
       SesoriSessionError() ||
       SesoriSessionCompacted() ||
       SesoriSessionHistoryRefreshed() ||
@@ -2000,7 +1998,6 @@ class SessionDetailCubit(
           _onSessionOptionsUpdated(pluginId: pluginId, projectId: projectId);
         case SesoriSessionCreated() ||
             SesoriSessionDeleted() ||
-            SesoriSessionDiff() ||
             SesoriSessionError() ||
             SesoriSessionCompacted() ||
             SesoriSessionHistoryRefreshed() ||

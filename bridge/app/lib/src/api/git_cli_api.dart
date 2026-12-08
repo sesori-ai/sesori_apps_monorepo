@@ -310,13 +310,6 @@ class GitCliApi({
     return commit.isEmpty ? null : commit;
   }
 
-  Future<ProcessResult> readHeadCommit({required String projectPath}) {
-    return runGit(
-      projectPath: projectPath,
-      arguments: const ["rev-parse", "--verify", "--quiet", "HEAD^{commit}"],
-    );
-  }
-
   /// Refreshes the selected origin branch, skipping repositories without origin.
   Future<void> fetchOriginBranch({
     required String projectPath,
@@ -351,97 +344,6 @@ class GitCliApi({
         result.exitCode,
       );
     }
-  }
-
-  Future<ProcessResult> verifyRevision({
-    required String projectPath,
-    required String revision,
-  }) {
-    return runGit(
-      projectPath: projectPath,
-      arguments: ["rev-parse", "--verify", revision],
-    );
-  }
-
-  Future<ProcessResult> findMergeBase({
-    required String projectPath,
-    required String baseRevision,
-  }) {
-    return runGit(
-      projectPath: projectPath,
-      arguments: ["merge-base", baseRevision, "HEAD"],
-    );
-  }
-
-  Future<ProcessResult> diffNameStatus({
-    required String projectPath,
-    required String revision,
-  }) {
-    return runGit(
-      projectPath: projectPath,
-      arguments: [
-        "diff",
-        "--no-ext-diff",
-        "--no-color",
-        "--no-renames",
-        "--relative",
-        "--name-status",
-        "-z",
-        revision,
-        "--",
-        ".",
-      ],
-    );
-  }
-
-  Future<ProcessResult> diffNumstat({
-    required String projectPath,
-    required String revision,
-  }) {
-    return runGit(
-      projectPath: projectPath,
-      arguments: [
-        "diff",
-        "--no-ext-diff",
-        "--no-color",
-        "--no-renames",
-        "--relative",
-        "--numstat",
-        "-z",
-        revision,
-        "--",
-        ".",
-      ],
-    );
-  }
-
-  Future<ProcessResult> listUntrackedFiles({required String projectPath}) {
-    return runGit(
-      projectPath: projectPath,
-      arguments: const ["ls-files", "--others", "--exclude-standard", "-z", "--", "."],
-    );
-  }
-
-  Future<ProcessResult> fileSizeAtRevision({
-    required String projectPath,
-    required String revision,
-    required String file,
-  }) {
-    return runGit(
-      projectPath: projectPath,
-      arguments: ["cat-file", "-s", "$revision:./$file"],
-    );
-  }
-
-  Future<ProcessResult> readFileAtRevision({
-    required String projectPath,
-    required String revision,
-    required String file,
-  }) {
-    return runGit(
-      projectPath: projectPath,
-      arguments: ["show", "$revision:./$file"],
-    );
   }
 
   Future<({String ref, String commit})> resolveStartPointForBranch({

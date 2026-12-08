@@ -51,7 +51,6 @@ class const SessionEventMapper() {
     BridgeSseSessionPromptDefaultsChanged() ||
     BridgeSseSessionEditsAutoAcceptedChanged() ||
     BridgeSseSessionDeleted() ||
-    BridgeSseSessionDiff() ||
     BridgeSseSessionError() ||
     BridgeSseSessionCompacted() ||
     BridgeSsePromptSettled() ||
@@ -90,7 +89,6 @@ class const SessionEventMapper() {
       BridgeSseSessionQuotaBlocked() ||
       BridgeSseSessionPromptDefaultsChanged() ||
       BridgeSseSessionEditsAutoAcceptedChanged() ||
-      BridgeSseSessionDiff() ||
       BridgeSseSessionError() ||
       BridgeSseSessionCompacted() ||
       BridgeSsePromptSettled() ||
@@ -125,7 +123,6 @@ class const SessionEventMapper() {
     }
     return switch (event) {
       BridgeSseTerminalHandoff(:final event) => backendSessionIds(event: event),
-      BridgeSseSessionDiff(:final sessionID) ||
       BridgeSseSessionCompacted(:final sessionID) ||
       BridgeSseSessionQuotaBlocked(:final sessionID) ||
       BridgeSsePromptSettled(:final sessionID) ||
@@ -188,7 +185,6 @@ class const SessionEventMapper() {
     BridgeSseSessionPromptDefaultsChanged() ||
     BridgeSseSessionEditsAutoAcceptedChanged() ||
     BridgeSseSessionDeleted() ||
-    BridgeSseSessionDiff() ||
     BridgeSseSessionError() ||
     BridgeSseSessionCompacted() ||
     BridgeSsePromptSettled() ||
@@ -253,10 +249,6 @@ class const SessionEventMapper() {
       },
       BridgeSseSessionDeleted(:final info) => switch (mappedSession(info)) {
         final session? => BridgeSseSessionDeleted(info: session.toJson()),
-        null => null,
-      },
-      BridgeSseSessionDiff(:final sessionID) => switch (mapped(sessionID)) {
-        final sessionId? => BridgeSseSessionDiff(sessionID: sessionId),
         null => null,
       },
       BridgeSseSessionQuotaBlocked(:final sessionID, :final interruption) => switch (mapped(sessionID)) {

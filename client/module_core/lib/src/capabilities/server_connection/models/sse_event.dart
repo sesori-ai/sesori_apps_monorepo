@@ -11,7 +11,6 @@ class SseEvent({required final SesoriSseEvent data, final String? directory}) {
     SesoriSessionCreated(:final info) => info.id,
     SesoriSessionUpdated(:final info) => info.id,
     SesoriSessionDeleted(:final info) => info.id,
-    SesoriSessionDiff(:final sessionID) => sessionID,
     SesoriSessionError(:final sessionID) => sessionID,
     SesoriSessionCompacted(:final sessionID) => sessionID,
     SesoriSessionHistoryRefreshed(:final sessionID) => sessionID,

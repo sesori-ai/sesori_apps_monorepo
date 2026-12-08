@@ -48,7 +48,7 @@ Protocol constants (message type strings, role identifiers) and close codes are 
 
 **Sesori**
 
-`Project`, `Session`, `Message`, `MessagePart`, `MessageWithParts`, `Question`, `AgentInfo`, `AgentMode`, `ProviderInfo`, `SessionStatus`, `HealthResponse`, `FileDiff`, `ProjectActivitySummary`, `SesoriSseEvent`
+`Project`, `Session`, `Message`, `MessagePart`, `MessageWithParts`, `Question`, `AgentInfo`, `AgentMode`, `ProviderInfo`, `SessionStatus`, `HealthResponse`, `ProjectActivitySummary`, `SesoriSseEvent`
 
 ## Concurrency
 
