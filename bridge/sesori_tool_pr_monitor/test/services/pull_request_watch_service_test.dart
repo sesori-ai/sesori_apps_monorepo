@@ -744,6 +744,20 @@ void main() {
         expect(h.store.sessionRecords["s1"]?.values.single["autoMerge"], isTrue);
       });
 
+      test("on a label whose withdrawal is still retried removes it instead of merging", () async {
+        await watchHandedOff();
+        h.actions.labelFailure = const GhCliCommandFailedException(exitCode: 1, httpStatus: 403, detail: "forbidden");
+        h.snapshots.enqueue(handedOff.copyWith(baseBranch: "release"));
+        await h.poll();
+        h.actions.labelFailure = null;
+
+        expect(
+          await h.service.setAutoMergeByUser(sessionId: "s1", target: target, enabled: true),
+          isA<PullRequestUserAutoMergeApplied>(),
+        );
+        expect(h.actions.calls, ["remove label", "remove label"], reason: "the retarget took its approval");
+      });
+
       test("a failed merge leaves auto-merge off and says why", () async {
         await watchHandedOff();
         h.actions.mergeOutcome = const PullRequestMergeRejected(reason: "Required review is missing", cause: null);

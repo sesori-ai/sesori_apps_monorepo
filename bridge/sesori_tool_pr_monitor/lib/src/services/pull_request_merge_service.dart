@@ -246,8 +246,8 @@ class PullRequestMergeService({
   /// The user turning auto-merge on from the app is their merge approval for
   /// an open PR that carries the ready label they (or the monitor, as them)
   /// added, while [autoMerge] is still off for it: the one merge at
-  /// [snapshot]'s head, as `mark_pr_ready` makes. A label someone else added
-  /// is removed instead, as [resetForAutoMerge] does, so only a fresh
+  /// [snapshot]'s head, as `mark_pr_ready` makes. A label someone else added,
+  /// or one still being withdrawn, is removed instead, as [resetForAutoMerge] does, so only a fresh
   /// judgment merges the PR. [attempt] is null when no merge was made.
   Future<({PullRequestMergeStep step, PullRequestMergeAttempt? attempt})> approveByUser({
     required PullRequestTarget target,
@@ -258,7 +258,10 @@ class PullRequestMergeService({
     if (autoMerge || snapshot.state != PullRequestState.open || !_readiness.hasReadyLabel(snapshot: snapshot)) {
       return (step: _step(snapshot: snapshot, state: state), attempt: null);
     }
-    if (!await _actions.readyLabelAddedBySelf(target: target)) {
+    // A label whose withdrawal (after a push, retarget or new feedback) is
+    // still being retried approves nothing.
+    final withdrawing = state.retry?.ready == false;
+    if (withdrawing || !await _actions.readyLabelAddedBySelf(target: target)) {
       return (step: await resetForAutoMerge(target: target, snapshot: snapshot, state: state), attempt: null);
     }
     return (
