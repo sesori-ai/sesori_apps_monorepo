@@ -71,6 +71,7 @@ Future<void> _captureTranscript({required TestChatHistory history}) async {
       messageID: "a1",
       tool: "bash",
       state: ToolState(status: ToolStatus.running, title: null, shellCommand: null, output: null, error: null),
+      sesoriTool: null,
     ),
   );
   await service.captureMessage(

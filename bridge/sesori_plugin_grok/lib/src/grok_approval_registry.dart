@@ -20,13 +20,6 @@ class GrokApprovalRegistry({
             client.respondToServerRequestWithError(id: id, code: code, message: message),
       );
 
-  /// Grok runs MCP tools through its `use_tool` tool, whose input names the
-  /// tool as `<server>__<tool>`. Sesori's tool names are snake case without a
-  /// double underscore, so the pattern cannot match a tool of another server
-  /// whose name only starts with `sesori_bridge`. A session given Sesori's
-  /// server has no user server of that name, because the session's one wins.
-  static final _sesoriToolName = RegExp("^${sesoriMcpServerName}__[a-z][a-z0-9]*(_[a-z0-9]+)*\$");
-
   @override
   bool preAllowsPermission({required String sessionId, required Map<String, dynamic> params}) {
     final GrokPermissionToolCallDto? toolCall;
@@ -36,8 +29,12 @@ class GrokApprovalRegistry({
       Log.w("[grok] permission request could not be parsed; asking the user", error, stackTrace);
       return false;
     }
-    if (toolCall?.meta?.tool?.name != "use_tool") return false;
+    if (toolCall?.meta?.tool?.name != GrokSessionProtocol.useToolName) return false;
     final toolName = toolCall?.rawInput?.toolName;
-    return toolName != null && _sesoriToolName.hasMatch(toolName) && _holdsSesoriServer(sessionId: sessionId);
+    // A session given Sesori's server has no user server of that name,
+    // because the session's one wins.
+    return toolName != null &&
+        GrokSessionProtocol.sesoriToolOfUseTool(toolName: toolName) != null &&
+        _holdsSesoriServer(sessionId: sessionId);
   }
 }

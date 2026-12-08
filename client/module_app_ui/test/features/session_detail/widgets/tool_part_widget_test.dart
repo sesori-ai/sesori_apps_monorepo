@@ -42,6 +42,7 @@ MessagePartTool _part({
     output: output,
     error: error,
   ),
+  sesoriTool: null,
 );
 
 Widget _app({
@@ -503,6 +504,7 @@ void main() {
       messageID: "message-1",
       tool: "Any normalized tool name",
       state: ToolState.summary(status: ToolStatus.completed, title: null, shellCommand: "make check", attachments: []),
+      sesoriTool: null,
     );
     late _Cubit cubit;
     late StreamController<SessionDetailState> states;
@@ -668,6 +670,7 @@ void main() {
         messageID: "message-1",
         tool: "Lookup",
         state: ToolState.summary(status: ToolStatus.completed, title: null, shellCommand: null, attachments: []),
+        sesoriTool: null,
       );
       await tester.pumpWidget(transcript(toolOutputs: const {key: ToolOutputLoading()}, part: tool));
       await tester.tap(find.byKey(_toggle));
@@ -698,6 +701,7 @@ void main() {
           shellCommand: "dart test --reporter expanded --concurrency 1 test/features/session_detail/widgets",
           attachments: [],
         ),
+        sesoriTool: null,
       );
       double sidewaysOffset() => tester
           .state<ScrollableState>(

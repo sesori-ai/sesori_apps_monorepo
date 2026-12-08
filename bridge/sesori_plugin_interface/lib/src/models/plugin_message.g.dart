@@ -41,6 +41,7 @@ Map<String, dynamic> _$PluginMessagePartToolToJson(
   'messageID': instance.messageID,
   'tool': ?instance.tool,
   'state': instance.state.toJson(),
+  'sesoriTool': ?instance.sesoriTool,
   'type': instance.$type,
 };
 

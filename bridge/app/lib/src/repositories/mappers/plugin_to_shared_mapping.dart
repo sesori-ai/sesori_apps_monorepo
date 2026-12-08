@@ -173,13 +173,15 @@ extension PluginMessagePartMapping on PluginMessagePart {
       messageID: messageID,
       text: text,
     ),
-    PluginMessagePartTool(:final id, :final messageID, :final tool, :final state) => MessagePart.tool(
-      id: id,
-      sessionID: sessionId,
-      messageID: messageID,
-      tool: tool ?? "",
-      state: state.toShared(retainSummary: false),
-    ),
+    PluginMessagePartTool(:final id, :final messageID, :final tool, :final state, :final sesoriTool) =>
+      MessagePart.tool(
+        id: id,
+        sessionID: sessionId,
+        messageID: messageID,
+        tool: tool ?? "",
+        state: state.toShared(retainSummary: false),
+        sesoriTool: sesoriTool,
+      ),
     PluginMessagePartSubtask(
       :final id,
       :final messageID,

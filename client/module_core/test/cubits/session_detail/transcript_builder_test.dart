@@ -67,6 +67,7 @@ MessagePart _tool(String id, {ToolStatus status = ToolStatus.completed}) => Mess
   messageID: "m",
   tool: "read",
   state: ToolState(status: status, title: null, shellCommand: null, output: null, error: null),
+  sesoriTool: null,
 );
 
 MessagePart _thought(String id, {String text = "hmm"}) =>

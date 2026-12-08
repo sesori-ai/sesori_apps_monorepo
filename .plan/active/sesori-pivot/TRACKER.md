@@ -19,7 +19,7 @@ Status values: `pending`, `in-progress`, `done`, `blocked`. Step details live in
 | 11 | Inbox storage, tools, routes and push | pending |
 | 12 | Combined answers to Sesori | pending |
 | 13 | Check-ins | pending |
-| 14 | Spotting Sesori tool calls | pending |
+| 14 | Spotting Sesori tool calls | done |
 | 15 | Skills | pending |
 | 16 | More than one profile | pending |
 | 17 | Client foundation and version gate | pending |

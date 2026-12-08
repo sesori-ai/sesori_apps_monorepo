@@ -279,6 +279,7 @@ void main() {
           error: text,
           attachments: const [],
         ),
+        sesoriTool: null,
       ).toShared(sessionId: "s") as MessagePartTool;
       expect((state.state as ToolStateFull).output, "😀" * maxToolOutputLength);
       expect((state.state as ToolStateFull).error, "😀" * maxToolOutputLength);
@@ -286,6 +287,24 @@ void main() {
       final legacy = state.state.toJson()..remove("shellCommand");
       expect(ToolState.fromJson(legacy).title, state.state.shellCommand);
       expect(ToolState.fromJson(legacy).shellCommand, isNull);
+    });
+    test("carries the Sesori tool a plugin marked", () {
+      final part = const PluginMessagePart.tool(
+        id: "t",
+        sessionID: "s",
+        messageID: "m",
+        tool: "mcp__sesori_bridge__send_page",
+        state: PluginToolState(
+          status: PluginToolStatus.running,
+          title: null,
+          shellCommand: null,
+          output: null,
+          error: null,
+          attachments: [],
+        ),
+        sesoriTool: "send_page",
+      ).toShared(sessionId: "s");
+      expect((part as MessagePartTool).sesoriTool, "send_page");
     });
     test("strips non-shell output while preserving title, status and attachments", () {
       const state = PluginToolState(

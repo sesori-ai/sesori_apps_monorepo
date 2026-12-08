@@ -797,6 +797,15 @@ final class PiEventDispatcher({
     sessionId,
     () => _SessionState(identities: _identityTracker.forSession(sessionId: sessionId)),
   );
+
+  PluginMessagePart _toolPart({required String sessionId, required PiTrackedTool tool}) => PluginMessagePart.fromTool(
+    id: tool.id,
+    sessionID: sessionId,
+    messageID: tool.messageId,
+    tool: tool.name,
+    state: tool.state,
+    sesoriTool: _historyMapper.sesoriToolForToolName(name: tool.name),
+  );
 }
 
 final class const _PendingPrompt({
@@ -856,14 +865,6 @@ PluginMessagePart _textPart({
   PluginMessagePartType.compaction ||
   PluginMessagePartType.unknown => throw ArgumentError.value(type, "type"),
 };
-
-PluginMessagePart _toolPart({required String sessionId, required PiTrackedTool tool}) => PluginMessagePart.fromTool(
-  id: tool.id,
-  sessionID: sessionId,
-  messageID: tool.messageId,
-  tool: tool.name,
-  state: tool.state,
-);
 
 String _blockId({required String messageId, required int contentIndex}) => "$messageId-block-${contentIndex + 1}";
 
