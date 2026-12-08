@@ -11,7 +11,7 @@ Status values: `pending`, `in-progress`, `done`, `blocked`. Step details live in
 | 3 | Setup and the always-on grant | done |
 | 4 | Guards and orchestrator recovery | done |
 | 5 | Agent roster tools and instructions storage | done |
-| 6 | Messaging outbox | pending |
+| 6 | Messaging outbox | done |
 | 7 | Work lists | pending |
 | 8 | Duties and Calendar data | pending |
 | 9 | Pre-pivot tasks join Main | pending |
@@ -39,3 +39,12 @@ Status values: `pending`, `in-progress`, `done`, `blocked`. Step details live in
 | 31 | Remove desktop leftovers | pending |
 | 32 | Regression docs | pending |
 | 33 | Run the matrix and retire the plan | pending |
+
+## Notes
+
+- Step 6: messages live in their own `messages` tool group (pivot-only, no
+  switch); `message_agent` is the orchestrator's only, so agents do not message
+  each other. The plugin-facing `SesoriToolHost.deliverNotice` keeps `claim`
+  (the bridge adapter maps it to `build`), so the PR monitor package is
+  untouched. Messages to Sesori wait while the profile has no orchestrator;
+  step 4's recovery could call `resumePending` once it lands.

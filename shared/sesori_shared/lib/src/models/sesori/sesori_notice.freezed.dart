@@ -20,6 +20,10 @@ SesoriNotice _$SesoriNoticeFromJson(
           return SesoriNoticeHarnessSet.fromJson(
             json
           );
+                case 'agentMessage':
+          return SesoriNoticeAgentMessage.fromJson(
+            json
+          );
                 case 'sesoriRestarted':
           return SesoriNoticeSesoriRestarted.fromJson(
             json
@@ -141,6 +145,93 @@ class _$SesoriNoticeHarnessSetCopyWithImpl<$Res>
 pluginId: null == pluginId ? _self.pluginId : pluginId // ignore: cast_nullable_to_non_nullable
 as String,harnessName: null == harnessName ? _self.harnessName : harnessName // ignore: cast_nullable_to_non_nullable
 as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class SesoriNoticeAgentMessage implements SesoriNotice {
+  const SesoriNoticeAgentMessage({required  List<String> messageIds, required this.agentId, required this.agentName, required this.direction,  String? $type}): _messageIds = messageIds,$type = $type ?? 'agentMessage';
+  factory SesoriNoticeAgentMessage.fromJson(Map<String, dynamic> json) => _$SesoriNoticeAgentMessageFromJson(json);
+
+ final  List<String> _messageIds;
+ List<String> get messageIds {
+  if (_messageIds is EqualUnmodifiableListView) return _messageIds;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_messageIds);
+}
+
+ final  String agentId;
+ final  String agentName;
+ final  SesoriMessageDirection direction;
+
+@JsonKey(name: 'kind')
+final String $type;
+
+
+/// Create a copy of SesoriNotice
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriNoticeAgentMessageCopyWith<SesoriNoticeAgentMessage> get copyWith => _$SesoriNoticeAgentMessageCopyWithImpl<SesoriNoticeAgentMessage>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriNoticeAgentMessageToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriNoticeAgentMessage&&const DeepCollectionEquality().equals(other.messageIds, _messageIds)&&(identical(other.agentId, agentId) || other.agentId == agentId)&&(identical(other.agentName, agentName) || other.agentName == agentName)&&(identical(other.direction, direction) || other.direction == direction));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_messageIds),agentId,agentName,direction);
+}
+
+@override
+String toString() {
+    return 'SesoriNotice.agentMessage(messageIds: $messageIds, agentId: $agentId, agentName: $agentName, direction: $direction)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriNoticeAgentMessageCopyWith<$Res> implements $SesoriNoticeCopyWith<$Res> {
+  factory $SesoriNoticeAgentMessageCopyWith(SesoriNoticeAgentMessage value, $Res Function(SesoriNoticeAgentMessage) _then) = _$SesoriNoticeAgentMessageCopyWithImpl;
+@useResult
+$Res call({
+ List<String> messageIds, String agentId, String agentName, SesoriMessageDirection direction
+});
+
+
+
+
+}
+/// @nodoc
+class _$SesoriNoticeAgentMessageCopyWithImpl<$Res>
+    implements $SesoriNoticeAgentMessageCopyWith<$Res> {
+  _$SesoriNoticeAgentMessageCopyWithImpl(this._self, this._then);
+
+  final SesoriNoticeAgentMessage _self;
+  final $Res Function(SesoriNoticeAgentMessage) _then;
+
+/// Create a copy of SesoriNotice
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? messageIds = null,Object? agentId = null,Object? agentName = null,Object? direction = null,}) {
+  return _then(SesoriNoticeAgentMessage(
+messageIds: null == messageIds ? _self._messageIds : messageIds // ignore: cast_nullable_to_non_nullable
+as List<String>,agentId: null == agentId ? _self.agentId : agentId // ignore: cast_nullable_to_non_nullable
+as String,agentName: null == agentName ? _self.agentName : agentName // ignore: cast_nullable_to_non_nullable
+as String,direction: null == direction ? _self.direction : direction // ignore: cast_nullable_to_non_nullable
+as SesoriMessageDirection,
   ));
 }
 

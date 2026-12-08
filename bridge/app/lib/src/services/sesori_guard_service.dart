@@ -31,7 +31,7 @@ class SesoriGuardService({
     }
     await _notices.deliver(
       sessionId: rootSessionId,
-      notice: const SessionNotice(
+      build: () => const SessionNotice(
         summary: "Agents ask the user through Sesori",
         guidance:
             "You never ask the user directly, so the user will not answer that question. Send what you need to "
@@ -40,7 +40,7 @@ class SesoriGuardService({
         detail: SesoriNotice.questionGuidance(),
       ),
       timing: SessionNoticeTiming.afterTurn,
-      claim: null,
+      onSent: null,
     );
   }
 }

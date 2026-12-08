@@ -92,14 +92,14 @@ class SideChatMergeService({
       final merged = await _summarize(sessionId: sessionId, exchanges: exchanges);
       final outcome = await _notices.deliver(
         sessionId: sessionId,
-        notice: SessionNotice(
+        build: () => SessionNotice(
           summary: merged.text,
           guidance: guidance,
           reference: SessionNoticeSideChatMerge(exchangeCount: exchanges.length),
           detail: null,
         ),
         timing: SessionNoticeTiming.derived,
-        claim: null,
+        onSent: null,
       );
       switch (merged) {
         case _Summarized():

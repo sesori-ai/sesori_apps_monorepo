@@ -164,6 +164,12 @@ String buildSessionNotice({
       "$guidance$_noticeEnd";
 }
 
+/// Whether [text] holds one of the markers that frame a session notice, so
+/// placing it in a notice would let it hide text from the user or fake a
+/// part of the frame.
+bool containsSessionNoticeMarker({required String text}) =>
+    [_noticeStart, _noticeAgentPart, _noticeEnd].any((marker) => text.contains(marker.trim()));
+
 /// The summary, reference and frame of the notice [buildSessionNotice] wrote,
 /// when [text] is exactly one notice apart from surrounding whitespace,
 /// otherwise null.

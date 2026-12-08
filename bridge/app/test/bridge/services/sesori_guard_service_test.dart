@@ -137,10 +137,11 @@ class _Notices() implements SessionNoticeService {
   @override
   Future<SessionNoticeOutcome> deliver({
     required String sessionId,
-    required SessionNotice notice,
+    required FutureOr<SessionNotice?> Function() build,
     required SessionNoticeTiming timing,
-    required Future<bool> Function()? claim,
+    required Future<void> Function()? onSent,
   }) async {
+    final notice = await build() ?? fail("The guard always has a notice to send");
     delivered.add((sessionId: sessionId, notice: notice, timing: timing));
     return SessionNoticeOutcome.sent;
   }

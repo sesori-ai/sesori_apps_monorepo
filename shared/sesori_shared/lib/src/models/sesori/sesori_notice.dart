@@ -1,5 +1,7 @@
 import "package:freezed_annotation/freezed_annotation.dart";
 
+import "sesori_agent_messages.dart";
+
 part "sesori_notice.freezed.dart";
 
 part "sesori_notice.g.dart";
@@ -15,6 +17,16 @@ part "sesori_notice.g.dart";
 sealed class SesoriNotice with _$SesoriNotice {
   /// Sesori now runs on the harness [harnessName], plugin [pluginId].
   const factory harnessSet({required String pluginId, required String harnessName}) = SesoriNoticeHarnessSet;
+
+  /// The messages [messageIds] between Sesori's orchestrator and its agent
+  /// [agentName] ([agentId]), going [direction]. The summary line carries
+  /// their text.
+  const factory agentMessage({
+    required List<String> messageIds,
+    required String agentId,
+    required String agentName,
+    required SesoriMessageDirection direction,
+  }) = SesoriNoticeAgentMessage;
 
   /// Sesori lost its conversation and starts a new one on the harness
   /// [harnessName], plugin [pluginId], keeping its profile.

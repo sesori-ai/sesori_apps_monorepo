@@ -176,14 +176,14 @@ class SesoriSetupService({
     );
     await _notices.deliver(
       sessionId: session.id,
-      notice: SessionNotice(
+      build: () => SessionNotice(
         summary: summary,
         guidance: guidance,
         reference: null,
         detail: detail,
       ),
       timing: SessionNoticeTiming.afterTurn,
-      claim: null,
+      onSent: null,
     );
   }
 

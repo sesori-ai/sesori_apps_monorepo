@@ -63,14 +63,14 @@ void main() {
   test("a page notice carries its page reference into the frame", () async {
     await service.deliver(
       sessionId: "s1",
-      notice: const SessionNotice(
+      build: () => const SessionNotice(
         summary: "You answered “Palette”.",
         guidance: "Fixture",
         reference: SessionNoticePage(requestId: "sesori-page-1"),
         detail: null,
       ),
       timing: SessionNoticeTiming.derived,
-      claim: null,
+      onSent: null,
     );
 
     expect(
@@ -83,14 +83,14 @@ void main() {
     const detail = SesoriNotice.harnessSet(pluginId: "fixture-plugin", harnessName: "Fixture");
     await service.deliver(
       sessionId: "s1",
-      notice: const SessionNotice(
+      build: () => const SessionNotice(
         summary: "Sesori now runs on Fixture.",
         guidance: "Fixture",
         reference: null,
         detail: detail,
       ),
       timing: SessionNoticeTiming.derived,
-      claim: null,
+      onSent: null,
     );
 
     final sent = prompts.sent.single;
@@ -205,9 +205,9 @@ void main() {
     sessions.quietness = SessionQuietness.working;
     final delivery = service.deliver(
       sessionId: "s1",
-      notice: _notice,
       timing: SessionNoticeTiming.afterTurn,
-      claim: null,
+      build: () => _notice,
+      onSent: null,
     );
     await pumpEventQueue();
     expect(prompts.sent, isEmpty);
@@ -218,43 +218,75 @@ void main() {
     expect(prompts.sent, hasLength(1));
   });
 
-  test("the claim runs only once the session is quiet, right before the send", () async {
+  test("the build runs only once the session is quiet, right before the send, and onSent right after", () async {
     sessions.quietness = SessionQuietness.awaitingUser;
-    var claims = 0;
+    final steps = <String>[];
     final delivery = service.deliver(
       sessionId: "s1",
-      notice: _notice,
       timing: SessionNoticeTiming.afterTurn,
-      claim: () async {
-        claims++;
-        return true;
+      build: () {
+        steps.add("build (${prompts.sent.length} sent)");
+        return _notice;
       },
+      onSent: () async => steps.add("onSent (${prompts.sent.length} sent)"),
     );
     await pumpEventQueue();
-    expect(claims, 0);
+    expect(steps, isEmpty);
 
     sessions.quietness = SessionQuietness.quiet;
     events.idle(sessionId: "s1");
     expect(await delivery, SessionNoticeOutcome.sent);
-    expect(claims, 1);
-    expect(prompts.sent, hasLength(1));
+    expect(steps, ["build (0 sent)", "onSent (1 sent)"]);
   });
 
-  test("a lost claim sends nothing", () async {
+  test("a build with nothing to send sends nothing", () async {
+    var recorded = false;
     final outcome = await service.deliver(
       sessionId: "s1",
-      notice: _notice,
       timing: SessionNoticeTiming.afterTurn,
-      claim: () async => false,
+      build: () => null,
+      onSent: () async => recorded = true,
     );
 
-    expect(outcome, SessionNoticeOutcome.claimLost);
+    expect(outcome, SessionNoticeOutcome.nothingToSend);
     expect(prompts.sent, isEmpty);
+    expect(recorded, isFalse);
+  });
+
+  test("a failed send is dropped without onSent, so its items stay unrecorded", () async {
+    prompts.failure = StateError("the harness refused the prompt");
+    var recorded = false;
+    final outcome = await service.deliver(
+      sessionId: "s1",
+      timing: SessionNoticeTiming.derived,
+      build: () => _notice,
+      onSent: () async => recorded = true,
+    );
+
+    expect(outcome, SessionNoticeOutcome.dropped);
+    expect(recorded, isFalse);
+  });
+
+  test("a notice whose onSent fails still counts as sent", () async {
+    final outcome = await service.deliver(
+      sessionId: "s1",
+      timing: SessionNoticeTiming.derived,
+      build: () => _notice,
+      onSent: () async => throw StateError("the database is closed"),
+    );
+
+    expect(outcome, SessionNoticeOutcome.sent);
+    expect(prompts.sent, hasLength(1));
   });
 }
 
 Future<SessionNoticeOutcome> _derived({required SessionNoticeService service, required String sessionId}) {
-  return service.deliver(sessionId: sessionId, notice: _notice, timing: SessionNoticeTiming.derived, claim: null);
+  return service.deliver(
+    sessionId: sessionId,
+    timing: SessionNoticeTiming.derived,
+    build: () => _notice,
+    onSent: null,
+  );
 }
 
 final class _Sessions() implements SessionRepository {
@@ -299,6 +331,9 @@ final class _Sessions() implements SessionRepository {
 final class _Prompts() implements SessionPromptService {
   final List<({String text, BridgePromptMark? mark})> sent = [];
 
+  /// Thrown by every send while set.
+  Object? failure;
+
   @override
   Future<void> sendWithDefaults({
     required String sessionId,
@@ -319,13 +354,16 @@ final class _Prompts() implements SessionPromptService {
     required CommandSource? commandSource,
     required BridgePromptMark? mark,
     required String? runContext,
-  }) async => sent.add((
-    text: [
-      for (final part in parts)
-        if (part case PromptPartText(:final text)) text,
-    ].join(),
-    mark: mark,
-  ));
+  }) async {
+    if (failure case final failure?) throw failure;
+    sent.add((
+      text: [
+        for (final part in parts)
+          if (part case PromptPartText(:final text)) text,
+      ].join(),
+      mark: mark,
+    ));
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

@@ -203,19 +203,19 @@ void main() {
     await pumpEventQueue();
 
     expect(notices.sent, isEmpty);
-    expect(notices.outcomes, [SessionNoticeOutcome.claimLost]);
+    expect(notices.outcomes, [SessionNoticeOutcome.nothingToSend]);
   });
 
   test("a one-shot whose delivery a shutdown dropped fires again after a restart", () async {
     final first = buildService();
     final wakeUp = await schedule(service: first, when: const WakeUpInMinutes(minutes: 1));
-    notices.outcomeBeforeClaim = SessionNoticeOutcome.dropped;
+    notices.outcomeBeforeBuild = SessionNoticeOutcome.dropped;
     now = now.add(const Duration(minutes: 1));
     await first.runDue();
     await pumpEventQueue();
     expect(await wakeUps.exists(id: wakeUp.id), isTrue);
 
-    notices.outcomeBeforeClaim = null;
+    notices.outcomeBeforeBuild = null;
     await buildService().runDue();
     await pumpEventQueue();
 
@@ -226,7 +226,7 @@ void main() {
   test("an archived session's wake-up is removed, a repeating one included", () async {
     final service = buildService();
     final wakeUp = await schedule(service: service, when: const WakeUpEveryMinutes(minutes: 5));
-    notices.outcomeBeforeClaim = SessionNoticeOutcome.skippedInactive;
+    notices.outcomeBeforeBuild = SessionNoticeOutcome.skippedInactive;
     now = now.add(const Duration(minutes: 5));
 
     await service.runDue();
@@ -487,30 +487,32 @@ void main() {
 }
 
 /// Records the notices it sends. While [gate] is open, deliveries wait for
-/// the turn to end; [outcomeBeforeClaim] ends a delivery before its claim.
+/// the turn to end; [outcomeBeforeBuild] ends a delivery before its build.
 class _Notices() implements SessionNoticeService {
   final List<({String sessionId, SessionNotice notice, SessionNoticeTiming timing})> sent = [];
   final List<SessionNoticeOutcome> outcomes = [];
   Completer<void>? gate;
-  SessionNoticeOutcome? outcomeBeforeClaim;
+  SessionNoticeOutcome? outcomeBeforeBuild;
 
   @override
   Future<SessionNoticeOutcome> deliver({
     required String sessionId,
-    required SessionNotice notice,
     required SessionNoticeTiming timing,
-    required Future<bool> Function()? claim,
+    required FutureOr<SessionNotice?> Function() build,
+    required Future<void> Function()? onSent,
   }) async {
     await gate?.future;
-    final outcome = await _outcome(claim: claim);
-    outcomes.add(outcome);
-    if (outcome == SessionNoticeOutcome.sent) sent.add((sessionId: sessionId, notice: notice, timing: timing));
-    return outcome;
-  }
-
-  Future<SessionNoticeOutcome> _outcome({required Future<bool> Function()? claim}) async {
-    if (outcomeBeforeClaim case final early?) return early;
-    if (claim != null && !await claim()) return SessionNoticeOutcome.claimLost;
+    if (outcomeBeforeBuild case final early?) {
+      outcomes.add(early);
+      return early;
+    }
+    final notice = await build();
+    if (notice == null) {
+      outcomes.add(SessionNoticeOutcome.nothingToSend);
+      return SessionNoticeOutcome.nothingToSend;
+    }
+    outcomes.add(SessionNoticeOutcome.sent);
+    sent.add((sessionId: sessionId, notice: notice, timing: timing));
     return SessionNoticeOutcome.sent;
   }
 

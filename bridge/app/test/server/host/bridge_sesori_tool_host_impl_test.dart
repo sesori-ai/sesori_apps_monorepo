@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "dart:math";
 
 import "package:clock/clock.dart";
@@ -227,7 +229,7 @@ void main() {
   });
 }
 
-/// Runs the claim as the real delivery does right before its send, unless
+/// Runs the build as the real delivery does right before its send, unless
 /// [forced] says the delivery ended before that.
 class _Notices() implements SessionNoticeService {
   final List<({String sessionId, SessionNotice notice, SessionNoticeTiming timing})> delivered = [];
@@ -237,13 +239,14 @@ class _Notices() implements SessionNoticeService {
   @override
   Future<SessionNoticeOutcome> deliver({
     required String sessionId,
-    required SessionNotice notice,
     required SessionNoticeTiming timing,
-    required Future<bool> Function()? claim,
+    required FutureOr<SessionNotice?> Function() build,
+    required Future<void> Function()? onSent,
   }) async {
     timings.add(timing);
     if (forced case final outcome?) return outcome;
-    if (claim != null && !await claim()) return SessionNoticeOutcome.claimLost;
+    final notice = await build();
+    if (notice == null) return SessionNoticeOutcome.nothingToSend;
     delivered.add((sessionId: sessionId, notice: notice, timing: timing));
     return SessionNoticeOutcome.sent;
   }

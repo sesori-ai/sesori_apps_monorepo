@@ -307,11 +307,12 @@ class SessionWakeUpService({
     required WakeUpCommandRun? ran,
     required Future<bool> Function()? claim,
   }) async {
+    final notice = _descriptions.notice(wakeUp: wakeUp, firedAt: firedAt, ran: ran);
     final outcome = await _notices.deliver(
       sessionId: wakeUp.sessionId,
-      notice: _descriptions.notice(wakeUp: wakeUp, firedAt: firedAt, ran: ran),
       timing: SessionNoticeTiming.derived,
-      claim: claim,
+      build: () async => claim == null || await claim() ? notice : null,
+      onSent: null,
     );
     switch (outcome) {
       case SessionNoticeOutcome.sent:
@@ -320,7 +321,7 @@ class SessionWakeUpService({
         // Archiving ends a wake-up, repeating ones included.
         await _wakeUps.remove(id: wakeUp.id);
         Log.i("Removed wake-up ${wakeUp.id}: session ${wakeUp.sessionId} is archived or deleted");
-      case SessionNoticeOutcome.claimLost:
+      case SessionNoticeOutcome.nothingToSend:
         Log.i("Wake-up ${wakeUp.id} was cancelled before it was sent");
       case SessionNoticeOutcome.dropped:
         // The notice service logged why. A one-shot dropped after its claim
@@ -420,7 +421,9 @@ class SessionWakeUpService({
   }
 
   void _tell({required String sessionId, required SessionNotice notice}) {
-    unawaited(_notices.deliver(sessionId: sessionId, notice: notice, timing: SessionNoticeTiming.derived, claim: null));
+    unawaited(
+      _notices.deliver(sessionId: sessionId, timing: SessionNoticeTiming.derived, build: () => notice, onSent: null),
+    );
   }
 
   /// [sessionId]'s row while it is neither archived nor deleted.

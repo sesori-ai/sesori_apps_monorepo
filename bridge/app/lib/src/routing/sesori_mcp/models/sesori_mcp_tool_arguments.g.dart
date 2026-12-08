@@ -456,3 +456,22 @@ _PauseSelfArguments _$PauseSelfArgumentsFromJson(Map json) =>
       );
       return val;
     });
+
+_MessageAgentArguments _$MessageAgentArgumentsFromJson(Map json) =>
+    $checkedCreate('_MessageAgentArguments', json, ($checkedConvert) {
+      $checkKeys(json, allowedKeys: const ['agent_id', 'text']);
+      final val = _MessageAgentArguments(
+        agentId: $checkedConvert('agent_id', (v) => v as String),
+        text: $checkedConvert('text', (v) => v as String),
+      );
+      return val;
+    }, fieldKeyMap: const {'agentId': 'agent_id'});
+
+_MessageSesoriArguments _$MessageSesoriArgumentsFromJson(Map json) =>
+    $checkedCreate('_MessageSesoriArguments', json, ($checkedConvert) {
+      $checkKeys(json, allowedKeys: const ['text']);
+      final val = _MessageSesoriArguments(
+        text: $checkedConvert('text', (v) => v as String),
+      );
+      return val;
+    });
