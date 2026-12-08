@@ -31,16 +31,17 @@ String sesoriAgentStateText({
   null => sesoriActivityText(loc: loc, activity: activity),
 };
 
-/// How often a duty fires, in a line: "Every day at 9:00 AM", "Checks every
-/// 15 min".
-String sesoriDutyCadenceText({required AppLocalizations loc, required SesoriDutyCadence cadence}) => switch (cadence) {
-  SesoriDutyCadenceScheduled(:final schedule) => ScheduledTaskFormatter(
-    loc: loc,
-    now: DateTime.now,
-  ).draftSchedule(schedule: schedule, editing: null, deviceTimeZone: null),
-  SesoriDutyCadenceScript(:final everyMinutes) => loc.sesoriDutyChecksEvery(everyMinutes),
-  SesoriDutyCadenceUnknown() => loc.scheduledTaskNewerApp,
-};
+/// How often [duty] fires, in a line: "Every day at 9:00 AM", "Checks every
+/// 15 min", with the duty's zone when its times are not this device's.
+String sesoriDutyCadenceText({required AppLocalizations loc, required SesoriCalendarDuty duty}) =>
+    switch (duty.cadence) {
+      SesoriDutyCadenceScheduled(:final schedule, :final timeZone) => ScheduledTaskFormatter(
+        loc: loc,
+        now: DateTime.now,
+      ).dutySchedule(schedule: schedule, timeZone: timeZone, nextDueAt: duty.nextDueAt),
+      SesoriDutyCadenceScript(:final everyMinutes) => loc.sesoriDutyChecksEvery(everyMinutes),
+      SesoriDutyCadenceUnknown() => loc.scheduledTaskNewerApp,
+    };
 
 /// How often a duty fires, in a word: "daily", "once"; null when this app
 /// does not know its cadence.

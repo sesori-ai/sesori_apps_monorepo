@@ -43,6 +43,30 @@ class ScheduledTaskFormatter({required final AppLocalizations loc, required fina
       final task? => _inZone(task: task, text: text, deviceTimeZone: deviceTimeZone),
       null => text,
     };
+    return _describe(schedule: schedule, inZone: inZone);
+  }
+
+  /// A duty's [schedule] in [timeZone], naming the zone when the duty's next
+  /// fire, [nextDueAt], does not land on the schedule's time of day on this
+  /// device's clock. A duty with no next fire reads without its zone.
+  String dutySchedule({required TaskSchedule schedule, required String timeZone, required int? nextDueAt}) {
+    final next = nextDueAt == null ? null : DateTime.fromMillisecondsSinceEpoch(nextDueAt);
+    final (hour, minute) = switch (schedule) {
+      TaskScheduleOnce(:final at) => (at.hour, at.minute),
+      TaskScheduleDaily(:final time) || TaskScheduleWeekdays(:final time) || TaskScheduleWeekly(:final time) => (
+        time.hour,
+        time.minute,
+      ),
+      TaskScheduleEveryHours() || TaskScheduleUnknown() => (null, null),
+    };
+    final isDeviceClock = next == null || hour == null || (next.hour == hour && next.minute == minute);
+    return _describe(
+      schedule: schedule,
+      inZone: (text) => isDeviceClock ? text : loc.scheduledTaskInZone(text, _cityOf(timeZone: timeZone)),
+    );
+  }
+
+  String _describe({required TaskSchedule schedule, required String Function(String text) inZone}) {
     return switch (schedule) {
       TaskScheduleOnce(:final at) => inZone(localDateTime(at: at)),
       TaskScheduleDaily(:final time) => loc.scheduledTaskDaily(inZone(timeOfDay(time: time))),
@@ -204,6 +228,7 @@ class ScheduledTaskFormatter({required final AppLocalizations loc, required fina
 
   /// The city of an IANA zone name: "Europe/Bucharest" reads "Bucharest",
   /// "America/New_York" reads "New York".
-  static String _zoneName({required ScheduledTask task}) =>
-      task.definition.timeZone.split("/").last.replaceAll("_", " ");
+  static String _zoneName({required ScheduledTask task}) => _cityOf(timeZone: task.definition.timeZone);
+
+  static String _cityOf({required String timeZone}) => timeZone.split("/").last.replaceAll("_", " ");
 }

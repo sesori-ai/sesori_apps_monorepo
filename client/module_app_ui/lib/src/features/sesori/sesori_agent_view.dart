@@ -243,7 +243,7 @@ class _WorkTabState() extends State<_WorkTab> {
                   title: Text(duty.name),
                   subtitle: Text(
                     [
-                      sesoriDutyCadenceText(loc: loc, cadence: duty.cadence),
+                      sesoriDutyCadenceText(loc: loc, duty: duty),
                       if (!duty.enabled)
                         loc.sesoriDutyOff
                       else if ((duty.nextDueAt, duty.cadence) case (

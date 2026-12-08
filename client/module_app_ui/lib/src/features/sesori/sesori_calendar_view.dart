@@ -203,7 +203,7 @@ class const _Agenda({required final CalendarLoaded loaded}) extends StatelessWid
                   icon: TablerRegular.repeat,
                   title: Text(duty.name, maxLines: 2, overflow: TextOverflow.ellipsis),
                   subtitle: Text(
-                    "${ownerOf(duty)} · ${sesoriDutyCadenceText(loc: loc, cadence: duty.cadence)}",
+                    "${ownerOf(duty)} · ${sesoriDutyCadenceText(loc: loc, duty: duty)}",
                   ),
                 ),
             ],
