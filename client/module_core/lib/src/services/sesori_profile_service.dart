@@ -32,6 +32,13 @@ class SesoriProfileService({
   final BehaviorSubject<SesoriProfileSelection?> _selection = BehaviorSubject.seeded(null);
   late final StreamSubscription<ConnectionStatus> _statusSubscription;
 
+  /// The profile chosen on each computer in this run, by bridge id.
+  final Map<String, String> _chosenProfileIds = {};
+
+  /// Bumped by every connection change and setup answer, so an answer that a
+  /// newer one superseded, on the same computer or another, is dropped.
+  int _generation = 0;
+
   this {
     _statusSubscription = _connectionService.status.listen((status) => unawaited(_onStatus(status: status)));
   }
@@ -55,6 +62,7 @@ class SesoriProfileService({
     if (current is! SesoriComputerReady) return;
     final profile = current.sesori.profiles.where((profile) => profile.id == profileId).firstOrNull;
     if (profile == null) return;
+    _chosenProfileIds[current.bridgeId] = profileId;
     _publish(state: current.copyWith(openProfile: profile));
     await _openProfileStore.write(bridgeId: current.bridgeId, profileId: profileId);
   }
@@ -65,13 +73,17 @@ class SesoriProfileService({
   Future<ApiResponse<SesoriState>> setUp({required String profileName, required String pluginId}) async {
     final bridgeId = _connectionService.currentStatus.targetBridgeId;
     final response = await _repository.setUp(profileName: profileName, pluginId: pluginId);
-    if (response case SuccessResponse(:final data) when bridgeId != null) {
-      await _apply(bridgeId: bridgeId, sesori: data);
+    final stillThere = _connectionService.currentStatus.targetBridgeId == bridgeId;
+    if (response case SuccessResponse(:final data) when bridgeId != null && stillThere) {
+      // The setup answer is the newest state, so it supersedes any load
+      // still in flight.
+      await _apply(bridgeId: bridgeId, sesori: data, generation: ++_generation);
     }
     return response;
   }
 
   Future<void> _onStatus({required ConnectionStatus status}) async {
+    final generation = ++_generation;
     final bridgeId = status.targetBridgeId;
     switch (status) {
       case ConnectionConnected(:final health) when bridgeId != null:
@@ -85,7 +97,7 @@ class SesoriProfileService({
           );
           return;
         }
-        await _load(bridgeId: bridgeId);
+        await _load(bridgeId: bridgeId, generation: generation);
       case _:
         // Reconnecting to the same computer keeps what it showed; another
         // computer, or none, is unknown until it answers.
@@ -93,14 +105,14 @@ class SesoriProfileService({
     }
   }
 
-  Future<void> _load({required String bridgeId}) async {
+  Future<void> _load({required String bridgeId, required int generation}) async {
     if (_computer.value.bridgeId != bridgeId) _publish(state: const SesoriComputerState.pending());
     switch (await _repository.loadState()) {
       case SuccessResponse(:final data):
-        await _apply(bridgeId: bridgeId, sesori: data);
+        await _apply(bridgeId: bridgeId, sesori: data, generation: generation);
       case ErrorResponse(:final error):
         logw("Failed to load Sesori from bridge $bridgeId", error);
-        if (!_isCurrent(bridgeId: bridgeId)) return;
+        if (generation != _generation) return;
         // A failed reload keeps the Sesori this computer already showed.
         final shown = _computer.value;
         final showsSesori = shown is SesoriComputerReady || shown is SesoriComputerNotSetUp;
@@ -109,15 +121,14 @@ class SesoriProfileService({
     }
   }
 
-  Future<void> _apply({required String bridgeId, required SesoriState sesori}) async {
-    final rememberedId = await _openProfileStore.read(bridgeId: bridgeId);
-    if (!_isCurrent(bridgeId: bridgeId)) return;
-    // A reload keeps the profile open now, which a `select` during the read
-    // may not have stored yet.
-    final openId = switch (_computer.value) {
-      SesoriComputerReady(bridgeId: final shown, :final openProfile) when shown == bridgeId => openProfile.id,
-      _ => rememberedId,
-    };
+  /// Publishes [sesori] for [bridgeId] unless a newer connection change or
+  /// answer has superseded [generation] meanwhile.
+  Future<void> _apply({required String bridgeId, required SesoriState sesori, required int generation}) async {
+    final storedId = _chosenProfileIds.containsKey(bridgeId) ? null : await _openProfileStore.read(bridgeId: bridgeId);
+    if (generation != _generation) return;
+    // A choice made in this run wins over the stored one, whose write may
+    // still be in flight.
+    final openId = _chosenProfileIds[bridgeId] ?? storedId;
     final profiles = sesori.profiles;
     final openProfile = profiles.where((profile) => profile.id == openId).firstOrNull ?? profiles.firstOrNull;
     _publish(
@@ -127,10 +138,6 @@ class SesoriProfileService({
       },
     );
   }
-
-  /// Whether [bridgeId] is still the computer the app works on, so a slow
-  /// answer from one it switched away from is dropped.
-  bool _isCurrent({required String bridgeId}) => _connectionService.currentStatus.targetBridgeId == bridgeId;
 
   void _publish({required SesoriComputerState state}) {
     if (_computer.isClosed) return;

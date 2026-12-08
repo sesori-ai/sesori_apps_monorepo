@@ -33,16 +33,24 @@ Each entry: what it is, where it lives, and why it is still needed.
   models whose marker names an older *bridge*) and the marked branches in
   `client/module_core` and `client/module_app_ui` (for example `SessionApi`,
   `SessionRepository`, `PluginRepository`, `SessionDetailLoadService`,
-  `SessionWindowService`). Once `SesoriProfileService`'s 2.0.0 gate is the
-  app's only path to a computer, no pre-2.0 bridge reaches them. Defaults that
-  let a *newer bridge* read requests from v1.16 apps stay until those apps are
+  `SessionWindowService`). The gate in `SesoriProfileService` covers only the
+  Sesori screens; the 1.x screens still reach pre-2.0 bridges through these
+  paths. They become removable once steps 25–31 have removed the 1.x screens,
+  so that every remaining client path to a computer passes the 2.0.0 gate.
+  Check each marker then rather than removing them wholesale. Defaults that let
+  a *newer bridge* read requests from v1.16 apps stay until those apps are
   gone.
 - `HealthResponse.bridgeKind`'s `@Default(BridgeKind.cli)` (bridges before
   v1.9.1): the gate reads health from every bridge, however old, to say how to
   update it, so the default stays while pre-1.9.1 bridges still need that.
-- The per-feature older-bridge notices (`SideChatMergeSupport.bridgeUpdateRequired`,
-  `SideQuestionAvailability.bridgeUpdateRequired`, the file-preview "update
-  the bridge" result, the add-project dialog's update hint, and their l10n
-  strings): under the gate a 2.0 screen never meets a pre-2.0 bridge, so only
-  the 1.x screens show them. The shared `bridge_update_sheet.dart` stays: the
-  gate's "Update Sesori on this computer" opens it.
+- The per-feature older-bridge results and notices, and their l10n strings.
+  This list is not exhaustive; search for the bridge-too-old variants when the
+  removal plan starts. Known ones: `SideChatMergeSupport.bridgeUpdateRequired`,
+  `SideQuestionAvailability.bridgeUpdateRequired`, the file-preview "update the
+  bridge" result, the add-project dialog's update hint, the pull-request
+  watch list's unsupported-bridge state, the scheduled-task older-bridge
+  results, and `SendToSessionResult`'s older-bridge outcome. Under the gate a
+  2.0 screen never meets a pre-2.0 bridge, so only the 1.x screens show them,
+  and they go once steps 25–31 remove those screens. The shared
+  `bridge_update_sheet.dart` stays: the gate's "Update Sesori on this
+  computer" opens it.

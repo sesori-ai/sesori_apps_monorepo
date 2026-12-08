@@ -13,11 +13,15 @@ class _MockSesoriRepository() extends Mock implements SesoriRepository;
 class _MemoryPersister() extends Fake implements PersisterRepository {
   final values = <String, String>{};
 
+  /// When set, writes land only once it completes, like a slow disk.
+  Completer<void>? writeGate;
+
   @override
   Future<String?> readString({required StringPersistenceKey key}) async => values[key.storageKey];
 
   @override
   Future<void> writeString({required StringPersistenceKey key, required String value}) async {
+    await writeGate?.future;
     values[key.storageKey] = value;
   }
 }
@@ -243,6 +247,35 @@ void main() {
 
       expect(service.computer.value, const SesoriComputerState.pending());
       expect(service.selection.value, isNull);
+    });
+
+    test("drops an older answer that a reconnect to the same computer superseded", () async {
+      final older = Completer<ApiResponse<SesoriState>>();
+      when(() => repository.loadState()).thenAnswer((_) => older.future);
+      final service = createService();
+      status.add(_connected(bridgeId: "computer-a"));
+      await pumpEventQueue();
+
+      final newer = _sesori(profileIds: ["a1", "a2", "a3"]);
+      when(() => repository.loadState()).thenAnswer((_) async => ApiResponse.success(newer));
+      await switchTo(bridgeId: "computer-a");
+      older.complete(ApiResponse.success(_sesoriA));
+      await pumpEventQueue();
+
+      expect(service.computer.value, isA<SesoriComputerReady>().having((ready) => ready.sesori, "sesori", newer));
+    });
+
+    test("keeps a profile chosen this run while its write is still landing", () async {
+      final service = createService();
+      await switchTo(bridgeId: "computer-a");
+      persister.writeGate = Completer<void>();
+      unawaited(service.select(profileId: "a2"));
+
+      await switchTo(bridgeId: "computer-b");
+      await switchTo(bridgeId: "computer-a");
+
+      expect(service.selection.value, const SesoriProfileSelection(bridgeId: "computer-a", profileId: "a2"));
+      persister.writeGate?.complete();
     });
 
     test("drops a slow answer from a computer the app switched away from", () async {
