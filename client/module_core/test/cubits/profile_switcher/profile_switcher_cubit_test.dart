@@ -15,6 +15,7 @@ const _harness = SesoriEligibleHarness(pluginId: "codex", name: "Codex", availab
 const _main = SesoriProfileSummary(
   id: "main",
   name: "Main",
+  pluginId: "claude",
   openCount: 0,
   agentCount: 0,
   skillCount: 0,
@@ -23,6 +24,7 @@ const _main = SesoriProfileSummary(
 const _game = SesoriProfileSummary(
   id: "game",
   name: "Game idea",
+  pluginId: "claude",
   openCount: 2,
   agentCount: 0,
   skillCount: 0,
@@ -160,6 +162,7 @@ void main() {
     const added = SesoriProfileSummary(
       id: "added",
       name: "Added",
+      pluginId: "claude",
       openCount: 0,
       agentCount: 0,
       skillCount: 0,

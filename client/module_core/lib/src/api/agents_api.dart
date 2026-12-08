@@ -20,5 +20,8 @@ class AgentsApi({required final RelayHttpApiClient _client}) {
   Future<ApiResponse<SesoriAgentSkills>> getSkills({required String agentId}) =>
       _client.get("${_agentPath(agentId: agentId)}/skills", fromJson: SesoriAgentSkills.fromJson);
 
+  Future<ApiResponse<SesoriSkillList>> listSkills({required String profileId}) =>
+      _client.get("/skills", fromJson: SesoriSkillList.fromJson, queryParameters: {"profile": profileId});
+
   String _agentPath({required String agentId}) => "/agents/${Uri.encodeComponent(agentId)}";
 }

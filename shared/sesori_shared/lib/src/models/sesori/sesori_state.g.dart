@@ -33,6 +33,7 @@ _SesoriProfileSummary _$SesoriProfileSummaryFromJson(Map json) =>
     _SesoriProfileSummary(
       id: json['id'] as String,
       name: json['name'] as String,
+      pluginId: json['pluginId'] as String,
       openCount: (json['openCount'] as num).toInt(),
       agentCount: (json['agentCount'] as num).toInt(),
       skillCount: (json['skillCount'] as num).toInt(),
@@ -48,6 +49,7 @@ Map<String, dynamic> _$SesoriProfileSummaryToJson(
 ) => <String, dynamic>{
   'id': instance.id,
   'name': instance.name,
+  'pluginId': instance.pluginId,
   'openCount': instance.openCount,
   'agentCount': instance.agentCount,
   'skillCount': instance.skillCount,

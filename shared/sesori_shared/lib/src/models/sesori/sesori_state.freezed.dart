@@ -178,7 +178,9 @@ as List<SesoriEligibleHarness>,
 /// @nodoc
 mixin _$SesoriProfileSummary {
 
- String get id; String get name;/// How many of the profile's questions and To-dos wait for the user.
+ String get id; String get name;/// The harness Sesori runs on in this profile, kept while its
+/// orchestrator is missing.
+ String get pluginId;/// How many of the profile's questions and To-dos wait for the user.
  int get openCount;/// How many agents work for the profile's orchestrator.
  int get agentCount;/// How many skills the profile's agents have learned or been given.
  int get skillCount;/// The session the profile's chat shows, or null while the profile has no
@@ -198,20 +200,20 @@ $SesoriProfileSummaryCopyWith<SesoriProfileSummary> get copyWith => _$SesoriProf
 @override
 bool operator ==(Object other) {
   final _this = this as SesoriProfileSummary;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriProfileSummary&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.openCount, _this.openCount) || other.openCount == _this.openCount)&&(identical(other.agentCount, _this.agentCount) || other.agentCount == _this.agentCount)&&(identical(other.skillCount, _this.skillCount) || other.skillCount == _this.skillCount)&&(identical(other.orchestrator, _this.orchestrator) || other.orchestrator == _this.orchestrator));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriProfileSummary&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.pluginId, _this.pluginId) || other.pluginId == _this.pluginId)&&(identical(other.openCount, _this.openCount) || other.openCount == _this.openCount)&&(identical(other.agentCount, _this.agentCount) || other.agentCount == _this.agentCount)&&(identical(other.skillCount, _this.skillCount) || other.skillCount == _this.skillCount)&&(identical(other.orchestrator, _this.orchestrator) || other.orchestrator == _this.orchestrator));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as SesoriProfileSummary;
-  return Object.hash(runtimeType,_this.id,_this.name,_this.openCount,_this.agentCount,_this.skillCount,_this.orchestrator);
+  return Object.hash(runtimeType,_this.id,_this.name,_this.pluginId,_this.openCount,_this.agentCount,_this.skillCount,_this.orchestrator);
 }
 
 @override
 String toString() {
   final _this = this as SesoriProfileSummary;
-  return 'SesoriProfileSummary(id: ${_this.id}, name: ${_this.name}, openCount: ${_this.openCount}, agentCount: ${_this.agentCount}, skillCount: ${_this.skillCount}, orchestrator: ${_this.orchestrator})';
+  return 'SesoriProfileSummary(id: ${_this.id}, name: ${_this.name}, pluginId: ${_this.pluginId}, openCount: ${_this.openCount}, agentCount: ${_this.agentCount}, skillCount: ${_this.skillCount}, orchestrator: ${_this.orchestrator})';
 }
 
 
@@ -222,7 +224,7 @@ abstract mixin class $SesoriProfileSummaryCopyWith<$Res>  {
   factory $SesoriProfileSummaryCopyWith(SesoriProfileSummary value, $Res Function(SesoriProfileSummary) _then) = _$SesoriProfileSummaryCopyWithImpl;
 @useResult
 $Res call({
- String id, String name, int openCount, int agentCount, int skillCount, SesoriOrchestratorSummary? orchestrator
+ String id, String name, String pluginId, int openCount, int agentCount, int skillCount, SesoriOrchestratorSummary? orchestrator
 });
 
 
@@ -239,10 +241,11 @@ class _$SesoriProfileSummaryCopyWithImpl<$Res>
 
 /// Create a copy of SesoriProfileSummary
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? openCount = null,Object? agentCount = null,Object? skillCount = null,Object? orchestrator = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? pluginId = null,Object? openCount = null,Object? agentCount = null,Object? skillCount = null,Object? orchestrator = freezed,}) {
   return _then(SesoriProfileSummary(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as String,pluginId: null == pluginId ? _self.pluginId : pluginId // ignore: cast_nullable_to_non_nullable
 as String,openCount: null == openCount ? _self.openCount : openCount // ignore: cast_nullable_to_non_nullable
 as int,agentCount: null == agentCount ? _self.agentCount : agentCount // ignore: cast_nullable_to_non_nullable
 as int,skillCount: null == skillCount ? _self.skillCount : skillCount // ignore: cast_nullable_to_non_nullable
@@ -271,11 +274,14 @@ $SesoriOrchestratorSummaryCopyWith<$Res>? get orchestrator {
 @JsonSerializable()
 
 class _SesoriProfileSummary implements SesoriProfileSummary {
-  const _SesoriProfileSummary({required this.id, required this.name, required this.openCount, required this.agentCount, required this.skillCount, required this.orchestrator});
+  const _SesoriProfileSummary({required this.id, required this.name, required this.pluginId, required this.openCount, required this.agentCount, required this.skillCount, required this.orchestrator});
   factory _SesoriProfileSummary.fromJson(Map<String, dynamic> json) => _$SesoriProfileSummaryFromJson(json);
 
 @override final  String id;
 @override final  String name;
+/// The harness Sesori runs on in this profile, kept while its
+/// orchestrator is missing.
+@override final  String pluginId;
 /// How many of the profile's questions and To-dos wait for the user.
 @override final  int openCount;
 /// How many agents work for the profile's orchestrator.
@@ -300,18 +306,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriProfileSummary&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.openCount, openCount) || other.openCount == openCount)&&(identical(other.agentCount, agentCount) || other.agentCount == agentCount)&&(identical(other.skillCount, skillCount) || other.skillCount == skillCount)&&(identical(other.orchestrator, orchestrator) || other.orchestrator == orchestrator));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriProfileSummary&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.pluginId, pluginId) || other.pluginId == pluginId)&&(identical(other.openCount, openCount) || other.openCount == openCount)&&(identical(other.agentCount, agentCount) || other.agentCount == agentCount)&&(identical(other.skillCount, skillCount) || other.skillCount == skillCount)&&(identical(other.orchestrator, orchestrator) || other.orchestrator == orchestrator));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,name,openCount,agentCount,skillCount,orchestrator);
+    return Object.hash(runtimeType,id,name,pluginId,openCount,agentCount,skillCount,orchestrator);
 }
 
 @override
 String toString() {
-    return 'SesoriProfileSummary(id: $id, name: $name, openCount: $openCount, agentCount: $agentCount, skillCount: $skillCount, orchestrator: $orchestrator)';
+    return 'SesoriProfileSummary(id: $id, name: $name, pluginId: $pluginId, openCount: $openCount, agentCount: $agentCount, skillCount: $skillCount, orchestrator: $orchestrator)';
 }
 
 
@@ -322,7 +328,7 @@ abstract mixin class _$SesoriProfileSummaryCopyWith<$Res> implements $SesoriProf
   factory _$SesoriProfileSummaryCopyWith(_SesoriProfileSummary value, $Res Function(_SesoriProfileSummary) _then) = __$SesoriProfileSummaryCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String name, int openCount, int agentCount, int skillCount, SesoriOrchestratorSummary? orchestrator
+ String id, String name, String pluginId, int openCount, int agentCount, int skillCount, SesoriOrchestratorSummary? orchestrator
 });
 
 
@@ -339,10 +345,11 @@ class __$SesoriProfileSummaryCopyWithImpl<$Res>
 
 /// Create a copy of SesoriProfileSummary
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? openCount = null,Object? agentCount = null,Object? skillCount = null,Object? orchestrator = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? pluginId = null,Object? openCount = null,Object? agentCount = null,Object? skillCount = null,Object? orchestrator = freezed,}) {
   return _then(_SesoriProfileSummary(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as String,pluginId: null == pluginId ? _self.pluginId : pluginId // ignore: cast_nullable_to_non_nullable
 as String,openCount: null == openCount ? _self.openCount : openCount // ignore: cast_nullable_to_non_nullable
 as int,agentCount: null == agentCount ? _self.agentCount : agentCount // ignore: cast_nullable_to_non_nullable
 as int,skillCount: null == skillCount ? _self.skillCount : skillCount // ignore: cast_nullable_to_non_nullable

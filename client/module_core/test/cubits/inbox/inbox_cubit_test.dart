@@ -14,6 +14,7 @@ class _MockInboxRepository() extends Mock implements InboxRepository;
 const _main = SesoriProfileSummary(
   id: "main",
   name: "Main",
+  pluginId: "claude",
   openCount: 0,
   agentCount: 0,
   skillCount: 0,
@@ -22,6 +23,7 @@ const _main = SesoriProfileSummary(
 const _work = SesoriProfileSummary(
   id: "work",
   name: "Work",
+  pluginId: "claude",
   openCount: 0,
   agentCount: 0,
   skillCount: 0,

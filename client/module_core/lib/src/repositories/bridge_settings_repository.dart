@@ -96,6 +96,19 @@ class BridgeSettingsRepository({required final BridgeSettingsApi _bridgeSettings
     };
   }
 
+  /// Replaces the check-in settings of the whole computer. The app offers
+  /// them only to bridges that report them, which all take the update, so
+  /// any refusal is a plain failure.
+  Future<CheckInsSettingsMutationResult> updateCheckIns({required CheckInSettings settings}) async {
+    return switch (await _bridgeSettingsApi.update(update: BridgeSettingUpdate.checkIns(settings: settings))) {
+      BridgeSettingUpdateApiCommitted(update: CheckInsSettingUpdate(:final settings)) =>
+        CheckInsSettingsMutationCommitted(settings: settings),
+      BridgeSettingUpdateApiCommitted() => const CheckInsSettingsMutationUncertain(),
+      BridgeSettingUpdateApiFailure(isCommitUncertain: true) => const CheckInsSettingsMutationUncertain(),
+      BridgeSettingUpdateApiFailure(:final error) => CheckInsSettingsMutationFailure(error: error),
+    };
+  }
+
   /// The app offers these switches only to bridges that send the master
   /// switch, which all take both updates, so any refusal is a plain failure.
   AgentToolsSettingsMutationResult _agentToolsUncommitted({required BridgeSettingUpdateApiResult result}) {

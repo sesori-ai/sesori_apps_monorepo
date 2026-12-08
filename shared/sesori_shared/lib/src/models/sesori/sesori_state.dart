@@ -24,6 +24,10 @@ sealed class SesoriProfileSummary with _$SesoriProfileSummary {
     required String id,
     required String name,
 
+    /// The harness Sesori runs on in this profile, kept while its
+    /// orchestrator is missing.
+    required String pluginId,
+
     /// How many of the profile's questions and To-dos wait for the user.
     required int openCount,
 

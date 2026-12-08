@@ -204,6 +204,7 @@ class SesoriSetupService({
     return SesoriProfileSummary(
       id: profile.id,
       name: profile.name,
+      pluginId: profile.orchestratorPluginId,
       openCount: questions + todos,
       agentCount: members.where((member) => member.role == SesoriAgentRole.agent).length,
       skillCount: _learning.countSkills(profileId: profile.id),

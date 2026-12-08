@@ -11,6 +11,7 @@ class MockCalendarRepository() extends Mock implements CalendarRepository;
 const mainProfile = SesoriProfileSummary(
   id: "main",
   name: "Main",
+  pluginId: "claude",
   openCount: 0,
   agentCount: 0,
   skillCount: 0,
@@ -19,6 +20,7 @@ const mainProfile = SesoriProfileSummary(
 const workProfile = SesoriProfileSummary(
   id: "work",
   name: "Work",
+  pluginId: "claude",
   openCount: 0,
   agentCount: 0,
   skillCount: 0,

@@ -127,6 +127,7 @@ void main() {
 
       final [profile] = (await service.state()).profiles;
       expect(profile.name, "Work");
+      expect(profile.pluginId, "fake");
       expect(profile.openCount, 0);
       final stored = await db.sessionDao.getSession(sessionId: "orchestrator");
       expect(profile.orchestrator?.sessionId, "orchestrator");

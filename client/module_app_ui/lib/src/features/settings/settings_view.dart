@@ -50,7 +50,10 @@ class const SettingsView({
 
   /// Opens the Computers page from the computer entry's menu.
   required final VoidCallback onManageComputers,
-  required final Widget? additionalSettings,
+
+  /// The open Sesori profile's section, under Account. It brings its own
+  /// bottom gap, so a section that shows nothing leaves none.
+  required final Widget sesoriSettings,
 
   /// Opens the CEO's booking page; null hides the Support row.
   required final VoidCallback? onBookCall,
@@ -65,7 +68,6 @@ class const SettingsView({
     final inputMode = context.watch<ChatInputModeCubit>().state;
     final account = this.account;
     final onOpenNotifications = this.onOpenNotifications;
-    final additionalSettings = this.additionalSettings;
 
     return PregoGlassScaffold(
       title: loc.settingsTitle,
@@ -124,6 +126,7 @@ class const SettingsView({
                   ),
                 ),
                 const SizedBox(height: PregoSpacing.xl),
+                sesoriSettings,
                 BridgeSettingsSection(
                   title: loc.settingsSectionBridge,
                   description: null,
@@ -170,10 +173,6 @@ class const SettingsView({
                     ],
                   ),
                 ),
-                if (additionalSettings != null) ...[
-                  const SizedBox(height: PregoSpacing.xl),
-                  additionalSettings,
-                ],
                 const SizedBox(height: PregoSpacing.xl),
                 SettingsSection(
                   title: loc.settingsSectionAppearance,

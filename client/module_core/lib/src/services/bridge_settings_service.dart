@@ -11,8 +11,9 @@ import "../logging/logging.dart";
 import "../repositories/bridge_settings_repository.dart";
 import "../repositories/models/bridge_settings_result.dart";
 
-/// Reads and saves the connected bridge's settings, and owns the last-known
-/// YOLO setting so every session page can show it without its own request.
+/// Reads and saves the connected bridge's settings, owns the last-known
+/// YOLO setting so every session page can show it without its own request,
+/// and publishes every check-in setting the bridge confirms.
 ///
 /// The flag loads on every connect and follows each load or YOLO save that
 /// goes through here. A change made on another surface shows after the next
@@ -24,6 +25,7 @@ class BridgeSettingsService({
   required ConnectionService connectionService,
 }) with Disposable {
   final BehaviorSubject<YoloSettingsResponse> _yoloSettings = BehaviorSubject.seeded(_noYolo);
+  final StreamController<CheckInSettings> _savedCheckIns = StreamController.broadcast(sync: true);
   late final StreamSubscription<ConnectionStatus> _statusSubscription;
 
   this {
@@ -37,11 +39,16 @@ class BridgeSettingsService({
   /// it, as last loaded or saved. Late subscribers get the latest value.
   ValueStream<YoloSettingsResponse> get yoloSettings => _yoloSettings.stream;
 
+  /// Every check-in setting the bridge confirms, by a load or a save through
+  /// here, so each Settings page open shows the latest.
+  Stream<CheckInSettings> get savedCheckIns => _savedCheckIns.stream;
+
   Future<BridgeSettingsLoadResult> load() async {
     final result = await _repository.load();
     switch (result) {
       case BridgeSettingsLoadSupported(:final response):
         _publishYolo(settings: response.yolo);
+        if (response.checkIns case final checkIns? when !_savedCheckIns.isClosed) _savedCheckIns.add(checkIns);
       // Bridges without the aggregate settings route have no YOLO setting.
       case BridgeSettingsLoadUnsupported():
         _publishYolo(settings: _noYolo);
@@ -75,6 +82,14 @@ class BridgeSettingsService({
   Future<PreventSleepSettingsMutationResult> updatePreventSleep({required bool enabled}) =>
       _repository.updatePreventSleep(enabled: enabled);
 
+  Future<CheckInsSettingsMutationResult> updateCheckIns({required CheckInSettings settings}) async {
+    final result = await _repository.updateCheckIns(settings: settings);
+    if (result case CheckInsSettingsMutationCommitted(:final settings) when !_savedCheckIns.isClosed) {
+      _savedCheckIns.add(settings);
+    }
+    return result;
+  }
+
   void _onConnectionStatus(ConnectionStatus status) {
     if (status is ConnectionConnected) unawaited(_loadOnConnect());
   }
@@ -98,5 +113,6 @@ class BridgeSettingsService({
   FutureOr<void> onDispose() async {
     await _statusSubscription.cancel();
     await _yoloSettings.close();
+    await _savedCheckIns.close();
   }
 }

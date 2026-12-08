@@ -261,6 +261,7 @@ void main() {
     const main = SesoriProfileSummary(
       id: "main",
       name: "Main",
+      pluginId: "claude",
       openCount: 3,
       agentCount: 2,
       skillCount: 1,
@@ -269,6 +270,7 @@ void main() {
     const game = SesoriProfileSummary(
       id: "game",
       name: "Game idea",
+      pluginId: "claude",
       openCount: 2,
       agentCount: 0,
       skillCount: 0,
