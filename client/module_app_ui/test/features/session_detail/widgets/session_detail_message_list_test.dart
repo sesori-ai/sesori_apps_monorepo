@@ -2049,6 +2049,8 @@ void main() {
     );
     final page = _MockPendingPageCubit();
     whenListen(page, const Stream<PendingPageState>.empty(), initialState: const PageMissing());
+    when(() => page.canDismiss).thenReturn(true);
+    when(() => page.requiresAnswers).thenReturn(true);
     final opened = <({String requestId, String sessionId})>[];
     const answered = MessageWithParts(
       info: Message.assistant(

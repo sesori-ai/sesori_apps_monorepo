@@ -1,0 +1,328 @@
+import "dart:async";
+
+import "package:mocktail/mocktail.dart";
+import "package:rxdart/rxdart.dart";
+import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_dart_core/testing.dart";
+import "package:sesori_shared/sesori_shared.dart";
+import "package:test/test.dart";
+
+class _MockSesoriProfileService() extends Mock implements SesoriProfileService;
+
+class _MockInboxRepository() extends Mock implements InboxRepository;
+
+const _main = SesoriProfileSummary(id: "main", name: "Main", openCount: 0, orchestrator: null);
+const _work = SesoriProfileSummary(id: "work", name: "Work", openCount: 0, orchestrator: null);
+
+SesoriComputerState _ready({required SesoriProfileSummary profile}) => SesoriComputerState.ready(
+  bridgeId: "computer-a",
+  sesori: const SesoriState(profiles: [_main, _work], eligibleHarnesses: []),
+  openProfile: profile,
+);
+
+ConnectionStatus _connected() => const ConnectionStatus.connected(
+  config: ServerConnectionConfig(relayHost: "relay.test", authToken: "token", bridgeId: "computer-a"),
+  health: HealthResponse(healthy: true, version: "2.0.0", filesystemAccessDegraded: false, bridgeKind: BridgeKind.cli),
+);
+
+SesoriInboxPage _page({
+  required String id,
+  required SesoriInboxPriority priority,
+  required int createdAt,
+  SesoriInboxPageState state = const SesoriInboxPageState.pending(),
+}) => SesoriInboxPage(
+  page: PendingPage(id: id, sessionId: "orchestrator", displaySessionId: null, title: id, intro: null, sections: []),
+  priority: priority,
+  forAgent: null,
+  createdAt: createdAt,
+  openedAt: null,
+  state: state,
+);
+
+SesoriInboxTodo _todo({
+  required String id,
+  required SesoriInboxPriority priority,
+  required int createdAt,
+  SesoriInboxTodoState state = const SesoriInboxTodoState.open(),
+}) => SesoriInboxTodo(
+  id: id,
+  title: id,
+  details: "",
+  priority: priority,
+  forAgent: null,
+  createdAt: createdAt,
+  state: state,
+);
+
+final _answered = _page(
+  id: "answered",
+  priority: SesoriInboxPriority.urgent,
+  createdAt: 1,
+  state: const SesoriInboxPageState.answered(answers: [], note: null, settledAt: 5),
+);
+final _normalOld = _page(id: "normal-old", priority: SesoriInboxPriority.normal, createdAt: 1);
+final _urgentNew = _page(id: "urgent-new", priority: SesoriInboxPriority.urgent, createdAt: 3);
+final _normalNew = _page(id: "normal-new", priority: SesoriInboxPriority.normal, createdAt: 2);
+final _whenever = _todo(id: "whenever", priority: SesoriInboxPriority.whenever, createdAt: 1);
+final _high = _todo(id: "high", priority: SesoriInboxPriority.high, createdAt: 2);
+final _settled = _todo(
+  id: "settled",
+  priority: SesoriInboxPriority.urgent,
+  createdAt: 1,
+  state: const SesoriInboxTodoState.done(note: null, settledAt: 4),
+);
+
+void main() {
+  late _MockSesoriProfileService profileService;
+  late _MockInboxRepository inboxRepository;
+  late MockConnectionService connectionService;
+  late BehaviorSubject<SesoriComputerState> computer;
+  late BehaviorSubject<ConnectionStatus> status;
+  late StreamController<InboxCounts> countChanges;
+  late Map<String, SesoriInbox> inboxes;
+
+  InboxCubit createCubit() {
+    final cubit = InboxCubit(
+      profileService: profileService,
+      inboxRepository: inboxRepository,
+      connectionService: connectionService,
+    );
+    addTearDown(cubit.close);
+    return cubit;
+  }
+
+  setUpAll(() => registerFallbackValue(const SesoriTodoOutcome.done(note: null)));
+
+  setUp(() {
+    profileService = _MockSesoriProfileService();
+    inboxRepository = _MockInboxRepository();
+    connectionService = MockConnectionService();
+    computer = BehaviorSubject.seeded(_ready(profile: _main));
+    status = BehaviorSubject.seeded(_connected());
+    countChanges = StreamController<InboxCounts>.broadcast();
+    inboxes = {
+      "main": SesoriInbox(pages: [_normalOld, _answered, _urgentNew, _normalNew], todos: [_whenever, _settled, _high]),
+      "work": const SesoriInbox(pages: [], todos: []),
+    };
+    when(() => profileService.computer).thenAnswer((_) => computer.stream);
+    when(() => connectionService.status).thenAnswer((_) => status.stream);
+    when(() => inboxRepository.countChanges).thenAnswer((_) => countChanges.stream);
+    when(() => inboxRepository.loadInbox(profileId: any(named: "profileId"))).thenAnswer(
+      (invocation) async =>
+          ApiResponse.success(inboxes[invocation.namedArguments[#profileId]] ?? fail("No inbox for this profile")),
+    );
+  });
+
+  tearDown(() async {
+    await computer.close();
+    await status.close();
+    await countChanges.close();
+  });
+
+  test("loads the open profile's lists, waiting items most urgent then oldest first", () async {
+    final cubit = createCubit();
+    expect(cubit.state, const InboxState.loading());
+    await pumpEventQueue();
+
+    expect(
+      cubit.state,
+      InboxState.loaded(
+        waitingPages: [_urgentNew, _normalOld, _normalNew],
+        answeredPages: [_answered],
+        openTodos: [_high, _whenever],
+        quickAnswers: const {},
+        todoOutcomes: const {},
+      ),
+    );
+  });
+
+  test("reloads on its profile's count changes, on reconnect, and on a profile switch", () async {
+    final cubit = createCubit();
+    await pumpEventQueue();
+    clearInteractions(inboxRepository);
+
+    countChanges.add(const InboxCounts(profileId: "work", questions: 1, todos: 0));
+    await pumpEventQueue();
+    verifyNever(() => inboxRepository.loadInbox(profileId: any(named: "profileId")));
+
+    countChanges.add(const InboxCounts(profileId: "main", questions: 1, todos: 0));
+    await pumpEventQueue();
+    status.add(_connected());
+    await pumpEventQueue();
+    verify(() => inboxRepository.loadInbox(profileId: "main")).called(2);
+
+    final states = <InboxState>[];
+    final subscription = cubit.stream.listen(states.add);
+    addTearDown(subscription.cancel);
+    computer.add(_ready(profile: _work));
+    await pumpEventQueue();
+    expect(states, [
+      const InboxState.loading(),
+      const InboxState.loaded(waitingPages: [], answeredPages: [], openTodos: [], quickAnswers: {}, todoOutcomes: {}),
+    ]);
+  });
+
+  test("only the newest load lands", () async {
+    final slow = Completer<ApiResponse<SesoriInbox>>();
+    var calls = 0;
+    when(() => inboxRepository.loadInbox(profileId: "main")).thenAnswer((_) {
+      calls++;
+      return calls == 2 ? slow.future : Future.value(ApiResponse.success(inboxes["main"] ?? fail("missing")));
+    });
+    final cubit = createCubit();
+    await pumpEventQueue();
+
+    countChanges.add(const InboxCounts(profileId: "main", questions: 0, todos: 0));
+    await pumpEventQueue();
+    inboxes["main"] = const SesoriInbox(pages: [], todos: []);
+    countChanges.add(const InboxCounts(profileId: "main", questions: 0, todos: 0));
+    await pumpEventQueue();
+    slow.complete(ApiResponse.success(SesoriInbox(pages: [_normalOld], todos: const [])));
+    await pumpEventQueue();
+
+    expect((cubit.state as InboxLoaded).waitingPages, isEmpty);
+  });
+
+  test("closing the profile drops its lists and the load still on its way", () async {
+    final slow = Completer<ApiResponse<SesoriInbox>>();
+    when(() => inboxRepository.loadInbox(profileId: "main")).thenAnswer((_) => slow.future);
+    final cubit = createCubit();
+    await pumpEventQueue();
+
+    computer.add(const SesoriComputerState.pending());
+    await pumpEventQueue();
+    slow.complete(ApiResponse.success(SesoriInbox(pages: [_normalOld], todos: const [])));
+    await pumpEventQueue();
+
+    expect(cubit.state, const InboxState.loading());
+  });
+
+  test("a failed first load fails, and Try again loads again", () async {
+    when(
+      () => inboxRepository.loadInbox(profileId: "main"),
+    ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+    final cubit = createCubit();
+    await pumpEventQueue();
+    expect(cubit.state, const InboxState.loadFailed());
+
+    when(
+      () => inboxRepository.loadInbox(profileId: "main"),
+    ).thenAnswer((_) async => ApiResponse.success(const SesoriInbox(pages: [], todos: [])));
+    final refresh = cubit.refresh();
+    expect(cubit.state, const InboxState.loading());
+    await refresh;
+    expect(cubit.state, isA<InboxLoaded>());
+  });
+
+  group("quickAnswer", () {
+    test("an accepted answer moves the page to Answered", () async {
+      final reply = Completer<ApiResponse<PageSubmitResult>>();
+      when(
+        () => inboxRepository.submitPage(
+          pageId: "normal-old",
+          answers: any(named: "answers"),
+          note: null,
+        ),
+      ).thenAnswer((_) => reply.future);
+      final cubit = createCubit();
+      await pumpEventQueue();
+
+      unawaited(cubit.quickAnswer(page: _normalOld, questionId: "q", optionId: "yes"));
+      expect((cubit.state as InboxLoaded).quickAnswers, {"normal-old": const InboxSending(choice: "yes")});
+
+      inboxes["main"] = SesoriInbox(pages: [_urgentNew], todos: const []);
+      reply.complete(ApiResponse.success(const PageSubmitResult.accepted()));
+      await pumpEventQueue();
+
+      final loaded = cubit.state as InboxLoaded;
+      expect(loaded.quickAnswers, isEmpty);
+      expect(loaded.waitingPages, [_urgentNew]);
+      final answers = verify(
+        () => inboxRepository.submitPage(
+          pageId: "normal-old",
+          answers: captureAny(named: "answers"),
+          note: null,
+        ),
+      ).captured.single;
+      expect(answers, [
+        const PageAnswer(
+          questionId: "q",
+          value: PageAnswerValue.choice(optionId: "yes"),
+          note: null,
+        ),
+      ]);
+    });
+
+    test("a refused or unsent answer marks the page failed and keeps it waiting", () async {
+      when(
+        () => inboxRepository.submitPage(
+          pageId: any(named: "pageId"),
+          answers: any(named: "answers"),
+          note: null,
+        ),
+      ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+      final cubit = createCubit();
+      await pumpEventQueue();
+
+      await cubit.quickAnswer(page: _normalOld, questionId: "q", optionId: "no");
+      await pumpEventQueue();
+
+      final loaded = cubit.state as InboxLoaded;
+      expect(loaded.quickAnswers, {"normal-old": const InboxSendFailed(choice: "no")});
+      expect(loaded.waitingPages, contains(_normalOld));
+    });
+  });
+
+  group("To-dos", () {
+    test("Done removes the To-do once the bridge takes it", () async {
+      when(
+        () => inboxRepository.settleTodo(todoId: "high", outcome: const SesoriTodoOutcome.done(note: null)),
+      ).thenAnswer((_) async => ApiResponse.success(const TodoSettleResult.accepted()));
+      final cubit = createCubit();
+      await pumpEventQueue();
+      inboxes["main"] = SesoriInbox(pages: const [], todos: [_whenever]);
+
+      await cubit.markDone(todoId: "high");
+
+      expect((cubit.state as InboxLoaded).openTodos, [_whenever]);
+    });
+
+    test("Can't do sends the note, and a failure keeps the To-do with its failure", () async {
+      when(
+        () => inboxRepository.settleTodo(
+          todoId: "high",
+          outcome: any(named: "outcome"),
+        ),
+      ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+      final cubit = createCubit();
+      await pumpEventQueue();
+
+      expect(await cubit.cantDo(todoId: "high", note: "No card"), isFalse);
+      await pumpEventQueue();
+
+      verify(
+        () => inboxRepository.settleTodo(
+          todoId: "high",
+          outcome: const SesoriTodoOutcome.cantDo(note: "No card"),
+        ),
+      ).called(1);
+      final loaded = cubit.state as InboxLoaded;
+      expect(loaded.openTodos, contains(_high));
+      expect(loaded.todoOutcomes, {"high": const InboxSendFailed(choice: TodoOutcomeKind.cantDo)});
+    });
+
+    test("an already settled To-do counts as settled", () async {
+      when(
+        () => inboxRepository.settleTodo(
+          todoId: "high",
+          outcome: any(named: "outcome"),
+        ),
+      ).thenAnswer((_) async => ApiResponse.success(const TodoSettleResult.alreadySettled()));
+      final cubit = createCubit();
+      await pumpEventQueue();
+      inboxes["main"] = SesoriInbox(pages: const [], todos: [_whenever]);
+
+      expect(await cubit.cantDo(todoId: "high", note: "Done elsewhere"), isTrue);
+    });
+  });
+}

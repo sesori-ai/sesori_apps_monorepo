@@ -8,28 +8,26 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../../capabilities/server_connection/connection_service.dart";
 import "../../capabilities/server_connection/models/connection_status.dart";
-import "../../capabilities/server_connection/models/sse_event.dart";
 import "../../foundation/models/file_preview/file_preview_result.dart";
 import "../../foundation/models/page_draft.dart";
 import "../../logging/logging.dart";
 import "../../repositories/file_preview_repository.dart";
 import "../../repositories/page_draft_repository.dart";
-import "../../services/pending_page_service.dart";
+import "../../services/question_page_source.dart";
 import "pending_page_state.dart";
 
-/// One open question page. The lookup decides whether it opens for editing or
-/// read-only; unsent picks live in [PageDraftRepository] until the page
-/// settles, so closing and reopening keeps them.
+/// One open question page, from its [QuestionPageSource]. The lookup decides
+/// whether it opens for editing or read-only; unsent picks live in
+/// [PageDraftRepository] until the page settles, so closing and reopening
+/// keeps them.
 class PendingPageCubit({
-  required final PendingPageService _service,
+  required final QuestionPageSource _source,
   required final PageDraftRepository _drafts,
   required final FilePreviewRepository _filePreviews,
   required final ConnectionService _connectionService,
-  required final String requestId,
-  required final String sessionId,
 }) extends Cubit<PendingPageState> {
   this : super(const PageLoading()) {
-    _settlements = _connectionService.events.listen(_onEvent);
+    _settlements = _source.settledElsewhere.listen(_onSettledElsewhere);
     _reconnects = MergeStream<void>([
       _connectionService.status
           .map((status) => status is ConnectionConnected)
@@ -41,7 +39,7 @@ class PendingPageCubit({
     ]).listen((_) => unawaited(_lookAgain()));
     unawaited(_lookup());
   }
-  late final StreamSubscription<SseEvent> _settlements;
+  late final StreamSubscription<PageSettledElsewhere> _settlements;
   late final StreamSubscription<void> _reconnects;
   final Map<String, Future<Uint8List?>> _images = {};
 
@@ -78,16 +76,22 @@ class PendingPageCubit({
   /// The page's closing "Anything else?" note.
   void setNote({required String? note}) => _edit(questionId: null, change: (draft) => draft.withNote(note: note));
 
+  /// Whether a submit must answer every required question.
+  bool get requiresAnswers => _source.requiresAnswers;
+
+  /// Whether the user may dismiss the page without answering.
+  bool get canDismiss => _source is DismissibleQuestionPageSource;
+
   /// The questions [draft] leaves unanswered, required or optional, in page order.
   List<PageQuestion> unanswered({required PendingPage page, required PageDraft draft}) =>
-      _service.unanswered(page: page, draft: draft);
+      draft.unansweredIn(page: page);
 
   Future<void> submit() async {
     final current = state;
     if (current is! PageEditing) return;
     emit(PageSubmitting(page: current.page, draft: current.draft, action: PageAction.submit));
     try {
-      final result = await _service.submit(page: current.page, draft: current.draft);
+      final result = await _source.submit(page: current.page, draft: current.draft);
       if (isClosed) return;
       switch (result) {
         case PageSubmitAccepted():
@@ -117,10 +121,11 @@ class PendingPageCubit({
 
   Future<void> dismiss() async {
     final current = state;
-    if (current is! PageEditing) return;
+    final source = _source;
+    if (current is! PageEditing || source is! DismissibleQuestionPageSource) return;
     emit(PageSubmitting(page: current.page, draft: current.draft, action: PageAction.dismiss));
     try {
-      await _service.dismiss(page: current.page);
+      await source.dismiss(page: current.page);
       if (!isClosed) _settleHere(from: current, action: PageAction.dismiss);
       // ApiError is an expected transport failure despite extending Error.
       // ignore: avoid_catching_errors
@@ -142,19 +147,19 @@ class PendingPageCubit({
       case FilePreviewImageContent(:final bytes):
         return bytes;
       case FilePreviewFailed(:final innerError, :final stackTrace):
-        logw("Failed to load image $path of page $requestId", innerError, stackTrace);
+        logw("Failed to load image $path of page ${_source.pageId}", innerError, stackTrace);
         // A failed read may succeed later; an unavailable image will not.
         unawaited(_images.remove(path));
         return null;
       case final FilePreviewResult other:
-        logw("Image $path of page $requestId is unavailable: ${other.runtimeType}");
+        logw("Image $path of page ${_source.pageId} is unavailable: ${other.runtimeType}");
         return null;
     }
   }
 
   Future<void> _lookup() async {
     try {
-      final response = await _service.lookup(requestId: requestId, sessionId: sessionId);
+      final response = await _source.lookup();
       if (isClosed) return;
       final next = _afterLookup(response: response, current: state);
       if (next != null) emit(next);
@@ -167,7 +172,7 @@ class PendingPageCubit({
           emit(PageLoadFailed(cause: error));
         case PageEditing():
           // The page stays editable; the next reconnect looks again.
-          logw("Failed to look page $requestId up again", error);
+          logw("Failed to look page ${_source.pageId} up again", error);
         case PageSubmitting() || PageSettledHere() || PageReadOnly() || PageMissing() || PageUnsupported():
           break;
       }
@@ -182,14 +187,14 @@ class PendingPageCubit({
   Future<void> _recover({required PageEditing from, required PageFeedbackFailed failure}) async {
     final failed = _editing(from: from, feedback: failure);
     try {
-      final response = await _service.lookup(requestId: requestId, sessionId: sessionId);
+      final response = await _source.lookup();
       if (isClosed) return;
       emit(_afterLookup(response: response, current: failed) ?? failed);
       // ApiError is an expected transport failure despite extending Error.
       // ignore: avoid_catching_errors
     } on ApiError catch (error) {
       if (isClosed) return;
-      logw("Failed to look page $requestId up after a failed ${failure.action.name}", error);
+      logw("Failed to look page ${_source.pageId} up after a failed ${failure.action.name}", error);
       emit(failed);
     }
   }
@@ -208,11 +213,11 @@ class PendingPageCubit({
       case PageLookupPending(:final page):
         return PageEditing(
           page: page,
-          draft: editing?.draft ?? _drafts.get(requestId: requestId) ?? PageDraft.empty,
+          draft: editing?.draft ?? _drafts.get(requestId: _source.pageId) ?? PageDraft.empty,
           feedback: editing?.feedback ?? const PageFeedbackNone(),
         );
       case PageLookupAnswered(:final page, :final answers, :final note):
-        _drafts.remove(requestId: requestId);
+        _drafts.remove(requestId: _source.pageId);
         if (editing != null) {
           return PageReadOnly(page: page, draft: editing.draft, reason: PageReadOnlyReason.answeredElsewhere);
         }
@@ -222,30 +227,28 @@ class PendingPageCubit({
           reason: PageReadOnlyReason.answered,
         );
       case PageLookupDismissed(:final page):
-        _drafts.remove(requestId: requestId);
+        _drafts.remove(requestId: _source.pageId);
         return PageReadOnly(
           page: page,
           draft: editing?.draft ?? PageDraft.empty,
           reason: PageReadOnlyReason.dismissed,
         );
       case PageLookupMissing():
-        _drafts.remove(requestId: requestId);
+        _drafts.remove(requestId: _source.pageId);
         return const PageMissing();
       case PageLookupUnknown():
         return editing == null ? const PageUnsupported() : null;
     }
   }
 
-  void _onEvent(SseEvent event) {
-    final reason = switch (event.data) {
-      SesoriQuestionReplied(requestID: final id) when id == requestId => PageReadOnlyReason.answeredElsewhere,
-      SesoriQuestionRejected(requestID: final id) when id == requestId => PageReadOnlyReason.dismissed,
-      _ => null,
-    };
-    if (reason == null) return;
-    _drafts.remove(requestId: requestId);
+  void _onSettledElsewhere(PageSettledElsewhere settlement) {
+    _drafts.remove(requestId: _source.pageId);
     // A submit in flight learns its own outcome from the bridge's answer.
     if (state case PageEditing(:final page, :final draft)) {
+      final reason = switch (settlement) {
+        PageSettledElsewhere.answered => PageReadOnlyReason.answeredElsewhere,
+        PageSettledElsewhere.dismissed => PageReadOnlyReason.dismissed,
+      };
       emit(PageReadOnly(page: page, draft: draft, reason: reason));
     }
   }
@@ -254,7 +257,7 @@ class PendingPageCubit({
     final current = state;
     if (current is! PageEditing) return;
     final draft = change(current.draft);
-    _drafts.save(requestId: requestId, draft: draft);
+    _drafts.save(requestId: _source.pageId, draft: draft);
     final feedback = switch (current.feedback) {
       PageFeedbackInvalid(:final questionIds) when questionIds.any((id) => id != questionId) => PageFeedbackInvalid(
         questionIds: [
@@ -272,12 +275,12 @@ class PendingPageCubit({
       PageEditing(page: from.page, draft: from.draft, feedback: feedback);
 
   void _settleHere({required PageEditing from, required PageAction action}) {
-    _drafts.remove(requestId: requestId);
+    _drafts.remove(requestId: _source.pageId);
     emit(PageSettledHere(page: from.page, draft: from.draft, action: action));
   }
 
   void _settle({required PendingPage page, required PageDraft draft, required PageReadOnlyReason reason}) {
-    _drafts.remove(requestId: requestId);
+    _drafts.remove(requestId: _source.pageId);
     emit(PageReadOnly(page: page, draft: draft, reason: reason));
   }
 
