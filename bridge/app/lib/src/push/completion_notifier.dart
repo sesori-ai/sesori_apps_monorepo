@@ -124,6 +124,7 @@ class CompletionNotifier({
           SesoriMcpAuthenticationChanged() ||
           SesoriScheduledTasksChanged() ||
           SesoriPullRequestWatchesChanged() ||
+          SesoriInboxCounts() ||
           SesoriDesktopUpdateChanged() ||
           SesoriPluginInstallProgress() ||
           SesoriPluginAuthenticationProgress() ||

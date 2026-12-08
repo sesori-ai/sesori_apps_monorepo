@@ -1,5 +1,14 @@
 import "package:sesori_shared/sesori_shared.dart"
-    show SesoriInboxAgentTag, SesoriInboxPage, SesoriInboxPageState, SesoriInboxTodo, SesoriInboxTodoState;
+    show
+        SesoriInboxAgentTag,
+        SesoriInboxPage,
+        SesoriInboxPageState,
+        SesoriInboxTodo,
+        SesoriInboxTodoState,
+        SesoriTodoCantDo,
+        SesoriTodoDone,
+        SesoriTodoOutcome,
+        SesoriTodoOutcomeUnknown;
 
 import "../models/question_page.dart";
 import "../models/todo.dart";
@@ -44,4 +53,13 @@ extension TodoMapper on Todo {
       ),
     },
   );
+}
+
+extension SesoriTodoOutcomeMapper on SesoriTodoOutcome {
+  /// The outcome the app reported, or null for one a newer app added.
+  TodoOutcome? toTodoOutcome() => switch (this) {
+    SesoriTodoDone(:final note) => TodoOutcomeDone(note: note),
+    SesoriTodoCantDo(:final note) => TodoOutcomeCantDo(note: note),
+    SesoriTodoOutcomeUnknown() => null,
+  };
 }

@@ -107,6 +107,21 @@ Map<String, dynamic> _$SesoriPullRequestWatchesChangedToJson(
   SesoriPullRequestWatchesChanged instance,
 ) => <String, dynamic>{'type': instance.$type};
 
+SesoriInboxCounts _$SesoriInboxCountsFromJson(Map json) => SesoriInboxCounts(
+  profileId: json['profileId'] as String,
+  questions: (json['questions'] as num).toInt(),
+  todos: (json['todos'] as num).toInt(),
+  $type: json['type'] as String?,
+);
+
+Map<String, dynamic> _$SesoriInboxCountsToJson(SesoriInboxCounts instance) =>
+    <String, dynamic>{
+      'profileId': instance.profileId,
+      'questions': instance.questions,
+      'todos': instance.todos,
+      'type': instance.$type,
+    };
+
 SesoriDesktopUpdateChanged _$SesoriDesktopUpdateChangedFromJson(Map json) =>
     SesoriDesktopUpdateChanged(
       offer: DesktopUpdateOffer.fromJson(

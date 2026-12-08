@@ -129,6 +129,12 @@ void main() {
 
       expect(title, "Summarize every pull request merged into the main...");
     });
+
+    test("shortens a title without spaces without splitting an emoji", () {
+      final body = contentBuilder.inboxUrgent(profileName: "Work", itemTitle: "${"a" * 99}🚀rest").body;
+
+      expect(body, "Urgent: ${"a" * 99}...");
+    });
   });
 
   group("session attribution", () {

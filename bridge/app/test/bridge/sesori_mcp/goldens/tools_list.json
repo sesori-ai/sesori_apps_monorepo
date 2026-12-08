@@ -1463,6 +1463,387 @@
       }
     },
     {
+      "name": "file_question_page",
+      "description": "File a question page in the user's Questions inbox in the Sesori app: for decisions, choices between options, or input only the user can give. It never blocks you: keep working, and the user's answers come back to you later as a Sesori notice. The user may submit with some questions unanswered. Until the user opens the page you can add questions with add_to_question_page, so collect related questions on one page instead of filing several. The page has the same sections, images, question kinds and limits as send_page. Only urgent pages notify the user's phone. Sesori only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "intro": {
+            "type": "string",
+            "description": "Markdown under the title."
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "heading": {
+                  "type": "string"
+                },
+                "body": {
+                  "type": "string",
+                  "description": "Markdown."
+                },
+                "images": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "path": {
+                        "type": "string",
+                        "description": "Absolute path."
+                      },
+                      "caption": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "path"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "questions": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "body": {
+                        "type": "string",
+                        "description": "Markdown."
+                      },
+                      "images": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "path": {
+                              "type": "string",
+                              "description": "Absolute path."
+                            },
+                            "caption": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "path"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "single",
+                          "multiple",
+                          "text"
+                        ]
+                      },
+                      "options": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "label": {
+                              "type": "string"
+                            },
+                            "description": {
+                              "type": "string",
+                              "description": "Markdown."
+                            },
+                            "image": {
+                              "type": "object",
+                              "properties": {
+                                "path": {
+                                  "type": "string",
+                                  "description": "Absolute path."
+                                },
+                                "caption": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "path"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "recommended": {
+                              "type": "boolean",
+                              "description": "Shows a label; never preselected."
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "label"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "description": "single and multiple only."
+                      },
+                      "required": {
+                        "type": "boolean",
+                        "description": "Must be answered to submit; false by default."
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "title",
+                      "kind"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "No catch-all \"Anything else?\" question: the page already ends with one."
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "urgent",
+              "high",
+              "normal",
+              "whenever"
+            ],
+            "description": "normal by default. urgent notifies the user's phone; use it only when work is blocked on it."
+          },
+          "for_agent": {
+            "type": "string",
+            "description": "The id of the agent this is for, shown as a tag. Answers still come to you. Find ids with list_agents."
+          }
+        },
+        "required": [
+          "title",
+          "sections"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "list_question_pages",
+      "description": "List the question pages waiting for the user in your profile, oldest first, with whether the user has opened each. Sesori only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "add_to_question_page",
+      "description": "Add sections and questions to a waiting question page. Refused once the user has opened or answered it; then file a new page. The limits count the whole page, and question ids stay unique across it. Find ids with list_question_pages. Sesori only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "page_id": {
+            "type": "string"
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "heading": {
+                  "type": "string"
+                },
+                "body": {
+                  "type": "string",
+                  "description": "Markdown."
+                },
+                "images": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "path": {
+                        "type": "string",
+                        "description": "Absolute path."
+                      },
+                      "caption": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "path"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "questions": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "body": {
+                        "type": "string",
+                        "description": "Markdown."
+                      },
+                      "images": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "path": {
+                              "type": "string",
+                              "description": "Absolute path."
+                            },
+                            "caption": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "path"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "single",
+                          "multiple",
+                          "text"
+                        ]
+                      },
+                      "options": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "label": {
+                              "type": "string"
+                            },
+                            "description": {
+                              "type": "string",
+                              "description": "Markdown."
+                            },
+                            "image": {
+                              "type": "object",
+                              "properties": {
+                                "path": {
+                                  "type": "string",
+                                  "description": "Absolute path."
+                                },
+                                "caption": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "path"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "recommended": {
+                              "type": "boolean",
+                              "description": "Shows a label; never preselected."
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "label"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "description": "single and multiple only."
+                      },
+                      "required": {
+                        "type": "boolean",
+                        "description": "Must be answered to submit; false by default."
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "title",
+                      "kind"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "No catch-all \"Anything else?\" question: the page already ends with one."
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "page_id",
+          "sections"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "file_todo",
+      "description": "File a To-do in the user's To-dos in the Sesori app: something only the user can do, such as signing, paying or logging in. It never blocks you; the user marks it done or says why they can't, and that comes back to you later as a Sesori notice. Only urgent To-dos notify the user's phone. Sesori only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Up to 200 characters."
+          },
+          "details": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Markdown, up to 16,000 characters."
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "urgent",
+              "high",
+              "normal",
+              "whenever"
+            ],
+            "description": "normal by default. urgent notifies the user's phone; use it only when work is blocked on it."
+          },
+          "for_agent": {
+            "type": "string",
+            "description": "The id of the agent this is for, shown as a tag. Answers still come to you. Find ids with list_agents."
+          }
+        },
+        "required": [
+          "title",
+          "details"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
       "name": "get_guide",
       "description": "Read the how-to for a Sesori tool group before you first use it. Its Sesori skill (sesori-pr-monitor, sesori:pr-monitor or pr-monitor) holds the same text: when that skill is loaded or listed, use it and don't call this tool. Topics: pr_monitor: Use right after you open a GitHub PR, when asked to watch or babysit a PR, and every time a [PR Monitor] message arrives.",
       "inputSchema": {

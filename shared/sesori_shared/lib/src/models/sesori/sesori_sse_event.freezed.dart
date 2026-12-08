@@ -56,6 +56,10 @@ SesoriSseEvent _$SesoriSseEventFromJson(
           return SesoriPullRequestWatchesChanged.fromJson(
             json
           );
+                case 'sesori.inbox.counts':
+          return SesoriInboxCounts.fromJson(
+            json
+          );
                 case 'desktopUpdate.changed':
           return SesoriDesktopUpdateChanged.fromJson(
             json
@@ -776,6 +780,85 @@ String toString() {
 
 
 
+
+/// @nodoc
+@JsonSerializable()
+
+class SesoriInboxCounts implements SesoriSseEvent {
+  const SesoriInboxCounts({required this.profileId, required this.questions, required this.todos,  String? $type}): $type = $type ?? 'sesori.inbox.counts';
+  factory SesoriInboxCounts.fromJson(Map<String, dynamic> json) => _$SesoriInboxCountsFromJson(json);
+
+ final  String profileId;
+ final  int questions;
+ final  int todos;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+/// Create a copy of SesoriSseEvent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriInboxCountsCopyWith<SesoriInboxCounts> get copyWith => _$SesoriInboxCountsCopyWithImpl<SesoriInboxCounts>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriInboxCountsToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriInboxCounts&&(identical(other.profileId, profileId) || other.profileId == profileId)&&(identical(other.questions, questions) || other.questions == questions)&&(identical(other.todos, todos) || other.todos == todos));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,profileId,questions,todos);
+}
+
+@override
+String toString() {
+    return 'SesoriSseEvent.sesoriInboxCounts(profileId: $profileId, questions: $questions, todos: $todos)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriInboxCountsCopyWith<$Res> implements $SesoriSseEventCopyWith<$Res> {
+  factory $SesoriInboxCountsCopyWith(SesoriInboxCounts value, $Res Function(SesoriInboxCounts) _then) = _$SesoriInboxCountsCopyWithImpl;
+@useResult
+$Res call({
+ String profileId, int questions, int todos
+});
+
+
+
+
+}
+/// @nodoc
+class _$SesoriInboxCountsCopyWithImpl<$Res>
+    implements $SesoriInboxCountsCopyWith<$Res> {
+  _$SesoriInboxCountsCopyWithImpl(this._self, this._then);
+
+  final SesoriInboxCounts _self;
+  final $Res Function(SesoriInboxCounts) _then;
+
+/// Create a copy of SesoriSseEvent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? profileId = null,Object? questions = null,Object? todos = null,}) {
+  return _then(SesoriInboxCounts(
+profileId: null == profileId ? _self.profileId : profileId // ignore: cast_nullable_to_non_nullable
+as String,questions: null == questions ? _self.questions : questions // ignore: cast_nullable_to_non_nullable
+as int,todos: null == todos ? _self.todos : todos // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+
+}
 
 /// @nodoc
 @JsonSerializable()

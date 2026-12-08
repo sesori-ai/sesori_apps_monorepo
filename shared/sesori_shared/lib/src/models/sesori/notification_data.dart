@@ -79,6 +79,9 @@ enum NotificationEventType() {
   agentTurnCompleted,
   @JsonValue("scheduled_task_run_failed")
   scheduledTaskRunFailed,
+  // An urgent question page or To-do Sesori filed for the user.
+  @JsonValue("inbox_urgent")
+  inboxUrgent,
   // Permanent forward-compatible fallback for event types added by newer peers.
   @JsonValue("unknown")
   unknown,
