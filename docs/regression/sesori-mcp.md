@@ -122,6 +122,15 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   agent hears once resumed, and `resume_agent` sends one notice with every change made meanwhile.
 - `GET /agents/:id/work` lists the work list of one agent or orchestrator: open items oldest first, then completed
   ones most recently completed first, each with subtasks and times in UTC milliseconds; an unknown id answers 404.
+- A duty is a profile's recurring work: a schedule (the scheduled-task kinds, in an IANA time zone), an owner (one
+  of the profile's agents, or Sesori when none is set or the owner is deleted) and a work template (item name,
+  summary, details, subtasks). The bridge's 30-second timer runs the 1.x task pass, then the duty pass; a failure in
+  one never skips the other. Each due duty fires once however many times were missed: its next time moves past now
+  first, then one item from the template joins its owner's work list and one `dutyFired` notice ("Duty “X” added “Y”
+  (N subtasks) to the work list.") follows after the owner's turn. The pass does not wait for that notice. A once
+  duty fires once; a disabled duty never. While the owner is paused the item still lands but no notice is sent: the
+  addition is stored, and `resume_agent` names it in its `workChanged` notice. Changing a duty's schedule, time zone
+  or owner moves its next fire from the change; an edit made during a fire keeps the edit.
 - Every non-archived Sesori profile keeps one orchestrator. Setup writes the profile before it starts the
   orchestrator; when that start fails, the profile reports `orchestratorMissing`. At each start the bridge gives every
   such profile a new orchestrator on its harness, in YOLO, briefed with a `sesoriRestarted` notice; the profile's
@@ -396,6 +405,8 @@ task to its start and compare it with the app's view of the session. Use fixture
   reaches another profile's agent.
 - An agent changes another member's work list, an orchestrator reaches another profile's list, a change Sesori makes
   to an agent's list is never told or is told while the agent is paused, or an agent is told about its own change.
+- A duty fires twice for one due time, adds no item or more than one, sends a notice to a paused owner or none to a
+  running one, stops firing after its owner is deleted, or holds up a 1.x scheduled task due on the same pass.
 - Another server's tool is marked as Sesori's, or a marked call loses its mark after history load.
 - An outcome notice stops a running turn, lands while a question or permission waits on the user, reaches an
   archived session, shows as the user's own message, or moves the session's last user message time.
@@ -479,5 +490,7 @@ The endpoint and tools are harness-neutral and live in `bridge/app`. Injected: C
   `SesoriMessageService`, `SesoriMessageRepository` and `GetAgentMessagesHandler`, with
   `sesori_message_service_test.dart`. Work lists: `WorkToolGroup` (`routing/sesori_mcp/groups/work/`),
   `WorkListService`, `WorkListRepository` and `GetAgentWorkHandler`, with `work_list_service_test.dart`.
+  Duties: `DutyService`, `DutyRepository` and `ScheduledTaskTimerListener`, with `duty_service_test.dart`,
+  `scheduled_task_timer_listener_test.dart` and `sesori_duties_migration_test.dart`.
 - Plan: [.plan/completed/sesori-mcp/PLAN.md](../../.plan/completed/sesori-mcp/PLAN.md); agents in
   [.plan/active/sesori-pivot/PLAN.md](../../.plan/active/sesori-pivot/PLAN.md).

@@ -13,7 +13,7 @@ Status values: `pending`, `in-progress`, `done`, `blocked`. Step details live in
 | 5 | Agent roster tools and instructions storage | done |
 | 6 | Messaging outbox | done |
 | 7 | Work lists | done |
-| 8 | Duties and Calendar data | pending |
+| 8 | Duties and Calendar data | in-progress: 8a (storage, service, timer) in review; 8b (tools, `GET /calendar`) next |
 | 9 | Pre-pivot tasks join Main | pending |
 | 10 | Duties triggered by a script | pending |
 | 11 | Inbox storage, tools, routes and push | pending |
@@ -55,3 +55,12 @@ Status values: `pending`, `in-progress`, `done`, `blocked`. Step details live in
   notice. `GET /agents/:id/work` serves the orchestrator's list too. Step 8:
   `WorkListService.add` tells no one, so a duty fire while its owner is paused
   should also store a change for the resume notice.
+- Step 8: `WorkTemplate` has no `command` yet (step 9 adds it with its first
+  setter; the template is JSON, so no schema change). A fire advances
+  `nextDueAt` with a conditional update before it adds the item, so a crash in
+  between loses that one fire; missed times fire once. A fire while the owner
+  is paused stores a `work_changes` row (`holdDutyAddition`), so the resume
+  notice names it. `DutyCadence` has one variant, so Freezed writes no `kind`;
+  step 10 must add `fallbackUnion: "scheduled"` when it adds the script variant.
+  The task and duty schedule checks share
+  `ScheduledTaskOccurrenceCalculator.scheduleProblem`.

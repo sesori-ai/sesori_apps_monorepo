@@ -20,6 +20,13 @@ class ScriptedSessionNotices() implements SessionNoticeService {
   final List<SessionNoticeOutcome> outcomes = [];
   ScriptedNoticeMode mode = ScriptedNoticeMode.send;
 
+  /// The end of the turn each notice waits for, if any; it is built and sent
+  /// once this completes.
+  Future<void>? turnEnds;
+
+  /// The notices started and not yet built.
+  int waiting = 0;
+
   @override
   Future<SessionNoticeOutcome> deliver({
     required String sessionId,
@@ -38,6 +45,11 @@ class ScriptedSessionNotices() implements SessionNoticeService {
     required FutureOr<SessionNotice?> Function() build,
     required Future<void> Function()? onSent,
   }) async {
+    if (turnEnds case final ends?) {
+      waiting++;
+      await ends;
+      waiting--;
+    }
     final notice = await build();
     if (notice == null) return SessionNoticeOutcome.nothingToSend;
     switch (mode) {
