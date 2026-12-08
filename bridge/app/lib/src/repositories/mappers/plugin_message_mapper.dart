@@ -174,15 +174,21 @@ extension PluginMessagePartSystemContext on PluginMessagePart {
 
 extension MessagePartNoticeFrame on MessagePart {
   /// This part with only its summary when it is a Sesori notice, which shows
-  /// to the user as that one line, and with the page the notice settles, so
-  /// the line can reopen it. Text-based for the same reason as
+  /// to the user as that text, and with what the notice refers to: the page it
+  /// settles, so the line can reopen it, or the side chat it merged, so the
+  /// summary can show folded. Text-based for the same reason as
   /// [PluginMessagePartSystemContext.withoutSystemContext].
   MessagePart withoutNoticeFrame() {
     final part = this;
     if (part is! MessagePartText) return part;
     final notice = parseSessionNotice(text: part.text);
     if (notice == null) return part;
-    return part.copyWith(text: notice.summary, noticePageRequestId: notice.pageRequestId);
+    final reference = notice.reference;
+    return part.copyWith(
+      text: notice.summary,
+      noticePageRequestId: reference is SessionNoticePage ? reference.requestId : null,
+      mergedSideChatExchanges: reference is SessionNoticeSideChatMerge ? reference.exchangeCount : null,
+    );
   }
 }
 

@@ -3,6 +3,7 @@ import "dart:convert";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/repositories/agent_page_repository.dart";
 import "package:sesori_bridge/src/routing/reject_question_handler.dart";
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show SessionNoticePage;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
@@ -74,7 +75,7 @@ void main() {
       final [delivered] = notices.delivered;
       expect(delivered.sessionId, "ses-1");
       expect(delivered.notice.summary, "You closed “Release plan” without answering.");
-      expect(delivered.notice.pageRequestId, pageId);
+      expect(delivered.notice.reference, SessionNoticePage(requestId: pageId));
     });
 
     test("a settled page answers 404 and tells nobody again", () async {

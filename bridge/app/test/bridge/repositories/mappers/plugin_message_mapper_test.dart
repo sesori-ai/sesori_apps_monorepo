@@ -1,5 +1,6 @@
 import "package:sesori_bridge/src/repositories/mappers/plugin_message_mapper.dart";
-import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show SessionNoticeFrame, buildSessionNotice;
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
+    show SessionNoticeFrame, SessionNoticePage, SessionNoticeSideChatMerge, buildSessionNotice;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
@@ -265,7 +266,7 @@ void main() {
     final notice = buildSessionNotice(
       summary: "Fixture summary",
       guidance: "Fixture guidance",
-      pageRequestId: null,
+      reference: null,
       frame: null,
     );
     PluginMessageWithParts userTurn({required List<String> texts}) => PluginMessageWithParts(
@@ -306,7 +307,7 @@ void main() {
       final pageNotice = buildSessionNotice(
         summary: "You answered “Palette”.",
         guidance: "Fixture guidance",
-        pageRequestId: "sesori-page-1",
+        reference: const SessionNoticePage(requestId: "sesori-page-1"),
         frame: null,
       );
       expect(
@@ -318,6 +319,27 @@ void main() {
             messageID: "m1",
             text: "You answered “Palette”.",
             noticePageRequestId: "sesori-page-1",
+          ),
+        ],
+      );
+    });
+
+    test("replays a side chat merge notice with its exchange count", () {
+      final mergeNotice = buildSessionNotice(
+        summary: "- Fixture point one\n- Fixture point two",
+        guidance: "Fixture guidance",
+        reference: const SessionNoticeSideChatMerge(exchangeCount: 4),
+        frame: null,
+      );
+      expect(
+        userTurn(texts: [mergeNotice]).toSharedMessageWithParts(sessionId: "s1").parts,
+        const [
+          MessagePart.text(
+            id: "p0",
+            sessionID: "s1",
+            messageID: "m1",
+            text: "- Fixture point one\n- Fixture point two",
+            mergedSideChatExchanges: 4,
           ),
         ],
       );
@@ -336,7 +358,7 @@ void main() {
           buildSessionNotice(
             summary: "Fixture summary",
             guidance: "Fixture guidance",
-            pageRequestId: null,
+            reference: null,
             frame: frame,
           ),
         ],

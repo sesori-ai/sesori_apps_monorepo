@@ -66,7 +66,7 @@ class const SessionWakeUpDescriptionBuilder() {
           result,
         ],
       ].join("\n"),
-      pageRequestId: null,
+      reference: null,
       detail: null,
     );
   }

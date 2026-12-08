@@ -44,12 +44,27 @@ _SideChatListResponse _$SideChatListResponseFromJson(Map json) =>
       sideChats: (json['sideChats'] as List<dynamic>)
           .map((e) => SideChat.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList(),
+      supportsMerge: json['supportsMerge'] as bool? ?? false,
     );
 
 Map<String, dynamic> _$SideChatListResponseToJson(
   _SideChatListResponse instance,
 ) => <String, dynamic>{
   'sideChats': instance.sideChats.map((e) => e.toJson()).toList(),
+  'supportsMerge': instance.supportsMerge,
+};
+
+_MergeSideChatRequest _$MergeSideChatRequestFromJson(Map json) =>
+    _MergeSideChatRequest(
+      sessionId: json['sessionId'] as String,
+      sideChatId: json['sideChatId'] as String,
+    );
+
+Map<String, dynamic> _$MergeSideChatRequestToJson(
+  _MergeSideChatRequest instance,
+) => <String, dynamic>{
+  'sessionId': instance.sessionId,
+  'sideChatId': instance.sideChatId,
 };
 
 _AskSideQuestionRequest _$AskSideQuestionRequestFromJson(Map json) =>

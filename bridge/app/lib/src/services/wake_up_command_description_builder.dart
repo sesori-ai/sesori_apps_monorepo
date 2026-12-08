@@ -59,7 +59,7 @@ class const WakeUpCommandDescriptionBuilder() {
     return SessionNotice(
       summary: summary,
       guidance: "$guidance Reply in one short line.",
-      pageRequestId: null,
+      reference: null,
       detail: null,
     );
   }
@@ -74,7 +74,7 @@ class const WakeUpCommandDescriptionBuilder() {
       guidance:
           "This session no longer approves everything, so the user was asked before wake-up ${wakeUp.id} ran its "
           "command. Don't set it again unless they ask. Reply in one short line.",
-      pageRequestId: null,
+      reference: null,
       detail: null,
     );
   }

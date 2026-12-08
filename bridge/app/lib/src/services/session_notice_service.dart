@@ -118,7 +118,7 @@ class const SessionNoticeService({
     final text = buildSessionNotice(
       summary: notice.summary,
       guidance: notice.guidance,
-      pageRequestId: notice.pageRequestId,
+      reference: notice.reference,
       frame: notice.detail?.toFrame(),
     );
     await _prompts.sendWithDefaults(
