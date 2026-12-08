@@ -1,0 +1,126 @@
+import "package:flutter_test/flutter_test.dart";
+import "package:integration_test/integration_test.dart";
+import "package:material_ui/material_ui.dart";
+import "package:sesori_app_ui/sesori_app_ui.dart";
+import "package:sesori_mobile/core/sesori_test_mode.dart";
+import "package:sesori_mobile/main.dart" as app;
+
+/// Simulator walk through Sesori's Questions and To-dos. Needs a running 2.0
+/// bridge signed in to the same account whose open profile has three waiting
+/// question pages; the second most urgent, `SESORI_TEST_PAGE`, has a choice
+/// question with option `SESORI_TEST_OPTION` and at
+/// least one more question, left unanswered. It also needs
+/// an open To-do `SESORI_TEST_TODO`.
+const _email = String.fromEnvironment("SESORI_TEST_EMAIL");
+const _password = String.fromEnvironment("SESORI_TEST_PASSWORD");
+const _page = String.fromEnvironment("SESORI_TEST_PAGE", defaultValue: "qp-compare");
+const _option = String.fromEnvironment("SESORI_TEST_OPTION", defaultValue: "this-week");
+const _todo = String.fromEnvironment("SESORI_TEST_TODO", defaultValue: "td-dns");
+
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized().framePolicy =
+      LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
+
+  testWidgets(
+    "answers page 2 of 3 in part and reopens it from Answered",
+    (tester) async {
+      final testErrorHandler = FlutterError.onError;
+      _restoreTestErrorHandler = () => FlutterError.onError = testErrorHandler;
+      app.main();
+      final loc = AppLocalizationsEn();
+      final signIn = find.text(loc.signInWithEmail);
+      final questionsTab = find.byKey(const Key("sesori-tab-questions"));
+      await _pumpUntil(tester, () => _shows(signIn) || _shows(questionsTab), "login or Sesori's home");
+      _restoreTestErrorHandler();
+      if (_shows(signIn)) {
+        await tester.tap(signIn);
+        await _pumpUntil(tester, () => _shows(find.byType(EditableText)), "the email form");
+        await tester.enterText(find.byType(EditableText).at(0), _email);
+        await tester.enterText(find.byType(EditableText).at(1), _password);
+        await tester.tap(find.text(loc.signIn));
+        await _pumpUntil(tester, () => _shows(questionsTab), "Sesori's home");
+      }
+
+      await tester.tap(questionsTab.first);
+      final card = find.byKey(const Key("sesori-question-$_page"));
+      await _pumpUntil(tester, () => _shows(card), "the waiting questions");
+      await _step("questions");
+
+      await tester.tap(card);
+      final option = find.byKey(const Key("question-page-option-$_option"));
+      await _pumpUntil(tester, () => _shows(option), "the page's first question");
+      await _step("page-open");
+      expect(
+        find.byKey(const Key("question-page-menu")).hitTestable(),
+        findsNothing,
+        reason: "a Sesori page has no dismiss",
+      );
+
+      await tester.tap(option);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.byKey(const Key("question-page-submit")));
+      final submitAnyway = find.byKey(const Key("question-page-gaps-submit"));
+      await _pumpUntil(tester, () => _shows(submitAnyway), "the unanswered-questions sheet");
+      await _step("partial-submit");
+      await tester.tap(submitAnyway);
+
+      final answered = find.byKey(const Key("sesori-answered-$_page"));
+      await _pumpUntil(tester, () => _shows(answered) && !_shows(card), "the page under Answered");
+      await _step("answered");
+
+      await tester.tap(answered);
+      final close = find.byKey(const Key("question-page-close"));
+      await _pumpUntil(
+        tester,
+        () => _shows(close) && _shows(option),
+        "the answered page",
+      );
+      await _step("reopened");
+      await tester.tap(close);
+      await _pumpUntil(tester, () => !_shows(close), "the page to close");
+
+      await tester.tap(find.byKey(const Key("sesori-tab-todos")).first);
+      final cantDo = find.byKey(const Key("sesori-todo-cant-$_todo"));
+      await _pumpUntil(tester, () => _shows(cantDo), "the open To-dos");
+      await _step("todos");
+      await tester.tap(cantDo);
+      await _pumpUntil(tester, () => _shows(find.byKey(const Key("sesori-cant-do-send"))), "the Can't do sheet");
+      await tester.tap(find.byKey(const Key("sesori-cant-do-send")));
+      await tester.pump(const Duration(milliseconds: 500));
+      await _step("cant-do-needs-note");
+    },
+    skip: !sesoriTestMode || _email.isEmpty || _password.isEmpty,
+  );
+}
+
+/// Prints a line a wrapping script can react to, such as by taking a
+/// simulator screenshot, and holds the screen still long enough for it.
+Future<void> _step(String name) async {
+  // ignore: avoid_print
+  print("SESORI_STEP: $name");
+  await Future<void>.delayed(const Duration(seconds: 4));
+}
+
+late void Function() _restoreTestErrorHandler;
+
+bool _shows(Finder finder) => finder.evaluate().isNotEmpty;
+
+/// Pumps real frames until [condition] holds.
+Future<void> _pumpUntil(WidgetTester tester, bool Function() condition, String what) async {
+  final deadline = DateTime.now().add(const Duration(seconds: 120));
+  while (!condition()) {
+    if (DateTime.now().isAfter(deadline)) {
+      _restoreTestErrorHandler();
+      final texts = find
+          .byType(Text)
+          .evaluate()
+          .map((element) => element.widget)
+          .whereType<Text>()
+          .map((text) => text.data);
+      await _step("timed out waiting for $what; on screen: ${texts.nonNulls.join(" | ")}");
+      fail("timed out waiting for $what");
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    await tester.pump();
+  }
+}

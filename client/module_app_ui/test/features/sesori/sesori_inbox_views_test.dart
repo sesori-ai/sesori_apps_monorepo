@@ -1,0 +1,192 @@
+import "package:bloc_test/bloc_test.dart";
+import "package:flutter_bloc/flutter_bloc.dart";
+import "package:flutter_test/flutter_test.dart";
+import "package:material_ui/material_ui.dart";
+import "package:mocktail/mocktail.dart";
+import "package:sesori_app_ui/sesori_app_ui.dart";
+import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_shared/sesori_shared.dart";
+import "package:theme_prego/module_prego.dart";
+
+class _MockInboxCubit() extends MockCubit<InboxState> implements InboxCubit;
+
+PageQuestion _question({required String id, required PageQuestionKind kind}) =>
+    PageQuestion(id: id, title: id, body: null, images: const [], kind: kind, isRequired: true);
+
+PageOption _option({required String id}) =>
+    PageOption(id: id, label: id, description: null, image: null, recommended: false);
+
+SesoriInboxPage _page({
+  required String id,
+  required List<PageQuestion> questions,
+  SesoriInboxPageState state = const SesoriInboxPageState.pending(),
+}) => SesoriInboxPage(
+  page: PendingPage(
+    id: id,
+    sessionId: "orchestrator",
+    displaySessionId: null,
+    title: "Title of $id",
+    intro: null,
+    sections: [PageSection(heading: null, body: null, images: const [], questions: questions)],
+  ),
+  priority: SesoriInboxPriority.urgent,
+  forAgent: const SesoriInboxAgentTag(id: "billing", name: "Billing"),
+  createdAt: DateTime.now().millisecondsSinceEpoch,
+  openedAt: null,
+  state: state,
+);
+
+final _refund = _page(
+  id: "refund",
+  questions: [
+    _question(
+      id: "approve",
+      kind: PageQuestionKind.single(
+        options: [
+          _option(id: "Yes"),
+          _option(id: "No"),
+        ],
+      ),
+    ),
+  ],
+);
+final _compare = _page(
+  id: "compare",
+  questions: [
+    _question(id: "which", kind: const PageQuestionKind.text()),
+    _question(id: "when", kind: const PageQuestionKind.text()),
+  ],
+);
+final _logo = _page(
+  id: "logo",
+  questions: [
+    _question(
+      id: "use",
+      kind: PageQuestionKind.single(
+        options: [
+          _option(id: "Yes"),
+          _option(id: "No"),
+        ],
+      ),
+    ),
+  ],
+  state: const SesoriInboxPageState.answered(
+    answers: [
+      PageAnswer(
+        questionId: "use",
+        value: PageAnswerValue.choice(optionId: "Yes"),
+        note: null,
+      ),
+    ],
+    note: null,
+    settledAt: 1,
+  ),
+);
+const _dns = SesoriInboxTodo(
+  id: "dns",
+  title: "Add a DNS record",
+  details: "Open Cloudflare",
+  priority: SesoriInboxPriority.high,
+  forAgent: SesoriInboxAgentTag(id: "seo", name: "SEO"),
+  createdAt: 1,
+  state: SesoriInboxTodoState.open(),
+);
+
+void main() {
+  late _MockInboxCubit cubit;
+
+  Future<void> pump(WidgetTester tester, {required Widget child}) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(extensions: [PregoDesignSystem.light]),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: BlocProvider<InboxCubit>.value(value: cubit, child: child),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  setUp(() {
+    cubit = _MockInboxCubit();
+    when(
+      () => cubit.state,
+    ).thenReturn(
+      InboxState.loaded(
+        waitingPages: [_refund, _compare],
+        answeredPages: [_logo],
+        openTodos: const [_dns],
+        quickAnswers: const {},
+        todoOutcomes: const {},
+      ),
+    );
+    when(
+      () => cubit.quickAnswer(
+        page: any(named: "page"),
+        questionId: any(named: "questionId"),
+        optionId: any(named: "optionId"),
+      ),
+    ).thenAnswer((_) async {});
+  });
+
+  setUpAll(() => registerFallbackValue(_refund));
+
+  testWidgets("Questions offers one-tap answers for a single choice and opens the rest", (tester) async {
+    final opened = <String>[];
+    await pump(tester, child: SesoriQuestionsView(onOpenPage: ({required page}) => opened.add(page.page.id)));
+
+    expect(find.text("2 open"), findsOneWidget);
+    expect(find.textContaining("from Billing"), findsNWidgets(2));
+    expect(find.textContaining("2 questions"), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key("sesori-quick-refund-Yes")));
+    verify(() => cubit.quickAnswer(page: _refund, questionId: "approve", optionId: "Yes")).called(1);
+
+    await tester.tap(find.byKey(const Key("sesori-answer-compare")));
+    await tester.tap(find.byKey(const Key("sesori-answered-logo")));
+    expect(opened, ["compare", "logo"]);
+    expect(find.text("Yes"), findsNWidgets(2), reason: "the quick answer, and the answered page's summary");
+  });
+
+  testWidgets("a failed one-tap answer says so on its card", (tester) async {
+    when(() => cubit.state).thenReturn(
+      InboxState.loaded(
+        waitingPages: [_refund],
+        answeredPages: const [],
+        openTodos: const [],
+        quickAnswers: const {"refund": InboxSend.failed(choice: "Yes")},
+        todoOutcomes: const {},
+      ),
+    );
+    await pump(tester, child: SesoriQuestionsView(onOpenPage: ({required page}) {}));
+
+    expect(find.text("Couldn't reach your computer. Try again."), findsOneWidget);
+  });
+
+  testWidgets("Can't do asks why before it sends, and closes once sent", (tester) async {
+    when(() => cubit.cantDo(todoId: "dns", note: "No access")).thenAnswer((_) async => true);
+    await pump(tester, child: SesoriTodosView(openExternalLink: ({required url, required mode}) async => true));
+
+    expect(find.text("for SEO"), findsOneWidget);
+    await tester.tap(find.byKey(const Key("sesori-todo-cant-dns")));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key("sesori-cant-do-send")));
+    await tester.pumpAndSettle();
+    expect(find.text("Tell the agent why, so it can plan around it."), findsOneWidget);
+    verifyNever(
+      () => cubit.cantDo(
+        todoId: any(named: "todoId"),
+        note: any(named: "note"),
+      ),
+    );
+
+    await tester.enterText(find.byType(TextFormField), " No access ");
+    await tester.tap(find.byKey(const Key("sesori-cant-do-send")));
+    await tester.pumpAndSettle();
+    verify(() => cubit.cantDo(todoId: "dns", note: "No access")).called(1);
+    expect(find.byKey(const Key("sesori-cant-do-send")), findsNothing);
+  });
+}
