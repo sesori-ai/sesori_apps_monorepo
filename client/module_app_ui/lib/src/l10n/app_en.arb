@@ -1712,6 +1712,8 @@
   "backgroundTaskStatusRetry": "Retrying",
   "sessionListEmptyArchived": "No archived sessions",
   "sessionListArchive": "Archive",
+  "sessionListPastRuns": "Past runs",
+  "@sessionListPastRuns": {"description": "Session menu entry on a recurring task's run that opens the task page listing all its runs."},
   "sessionListMarkRead": "Mark as read",
   "sessionListMarkUnread": "Mark as unread",
   "sessionListDelete": "Delete",

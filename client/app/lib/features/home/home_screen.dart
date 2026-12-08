@@ -84,6 +84,7 @@ class const _HomeView({
       onSessionMarkedUnread: null,
       openSession: openSentSession,
       createSessionSearch: createSendSessionSearch,
+      openTaskRuns: openTaskRuns,
     ),
     createActions: ({required window}) => createSessionActionsCubit(locator: getIt, window: window),
     onNewSession: onNewSession,
