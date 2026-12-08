@@ -48,11 +48,11 @@ void main() {
         "the chat composer",
       );
       await _step("chat");
-      await tester.tap(find.byKey(const Key("sesori-tab-questions")));
+      await tester.tap(find.byKey(const Key("sesori-tab-questions")).first);
       await _step("questions");
-      await tester.tap(find.byKey(const Key("sesori-tab-todos")));
+      await tester.tap(find.byKey(const Key("sesori-tab-todos")).first);
       await _step("todos");
-      await tester.tap(chatTab);
+      await tester.tap(chatTab.first);
       await _step("chat-again");
       final startTyping = find.byKey(PromptInput.startTypingKey);
       await tester.tap(_shows(startTyping) ? startTyping : find.byKey(PromptInput.textFieldKey));

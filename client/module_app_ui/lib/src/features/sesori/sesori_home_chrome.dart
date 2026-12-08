@@ -1,8 +1,14 @@
+import "package:flutter/foundation.dart";
+import "package:liquid_glass_widgets/liquid_glass_widgets.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../extensions/build_context_x.dart";
+import "../../l10n/app_localizations.dart";
+import "../../widgets/computer_menu.dart";
+import "../../widgets/home_computer_button.dart";
+import "../../widgets/settings_gear_button.dart";
 
 /// The tabs of Sesori's home.
 enum SesoriTab() {
@@ -11,13 +17,15 @@ enum SesoriTab() {
   todos,
 }
 
-/// The header above every tab of Sesori's home: the open profile and the
-/// pages beside the chat.
+/// The header above every tab of Sesori's home: the open profile, the pages
+/// beside the chat, and, as on the session list, the computer and Settings.
 class const SesoriHomeHeader({
   super.key,
   required final String profileName,
   required final VoidCallback onAgents,
   required final VoidCallback onCalendar,
+  required final ComputerSwitchCallback onSwitchComputer,
+  required final HomeAction onManageComputers,
   required final VoidCallback onSettings,
 }) extends StatelessWidget {
   @override
@@ -31,6 +39,7 @@ class const SesoriHomeHeader({
         child: Padding(
           padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, PregoSpacing.sm, PregoSpacing.lg, PregoSpacing.sm),
           child: Row(
+            spacing: PregoSpacing.sm,
             children: [
               Expanded(
                 child: Text(
@@ -46,18 +55,16 @@ class const SesoriHomeHeader({
                 semanticLabel: loc.sesoriAgents,
                 onPressed: onAgents,
               ),
-              const SizedBox(width: PregoSpacing.sm),
               PregoButtonsIconGlass(
                 key: const Key("sesori-header-calendar"),
                 icon: TablerRegular.calendar,
                 semanticLabel: loc.sesoriCalendar,
                 onPressed: onCalendar,
               ),
-              const SizedBox(width: PregoSpacing.sm),
-              PregoButtonsIconGlass(
+              HomeComputerButton(onSwitchComputer: onSwitchComputer, onManageComputers: onManageComputers),
+              SettingsGearButton(
                 key: const Key("sesori-header-settings"),
-                icon: TablerRegular.settings,
-                semanticLabel: loc.settingsTitle,
+                size: PregoButtonsIconGlassSize.lg,
                 onPressed: onSettings,
               ),
             ],
@@ -68,120 +75,108 @@ class const SesoriHomeHeader({
   }
 }
 
-/// The tab bar of Sesori's home. Questions and To-dos carry a badge with how
-/// many wait for the user; the badge floats over its icon, so it never moves
-/// the labels as it comes, goes or grows.
+/// The floating glass tab bar of Sesori's home. Questions and To-dos carry a
+/// badge with how many wait for the user; the badge floats over its icon, so
+/// it never moves the labels as it comes, goes or grows.
+///
+/// On iOS the pill floats over the home indicator, as the system's own tab
+/// bars do; on Android it sits above the navigation bar.
 class const SesoriTabBar({
   super.key,
   required final SesoriTab selected,
   required final InboxCounts? counts,
   required final ValueChanged<SesoriTab> onSelect,
 }) extends StatelessWidget {
-  /// The bar's height above the bottom safe area.
-  static const double height = 56;
+  static const double _barHeight = 62;
+  static const double _margin = 20;
+
+  static bool get _aboveSystemNavigation => defaultTargetPlatform == TargetPlatform.android;
+
+  /// How far the bar, its margins included, reaches up from the bottom edge.
+  static double extentOf({required MediaQueryData media}) =>
+      _barHeight + 2 * _margin + (_aboveSystemNavigation ? media.viewPadding.bottom : 0);
 
   @override
   Widget build(BuildContext context) {
     final prego = context.prego;
+    final colors = prego.colors;
     final loc = context.loc;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: prego.colors.bgSurface1,
-        border: Border(top: BorderSide(color: prego.colors.borderSecondary)),
+    return SafeArea(
+      top: false,
+      bottom: _aboveSystemNavigation,
+      child: GlassTabBar.bottom(
+        barHeight: _barHeight,
+        verticalPadding: _margin,
+        selectedIndex: selected.index,
+        onTabSelected: (index) => onSelect(SesoriTab.values[index]),
+        settings: LiquidGlassSettings(glassColor: colors.buttonGlassPrimaryBackground),
+        iconSize: 24,
+        selectedIconColor: colors.textPrimary,
+        unselectedIconColor: colors.textTertiary,
+        textStyle: prego.textTheme.textXs.medium,
+        selectedLabelColor: colors.textPrimary,
+        unselectedLabelColor: colors.textTertiary,
+        tabs: [
+          for (final tab in SesoriTab.values)
+            _tab(
+              loc: loc,
+              tab: tab,
+              count: switch (tab) {
+                SesoriTab.chat => 0,
+                SesoriTab.questions => counts?.questions ?? 0,
+                SesoriTab.todos => counts?.todos ?? 0,
+              },
+            ),
+        ],
       ),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: height,
-          child: Row(
-            children: [
-              for (final tab in SesoriTab.values)
-                Expanded(
-                  child: _TabItem(
-                    tab: tab,
-                    label: switch (tab) {
-                      SesoriTab.chat => loc.sesoriTabChat,
-                      SesoriTab.questions => loc.sesoriTabQuestions,
-                      SesoriTab.todos => loc.sesoriTabTodos,
-                    },
-                    icon: switch (tab) {
-                      SesoriTab.chat => TablerRegular.message_circle,
-                      SesoriTab.questions => TablerRegular.help,
-                      SesoriTab.todos => TablerRegular.checklist,
-                    },
-                    count: switch (tab) {
-                      SesoriTab.chat => 0,
-                      SesoriTab.questions => counts?.questions ?? 0,
-                      SesoriTab.todos => counts?.todos ?? 0,
-                    },
-                    isSelected: tab == selected,
-                    onTap: () => onSelect(tab),
-                  ),
-                ),
-            ],
-          ),
-        ),
+    );
+  }
+
+  static GlassTab _tab({required AppLocalizations loc, required SesoriTab tab, required int count}) {
+    final label = switch (tab) {
+      SesoriTab.chat => loc.sesoriTabChat,
+      SesoriTab.questions => loc.sesoriTabQuestions,
+      SesoriTab.todos => loc.sesoriTabTodos,
+    };
+    return GlassTab(
+      label: label,
+      semanticLabel: count > 0 ? loc.sesoriTabWaiting(label, count) : label,
+      icon: _TabIcon(
+        key: Key("sesori-tab-${tab.name}"),
+        icon: switch (tab) {
+          SesoriTab.chat => TablerRegular.message_circle,
+          SesoriTab.questions => TablerRegular.help,
+          SesoriTab.todos => TablerRegular.checklist,
+        },
+        count: count,
       ),
     );
   }
 }
 
-class const _TabItem({
-  required final SesoriTab tab,
-  required final String label,
-  required final IconData icon,
-  required final int count,
-  required final bool isSelected,
-  required final VoidCallback onTap,
-}) extends StatelessWidget {
+/// A tab's icon, with its badge anchored at the icon's top right and growing
+/// rightwards, outside the layout.
+class const _TabIcon({super.key, required final IconData icon, required final int count}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final prego = context.prego;
     final duration = context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200);
-    final color = isSelected ? prego.colors.textPrimary : prego.colors.textTertiary;
-    return Semantics(
-      button: true,
-      selected: isSelected,
-      label: count > 0 ? context.loc.sesoriTabWaiting(label, count) : label,
-      excludeSemantics: true,
-      // The excluded gesture's tap, so screen readers can switch tabs.
-      onTap: onTap,
-      child: GestureDetector(
-        key: Key("sesori-tab-${tab.name}"),
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: TweenAnimationBuilder<Color?>(
-          tween: ColorTween(end: color),
-          duration: duration,
-          builder: (context, color, _) => Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Icon(icon, size: 24, color: color),
-                  // Anchored at the icon's top right and growing rightwards,
-                  // outside the layout.
-                  PositionedDirectional(
-                    top: -4,
-                    start: 14,
-                    child: AnimatedSwitcher(
-                      duration: duration,
-                      transitionBuilder: (child, animation) => FadeTransition(
-                        opacity: animation,
-                        child: ScaleTransition(scale: animation, child: child),
-                      ),
-                      child: count > 0 ? _Badge(key: ValueKey(count), count: count) : const SizedBox.shrink(),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: PregoSpacing.xxs),
-              Text(label, style: prego.textTheme.textXs.medium.copyWith(color: color)),
-            ],
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Icon(icon),
+        PositionedDirectional(
+          top: -4,
+          start: 14,
+          child: AnimatedSwitcher(
+            duration: duration,
+            transitionBuilder: (child, animation) => FadeTransition(
+              opacity: animation,
+              child: ScaleTransition(scale: animation, child: child),
+            ),
+            child: count > 0 ? _Badge(key: ValueKey(count), count: count) : const SizedBox.shrink(),
           ),
         ),
-      ),
+      ],
     );
   }
 }

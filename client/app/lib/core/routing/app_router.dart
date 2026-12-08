@@ -121,6 +121,8 @@ extension on AppRoute {
       AppRouteSesori() => SesoriHomeScreen(
         chatBuilder: ({required projectId, required sessionId}) =>
             SesoriChatSession(projectId: projectId, sessionId: sessionId),
+        onSwitchComputer: switchComputer,
+        onManageComputers: manageComputers,
       ),
       AppRouteSesoriAgents() => const SesoriPlaceholderScreen(page: SesoriPlaceholder.agents),
       AppRouteSesoriCalendar() => const SesoriPlaceholderScreen(page: SesoriPlaceholder.calendar),
