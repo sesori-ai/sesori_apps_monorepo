@@ -24,7 +24,7 @@ class const SkillsSettingsScreen({super.key}) extends StatelessWidget {
           title: context.loc.settingsSkillsTitle,
           connectionBanner: ConnectionBanner.maybeFor(context),
         ),
-        onOpenAgent: ({required agent}) => unawaited(openSesoriAgentAwayFromChat(context: context, agent: agent)),
+        onOpenAgent: ({required agent}) => unawaited(openSesoriAgent(context: context, agent: agent)),
       ),
     ),
   );

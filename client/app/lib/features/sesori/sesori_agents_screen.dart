@@ -23,25 +23,24 @@ class const SesoriAgentsScreen({super.key}) extends StatelessWidget {
       sseEventTracker: getIt<SseEventTracker>(),
       connectionService: getIt<ConnectionService>(),
     ),
-    onOpenAgent: ({required agent}) => unawaited(_openAgent(context: context, agent: agent)),
+    onOpenAgent: ({required agent}) => unawaited(openSesoriAgent(context: context, agent: agent)),
     onOpenSesori: () => context.pop<SesoriReturnedToChat>(true),
   );
-
-  static Future<void> _openAgent({required BuildContext context, required SesoriAgentSummary agent}) async {
-    final toChat = await context.pushRoute<SesoriReturnedToChat>(
-      AppRoute.sesoriAgent(agentId: agent.id, name: agent.name),
-    );
-    if ((toChat ?? false) && context.mounted) context.pop<SesoriReturnedToChat>(true);
-  }
 }
 
-/// Opens [agent]'s page from outside Sesori's chat, such as from Settings,
-/// and shows the chat when the page closes onto it, such as after Ask Sesori.
-Future<void> openSesoriAgentAwayFromChat({required BuildContext context, required SesoriAgentSummary agent}) async {
-  final toChat = await context.pushRoute<SesoriReturnedToChat>(
-    AppRoute.sesoriAgent(agentId: agent.id, name: agent.name),
-  );
-  if ((toChat ?? false) && context.mounted) context.goRoute(const AppRoute.sesori());
+/// Opens [agent]'s page from a page above Sesori's chat, and closes that page
+/// too when the agent's page closes onto the chat, such as after Ask Sesori.
+Future<void> openSesoriAgent({required BuildContext context, required SesoriAgentSummary agent}) =>
+    pushHandingOnReturnToChat(
+      context: context,
+      route: AppRoute.sesoriAgent(agentId: agent.id, name: agent.name),
+    );
+
+/// Pushes [route] from a page above Sesori's chat, and closes that page too
+/// when [route] closes onto the chat.
+Future<void> pushHandingOnReturnToChat({required BuildContext context, required AppRoute route}) async {
+  final toChat = await context.pushRoute<SesoriReturnedToChat>(route);
+  if ((toChat ?? false) && context.mounted) context.pop<SesoriReturnedToChat>(true);
 }
 
 /// One agent's page.
