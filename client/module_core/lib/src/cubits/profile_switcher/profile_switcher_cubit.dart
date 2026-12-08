@@ -13,8 +13,8 @@ import "profile_switcher_state.dart";
 /// on, each with a badge of what waits in it, and the one open.
 ///
 /// The list and its counts load with Sesori on every connect; the counts the
-/// bridge sends for any profile afterwards replace the loaded ones until the
-/// list loads again.
+/// bridge sends for any profile afterwards replace the loaded ones until that
+/// profile loads again with different data.
 class ProfileSwitcherCubit({
   required final SesoriProfileService _profileService,
   required final InboxRepository _inboxRepository,
@@ -25,7 +25,8 @@ class ProfileSwitcherCubit({
   /// The list as it last loaded, whose counts [_sentCounts] refines.
   SesoriState? _loaded;
 
-  /// The waiting count of each profile the bridge sent since [_loaded] loaded.
+  /// The waiting count of each profile the bridge sent since that profile
+  /// last loaded.
   final Map<String, int> _sentCounts = {};
 
   this : super(const ProfileSwitcherState.unavailable()) {
@@ -39,8 +40,11 @@ class ProfileSwitcherCubit({
 
   void _onComputer(SesoriComputerState computer) {
     if (computer case SesoriComputerReady(:final sesori) when sesori != _loaded) {
+      // A profile whose loaded summary changed brings a newer count; one that
+      // didn't, such as when a new profile joins the list, keeps its sent count.
+      final previous = {for (final profile in _loaded?.profiles ?? const <SesoriProfileSummary>[]) profile.id: profile};
+      _sentCounts.removeWhere((id, _) => !sesori.profiles.contains(previous[id]));
       _loaded = sesori;
-      _sentCounts.clear();
     }
     _emitFor(computer: computer);
   }

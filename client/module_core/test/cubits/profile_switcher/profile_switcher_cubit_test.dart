@@ -117,6 +117,32 @@ void main() {
     expect(cubit.state, ProfileSwitcherState.ready(profiles: reloaded.profiles, openProfileId: "game"));
   });
 
+  test("keeps sent counts when a new profile joins the list", () async {
+    computer.add(_ready(sesori: _sesori, open: _main));
+    final cubit = createCubit();
+    countChanges.add(const InboxCounts(profileId: "game", questions: 1, todos: 0));
+    await pumpEventQueue();
+
+    const added = SesoriProfileSummary(
+      id: "added",
+      name: "Added",
+      openCount: 0,
+      orchestrator: SesoriOrchestratorSummary(projectId: "scratch", sessionId: "orchestrator-added"),
+    );
+    computer.add(
+      _ready(
+        sesori: _sesori.copyWith(profiles: [_main, _game, added]),
+        open: added,
+      ),
+    );
+    await pumpEventQueue();
+
+    expect(
+      cubit.state,
+      ProfileSwitcherState.ready(profiles: [_main, _game.copyWith(openCount: 1), added], openProfileId: "added"),
+    );
+  });
+
   test("select opens the profile through the service", () async {
     computer.add(_ready(sesori: _sesori, open: _main));
     final cubit = createCubit();

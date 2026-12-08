@@ -57,6 +57,11 @@ void main() {
       await _pumpUntil(tester, () => _shows(find.text(loc.sesoriNewProfileNameRequired)), "the name prompt");
       await _step("name-required");
       await tester.enterText(find.descendant(of: name, matching: find.byType(EditableText)), _newProfile);
+      // The keyboard covers the harness rows; close it as a user would.
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await _pumpFor(tester, const Duration(seconds: 1));
+      await tester.ensureVisible(use);
+      await _pumpFor(tester, const Duration(milliseconds: 500));
       await tester.tap(use);
       await _pumpUntil(tester, () => _shows(find.text(loc.sesoriHomeTitle(_newProfile))), "the new profile's chat");
       await _awaitComposer(tester);
@@ -123,7 +128,11 @@ Future<void> _pumpUntil(WidgetTester tester, bool Function() condition, String w
       await _step("timed out waiting for $what; on screen: ${texts.nonNulls.join(" | ")}");
       fail("timed out waiting for $what");
     }
-    await Future<void>.delayed(const Duration(milliseconds: 250));
-    await tester.pump();
+    await _pumpFor(tester, const Duration(milliseconds: 250));
   }
+}
+
+Future<void> _pumpFor(WidgetTester tester, Duration duration) async {
+  await Future<void>.delayed(duration);
+  await tester.pump();
 }
