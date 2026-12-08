@@ -57,8 +57,8 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   Sesori runs itself (its orchestrator or one of its agents) gets those two groups and only those; any other session
   is narrowed to the groups still on at each call once its launch is bound: a group turned off reaches it at once,
   one turned on only at its next launch. Before binding, a launch lists every group it was minted with, so a
-  non-pivot session may briefly see the pivot groups and the orchestrator other groups still on; their calls are
-  refused.
+  non-pivot session may briefly see the pivot groups, and Sesori's own session the other groups still on; calls to
+  groups outside the narrowed grant are refused.
 - Every non-archived Sesori profile keeps one orchestrator. Setup writes the profile before it starts the
   orchestrator; when that start fails, the profile reports `orchestratorMissing`. At each start the bridge gives every
   such profile a new orchestrator on its harness, in YOLO, briefed with a `sesoriRestarted` notice; the profile's

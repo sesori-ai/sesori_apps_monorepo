@@ -27,8 +27,7 @@ sealed class SesoriProfileSummary with _$SesoriProfileSummary {
     /// How many of the profile's questions and To-dos wait for the user.
     required int openCount,
 
-    /// Whether the profile has lost its orchestrator, so its chat has no
-    /// session until the bridge recreates one.
+    /// Whether the profile has no orchestrator, so its chat has no session.
     required bool orchestratorMissing,
   }) = _SesoriProfileSummary;
 
