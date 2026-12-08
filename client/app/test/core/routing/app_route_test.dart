@@ -335,7 +335,12 @@ void main() {
       expect(flatPaths, equals([AppRouteDef.splash.path, AppRouteDef.login.path]));
       expect(
         signedInPaths,
-        equals([AppRouteDef.scheduledTasks.path, AppRouteDef.scheduledTaskEditor.path, AppRouteDef.settings.path]),
+        equals([
+          AppRouteDef.sesori.path,
+          AppRouteDef.scheduledTasks.path,
+          AppRouteDef.scheduledTaskEditor.path,
+          AppRouteDef.settings.path,
+        ]),
       );
       expect(shell.routes, hasLength(1));
       expect(
@@ -346,6 +351,9 @@ void main() {
           AppRouteDef.home.path,
           AppRouteDef.newSession.path,
           AppRouteDef.sessionDetail.path,
+          AppRouteDef.sesori.path,
+          AppRouteDef.sesoriAgents.path,
+          AppRouteDef.sesoriCalendar.path,
           AppRouteDef.archivedSessions.path,
           AppRouteDef.archivedSessionDetail.path,
           AppRouteDef.scheduledTasks.path,
@@ -479,6 +487,7 @@ void main() {
           AppRouteDef.login.path,
         ]);
         expect(_signedInRoutes().whereType<GoRoute>().map((route) => route.path), [
+          AppRouteDef.sesori.path,
           AppRouteDef.scheduledTasks.path,
           AppRouteDef.scheduledTaskEditor.path,
           AppRouteDef.settings.path,

@@ -91,7 +91,9 @@ void main() {
       final [profile] = (await service.state()).profiles;
       expect(profile.name, "Work");
       expect(profile.openCount, 0);
-      expect(profile.orchestratorMissing, isFalse);
+      final stored = await db.sessionDao.getSession(sessionId: "orchestrator");
+      expect(profile.orchestrator?.sessionId, "orchestrator");
+      expect(profile.orchestrator?.projectId, stored?.projectId);
     });
 
     test("reports the orchestrator missing when its session could not be made", () async {
@@ -100,7 +102,7 @@ void main() {
       await expectLater(service.setUp(profileName: "Work", pluginId: "fake"), throwsStateError);
 
       expect(profiles.hasProfiles, isTrue);
-      expect((await service.state()).profiles.single.orchestratorMissing, isTrue);
+      expect((await service.state()).profiles.single.orchestrator, isNull);
       expect(notices.delivered, isEmpty);
     });
 
@@ -158,7 +160,7 @@ void main() {
       await service.ensureOrchestrators();
 
       final [profile] = (await service.state()).profiles;
-      expect(profile.orchestratorMissing, isFalse);
+      expect(profile.orchestrator?.sessionId, "orchestrator");
       expect((await agents.agentForSession(sessionId: "orchestrator"))?.profileId, profile.id);
       expect((await db.sessionDao.getSession(sessionId: "orchestrator"))?.approvalOverride, SessionApprovalMode.yolo);
       final (:sessionId, :notice, :timing) = notices.delivered.single;
@@ -175,7 +177,7 @@ void main() {
       runtime.emitRuntimeState(pluginId: "fake", state: const PluginRuntimeDisabled());
       await pumpEventQueue();
       await service.ensureOrchestrators();
-      expect(await agents.profileIdsWithOrchestrator(), isEmpty);
+      expect(await agents.orchestratorsByProfile(), isEmpty);
 
       runtime.emitRuntimeState(pluginId: "fake", state: const PluginRuntimeActive());
       await pumpEventQueue();
@@ -186,12 +188,12 @@ void main() {
       runtime.sesoriToolsPluginIds.clear();
       gate.complete();
       await recovery;
-      expect(await agents.profileIdsWithOrchestrator(), isEmpty);
+      expect(await agents.orchestratorsByProfile(), isEmpty);
 
       runtime.sesoriToolsPluginIds.add("fake");
       await db.customStatement("UPDATE sesori_profiles SET archived_at = 1");
       await service.ensureOrchestrators();
-      expect(await agents.profileIdsWithOrchestrator(), isEmpty);
+      expect(await agents.orchestratorsByProfile(), isEmpty);
       expect(notices.delivered, isEmpty);
     });
   });

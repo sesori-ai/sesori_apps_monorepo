@@ -23,7 +23,7 @@ Status values: `pending`, `in-progress`, `done`, `blocked`. Step details live in
 | 15 | Skills | pending |
 | 16 | More than one profile | pending |
 | 17 | Client foundation and version gate | done: `SesoriApi` → `SesoriRepository` (`GET /sesori`, setup; the profiles route waits for step 16), `SesoriProfileService` reads the computer and its health together from `ConnectionStatus.connected` rather than `targetBridgeId()` plus `lastHealth`, and gates on the major version so `2.0.0-internal.N` passes; by the owner's decision main moves to 2.0.0 with this step, with app, desktop and bridge bumped together by `tool/sync_versions.dart` (internal tags from main are 2.0.0 from here on) |
-| 18 | Phone shell, tabs and first run | pending |
+| 18 | Phone shell, tabs and first run | done: `/sesori` (with `/sesori/agents` and `/sesori/calendar` placeholders) is the phone's signed-in home after splash and login. `SesoriProfileSummary.orchestrator {projectId, sessionId}` replaces `orchestratorMissing`, because the client had no other way to find the chat's session; null still means "Sesori is restarting…". Counts reload from `GET /inbox` on chat open, profile change and every connect, since count events are not replayed. The header also carries Settings, the only way to it from Sesori's home. The new routes report as the `sessions` analytics screen. |
 | 19 | Profile switcher | pending |
 | 20 | Chat cards and folded agent talk | pending |
 | 21 | Questions and To-dos | pending |

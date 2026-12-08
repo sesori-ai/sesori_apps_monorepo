@@ -42,12 +42,8 @@ class SesoriAgentDao({required AppDatabase database}) extends DatabaseAccessor<A
     return [for (final row in rows) (sessionId: row.sessionId, kind: row.kind)];
   }
 
-  /// The profile of every orchestrator.
-  Future<List<String>> listOrchestratorProfileIds() async {
-    final query = selectOnly(sesoriAgentsTable)
-      ..addColumns([sesoriAgentsTable.profileId])
-      ..where(sesoriAgentsTable.kind.equalsValue(SesoriAgentKind.orchestrator));
-    final rows = await query.get();
-    return [for (final row in rows) ?row.read(sesoriAgentsTable.profileId)];
+  /// Every orchestrator, at most one per profile.
+  Future<List<SesoriAgentDto>> listOrchestrators() {
+    return (select(sesoriAgentsTable)..where((row) => row.kind.equalsValue(SesoriAgentKind.orchestrator))).get();
   }
 }

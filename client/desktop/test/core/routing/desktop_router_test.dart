@@ -113,6 +113,7 @@ void main() {
     final dispatcher = GoRouterRouteDispatcher(
       router: router,
       routerReady: Future<void>.value(),
+      home: const AppRoute.home(),
       popupNavigatorKeys: [router.routerDelegate.navigatorKey],
     );
     dispatcher.dismissPopups();
@@ -173,6 +174,7 @@ void main() {
     final dispatcher = GoRouterRouteDispatcher(
       router: router,
       routerReady: Future<void>.value(),
+      home: const AppRoute.home(),
       popupNavigatorKeys: [router.routerDelegate.navigatorKey],
     );
     dispatcher.replaceStack(

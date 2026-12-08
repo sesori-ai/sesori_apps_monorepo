@@ -31,6 +31,7 @@ import 'package:sesori_dart_core/src/api/feedback_prompt_config_api.dart'
     as _i373;
 import 'package:sesori_dart_core/src/api/filesystem_api.dart' as _i1068;
 import 'package:sesori_dart_core/src/api/founder_call_config_api.dart' as _i298;
+import 'package:sesori_dart_core/src/api/inbox_api.dart' as _i104;
 import 'package:sesori_dart_core/src/api/installed_app_build_api.dart' as _i258;
 import 'package:sesori_dart_core/src/api/legal_api.dart' as _i835;
 import 'package:sesori_dart_core/src/api/mcp_api.dart' as _i187;
@@ -167,6 +168,8 @@ import 'package:sesori_dart_core/src/repositories/founder_call_repository.dart'
     as _i733;
 import 'package:sesori_dart_core/src/repositories/host_file_repository.dart'
     as _i513;
+import 'package:sesori_dart_core/src/repositories/inbox_repository.dart'
+    as _i771;
 import 'package:sesori_dart_core/src/repositories/installed_app_build_repository.dart'
     as _i507;
 import 'package:sesori_dart_core/src/repositories/legal_repository.dart'
@@ -727,6 +730,9 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i1068.FilesystemApi>(
       () => _i1068.FilesystemApi(client: gh<_i857.RelayHttpApiClient>()),
     );
+    gh.lazySingleton<_i104.InboxApi>(
+      () => _i104.InboxApi(client: gh<_i857.RelayHttpApiClient>()),
+    );
     gh.lazySingleton<_i187.McpApi>(
       () => _i187.McpApi(client: gh<_i857.RelayHttpApiClient>()),
     );
@@ -936,6 +942,12 @@ extension GetItInjectableX on _i174.GetIt {
         sessionApi: gh<_i603.SessionApi>(),
         authSession: gh<_i442.AuthSession>(),
         attachmentThumbnailStorage: gh<_i894.AttachmentThumbnailStorage>(),
+      ),
+    );
+    gh.lazySingleton<_i771.InboxRepository>(
+      () => _i771.InboxRepository(
+        api: gh<_i104.InboxApi>(),
+        connectionService: gh<_i369.ConnectionService>(),
       ),
     );
     gh.lazySingleton<_i680.PermissionRepository>(

@@ -27,11 +27,21 @@ sealed class SesoriProfileSummary with _$SesoriProfileSummary {
     /// How many of the profile's questions and To-dos wait for the user.
     required int openCount,
 
-    /// Whether the profile has no orchestrator, so its chat has no session.
-    required bool orchestratorMissing,
+    /// The session the profile's chat shows, or null while the profile has no
+    /// orchestrator: setup failed after storing it, and the bridge starts a
+    /// new one at its next start.
+    required SesoriOrchestratorSummary? orchestrator,
   }) = _SesoriProfileSummary;
 
   factory fromJson(Map<String, dynamic> json) => _$SesoriProfileSummaryFromJson(json);
+}
+
+/// The orchestrator's session, which the app opens as Sesori's chat.
+@Freezed(fromJson: true, toJson: true)
+sealed class SesoriOrchestratorSummary with _$SesoriOrchestratorSummary {
+  const factory({required String projectId, required String sessionId}) = _SesoriOrchestratorSummary;
+
+  factory fromJson(Map<String, dynamic> json) => _$SesoriOrchestratorSummaryFromJson(json);
 }
 
 @Freezed(fromJson: true, toJson: true)
