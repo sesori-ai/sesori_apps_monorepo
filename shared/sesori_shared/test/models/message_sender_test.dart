@@ -28,6 +28,7 @@ void main() {
           providerID: null,
           sender: sender,
           time: null,
+          notice: null,
         );
 
         final json = message.toJson();

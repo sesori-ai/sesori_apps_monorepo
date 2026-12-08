@@ -21,6 +21,7 @@ const _notice = SessionNotice(
   summary: "You allowed pausing “Nightly”.",
   guidance: "The change is saved.",
   pageRequestId: null,
+  detail: null,
 );
 
 void main() {
@@ -66,6 +67,7 @@ void main() {
         summary: "You answered “Palette”.",
         guidance: "Fixture",
         pageRequestId: "sesori-page-1",
+        detail: null,
       ),
       timing: SessionNoticeTiming.derived,
       claim: null,
@@ -73,8 +75,29 @@ void main() {
 
     expect(
       parseSessionNotice(text: prompts.sent.single.text),
-      (summary: "You answered “Palette”.", pageRequestId: "sesori-page-1"),
+      (summary: "You answered “Palette”.", pageRequestId: "sesori-page-1", frame: null),
     );
+  });
+
+  test("a notice's detail goes into the frame and the stamp its live echo reads", () async {
+    const detail = SesoriNotice.harnessSet(pluginId: "fixture-plugin", harnessName: "Fixture");
+    await service.deliver(
+      sessionId: "s1",
+      notice: const SessionNotice(
+        summary: "Sesori now runs on Fixture.",
+        guidance: "Fixture",
+        pageRequestId: null,
+        detail: detail,
+      ),
+      timing: SessionNoticeTiming.derived,
+      claim: null,
+    );
+
+    final sent = prompts.sent.single;
+    expect(sent.mark, isA<PromptStampNotice>().having((mark) => mark.detail, "detail", detail));
+    final frame = parseSessionNotice(text: sent.text)?.frame;
+    expect(frame?.kind, "harnessSet");
+    expect(frame?.payload, {"pluginId": "fixture-plugin", "harnessName": "Fixture"});
   });
 
   test("a steering harness takes the notice into the running turn", () async {

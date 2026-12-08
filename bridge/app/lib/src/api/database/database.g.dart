@@ -8849,6 +8849,1052 @@ class SesoriToolRecordsTableCompanion
   }
 }
 
+mixin $SesoriProfilesTableTableToColumns
+    implements Insertable<SesoriProfileDto> {
+  String get id;
+  String get name;
+
+  /// The harness the profile's orchestrator runs on, so a lost orchestrator
+  /// can be recreated on the same one.
+  String get orchestratorPluginId;
+
+  /// UTC milliseconds.
+  int get createdAt;
+
+  /// UTC milliseconds; null while the profile is in use.
+  int? get archivedAt;
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    map['orchestrator_plugin_id'] = Variable<String>(orchestratorPluginId);
+    map['created_at'] = Variable<int>(createdAt);
+    if (!nullToAbsent || archivedAt != null) {
+      map['archived_at'] = Variable<int>(archivedAt);
+    }
+    return map;
+  }
+}
+
+class $SesoriProfilesTableTable extends SesoriProfilesTable
+    with TableInfo<$SesoriProfilesTableTable, SesoriProfileDto> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SesoriProfilesTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _orchestratorPluginIdMeta =
+      const VerificationMeta('orchestratorPluginId');
+  @override
+  late final GeneratedColumn<String> orchestratorPluginId =
+      GeneratedColumn<String>(
+        'orchestrator_plugin_id',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _archivedAtMeta = const VerificationMeta(
+    'archivedAt',
+  );
+  @override
+  late final GeneratedColumn<int> archivedAt = GeneratedColumn<int>(
+    'archived_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    orchestratorPluginId,
+    createdAt,
+    archivedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sesori_profiles';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SesoriProfileDto> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('orchestrator_plugin_id')) {
+      context.handle(
+        _orchestratorPluginIdMeta,
+        orchestratorPluginId.isAcceptableOrUnknown(
+          data['orchestrator_plugin_id']!,
+          _orchestratorPluginIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_orchestratorPluginIdMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('archived_at')) {
+      context.handle(
+        _archivedAtMeta,
+        archivedAt.isAcceptableOrUnknown(data['archived_at']!, _archivedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SesoriProfileDto map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SesoriProfileDto(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      orchestratorPluginId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}orchestrator_plugin_id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+      archivedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}archived_at'],
+      ),
+    );
+  }
+
+  @override
+  $SesoriProfilesTableTable createAlias(String alias) {
+    return $SesoriProfilesTableTable(attachedDatabase, alias);
+  }
+
+  @override
+  bool get withoutRowId => true;
+}
+
+class SesoriProfileDto extends DataClass
+    with $SesoriProfilesTableTableToColumns {
+  @override
+  final String id;
+  @override
+  final String name;
+
+  /// The harness the profile's orchestrator runs on, so a lost orchestrator
+  /// can be recreated on the same one.
+  @override
+  final String orchestratorPluginId;
+
+  /// UTC milliseconds.
+  @override
+  final int createdAt;
+
+  /// UTC milliseconds; null while the profile is in use.
+  @override
+  final int? archivedAt;
+  const SesoriProfileDto({
+    required this.id,
+    required this.name,
+    required this.orchestratorPluginId,
+    required this.createdAt,
+    this.archivedAt,
+  });
+  SesoriProfilesTableCompanion toCompanion(bool nullToAbsent) {
+    return SesoriProfilesTableCompanion(
+      id: Value(id),
+      name: Value(name),
+      orchestratorPluginId: Value(orchestratorPluginId),
+      createdAt: Value(createdAt),
+      archivedAt: archivedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(archivedAt),
+    );
+  }
+
+  factory SesoriProfileDto.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SesoriProfileDto(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      orchestratorPluginId: serializer.fromJson<String>(
+        json['orchestratorPluginId'],
+      ),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      archivedAt: serializer.fromJson<int?>(json['archivedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'orchestratorPluginId': serializer.toJson<String>(orchestratorPluginId),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'archivedAt': serializer.toJson<int?>(archivedAt),
+    };
+  }
+
+  SesoriProfileDto copyWith({
+    String? id,
+    String? name,
+    String? orchestratorPluginId,
+    int? createdAt,
+    Value<int?> archivedAt = const Value.absent(),
+  }) => SesoriProfileDto(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    orchestratorPluginId: orchestratorPluginId ?? this.orchestratorPluginId,
+    createdAt: createdAt ?? this.createdAt,
+    archivedAt: archivedAt.present ? archivedAt.value : this.archivedAt,
+  );
+  SesoriProfileDto copyWithCompanion(SesoriProfilesTableCompanion data) {
+    return SesoriProfileDto(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      orchestratorPluginId: data.orchestratorPluginId.present
+          ? data.orchestratorPluginId.value
+          : this.orchestratorPluginId,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      archivedAt: data.archivedAt.present
+          ? data.archivedAt.value
+          : this.archivedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SesoriProfileDto(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('orchestratorPluginId: $orchestratorPluginId, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('archivedAt: $archivedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, name, orchestratorPluginId, createdAt, archivedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SesoriProfileDto &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.orchestratorPluginId == this.orchestratorPluginId &&
+          other.createdAt == this.createdAt &&
+          other.archivedAt == this.archivedAt);
+}
+
+class SesoriProfilesTableCompanion extends UpdateCompanion<SesoriProfileDto> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<String> orchestratorPluginId;
+  final Value<int> createdAt;
+  final Value<int?> archivedAt;
+  const SesoriProfilesTableCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.orchestratorPluginId = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.archivedAt = const Value.absent(),
+  });
+  SesoriProfilesTableCompanion.insert({
+    required String id,
+    required String name,
+    required String orchestratorPluginId,
+    required int createdAt,
+    this.archivedAt = const Value.absent(),
+  }) : id = Value(id),
+       name = Value(name),
+       orchestratorPluginId = Value(orchestratorPluginId),
+       createdAt = Value(createdAt);
+  static Insertable<SesoriProfileDto> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<String>? orchestratorPluginId,
+    Expression<int>? createdAt,
+    Expression<int>? archivedAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (orchestratorPluginId != null)
+        'orchestrator_plugin_id': orchestratorPluginId,
+      if (createdAt != null) 'created_at': createdAt,
+      if (archivedAt != null) 'archived_at': archivedAt,
+    });
+  }
+
+  SesoriProfilesTableCompanion copyWith({
+    Value<String>? id,
+    Value<String>? name,
+    Value<String>? orchestratorPluginId,
+    Value<int>? createdAt,
+    Value<int?>? archivedAt,
+  }) {
+    return SesoriProfilesTableCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      orchestratorPluginId: orchestratorPluginId ?? this.orchestratorPluginId,
+      createdAt: createdAt ?? this.createdAt,
+      archivedAt: archivedAt ?? this.archivedAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (orchestratorPluginId.present) {
+      map['orchestrator_plugin_id'] = Variable<String>(
+        orchestratorPluginId.value,
+      );
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (archivedAt.present) {
+      map['archived_at'] = Variable<int>(archivedAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SesoriProfilesTableCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('orchestratorPluginId: $orchestratorPluginId, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('archivedAt: $archivedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+mixin $SesoriAgentsTableTableToColumns implements Insertable<SesoriAgentDto> {
+  String get id;
+  String get profileId;
+  SesoriAgentKind get kind;
+  String get name;
+
+  /// A short tag the orchestrator gives the agent, if any.
+  String? get label;
+  String get sessionId;
+
+  /// The harness the session runs on.
+  String get pluginId;
+
+  /// UTC milliseconds; set exactly when [pauseReason] is.
+  int? get pausedAt;
+  String? get pauseReason;
+
+  /// UTC milliseconds.
+  int get createdAt;
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['profile_id'] = Variable<String>(profileId);
+    {
+      map['kind'] = Variable<String>(
+        $SesoriAgentsTableTable.$converterkind.toSql(kind),
+      );
+    }
+    map['name'] = Variable<String>(name);
+    if (!nullToAbsent || label != null) {
+      map['label'] = Variable<String>(label);
+    }
+    map['session_id'] = Variable<String>(sessionId);
+    map['plugin_id'] = Variable<String>(pluginId);
+    if (!nullToAbsent || pausedAt != null) {
+      map['paused_at'] = Variable<int>(pausedAt);
+    }
+    if (!nullToAbsent || pauseReason != null) {
+      map['pause_reason'] = Variable<String>(pauseReason);
+    }
+    map['created_at'] = Variable<int>(createdAt);
+    return map;
+  }
+}
+
+class $SesoriAgentsTableTable extends SesoriAgentsTable
+    with TableInfo<$SesoriAgentsTableTable, SesoriAgentDto> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SesoriAgentsTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _profileIdMeta = const VerificationMeta(
+    'profileId',
+  );
+  @override
+  late final GeneratedColumn<String> profileId = GeneratedColumn<String>(
+    'profile_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES sesori_profiles (id) ON DELETE CASCADE',
+    ),
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<SesoriAgentKind, String> kind =
+      GeneratedColumn<String>(
+        'kind',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<SesoriAgentKind>($SesoriAgentsTableTable.$converterkind);
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _labelMeta = const VerificationMeta('label');
+  @override
+  late final GeneratedColumn<String> label = GeneratedColumn<String>(
+    'label',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _sessionIdMeta = const VerificationMeta(
+    'sessionId',
+  );
+  @override
+  late final GeneratedColumn<String> sessionId = GeneratedColumn<String>(
+    'session_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES sessions_table (session_id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _pluginIdMeta = const VerificationMeta(
+    'pluginId',
+  );
+  @override
+  late final GeneratedColumn<String> pluginId = GeneratedColumn<String>(
+    'plugin_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _pausedAtMeta = const VerificationMeta(
+    'pausedAt',
+  );
+  @override
+  late final GeneratedColumn<int> pausedAt = GeneratedColumn<int>(
+    'paused_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _pauseReasonMeta = const VerificationMeta(
+    'pauseReason',
+  );
+  @override
+  late final GeneratedColumn<String> pauseReason = GeneratedColumn<String>(
+    'pause_reason',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    profileId,
+    kind,
+    name,
+    label,
+    sessionId,
+    pluginId,
+    pausedAt,
+    pauseReason,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sesori_agents';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SesoriAgentDto> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('profile_id')) {
+      context.handle(
+        _profileIdMeta,
+        profileId.isAcceptableOrUnknown(data['profile_id']!, _profileIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_profileIdMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('label')) {
+      context.handle(
+        _labelMeta,
+        label.isAcceptableOrUnknown(data['label']!, _labelMeta),
+      );
+    }
+    if (data.containsKey('session_id')) {
+      context.handle(
+        _sessionIdMeta,
+        sessionId.isAcceptableOrUnknown(data['session_id']!, _sessionIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sessionIdMeta);
+    }
+    if (data.containsKey('plugin_id')) {
+      context.handle(
+        _pluginIdMeta,
+        pluginId.isAcceptableOrUnknown(data['plugin_id']!, _pluginIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_pluginIdMeta);
+    }
+    if (data.containsKey('paused_at')) {
+      context.handle(
+        _pausedAtMeta,
+        pausedAt.isAcceptableOrUnknown(data['paused_at']!, _pausedAtMeta),
+      );
+    }
+    if (data.containsKey('pause_reason')) {
+      context.handle(
+        _pauseReasonMeta,
+        pauseReason.isAcceptableOrUnknown(
+          data['pause_reason']!,
+          _pauseReasonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SesoriAgentDto map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SesoriAgentDto(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      profileId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}profile_id'],
+      )!,
+      kind: $SesoriAgentsTableTable.$converterkind.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}kind'],
+        )!,
+      ),
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      label: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}label'],
+      ),
+      sessionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}session_id'],
+      )!,
+      pluginId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}plugin_id'],
+      )!,
+      pausedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}paused_at'],
+      ),
+      pauseReason: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}pause_reason'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $SesoriAgentsTableTable createAlias(String alias) {
+    return $SesoriAgentsTableTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<SesoriAgentKind, String, String> $converterkind =
+      const EnumNameConverter<SesoriAgentKind>(SesoriAgentKind.values);
+  @override
+  bool get withoutRowId => true;
+}
+
+class SesoriAgentDto extends DataClass with $SesoriAgentsTableTableToColumns {
+  @override
+  final String id;
+  @override
+  final String profileId;
+  @override
+  final SesoriAgentKind kind;
+  @override
+  final String name;
+
+  /// A short tag the orchestrator gives the agent, if any.
+  @override
+  final String? label;
+  @override
+  final String sessionId;
+
+  /// The harness the session runs on.
+  @override
+  final String pluginId;
+
+  /// UTC milliseconds; set exactly when [pauseReason] is.
+  @override
+  final int? pausedAt;
+  @override
+  final String? pauseReason;
+
+  /// UTC milliseconds.
+  @override
+  final int createdAt;
+  const SesoriAgentDto({
+    required this.id,
+    required this.profileId,
+    required this.kind,
+    required this.name,
+    this.label,
+    required this.sessionId,
+    required this.pluginId,
+    this.pausedAt,
+    this.pauseReason,
+    required this.createdAt,
+  });
+  SesoriAgentsTableCompanion toCompanion(bool nullToAbsent) {
+    return SesoriAgentsTableCompanion(
+      id: Value(id),
+      profileId: Value(profileId),
+      kind: Value(kind),
+      name: Value(name),
+      label: label == null && nullToAbsent
+          ? const Value.absent()
+          : Value(label),
+      sessionId: Value(sessionId),
+      pluginId: Value(pluginId),
+      pausedAt: pausedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(pausedAt),
+      pauseReason: pauseReason == null && nullToAbsent
+          ? const Value.absent()
+          : Value(pauseReason),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory SesoriAgentDto.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SesoriAgentDto(
+      id: serializer.fromJson<String>(json['id']),
+      profileId: serializer.fromJson<String>(json['profileId']),
+      kind: $SesoriAgentsTableTable.$converterkind.fromJson(
+        serializer.fromJson<String>(json['kind']),
+      ),
+      name: serializer.fromJson<String>(json['name']),
+      label: serializer.fromJson<String?>(json['label']),
+      sessionId: serializer.fromJson<String>(json['sessionId']),
+      pluginId: serializer.fromJson<String>(json['pluginId']),
+      pausedAt: serializer.fromJson<int?>(json['pausedAt']),
+      pauseReason: serializer.fromJson<String?>(json['pauseReason']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'profileId': serializer.toJson<String>(profileId),
+      'kind': serializer.toJson<String>(
+        $SesoriAgentsTableTable.$converterkind.toJson(kind),
+      ),
+      'name': serializer.toJson<String>(name),
+      'label': serializer.toJson<String?>(label),
+      'sessionId': serializer.toJson<String>(sessionId),
+      'pluginId': serializer.toJson<String>(pluginId),
+      'pausedAt': serializer.toJson<int?>(pausedAt),
+      'pauseReason': serializer.toJson<String?>(pauseReason),
+      'createdAt': serializer.toJson<int>(createdAt),
+    };
+  }
+
+  SesoriAgentDto copyWith({
+    String? id,
+    String? profileId,
+    SesoriAgentKind? kind,
+    String? name,
+    Value<String?> label = const Value.absent(),
+    String? sessionId,
+    String? pluginId,
+    Value<int?> pausedAt = const Value.absent(),
+    Value<String?> pauseReason = const Value.absent(),
+    int? createdAt,
+  }) => SesoriAgentDto(
+    id: id ?? this.id,
+    profileId: profileId ?? this.profileId,
+    kind: kind ?? this.kind,
+    name: name ?? this.name,
+    label: label.present ? label.value : this.label,
+    sessionId: sessionId ?? this.sessionId,
+    pluginId: pluginId ?? this.pluginId,
+    pausedAt: pausedAt.present ? pausedAt.value : this.pausedAt,
+    pauseReason: pauseReason.present ? pauseReason.value : this.pauseReason,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  SesoriAgentDto copyWithCompanion(SesoriAgentsTableCompanion data) {
+    return SesoriAgentDto(
+      id: data.id.present ? data.id.value : this.id,
+      profileId: data.profileId.present ? data.profileId.value : this.profileId,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      name: data.name.present ? data.name.value : this.name,
+      label: data.label.present ? data.label.value : this.label,
+      sessionId: data.sessionId.present ? data.sessionId.value : this.sessionId,
+      pluginId: data.pluginId.present ? data.pluginId.value : this.pluginId,
+      pausedAt: data.pausedAt.present ? data.pausedAt.value : this.pausedAt,
+      pauseReason: data.pauseReason.present
+          ? data.pauseReason.value
+          : this.pauseReason,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SesoriAgentDto(')
+          ..write('id: $id, ')
+          ..write('profileId: $profileId, ')
+          ..write('kind: $kind, ')
+          ..write('name: $name, ')
+          ..write('label: $label, ')
+          ..write('sessionId: $sessionId, ')
+          ..write('pluginId: $pluginId, ')
+          ..write('pausedAt: $pausedAt, ')
+          ..write('pauseReason: $pauseReason, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    profileId,
+    kind,
+    name,
+    label,
+    sessionId,
+    pluginId,
+    pausedAt,
+    pauseReason,
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SesoriAgentDto &&
+          other.id == this.id &&
+          other.profileId == this.profileId &&
+          other.kind == this.kind &&
+          other.name == this.name &&
+          other.label == this.label &&
+          other.sessionId == this.sessionId &&
+          other.pluginId == this.pluginId &&
+          other.pausedAt == this.pausedAt &&
+          other.pauseReason == this.pauseReason &&
+          other.createdAt == this.createdAt);
+}
+
+class SesoriAgentsTableCompanion extends UpdateCompanion<SesoriAgentDto> {
+  final Value<String> id;
+  final Value<String> profileId;
+  final Value<SesoriAgentKind> kind;
+  final Value<String> name;
+  final Value<String?> label;
+  final Value<String> sessionId;
+  final Value<String> pluginId;
+  final Value<int?> pausedAt;
+  final Value<String?> pauseReason;
+  final Value<int> createdAt;
+  const SesoriAgentsTableCompanion({
+    this.id = const Value.absent(),
+    this.profileId = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.name = const Value.absent(),
+    this.label = const Value.absent(),
+    this.sessionId = const Value.absent(),
+    this.pluginId = const Value.absent(),
+    this.pausedAt = const Value.absent(),
+    this.pauseReason = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  SesoriAgentsTableCompanion.insert({
+    required String id,
+    required String profileId,
+    required SesoriAgentKind kind,
+    required String name,
+    this.label = const Value.absent(),
+    required String sessionId,
+    required String pluginId,
+    this.pausedAt = const Value.absent(),
+    this.pauseReason = const Value.absent(),
+    required int createdAt,
+  }) : id = Value(id),
+       profileId = Value(profileId),
+       kind = Value(kind),
+       name = Value(name),
+       sessionId = Value(sessionId),
+       pluginId = Value(pluginId),
+       createdAt = Value(createdAt);
+  static Insertable<SesoriAgentDto> custom({
+    Expression<String>? id,
+    Expression<String>? profileId,
+    Expression<String>? kind,
+    Expression<String>? name,
+    Expression<String>? label,
+    Expression<String>? sessionId,
+    Expression<String>? pluginId,
+    Expression<int>? pausedAt,
+    Expression<String>? pauseReason,
+    Expression<int>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (profileId != null) 'profile_id': profileId,
+      if (kind != null) 'kind': kind,
+      if (name != null) 'name': name,
+      if (label != null) 'label': label,
+      if (sessionId != null) 'session_id': sessionId,
+      if (pluginId != null) 'plugin_id': pluginId,
+      if (pausedAt != null) 'paused_at': pausedAt,
+      if (pauseReason != null) 'pause_reason': pauseReason,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  SesoriAgentsTableCompanion copyWith({
+    Value<String>? id,
+    Value<String>? profileId,
+    Value<SesoriAgentKind>? kind,
+    Value<String>? name,
+    Value<String?>? label,
+    Value<String>? sessionId,
+    Value<String>? pluginId,
+    Value<int?>? pausedAt,
+    Value<String?>? pauseReason,
+    Value<int>? createdAt,
+  }) {
+    return SesoriAgentsTableCompanion(
+      id: id ?? this.id,
+      profileId: profileId ?? this.profileId,
+      kind: kind ?? this.kind,
+      name: name ?? this.name,
+      label: label ?? this.label,
+      sessionId: sessionId ?? this.sessionId,
+      pluginId: pluginId ?? this.pluginId,
+      pausedAt: pausedAt ?? this.pausedAt,
+      pauseReason: pauseReason ?? this.pauseReason,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (profileId.present) {
+      map['profile_id'] = Variable<String>(profileId.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(
+        $SesoriAgentsTableTable.$converterkind.toSql(kind.value),
+      );
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (label.present) {
+      map['label'] = Variable<String>(label.value);
+    }
+    if (sessionId.present) {
+      map['session_id'] = Variable<String>(sessionId.value);
+    }
+    if (pluginId.present) {
+      map['plugin_id'] = Variable<String>(pluginId.value);
+    }
+    if (pausedAt.present) {
+      map['paused_at'] = Variable<int>(pausedAt.value);
+    }
+    if (pauseReason.present) {
+      map['pause_reason'] = Variable<String>(pauseReason.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SesoriAgentsTableCompanion(')
+          ..write('id: $id, ')
+          ..write('profileId: $profileId, ')
+          ..write('kind: $kind, ')
+          ..write('name: $name, ')
+          ..write('label: $label, ')
+          ..write('sessionId: $sessionId, ')
+          ..write('pluginId: $pluginId, ')
+          ..write('pausedAt: $pausedAt, ')
+          ..write('pauseReason: $pauseReason, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -8885,6 +9931,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $SesoriToolSessionRecordsTableTable(this);
   late final $SesoriToolRecordsTableTable sesoriToolRecordsTable =
       $SesoriToolRecordsTableTable(this);
+  late final $SesoriProfilesTableTable sesoriProfilesTable =
+      $SesoriProfilesTableTable(this);
+  late final $SesoriAgentsTableTable sesoriAgentsTable =
+      $SesoriAgentsTableTable(this);
   late final Index idxProjectsUpdated = Index(
     'idx_projects_updated',
     'CREATE INDEX idx_projects_updated ON projects_table (updated_at DESC, project_id DESC)',
@@ -8937,6 +9987,14 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_sesori_tool_session_records_session',
     'CREATE INDEX idx_sesori_tool_session_records_session ON sesori_tool_session_records (session_id)',
   );
+  late final Index idxSesoriAgentsSession = Index(
+    'idx_sesori_agents_session',
+    'CREATE UNIQUE INDEX idx_sesori_agents_session ON sesori_agents (session_id)',
+  );
+  late final Index idxSesoriAgentsOneOrchestrator = Index(
+    'idx_sesori_agents_one_orchestrator',
+    'CREATE UNIQUE INDEX idx_sesori_agents_one_orchestrator ON sesori_agents (profile_id) WHERE kind = \'orchestrator\'',
+  );
   late final ProjectsDao projectsDao = ProjectsDao(this as AppDatabase);
   late final SessionDao sessionDao = SessionDao(this as AppDatabase);
   late final CatalogHydrationsDao catalogHydrationsDao = CatalogHydrationsDao(
@@ -8964,6 +10022,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     sessionWakeUpsTable,
     sesoriToolSessionRecordsTable,
     sesoriToolRecordsTable,
+    sesoriProfilesTable,
+    sesoriAgentsTable,
     idxProjectsUpdated,
     idxSessionsPluginBackend,
     idxSessionsRoots,
@@ -8977,6 +10037,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     idxSessionWakeUpsNextDue,
     idxSessionWakeUpsSession,
     idxSesoriToolSessionRecordsSession,
+    idxSesoriAgentsSession,
+    idxSesoriAgentsOneOrchestrator,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -9079,6 +10141,20 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       result: [
         TableUpdate('sesori_tool_session_records', kind: UpdateKind.delete),
       ],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'sesori_profiles',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('sesori_agents', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'sessions_table',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('sesori_agents', kind: UpdateKind.delete)],
     ),
   ]);
 }
@@ -10755,6 +11831,32 @@ final class $$SessionTableTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$SesoriAgentsTableTable, List<SesoriAgentDto>>
+  _sesoriAgentsTableRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.sesoriAgentsTable,
+        aliasName: 'sessions_table__session_id__sesori_agents__session_id',
+      );
+
+  $$SesoriAgentsTableTableProcessedTableManager get sesoriAgentsTableRefs {
+    final manager =
+        $$SesoriAgentsTableTableTableManager(
+          $_db,
+          $_db.sesoriAgentsTable,
+        ).filter(
+          (f) => f.sessionId.sessionId.sqlEquals(
+            $_itemColumn<String>('session_id')!,
+          ),
+        );
+
+    final cache = $_typedResult.readTableOrNull(
+      _sesoriAgentsTableRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$SessionTableTableFilterComposer
@@ -11218,6 +12320,31 @@ class $$SessionTableTableFilterComposer
                     $removeJoinBuilderFromRootComposer,
               ),
         );
+    return f(composer);
+  }
+
+  Expression<bool> sesoriAgentsTableRefs(
+    Expression<bool> Function($$SesoriAgentsTableTableFilterComposer f) f,
+  ) {
+    final $$SesoriAgentsTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sessionId,
+      referencedTable: $db.sesoriAgentsTable,
+      getReferencedColumn: (t) => t.sessionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SesoriAgentsTableTableFilterComposer(
+            $db: $db,
+            $table: $db.sesoriAgentsTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
     return f(composer);
   }
 }
@@ -11889,6 +13016,32 @@ class $$SessionTableTableAnnotationComposer
         );
     return f(composer);
   }
+
+  Expression<T> sesoriAgentsTableRefs<T extends Object>(
+    Expression<T> Function($$SesoriAgentsTableTableAnnotationComposer a) f,
+  ) {
+    final $$SesoriAgentsTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.sessionId,
+          referencedTable: $db.sesoriAgentsTable,
+          getReferencedColumn: (t) => t.sessionId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SesoriAgentsTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.sesoriAgentsTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
 }
 
 class $$SessionTableTableTableManager
@@ -11918,6 +13071,7 @@ class $$SessionTableTableTableManager
             bool agentPagesTableRefs,
             bool sessionWakeUpsTableRefs,
             bool sesoriToolSessionRecordsTableRefs,
+            bool sesoriAgentsTableRefs,
           })
         > {
   $$SessionTableTableTableManager(_$AppDatabase db, $SessionTableTable table)
@@ -12076,6 +13230,7 @@ class $$SessionTableTableTableManager
                 agentPagesTableRefs = false,
                 sessionWakeUpsTableRefs = false,
                 sesoriToolSessionRecordsTableRefs = false,
+                sesoriAgentsTableRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -12093,6 +13248,7 @@ class $$SessionTableTableTableManager
                     if (sessionWakeUpsTableRefs) db.sessionWakeUpsTable,
                     if (sesoriToolSessionRecordsTableRefs)
                       db.sesoriToolSessionRecordsTable,
+                    if (sesoriAgentsTableRefs) db.sesoriAgentsTable,
                   ],
                   addJoins:
                       <
@@ -12339,6 +13495,26 @@ class $$SessionTableTableTableManager
                           referencedColumn: 'session_id',
                           typedResults: items,
                         ),
+                      if (sesoriAgentsTableRefs)
+                        await $_getPrefetchedDataByColumns<
+                          SessionDto,
+                          $SessionTableTable,
+                          SesoriAgentDto,
+                          $SesoriAgentsTableTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$SessionTableTableReferences
+                              ._sesoriAgentsTableRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SessionTableTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).sesoriAgentsTableRefs,
+                          currentColumn: 'session_id',
+                          referencedColumn: 'session_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -12373,6 +13549,7 @@ typedef $$SessionTableTableProcessedTableManager =
         bool agentPagesTableRefs,
         bool sessionWakeUpsTableRefs,
         bool sesoriToolSessionRecordsTableRefs,
+        bool sesoriAgentsTableRefs,
       })
     >;
 typedef $$DeletedSessionsTableTableCreateCompanionBuilder =
@@ -16701,6 +17878,835 @@ typedef $$SesoriToolRecordsTableTableProcessedTableManager =
       SesoriToolRecordDto,
       PrefetchHooks Function()
     >;
+typedef $$SesoriProfilesTableTableCreateCompanionBuilder =
+    SesoriProfilesTableCompanion Function({
+      required String id,
+      required String name,
+      required String orchestratorPluginId,
+      required int createdAt,
+      Value<int?> archivedAt,
+    });
+typedef $$SesoriProfilesTableTableUpdateCompanionBuilder =
+    SesoriProfilesTableCompanion Function({
+      Value<String> id,
+      Value<String> name,
+      Value<String> orchestratorPluginId,
+      Value<int> createdAt,
+      Value<int?> archivedAt,
+    });
+
+final class $$SesoriProfilesTableTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $SesoriProfilesTableTable,
+          SesoriProfileDto
+        > {
+  $$SesoriProfilesTableTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static MultiTypedResultKey<$SesoriAgentsTableTable, List<SesoriAgentDto>>
+  _sesoriAgentsTableRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.sesoriAgentsTable,
+        aliasName: 'sesori_profiles__id__sesori_agents__profile_id',
+      );
+
+  $$SesoriAgentsTableTableProcessedTableManager get sesoriAgentsTableRefs {
+    final manager = $$SesoriAgentsTableTableTableManager(
+      $_db,
+      $_db.sesoriAgentsTable,
+    ).filter((f) => f.profileId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _sesoriAgentsTableRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$SesoriProfilesTableTableFilterComposer
+    extends Composer<_$AppDatabase, $SesoriProfilesTableTable> {
+  $$SesoriProfilesTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get orchestratorPluginId => $composableBuilder(
+    column: $table.orchestratorPluginId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get archivedAt => $composableBuilder(
+    column: $table.archivedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  Expression<bool> sesoriAgentsTableRefs(
+    Expression<bool> Function($$SesoriAgentsTableTableFilterComposer f) f,
+  ) {
+    final $$SesoriAgentsTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.sesoriAgentsTable,
+      getReferencedColumn: (t) => t.profileId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SesoriAgentsTableTableFilterComposer(
+            $db: $db,
+            $table: $db.sesoriAgentsTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$SesoriProfilesTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $SesoriProfilesTableTable> {
+  $$SesoriProfilesTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get orchestratorPluginId => $composableBuilder(
+    column: $table.orchestratorPluginId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get archivedAt => $composableBuilder(
+    column: $table.archivedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$SesoriProfilesTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SesoriProfilesTableTable> {
+  $$SesoriProfilesTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get orchestratorPluginId => $composableBuilder(
+    column: $table.orchestratorPluginId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get archivedAt => $composableBuilder(
+    column: $table.archivedAt,
+    builder: (column) => column,
+  );
+
+  Expression<T> sesoriAgentsTableRefs<T extends Object>(
+    Expression<T> Function($$SesoriAgentsTableTableAnnotationComposer a) f,
+  ) {
+    final $$SesoriAgentsTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.sesoriAgentsTable,
+          getReferencedColumn: (t) => t.profileId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SesoriAgentsTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.sesoriAgentsTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+}
+
+class $$SesoriProfilesTableTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SesoriProfilesTableTable,
+          SesoriProfileDto,
+          $$SesoriProfilesTableTableFilterComposer,
+          $$SesoriProfilesTableTableOrderingComposer,
+          $$SesoriProfilesTableTableAnnotationComposer,
+          $$SesoriProfilesTableTableCreateCompanionBuilder,
+          $$SesoriProfilesTableTableUpdateCompanionBuilder,
+          (SesoriProfileDto, $$SesoriProfilesTableTableReferences),
+          SesoriProfileDto,
+          PrefetchHooks Function({bool sesoriAgentsTableRefs})
+        > {
+  $$SesoriProfilesTableTableTableManager(
+    _$AppDatabase db,
+    $SesoriProfilesTableTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SesoriProfilesTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SesoriProfilesTableTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$SesoriProfilesTableTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> orchestratorPluginId = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int?> archivedAt = const Value.absent(),
+              }) => SesoriProfilesTableCompanion(
+                id: id,
+                name: name,
+                orchestratorPluginId: orchestratorPluginId,
+                createdAt: createdAt,
+                archivedAt: archivedAt,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String name,
+                required String orchestratorPluginId,
+                required int createdAt,
+                Value<int?> archivedAt = const Value.absent(),
+              }) => SesoriProfilesTableCompanion.insert(
+                id: id,
+                name: name,
+                orchestratorPluginId: orchestratorPluginId,
+                createdAt: createdAt,
+                archivedAt: archivedAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SesoriProfilesTableTable, SesoriProfileDto>(
+                    table,
+                  ),
+                  $$SesoriProfilesTableTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({sesoriAgentsTableRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [
+                if (sesoriAgentsTableRefs) db.sesoriAgentsTable,
+              ],
+              addJoins: null,
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (sesoriAgentsTableRefs)
+                    await $_getPrefetchedDataByColumns<
+                      SesoriProfileDto,
+                      $SesoriProfilesTableTable,
+                      SesoriAgentDto,
+                      $SesoriAgentsTableTable
+                    >(
+                      currentTable: table,
+                      referencedTable: $$SesoriProfilesTableTableReferences
+                          ._sesoriAgentsTableRefsTable(db),
+                      managerFromTypedResult: (p0) =>
+                          $$SesoriProfilesTableTableReferences(
+                            db,
+                            table,
+                            p0,
+                          ).sesoriAgentsTableRefs,
+                      currentColumn: 'id',
+                      referencedColumn: 'profile_id',
+                      typedResults: items,
+                    ),
+                ];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$SesoriProfilesTableTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SesoriProfilesTableTable,
+      SesoriProfileDto,
+      $$SesoriProfilesTableTableFilterComposer,
+      $$SesoriProfilesTableTableOrderingComposer,
+      $$SesoriProfilesTableTableAnnotationComposer,
+      $$SesoriProfilesTableTableCreateCompanionBuilder,
+      $$SesoriProfilesTableTableUpdateCompanionBuilder,
+      (SesoriProfileDto, $$SesoriProfilesTableTableReferences),
+      SesoriProfileDto,
+      PrefetchHooks Function({bool sesoriAgentsTableRefs})
+    >;
+typedef $$SesoriAgentsTableTableCreateCompanionBuilder =
+    SesoriAgentsTableCompanion Function({
+      required String id,
+      required String profileId,
+      required SesoriAgentKind kind,
+      required String name,
+      Value<String?> label,
+      required String sessionId,
+      required String pluginId,
+      Value<int?> pausedAt,
+      Value<String?> pauseReason,
+      required int createdAt,
+    });
+typedef $$SesoriAgentsTableTableUpdateCompanionBuilder =
+    SesoriAgentsTableCompanion Function({
+      Value<String> id,
+      Value<String> profileId,
+      Value<SesoriAgentKind> kind,
+      Value<String> name,
+      Value<String?> label,
+      Value<String> sessionId,
+      Value<String> pluginId,
+      Value<int?> pausedAt,
+      Value<String?> pauseReason,
+      Value<int> createdAt,
+    });
+
+final class $$SesoriAgentsTableTableReferences
+    extends
+        BaseReferences<_$AppDatabase, $SesoriAgentsTableTable, SesoriAgentDto> {
+  $$SesoriAgentsTableTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $SesoriProfilesTableTable _profileIdTable(_$AppDatabase db) => db
+      .sesoriProfilesTable
+      .createAlias('sesori_agents__profile_id__sesori_profiles__id');
+
+  $$SesoriProfilesTableTableProcessedTableManager get profileId {
+    final $_column = $_itemColumn<String>('profile_id')!;
+
+    final manager = $$SesoriProfilesTableTableTableManager(
+      $_db,
+      $_db.sesoriProfilesTable,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_profileIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $SessionTableTable _sessionIdTable(_$AppDatabase db) => db.sessionTable
+      .createAlias('sesori_agents__session_id__sessions_table__session_id');
+
+  $$SessionTableTableProcessedTableManager get sessionId {
+    final $_column = $_itemColumn<String>('session_id')!;
+
+    final manager = $$SessionTableTableTableManager(
+      $_db,
+      $_db.sessionTable,
+    ).filter((f) => f.sessionId.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_sessionIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$SesoriAgentsTableTableFilterComposer
+    extends Composer<_$AppDatabase, $SesoriAgentsTableTable> {
+  $$SesoriAgentsTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<SesoriAgentKind, SesoriAgentKind, String>
+  get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get label => $composableBuilder(
+    column: $table.label,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get pluginId => $composableBuilder(
+    column: $table.pluginId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get pausedAt => $composableBuilder(
+    column: $table.pausedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get pauseReason => $composableBuilder(
+    column: $table.pauseReason,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$SesoriProfilesTableTableFilterComposer get profileId {
+    final $$SesoriProfilesTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.profileId,
+      referencedTable: $db.sesoriProfilesTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SesoriProfilesTableTableFilterComposer(
+            $db: $db,
+            $table: $db.sesoriProfilesTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$SessionTableTableFilterComposer get sessionId {
+    final $$SessionTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sessionId,
+      referencedTable: $db.sessionTable,
+      getReferencedColumn: (t) => t.sessionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionTableTableFilterComposer(
+            $db: $db,
+            $table: $db.sessionTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SesoriAgentsTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $SesoriAgentsTableTable> {
+  $$SesoriAgentsTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get label => $composableBuilder(
+    column: $table.label,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get pluginId => $composableBuilder(
+    column: $table.pluginId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get pausedAt => $composableBuilder(
+    column: $table.pausedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get pauseReason => $composableBuilder(
+    column: $table.pauseReason,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$SesoriProfilesTableTableOrderingComposer get profileId {
+    final $$SesoriProfilesTableTableOrderingComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.profileId,
+          referencedTable: $db.sesoriProfilesTable,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SesoriProfilesTableTableOrderingComposer(
+                $db: $db,
+                $table: $db.sesoriProfilesTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+
+  $$SessionTableTableOrderingComposer get sessionId {
+    final $$SessionTableTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sessionId,
+      referencedTable: $db.sessionTable,
+      getReferencedColumn: (t) => t.sessionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionTableTableOrderingComposer(
+            $db: $db,
+            $table: $db.sessionTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SesoriAgentsTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SesoriAgentsTableTable> {
+  $$SesoriAgentsTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<SesoriAgentKind, String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get label =>
+      $composableBuilder(column: $table.label, builder: (column) => column);
+
+  GeneratedColumn<String> get pluginId =>
+      $composableBuilder(column: $table.pluginId, builder: (column) => column);
+
+  GeneratedColumn<int> get pausedAt =>
+      $composableBuilder(column: $table.pausedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get pauseReason => $composableBuilder(
+    column: $table.pauseReason,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  $$SesoriProfilesTableTableAnnotationComposer get profileId {
+    final $$SesoriProfilesTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.profileId,
+          referencedTable: $db.sesoriProfilesTable,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SesoriProfilesTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.sesoriProfilesTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+
+  $$SessionTableTableAnnotationComposer get sessionId {
+    final $$SessionTableTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sessionId,
+      referencedTable: $db.sessionTable,
+      getReferencedColumn: (t) => t.sessionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionTableTableAnnotationComposer(
+            $db: $db,
+            $table: $db.sessionTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SesoriAgentsTableTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SesoriAgentsTableTable,
+          SesoriAgentDto,
+          $$SesoriAgentsTableTableFilterComposer,
+          $$SesoriAgentsTableTableOrderingComposer,
+          $$SesoriAgentsTableTableAnnotationComposer,
+          $$SesoriAgentsTableTableCreateCompanionBuilder,
+          $$SesoriAgentsTableTableUpdateCompanionBuilder,
+          (SesoriAgentDto, $$SesoriAgentsTableTableReferences),
+          SesoriAgentDto,
+          PrefetchHooks Function({bool profileId, bool sessionId})
+        > {
+  $$SesoriAgentsTableTableTableManager(
+    _$AppDatabase db,
+    $SesoriAgentsTableTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SesoriAgentsTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SesoriAgentsTableTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SesoriAgentsTableTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> profileId = const Value.absent(),
+                Value<SesoriAgentKind> kind = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String?> label = const Value.absent(),
+                Value<String> sessionId = const Value.absent(),
+                Value<String> pluginId = const Value.absent(),
+                Value<int?> pausedAt = const Value.absent(),
+                Value<String?> pauseReason = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+              }) => SesoriAgentsTableCompanion(
+                id: id,
+                profileId: profileId,
+                kind: kind,
+                name: name,
+                label: label,
+                sessionId: sessionId,
+                pluginId: pluginId,
+                pausedAt: pausedAt,
+                pauseReason: pauseReason,
+                createdAt: createdAt,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String profileId,
+                required SesoriAgentKind kind,
+                required String name,
+                Value<String?> label = const Value.absent(),
+                required String sessionId,
+                required String pluginId,
+                Value<int?> pausedAt = const Value.absent(),
+                Value<String?> pauseReason = const Value.absent(),
+                required int createdAt,
+              }) => SesoriAgentsTableCompanion.insert(
+                id: id,
+                profileId: profileId,
+                kind: kind,
+                name: name,
+                label: label,
+                sessionId: sessionId,
+                pluginId: pluginId,
+                pausedAt: pausedAt,
+                pauseReason: pauseReason,
+                createdAt: createdAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SesoriAgentsTableTable, SesoriAgentDto>(table),
+                  $$SesoriAgentsTableTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({profileId = false, sessionId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (profileId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.profileId,
+                        referencedTable: $$SesoriAgentsTableTableReferences
+                            ._profileIdTable(db),
+                        referencedColumn: $$SesoriAgentsTableTableReferences
+                            ._profileIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+                    if (sessionId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.sessionId,
+                        referencedTable: $$SesoriAgentsTableTableReferences
+                            ._sessionIdTable(db),
+                        referencedColumn: $$SesoriAgentsTableTableReferences
+                            ._sessionIdTable(db)
+                            .sessionId,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$SesoriAgentsTableTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SesoriAgentsTableTable,
+      SesoriAgentDto,
+      $$SesoriAgentsTableTableFilterComposer,
+      $$SesoriAgentsTableTableOrderingComposer,
+      $$SesoriAgentsTableTableAnnotationComposer,
+      $$SesoriAgentsTableTableCreateCompanionBuilder,
+      $$SesoriAgentsTableTableUpdateCompanionBuilder,
+      (SesoriAgentDto, $$SesoriAgentsTableTableReferences),
+      SesoriAgentDto,
+      PrefetchHooks Function({bool profileId, bool sessionId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -16770,4 +18776,8 @@ class $AppDatabaseManager {
         _db,
         _db.sesoriToolRecordsTable,
       );
+  $$SesoriProfilesTableTableTableManager get sesoriProfilesTable =>
+      $$SesoriProfilesTableTableTableManager(_db, _db.sesoriProfilesTable);
+  $$SesoriAgentsTableTableTableManager get sesoriAgentsTable =>
+      $$SesoriAgentsTableTableTableManager(_db, _db.sesoriAgentsTable);
 }

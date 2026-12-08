@@ -112,6 +112,7 @@ MessageWithParts _assistantMessage({required List<MessagePart> parts}) {
       modelID: null,
       providerID: null,
       time: null,
+      notice: null,
     ),
     parts: parts,
   );

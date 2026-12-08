@@ -202,6 +202,7 @@ MessageWithParts _reply({required String id, required String text, required Mess
     modelID: "test-model",
     providerID: "test-provider",
     time: time,
+    notice: null,
   ),
   parts: [MessagePart.text(id: "$id-text", sessionID: _sessionId, messageID: id, text: text)],
 );

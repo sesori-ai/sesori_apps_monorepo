@@ -21,6 +21,7 @@ Message _assistant({required String id, required int created, required String mo
   modelID: modelID,
   providerID: "provider",
   time: MessageTime(created: created, completed: null),
+  notice: null,
 );
 
 MessagePart _text({required String messageId, required String id, required String text}) =>

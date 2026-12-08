@@ -91,6 +91,7 @@ MessageWithParts _messageWithPart({
       modelID: null,
       providerID: null,
       time: null,
+      notice: null,
     ),
     parts: [
       MessagePart.reasoning(

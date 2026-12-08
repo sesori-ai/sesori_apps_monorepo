@@ -41,6 +41,7 @@ TranscriptGroupBlock _group({required List<MessagePart> parts, Map<String, Strin
           modelID: null,
           providerID: null,
           time: null,
+          notice: null,
         ),
         parts: parts,
       ),

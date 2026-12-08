@@ -5,6 +5,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
     show BridgeSseSessionIdle, Log, PluginBusyPromptHandling;
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../repositories/mappers/plugin_message_mapper.dart" show SesoriNoticeFrameMapper;
 import "../repositories/models/normalized_bridge_event.dart";
 import "../repositories/models/session_notice.dart";
 import "../repositories/models/session_operation.dart";
@@ -118,6 +119,7 @@ class const SessionNoticeService({
       summary: notice.summary,
       guidance: notice.guidance,
       pageRequestId: notice.pageRequestId,
+      frame: notice.detail?.toFrame(),
     );
     await _prompts.sendWithDefaults(
       sessionId: sessionId,
@@ -132,7 +134,7 @@ class const SessionNoticeService({
         model: settings.model,
         command: null,
         commandSource: null,
-        mark: const PromptStampNotice(),
+        mark: PromptStampNotice(detail: notice.detail),
         runContext: null,
       ),
     );

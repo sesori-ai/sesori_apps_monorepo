@@ -338,6 +338,7 @@ void main() {
               modelID: null,
               providerID: null,
               time: null,
+              notice: null,
             ),
           ),
         ),

@@ -1,0 +1,50 @@
+import "package:sesori_shared/sesori_shared.dart";
+import "package:test/test.dart";
+
+void main() {
+  group("MessageAssistant.notice", () {
+    Map<String, Object?> sesoriRow({required Map<String, Object?>? notice}) => {
+      "role": "assistant",
+      "id": "msg-1",
+      "sessionID": "session-1",
+      "agent": null,
+      "modelID": null,
+      "providerID": null,
+      "sender": "sesori",
+      "time": null,
+      "notice": ?notice,
+    };
+
+    test("round-trips a harnessSet notice", () {
+      const message = Message.assistant(
+        id: "msg-1",
+        sessionID: "session-1",
+        agent: null,
+        modelID: null,
+        providerID: null,
+        sender: MessageSender.sesori,
+        time: null,
+        notice: SesoriNotice.harnessSet(pluginId: "fixture-plugin", harnessName: "Fixture"),
+      );
+
+      expect(message.toJson()["notice"], {
+        "kind": "harnessSet",
+        "pluginId": "fixture-plugin",
+        "harnessName": "Fixture",
+      });
+      expect(Message.fromJson(message.toJson()), message);
+    });
+
+    test("decodes a kind from a newer bridge as unknown", () {
+      final message = Message.fromJson(sesoriRow(notice: {"kind": "fromANewerBridge", "anything": 1}));
+
+      expect(message, isA<MessageAssistant>().having((row) => row.notice, "notice", const SesoriNotice.unknown()));
+    });
+
+    test("decodes a row from an older bridge without a notice", () {
+      final message = Message.fromJson(sesoriRow(notice: null));
+
+      expect(message, isA<MessageAssistant>().having((row) => row.notice, "notice", isNull));
+    });
+  });
+}

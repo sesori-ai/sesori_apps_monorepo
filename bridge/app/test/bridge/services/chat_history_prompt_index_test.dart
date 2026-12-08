@@ -41,6 +41,7 @@ Message _agent({required String id}) => Message.assistant(
   providerID: null,
   sender: MessageSender.agent,
   time: null,
+  notice: null,
 );
 
 MessagePart _text({required String messageId, required String text}) =>

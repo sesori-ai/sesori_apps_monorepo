@@ -6,8 +6,8 @@ Status values: `pending`, `in-progress`, `done`, `blocked`. Step details live in
 
 | Step | Scope | Status |
 |---|---|---|
-| 1 | Raise the plan | in-progress |
-| 2 | Profiles, roster and the notice wire | pending |
+| 1 | Raise the plan | done |
+| 2 | Profiles, roster and the notice wire | done |
 | 3 | Setup and the always-on grant | pending |
 | 4 | Guards and orchestrator recovery | pending |
 | 5 | Agent roster tools and instructions storage | pending |

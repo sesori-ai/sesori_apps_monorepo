@@ -544,6 +544,7 @@ void main() {
               providerID: null,
               sender: MessageSender.agent,
               time: createdAt == null ? null : MessageTime(created: createdAt, completed: createdAt),
+              notice: null,
             ),
             parts: [MessagePart.compaction(id: "$id-compaction", sessionID: "ses_a", messageID: id, state: state)],
           );
@@ -600,6 +601,7 @@ void main() {
           providerID: null,
           sender: MessageSender.agent,
           time: MessageTime(created: createdAt, completed: null),
+          notice: null,
         ),
         parts: [
           MessagePart.compaction(
@@ -1629,6 +1631,7 @@ void main() {
               providerID: "copilot",
               sender: MessageSender.agent,
               time: MessageTime(created: 200, completed: 201),
+              notice: null,
             ),
             parts: [_part(id: "replay-part", messageId: "replay", text: "same response")],
           ),
@@ -1646,6 +1649,7 @@ void main() {
             providerID: null,
             sender: MessageSender.agent,
             time: MessageTime(created: 200, completed: 201),
+            notice: null,
           ),
           parts: [_part(id: "live-part", messageId: "live", text: "same response")],
         ),
@@ -2436,6 +2440,7 @@ void main() {
           providerID: null,
           sender: MessageSender.sesori,
           time: MessageTime(created: 100, completed: null),
+          notice: null,
         );
         await _captureMessageWithParts(
           history: history,
@@ -3324,6 +3329,7 @@ void main() {
           providerID: null,
           sender: MessageSender.agent,
           time: null,
+          notice: null,
         ),
         parts: [MessagePart.reasoning(id: "$id-reasoning", sessionID: "ses_a", messageID: id, text: text)],
       );
@@ -3543,6 +3549,7 @@ MessageWithParts _assistantMessageWithText({
     providerID: null,
     sender: MessageSender.agent,
     time: createdAt == null ? null : MessageTime(created: createdAt, completed: createdAt),
+    notice: null,
   ),
   parts: [
     if (reasoning != null)
@@ -3564,6 +3571,7 @@ MessageWithParts _automationMessage({
     providerID: null,
     sender: MessageSender.system,
     time: createdAt == null ? null : MessageTime(created: createdAt, completed: null),
+    notice: null,
   ),
   parts: [_part(id: "$id-part", messageId: id, text: text)],
 );
@@ -3582,6 +3590,7 @@ MessageWithParts _assistantToolMessage({
     providerID: null,
     sender: MessageSender.agent,
     time: createdAt == null ? null : MessageTime(created: createdAt, completed: createdAt),
+    notice: null,
   ),
   parts: [
     MessagePart.tool(
@@ -3738,6 +3747,7 @@ MessageWithParts _notice({required String id, required int? createdAt, required 
         id: id,
         sessionId: "ses_a",
         time: createdAt == null ? null : MessageTime(created: createdAt, completed: null),
+        notice: null,
       ),
       parts: [
         MessagePart.text(

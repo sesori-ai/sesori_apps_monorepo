@@ -33,6 +33,7 @@ MessageWithParts _agent({required String id, required MessagePart part, MessageS
         providerID: null,
         sender: sender,
         time: null,
+        notice: null,
       ),
       parts: [part],
     );

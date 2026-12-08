@@ -142,6 +142,7 @@ void main() {
         modelID: "gpt-4",
         providerID: "openai",
         time: null,
+        notice: null,
       );
       sessionEvents.add(const SesoriMessageUpdated(info: updatedMessage));
       await Future<void>.delayed(Duration.zero);
@@ -200,6 +201,7 @@ void main() {
             providerID: "automation-provider",
             sender: MessageSender.system,
             time: null,
+            notice: null,
           ),
         ),
       );
@@ -1265,6 +1267,7 @@ void main() {
         modelID: "gpt-4",
         providerID: "openai",
         time: null,
+        notice: null,
       );
       sessionEvents.add(const SesoriMessageUpdated(info: updatedMessage));
       await Future<void>.delayed(Duration.zero);
@@ -1369,6 +1372,7 @@ void main() {
         modelID: "gpt-4",
         providerID: "openai",
         time: null,
+        notice: null,
       );
       sessionEvents.add(const SesoriMessageUpdated(info: updatedMessage));
       await Future<void>.delayed(Duration.zero);
@@ -1477,6 +1481,7 @@ void main() {
         modelID: "gpt-4",
         providerID: "openai",
         time: null,
+        notice: null,
       );
       sessionEvents.add(const SesoriMessageUpdated(info: updatedMessage));
       await Future<void>.delayed(Duration.zero);
@@ -1795,6 +1800,7 @@ void main() {
               modelID: "live-model",
               providerID: "provider",
               time: MessageTime(created: 200, completed: null),
+              notice: null,
             ),
           ),
         );
@@ -1821,6 +1827,7 @@ void main() {
           modelID: modelID,
           providerID: "provider",
           time: const MessageTime(created: 100, completed: null),
+          notice: null,
         );
         final stale = _snapshot(
           messages: [
@@ -2195,6 +2202,7 @@ void main() {
           modelID: "gpt-4",
           providerID: "openai",
           time: MessageTime(created: 300, completed: null),
+          notice: null,
         ),
         parts: <MessagePart>[],
       );
@@ -2261,6 +2269,7 @@ void main() {
             modelID: "gpt-4",
             providerID: "openai",
             time: MessageTime(created: 200, completed: null),
+            notice: null,
           ),
         ),
       );
@@ -2282,6 +2291,7 @@ void main() {
           modelID: "gpt-4",
           providerID: "openai",
           time: MessageTime(created: 100, completed: null),
+          notice: null,
         ),
         parts: <MessagePart>[],
       );
@@ -2370,6 +2380,7 @@ void main() {
             modelID: "gpt-4",
             providerID: "openai",
             time: MessageTime(created: 100, completed: null),
+            notice: null,
           ),
           parts: <MessagePart>[],
         ),
@@ -2580,6 +2591,7 @@ MessageWithParts _assistantMessage({required List<MessagePart> parts}) => Messag
     modelID: null,
     providerID: null,
     time: MessageTime(created: 100, completed: null),
+    notice: null,
   ),
   parts: parts,
 );

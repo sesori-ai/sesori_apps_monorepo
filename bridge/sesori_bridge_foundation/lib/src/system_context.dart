@@ -1,3 +1,5 @@
+import "dart:convert";
+
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show sesoriMcpServerName;
 
 const _marker = "[SYSTEM CONTEXT — IMPORTANT]";
@@ -94,29 +96,44 @@ const _noticeStart = "[SESORI NOTICE]\n";
 const _noticeAgentPart = "\n[FOR THE AGENT]\n";
 const _noticeEnd = "\n[END SESORI NOTICE]";
 const _noticePageReference = "[SESORI PAGE] ";
+const _noticeFrameReference = "[SESORI NOTICE KIND] ";
 final _pageRequestIdPattern = RegExp(r"^\S+$");
+final _noticeFramePattern = RegExp(r"^(\S+) (\{.*\})$");
+
+/// What a notice is about, for apps that show it as more than its summary
+/// line: a [kind] and the JSON object [payload] that kind needs to display.
+/// Bridge code that knows the kinds decodes it; this layer only carries it.
+typedef SessionNoticeFrame = ({String kind, Map<String, Object?> payload});
 
 /// A message Sesori sends into a session on its own behalf: [summary] is the
 /// line the user sees, addressed to them, and [guidance] tells the agent what
 /// to do about it. [pageRequestId] names the page the notice settles, on the
-/// first line of the agent's part. [parseSessionNotice] reads the [summary]
-/// and the page back wherever the message surfaces.
-String buildSessionNotice({required String summary, required String guidance, required String? pageRequestId}) {
+/// first line of the agent's part, and [frame] says what the notice is about,
+/// on the line after it. [parseSessionNotice] reads the [summary], the page
+/// and the frame back wherever the message surfaces.
+String buildSessionNotice({
+  required String summary,
+  required String guidance,
+  required String? pageRequestId,
+  required SessionNoticeFrame? frame,
+}) {
   return "$_noticeStart$summary$_noticeAgentPart"
       "${pageRequestId == null ? "" : "$_noticePageReference$pageRequestId\n"}"
+      // JSON escapes line breaks, so the frame always stays on one line.
+      "${frame == null ? "" : "$_noticeFrameReference${frame.kind} ${jsonEncode(frame.payload)}\n"}"
       "Sesori wrote this message, not the user. The user sees only the line above,\n"
       "addressed to them.\n"
       "$guidance$_noticeEnd";
 }
 
-/// The summary and page reference of the notice [buildSessionNotice] wrote,
-/// when [text] is exactly one notice apart from surrounding whitespace,
-/// otherwise null.
+/// The summary, page reference and frame of the notice [buildSessionNotice]
+/// wrote, when [text] is exactly one notice apart from surrounding
+/// whitespace, otherwise null.
 ///
-/// The reference counts only on the first line of the agent's part, where
-/// [buildSessionNotice] writes it: the guidance can quote the user's own
-/// words, so a reference line anywhere else is never one.
-({String summary, String? pageRequestId})? parseSessionNotice({required String text}) {
+/// The reference and the frame count only on the lines where
+/// [buildSessionNotice] writes them, ahead of its fixed wording: the guidance
+/// can quote the user's own words, so a line anywhere else is never one.
+({String summary, String? pageRequestId, SessionNoticeFrame? frame})? parseSessionNotice({required String text}) {
   final notice = text.trim();
   if (!notice.startsWith(_noticeStart) || !notice.endsWith(_noticeEnd)) return null;
   // Another frame inside means several messages were joined into one.
@@ -124,13 +141,33 @@ String buildSessionNotice({required String summary, required String guidance, re
       notice.indexOf(_noticeStart, 1) < 0 && notice.indexOf(_noticeEnd) == notice.length - _noticeEnd.length;
   final agentPartIndex = notice.indexOf(_noticeAgentPart, _noticeStart.length);
   if (!isOneNotice || agentPartIndex < 0) return null;
-  final agentPart = notice.substring(agentPartIndex + _noticeAgentPart.length);
-  final firstLine = agentPart.split("\n").first;
-  final reference = firstLine.startsWith(_noticePageReference)
-      ? firstLine.substring(_noticePageReference.length)
+  final agentLines = notice.substring(agentPartIndex + _noticeAgentPart.length).split("\n");
+  final reference = agentLines.first.startsWith(_noticePageReference)
+      ? agentLines.first.substring(_noticePageReference.length)
       : null;
+  final frameLine = agentLines.elementAtOrNull(reference == null ? 0 : 1);
   return (
     summary: notice.substring(_noticeStart.length, agentPartIndex),
     pageRequestId: reference != null && _pageRequestIdPattern.hasMatch(reference) ? reference : null,
+    frame: frameLine != null && frameLine.startsWith(_noticeFrameReference)
+        ? _parseNoticeFrame(line: frameLine.substring(_noticeFrameReference.length))
+        : null,
   );
+}
+
+/// The frame on [line], or null when it is not one [buildSessionNotice] could
+/// have written.
+SessionNoticeFrame? _parseNoticeFrame({required String line}) {
+  final match = _noticeFramePattern.firstMatch(line);
+  if (match == null) return null;
+  final Object? payload;
+  try {
+    payload = jsonDecode(match[2] ?? "");
+  } on FormatException {
+    return null;
+  }
+  return switch ((match[1], payload)) {
+    (final String kind, final Map<String, Object?> payload) => (kind: kind, payload: payload),
+    _ => null,
+  };
 }

@@ -1,5 +1,5 @@
 import "package:sesori_bridge/src/repositories/mappers/plugin_message_mapper.dart";
-import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show buildSessionNotice;
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show SessionNoticeFrame, buildSessionNotice;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
@@ -55,6 +55,7 @@ void main() {
             providerID: "openai",
             sender: MessageSender.agent,
             time: MessageTime(created: 1718400000000, completed: 1718400005000),
+            notice: null,
           ),
         ),
       );
@@ -261,7 +262,12 @@ void main() {
   });
 
   group("PluginMessageWithPartsMapper.toSharedMessageWithParts()", () {
-    final notice = buildSessionNotice(summary: "Fixture summary", guidance: "Fixture guidance", pageRequestId: null);
+    final notice = buildSessionNotice(
+      summary: "Fixture summary",
+      guidance: "Fixture guidance",
+      pageRequestId: null,
+      frame: null,
+    );
     PluginMessageWithParts userTurn({required List<String> texts}) => PluginMessageWithParts(
       info: const PluginMessage.user(
         promptId: null,
@@ -289,6 +295,7 @@ void main() {
             providerID: null,
             sender: MessageSender.sesori,
             time: MessageTime(created: 1234, completed: null),
+            notice: null,
           ),
           parts: [MessagePart.text(id: "p0", sessionID: "stable-session", messageID: "m1", text: "Fixture summary")],
         ),
@@ -300,6 +307,7 @@ void main() {
         summary: "You answered “Palette”.",
         guidance: "Fixture guidance",
         pageRequestId: "sesori-page-1",
+        frame: null,
       );
       expect(
         userTurn(texts: [pageNotice]).toSharedMessageWithParts(sessionId: "s1").parts,
@@ -319,6 +327,44 @@ void main() {
       final shared = userTurn(texts: [notice, "Why did this arrive?"]).toSharedMessageWithParts(sessionId: "s1");
 
       expect(shared.info, isA<MessageUser>());
+    });
+
+    group("notice detail", () {
+      const harnessSet = SesoriNotice.harnessSet(pluginId: "fixture-plugin", harnessName: "Fixture");
+      Message replayed({required SessionNoticeFrame frame}) => userTurn(
+        texts: [
+          buildSessionNotice(
+            summary: "Fixture summary",
+            guidance: "Fixture guidance",
+            pageRequestId: null,
+            frame: frame,
+          ),
+        ],
+      ).toSharedMessageWithParts(sessionId: "s1").info;
+
+      test("replays as the row its live echo became", () {
+        final live = sesoriNoticeRow(
+          id: "m1",
+          sessionId: "s1",
+          time: const MessageTime(created: 1234, completed: null),
+          notice: harnessSet,
+        );
+
+        expect(replayed(frame: harnessSet.toFrame()), live);
+        expect(live.toJson()["notice"], {"kind": "harnessSet", "pluginId": "fixture-plugin", "harnessName": "Fixture"});
+      });
+
+      test("shows a kind this bridge does not know as unknown", () {
+        final message = replayed(frame: (kind: "fromANewerBridge", payload: {"anything": 1}));
+
+        expect(message, isA<MessageAssistant>().having((row) => row.notice, "notice", const SesoriNotice.unknown()));
+      });
+
+      test("shows a known kind whose payload does not fit as unknown", () {
+        final message = replayed(frame: (kind: "harnessSet", payload: {"pluginId": 7}));
+
+        expect(message, isA<MessageAssistant>().having((row) => row.notice, "notice", const SesoriNotice.unknown()));
+      });
     });
   });
 }

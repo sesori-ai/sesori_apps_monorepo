@@ -23,6 +23,8 @@ import "tables/new_session_defaults_table.dart";
 import "tables/projects_table.dart";
 import "tables/scheduled_task_runs_table.dart";
 import "tables/scheduled_tasks_table.dart";
+import "tables/sesori_agents_table.dart";
+import "tables/sesori_profiles_table.dart";
 import "tables/sesori_tool_records_table.dart";
 import "tables/sesori_tool_session_records_table.dart";
 import "tables/session_continuation_table.dart";
@@ -57,6 +59,8 @@ part "database.g.dart";
     SessionWakeUpsTable,
     SesoriToolSessionRecordsTable,
     SesoriToolRecordsTable,
+    SesoriProfilesTable,
+    SesoriAgentsTable,
   ],
   daos: [ProjectsDao, SessionDao, CatalogHydrationsDao],
 )
@@ -64,7 +68,7 @@ class AppDatabase(super.e) extends _$AppDatabase {
   static const _readPoolSize = 4;
 
   @override
-  int get schemaVersion => 35;
+  int get schemaVersion => 36;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -441,6 +445,13 @@ class AppDatabase(super.e) extends _$AppDatabase {
         await m.createTable(schema.sesoriToolSessionRecords);
         await m.createIndex(schema.idxSesoriToolSessionRecordsSession);
         await m.createTable(schema.sesoriToolRecords);
+      },
+      from35To36: (m, schema) async {
+        // Nobody set Sesori up before v36, so both tables start empty.
+        await m.createTable(schema.sesoriProfiles);
+        await m.createTable(schema.sesoriAgents);
+        await m.createIndex(schema.idxSesoriAgentsSession);
+        await m.createIndex(schema.idxSesoriAgentsOneOrchestrator);
       },
     ),
     beforeOpen: (details) async {

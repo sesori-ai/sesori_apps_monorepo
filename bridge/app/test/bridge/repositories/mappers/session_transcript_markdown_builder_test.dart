@@ -139,6 +139,7 @@ _No messages._
         providerID: null,
         sender: sender,
         time: null,
+        notice: null,
       ),
       parts: const [],
     );
@@ -433,6 +434,7 @@ MessageWithParts _assistant({required List<MessagePart> parts}) => MessageWithPa
     modelID: "claude-opus",
     providerID: "anthropic",
     time: MessageTime(created: 1794736860000, completed: 1794736870000),
+    notice: null,
   ),
   parts: parts,
 );

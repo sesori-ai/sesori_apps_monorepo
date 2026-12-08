@@ -32,6 +32,7 @@ SequencedMessage _runningTool({required int seq}) => (
       providerID: null,
       sender: MessageSender.agent,
       time: null,
+      notice: null,
     ),
     parts: [
       MessagePart.tool(

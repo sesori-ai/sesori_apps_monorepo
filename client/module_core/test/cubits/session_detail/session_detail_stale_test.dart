@@ -1703,6 +1703,7 @@ MessageWithParts _messageWithParts({String messageId = "msg-1"}) {
       modelID: null,
       providerID: null,
       time: null,
+      notice: null,
     ),
     parts: const [],
   );

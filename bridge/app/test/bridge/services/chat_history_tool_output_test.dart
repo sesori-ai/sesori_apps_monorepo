@@ -44,6 +44,7 @@ Future<void> _captureTranscript({required TestChatHistory history}) async {
       providerID: null,
       sender: MessageSender.agent,
       time: null,
+      notice: null,
     ),
   );
   for (final part in const [

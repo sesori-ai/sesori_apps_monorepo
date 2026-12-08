@@ -314,6 +314,7 @@ Message _assistant({required String id, required MessageSender sender}) => Messa
   providerID: null,
   sender: sender,
   time: const MessageTime(created: 1, completed: null),
+  notice: null,
 );
 
 Message _error({required String id}) => Message.error(

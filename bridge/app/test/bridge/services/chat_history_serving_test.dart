@@ -811,6 +811,7 @@ Message _assistant({required String id}) => Message.assistant(
   providerID: null,
   sender: MessageSender.agent,
   time: null,
+  notice: null,
 );
 
 MessagePart _part({required String id, required String messageId}) => MessagePart.text(

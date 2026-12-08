@@ -29,6 +29,7 @@ MessageWithParts _agent({required String id, required List<MessagePart> parts}) 
     providerID: null,
     sender: MessageSender.agent,
     time: null,
+    notice: null,
   ),
   parts: parts,
 );

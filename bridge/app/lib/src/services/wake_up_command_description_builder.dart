@@ -56,7 +56,12 @@ class const WakeUpCommandDescriptionBuilder() {
         "Nothing was set. Don't set it again unless they ask.",
       ),
     };
-    return SessionNotice(summary: summary, guidance: "$guidance Reply in one short line.", pageRequestId: null);
+    return SessionNotice(
+      summary: summary,
+      guidance: "$guidance Reply in one short line.",
+      pageRequestId: null,
+      detail: null,
+    );
   }
 
   /// What the session hears when the user rejected [wakeUp]'s command at its
@@ -70,6 +75,7 @@ class const WakeUpCommandDescriptionBuilder() {
           "This session no longer approves everything, so the user was asked before wake-up ${wakeUp.id} ran its "
           "command. Don't set it again unless they ask. Reply in one short line.",
       pageRequestId: null,
+      detail: null,
     );
   }
 

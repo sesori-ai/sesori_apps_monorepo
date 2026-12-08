@@ -426,6 +426,7 @@ MessageWithParts _message({
           modelID: null,
           providerID: null,
           time: time,
+          notice: null,
         );
   return MessageWithParts(
     info: info,
@@ -454,6 +455,7 @@ MessageWithParts _automatedMessage({
       providerID: null,
       sender: sender,
       time: null,
+      notice: null,
     ),
     parts: [
       MessagePart.text(
@@ -1840,6 +1842,7 @@ void main() {
         providerID: null,
         sender: MessageSender.sesori,
         time: null,
+        notice: null,
       ),
       parts: [
         MessagePart.text(
@@ -1923,6 +1926,7 @@ void main() {
           providerID: null,
           sender: sender,
           time: null,
+          notice: null,
         ),
         parts: parts,
       );
@@ -3718,6 +3722,7 @@ void main() {
         modelID: null,
         providerID: null,
         time: null,
+        notice: null,
       ),
       parts: [
         MessagePart.tool(
@@ -3774,6 +3779,7 @@ void main() {
         modelID: null,
         providerID: null,
         time: null,
+        notice: null,
       ),
       parts: [
         MessagePart.tool(
@@ -3927,6 +3933,7 @@ void main() {
           modelID: null,
           providerID: null,
           time: MessageTime(created: startedAt, completed: null),
+          notice: null,
         ),
         parts: [
           MessagePart.compaction(
@@ -4126,6 +4133,7 @@ void main() {
         modelID: null,
         providerID: null,
         time: null,
+        notice: null,
       ),
       parts: [
         tool(id: "first", status: ToolStatus.completed),
@@ -4171,7 +4179,15 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(400, 800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     MessageWithParts assistant({required String id, required List<MessagePart> parts}) => MessageWithParts(
-      info: Message.assistant(id: id, sessionID: "session-1", agent: null, modelID: null, providerID: null, time: null),
+      info: Message.assistant(
+        id: id,
+        sessionID: "session-1",
+        agent: null,
+        modelID: null,
+        providerID: null,
+        time: null,
+        notice: null,
+      ),
       parts: parts,
     );
     MessagePart thought({required String text}) =>
@@ -4275,7 +4291,15 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(400, 800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     MessageWithParts assistant({required String id, required List<MessagePart> parts}) => MessageWithParts(
-      info: Message.assistant(id: id, sessionID: "session-1", agent: null, modelID: null, providerID: null, time: null),
+      info: Message.assistant(
+        id: id,
+        sessionID: "session-1",
+        agent: null,
+        modelID: null,
+        providerID: null,
+        time: null,
+        notice: null,
+      ),
       parts: parts,
     );
     final said = assistant(

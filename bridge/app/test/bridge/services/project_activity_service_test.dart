@@ -70,6 +70,7 @@ void main() {
           modelID: null,
           providerID: null,
           time: MessageTime(created: 300, completed: null),
+          notice: null,
         ),
       ),
     );
@@ -87,6 +88,7 @@ void main() {
           modelID: null,
           providerID: null,
           time: MessageTime(created: 300, completed: 400),
+          notice: null,
         ),
       ),
     );
@@ -360,6 +362,7 @@ void main() {
             modelID: null,
             providerID: null,
             time: MessageTime(created: 150, completed: 200),
+            notice: null,
           ),
         ),
       ),

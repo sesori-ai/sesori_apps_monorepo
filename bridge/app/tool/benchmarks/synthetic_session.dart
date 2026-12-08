@@ -100,6 +100,7 @@ MessageWithParts _reply({required int index}) => MessageWithParts(
     providerID: "provider",
     sender: MessageSender.agent,
     time: MessageTime(created: index, completed: index),
+    notice: null,
   ),
   parts: [
     MessagePart.tool(
