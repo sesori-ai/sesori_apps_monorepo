@@ -62,6 +62,13 @@ class SessionRepository({
     return _api.cancelWakeUp(sessionId: sessionId, wakeUpId: wakeUpId);
   }
 
+  Future<ApiResponse<StopBackgroundCommandResponse>> stopBackgroundCommand({
+    required String sessionId,
+    required String commandId,
+  }) {
+    return _api.stopBackgroundCommand(sessionId: sessionId, commandId: commandId);
+  }
+
   Future<ApiResponse<Session>> stopPullRequestWatch({
     required String sessionId,
     required String repository,

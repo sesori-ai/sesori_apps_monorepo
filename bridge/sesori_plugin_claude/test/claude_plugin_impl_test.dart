@@ -2039,10 +2039,13 @@ void main() {
       process.emit(_result());
       await pump();
 
-      // The session stays busy, so the completion push still waits for the
-      // command; the summary names the command instead of a working agent.
-      expect(events.whereType<BridgeSseProjectUpdated>(), isNotEmpty);
-      expect((await harness.plugin.getSessionStatuses())[testSessionId], isA<PluginSessionStatusBusy>());
+      // The reply is done, so the session goes idle; the summary, sent ahead
+      // of the idle, still lists it with the command instead of a working agent.
+      expect(
+        events.map((event) => event.runtimeType),
+        containsAllInOrder([BridgeSseProjectUpdated, BridgeSseSessionIdle]),
+      );
+      expect((await harness.plugin.getSessionStatuses())[testSessionId], isA<PluginSessionStatusIdle>());
       final session = harness.plugin.getActiveSessionsSummary().single.activeSessions.single;
       expect(session.mainAgentRunning, isFalse);
       expect(session.childSessionIds, isEmpty);
@@ -2064,7 +2067,9 @@ void main() {
       });
       await pump();
 
-      expect(events.whereType<BridgeSseSessionIdle>(), isNotEmpty);
+      // The turn already ended, so the stop only drops the command.
+      expect(events.whereType<BridgeSseSessionIdle>(), isEmpty);
+      expect(events.whereType<BridgeSseProjectUpdated>(), isNotEmpty);
       expect(harness.plugin.getActiveSessionsSummary(), isEmpty);
       await subscription.cancel();
     });
@@ -2107,12 +2112,12 @@ void main() {
       expect(whileAgentRuns.backgroundCommands, isEmpty);
 
       // The sub-agent finishes, the wake-up turn it opens ends, and its shell
-      // still runs: the session stays busy on a background command.
+      // still runs: the session is idle with a background command.
       process.emit(_agentTaskFrame(subtype: "task_notification", toolUseId: "toolu-agent"));
       process.emit(_result());
       await pump();
 
-      expect((await harness.plugin.getSessionStatuses())[testSessionId], isA<PluginSessionStatusBusy>());
+      expect((await harness.plugin.getSessionStatuses())[testSessionId], isA<PluginSessionStatusIdle>());
       final afterAgent = harness.plugin.getActiveSessionsSummary().single.activeSessions.single;
       expect(afterAgent.childSessionIds, isEmpty);
       expect(afterAgent.mainAgentRunning, isFalse);

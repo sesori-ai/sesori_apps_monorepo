@@ -121,7 +121,7 @@ void main() {
             for (final session in loadedSessions)
               if (windowProjectId == null || session.projectID == windowProjectId) session,
           ],
-          counts: SessionPageCounts(all: loadedSessions.length, running: 0, unread: 0),
+          counts: SessionPageCounts(all: loadedSessions.length, allFolded: null, running: 0, unread: 0),
           nextCursor: null,
           loadMore: SessionWindowLoadMore.idle,
           awaitingAnswer: false,

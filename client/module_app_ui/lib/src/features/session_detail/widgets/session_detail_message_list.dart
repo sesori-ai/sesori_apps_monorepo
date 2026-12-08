@@ -100,6 +100,16 @@ class const SessionDetailMessageList({
   /// not does the sub-agent row take over from "Working…".
   required final bool mainAgentRunning,
 
+  /// Commands the agent left running after its turn ended. Their row takes
+  /// over from "Working…" while the main agent is not running.
+  required final List<ActiveSessionBackgroundCommand> backgroundCommands,
+
+  /// The [backgroundCommands] a stop was sent for.
+  required final Set<String> stoppingBackgroundCommandIds,
+
+  /// Stops the stoppable [backgroundCommands]; null on a surface that cannot.
+  required final void Function({required List<String> commandIds})? onStopBackgroundCommands,
+
   /// How the transcript ends the turn a bridge stop cut off.
   required final InterruptedTurnView interruptedTurn,
 
@@ -189,6 +199,7 @@ typedef _DetachedSnapshot = ({
   String? retryErrorMessage,
   bool isBusy,
   bool mainAgentRunning,
+  List<ActiveSessionBackgroundCommand> backgroundCommands,
 
   /// The prompt index as it stood, so the pin above the frozen messages never
   /// names a prompt sent after them.
@@ -593,6 +604,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
         retryErrorMessage: frozen.retryErrorMessage,
         isBusy: frozen.isBusy,
         mainAgentRunning: frozen.mainAgentRunning,
+        backgroundCommands: frozen.backgroundCommands,
         promptIndex: frozen.promptIndex,
         messageShapes: {
           ...frozen.messageShapes,
@@ -668,6 +680,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
     retryErrorMessage: widget.retryErrorMessage,
     isBusy: widget.isBusy,
     mainAgentRunning: widget.mainAgentRunning,
+    backgroundCommands: widget.backgroundCommands,
     promptIndex: widget.promptIndex ?? _promptIndex,
     messageShapes: widget.promptTurnShapes.messages,
     interruptedTurn: widget.interruptedTurn,
@@ -1262,6 +1275,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
     final retryErrorMessage = snap?.retryErrorMessage ?? widget.retryErrorMessage;
     final isBusy = snap?.isBusy ?? widget.isBusy;
     final mainAgentRunning = snap?.mainAgentRunning ?? widget.mainAgentRunning;
+    final backgroundCommands = snap?.backgroundCommands ?? widget.backgroundCommands;
     final interruptedTurn = _interruptedTurn = snap?.interruptedTurn ?? widget.interruptedTurn;
 
     final indexById = _indexByIdFor(messages: messages);
@@ -1325,6 +1339,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
             streamingText: streamingText,
             children: children,
             childStatuses: childStatuses,
+            backgroundCommands: backgroundCommands,
             // In the order their rows show.
             pendingPrompts: [
               for (final prompt in widget.bridgeQueuedPrompts) (promptId: prompt.id, acceptedAt: prompt.createdAt),
@@ -2157,7 +2172,8 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
 
   /// The working row eases in when work starts or a step ends, and away when
   /// a step starts or work ends. The sub-agent row takes over, easing, while
-  /// only sub-agents work.
+  /// only sub-agents work, and the background commands row once only
+  /// commands the agent left running do.
   Widget _workingRow({required TranscriptActivity activity, required bool stepJoinsShownCard}) =>
       TranscriptPresenceColumn(
         children: [
@@ -2173,9 +2189,35 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
               count: count,
               sinceMs: sinceMs,
             ),
+            TranscriptActivityBackgroundCommands(:final commands, :final sinceMs) => TranscriptBackgroundCommandsRow(
+              key: const ValueKey("session-detail-background-commands"),
+              commands: commands,
+              sinceMs: sinceMs,
+              stopping: _stoppingAll(commands: commands),
+              onStop: switch (widget.onStopBackgroundCommands) {
+                // The row's own commands, which a detached reader sees frozen.
+                final onStop? when _canStopAny(commands: commands) => () => onStop(
+                  commandIds: [
+                    for (final command in commands)
+                      if (command.stoppable) command.id,
+                  ],
+                ),
+                _ => null,
+              },
+            ),
             TranscriptActivityIdle() => null,
           },
         ],
+      );
+
+  bool _canStopAny({required List<ActiveSessionBackgroundCommand> commands}) =>
+      commands.any((command) => command.stoppable);
+
+  /// Whether every stoppable command shown has a stop on its way.
+  bool _stoppingAll({required List<ActiveSessionBackgroundCommand> commands}) =>
+      _canStopAny(commands: commands) &&
+      commands.every(
+        (command) => !command.stoppable || widget.stoppingBackgroundCommandIds.contains(command.id),
       );
 
   /// Whether the next step lands in an agent reply card that already shows,

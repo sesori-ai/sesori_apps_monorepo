@@ -265,6 +265,7 @@ Widget sessionRowApp({
   required SessionActionsCubit actions,
   required SessionListActionDispatcher dispatcher,
   required Session session,
+  required AllSessionsTaskFold? taskFold,
 }) {
   const project = ProjectSummary(id: "project-1", name: "Project One", path: "/project-1", time: null);
   final sessions = _MockAllSessionsCubit();
@@ -272,7 +273,7 @@ Widget sessionRowApp({
     AllSessionsRow(
       sending: null,
       scheduledMark: const SessionScheduledMark.none(),
-      recurringTaskId: null,
+      taskFold: taskFold,
       session: session,
       project: project,
       isRunning: false,
@@ -366,7 +367,7 @@ SessionWindowService _emptySessionWindow() {
     (_) => BehaviorSubject<SessionWindowState>.seeded(
       const SessionWindowLoaded(
         sessions: [],
-        counts: SessionPageCounts(all: 0, running: 0, unread: 0),
+        counts: SessionPageCounts(all: 0, allFolded: null, running: 0, unread: 0),
         nextCursor: null,
         loadMore: SessionWindowLoadMore.idle,
         awaitingAnswer: false,

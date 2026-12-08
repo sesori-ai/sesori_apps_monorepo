@@ -783,7 +783,9 @@ final class ClaudePlugin({
     for (final entry in _sessions.sessionStatuses.entries) {
       final running = entry.value is PluginSessionStatusBusy || entry.value is PluginSessionStatusRetry;
       final awaitingInput = _approvals.hasPendingInput(sessionId: entry.key);
-      if (!running && !awaitingInput) continue;
+      // A shell left running outlives its turn, so an idle session lists it.
+      final backgroundCommands = _sessions.backgroundCommands(sessionId: entry.key);
+      if (!running && !awaitingInput && backgroundCommands.isEmpty) continue;
       // A running session was resolved by its send, so the cache holds it.
       final cached = _transcripts.cachedSessionById(sessionId: entry.key);
       final directory =
@@ -794,12 +796,12 @@ final class ClaudePlugin({
         PluginActiveSession(
           id: entry.key,
           // Busy also covers background sub-agents alone, which report as
-          // children, and shells left running, which report as commands.
+          // children.
           mainAgentRunning: _sessions.isMainAgentRunning(sessionId: entry.key),
           awaitingInput: awaitingInput,
           isRetrying: entry.value is PluginSessionStatusRetry,
           childSessionIds: _eventDispatcher.busyChildSessionIds(sessionId: entry.key),
-          backgroundCommands: _sessions.backgroundCommands(sessionId: entry.key),
+          backgroundCommands: backgroundCommands,
         ),
       );
     }

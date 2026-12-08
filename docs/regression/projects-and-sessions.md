@@ -598,7 +598,9 @@ state.
   pull-request-monitor.md), then the project
   when the list gives
   one, then background tasks as a quiet count: a stack glyph and the number,
-  which screen readers hear as "2 background tasks". Waiting and retrying hide
+  which screen readers hear as "2 background tasks". The count is running
+  sub-agents plus background commands, so a session whose turn ended on a
+  background shell shows only the count, never Running. Waiting and retrying hide
   the count. Each part takes the room it needs before the parts after it shrink: the state keeps its words, then the
   scheduled mark, and the project gives way first; the count keeps its number, and nothing ellipsizes while the line
   has room. A plain running session has no words on the line; the sparkle and
@@ -883,7 +885,8 @@ state.
   only the active list's Pinned group precedes it. In the project picker and Settings › Projects,
   projects with running roots remain ahead of inactive projects and order by
   the latest effective activity among their running roots, then project ID.
-  Running means main-agent work, retry, or a background task; awaiting-input
+  Running means main-agent work, retry, or a running sub-agent; a background
+  command alone does not make a root Running; awaiting-input
   alone does not promote a project. A missing root marker falls back to that
   root's updated time; an older bridge omitting active-root ordering facts falls
   back to the project's updated time. Inactive projects retain updated-time,

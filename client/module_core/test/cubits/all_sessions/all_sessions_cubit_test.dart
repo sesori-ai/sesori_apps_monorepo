@@ -38,6 +38,9 @@ class _FakeBridge() {
   List<Session> sessions = const [];
   final List<SessionPageRequest> requests = [];
 
+  /// The folded All count; null as from a bridge before folded counts.
+  int? allFolded;
+
   /// Answers in place of the bridge, when set.
   Future<SessionPageResult> Function(SessionPageRequest request)? answer;
 
@@ -58,7 +61,7 @@ class _FakeBridge() {
       page: SessionPageResponse(
         items: listed.sublist(start, end),
         nextCursor: end >= listed.length ? null : "$end",
-        counts: SessionPageCounts(all: listed.length, running: 0, unread: 0),
+        counts: SessionPageCounts(all: listed.length, allFolded: allFolded, running: 0, unread: 0),
       ),
     );
   }
@@ -320,7 +323,15 @@ void main() {
       ];
       withCubit((cubit, async) {
         expect(ids(cubit), ["r3", "plain", "w2", "o2", "o1"]);
-        expect([for (final row in cubit.state.rows) row.recurringTaskId], ["daily", null, "weekly", null, null]);
+        expect([for (final row in cubit.state.rows) row.taskFold?.taskId], ["daily", null, "weekly", null, null]);
+        // Archiving the task's row archives these with it.
+        expect(
+          [for (final run in cubit.state.rows.first.taskFold?.foldedRuns ?? const <Session>[]) run.id],
+          [
+            "r1",
+            "r2",
+          ],
+        );
       });
     });
 
@@ -351,11 +362,30 @@ void main() {
       withCubit((cubit, async) {
         expect(ids(cubit), ["r5", "r4", "r3", "r2", "r1"]);
         // Only the newest run stands for the task; a pinned run never does.
-        expect([for (final row in cubit.state.rows) row.recurringTaskId], ["daily", null, null, null, null]);
+        expect([for (final row in cubit.state.rows) row.taskFold?.taskId], ["daily", null, null, null, null]);
+
+        List<String> foldedRuns() => [
+          for (final run in cubit.state.rows.first.taskFold?.foldedRuns ?? const <Session>[]) run.id,
+        ];
+        expect(foldedRuns(), ["r0"]);
 
         activity.emitSessionActivity(const {});
         async.elapse(Duration.zero);
         expect(ids(cubit), ["r5", "r2", "r1"]);
+        expect(foldedRuns(), ["r4", "r3", "r0"]);
+      });
+    });
+
+    test("All counts a recurring task once, unless a query lists every run", () {
+      bridge
+        ..sessions = [run(id: "r2", createdAt: 20), run(id: "r1", createdAt: 10)]
+        ..allFolded = 1;
+      withCubit((cubit, async) {
+        expect(cubit.state.counts.all, 1);
+
+        cubit.setQuery(query: "run");
+        async.elapse(SessionWindowService.queryDelay);
+        expect(cubit.state.counts.all, 2);
       });
     });
 
@@ -367,7 +397,7 @@ void main() {
         cubit.setQuery(query: "run");
         async.elapse(SessionWindowService.queryDelay);
         expect(ids(cubit), ["r2", "r1"]);
-        expect([for (final row in cubit.state.rows) row.recurringTaskId], [null, null]);
+        expect([for (final row in cubit.state.rows) row.taskFold?.taskId], [null, null]);
 
         cubit.setQuery(query: "");
         cubit.setQuickFilter(filter: SessionListQuickFilter.unread);

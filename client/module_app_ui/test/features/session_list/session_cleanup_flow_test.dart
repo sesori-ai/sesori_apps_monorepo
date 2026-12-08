@@ -60,6 +60,7 @@ void main() {
                         context: context,
                         session: session.copyWith(pinOrder: pinned ? 1 : null),
                         isRunning: running,
+                        archivesAlongside: const [],
                       ),
                       child: const Text("go"),
                     ),
@@ -177,6 +178,7 @@ void main() {
                       isRunning: false,
                       canFork: false,
                       readEntry: const SessionReadMenuNone(),
+                      archivesAlongside: const [],
                       surfaceEntries: [
                         PregoMenuItem(
                           leadingIcon: TablerRegular.plug,
@@ -254,6 +256,7 @@ void main() {
                     isRunning: false,
                     canFork: false,
                     readEntry: const SessionReadMenuNone(),
+                    archivesAlongside: const [],
                     surfaceEntries: const [],
                   )
                   .whereType<PregoMenuItem>()

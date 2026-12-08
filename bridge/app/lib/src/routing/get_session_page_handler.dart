@@ -1,6 +1,7 @@
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../repositories/models/session_page_cursor.dart";
+import "../repositories/scheduled_task_repository.dart";
 import "../repositories/session_repository.dart";
 import "../services/session_view_service.dart";
 import "request_handler.dart";
@@ -13,6 +14,7 @@ import "request_handler.dart";
 /// 404 from this route always means a bridge that predates it.
 class GetSessionPageHandler({
   required final SessionRepository _sessionRepository,
+  required final ScheduledTaskRepository _scheduledTasks,
   required final SessionViewService _sessionViews,
 }) extends BodyRequestHandler<SessionPageRequest, SessionPageResponse> {
   static const int maxLimit = 1000;
@@ -53,6 +55,7 @@ class GetSessionPageHandler({
       filter: body.filter,
       cursor: cursor,
       limit: body.limit,
+      recurringTaskIds: await _scheduledTasks.recurringTaskIds(),
     );
     return SessionPageResponse(
       items: await _sessionViews.enrichMany(sessions: page.items),

@@ -597,7 +597,7 @@ GoRouter _callbackRouter({required AppRoute initialRoute}) {
                             row: const AllSessionsRow(
                               sending: null,
                               scheduledMark: SessionScheduledMark.none(),
-                              recurringTaskId: null,
+                              taskFold: null,
                               session: _session,
                               project: ProjectSummary(id: "p", name: "UI / Core", path: "/fixture", time: null),
                               isRunning: false,

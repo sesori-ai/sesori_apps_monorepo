@@ -68,6 +68,7 @@ import "package:sesori_shared/sesori_shared.dart"
         SessionVariant,
         SideQuestionRefusal,
         StopBackgroundCommandResponse,
+        TaskRunFoldCalculator,
         matchTexts,
         projectOwnName,
         searchWords;
@@ -153,6 +154,7 @@ class SessionRepository({
   static const SessionCatalogMapper _sessionCatalogMapper = SessionCatalogMapper();
   static const ProjectCatalogMapper _projectCatalogMapper = ProjectCatalogMapper();
   static const ActiveSessionRunningCalculator _runningCalculator = ActiveSessionRunningCalculator();
+  static const TaskRunFoldCalculator _taskRunFoldCalculator = TaskRunFoldCalculator();
   static const SessionPinOrderCalculator _pinOrderCalculator = SessionPinOrderCalculator();
 
   final Map<String, Set<String>> _tombstonedBackendSessionIds = <String, Set<String>>{};
@@ -234,7 +236,8 @@ class SessionRepository({
   /// [projectId] when it is visible, with the counts behind each chip. Every
   /// word of [query] must occur in a session's title or its project's own
   /// name; Running sessions come from the plugins' live activity. With
-  /// [pinnedFirst], an active page lists pinned sessions first.
+  /// [pinnedFirst], an active page lists pinned sessions first. The folded
+  /// count lists each of [recurringTaskIds]' runs as one row, as the app does.
   Future<SessionPage> getSessionPage({
     required SessionPageMode mode,
     required bool pinnedFirst,
@@ -243,12 +246,15 @@ class SessionRepository({
     required SessionPageFilter filter,
     required SessionPageCursor? cursor,
     required int limit,
+    required Set<String> recurringTaskIds,
   }) async {
     // Activity first: it can hydrate an active root into a project it adds.
+    final activeSessions = [
+      for (final summary in await getProjectActivitySummaries()) ...summary.activeSessions,
+    ];
     final runningIds = {
-      for (final summary in await getProjectActivitySummaries())
-        for (final active in summary.activeSessions)
-          if (_runningCalculator.isRunning(session: active)) active.id,
+      for (final active in activeSessions)
+        if (_runningCalculator.isRunning(session: active)) active.id,
     };
     final projects = [
       for (final row in await _projectsDao.getCatalogProjects())
@@ -284,8 +290,24 @@ class SessionRepository({
       ],
       filter: filter,
       runningIds: runningIds,
+      recurringTaskIds: recurringTaskIds,
       after: cursor == null ? null : (pinOrder: cursor.pinOrder, sortAt: cursor.sortAt, sessionId: cursor.sessionId),
       limit: limit,
+    );
+    final awaitingIds = {
+      for (final active in activeSessions)
+        if (active.awaitingInput) active.id,
+    };
+    final folds = _taskRunFoldCalculator.fold(
+      runs: [
+        for (final run in page.recurringRuns)
+          (
+            sessionId: run.sessionId,
+            taskId: run.taskId,
+            createdAt: run.createdAt,
+            keepsRow: run.interrupted || runningIds.contains(run.sessionId) || awaitingIds.contains(run.sessionId),
+          ),
+      ],
     );
     return (
       items: _mapCatalogSessions(rows: page.rows),
@@ -297,7 +319,12 @@ class SessionRepository({
         ),
         null => null,
       },
-      counts: SessionPageCounts(all: page.counts.all, running: page.counts.running, unread: page.counts.unread),
+      counts: SessionPageCounts(
+        all: page.counts.all,
+        allFolded: page.counts.all - folds.values.expand((fold) => fold.foldedIds).length,
+        running: page.counts.running,
+        unread: page.counts.unread,
+      ),
     );
   }
 

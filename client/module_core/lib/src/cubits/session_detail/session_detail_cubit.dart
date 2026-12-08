@@ -643,16 +643,34 @@ class SessionDetailCubit(
 
   /// Whether the bridge reports this session's main agent mid-turn. A session
   /// with no activity entry is idle.
-  bool get _mainAgentRunning =>
-      _sseEventTracker.currentSessionActivity[_projectId]?[_sessionId]?.mainAgentRunning ?? false;
+  SessionActivityInfo? get _activity => _sseEventTracker.currentSessionActivity[_projectId]?[_sessionId];
+
+  bool get _mainAgentRunning => _activity?.mainAgentRunning ?? false;
+
+  List<ActiveSessionBackgroundCommand> get _backgroundCommands => _activity?.backgroundCommands ?? const [];
 
   void _onSessionActivity(Map<String, Map<String, SessionActivityInfo>> _) {
     if (isClosed) return;
-    final running = _mainAgentRunning;
-    if (state case final SessionDetailLoaded current when current.mainAgentRunning != running) {
-      emit(current.copyWith(mainAgentRunning: running));
+    if (state case final SessionDetailLoaded current) {
+      final next = current.copyWith(
+        mainAgentRunning: _mainAgentRunning,
+        backgroundCommands: _backgroundCommands,
+        stoppingBackgroundCommandIds: _stillListed(
+          ids: current.stoppingBackgroundCommandIds,
+          commands: _backgroundCommands,
+        ),
+      );
+      if (next != current) emit(next);
     }
   }
+
+  static Set<String> _stillListed({
+    required Set<String> ids,
+    required List<ActiveSessionBackgroundCommand> commands,
+  }) => {
+    for (final command in commands)
+      if (ids.contains(command.id)) command.id,
+  };
 
   SessionInteractionState _calculateInteraction({required Session session}) {
     return _interactionCalculator.calculate(
@@ -2184,6 +2202,56 @@ class SessionDetailCubit(
     } on Object catch (error, stackTrace) {
       loge("Failed to cancel wake-up $wakeUpId of session $_sessionId", error, stackTrace);
       if (!isClosed) _noticeStream.add(const SessionDetailWakeUpCancelFailed());
+    }
+  }
+
+  /// Stops the background commands [commandIds] the reader's row shows,
+  /// which a detached transcript may have frozen, so only those still listed
+  /// and stoppable are stopped. Each stays stopping until the bridge stops
+  /// listing it; a refusal or failure puts its Stop back, and one notice says
+  /// why, however many failed.
+  Future<void> stopBackgroundCommands({required List<String> commandIds}) async {
+    if (isClosed) return;
+    final current = state;
+    if (current is! SessionDetailLoaded) return;
+    final ids = [
+      for (final command in current.backgroundCommands)
+        if (commandIds.contains(command.id) &&
+            command.stoppable &&
+            !current.stoppingBackgroundCommandIds.contains(command.id))
+          command.id,
+    ];
+    if (ids.isEmpty) return;
+    emit(current.copyWith(stoppingBackgroundCommandIds: {...current.stoppingBackgroundCommandIds, ...ids}));
+    final failures = await Future.wait([for (final id in ids) _stopBackgroundCommand(commandId: id)]);
+    final failedIds = {
+      for (final (index, failure) in failures.indexed)
+        if (failure != null) ids[index],
+    };
+    if (failedIds.isEmpty || isClosed) return;
+    if (state case final SessionDetailLoaded latest) {
+      emit(
+        latest.copyWith(stoppingBackgroundCommandIds: latest.stoppingBackgroundCommandIds.difference(failedIds)),
+      );
+    }
+    final reason = failures.map((failure) => failure?.reason).nonNulls.firstOrNull;
+    _noticeStream.add(SessionDetailBackgroundCommandStopFailed(count: failedIds.length, reason: reason));
+  }
+
+  /// Null once the bridge stopped the command; else the harness's refusal,
+  /// with a null reason when the stop failed on the way.
+  Future<({String? reason})?> _stopBackgroundCommand({required String commandId}) async {
+    try {
+      return switch (await _sessionRepository.stopBackgroundCommand(sessionId: _sessionId, commandId: commandId)) {
+        SuccessResponse(data: StopBackgroundCommandRefused(:final reason)) => (reason: reason),
+        // An unknown answer is a newer bridge's: the summary still says
+        // whether the command runs.
+        SuccessResponse(data: StopBackgroundCommandStopped() || StopBackgroundCommandUnknown()) => null,
+        ErrorResponse(:final error) => throw error,
+      };
+    } on Object catch (error, stackTrace) {
+      loge("Failed to stop background command $commandId of session $_sessionId", error, stackTrace);
+      return (reason: null);
     }
   }
 
@@ -4696,6 +4764,7 @@ class SessionDetailCubit(
       isRefreshing: false,
       bridgeYolo: _bridgeSettingsService.yoloSettings.value,
       mainAgentRunning: _mainAgentRunning,
+      backgroundCommands: _backgroundCommands,
       isUpdatingApproval: _approvalUpdateInFlight,
       launchHandoff: loading.pendingLaunchHandoff,
     );

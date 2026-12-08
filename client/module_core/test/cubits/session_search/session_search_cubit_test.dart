@@ -61,7 +61,7 @@ void main() {
       page: SessionPageResponse(
         items: matching.take(request.limit).toList(),
         nextCursor: matching.length > request.limit ? "${request.limit}" : null,
-        counts: SessionPageCounts(all: matching.length, running: 0, unread: 0),
+        counts: SessionPageCounts(all: matching.length, allFolded: null, running: 0, unread: 0),
       ),
     );
   }
@@ -295,7 +295,7 @@ void main() {
           page: SessionPageResponse(
             items: [_session(id: "s001", updatedAt: 999, title: "Deploy new")],
             nextCursor: null,
-            counts: const SessionPageCounts(all: 1, running: 0, unread: 0),
+            counts: const SessionPageCounts(all: 1, allFolded: null, running: 0, unread: 0),
           ),
         ),
       );
@@ -306,7 +306,7 @@ void main() {
           page: SessionPageResponse(
             items: [_session(id: "s002", updatedAt: 998, title: "Session 2")],
             nextCursor: null,
-            counts: const SessionPageCounts(all: 1, running: 0, unread: 0),
+            counts: const SessionPageCounts(all: 1, allFolded: null, running: 0, unread: 0),
           ),
         ),
       );

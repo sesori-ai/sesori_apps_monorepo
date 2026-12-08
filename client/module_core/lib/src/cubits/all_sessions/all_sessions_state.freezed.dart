@@ -23,7 +23,7 @@ mixin _$AllSessionsRow {
  SessionScheduledMark get scheduledMark;/// The recurring task the row stands for, as the newest of its listed
 /// runs, while the list folds each task's settled older runs into it.
 /// Null for a row that stands for its session alone.
- String? get recurringTaskId;
+ AllSessionsTaskFold? get taskFold;
 /// Create a copy of AllSessionsRow
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -35,20 +35,20 @@ $AllSessionsRowCopyWith<AllSessionsRow> get copyWith => _$AllSessionsRowCopyWith
 @override
 bool operator ==(Object other) {
   final _this = this as AllSessionsRow;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AllSessionsRow&&(identical(other.session, _this.session) || other.session == _this.session)&&(identical(other.project, _this.project) || other.project == _this.project)&&(identical(other.isRunning, _this.isRunning) || other.isRunning == _this.isRunning)&&(identical(other.isUnseen, _this.isUnseen) || other.isUnseen == _this.isUnseen)&&(identical(other.isAwaitingInput, _this.isAwaitingInput) || other.isAwaitingInput == _this.isAwaitingInput)&&(identical(other.isRetrying, _this.isRetrying) || other.isRetrying == _this.isRetrying)&&(identical(other.isInterrupted, _this.isInterrupted) || other.isInterrupted == _this.isInterrupted)&&(identical(other.backgroundTaskCount, _this.backgroundTaskCount) || other.backgroundTaskCount == _this.backgroundTaskCount)&&(identical(other.sending, _this.sending) || other.sending == _this.sending)&&(identical(other.scheduledMark, _this.scheduledMark) || other.scheduledMark == _this.scheduledMark)&&(identical(other.recurringTaskId, _this.recurringTaskId) || other.recurringTaskId == _this.recurringTaskId));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AllSessionsRow&&(identical(other.session, _this.session) || other.session == _this.session)&&(identical(other.project, _this.project) || other.project == _this.project)&&(identical(other.isRunning, _this.isRunning) || other.isRunning == _this.isRunning)&&(identical(other.isUnseen, _this.isUnseen) || other.isUnseen == _this.isUnseen)&&(identical(other.isAwaitingInput, _this.isAwaitingInput) || other.isAwaitingInput == _this.isAwaitingInput)&&(identical(other.isRetrying, _this.isRetrying) || other.isRetrying == _this.isRetrying)&&(identical(other.isInterrupted, _this.isInterrupted) || other.isInterrupted == _this.isInterrupted)&&(identical(other.backgroundTaskCount, _this.backgroundTaskCount) || other.backgroundTaskCount == _this.backgroundTaskCount)&&(identical(other.sending, _this.sending) || other.sending == _this.sending)&&(identical(other.scheduledMark, _this.scheduledMark) || other.scheduledMark == _this.scheduledMark)&&(identical(other.taskFold, _this.taskFold) || other.taskFold == _this.taskFold));
 }
 
 
 @override
 int get hashCode {
   final _this = this as AllSessionsRow;
-  return Object.hash(runtimeType,_this.session,_this.project,_this.isRunning,_this.isUnseen,_this.isAwaitingInput,_this.isRetrying,_this.isInterrupted,_this.backgroundTaskCount,_this.sending,_this.scheduledMark,_this.recurringTaskId);
+  return Object.hash(runtimeType,_this.session,_this.project,_this.isRunning,_this.isUnseen,_this.isAwaitingInput,_this.isRetrying,_this.isInterrupted,_this.backgroundTaskCount,_this.sending,_this.scheduledMark,_this.taskFold);
 }
 
 @override
 String toString() {
   final _this = this as AllSessionsRow;
-  return 'AllSessionsRow(session: ${_this.session}, project: ${_this.project}, isRunning: ${_this.isRunning}, isUnseen: ${_this.isUnseen}, isAwaitingInput: ${_this.isAwaitingInput}, isRetrying: ${_this.isRetrying}, isInterrupted: ${_this.isInterrupted}, backgroundTaskCount: ${_this.backgroundTaskCount}, sending: ${_this.sending}, scheduledMark: ${_this.scheduledMark}, recurringTaskId: ${_this.recurringTaskId})';
+  return 'AllSessionsRow(session: ${_this.session}, project: ${_this.project}, isRunning: ${_this.isRunning}, isUnseen: ${_this.isUnseen}, isAwaitingInput: ${_this.isAwaitingInput}, isRetrying: ${_this.isRetrying}, isInterrupted: ${_this.isInterrupted}, backgroundTaskCount: ${_this.backgroundTaskCount}, sending: ${_this.sending}, scheduledMark: ${_this.scheduledMark}, taskFold: ${_this.taskFold})';
 }
 
 
@@ -59,11 +59,11 @@ abstract mixin class $AllSessionsRowCopyWith<$Res>  {
   factory $AllSessionsRowCopyWith(AllSessionsRow value, $Res Function(AllSessionsRow) _then) = _$AllSessionsRowCopyWithImpl;
 @useResult
 $Res call({
- Session session, ProjectSummary project, bool isRunning, bool isUnseen, bool isAwaitingInput, bool isRetrying, bool isInterrupted, int backgroundTaskCount, SessionSending? sending, SessionScheduledMark scheduledMark, String? recurringTaskId
+ Session session, ProjectSummary project, bool isRunning, bool isUnseen, bool isAwaitingInput, bool isRetrying, bool isInterrupted, int backgroundTaskCount, SessionSending? sending, SessionScheduledMark scheduledMark, AllSessionsTaskFold? taskFold
 });
 
 
-$SessionCopyWith<$Res> get session;$ProjectSummaryCopyWith<$Res> get project;$SessionScheduledMarkCopyWith<$Res> get scheduledMark;
+$SessionCopyWith<$Res> get session;$ProjectSummaryCopyWith<$Res> get project;$SessionScheduledMarkCopyWith<$Res> get scheduledMark;$AllSessionsTaskFoldCopyWith<$Res>? get taskFold;
 
 }
 /// @nodoc
@@ -76,7 +76,7 @@ class _$AllSessionsRowCopyWithImpl<$Res>
 
 /// Create a copy of AllSessionsRow
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? session = null,Object? project = null,Object? isRunning = null,Object? isUnseen = null,Object? isAwaitingInput = null,Object? isRetrying = null,Object? isInterrupted = null,Object? backgroundTaskCount = null,Object? sending = freezed,Object? scheduledMark = null,Object? recurringTaskId = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? session = null,Object? project = null,Object? isRunning = null,Object? isUnseen = null,Object? isAwaitingInput = null,Object? isRetrying = null,Object? isInterrupted = null,Object? backgroundTaskCount = null,Object? sending = freezed,Object? scheduledMark = null,Object? taskFold = freezed,}) {
   return _then(AllSessionsRow(
 session: null == session ? _self.session : session // ignore: cast_nullable_to_non_nullable
 as Session,project: null == project ? _self.project : project // ignore: cast_nullable_to_non_nullable
@@ -88,8 +88,8 @@ as bool,isInterrupted: null == isInterrupted ? _self.isInterrupted : isInterrupt
 as bool,backgroundTaskCount: null == backgroundTaskCount ? _self.backgroundTaskCount : backgroundTaskCount // ignore: cast_nullable_to_non_nullable
 as int,sending: freezed == sending ? _self.sending : sending // ignore: cast_nullable_to_non_nullable
 as SessionSending?,scheduledMark: null == scheduledMark ? _self.scheduledMark : scheduledMark // ignore: cast_nullable_to_non_nullable
-as SessionScheduledMark,recurringTaskId: freezed == recurringTaskId ? _self.recurringTaskId : recurringTaskId // ignore: cast_nullable_to_non_nullable
-as String?,
+as SessionScheduledMark,taskFold: freezed == taskFold ? _self.taskFold : taskFold // ignore: cast_nullable_to_non_nullable
+as AllSessionsTaskFold?,
   ));
 }
 /// Create a copy of AllSessionsRow
@@ -119,6 +119,18 @@ $SessionScheduledMarkCopyWith<$Res> get scheduledMark {
   return $SessionScheduledMarkCopyWith<$Res>(_self.scheduledMark, (value) {
     return _then(_self.copyWith(scheduledMark: value));
   });
+}/// Create a copy of AllSessionsRow
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$AllSessionsTaskFoldCopyWith<$Res>? get taskFold {
+    if (_self.taskFold == null) {
+    return null;
+  }
+
+  return $AllSessionsTaskFoldCopyWith<$Res>(_self.taskFold!, (value) {
+    return _then(_self.copyWith(taskFold: value));
+  });
 }
 }
 
@@ -128,7 +140,7 @@ $SessionScheduledMarkCopyWith<$Res> get scheduledMark {
 
 
 class _AllSessionsRow implements AllSessionsRow {
-  const _AllSessionsRow({required this.session, required this.project, required this.isRunning, required this.isUnseen, required this.isAwaitingInput, required this.isRetrying, required this.isInterrupted, required this.backgroundTaskCount, required this.sending, required this.scheduledMark, required this.recurringTaskId});
+  const _AllSessionsRow({required this.session, required this.project, required this.isRunning, required this.isUnseen, required this.isAwaitingInput, required this.isRetrying, required this.isInterrupted, required this.backgroundTaskCount, required this.sending, required this.scheduledMark, required this.taskFold});
   
 
 @override final  Session session;
@@ -149,7 +161,7 @@ class _AllSessionsRow implements AllSessionsRow {
 /// The recurring task the row stands for, as the newest of its listed
 /// runs, while the list folds each task's settled older runs into it.
 /// Null for a row that stands for its session alone.
-@override final  String? recurringTaskId;
+@override final  AllSessionsTaskFold? taskFold;
 
 /// Create a copy of AllSessionsRow
 /// with the given fields replaced by the non-null parameter values.
@@ -161,18 +173,18 @@ _$AllSessionsRowCopyWith<_AllSessionsRow> get copyWith => __$AllSessionsRowCopyW
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AllSessionsRow&&(identical(other.session, session) || other.session == session)&&(identical(other.project, project) || other.project == project)&&(identical(other.isRunning, isRunning) || other.isRunning == isRunning)&&(identical(other.isUnseen, isUnseen) || other.isUnseen == isUnseen)&&(identical(other.isAwaitingInput, isAwaitingInput) || other.isAwaitingInput == isAwaitingInput)&&(identical(other.isRetrying, isRetrying) || other.isRetrying == isRetrying)&&(identical(other.isInterrupted, isInterrupted) || other.isInterrupted == isInterrupted)&&(identical(other.backgroundTaskCount, backgroundTaskCount) || other.backgroundTaskCount == backgroundTaskCount)&&(identical(other.sending, sending) || other.sending == sending)&&(identical(other.scheduledMark, scheduledMark) || other.scheduledMark == scheduledMark)&&(identical(other.recurringTaskId, recurringTaskId) || other.recurringTaskId == recurringTaskId));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AllSessionsRow&&(identical(other.session, session) || other.session == session)&&(identical(other.project, project) || other.project == project)&&(identical(other.isRunning, isRunning) || other.isRunning == isRunning)&&(identical(other.isUnseen, isUnseen) || other.isUnseen == isUnseen)&&(identical(other.isAwaitingInput, isAwaitingInput) || other.isAwaitingInput == isAwaitingInput)&&(identical(other.isRetrying, isRetrying) || other.isRetrying == isRetrying)&&(identical(other.isInterrupted, isInterrupted) || other.isInterrupted == isInterrupted)&&(identical(other.backgroundTaskCount, backgroundTaskCount) || other.backgroundTaskCount == backgroundTaskCount)&&(identical(other.sending, sending) || other.sending == sending)&&(identical(other.scheduledMark, scheduledMark) || other.scheduledMark == scheduledMark)&&(identical(other.taskFold, taskFold) || other.taskFold == taskFold));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,session,project,isRunning,isUnseen,isAwaitingInput,isRetrying,isInterrupted,backgroundTaskCount,sending,scheduledMark,recurringTaskId);
+    return Object.hash(runtimeType,session,project,isRunning,isUnseen,isAwaitingInput,isRetrying,isInterrupted,backgroundTaskCount,sending,scheduledMark,taskFold);
 }
 
 @override
 String toString() {
-    return 'AllSessionsRow(session: $session, project: $project, isRunning: $isRunning, isUnseen: $isUnseen, isAwaitingInput: $isAwaitingInput, isRetrying: $isRetrying, isInterrupted: $isInterrupted, backgroundTaskCount: $backgroundTaskCount, sending: $sending, scheduledMark: $scheduledMark, recurringTaskId: $recurringTaskId)';
+    return 'AllSessionsRow(session: $session, project: $project, isRunning: $isRunning, isUnseen: $isUnseen, isAwaitingInput: $isAwaitingInput, isRetrying: $isRetrying, isInterrupted: $isInterrupted, backgroundTaskCount: $backgroundTaskCount, sending: $sending, scheduledMark: $scheduledMark, taskFold: $taskFold)';
 }
 
 
@@ -183,11 +195,11 @@ abstract mixin class _$AllSessionsRowCopyWith<$Res> implements $AllSessionsRowCo
   factory _$AllSessionsRowCopyWith(_AllSessionsRow value, $Res Function(_AllSessionsRow) _then) = __$AllSessionsRowCopyWithImpl;
 @override @useResult
 $Res call({
- Session session, ProjectSummary project, bool isRunning, bool isUnseen, bool isAwaitingInput, bool isRetrying, bool isInterrupted, int backgroundTaskCount, SessionSending? sending, SessionScheduledMark scheduledMark, String? recurringTaskId
+ Session session, ProjectSummary project, bool isRunning, bool isUnseen, bool isAwaitingInput, bool isRetrying, bool isInterrupted, int backgroundTaskCount, SessionSending? sending, SessionScheduledMark scheduledMark, AllSessionsTaskFold? taskFold
 });
 
 
-@override $SessionCopyWith<$Res> get session;@override $ProjectSummaryCopyWith<$Res> get project;@override $SessionScheduledMarkCopyWith<$Res> get scheduledMark;
+@override $SessionCopyWith<$Res> get session;@override $ProjectSummaryCopyWith<$Res> get project;@override $SessionScheduledMarkCopyWith<$Res> get scheduledMark;@override $AllSessionsTaskFoldCopyWith<$Res>? get taskFold;
 
 }
 /// @nodoc
@@ -200,7 +212,7 @@ class __$AllSessionsRowCopyWithImpl<$Res>
 
 /// Create a copy of AllSessionsRow
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? session = null,Object? project = null,Object? isRunning = null,Object? isUnseen = null,Object? isAwaitingInput = null,Object? isRetrying = null,Object? isInterrupted = null,Object? backgroundTaskCount = null,Object? sending = freezed,Object? scheduledMark = null,Object? recurringTaskId = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? session = null,Object? project = null,Object? isRunning = null,Object? isUnseen = null,Object? isAwaitingInput = null,Object? isRetrying = null,Object? isInterrupted = null,Object? backgroundTaskCount = null,Object? sending = freezed,Object? scheduledMark = null,Object? taskFold = freezed,}) {
   return _then(_AllSessionsRow(
 session: null == session ? _self.session : session // ignore: cast_nullable_to_non_nullable
 as Session,project: null == project ? _self.project : project // ignore: cast_nullable_to_non_nullable
@@ -212,8 +224,8 @@ as bool,isInterrupted: null == isInterrupted ? _self.isInterrupted : isInterrupt
 as bool,backgroundTaskCount: null == backgroundTaskCount ? _self.backgroundTaskCount : backgroundTaskCount // ignore: cast_nullable_to_non_nullable
 as int,sending: freezed == sending ? _self.sending : sending // ignore: cast_nullable_to_non_nullable
 as SessionSending?,scheduledMark: null == scheduledMark ? _self.scheduledMark : scheduledMark // ignore: cast_nullable_to_non_nullable
-as SessionScheduledMark,recurringTaskId: freezed == recurringTaskId ? _self.recurringTaskId : recurringTaskId // ignore: cast_nullable_to_non_nullable
-as String?,
+as SessionScheduledMark,taskFold: freezed == taskFold ? _self.taskFold : taskFold // ignore: cast_nullable_to_non_nullable
+as AllSessionsTaskFold?,
   ));
 }
 
@@ -244,7 +256,166 @@ $SessionScheduledMarkCopyWith<$Res> get scheduledMark {
   return $SessionScheduledMarkCopyWith<$Res>(_self.scheduledMark, (value) {
     return _then(_self.copyWith(scheduledMark: value));
   });
+}/// Create a copy of AllSessionsRow
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$AllSessionsTaskFoldCopyWith<$Res>? get taskFold {
+    if (_self.taskFold == null) {
+    return null;
+  }
+
+  return $AllSessionsTaskFoldCopyWith<$Res>(_self.taskFold!, (value) {
+    return _then(_self.copyWith(taskFold: value));
+  });
 }
+}
+
+/// @nodoc
+mixin _$AllSessionsTaskFold {
+
+ String get taskId;/// Archived with the row, so the task leaves the list until its next run.
+ List<Session> get foldedRuns;
+/// Create a copy of AllSessionsTaskFold
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$AllSessionsTaskFoldCopyWith<AllSessionsTaskFold> get copyWith => _$AllSessionsTaskFoldCopyWithImpl<AllSessionsTaskFold>(this as AllSessionsTaskFold, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as AllSessionsTaskFold;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AllSessionsTaskFold&&(identical(other.taskId, _this.taskId) || other.taskId == _this.taskId)&&const DeepCollectionEquality().equals(other.foldedRuns, _this.foldedRuns));
+}
+
+
+@override
+int get hashCode {
+  final _this = this as AllSessionsTaskFold;
+  return Object.hash(runtimeType,_this.taskId,const DeepCollectionEquality().hash(_this.foldedRuns));
+}
+
+@override
+String toString() {
+  final _this = this as AllSessionsTaskFold;
+  return 'AllSessionsTaskFold(taskId: ${_this.taskId}, foldedRuns: ${_this.foldedRuns})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $AllSessionsTaskFoldCopyWith<$Res>  {
+  factory $AllSessionsTaskFoldCopyWith(AllSessionsTaskFold value, $Res Function(AllSessionsTaskFold) _then) = _$AllSessionsTaskFoldCopyWithImpl;
+@useResult
+$Res call({
+ String taskId, List<Session> foldedRuns
+});
+
+
+
+
+}
+/// @nodoc
+class _$AllSessionsTaskFoldCopyWithImpl<$Res>
+    implements $AllSessionsTaskFoldCopyWith<$Res> {
+  _$AllSessionsTaskFoldCopyWithImpl(this._self, this._then);
+
+  final AllSessionsTaskFold _self;
+  final $Res Function(AllSessionsTaskFold) _then;
+
+/// Create a copy of AllSessionsTaskFold
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? taskId = null,Object? foldedRuns = null,}) {
+  return _then(AllSessionsTaskFold(
+taskId: null == taskId ? _self.taskId : taskId // ignore: cast_nullable_to_non_nullable
+as String,foldedRuns: null == foldedRuns ? _self.foldedRuns : foldedRuns // ignore: cast_nullable_to_non_nullable
+as List<Session>,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+
+
+class _AllSessionsTaskFold implements AllSessionsTaskFold {
+  const _AllSessionsTaskFold({required this.taskId, required  List<Session> foldedRuns}): _foldedRuns = foldedRuns;
+  
+
+@override final  String taskId;
+/// Archived with the row, so the task leaves the list until its next run.
+ final  List<Session> _foldedRuns;
+/// Archived with the row, so the task leaves the list until its next run.
+@override List<Session> get foldedRuns {
+  if (_foldedRuns is EqualUnmodifiableListView) return _foldedRuns;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_foldedRuns);
+}
+
+
+/// Create a copy of AllSessionsTaskFold
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$AllSessionsTaskFoldCopyWith<_AllSessionsTaskFold> get copyWith => __$AllSessionsTaskFoldCopyWithImpl<_AllSessionsTaskFold>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AllSessionsTaskFold&&(identical(other.taskId, taskId) || other.taskId == taskId)&&const DeepCollectionEquality().equals(other.foldedRuns, _foldedRuns));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,taskId,const DeepCollectionEquality().hash(_foldedRuns));
+}
+
+@override
+String toString() {
+    return 'AllSessionsTaskFold(taskId: $taskId, foldedRuns: $foldedRuns)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$AllSessionsTaskFoldCopyWith<$Res> implements $AllSessionsTaskFoldCopyWith<$Res> {
+  factory _$AllSessionsTaskFoldCopyWith(_AllSessionsTaskFold value, $Res Function(_AllSessionsTaskFold) _then) = __$AllSessionsTaskFoldCopyWithImpl;
+@override @useResult
+$Res call({
+ String taskId, List<Session> foldedRuns
+});
+
+
+
+
+}
+/// @nodoc
+class __$AllSessionsTaskFoldCopyWithImpl<$Res>
+    implements _$AllSessionsTaskFoldCopyWith<$Res> {
+  __$AllSessionsTaskFoldCopyWithImpl(this._self, this._then);
+
+  final _AllSessionsTaskFold _self;
+  final $Res Function(_AllSessionsTaskFold) _then;
+
+/// Create a copy of AllSessionsTaskFold
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? taskId = null,Object? foldedRuns = null,}) {
+  return _then(_AllSessionsTaskFold(
+taskId: null == taskId ? _self.taskId : taskId // ignore: cast_nullable_to_non_nullable
+as String,foldedRuns: null == foldedRuns ? _self._foldedRuns : foldedRuns // ignore: cast_nullable_to_non_nullable
+as List<Session>,
+  ));
+}
+
+
 }
 
 /// @nodoc

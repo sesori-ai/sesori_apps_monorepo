@@ -97,6 +97,7 @@ class _FakeBridge() {
         nextCursor: request.limit == 0 || end >= listed.length ? null : "$end",
         counts: SessionPageCounts(
           all: counted.length,
+          allFolded: null,
           running: counted.where((session) => runningIds.contains(session.id)).length,
           unread: counted.where((session) => session.unseen).length,
         ),
@@ -218,7 +219,7 @@ void main() {
         expect(ids(window), hasLength(200));
         expect(ids(window).first, "b1");
         expect(loaded(window).nextCursor, "200");
-        expect(loaded(window).counts, const SessionPageCounts(all: 251, running: 0, unread: 1));
+        expect(loaded(window).counts, const SessionPageCounts(all: 251, allFolded: null, running: 0, unread: 1));
         expect(unseen.currentSessionUnseen["beta"], {"b1": (unseen: true, lastUserActivityAt: null)});
         expect(unseen.currentSessionUnseen["alpha"], hasLength(199));
         unawaited(window.dispose());
@@ -656,7 +657,7 @@ void main() {
             page: SessionPageResponse(
               items: [_session(id: "beta-only", updatedAt: 1, projectId: "beta")],
               nextCursor: null,
-              counts: const SessionPageCounts(all: 1, running: 0, unread: 0),
+              counts: const SessionPageCounts(all: 1, allFolded: null, running: 0, unread: 0),
             ),
           ),
         );
@@ -1275,7 +1276,7 @@ void main() {
 
         expect(ids(window), ["b1", "a1"]);
         expect(loaded(window).nextCursor, isNull);
-        expect(loaded(window).counts, const SessionPageCounts(all: 2, running: 0, unread: 1));
+        expect(loaded(window).counts, const SessionPageCounts(all: 2, allFolded: null, running: 0, unread: 1));
         bridge.requests.clear();
 
         // Each narrowing reads every session, so a typed query waits for
@@ -1301,7 +1302,7 @@ void main() {
         expect(ids(window), ["a1"]);
         window.select(key: (projectId: null, query: null, filter: SessionListQuickFilter.unread));
         expect(ids(window), ["b1"]);
-        expect(loaded(window).counts, const SessionPageCounts(all: 2, running: 0, unread: 1));
+        expect(loaded(window).counts, const SessionPageCounts(all: 2, allFolded: null, running: 0, unread: 1));
         activity.emitSessionActivity({
           "alpha": {
             "a1": const SessionActivityInfo(sending: null, isRunning: true, lastUserActivityAt: null, updatedAt: null),
@@ -1538,6 +1539,6 @@ SessionPageResult _snapshot(List<Session> sessions) => SessionPageLoaded(
   page: SessionPageResponse(
     items: sessions,
     nextCursor: null,
-    counts: SessionPageCounts(all: sessions.length, running: 0, unread: 0),
+    counts: SessionPageCounts(all: sessions.length, allFolded: null, running: 0, unread: 0),
   ),
 );

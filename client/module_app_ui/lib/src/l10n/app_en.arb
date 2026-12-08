@@ -1414,6 +1414,27 @@
       }
     }
   },
+  "transcriptBackgroundCommandsRunning": "{count, plural, =1{1 command running in the background} other{{count} commands running in the background}}",
+  "@transcriptBackgroundCommandsRunning": {
+    "description": "First line of the transcript's live row once the agent's turn has ended and only shell commands it left running still work. The elapsed time may follow after ' · ', e.g. '1 command running in the background · 1h 42m'.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "transcriptBackgroundCommandsStop": "Stop",
+  "@transcriptBackgroundCommandsStop": {"description": "Button on the background commands row that stops the commands the agent left running, leaving the session itself alone."},
+  "sessionBackgroundCommandStopFailed": "{count, plural, =1{Could not stop the command} other{Could not stop {count} commands}}",
+  "@sessionBackgroundCommandStopFailed": {
+    "description": "Title of the notice shown when stopping background commands failed or the harness refused; the harness's reason, or sessionBackgroundCommandStopFailedBody, follows as the body.",
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "sessionBackgroundCommandStopFailedBody": "{count, plural, =1{It may still be running. Reconnect and try again.} other{They may still be running. Reconnect and try again.}}",
+  "@sessionBackgroundCommandStopFailedBody": {
+    "description": "Body of the stop-failed notice when the stops failed on the way and the harness gave no reason.",
+    "placeholders": {"count": {"type": "int"}}
+  },
   "transcriptSubAgentsRunning": "{count, plural, =1{1 sub-agent running in the background} other{{count} sub-agents running in the background}}",
   "@transcriptSubAgentsRunning": {
     "description": "First line of the transcript's live row while only sub-agents work and the main agent does nothing itself. The elapsed time may follow after ' · ', e.g. '2 sub-agents running in the background · 3m 05s'.",

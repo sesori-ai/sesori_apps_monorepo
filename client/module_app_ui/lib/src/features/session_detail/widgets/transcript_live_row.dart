@@ -2,6 +2,8 @@ import "dart:math" as math;
 
 import "package:clock/clock.dart";
 import "package:material_ui/material_ui.dart";
+import "package:sesori_shared/sesori_shared.dart";
+import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../../extensions/build_context_x.dart";
@@ -287,6 +289,92 @@ class const TranscriptSubAgentsRow({super.key, required final int count, require
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The live row once the agent's turn has ended and only commands it left
+/// running work: a still terminal glyph, since no agent works, the count and
+/// the time since the earliest command started, then up to three commands on
+/// a line each. Stop ends every stoppable command shown; while their stops
+/// are on the way it spins. The session's own Stop stays for a turn.
+class const TranscriptBackgroundCommandsRow({
+  super.key,
+  required final List<ActiveSessionBackgroundCommand> commands,
+  required final int? sinceMs,
+
+  /// Whether every stoppable command shown has a stop on its way.
+  required final bool stopping,
+
+  /// Null when no command shown can be stopped here.
+  required final VoidCallback? onStop,
+}) extends StatelessWidget {
+  static const _shownCommands = 3;
+
+  @override
+  Widget build(BuildContext context) {
+    final prego = context.prego;
+    final loc = context.loc;
+    final running = loc.transcriptBackgroundCommandsRunning(commands.length);
+    final style = prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary);
+    final commandStyle = prego.textTheme.textXs.regular.copyWith(color: prego.colors.textTertiary).monospace;
+    final sinceMs = this.sinceMs;
+    final firstLine = sinceMs == null
+        ? running
+        : "$running · ${TranscriptWorkingRow._elapsed(loc: loc, sinceMs: sinceMs)}";
+    final shown = [
+      for (final command in commands.take(_shownCommands)) ?command.command,
+    ];
+    final onStop = this.onStop;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox.square(
+            dimension: TranscriptLiveSparkle.size,
+            child: Icon(TablerRegular.terminal_2, size: 16, color: prego.colors.textSecondary),
+          ),
+          SizedBox(width: prego.spacing.md),
+          Expanded(
+            // The label replaces the ticking text for screen readers, so the
+            // time is read as of this build instead of every second.
+            child: Semantics(
+              label: [firstLine, ...shown].join("\n"),
+              excludeSemantics: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (sinceMs == null)
+                    Text(running, style: style, maxLines: 1, overflow: TextOverflow.ellipsis)
+                  else
+                    Row(
+                      // In a narrow row the count gives way and the time stays whole.
+                      children: [
+                        Flexible(
+                          child: Text("$running · ", style: style, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        ),
+                        TranscriptElapsedTime(sinceMs: sinceMs, style: style),
+                      ],
+                    ),
+                  for (final text in shown)
+                    Text(text, style: commandStyle, maxLines: 1, overflow: TextOverflow.ellipsis, softWrap: false),
+                ],
+              ),
+            ),
+          ),
+          if (onStop != null) ...[
+            SizedBox(width: prego.spacing.sm),
+            PregoButtonsSolid(
+              label: loc.transcriptBackgroundCommandsStop,
+              hierarchy: PregoButtonsSolidHierarchy.secondary,
+              size: PregoButtonsSolidSize.sm,
+              isLoading: stopping,
+              onPressed: onStop,
+            ),
+          ],
+        ],
       ),
     );
   }

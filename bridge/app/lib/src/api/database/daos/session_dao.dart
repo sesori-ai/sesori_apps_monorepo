@@ -4,6 +4,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "../database.dart";
 import "../tables/deleted_sessions_table.dart";
 import "../tables/projects_table.dart";
+import "../tables/session_interruptions_table.dart";
 import "../tables/session_table.dart";
 
 part "session_dao.g.dart";
@@ -41,6 +42,9 @@ typedef SessionPageRows = ({
   List<SessionDto> rows,
   SessionPageKey? nextKey,
   ({int all, int running, int unread}) counts,
+
+  /// The scope's unpinned runs of the requested recurring tasks.
+  List<({String sessionId, String taskId, int createdAt, bool interrupted})> recurringRuns,
 });
 
 typedef SessionProjectPathRow = ({
@@ -51,7 +55,7 @@ typedef SessionProjectPathRow = ({
   String directory,
 });
 
-@DriftAccessor(tables: [SessionTable, ProjectsTable, DeletedSessionsTable])
+@DriftAccessor(tables: [SessionTable, ProjectsTable, DeletedSessionsTable, SessionInterruptionsTable])
 class SessionDao(super.attachedDatabase) extends DatabaseAccessor<AppDatabase> with _$SessionDaoMixin {
   static const _ownerIdentity = "local";
   static const _writeBatchSize = 500;
@@ -594,6 +598,8 @@ class SessionDao(super.attachedDatabase) extends DatabaseAccessor<AppDatabase> w
   /// archived pages ignore it. The
   /// scope is the mode's roots in [projectIds] matching every one of [words];
   /// the [filter] narrows only the page, not the counts.
+  /// The recurring runs are the scope's unpinned runs of [recurringTaskIds],
+  /// each with whether an unacknowledged interruption cut it off.
   Future<SessionPageRows> getSessionPage({
     required SessionPageMode mode,
     required bool pinnedFirst,
@@ -601,6 +607,7 @@ class SessionDao(super.attachedDatabase) extends DatabaseAccessor<AppDatabase> w
     required List<SessionPageWord> words,
     required SessionPageFilter filter,
     required Set<String> runningIds,
+    required Set<String> recurringTaskIds,
     required SessionPageKey? after,
     required int limit,
   }) {
@@ -644,7 +651,10 @@ class SessionDao(super.attachedDatabase) extends DatabaseAccessor<AppDatabase> w
         running: counts.read(runningCount) ?? 0,
         unread: counts.read(unreadCount) ?? 0,
       );
-      if (limit == 0) return (rows: const <SessionDto>[], nextKey: null, counts: pageCounts);
+      final recurringRuns = await _recurringRuns(scope: scope, recurringTaskIds: recurringTaskIds);
+      if (limit == 0) {
+        return (rows: const <SessionDto>[], nextKey: null, counts: pageCounts, recurringRuns: recurringRuns);
+      }
 
       var where = switch (filter) {
         SessionPageFilter.all => scope,
@@ -687,8 +697,35 @@ class SessionDao(super.attachedDatabase) extends DatabaseAccessor<AppDatabase> w
               sessionId: page.last.sessionId,
             )
           : null;
-      return (rows: page, nextKey: nextKey, counts: pageCounts);
+      return (rows: page, nextKey: nextKey, counts: pageCounts, recurringRuns: recurringRuns);
     });
+  }
+
+  Future<List<({String sessionId, String taskId, int createdAt, bool interrupted})>> _recurringRuns({
+    required Expression<bool> scope,
+    required Set<String> recurringTaskIds,
+  }) async {
+    final table = sessionTable;
+    final interruptions = sessionInterruptionsTable;
+    final interrupted = table.sessionId.isInQuery(
+      selectOnly(interruptions)
+        ..addColumns([interruptions.sessionId])
+        ..where(interruptions.acknowledged.equals(false)),
+    );
+    final rows =
+        await (selectOnly(table)
+              ..addColumns([table.sessionId, table.scheduledTaskId, table.createdAt, interrupted])
+              ..where(scope & table.pinOrder.isNull() & table.scheduledTaskId.isIn(recurringTaskIds)))
+            .get();
+    return [
+      for (final row in rows)
+        if ((row.read(table.sessionId), row.read(table.scheduledTaskId), row.read(table.createdAt)) case (
+          final sessionId?,
+          final taskId?,
+          final createdAt?,
+        ))
+          (sessionId: sessionId, taskId: taskId, createdAt: createdAt, interrupted: row.read(interrupted) ?? false),
+    ];
   }
 
   /// SQL form of the time SessionCatalogMapper sends as `time.updated`: the

@@ -71,6 +71,7 @@ TranscriptActivity _activity({
   Map<String, String> streamingText = const {},
   List<Session> children = const [],
   Map<String, SessionStatus> childStatuses = const {},
+  List<ActiveSessionBackgroundCommand> backgroundCommands = const [],
   List<({String promptId, int? acceptedAt})> pendingPrompts = const [],
   ({String promptId, int acceptedAt})? lastHeldPrompt,
 }) {
@@ -89,6 +90,7 @@ TranscriptActivity _activity({
     streamingText: streamingText,
     children: children,
     childStatuses: childStatuses,
+    backgroundCommands: backgroundCommands,
     pendingPrompts: pendingPrompts,
     lastHeldPrompt: lastHeldPrompt,
   );
@@ -619,6 +621,68 @@ void main() {
             childStatuses: const {"c1": SessionStatus.idle(), "c2": SessionStatus.idle()},
           ),
           isA<TranscriptActivityWorking>(),
+        );
+      });
+    });
+
+    group("background commands", () {
+      const early = ActiveSessionBackgroundCommand(id: "b1", command: "sleep 60", startedAt: 5000, stoppable: true);
+      const late = ActiveSessionBackgroundCommand(id: "b2", command: null, startedAt: 9000, stoppable: true);
+      final answered = [..._finishedTurn];
+
+      test("show once the main agent stops, timed from the earliest start", () {
+        final activity = _activity(messages: answered, isBusy: true, backgroundCommands: const [late, early]);
+
+        expect(
+          activity,
+          isA<TranscriptActivityBackgroundCommands>()
+              .having((a) => a.commands, "commands", const [late, early])
+              .having((a) => a.sinceMs, "sinceMs", 5000),
+        );
+      });
+
+      test("show while the session is idle, since the bridge counts their turn done", () {
+        expect(
+          _activity(messages: answered, isBusy: false, backgroundCommands: const [early]),
+          isA<TranscriptActivityBackgroundCommands>().having((a) => a.sinceMs, "sinceMs", 5000),
+        );
+      });
+
+      test("hide while the idle main agent waits on the user", () {
+        expect(
+          _activity(messages: answered, isBusy: false, mainAgentRunning: true, backgroundCommands: const [early]),
+          isA<TranscriptActivityIdle>(),
+        );
+      });
+
+      test("give way to the main agent's wake-up turn", () {
+        expect(
+          _activity(messages: answered, isBusy: true, mainAgentRunning: true, backgroundCommands: const [early]),
+          isA<TranscriptActivityWorking>(),
+        );
+      });
+
+      test("give way to a prompt on its way", () {
+        expect(
+          _activity(
+            messages: answered,
+            isBusy: true,
+            backgroundCommands: const [early],
+            pendingPrompts: const [(promptId: "p2", acceptedAt: 12000)],
+          ),
+          isA<TranscriptActivityWorking>().having((a) => a.sinceMs, "sinceMs", 12000),
+        );
+      });
+
+      test("hide for a prompt sent while the session is idle", () {
+        expect(
+          _activity(
+            messages: answered,
+            isBusy: false,
+            backgroundCommands: const [early],
+            pendingPrompts: const [(promptId: "p2", acceptedAt: 12000)],
+          ),
+          isA<TranscriptActivityIdle>(),
         );
       });
     });
