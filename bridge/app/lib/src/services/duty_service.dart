@@ -54,7 +54,8 @@ enum DutyRefusal() {
   blankScript,
   scriptTooLong,
 
-  /// A script is to run more often than once a minute.
+  /// A script is to run more often than once a minute, or less than once a
+  /// week.
   everyMinutesOutOfRange,
 
   /// An edit turns a duty from a schedule to a script, or back, without all
@@ -95,6 +96,9 @@ class DutyService({
   static const int maxNameLength = 200;
   static const int maxLabelLength = 40;
   static const int maxScriptLength = 16000;
+
+  /// A week; longer waits suit a schedule better.
+  static const int maxEveryMinutes = 7 * 24 * 60;
   static const Duration calendarSpan = Duration(days: 14);
 
   /// Serializes passes, so no two fire the same duty.
@@ -408,21 +412,17 @@ class DutyService({
     return _duties.transaction(
       action: () async {
         final duty = await _duties.get(dutyId: dutyId);
-        if (duty == null || !duty.enabled) return null;
+        final cadence = duty?.cadence;
+        // A duty given a script while its command ran fires from its script
+        // only.
+        if (duty == null || !duty.enabled || cadence is! DutyCadenceScheduled) return null;
         if (duty.nextDueAt case final dueAt? when !dueAt.isAfter(now)) {
           final owner = await _owner(duty: duty);
           // The profile's recovery logs a missing orchestrator.
           if (owner == null) return null;
           await _duties.advance(
             dutyId: duty.id,
-            nextDueAt: switch (duty.cadence) {
-              DutyCadenceScheduled(:final schedule, :final timeZone) => _calculator.nextDueAfterRun(
-                schedule: schedule,
-                timeZone: timeZone,
-                now: now,
-              ),
-              DutyCadenceScript(:final everyMinutes) => now.add(Duration(minutes: everyMinutes)),
-            },
+            nextDueAt: _calculator.nextDueAfterRun(schedule: cadence.schedule, timeZone: cadence.timeZone, now: now),
           );
           return await _addItem(duty: duty, owner: owner, appended: commandResult);
         }
@@ -587,7 +587,7 @@ class DutyService({
     final trimmed = script.trim();
     if (trimmed.isEmpty) throw const DutyRefusedException(reason: DutyRefusal.blankScript);
     if (trimmed.length > maxScriptLength) throw const DutyRefusedException(reason: DutyRefusal.scriptTooLong);
-    if (everyMinutes < 1) throw const DutyRefusedException(reason: DutyRefusal.everyMinutesOutOfRange);
+    if (everyMinutes < 1 || everyMinutes > maxEveryMinutes) throw const DutyRefusedException(reason: DutyRefusal.everyMinutesOutOfRange);
     return DutyCadence.script(script: trimmed, everyMinutes: everyMinutes);
   }
 

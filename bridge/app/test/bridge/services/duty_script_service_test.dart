@@ -203,6 +203,17 @@ void main() {
     expect(details, endsWith("Its script printed:\n${"a" * DutyScriptService.maxOutputBytes}…"));
   });
 
+  test("output too large to keep, ending in blank lines, still fires", () async {
+    await createScript(script: "./noisy", everyMinutes: 1);
+    const blankTail = CommandStreamOutput(path: null, wordCount: 3, lastLines: ["", ""], text: null);
+    scripts.results.add(const ScheduledCommandExited(exitCode: 0, stdout: blankTail, stderr: _empty));
+
+    await runDueAt(at: now);
+
+    final details = (await work.itemsOf(sessionId: "seo")).single.details ?? fail("no details");
+    expect(details, endsWith("Its script printed:\n(It printed more than 16 KB.)"));
+  });
+
   test("three failed runs in a row tell Sesori once, and again only after a run that went well", () async {
     final duty = await createScript(script: "./flaky", everyMinutes: 1);
     Future<void> runOnce({required ScheduledCommandResult result}) async {
@@ -433,8 +444,12 @@ void main() {
 const CommandStreamOutput _empty = CommandStreamOutput(path: null, wordCount: 0, lastLines: [], text: "");
 
 ScheduledCommandResult _exited({required int exitCode, required String stdout, required String stderr}) {
-  CommandStreamOutput stream({required String text}) =>
-      CommandStreamOutput(path: null, wordCount: 0, lastLines: const LineSplitter().convert(text), text: text);
+  CommandStreamOutput stream({required String text}) => CommandStreamOutput(
+    path: null,
+    wordCount: text.split(RegExp(r"\s+")).where((word) => word.isNotEmpty).length,
+    lastLines: const LineSplitter().convert(text),
+    text: text,
+  );
   return ScheduledCommandExited(
     exitCode: exitCode,
     stdout: stream(text: stdout),

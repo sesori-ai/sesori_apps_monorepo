@@ -86,21 +86,20 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
             final owner? => _owner(value: owner),
             null => const DutyOwnerSesori(),
           },
-          cadence: switch ((args.schedule, args.script)) {
-            (final schedule?, null) => DutyCadence.scheduled(
+          cadence: switch ((args.schedule, args.timeZone, args.script, args.everyMinutes)) {
+            (final schedule?, final timeZone, null, null) => DutyCadence.scheduled(
               schedule: schedule,
               timeZone: requiredToolText(
-                value: args.timeZone ?? (throw const InvalidToolArguments(reason: "schedule needs time_zone.")),
+                value: timeZone ?? (throw const InvalidToolArguments(reason: "schedule needs time_zone.")),
                 field: "time_zone",
               ),
             ),
-            (null, final script?) => DutyCadence.script(
+            (null, null, final script?, final everyMinutes) => DutyCadence.script(
               script: script,
-              everyMinutes:
-                  args.everyMinutes ?? (throw const InvalidToolArguments(reason: "script needs every_minutes.")),
+              everyMinutes: everyMinutes ?? (throw const InvalidToolArguments(reason: "script needs every_minutes.")),
             ),
             _ => throw const InvalidToolArguments(
-              reason: "Give either schedule with time_zone, or script with every_minutes.",
+              reason: "Give either schedule with time_zone, or script with every_minutes, not both.",
             ),
           },
           template: WorkTemplate(
@@ -216,7 +215,7 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
       DutyRefusal.onceTimeInPast => "A once schedule's time has already passed.",
       DutyRefusal.blankScript => "script is empty.",
       DutyRefusal.scriptTooLong => "script is longer than ${DutyService.maxScriptLength} characters.",
-      DutyRefusal.everyMinutesOutOfRange => "every_minutes takes 1 or more minutes.",
+      DutyRefusal.everyMinutesOutOfRange => "every_minutes takes 1 to 10080 minutes (a week).",
       DutyRefusal.incompleteCadence =>
         "To turn a duty from a schedule to a script, give script and every_minutes; to turn it back, give schedule "
             "and time_zone.",

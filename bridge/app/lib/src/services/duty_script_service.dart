@@ -114,8 +114,12 @@ class DutyScriptService({
   /// What [stdout] printed, cut to [maxOutputBytes]; null when it printed
   /// nothing. Output too large to keep whole reads as its last lines.
   static String? _output({required CommandStreamOutput stdout}) {
-    final text = (stdout.text ?? stdout.lastLines.join("\n")).trim();
-    if (text.isEmpty) return null;
+    if (stdout.wordCount == 0) return null;
+    final text = switch ((stdout.text ?? stdout.lastLines.join("\n")).trim()) {
+      // Its last lines were blank.
+      "" => "(It printed more than 16 KB.)",
+      final kept => kept,
+    };
     final bytes = utf8.encode(text);
     if (bytes.length <= maxOutputBytes) return text;
     return "${utf8.decode(bytes.sublist(0, maxOutputBytes), allowMalformed: true)}…";
