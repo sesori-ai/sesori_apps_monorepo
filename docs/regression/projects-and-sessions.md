@@ -1099,8 +1099,8 @@ session in the same folder. Delete the disposable scratch sessions afterwards.
   toggles an already-On desired state to Off instead of retrying start, or
   starts the helper without establishing the desktop relay connection. A
   desktop session row cannot open its typed detail route, child-session
-  navigation loses project/session/read-only identity, the New session or root
-  file-changes action cannot reach its typed route, or desktop renders dead
+  navigation loses project/session/read-only identity, the New session
+  action cannot reach its typed route, or desktop renders dead
   voice/attachment controls instead of honoring declared capabilities.
 - A session row hides its time, loses the harness logo or its spoken harness
   name, misaligns titles between quiet and busy rows or between harnesses,
