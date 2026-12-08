@@ -157,6 +157,7 @@ import "routing/desktop_update_handlers.dart";
 import "routing/filesystem_suggestions_handler.dart";
 import "routing/fork_session_handler.dart";
 import "routing/get_agent_messages_handler.dart";
+import "routing/get_agent_skills_handler.dart";
 import "routing/get_agent_work_handler.dart";
 import "routing/get_agents_handler.dart";
 import "routing/get_base_branch_handler.dart";
@@ -192,6 +193,7 @@ import "routing/get_session_statuses_handler.dart";
 import "routing/get_session_tool_output_handler.dart";
 import "routing/get_sessions_handler.dart";
 import "routing/get_side_chats_handler.dart";
+import "routing/get_skills_handler.dart";
 import "routing/health_check_handler.dart";
 import "routing/hide_project_handler.dart";
 import "routing/lookup_page_handler.dart";
@@ -231,6 +233,7 @@ import "routing/send_to_session_handler.dart";
 import "routing/sesori_mcp/groups/agents/agent_tool_group.dart";
 import "routing/sesori_mcp/groups/duties/duty_tool_group.dart";
 import "routing/sesori_mcp/groups/inbox/inbox_tool_group.dart";
+import "routing/sesori_mcp/groups/learning/learning_tool_group.dart";
 import "routing/sesori_mcp/groups/messages/message_tool_group.dart";
 import "routing/sesori_mcp/groups/pages/page_tool_group.dart";
 import "routing/sesori_mcp/groups/tasks/scheduled_task_tool_group.dart";
@@ -251,6 +254,7 @@ import "routing/stop_background_command_handler.dart";
 import "routing/stop_pull_request_watch_handler.dart";
 import "routing/submit_inbox_page_handler.dart";
 import "routing/submit_page_handler.dart";
+import "routing/unshare_skill_handler.dart";
 import "routing/update_scheduled_task_handler.dart";
 import "routing/update_session_archive_status_handler.dart";
 import "runtime/plugin_runtime.dart";
@@ -270,6 +274,7 @@ import "services/duty_service.dart";
 import "services/inbox_answer_notice_builder.dart";
 import "services/inbox_service.dart";
 import "services/interrupted_turn_service.dart";
+import "services/learning_service.dart";
 import "services/legacy_task_adoption_service.dart";
 import "services/mcp_authentication_service.dart";
 import "services/mcp_service.dart";
@@ -1085,11 +1090,18 @@ class Orchestrator({
       notices: sessionNoticeService,
       clock: clock,
     );
+    final learningService = LearningService(
+      agents: _sesoriAgents,
+      learning: LearningRepository(files: const FilesystemApi(), directoryOf: sesoriProfileLearningDirectory),
+      notices: sessionNoticeService,
+      clock: clock,
+    );
     final dutyService = DutyService(
       agents: _sesoriAgents,
       duties: dutyRepository,
       workList: workListService,
       notices: sessionNoticeService,
+      learning: learningService,
       calculator: scheduledTaskOccurrenceCalculator,
       commands: scheduledCommandService,
       clock: clock,
@@ -1120,7 +1132,7 @@ class Orchestrator({
     );
     final sesoriAgentService = SesoriAgentService(
       agents: _sesoriAgents,
-      learning: LearningRepository(files: const FilesystemApi(), directoryOf: sesoriProfileLearningDirectory),
+      learning: learningService,
       setup: sesoriSetupService,
       sessionCreation: sessionCreationService,
       sessions: sessionRepository,
@@ -1147,6 +1159,7 @@ class Orchestrator({
       WorkToolGroup(work: workListService),
       InboxToolGroup(inbox: inboxService),
       DutyToolGroup(duties: dutyService),
+      LearningToolGroup(learning: learningService),
     ];
     // Launches grant groups by SesoriToolGroupIds before these are built.
     assert(
@@ -1302,6 +1315,9 @@ class Orchestrator({
         GetAgentMessagesHandler(messages: sesoriMessageService),
         GetAgentWorkHandler(work: workListService),
         GetCalendarHandler(duties: dutyService),
+        GetAgentSkillsHandler(learning: learningService),
+        GetSkillsHandler(learning: learningService),
+        UnshareSkillHandler(learning: learningService),
         GetInboxHandler(inbox: inboxService),
         OpenInboxPageHandler(inbox: inboxService),
         SubmitInboxPageHandler(inbox: inboxService),
