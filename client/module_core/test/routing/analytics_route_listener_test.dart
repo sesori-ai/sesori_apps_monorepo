@@ -117,6 +117,8 @@ void main() {
       AppRouteDef.settingsProfile,
       AppRouteDef.settingsComputers,
       AppRouteDef.settingsProjects,
+      AppRouteDef.settingsCheckIns,
+      AppRouteDef.settingsSkills,
       AppRouteDef.archivedSessions,
       AppRouteDef.newSession,
       AppRouteDef.sessionDetail,

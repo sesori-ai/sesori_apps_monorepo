@@ -246,7 +246,9 @@ void main() {
       expect((children[2] as GoRoute).path, "profile");
       expect((children[3] as GoRoute).path, "computers");
       expect((children[4] as GoRoute).path, "projects");
-      expect(children, hasLength(5));
+      expect((children[5] as GoRoute).path, "check-ins");
+      expect((children[6] as GoRoute).path, "skills");
+      expect(children, hasLength(7));
       final harnessShell = _signedInRoutes().whereType<ShellRoute>().singleWhere(
         (shell) => shell.routes.whereType<GoRoute>().any((route) => route.path == AppRouteDef.settingsHarnesses.path),
       );
@@ -368,6 +370,8 @@ void main() {
           AppRouteDef.settingsProfile.path,
           AppRouteDef.settingsComputers.path,
           AppRouteDef.settingsProjects.path,
+          AppRouteDef.settingsCheckIns.path,
+          AppRouteDef.settingsSkills.path,
         ]),
       );
     });

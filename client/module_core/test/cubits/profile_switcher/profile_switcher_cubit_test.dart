@@ -15,12 +15,14 @@ const _harness = SesoriEligibleHarness(pluginId: "codex", name: "Codex", availab
 const _main = SesoriProfileSummary(
   id: "main",
   name: "Main",
+  pluginId: "claude",
   openCount: 0,
   orchestrator: SesoriOrchestratorSummary(projectId: "scratch", sessionId: "orchestrator-main"),
 );
 const _game = SesoriProfileSummary(
   id: "game",
   name: "Game idea",
+  pluginId: "claude",
   openCount: 2,
   orchestrator: SesoriOrchestratorSummary(projectId: "scratch", sessionId: "orchestrator-game"),
 );
@@ -156,6 +158,7 @@ void main() {
     const added = SesoriProfileSummary(
       id: "added",
       name: "Added",
+      pluginId: "claude",
       openCount: 0,
       orchestrator: SesoriOrchestratorSummary(projectId: "scratch", sessionId: "orchestrator-added"),
     );

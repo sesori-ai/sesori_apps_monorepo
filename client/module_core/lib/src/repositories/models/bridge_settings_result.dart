@@ -98,3 +98,15 @@ final class const PreventSleepSettingsMutationUncertain() extends PreventSleepSe
 
 final class const PreventSleepSettingsMutationFailure({required final ApiError error})
     extends PreventSleepSettingsMutationResult;
+
+/// The outcome of replacing the check-in settings of the whole computer.
+sealed class const CheckInsSettingsMutationResult();
+
+/// The bridge's committed settings.
+final class const CheckInsSettingsMutationCommitted({required final CheckInSettings settings})
+    extends CheckInsSettingsMutationResult;
+
+final class const CheckInsSettingsMutationUncertain() extends CheckInsSettingsMutationResult;
+
+final class const CheckInsSettingsMutationFailure({required final ApiError error})
+    extends CheckInsSettingsMutationResult;

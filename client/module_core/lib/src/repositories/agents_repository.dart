@@ -35,4 +35,12 @@ class AgentsRepository({required final AgentsApi _api}) {
 
   /// [agentId]'s instructions, its own skills and the ones everyone shares.
   Future<ApiResponse<SesoriAgentSkills>> loadSkills({required String agentId}) => _api.getSkills(agentId: agentId);
+
+  /// Every skill of [profileId], oldest first, whoever loads it.
+  Future<ApiResponse<List<SesoriSkill>>> listProfileSkills({required String profileId}) async {
+    return switch (await _api.listSkills(profileId: profileId)) {
+      SuccessResponse(:final data) => ApiResponse.success(data.skills),
+      ErrorResponse(:final error) => ApiResponse.error(error),
+    };
+  }
 }

@@ -207,6 +207,8 @@ void main() {
       AppRouteDef.settingsProfile: "/settings/profile",
       AppRouteDef.settingsComputers: "/settings/computers",
       AppRouteDef.settingsProjects: "/settings/projects",
+      AppRouteDef.settingsCheckIns: "/settings/check-ins",
+      AppRouteDef.settingsSkills: "/settings/skills",
       AppRouteDef.archivedSessions: "/archived-sessions",
       AppRouteDef.archivedSessionDetail: "/archived-sessions/p1/s1",
       AppRouteDef.scheduledTasks: "/scheduled-tasks",

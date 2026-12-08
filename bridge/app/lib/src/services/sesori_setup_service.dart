@@ -201,6 +201,7 @@ class SesoriSetupService({
     return SesoriProfileSummary(
       id: profile.id,
       name: profile.name,
+      pluginId: profile.orchestratorPluginId,
       openCount: questions + todos,
       orchestrator: session,
     );

@@ -9531,6 +9531,234 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Main'**
   String get sesoriDefaultProfileName;
+
+  /// Title of the Settings section for the open Sesori profile. The profile is its name.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori · {profile}'**
+  String settingsSesoriSection(String profile);
+
+  /// Settings row naming the coding harness the open Sesori profile runs on; its value is the harness's name.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori\'s AI'**
+  String get settingsSesoriAi;
+
+  /// Shown on Settings › Check-ins or Skills while no Sesori profile is open.
+  ///
+  /// In en, this message translates to:
+  /// **'Open a Sesori profile to change its settings.'**
+  String get settingsSesoriNoProfile;
+
+  /// Button on a Sesori settings row that failed to load; loads it again.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get settingsSesoriRetry;
+
+  /// Title of the Settings page for how often Sesori checks in by itself, and of the Settings row that opens it.
+  ///
+  /// In en, this message translates to:
+  /// **'Check-ins'**
+  String get settingsCheckInsTitle;
+
+  /// Value of the Settings › Check-ins row when the daily limit is zero, so Sesori never checks in by itself.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get settingsCheckInsOff;
+
+  /// Value of the Settings › Check-ins row. The interval is a duration such as '2 hours'.
+  ///
+  /// In en, this message translates to:
+  /// **'Every {interval}'**
+  String settingsCheckInsEverySummary(String interval);
+
+  /// A check-in interval shorter than an hour.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min'**
+  String settingsCheckInsMinutes(int minutes);
+
+  /// A check-in interval of whole hours.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours, plural, =1{1 hour} other{{hours} hours}}'**
+  String settingsCheckInsHours(int hours);
+
+  /// Section title on Settings › Check-ins above how often and when Sesori checks in.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori checks in by itself'**
+  String get settingsCheckInsSesoriSection;
+
+  /// Row title on Settings › Check-ins; its value is how long Sesori waits between check-ins.
+  ///
+  /// In en, this message translates to:
+  /// **'Every'**
+  String get settingsCheckInsEvery;
+
+  /// Accessibility label of the minus button on the Every row, which shortens the time between check-ins.
+  ///
+  /// In en, this message translates to:
+  /// **'Check in more often'**
+  String get settingsCheckInsMoreOften;
+
+  /// Accessibility label of the plus button on the Every row, which lengthens the time between check-ins.
+  ///
+  /// In en, this message translates to:
+  /// **'Check in less often'**
+  String get settingsCheckInsLessOften;
+
+  /// Switch row on Settings › Check-ins: when on, check-ins run only between the From and Until times below it.
+  ///
+  /// In en, this message translates to:
+  /// **'Only between'**
+  String get settingsCheckInsOnlyBetween;
+
+  /// Time row on Settings › Check-ins: the time of day check-ins may start.
+  ///
+  /// In en, this message translates to:
+  /// **'From'**
+  String get settingsCheckInsFrom;
+
+  /// Time row on Settings › Check-ins: the time of day check-ins stop.
+  ///
+  /// In en, this message translates to:
+  /// **'Until'**
+  String get settingsCheckInsUntil;
+
+  /// Row title on Settings › Check-ins; its value is how many check-ins and agent wake-ups may run in a day.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily limit'**
+  String get settingsCheckInsDailyLimit;
+
+  /// Value of the Daily limit row.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Off} =1{1 a day} other{{count} a day}}'**
+  String settingsCheckInsPerDay(int count);
+
+  /// Accessibility label of the minus button on the Daily limit row.
+  ///
+  /// In en, this message translates to:
+  /// **'Lower the daily limit'**
+  String get settingsCheckInsLowerLimit;
+
+  /// Accessibility label of the plus button on the Daily limit row.
+  ///
+  /// In en, this message translates to:
+  /// **'Raise the daily limit'**
+  String get settingsCheckInsRaiseLimit;
+
+  /// Line under the check-in rows when a change could not be saved and the rows went back to the saved settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save. Your last saved settings are back.'**
+  String get settingsCheckInsSaveFailed;
+
+  /// Line under the check-in rows while From and Until are the same time, which is not saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a start and an end that differ.'**
+  String get settingsCheckInsEmptyWindow;
+
+  /// Row on Settings › Check-ins when the settings could not be loaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load check-ins'**
+  String get settingsCheckInsLoadFailed;
+
+  /// Section title on Settings › Check-ins listing the profile's agents and whether they run.
+  ///
+  /// In en, this message translates to:
+  /// **'Agents'**
+  String get settingsCheckInsAgents;
+
+  /// Subtitle of an agent on Settings › Check-ins that is not paused.
+  ///
+  /// In en, this message translates to:
+  /// **'Running'**
+  String get settingsCheckInsAgentRunning;
+
+  /// Subtitle of an agent on Settings › Check-ins that paused itself. The reason is the agent's own words.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused by itself · {reason}'**
+  String settingsCheckInsAgentPaused(String reason);
+
+  /// Row on Settings › Check-ins when the profile has no agents.
+  ///
+  /// In en, this message translates to:
+  /// **'No agents yet'**
+  String get settingsCheckInsNoAgents;
+
+  /// Row on Settings › Check-ins or Skills when the profile's agents and skills could not be loaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load agents'**
+  String get settingsCheckInsAgentsLoadFailed;
+
+  /// Note at the bottom of Settings › Check-ins.
+  ///
+  /// In en, this message translates to:
+  /// **'Agents set their own rhythm within your limits and can pause themselves when stuck.'**
+  String get settingsCheckInsFooter;
+
+  /// Title of the Settings page listing what Sesori and its agents learned, and of the Settings row that opens it.
+  ///
+  /// In en, this message translates to:
+  /// **'Skills'**
+  String get settingsSkillsTitle;
+
+  /// Section title on Settings › Skills for skills every agent and Sesori load.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone · Sesori and all agents'**
+  String get settingsSkillsEveryone;
+
+  /// Section title on Settings › Skills for skills only Sesori loads.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori only'**
+  String get settingsSkillsSesoriOnly;
+
+  /// Section title on Settings › Skills for the skills each agent loads.
+  ///
+  /// In en, this message translates to:
+  /// **'Agents'**
+  String get settingsSkillsAgents;
+
+  /// Subtitle of a skill Sesori wrote. The day is a date such as '2 Dec' or 'Today'.
+  ///
+  /// In en, this message translates to:
+  /// **'Learned by Sesori · {day}'**
+  String settingsSkillsLearnedBySesori(String day);
+
+  /// Subtitle of a skill an agent wrote. The agent is its name; the day is a date such as '2 Dec' or 'Today'.
+  ///
+  /// In en, this message translates to:
+  /// **'Learned by {agent} · {day}'**
+  String settingsSkillsLearnedByAgent(String agent, String day);
+
+  /// Title of an agent's row on Settings › Skills.
+  ///
+  /// In en, this message translates to:
+  /// **'{agent} · {count, plural, =1{1 skill} other{{count} skills}}'**
+  String settingsSkillsAgentCount(String agent, int count);
+
+  /// Subtitle of an agent's row on Settings › Skills: its newest skill and the day it was learned.
+  ///
+  /// In en, this message translates to:
+  /// **'Newest: {skill} · {day}'**
+  String settingsSkillsAgentNewest(String skill, String day);
+
+  /// Shown on Settings › Skills while the profile has no skills.
+  ///
+  /// In en, this message translates to:
+  /// **'What Sesori and its agents learn shows here.'**
+  String get settingsSkillsEmpty;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

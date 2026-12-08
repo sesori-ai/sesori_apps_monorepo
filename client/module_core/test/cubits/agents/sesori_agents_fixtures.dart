@@ -11,10 +11,17 @@ class MockCalendarRepository() extends Mock implements CalendarRepository;
 const mainProfile = SesoriProfileSummary(
   id: "main",
   name: "Main",
+  pluginId: "claude",
   openCount: 0,
   orchestrator: SesoriOrchestratorSummary(projectId: "scratch", sessionId: "sesori-session"),
 );
-const workProfile = SesoriProfileSummary(id: "work", name: "Work", openCount: 0, orchestrator: null);
+const workProfile = SesoriProfileSummary(
+  id: "work",
+  name: "Work",
+  pluginId: "claude",
+  openCount: 0,
+  orchestrator: null,
+);
 
 SesoriComputerState readyComputer({required SesoriProfileSummary profile}) => SesoriComputerState.ready(
   bridgeId: "computer-a",

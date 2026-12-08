@@ -50,6 +50,8 @@ enum AppRouteDef(final String path) {
   settingsDefaultInput("/settings/default-input"),
   settingsComputers("/settings/computers"),
   settingsProjects("/settings/projects"),
+  settingsCheckIns("/settings/check-ins"),
+  settingsSkills("/settings/skills"),
   settingsHarnesses("/settings/harnesses"),
   settingsHarnessDetail("/settings/harnesses/:$pluginIdPathParam"),
   settingsProfile("/settings/profile"),
@@ -101,6 +103,8 @@ sealed class const AppRoute() {
   const factory settingsDefaultInput() = AppRouteSettingsDefaultInput;
   const factory settingsComputers() = AppRouteSettingsComputers;
   const factory settingsProjects() = AppRouteSettingsProjects;
+  const factory settingsCheckIns() = AppRouteSettingsCheckIns;
+  const factory settingsSkills() = AppRouteSettingsSkills;
   const factory settingsHarnesses({
     required HarnessSettingsPresentation presentation,
   }) = AppRouteSettingsHarnesses;
@@ -154,6 +158,8 @@ sealed class const AppRoute() {
       AppRouteDef.settingsDefaultInput => const AppRoute.settingsDefaultInput(),
       AppRouteDef.settingsComputers => const AppRoute.settingsComputers(),
       AppRouteDef.settingsProjects => const AppRoute.settingsProjects(),
+      AppRouteDef.settingsCheckIns => const AppRoute.settingsCheckIns(),
+      AppRouteDef.settingsSkills => const AppRoute.settingsSkills(),
       AppRouteDef.settingsHarnesses => AppRouteSettingsHarnesses.fromParams(queryParams: queryParams),
       AppRouteDef.settingsHarnessDetail => AppRouteSettingsHarnessDetail.fromParams(
         pathParams: pathParams,
@@ -264,6 +270,22 @@ class const AppRouteSettingsComputers() extends AppRoute {
 class const AppRouteSettingsProjects() extends AppRoute {
   @override
   AppRouteDef get def => AppRouteDef.settingsProjects;
+
+  @override
+  String buildPath() => def.path;
+}
+
+class const AppRouteSettingsCheckIns() extends AppRoute {
+  @override
+  AppRouteDef get def => AppRouteDef.settingsCheckIns;
+
+  @override
+  String buildPath() => def.path;
+}
+
+class const AppRouteSettingsSkills() extends AppRoute {
+  @override
+  AppRouteDef get def => AppRouteDef.settingsSkills;
 
   @override
   String buildPath() => def.path;

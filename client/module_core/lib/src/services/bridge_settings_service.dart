@@ -75,6 +75,9 @@ class BridgeSettingsService({
   Future<PreventSleepSettingsMutationResult> updatePreventSleep({required bool enabled}) =>
       _repository.updatePreventSleep(enabled: enabled);
 
+  Future<CheckInsSettingsMutationResult> updateCheckIns({required CheckInSettings settings}) =>
+      _repository.updateCheckIns(settings: settings);
+
   void _onConnectionStatus(ConnectionStatus status) {
     if (status is ConnectionConnected) unawaited(_loadOnConnect());
   }

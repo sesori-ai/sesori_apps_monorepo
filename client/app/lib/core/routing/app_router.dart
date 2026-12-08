@@ -20,6 +20,7 @@ import "../../features/sesori/sesori_new_profile_screen.dart";
 import "../../features/sesori/sesori_placeholder_screen.dart";
 import "../../features/session_detail/session_detail_screen.dart";
 import "../../features/session_list/archived_sessions_artwork.dart";
+import "../../features/settings/check_ins_settings_screen.dart";
 import "../../features/settings/computers_screen.dart";
 import "../../features/settings/default_input_settings_screen.dart";
 import "../../features/settings/harnesses_settings_screen.dart";
@@ -27,6 +28,7 @@ import "../../features/settings/notification_settings_screen.dart";
 import "../../features/settings/profile_screen.dart";
 import "../../features/settings/projects_settings_screen.dart";
 import "../../features/settings/settings_screen.dart";
+import "../../features/settings/skills_settings_screen.dart";
 import "../../features/splash/splash_screen.dart";
 import "../di/injection.dart";
 import "circular_reveal_page.dart";
@@ -50,6 +52,8 @@ const _settingsNotificationsRouteSegment = "notifications";
 const _settingsProfileRouteSegment = "profile";
 const _settingsComputersRouteSegment = "computers";
 const _settingsProjectsRouteSegment = "projects";
+const _settingsCheckInsRouteSegment = "check-ins";
+const _settingsSkillsRouteSegment = "skills";
 const _sesoriAgentsRouteSegment = "agents";
 const _sesoriCalendarRouteSegment = "calendar";
 const _sesoriNewProfileRouteSegment = "new-profile";
@@ -137,6 +141,8 @@ extension on AppRoute {
       AppRouteSettingsProfile() => const ProfileScreen(),
       AppRouteSettingsComputers() => const ComputersScreen(),
       AppRouteSettingsProjects() => const ProjectsSettingsScreen(),
+      AppRouteSettingsCheckIns() => const CheckInsSettingsScreen(),
+      AppRouteSettingsSkills() => const SkillsSettingsScreen(),
       AppRouteScheduledTasks() => const ScheduledTasksScreen(),
       AppRouteScheduledTaskDetail(:final taskId) => ScheduledTaskDetailScreen(
         key: ValueKey("scheduled-task-detail-$taskId"),
@@ -543,6 +549,14 @@ List<RouteBase> _buildSignedInRoutes({required GlobalKey<NavigatorState> session
         GoRoute(
           path: _settingsProjectsRouteSegment,
           builder: (context, state) => AppRouteDef.settingsProjects._buildScreen(context: context, state: state),
+        ),
+        GoRoute(
+          path: _settingsCheckInsRouteSegment,
+          builder: (context, state) => AppRouteDef.settingsCheckIns._buildScreen(context: context, state: state),
+        ),
+        GoRoute(
+          path: _settingsSkillsRouteSegment,
+          builder: (context, state) => AppRouteDef.settingsSkills._buildScreen(context: context, state: state),
         ),
       ],
     ),

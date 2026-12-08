@@ -258,8 +258,14 @@ void main() {
   });
 
   group("profile sheet", () {
-    const main = SesoriProfileSummary(id: "main", name: "Main", openCount: 3, orchestrator: null);
-    const game = SesoriProfileSummary(id: "game", name: "Game idea", openCount: 2, orchestrator: null);
+    const main = SesoriProfileSummary(id: "main", name: "Main", pluginId: "claude", openCount: 3, orchestrator: null);
+    const game = SesoriProfileSummary(
+      id: "game",
+      name: "Game idea",
+      pluginId: "claude",
+      openCount: 2,
+      orchestrator: null,
+    );
 
     Future<({_MockProfileSwitcherCubit cubit, List<String> newProfiles})> openSheet(WidgetTester tester) async {
       final cubit = _MockProfileSwitcherCubit();
