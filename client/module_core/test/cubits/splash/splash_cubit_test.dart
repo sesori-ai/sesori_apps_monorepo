@@ -24,7 +24,7 @@ void main() {
       expect(cubit.state, isA<SplashInitializing>());
     });
 
-    test("emits SplashReady(projects) when local session appears valid", () async {
+    test("emits SplashReady(sesori) when local session appears valid", () async {
       when(authSession.hasLocallyValidSession).thenAnswer((_) async => true);
       when(() => authSession.restoreLocalSession()).thenAnswer((_) async => true);
 
@@ -35,7 +35,7 @@ void main() {
       final state = await completed;
 
       expect(state, isA<SplashReady>());
-      expect((state as SplashReady).route, isA<AppRouteHome>());
+      expect((state as SplashReady).route, isA<AppRouteSesori>());
       verify(() => authSession.restoreLocalSession()).called(1);
       verifyNever(() => authSession.restoreSession());
     });

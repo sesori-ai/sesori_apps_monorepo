@@ -1,0 +1,101 @@
+import "dart:async";
+
+import "package:mocktail/mocktail.dart";
+import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_dart_core/testing.dart";
+import "package:sesori_shared/sesori_shared.dart";
+import "package:test/test.dart";
+
+class _MockInboxApi() extends Mock implements InboxApi;
+
+SesoriInboxPage _page({required String id, required SesoriInboxPageState state}) => SesoriInboxPage(
+  page: PendingPage(
+    id: id,
+    sessionId: "orchestrator",
+    displaySessionId: null,
+    title: "Page",
+    intro: null,
+    sections: [],
+  ),
+  priority: SesoriInboxPriority.normal,
+  forAgent: null,
+  createdAt: 1,
+  openedAt: null,
+  state: state,
+);
+
+SesoriInboxTodo _todo({required String id, required SesoriInboxTodoState state}) => SesoriInboxTodo(
+  id: id,
+  title: "To-do",
+  details: "",
+  priority: SesoriInboxPriority.normal,
+  forAgent: null,
+  createdAt: 1,
+  state: state,
+);
+
+void main() {
+  late _MockInboxApi api;
+  late MockConnectionService connectionService;
+  late StreamController<SseEvent> events;
+  late InboxRepository repository;
+
+  setUp(() {
+    api = _MockInboxApi();
+    connectionService = MockConnectionService();
+    events = StreamController<SseEvent>.broadcast();
+    when(() => connectionService.events).thenAnswer((_) => events.stream);
+    repository = InboxRepository(api: api, connectionService: connectionService);
+  });
+
+  tearDown(() => events.close());
+
+  test("counts the pages and To-dos that still wait", () async {
+    when(() => api.getInbox(profileId: "main")).thenAnswer(
+      (_) async => ApiResponse.success(
+        SesoriInbox(
+          pages: [
+            _page(id: "p1", state: const SesoriInboxPageState.pending()),
+            _page(id: "p2", state: const SesoriInboxPageState.pending()),
+            _page(
+              id: "p3",
+              state: const SesoriInboxPageState.answered(answers: [], note: null, settledAt: 2),
+            ),
+          ],
+          todos: [
+            _todo(id: "t1", state: const SesoriInboxTodoState.open()),
+            _todo(id: "t2", state: const SesoriInboxTodoState.done(note: null, settledAt: 2)),
+            _todo(
+              id: "t3",
+              state: const SesoriInboxTodoState.cantDo(note: "No access", settledAt: 2),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final response = await repository.loadCounts(profileId: "main");
+
+    expect(response, ApiResponse.success(const InboxCounts(profileId: "main", questions: 2, todos: 1)));
+  });
+
+  test("passes a failed load on", () async {
+    final failure = ApiResponse<SesoriInbox>.error(ApiError.generic());
+    when(() => api.getInbox(profileId: "main")).thenAnswer((_) async => failure);
+
+    expect(await repository.loadCounts(profileId: "main"), isA<ErrorResponse<InboxCounts>>());
+  });
+
+  test("turns the bridge's count events into counts and ignores other events", () async {
+    final counts = <InboxCounts>[];
+    final subscription = repository.countChanges.listen(counts.add);
+    addTearDown(subscription.cancel);
+
+    events
+      ..add(SseEvent(data: const SesoriSseEvent.scheduledTasksChanged()))
+      ..add(SseEvent(data: const SesoriSseEvent.sesoriInboxCounts(profileId: "main", questions: 3, todos: 0)));
+    await pumpEventQueue();
+
+    expect(counts, const [InboxCounts(profileId: "main", questions: 3, todos: 0)]);
+  });
+}

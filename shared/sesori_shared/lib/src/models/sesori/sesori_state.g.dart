@@ -34,7 +34,11 @@ _SesoriProfileSummary _$SesoriProfileSummaryFromJson(Map json) =>
       id: json['id'] as String,
       name: json['name'] as String,
       openCount: (json['openCount'] as num).toInt(),
-      orchestratorMissing: json['orchestratorMissing'] as bool,
+      orchestrator: json['orchestrator'] == null
+          ? null
+          : SesoriOrchestratorSummary.fromJson(
+              Map<String, dynamic>.from(json['orchestrator'] as Map),
+            ),
     );
 
 Map<String, dynamic> _$SesoriProfileSummaryToJson(
@@ -43,7 +47,20 @@ Map<String, dynamic> _$SesoriProfileSummaryToJson(
   'id': instance.id,
   'name': instance.name,
   'openCount': instance.openCount,
-  'orchestratorMissing': instance.orchestratorMissing,
+  'orchestrator': ?instance.orchestrator?.toJson(),
+};
+
+_SesoriOrchestratorSummary _$SesoriOrchestratorSummaryFromJson(Map json) =>
+    _SesoriOrchestratorSummary(
+      projectId: json['projectId'] as String,
+      sessionId: json['sessionId'] as String,
+    );
+
+Map<String, dynamic> _$SesoriOrchestratorSummaryToJson(
+  _SesoriOrchestratorSummary instance,
+) => <String, dynamic>{
+  'projectId': instance.projectId,
+  'sessionId': instance.sessionId,
 };
 
 _SesoriEligibleHarness _$SesoriEligibleHarnessFromJson(Map json) =>

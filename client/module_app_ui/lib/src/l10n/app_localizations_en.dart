@@ -5216,4 +5216,127 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get questionPageImageUnavailable => 'Image unavailable';
+
+  @override
+  String sesoriHomeTitle(String profile) {
+    return 'Sesori · $profile';
+  }
+
+  @override
+  String get sesoriTabChat => 'Chat';
+
+  @override
+  String get sesoriTabQuestions => 'Questions';
+
+  @override
+  String get sesoriTabTodos => 'To-dos';
+
+  @override
+  String sesoriTabWaiting(String tab, int count) {
+    return '$tab, $count waiting';
+  }
+
+  @override
+  String get sesoriAgents => 'Agents';
+
+  @override
+  String get sesoriCalendar => 'Calendar';
+
+  @override
+  String get sesoriAgentsPlaceholder => 'The agents Sesori runs for you will show here.';
+
+  @override
+  String get sesoriCalendarPlaceholder => 'What Sesori and its agents have planned will show here.';
+
+  @override
+  String sesoriQuestionsPlaceholder(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count questions wait for you.',
+      one: '1 question waits for you.',
+      zero: 'No questions wait for you.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sesoriTodosPlaceholder(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count To-dos wait for you.',
+      one: '1 To-do waits for you.',
+      zero: 'No To-dos wait for you.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get sesoriInboxComingSoon => 'You\'ll answer them here in a coming update. Sesori asks in the chat meanwhile.';
+
+  @override
+  String get sesoriConnecting => 'Waiting for your computer…';
+
+  @override
+  String get sesoriConnectingBody =>
+      'Sesori opens once your computer is connected. Not set up yet? Open sessions to connect it.';
+
+  @override
+  String get sesoriOpenSessions => 'Open sessions';
+
+  @override
+  String get sesoriUpdateTitle => 'Update Sesori on this computer';
+
+  @override
+  String sesoriUpdateBody(String version) {
+    return 'This computer runs Sesori $version. Sesori\'s chat needs version 2.0 or newer.';
+  }
+
+  @override
+  String get sesoriLoadFailed => 'Couldn\'t load Sesori from your computer.';
+
+  @override
+  String get sesoriRetry => 'Try again';
+
+  @override
+  String get sesoriRestartingTitle => 'Sesori is restarting…';
+
+  @override
+  String get sesoriRestartingBody => 'Sesori\'s chat comes back when the bridge on your computer starts again.';
+
+  @override
+  String get sesoriFirstRunTitle => 'Meet Sesori';
+
+  @override
+  String get sesoriFirstRunIntro => 'Sesori runs your agents and keeps you posted. Pick the AI it thinks with.';
+
+  @override
+  String get sesoriFirstRunFound => 'Found on this computer';
+
+  @override
+  String get sesoriFirstRunReady => 'Ready';
+
+  @override
+  String get sesoriFirstRunNotSetUp => 'Not set up';
+
+  @override
+  String get sesoriFirstRunHow => 'How';
+
+  @override
+  String get sesoriFirstRunUse => 'Use';
+
+  @override
+  String sesoriFirstRunFailed(String harness) {
+    return 'Couldn\'t start Sesori on $harness. Try again or pick another.';
+  }
+
+  @override
+  String get sesoriFirstRunNone => 'No AI on this computer can run Sesori yet. Set one up in Settings.';
+
+  @override
+  String get sesoriFirstRunFooter => 'You can change this later in Settings › Sesori\'s AI.';
+
+  @override
+  String get sesoriDefaultProfileName => 'Main';
 }

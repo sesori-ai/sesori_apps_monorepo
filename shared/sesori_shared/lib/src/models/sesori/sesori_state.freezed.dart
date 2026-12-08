@@ -179,8 +179,10 @@ as List<SesoriEligibleHarness>,
 mixin _$SesoriProfileSummary {
 
  String get id; String get name;/// How many of the profile's questions and To-dos wait for the user.
- int get openCount;/// Whether the profile has no orchestrator, so its chat has no session.
- bool get orchestratorMissing;
+ int get openCount;/// The session the profile's chat shows, or null while the profile has no
+/// orchestrator: setup failed after storing it, and the bridge starts a
+/// new one at its next start.
+ SesoriOrchestratorSummary? get orchestrator;
 /// Create a copy of SesoriProfileSummary
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -194,20 +196,20 @@ $SesoriProfileSummaryCopyWith<SesoriProfileSummary> get copyWith => _$SesoriProf
 @override
 bool operator ==(Object other) {
   final _this = this as SesoriProfileSummary;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriProfileSummary&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.openCount, _this.openCount) || other.openCount == _this.openCount)&&(identical(other.orchestratorMissing, _this.orchestratorMissing) || other.orchestratorMissing == _this.orchestratorMissing));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriProfileSummary&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.openCount, _this.openCount) || other.openCount == _this.openCount)&&(identical(other.orchestrator, _this.orchestrator) || other.orchestrator == _this.orchestrator));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as SesoriProfileSummary;
-  return Object.hash(runtimeType,_this.id,_this.name,_this.openCount,_this.orchestratorMissing);
+  return Object.hash(runtimeType,_this.id,_this.name,_this.openCount,_this.orchestrator);
 }
 
 @override
 String toString() {
   final _this = this as SesoriProfileSummary;
-  return 'SesoriProfileSummary(id: ${_this.id}, name: ${_this.name}, openCount: ${_this.openCount}, orchestratorMissing: ${_this.orchestratorMissing})';
+  return 'SesoriProfileSummary(id: ${_this.id}, name: ${_this.name}, openCount: ${_this.openCount}, orchestrator: ${_this.orchestrator})';
 }
 
 
@@ -218,11 +220,11 @@ abstract mixin class $SesoriProfileSummaryCopyWith<$Res>  {
   factory $SesoriProfileSummaryCopyWith(SesoriProfileSummary value, $Res Function(SesoriProfileSummary) _then) = _$SesoriProfileSummaryCopyWithImpl;
 @useResult
 $Res call({
- String id, String name, int openCount, bool orchestratorMissing
+ String id, String name, int openCount, SesoriOrchestratorSummary? orchestrator
 });
 
 
-
+$SesoriOrchestratorSummaryCopyWith<$Res>? get orchestrator;
 
 }
 /// @nodoc
@@ -235,16 +237,28 @@ class _$SesoriProfileSummaryCopyWithImpl<$Res>
 
 /// Create a copy of SesoriProfileSummary
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? openCount = null,Object? orchestratorMissing = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? openCount = null,Object? orchestrator = freezed,}) {
   return _then(SesoriProfileSummary(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,openCount: null == openCount ? _self.openCount : openCount // ignore: cast_nullable_to_non_nullable
-as int,orchestratorMissing: null == orchestratorMissing ? _self.orchestratorMissing : orchestratorMissing // ignore: cast_nullable_to_non_nullable
-as bool,
+as int,orchestrator: freezed == orchestrator ? _self.orchestrator : orchestrator // ignore: cast_nullable_to_non_nullable
+as SesoriOrchestratorSummary?,
   ));
 }
+/// Create a copy of SesoriProfileSummary
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$SesoriOrchestratorSummaryCopyWith<$Res>? get orchestrator {
+    if (_self.orchestrator == null) {
+    return null;
+  }
 
+  return $SesoriOrchestratorSummaryCopyWith<$Res>(_self.orchestrator!, (value) {
+    return _then(_self.copyWith(orchestrator: value));
+  });
+}
 }
 
 
@@ -253,15 +267,17 @@ as bool,
 @JsonSerializable()
 
 class _SesoriProfileSummary implements SesoriProfileSummary {
-  const _SesoriProfileSummary({required this.id, required this.name, required this.openCount, required this.orchestratorMissing});
+  const _SesoriProfileSummary({required this.id, required this.name, required this.openCount, required this.orchestrator});
   factory _SesoriProfileSummary.fromJson(Map<String, dynamic> json) => _$SesoriProfileSummaryFromJson(json);
 
 @override final  String id;
 @override final  String name;
 /// How many of the profile's questions and To-dos wait for the user.
 @override final  int openCount;
-/// Whether the profile has no orchestrator, so its chat has no session.
-@override final  bool orchestratorMissing;
+/// The session the profile's chat shows, or null while the profile has no
+/// orchestrator: setup failed after storing it, and the bridge starts a
+/// new one at its next start.
+@override final  SesoriOrchestratorSummary? orchestrator;
 
 /// Create a copy of SesoriProfileSummary
 /// with the given fields replaced by the non-null parameter values.
@@ -276,18 +292,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriProfileSummary&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.openCount, openCount) || other.openCount == openCount)&&(identical(other.orchestratorMissing, orchestratorMissing) || other.orchestratorMissing == orchestratorMissing));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriProfileSummary&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.openCount, openCount) || other.openCount == openCount)&&(identical(other.orchestrator, orchestrator) || other.orchestrator == orchestrator));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,name,openCount,orchestratorMissing);
+    return Object.hash(runtimeType,id,name,openCount,orchestrator);
 }
 
 @override
 String toString() {
-    return 'SesoriProfileSummary(id: $id, name: $name, openCount: $openCount, orchestratorMissing: $orchestratorMissing)';
+    return 'SesoriProfileSummary(id: $id, name: $name, openCount: $openCount, orchestrator: $orchestrator)';
 }
 
 
@@ -298,11 +314,11 @@ abstract mixin class _$SesoriProfileSummaryCopyWith<$Res> implements $SesoriProf
   factory _$SesoriProfileSummaryCopyWith(_SesoriProfileSummary value, $Res Function(_SesoriProfileSummary) _then) = __$SesoriProfileSummaryCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String name, int openCount, bool orchestratorMissing
+ String id, String name, int openCount, SesoriOrchestratorSummary? orchestrator
 });
 
 
-
+@override $SesoriOrchestratorSummaryCopyWith<$Res>? get orchestrator;
 
 }
 /// @nodoc
@@ -315,13 +331,169 @@ class __$SesoriProfileSummaryCopyWithImpl<$Res>
 
 /// Create a copy of SesoriProfileSummary
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? openCount = null,Object? orchestratorMissing = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? openCount = null,Object? orchestrator = freezed,}) {
   return _then(_SesoriProfileSummary(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,openCount: null == openCount ? _self.openCount : openCount // ignore: cast_nullable_to_non_nullable
-as int,orchestratorMissing: null == orchestratorMissing ? _self.orchestratorMissing : orchestratorMissing // ignore: cast_nullable_to_non_nullable
-as bool,
+as int,orchestrator: freezed == orchestrator ? _self.orchestrator : orchestrator // ignore: cast_nullable_to_non_nullable
+as SesoriOrchestratorSummary?,
+  ));
+}
+
+/// Create a copy of SesoriProfileSummary
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$SesoriOrchestratorSummaryCopyWith<$Res>? get orchestrator {
+    if (_self.orchestrator == null) {
+    return null;
+  }
+
+  return $SesoriOrchestratorSummaryCopyWith<$Res>(_self.orchestrator!, (value) {
+    return _then(_self.copyWith(orchestrator: value));
+  });
+}
+}
+
+
+/// @nodoc
+mixin _$SesoriOrchestratorSummary {
+
+ String get projectId; String get sessionId;
+/// Create a copy of SesoriOrchestratorSummary
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriOrchestratorSummaryCopyWith<SesoriOrchestratorSummary> get copyWith => _$SesoriOrchestratorSummaryCopyWithImpl<SesoriOrchestratorSummary>(this as SesoriOrchestratorSummary, _$identity);
+
+  /// Serializes this SesoriOrchestratorSummary to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as SesoriOrchestratorSummary;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriOrchestratorSummary&&(identical(other.projectId, _this.projectId) || other.projectId == _this.projectId)&&(identical(other.sessionId, _this.sessionId) || other.sessionId == _this.sessionId));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as SesoriOrchestratorSummary;
+  return Object.hash(runtimeType,_this.projectId,_this.sessionId);
+}
+
+@override
+String toString() {
+  final _this = this as SesoriOrchestratorSummary;
+  return 'SesoriOrchestratorSummary(projectId: ${_this.projectId}, sessionId: ${_this.sessionId})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriOrchestratorSummaryCopyWith<$Res>  {
+  factory $SesoriOrchestratorSummaryCopyWith(SesoriOrchestratorSummary value, $Res Function(SesoriOrchestratorSummary) _then) = _$SesoriOrchestratorSummaryCopyWithImpl;
+@useResult
+$Res call({
+ String projectId, String sessionId
+});
+
+
+
+
+}
+/// @nodoc
+class _$SesoriOrchestratorSummaryCopyWithImpl<$Res>
+    implements $SesoriOrchestratorSummaryCopyWith<$Res> {
+  _$SesoriOrchestratorSummaryCopyWithImpl(this._self, this._then);
+
+  final SesoriOrchestratorSummary _self;
+  final $Res Function(SesoriOrchestratorSummary) _then;
+
+/// Create a copy of SesoriOrchestratorSummary
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? projectId = null,Object? sessionId = null,}) {
+  return _then(SesoriOrchestratorSummary(
+projectId: null == projectId ? _self.projectId : projectId // ignore: cast_nullable_to_non_nullable
+as String,sessionId: null == sessionId ? _self.sessionId : sessionId // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class _SesoriOrchestratorSummary implements SesoriOrchestratorSummary {
+  const _SesoriOrchestratorSummary({required this.projectId, required this.sessionId});
+  factory _SesoriOrchestratorSummary.fromJson(Map<String, dynamic> json) => _$SesoriOrchestratorSummaryFromJson(json);
+
+@override final  String projectId;
+@override final  String sessionId;
+
+/// Create a copy of SesoriOrchestratorSummary
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$SesoriOrchestratorSummaryCopyWith<_SesoriOrchestratorSummary> get copyWith => __$SesoriOrchestratorSummaryCopyWithImpl<_SesoriOrchestratorSummary>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriOrchestratorSummaryToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriOrchestratorSummary&&(identical(other.projectId, projectId) || other.projectId == projectId)&&(identical(other.sessionId, sessionId) || other.sessionId == sessionId));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,projectId,sessionId);
+}
+
+@override
+String toString() {
+    return 'SesoriOrchestratorSummary(projectId: $projectId, sessionId: $sessionId)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$SesoriOrchestratorSummaryCopyWith<$Res> implements $SesoriOrchestratorSummaryCopyWith<$Res> {
+  factory _$SesoriOrchestratorSummaryCopyWith(_SesoriOrchestratorSummary value, $Res Function(_SesoriOrchestratorSummary) _then) = __$SesoriOrchestratorSummaryCopyWithImpl;
+@override @useResult
+$Res call({
+ String projectId, String sessionId
+});
+
+
+
+
+}
+/// @nodoc
+class __$SesoriOrchestratorSummaryCopyWithImpl<$Res>
+    implements _$SesoriOrchestratorSummaryCopyWith<$Res> {
+  __$SesoriOrchestratorSummaryCopyWithImpl(this._self, this._then);
+
+  final _SesoriOrchestratorSummary _self;
+  final $Res Function(_SesoriOrchestratorSummary) _then;
+
+/// Create a copy of SesoriOrchestratorSummary
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? projectId = null,Object? sessionId = null,}) {
+  return _then(_SesoriOrchestratorSummary(
+projectId: null == projectId ? _self.projectId : projectId // ignore: cast_nullable_to_non_nullable
+as String,sessionId: null == sessionId ? _self.sessionId : sessionId // ignore: cast_nullable_to_non_nullable
+as String,
   ));
 }
 

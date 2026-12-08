@@ -24,6 +24,73 @@ class const SessionDetailScreen({
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    return _SessionDetailProviders(
+      sessionId: sessionId,
+      projectId: projectId,
+      expectedDetailRoute: auditView ? AppRouteDef.archivedSessionDetail : AppRouteDef.sessionDetail,
+      child: _MobileSessionDetailBody(
+        auditView: auditView,
+        onBack: onBack,
+        projectId: projectId,
+        projectName: projectName,
+        sessionId: sessionId,
+        sessionTitle: sessionTitle,
+        readOnly: readOnly,
+        pageChrome: null,
+      ),
+    );
+  }
+}
+
+/// Sesori's chat: the orchestrator's session inside Sesori's home, under the
+/// home's own header, so it has no bar of its own.
+class const SesoriChatSession({
+  super.key,
+  required final String projectId,
+  required final String sessionId,
+}) extends StatelessWidget {
+  static const _chrome = SessionDetailPageChrome(
+    headerBuilder: _noHeader,
+    // The phone's full width, like any session page.
+    columnWidths: SessionDetailColumnWidths(transcript: double.infinity, composer: double.infinity),
+  );
+
+  static Widget _noHeader({
+    required BuildContext context,
+    required String title,
+    required bool isBusy,
+    required Session? session,
+    required void Function({required Offset origin})? onShowPrompts,
+  }) => const SizedBox.shrink();
+
+  @override
+  Widget build(BuildContext context) {
+    return _SessionDetailProviders(
+      sessionId: sessionId,
+      projectId: projectId,
+      expectedDetailRoute: AppRouteDef.sesori,
+      child: _MobileSessionDetailBody(
+        auditView: false,
+        onBack: null,
+        projectId: projectId,
+        projectName: null,
+        sessionId: sessionId,
+        sessionTitle: null,
+        readOnly: false,
+        pageChrome: _chrome,
+      ),
+    );
+  }
+}
+
+class const _SessionDetailProviders({
+  required final String sessionId,
+  required final String projectId,
+  required final AppRouteDef expectedDetailRoute,
+  required final Widget child,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
     return MultiBlocProvider(
       providers: [
         BlocProvider(
@@ -43,19 +110,9 @@ class const SessionDetailScreen({
         routeSource: getIt<RouteSource>(),
         lifecycleSource: getIt<LifecycleSource>(),
         productAnalyticsService: getIt<ProductAnalyticsService>(),
-        expectedDetailRoute: auditView ? AppRouteDef.archivedSessionDetail : AppRouteDef.sessionDetail,
+        expectedDetailRoute: expectedDetailRoute,
         // The page holds its keyboard while a side chat covers it.
-        child: SideChatKeyboardHold(
-          child: _MobileSessionDetailBody(
-            auditView: auditView,
-            onBack: onBack,
-            projectId: projectId,
-            projectName: projectName,
-            sessionId: sessionId,
-            sessionTitle: sessionTitle,
-            readOnly: readOnly,
-          ),
-        ),
+        child: SideChatKeyboardHold(child: child),
       ),
     );
   }
@@ -105,6 +162,10 @@ class const _MobileSessionDetailBody({
   required final String sessionId,
   required final String? sessionTitle,
   required final bool readOnly,
+
+  /// The frame of a session shown inside another page, such as Sesori's chat;
+  /// null for a session page of its own, with the floating glass bar.
+  required final SessionDetailPageChrome? pageChrome,
 }) extends StatelessWidget {
   /// The page for a session this one links to, such as a handoff's or a
   /// fork's origin. A live session opens live, even from the archive.
@@ -202,11 +263,14 @@ class const _MobileSessionDetailBody({
         sessionId: sessionId,
         sessionTitle: sessionTitle,
         readOnly: readOnly,
-        banner: ConnectionBanner.maybeFor(context),
-        onBack:
-            onBack ??
-            (showLeading ? () => isImperative ? context.pop() : context.goRoute(const AppRoute.home()) : null),
-        pageChrome: null,
+        // A page inside another one leaves the connection banner and the way
+        // back to that page.
+        banner: pageChrome == null ? ConnectionBanner.maybeFor(context) : null,
+        onBack: pageChrome != null
+            ? null
+            : onBack ??
+                  (showLeading ? () => isImperative ? context.pop() : context.goRoute(const AppRoute.home()) : null),
+        pageChrome: pageChrome,
         // Audit and read-only views retain read-only inventory without session mutations.
         menuEntriesBuilder: ({required context, required session, required isBusy, required canFork}) {
           final pageEntries = [

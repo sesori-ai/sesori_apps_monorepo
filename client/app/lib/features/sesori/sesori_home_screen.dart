@@ -1,0 +1,273 @@
+import "dart:async";
+
+import "package:flutter_bloc/flutter_bloc.dart";
+import "package:material_ui/material_ui.dart";
+import "package:sesori_app_ui/sesori_app_ui.dart";
+import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_shared/sesori_shared.dart" show SesoriProfileSummary;
+import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
+import "package:theme_prego/module_prego.dart";
+
+import "../../core/di/injection.dart";
+import "../../core/routing/app_router.dart";
+import "../session_detail/session_detail_screen.dart";
+
+/// Sesori's home: the first run on a computer without Sesori, then the chat
+/// with the open profile and its Questions and To-dos tabs.
+class const SesoriHomeScreen({super.key}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) => SesoriHomeCubit(
+        profileService: getIt<SesoriProfileService>(),
+        inboxRepository: getIt<InboxRepository>(),
+        connectionService: getIt<ConnectionService>(),
+      ),
+      child: const _SesoriHomeView(),
+    );
+  }
+}
+
+class const _SesoriHomeView() extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    final state = context.watch<SesoriHomeCubit>().state;
+    // The classic session list, which also connects a first computer, until
+    // Sesori's home covers both.
+    final openSessions = PregoButtonsSolid(
+      key: const Key("sesori-open-sessions"),
+      label: loc.sesoriOpenSessions,
+      hierarchy: PregoButtonsSolidHierarchy.link,
+      size: PregoButtonsSolidSize.md,
+      onPressed: () => unawaited(context.pushRoute(const AppRoute.home())),
+    );
+    final Widget body = switch (state) {
+      SesoriHomeLoading() => SesoriStatusView(
+        key: const ValueKey("loading"),
+        leading: const PregoActivityIndicator(color: null),
+        title: loc.sesoriConnecting,
+        body: loc.sesoriConnectingBody,
+        actions: [openSessions],
+      ),
+      SesoriHomeBridgeUpdateRequired(:final bridgeVersion) => SesoriStatusView(
+        key: const ValueKey("update"),
+        leading: null,
+        title: loc.sesoriUpdateTitle,
+        body: loc.sesoriUpdateBody(bridgeVersion),
+        actions: [
+          PregoButtonsSolid(
+            label: loc.bridgeUpdateHowTo,
+            hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
+            size: PregoButtonsSolidSize.md,
+            onPressed: () => unawaited(showBridgeUpdateSheet(context: context)),
+          ),
+          openSessions,
+        ],
+      ),
+      SesoriHomeLoadFailed() => SesoriStatusView(
+        key: const ValueKey("failed"),
+        leading: null,
+        title: loc.sesoriLoadFailed,
+        body: null,
+        actions: [
+          PregoButtonsSolid(
+            label: loc.sesoriRetry,
+            hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
+            size: PregoButtonsSolidSize.md,
+            onPressed: () => unawaited(context.read<SesoriHomeCubit>().retry()),
+          ),
+          openSessions,
+        ],
+      ),
+      SesoriHomeFirstRun(:final eligibleHarnesses, :final setup) => SesoriFirstRunView(
+        key: const ValueKey("firstRun"),
+        harnesses: eligibleHarnesses,
+        setup: setup,
+        onUse: ({required pluginId}) => unawaited(
+          context.read<SesoriHomeCubit>().setUp(profileName: loc.sesoriDefaultProfileName, pluginId: pluginId),
+        ),
+        onOpenHarnessSettings: () => unawaited(
+          context.pushRoute(const AppRoute.settingsHarnesses(presentation: HarnessSettingsPresentation.modal)),
+        ),
+      ),
+      SesoriHomeChat(:final profile, :final counts) => _SesoriChatShell(
+        key: const ValueKey("chat"),
+        profile: profile,
+        counts: counts,
+      ),
+    };
+    final reducedMotion = context.isReducedMotion;
+    return Scaffold(
+      // The chat insets its own composer for the keyboard, which covers the
+      // tab bar the way it covers any bottom bar.
+      resizeToAvoidBottomInset: false,
+      body: Column(
+        children: [
+          // The chat shows the banner under its header.
+          if (state is! SesoriHomeChat) const SafeArea(bottom: false, child: _AnimatedBanner()),
+          Expanded(
+            child: AnimatedSwitcher(
+              duration: reducedMotion ? Duration.zero : const Duration(milliseconds: 300),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (child, animation) => FadeTransition(
+                opacity: animation,
+                child: SlideTransition(
+                  position: Tween(begin: const Offset(0, 0.03), end: Offset.zero).animate(animation),
+                  child: child,
+                ),
+              ),
+              child: body,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The connection banner, growing in and out rather than pushing the page
+/// down in one frame.
+class const _AnimatedBanner() extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedSize(
+      duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: ConnectionBanner.maybeFor(context) ?? const SizedBox(width: double.infinity),
+    );
+  }
+}
+
+class const _SesoriChatShell({
+  super.key,
+  required final SesoriProfileSummary profile,
+  required final InboxCounts? counts,
+}) extends StatefulWidget {
+  @override
+  State<_SesoriChatShell> createState() => _SesoriChatShellState();
+}
+
+class _SesoriChatShellState() extends State<_SesoriChatShell> {
+  SesoriTab _tab = SesoriTab.chat;
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    final profile = widget.profile;
+    final counts = widget.counts;
+    final orchestrator = profile.orchestrator;
+    final media = MediaQuery.of(context);
+    final keyboardOpen = media.viewInsets.bottom > 0;
+    // The tabs run under the tab bar, which the keyboard covers, so they
+    // treat it as part of the bottom safe area while the keyboard is down.
+    final tabsMedia = keyboardOpen
+        ? media
+        : media.copyWith(
+            padding: media.padding.copyWith(bottom: media.padding.bottom + SesoriTabBar.height),
+            viewPadding: media.viewPadding.copyWith(bottom: media.viewPadding.bottom + SesoriTabBar.height),
+          );
+    return Column(
+      children: [
+        SesoriHomeHeader(
+          profileName: profile.name,
+          onAgents: () => unawaited(context.pushRoute(const AppRoute.sesoriAgents())),
+          onCalendar: () => unawaited(context.pushRoute(const AppRoute.sesoriCalendar())),
+          onSettings: () => unawaited(context.pushRoute(const AppRoute.settings())),
+        ),
+        const _AnimatedBanner(),
+        Expanded(
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: MediaQuery(
+                  data: tabsMedia,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      _TabPage(
+                        isSelected: _tab == SesoriTab.chat,
+                        child: SessionDetailRouteVisibility(
+                          isVisible: _tab == SesoriTab.chat,
+                          child: orchestrator == null
+                              ? SesoriStatusView(
+                                  leading: const PregoActivityIndicator(color: null),
+                                  title: loc.sesoriRestartingTitle,
+                                  body: loc.sesoriRestartingBody,
+                                  actions: const [],
+                                )
+                              : SesoriChatSession(
+                                  key: ValueKey(orchestrator.sessionId),
+                                  projectId: orchestrator.projectId,
+                                  sessionId: orchestrator.sessionId,
+                                ),
+                        ),
+                      ),
+                      _TabPage(
+                        isSelected: _tab == SesoriTab.questions,
+                        child: SesoriStatusView(
+                          leading: null,
+                          title: loc.sesoriQuestionsPlaceholder(counts?.questions ?? 0),
+                          body: loc.sesoriInboxComingSoon,
+                          actions: const [],
+                        ),
+                      ),
+                      _TabPage(
+                        isSelected: _tab == SesoriTab.todos,
+                        child: SesoriStatusView(
+                          leading: null,
+                          title: loc.sesoriTodosPlaceholder(counts?.todos ?? 0),
+                          body: loc.sesoriInboxComingSoon,
+                          actions: const [],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: SesoriTabBar(
+                  selected: _tab,
+                  counts: counts,
+                  onSelect: (tab) {
+                    if (tab == _tab) return;
+                    FocusScope.of(context).unfocus();
+                    setState(() => _tab = tab);
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// One tab's page. Every tab stays built, so the chat keeps its scroll and
+/// draft; switching cross-fades between them.
+class const _TabPage({required final bool isSelected, required final Widget child}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      ignoring: !isSelected,
+      child: ExcludeFocus(
+        excluding: !isSelected,
+        child: ExcludeSemantics(
+          excluding: !isSelected,
+          child: AnimatedOpacity(
+            opacity: isSelected ? 1 : 0,
+            duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 180),
+            curve: Curves.easeOut,
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
+}

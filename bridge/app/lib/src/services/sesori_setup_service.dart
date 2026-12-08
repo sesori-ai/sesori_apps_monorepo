@@ -51,7 +51,7 @@ class SesoriSetupService({
 
   /// The profiles in use and the harnesses an orchestrator can run on.
   Future<SesoriState> state() async {
-    final withOrchestrator = await _agents.profileIdsWithOrchestrator();
+    final orchestrators = await _agents.orchestratorsByProfile();
     return SesoriState(
       profiles: [
         for (final profile in await _profiles.listProfiles())
@@ -61,7 +61,7 @@ class SesoriSetupService({
               name: profile.name,
               // Nothing is counted until the inbox exists.
               openCount: 0,
-              orchestratorMissing: !withOrchestrator.contains(profile.id),
+              orchestrator: await _orchestratorSession(orchestrator: orchestrators[profile.id]),
             ),
       ],
       eligibleHarnesses: eligibleHarnesses(),
@@ -111,9 +111,9 @@ class SesoriSetupService({
   /// again at the next start.
   Future<void> ensureOrchestrators() => _lock.use(
     operation: () async {
-      final withOrchestrator = await _agents.profileIdsWithOrchestrator();
+      final orchestrators = await _agents.orchestratorsByProfile();
       for (final profile in await _profiles.listProfiles()) {
-        if (profile.archivedAt != null || withOrchestrator.contains(profile.id)) continue;
+        if (profile.archivedAt != null || orchestrators.containsKey(profile.id)) continue;
         final pluginId = profile.orchestratorPluginId;
         final harness = eligibleHarnesses().where((harness) => harness.pluginId == pluginId).firstOrNull;
         if (harness == null || !harness.available) {
@@ -146,6 +146,15 @@ class SesoriSetupService({
       }
     },
   );
+
+  /// Where the app opens [orchestrator]'s chat, or null without one. The
+  /// roster row cascades with its session, so a stored orchestrator has one.
+  Future<SesoriOrchestratorSummary?> _orchestratorSession({required SesoriAgent? orchestrator}) async {
+    if (orchestrator == null) return null;
+    final session = await _sessions.getStoredSession(sessionId: orchestrator.sessionId);
+    if (session == null) return null;
+    return SesoriOrchestratorSummary(projectId: session.projectId, sessionId: session.id);
+  }
 
   /// Starts [profileId]'s orchestrator in a new project-less session on
   /// [pluginId], in YOLO, and sends it the opening brief.
