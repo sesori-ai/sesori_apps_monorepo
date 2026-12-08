@@ -120,11 +120,12 @@ them or can't start. Same-session tasks can compact their session between runs (
   on the user or reading unknown stays; a worktree the cleanup checks refuse (uncommitted work) keeps its session, and
   the refusal is logged, never pushed. Archiving never delays or fails a fire. Same-session tasks archive nothing.
 - The session list (phone and desktop, active and archived) shows each recurring task once: the row of its newest
-  run (by creation), keyed by the task so a new run takes the row over in place without other rows moving. The task's
-  other loaded runs fold into it, except a run that is pinned (a pinned run never stands for its task), works, waits on
-  a question or permission, or was cut off by a bridge stop; it keeps its own row and closes with the list's row
-  transition once it settles. A search or the Running or Unread chip lists every matching run unfolded. Same-session
-  and one-off tasks are unaffected. The chips' counts are the bridge's session counts, so All can exceed the rows shown.
+  unpinned run (by creation), keyed by the task so a new run takes the row over in place without other rows moving.
+  A pinned run never stands for its task and always keeps its own row. The task's other unpinned loaded runs fold into
+  the task's row, except a run that works, waits on a question or permission, or was cut off by a bridge stop; it keeps
+  its own row and closes with the list's row transition once it settles. A search or the Running or Unread chip lists
+  every matching run unfolded. Same-session and one-off tasks are unaffected. The chips' counts are the bridge's
+  session counts, so All can exceed the rows shown.
 - A recurring task's run session offers **Past runs** in its menu (long press, right click, and the session page's
   menu); it opens the task page, whose Runs list every run. One-off runs and plain sessions don't offer it.
 - A run's "turn completed" push is suppressed until the user sends their own prompt (or edit, or handoff) into that
