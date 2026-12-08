@@ -1,0 +1,170 @@
+import "dart:async";
+
+import "package:get_it/get_it.dart";
+import "package:injectable/injectable.dart";
+import "package:rxdart/rxdart.dart";
+import "package:sesori_auth/sesori_auth.dart";
+import "package:sesori_shared/sesori_shared.dart";
+
+import "../capabilities/server_connection/connection_service.dart";
+import "../capabilities/server_connection/models/connection_status.dart";
+import "../logging/logging.dart";
+import "../repositories/open_sesori_profile_store.dart";
+import "../repositories/sesori_repository.dart";
+import "models/sesori_computer_state.dart";
+
+/// Owns Sesori on the computer the app works on: whether its bridge is new
+/// enough, its profiles, and which profile is open there.
+///
+/// The computer is the connection's target. Sesori loads again on every
+/// connect, so a profile set up on another surface shows after the next
+/// connect. Reconnecting to the same computer keeps the last state on screen.
+/// The open profile is remembered per computer, so switching computers and
+/// back reopens it; a computer with no remembered profile, or one that is
+/// gone, opens its oldest.
+@lazySingleton
+class SesoriProfileService({
+  required final ConnectionService _connectionService,
+  required final SesoriRepository _repository,
+  required final OpenSesoriProfileStore _openProfileStore,
+}) with Disposable {
+  final BehaviorSubject<SesoriComputerState> _computer = BehaviorSubject.seeded(const SesoriComputerState.pending());
+  final BehaviorSubject<SesoriProfileSelection?> _selection = BehaviorSubject.seeded(null);
+  late final StreamSubscription<ConnectionStatus> _statusSubscription;
+
+  this {
+    _statusSubscription = _connectionService.status.listen((status) => unawaited(_onStatus(status: status)));
+  }
+
+  /// Sesori on the computer the app works on. Late subscribers get the latest
+  /// value.
+  ValueStream<SesoriComputerState> get computer => _computer.stream;
+
+  /// The profile open on the computer the app works on, or `null` while
+  /// Sesori is not ready there. Every profile-scoped screen follows it.
+  ValueStream<SesoriProfileSelection?> get selection => _selection.stream;
+
+  /// Loads Sesori again from the connected computer, e.g. to retry a failed
+  /// load. Does nothing while no Sesori-capable computer is connected.
+  Future<void> refresh() => _onStatus(status: _connectionService.currentStatus);
+
+  /// Opens the profile [profileId] on the current computer and remembers it
+  /// there. Does nothing unless it is one of the computer's profiles.
+  Future<void> select({required String profileId}) async {
+    final current = _computer.value;
+    if (current is! SesoriComputerReady) return;
+    final profile = current.sesori.profiles.where((profile) => profile.id == profileId).firstOrNull;
+    if (profile == null) return;
+    _publish(state: current.copyWith(openProfile: profile));
+    await _openProfileStore.write(bridgeId: current.bridgeId, profileId: profileId);
+  }
+
+  /// Sets Sesori up on the current computer with its first profile, whose
+  /// orchestrator runs on the harness [pluginId]. The new profile opens on
+  /// success; a refusal or failure is returned for the caller to show.
+  Future<ApiResponse<SesoriState>> setUp({required String profileName, required String pluginId}) async {
+    final bridgeId = _connectionService.currentStatus.targetBridgeId;
+    final response = await _repository.setUp(profileName: profileName, pluginId: pluginId);
+    if (response case SuccessResponse(:final data) when bridgeId != null) {
+      await _apply(bridgeId: bridgeId, sesori: data);
+    }
+    return response;
+  }
+
+  Future<void> _onStatus({required ConnectionStatus status}) async {
+    final bridgeId = status.targetBridgeId;
+    switch (status) {
+      case ConnectionConnected(:final health) when bridgeId != null:
+        if (!_runsSesori(bridgeVersion: health.version)) {
+          _publish(
+            state: SesoriComputerState.bridgeOutdated(
+              bridgeId: bridgeId,
+              bridgeVersion: health.version,
+              bridgeKind: health.bridgeKind,
+            ),
+          );
+          return;
+        }
+        await _load(bridgeId: bridgeId);
+      case _:
+        // Reconnecting to the same computer keeps what it showed; another
+        // computer, or none, is unknown until it answers.
+        if (bridgeId != _computer.value.bridgeId) _publish(state: const SesoriComputerState.pending());
+    }
+  }
+
+  Future<void> _load({required String bridgeId}) async {
+    if (_computer.value.bridgeId != bridgeId) _publish(state: const SesoriComputerState.pending());
+    switch (await _repository.loadState()) {
+      case SuccessResponse(:final data):
+        await _apply(bridgeId: bridgeId, sesori: data);
+      case ErrorResponse(:final error):
+        logw("Failed to load Sesori from bridge $bridgeId", error);
+        if (!_isCurrent(bridgeId: bridgeId)) return;
+        // A failed reload keeps the Sesori this computer already showed.
+        if (_computer.value
+            case SesoriComputerReady(bridgeId: final shown) ||
+                SesoriComputerNotSetUp(
+                  bridgeId: final shown,
+                )
+            when shown == bridgeId) {
+          return;
+        }
+        _publish(state: SesoriComputerState.loadFailed(bridgeId: bridgeId));
+    }
+  }
+
+  Future<void> _apply({required String bridgeId, required SesoriState sesori}) async {
+    final rememberedId = await _openProfileStore.read(bridgeId: bridgeId);
+    if (!_isCurrent(bridgeId: bridgeId)) return;
+    final profiles = sesori.profiles;
+    final openProfile = profiles.where((profile) => profile.id == rememberedId).firstOrNull ?? profiles.firstOrNull;
+    _publish(
+      state: switch (openProfile) {
+        null => SesoriComputerState.notSetUp(bridgeId: bridgeId, eligibleHarnesses: sesori.eligibleHarnesses),
+        final profile => SesoriComputerState.ready(bridgeId: bridgeId, sesori: sesori, openProfile: profile),
+      },
+    );
+  }
+
+  /// Whether [bridgeId] is still the computer the app works on, so a slow
+  /// answer from one it switched away from is dropped.
+  bool _isCurrent({required String bridgeId}) => _connectionService.currentStatus.targetBridgeId == bridgeId;
+
+  void _publish({required SesoriComputerState state}) {
+    if (_computer.isClosed) return;
+    if (_computer.value != state) _computer.add(state);
+    final selection = switch (state) {
+      SesoriComputerReady(:final bridgeId, :final openProfile) => SesoriProfileSelection(
+        bridgeId: bridgeId,
+        profileId: openProfile.id,
+      ),
+      SesoriComputerPending() ||
+      SesoriComputerBridgeOutdated() ||
+      SesoriComputerLoadFailed() ||
+      SesoriComputerNotSetUp() => null,
+    };
+    if (_selection.value != selection) _selection.add(selection);
+  }
+
+  @override
+  FutureOr<void> onDispose() async {
+    await _statusSubscription.cancel();
+    await _computer.close();
+    await _selection.close();
+  }
+}
+
+/// Sesori needs a 2.0.0 bridge or newer, so only the major version counts. An
+/// internal build reports `2.0.0-internal.<build>`, which runs Sesori like
+/// `2.0.0` even though semver orders it before.
+const _sesoriMinimumBridgeMajor = 2;
+
+final _majorVersionPattern = RegExp(r"^(\d+)\.");
+
+/// Whether a bridge at [bridgeVersion] can run Sesori. A version this app
+/// cannot read is treated as too old, so the user is asked to update.
+bool _runsSesori({required String bridgeVersion}) {
+  final major = _majorVersionPattern.firstMatch(bridgeVersion)?.group(1);
+  return major != null && int.parse(major) >= _sesoriMinimumBridgeMajor;
+}
