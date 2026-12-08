@@ -1177,7 +1177,7 @@ session in the same folder. Delete the disposable scratch sessions afterwards.
 
 - Live client end-to-end catalog coverage remains phone-only. Desktop session
   creation has automated shared-view and typed-route coverage but
-  still need a live desktop release exercise.
+  still needs a live desktop release exercise.
 - DeepSeek phone scoped-stop QA addressed an existing child independently and
   observed its running grandchild for stop scope, but did not exercise catalog
   import, parent/child list presentation, cold reload, or read-only child
