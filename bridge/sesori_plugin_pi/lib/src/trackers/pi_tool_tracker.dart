@@ -5,7 +5,6 @@ final class const PiTrackedTool({
   required final String messageId,
   required final String name,
   required final PluginToolState state,
-  required final bool sessionDiffRequired,
 });
 
 final class PiToolTracker() {
@@ -32,7 +31,7 @@ final class PiToolTracker() {
         title: title ?? tool.state.title,
         shellCommand: shellCommand ?? tool.state.shellCommand,
       );
-    return tool.snapshot(sessionDiffRequired: false);
+    return tool.snapshot();
   }
 
   PiTrackedTool? running({
@@ -48,7 +47,7 @@ final class PiToolTracker() {
       title: state.title ?? tool.state.title,
       shellCommand: state.shellCommand ?? tool.state.shellCommand,
     );
-    return tool.snapshot(sessionDiffRequired: false);
+    return tool.snapshot();
   }
 
   PiTrackedTool? complete({
@@ -64,9 +63,7 @@ final class PiToolTracker() {
       title: state.title ?? tool.state.title,
       shellCommand: state.shellCommand ?? tool.state.shellCommand,
     );
-    final diff = tool.isEdit && !tool.diffEmitted;
-    if (diff) tool.diffEmitted = true;
-    return tool.snapshot(sessionDiffRequired: diff);
+    return tool.snapshot();
   }
 
   void beginTurn({required String sessionId}) => _sessions.remove(sessionId);
@@ -87,16 +84,13 @@ final class _TrackedTool({
     error: null,
     attachments: [],
   );
-  bool diffEmitted = false;
 
   bool get isTerminal => state.status.isTerminal;
-  bool get isEdit => name.toLowerCase() == "edit" || name.toLowerCase() == "write";
 
-  PiTrackedTool snapshot({required bool sessionDiffRequired}) => PiTrackedTool(
+  PiTrackedTool snapshot() => PiTrackedTool(
     id: id,
     messageId: messageId,
     name: name,
     state: state,
-    sessionDiffRequired: sessionDiffRequired,
   );
 }

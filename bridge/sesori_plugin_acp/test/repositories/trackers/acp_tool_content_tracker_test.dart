@@ -15,7 +15,6 @@ void main() {
           mutation: AcpReplaceToolContentMutation(
             output: "first",
             imageCandidates: [_inline(filename: "first.png", decodedBytes: 1)],
-            hasDiff: false,
           ),
         );
 
@@ -42,7 +41,6 @@ void main() {
           mutation: AcpReplaceToolContentMutation(
             output: "initial output",
             imageCandidates: [_inline(filename: "initial.png", decodedBytes: 1)],
-            hasDiff: false,
           ),
         );
 
@@ -56,14 +54,12 @@ void main() {
           mutation: AcpReplaceToolContentMutation(
             output: "old",
             imageCandidates: [_inline(filename: "old.png", decodedBytes: 1)],
-            hasDiff: false,
           ),
         )
         ..apply(
           mutation: AcpReplaceToolContentMutation(
             output: null,
             imageCandidates: [_inline(filename: "new.png", decodedBytes: 1)],
-            hasDiff: false,
           ),
         );
 
@@ -75,7 +71,6 @@ void main() {
         mutation: const AcpReplaceToolContentMutation(
           output: null,
           imageCandidates: [],
-          hasDiff: false,
         ),
       );
       expect(tracker.snapshot.output, isNull);
@@ -97,7 +92,6 @@ void main() {
               _inline(filename: "four.png", decodedBytes: 0),
               _inline(filename: "five.png", decodedBytes: 0),
             ],
-            hasDiff: false,
           ),
         );
 
@@ -116,7 +110,6 @@ void main() {
         mutation: AcpReplaceToolContentMutation(
           output: null,
           imageCandidates: [_inline(filename: "reset.png", decodedBytes: 1)],
-          hasDiff: false,
         ),
       );
       expect(tracker.snapshot.attachments.single.filename, "reset.png");
@@ -134,7 +127,6 @@ void main() {
               _metadata(),
               _metadata(),
             ],
-            hasDiff: false,
           ),
         );
       });

@@ -298,7 +298,7 @@ void main() {
       expect(dbSession.lastAgentModel?.variant, equals("xhigh"));
     });
 
-    test("dedicated=false skips worktree prep and stores the HEAD commit", () async {
+    test("dedicated=false skips worktree prep", () async {
       plugin.createSessionResult = const PluginSession(
         id: "simple-1",
         projectID: "p1",
@@ -307,7 +307,6 @@ void main() {
         title: "Simple",
         time: null,
       );
-      worktreeService.resolveHeadCommitResult = "abc123def456";
 
       final result = await handler.handle(
         request: makeRequest("POST", "/session/create"),
@@ -326,8 +325,6 @@ void main() {
 
       _expectRandomSesoriId(sessionId: result.id, backendSessionId: "simple-1");
       expect(worktreeService.prepareCallCount, equals(0));
-      expect(worktreeService.resolveHeadCommitCallCount, equals(1));
-      expect(worktreeService.lastResolveHeadProjectId, equals("/repo"));
       expect(plugin.lastCreateSessionDirectory, equals("/repo"));
       expect(plugin.lastCreateSessionParts, equals(const [PluginPromptPart.text(text: "Start")]));
 
@@ -342,7 +339,7 @@ void main() {
       expect(dbSession.worktreePath, isNull);
       expect(dbSession.branchName, isNull);
       expect(dbSession.baseBranch, isNull);
-      expect(dbSession.baseCommit, equals("abc123def456"));
+      expect(dbSession.baseCommit, isNull);
       expect(dbSession.createdAt, greaterThan(0));
     });
 
@@ -363,7 +360,6 @@ void main() {
         title: "Moved",
         time: null,
       );
-      worktreeService.resolveHeadCommitResult = "abc123def456";
 
       final result = await handler.handle(
         request: makeRequest("POST", "/session/create"),
@@ -383,9 +379,8 @@ void main() {
       _expectRandomSesoriId(sessionId: result.id, backendSessionId: "moved-1");
       // The backend gets the live directory as the session cwd...
       expect(plugin.lastCreateSessionDirectory, equals("/moved/repo"));
-      // ...while the starting-commit lookup and the stored session→project
-      // attribution stay keyed on the stable identifier.
-      expect(worktreeService.lastResolveHeadProjectId, equals("/repo"));
+      // ...while the stored session→project attribution stays keyed on the
+      // stable identifier.
       final dbSession = await _expectStoredBinding(
         database: db,
         sessionId: result.id,
@@ -399,7 +394,7 @@ void main() {
     });
 
     test(
-      "dedicated=true and WorktreeFallback persists an in-place session with HEAD",
+      "dedicated=true and WorktreeFallback persists an in-place session",
       () async {
         plugin.createSessionResult = const PluginSession(
           id: "fallback-1",
@@ -413,7 +408,6 @@ void main() {
           originalPath: "/repo",
           reason: "not git",
         );
-        worktreeService.resolveHeadCommitResult = "fallback-head";
 
         final result = await handler.handle(
           request: makeRequest("POST", "/session/create"),
@@ -446,8 +440,7 @@ void main() {
         expect(dbSession.worktreePath, isNull);
         expect(dbSession.branchName, isNull);
         expect(dbSession.baseBranch, isNull);
-        expect(dbSession.baseCommit, "fallback-head");
-        expect(worktreeService.resolveHeadCommitCallCount, 1);
+        expect(dbSession.baseCommit, isNull);
         expect(dbSession.createdAt, greaterThan(0));
       },
     );
@@ -1309,14 +1302,11 @@ void main() {
 
 class _FakeWorktreeService({required AppDatabase database}) extends WorktreeService {
   String? lastPrepareProjectId;
-  String? lastResolveHeadProjectId;
   int prepareCallCount = 0;
-  int resolveHeadCommitCallCount = 0;
   WorktreeResult prepareResult = WorktreeFallback(
     originalPath: "/repo",
     reason: "default",
   );
-  String? resolveHeadCommitResult;
 
   this
     : super(
@@ -1339,15 +1329,6 @@ class _FakeWorktreeService({required AppDatabase database}) extends WorktreeServ
     prepareCallCount++;
     lastPrepareProjectId = projectId;
     return prepareResult;
-  }
-
-  @override
-  Future<String?> resolveHeadCommit({
-    required String projectId,
-  }) async {
-    resolveHeadCommitCallCount++;
-    lastResolveHeadProjectId = projectId;
-    return resolveHeadCommitResult;
   }
 }
 

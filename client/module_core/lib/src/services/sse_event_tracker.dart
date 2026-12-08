@@ -123,7 +123,6 @@ class SseEventTracker(
             SesoriPluginInstallProgress() ||
             SesoriPluginAuthenticationProgress() ||
             SesoriSessionOptionsUpdated() ||
-            SesoriSessionDiff() ||
             SesoriSessionError() ||
             SesoriSessionCompacted() ||
             SesoriSessionHistoryRefreshed() ||

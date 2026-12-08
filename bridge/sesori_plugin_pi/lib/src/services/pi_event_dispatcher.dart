@@ -285,7 +285,6 @@ final class PiEventDispatcher({
         state.messageId ?? state.identities.next(role: PiMessageIdentityRole.assistant, timestamp: message.timestamp);
     final mapped = _historyMapper.mapAssistantMessage(sessionId: sessionId, messageId: messageId, message: message);
     final parts = <PluginMessagePart>[];
-    var sessionDiffRequired = false;
     for (final part in mapped.parts) {
       if (part is! PluginMessagePartTool) {
         parts.add(part);
@@ -319,7 +318,6 @@ final class PiEventDispatcher({
               ),
             )
           : null;
-      if (terminal?.sessionDiffRequired ?? false) sessionDiffRequired = true;
       parts.add(_toolPart(sessionId: sessionId, tool: terminal ?? tracked));
     }
     final removedPartIds = state.emittedPartIds.toList(growable: false);
@@ -339,7 +337,6 @@ final class PiEventDispatcher({
       for (final partId in removedPartIds)
         BridgeSseMessagePartRemoved(sessionID: sessionId, messageID: messageId, partID: partId),
       for (final part in parts) BridgeSseMessagePartUpdated(part: part),
-      if (sessionDiffRequired) BridgeSseSessionDiff(sessionID: sessionId),
     ];
   }
 
@@ -633,7 +630,6 @@ final class PiEventDispatcher({
             BridgeSseMessagePartUpdated(
               part: _toolPart(sessionId: sessionId, tool: tool),
             ),
-            if (tool.sessionDiffRequired) BridgeSseSessionDiff(sessionID: sessionId),
           ];
   }
 

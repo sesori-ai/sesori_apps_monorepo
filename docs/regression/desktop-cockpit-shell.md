@@ -164,7 +164,7 @@ The main pane hosts one full-width routed page.
   patches continue against that useful data. Session events that arrive during a load are re-applied over its
   answer. An answer for a key or computer the user has moved past is dropped. A first load that fails shows the
   Retry row, and Retry or a reconnect loads again.
-- The sidebar is the only navigation pane. The home, archived sessions, new session, detail, and diffs
+- The sidebar is the only navigation pane. The home, archived sessions, new session, and detail
   are sibling main-pane routes. The sidebar's shared list is the only full list owner.
 - The sidebar's Archived sessions row, and the palette's command, open the Archived sessions page over the
   current page in the main window, so nothing closes on the way in: the shared archived list across
@@ -187,11 +187,6 @@ The main pane hosts one full-width routed page.
   is its name; a subtask's title leads with a "Main session" crumb. Archived rows open
   read-only. New-session creation replaces its page with detail. Deleting or archiving the open session
   returns to the home.
-- The Changes page uses the same toolbar: the File changes title and the file
-  count with total +/− under it; Cmd/Ctrl+[ goes back to the session. Below it the changed files are a
-  list on the left and the selected file's full path and diff on the right; the first file opens
-  selected, choosing another shows it from its top, and a refresh stays on the selected file while it
-  is still changed.
 - A session being archived is hidden from the sidebar and its chip
   counts for as long as its Undo window or its archive request is open, and returns if the archive is
   undone, refused or fails. Archiving the open session returns to the home. See
@@ -207,9 +202,7 @@ The main pane hosts one full-width routed page.
   page when it was opened from there). A root session's title stands alone. The amber awaiting glyph leads
   the title when a question or permission waits; a running session instead leads it with the turning
   sparkle, still under reduced motion. The title itself never shimmers. Beside the title, the project and harness read in small quiet text, and hide when
-  under 80 points remain; no line sits under the title. The Changes button shows
-  on a root unarchived session, fading in with the transcript and out when it leaves, taking no taps as it
-  goes and no room from the title once gone; and a menu with
+  under 80 points remain; no line sits under the title. A menu offers
   Mark as unread labelled with its shortcut, Rename, Archive, Archive keeping the worktree when the
   session has one, and Delete, the last four run by the same dispatcher as a row's menu. Session actions
   stay disabled until the page has the hydrated session, and work for child sessions and sessions opened
@@ -231,13 +224,13 @@ The main pane hosts one full-width routed page.
   out; Escape, with the focus anywhere in the session page, closes it at once, as keyboard toggles of the sidebar
   are answered, and hands the focus back to where it was. Reduced motion opens and closes it at once. Opening it
   again while it shows keeps its chat, except that a `/btw` question replaces it with a new chat asking it. Switching sessions closes it with the page that holds it; a page kept under
-  a pushed subtask or Changes keeps its panel for the return. While it shows, the shell's connection pill sits
+  a pushed subtask keeps its panel for the return. While it shows, the shell's connection pill sits
   clear of its leading edge, moving with the panel's own slide (at once under reduced motion), so neither the
   pill nor the panel's close button loses a click. Where the window leaves the pill no room beside the panel, it
   heads for the page's middle instead, over the panel's top, so it stays fully on screen. There it can cover the
   panel's title and earlier-chats button while the connection is lost (a chosen trade-off); a soft drop shadow, in
   light and dark, keeps it reading as a layer on top, and fades and moves with it.
-  A subtask or Changes page pushed over it takes the pill back
+  A subtask page pushed over it takes the pill back
   to its place, and popping back hands it to the panel again.
 - Home is the new-session composer alone, in the sidebar list's default project (its filter, else "No project",
   else the newest session's project), so returning from a session or restarting lands on that default again, as
@@ -339,8 +332,8 @@ The main pane hosts one full-width routed page.
   before the first frame of the next launch. Cmd/Ctrl+= or + (Shift+= and the keypad's + too) steps it up,
   Cmd/Ctrl+- down, stopping at either end, and Cmd/Ctrl+0 returns to Default; they work while typing and do not
   repeat on a held key. On macOS the View menu lists Increase, Decrease and Reset Text Size with the same keys; a
-  key press reaches only one of them. At Larger, sidebar rows and their loading placeholders, headings, menus, the
-  diff file headers and the composer's wide Send grow instead of clipping or overflowing, and a row's status
+  key press reaches only one of them. At Larger, sidebar rows and their loading placeholders, headings, menus and
+  the composer's wide Send grow instead of clipping or overflowing, and a row's status
   shortens with an ellipsis only once it alone outgrows its line. Bridge's connected-bridge intro sits inside its section.
   Escape/outside dismiss;
   active text editing and owned dialogs retain their closer dismissal order.
@@ -463,7 +456,7 @@ Executed checks and outstanding native/live gaps are recorded in the step eviden
   never stepping more than a few pixels a frame. A switch to "No project" folds the room it is left from the next
   frame, with no shimmer or row in it (`desktop_home_pane_test`).
 - Flat typed route registration, archived read-only navigation,
-  new-session replacement, Changes file selection, home states, package-font resolution.
+  new-session replacement, home states, package-font resolution.
 - Add project from the sidebar's empty New session row opening New session in the added project
   (`desktop_cockpit_shell_test`).
 - The sidebar's Archived sessions row directly under Search, in Search's style, opening Archived

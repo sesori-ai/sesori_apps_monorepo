@@ -84,7 +84,6 @@ class ProjectActivityService({
           SesoriSessionCreated() ||
           SesoriSessionUpdated() ||
           SesoriSessionDeleted() ||
-          SesoriSessionDiff() ||
           SesoriSessionError() ||
           SesoriSessionCompacted() ||
           SesoriSessionHistoryRefreshed() ||

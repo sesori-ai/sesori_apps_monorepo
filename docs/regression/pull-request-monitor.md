@@ -142,7 +142,7 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
   lower number. A timed arming wins over it, and it wins over the plain task mark. A status change cross-fades the
   mark in place without changing the row's height.
 - While a session watches PRs, its header has a pull-request button with their count between Prompts and the menu
-  (on desktop, a small button beside Changes), spoken and in its tooltip as "N pull requests". It fades in and out as
+  (on desktop, a small button), spoken and in its tooltip as "N pull requests". It fades in and out as
   watches come and go mid-session, and its room grows and folds so the title gives way gradually instead of in one
   frame. It opens the Pull requests list filtered to that session. The composer's alarm chip is for wake-ups only.
 - The phone home bar has a pull-request button left of the computer and Settings buttons (on a tablet, in the sidebar

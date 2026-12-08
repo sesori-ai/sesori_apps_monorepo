@@ -33,7 +33,6 @@ class BridgeEventMapper({
         BridgeSseSessionEditsAutoAcceptedChanged(:final sessionID, :final editsAutoAccepted) =>
           SesoriSseEvent.sessionEditsAutoAccepted(sessionID: sessionID, editsAutoAccepted: editsAutoAccepted),
         BridgeSseSessionDeleted(:final info) => _tryParseSseEvent({"type": "session.deleted", "info": info}),
-        BridgeSseSessionDiff(:final sessionID) => SesoriSseEvent.sessionDiff(sessionID: sessionID),
         BridgeSseSessionError(:final sessionID) => SesoriSseEvent.sessionError(sessionID: sessionID),
         BridgeSseSessionCompacted(:final sessionID) => SesoriSseEvent.sessionCompacted(sessionID: sessionID),
         BridgeSsePromptSettled(:final sessionID, :final promptID) => SesoriSseEvent.sessionPromptSettled(

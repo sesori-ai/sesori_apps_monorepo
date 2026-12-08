@@ -281,7 +281,7 @@ void main() {
       expect(state.attachments.single.filename, "new.png");
     });
 
-    test("diff content replaces attachments and keeps one-shot diff signaling", () {
+    test("diff content replaces attachments", () {
       mapper.map(
         update({
           "sessionUpdate": "tool_call",
@@ -318,44 +318,6 @@ void main() {
       );
       expect(_liveState(events: replacement).output, isNull);
       expect(_liveState(events: replacement).attachments, isEmpty);
-      expect(replacement.whereType<BridgeSseSessionDiff>(), isEmpty);
-
-      final completed = mapper.map(
-        update({
-          "sessionUpdate": "tool_call_update",
-          "toolCallId": "t1",
-          "status": "completed",
-        }),
-      );
-      expect(completed.whereType<BridgeSseSessionDiff>(), hasLength(1));
-    });
-
-    test("explicit non-terminal diff content waits for completion", () {
-      final running = mapper.map(
-        update({
-          "sessionUpdate": "tool_call_update",
-          "toolCallId": "t1",
-          "status": "in_progress",
-          "content": [
-            {
-              "type": "diff",
-              "path": "/private/source.dart",
-              "oldText": "old",
-              "newText": "new",
-            },
-          ],
-        }),
-      );
-      expect(running.whereType<BridgeSseSessionDiff>(), isEmpty);
-
-      final completed = mapper.map(
-        update({
-          "sessionUpdate": "tool_call_update",
-          "toolCallId": "t1",
-          "status": "completed",
-        }),
-      );
-      expect(completed.whereType<BridgeSseSessionDiff>(), hasLength(1));
     });
 
     test("malformed status lets a later tool_call supply live status", () {
@@ -371,7 +333,7 @@ void main() {
     });
 
     test("a late tool_call enriches without clobbering a first-seen update", () {
-      final firstSeen = mapper.map(
+      mapper.map(
         update({
           "sessionUpdate": "tool_call_update",
           "toolCallId": "t1",
@@ -399,7 +361,6 @@ void main() {
           ],
         }),
       );
-      expect(firstSeen.whereType<BridgeSseSessionDiff>(), hasLength(1));
 
       final lateCall = mapper.map(
         update({
@@ -433,7 +394,6 @@ void main() {
       expect(state.status, PluginToolStatus.completed);
       expect(state.output, "new output");
       expect(state.attachments.single.filename, "new.png");
-      expect(lateCall.whereType<BridgeSseSessionDiff>(), isEmpty);
     });
   });
 

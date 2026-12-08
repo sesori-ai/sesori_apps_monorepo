@@ -185,19 +185,16 @@ and keep native close/quit behavior safe.
   starts or retries rather than applying toggle semantics, and establishes the
   authenticated desktop relay connection. Session rows open a typed detail
   route that composes the shared transcript, pending interactions, child-session
-  navigation, links, and image actions. Root active sessions open the shared
-  diff view, and the session list opens shared session creation with plugin,
+  navigation, links, and image actions. The session list opens shared session creation with plugin,
   model, command, attachment, and dedicated-workspace options. Desktop supplies
   text-first composition with a click-to-talk mic (see `voice-input.md`). The sidebar's shared list supplies
    session navigation at every width.
-  New-session, transcript and diff
+  New-session and transcript
   pages each occupy the full main pane. Desktop Enter
   sends from the inline composer, Shift+Enter inserts a newline, and active IME
   composition retains Enter for candidate confirmation. Escape first releases
-  active text editing and otherwise dismisses only popup routes. Transcript and
-  diff source text retain native selection/context-menu behavior while
-  navigation, file-header, line-number, and prefix chrome stays outside copied
-  diff source. Settings overlays the current pane; harness Back stays within
+  active text editing and otherwise dismisses only popup routes. Transcript text
+  retains native selection/context-menu behavior. Settings overlays the current pane; harness Back stays within
   its modal, while Close restores the opener. The analytics service starts
   before the app, while authenticated preference reconciliation is scheduled
   after the first rendered frame, so a slow server cannot leave the window
@@ -431,7 +428,6 @@ verify the actual relocated helper, not merely the presence of its binary.
 - `client/desktop/lib/features/home/desktop_home_pane.dart`
 - `client/desktop/lib/features/sessions/desktop_session_detail_screen.dart`
 - `client/desktop/lib/features/new_session/desktop_new_session_screen.dart`
-- `client/desktop/lib/features/session_diffs/desktop_session_diffs_screen.dart`
 - `client/desktop/lib/core/routing/desktop_router.dart`
 - `client/module_app_ui/lib/src/features/project_list/`
 - `client/module_app_ui/lib/src/features/session_list/`

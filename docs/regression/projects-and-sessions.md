@@ -321,13 +321,12 @@ state.
   preserve nullable titles, and let child-session links push another typed
   detail route. Desktop session detail exposes the shared effective text-first
   composer with declared image attachments while omitting unavailable voice.
-  Root, non-archived sessions expose the typed shared diff route, while the
-  session list opens a typed new-session route with shared plugin/model/command
+  The session list opens a typed new-session route with shared plugin/model/command
   and dedicated-workspace options. The desktop shell supplies its native image
   picker and text-first composer policy without constructing voice capture. Its
   persistent sidebar lists every project's active sessions, filterable to one
   project, and keeps This computer and Settings reachable; its Archived row under Search opens
-  Archived. One main pane hosts home, Archived, new session, detail, or diffs at every desktop
+  Archived. One main pane hosts home, Archived, new session, or detail at every desktop
   width. Archived rows open read-only. Mobile retains its adaptive session sidebar.
   Desktop contextual shortcuts and local controls follow the
   [cockpit contract](desktop-cockpit-shell.md).
@@ -421,7 +420,7 @@ state.
   With no
   default it asks for a project with nothing selected, and its picker opens on a tap rather than by itself.
   Another filter moves the draft to the filter's default, and New session in the sidebar returns the pane to it. The
-  open page (a session, new session or File Changes) fills the pane and the list marks the open session; archiving or
+  open page (a session or new session) fills the pane and the list marks the open session; archiving or
   deleting it empties the pane.
   Collapse hides the sidebar completely until the pane's restore button brings it back; the collapse lasts until
   the app restarts and survives rotation. In iPhone landscape the pane keeps its page clear of the side insets: the
@@ -438,7 +437,7 @@ state.
   and that state ("Computer: Studio Mac, online"), shown as a tooltip under a pointer. Until a computer is named
   (while the name loads, during onboarding, or when the lookup finds none) the button holds its place with no
   dot and takes no taps, so the bar never shifts.
-  Every other page, File Changes included, shows an 18 bold bar title, with a 12 tertiary subtitle when the
+  Every other page shows an 18 bold bar title, with a 12 tertiary subtitle when the
   page has one. A two-line bar title caps its text scale so it stays inside the bar; a title on its own scales
   fully.
 - The phone home's computer button opens an anchored computer menu below it, also with a single computer (the
@@ -464,25 +463,21 @@ state.
   `offline_screen`. The desktop home shows the same heading, last-seen line and card when it views another
   computer (see `desktop-cockpit-shell.md`). "Need help?" sits at the bottom of a short page and right after the
   last control of a taller one, scrolling with it, so it never covers a control.
-- File Changes with more than one file opens with a list of every file: its A, D or M status, name, folder and
-  nonzero +/− counts. A tap scrolls that file's diff to the top, reopening it if it was collapsed, however far
-  down the file is. A single-file change shows no list.
 - A session page has no subtitle; the composer's model pill already names the model.
 - Blue means selected, on or actionable (toggles, picker checks, the selected sidebar row, links, focus rings).
   Primary buttons are the inverse pill on both apps. The
   "Jump to latest" pill is neutral. Text fields show no required-field asterisk,
   and their placeholders are tertiary.
-- The phone's open root session page offers the row's actions from a menu in its glass bar: Changes with its
-  line counts, then Rename, Mark as unread, Merge into…, Fork, Archive and Delete, from the shared
+- The phone's open root session page offers the row's actions from a menu in its glass bar: Rename, Mark as unread, Merge into…, Fork, Archive and Delete, from the shared
   dispatcher. Mark as unread always sends unread, whatever local state says.
   Archive, Delete and Mark as unread return to the session list. A sub-agent's page offers no row actions,
-  and the read-only archived view offers neither those nor Changes, but keeps Fork.
+  and the read-only archived view offers none of those but keeps Fork.
 - Every live root session offers "Merge into…" after Mark as read or unread and before Archive,
   in the phone's row menu and session page menu and in the desktop sidebar's row menu and session page menu,
   all from the shared dispatcher. Archived and sub-agent sessions don't offer it. See
   [Session sending](session-sending.md).
 - Beside the centred title, the phone's session bar carries only Back, Prompts and that menu, so the
-  title keeps the rest of the row at 320 px and under large text scaling. It shows no Changes button and no
+  title keeps the rest of the row at 320 px and under large text scaling. It shows no
   busy spinner; the transcript, the composer and the sub-agents bar report the session's progress. The
   archived page is the same bar, its menu holding only entries that leave the session unchanged, such as
   Fork: Back returns to the archived list, whose own Back leaves the flow, so the page carries no close control.
@@ -1081,7 +1076,7 @@ session in the same folder. Delete the disposable scratch sessions afterwards.
 - An ordinary project is missing from the project picker after a fresh install or upgrade
   while its sessions exist on the bridge.
 - Desktop wide navigation recreates the session inventory on each selected
-  detail/diff route, loses selection, or narrow navigation renders both panes.
+  detail route, loses selection, or narrow navigation renders both panes.
 - Antigravity import parses SQLite/brain/token content, writes Google files, scans during an ordinary catalog read,
   manufactures a cwd, replaces bridge/live attribution, repeats recovery within one connection, or resurrects a
   tombstoned session.
@@ -1178,7 +1173,7 @@ session in the same folder. Delete the disposable scratch sessions afterwards.
 ## Known Limitations
 
 - Live client end-to-end catalog coverage remains phone-only. Desktop session
-  creation and diffs have automated shared-view and typed-route coverage but
+  creation has automated shared-view and typed-route coverage but
   still need a live desktop release exercise.
 - DeepSeek phone scoped-stop QA addressed an existing child independently and
   observed its running grandchild for stop scope, but did not exercise catalog
@@ -1228,10 +1223,8 @@ session in the same folder. Delete the disposable scratch sessions afterwards.
   `client/module_app_ui/lib/src/features/session_list/`,
   `client/module_app_ui/lib/src/features/session_detail/`,
   `client/module_app_ui/lib/src/features/new_session/`,
-  `client/module_app_ui/lib/src/features/session_diffs/`,
   `client/module_app_ui/lib/src/widgets/session_sidebar/`,
   `client/desktop/lib/features/new_session/`,
-  `client/desktop/lib/features/session_diffs/`,
   `client/desktop/lib/features/sessions/`,
   `client/module_app_ui/lib/src/widgets/catalog_scan_row.dart`,
   `client/module_core/lib/src/services/catalog_rescan_service.dart`,
@@ -1287,7 +1280,6 @@ session in the same folder. Delete the disposable scratch sessions afterwards.
   `client/app/test/features/home/home_catalog_scan_test.dart`,
   `client/app/test/features/home/bridge_offline_view_test.dart`,
   `client/module_app_ui/test/widgets/other_computers_card_test.dart`,
-  `client/module_app_ui/test/features/session_diffs/`,
   `client/desktop/test/core/routing/desktop_router_test.dart`,
   `client/desktop/test/features/new_session/desktop_new_session_screen_test.dart`, and
   `client/desktop/test/features/home/desktop_home_pane_test.dart`
