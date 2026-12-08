@@ -19,7 +19,8 @@ mixin _$StoredPullRequestWatch {
  String get owner; String get repo; int get number;/// The PR's title at the last report, for lists.
  String get title; bool get autoMerge;/// What the last report to this session covered.
  PullRequestBaseline get baseline; DateTime get lastReportAt;/// What the app shows for the watch, as of the PR's last poll. A merged
-/// watch no longer polls and stays until local midnight.
+/// watch stops polling once its last report is sent, and stays as long
+/// as its session.
  PullRequestWatchStatus get status;
 /// Create a copy of StoredPullRequestWatch
 /// with the given fields replaced by the non-null parameter values.
@@ -128,7 +129,8 @@ class _StoredPullRequestWatch implements StoredPullRequestWatch {
 @override final  PullRequestBaseline baseline;
 @override final  DateTime lastReportAt;
 /// What the app shows for the watch, as of the PR's last poll. A merged
-/// watch no longer polls and stays until local midnight.
+/// watch stops polling once its last report is sent, and stays as long
+/// as its session.
 @override final  PullRequestWatchStatus status;
 
 /// Create a copy of StoredPullRequestWatch

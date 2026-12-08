@@ -11,6 +11,8 @@ final class const PullRequestWatchSection({
 });
 
 /// The list's rows under their groups, only [sessionId]'s when it is set.
+/// A session's list keeps every merged row; the list of all sessions only
+/// those merged since [now]'s local midnight, so it does not grow forever.
 ///
 /// While a list stays open it passes the sections it [shown] last: a row
 /// keeps its group and place and only its content changes, so nothing moves
@@ -21,11 +23,13 @@ final class const PullRequestWatchSection({
 List<PullRequestWatchSection> arrangePullRequestWatches({
   required List<PullRequestWatchListItem> watches,
   required String? sessionId,
+  required DateTime now,
   required List<PullRequestWatchSection>? shown,
 }) {
+  final todayStart = DateTime(now.year, now.month, now.day).millisecondsSinceEpoch;
   final current = {
     for (final item in watches)
-      if (sessionId == null || item.sessionId == sessionId) item.key: item,
+      if (_listed(item: item, sessionId: sessionId, todayStart: todayStart)) item.key: item,
   };
   final placed = {for (final group in PullRequestWatchStage.values) group: <PullRequestWatchKey>[]};
   for (final section in shown ?? const <PullRequestWatchSection>[]) {
@@ -58,6 +62,13 @@ List<PullRequestWatchSection> arrangePullRequestWatches({
 bool pullRequestWatchesMisgrouped({required List<PullRequestWatchSection> sections}) => sections.any(
   (section) => section.watches.any((item) => PullRequestWatchStage.of(status: item.watch.status) != section.group),
 );
+
+bool _listed({required PullRequestWatchListItem item, required String? sessionId, required int todayStart}) =>
+    switch ((sessionId, item.watch.status)) {
+      (final only?, _) => item.sessionId == only,
+      (null, PullRequestWatchStatusMerged(:final mergedAt)) => mergedAt >= todayStart,
+      (null, _) => true,
+    };
 
 int _listOrder(PullRequestWatchListItem a, PullRequestWatchListItem b) {
   if ((a.watch.status, b.watch.status)

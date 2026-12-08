@@ -182,7 +182,26 @@ void main() {
     ]);
   });
 
-  test("a merged watch stays listed without polling, across a restart, until local midnight", () async {
+  test("a merge shows at once while its report waits, and a restart still sends that report", () async {
+    await h.watch(sessionId: "s1");
+    h.host.hold = true;
+    h.snapshots.enqueue(emptySnapshot.copyWith(state: PullRequestState.merged));
+    await h.poll();
+    final mergedAt = h.now.millisecondsSinceEpoch;
+    expect(h.host.sent, isEmpty);
+    expect(h.storedStatus(sessionId: "s1"), {"kind": "merged", "mergedAt": mergedAt});
+
+    h.host.hold = false;
+    h.service = h.build();
+    await h.service.resume();
+    h.snapshots.enqueue(emptySnapshot.copyWith(state: PullRequestState.merged));
+    await h.poll(after: const Duration(minutes: 1));
+    expect(h.host.sent.single.guidance, contains("- Monitor stopped: PR merged"));
+    expect(h.storedStatus(sessionId: "s1"), {"kind": "merged", "mergedAt": mergedAt});
+    expect(h.service.statusOf(sessionId: "s1").watches, isEmpty);
+  });
+
+  test("a reported merged watch stays listed without polling, across restarts and days", () async {
     await h.watch(sessionId: "s1");
     h.snapshots.enqueue(emptySnapshot.copyWith(state: PullRequestState.merged));
     await h.poll();
@@ -190,17 +209,9 @@ void main() {
 
     h.service = h.build();
     await h.service.resume();
-    await h.poll();
+    await h.poll(after: const Duration(days: 3));
     expect(h.snapshots.fetches, hasLength(fetches));
     expect(h.storedStatus(sessionId: "s1"), containsPair("kind", "merged"));
-
-    final changes = <Set<String>>[];
-    h.service.watchesChanged.listen(changes.add);
-    await h.poll(after: const Duration(days: 1));
-    expect(h.store.sessionRecords["s1"], isEmpty);
-    expect(changes, [
-      {"s1"},
-    ]);
   });
 
   test("a report whose watch ended while it waited is not sent, and a dropped one is sent again", () async {
