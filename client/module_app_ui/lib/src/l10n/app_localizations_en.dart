@@ -4980,6 +4980,32 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sideChatWaitForAnswer => 'Wait for the answer to arrive first.';
 
   @override
+  String get sideChatMerge => 'Merge into chat';
+
+  @override
+  String get sideChatMerged => 'Side chat merged into the main chat';
+
+  @override
+  String get sideChatMergeBridgeUpdateRequired => 'Update Sesori on this computer to merge side chats.';
+
+  @override
+  String get sideChatMergeFailed => 'Couldn\'t merge this side chat. Try again.';
+
+  @override
+  String get sessionDetailSideChatMerged => 'Side chat merged';
+
+  @override
+  String sessionDetailSideChatMergedExchanges(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count exchanges',
+      one: '1 exchange',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String sideChatQuestionCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

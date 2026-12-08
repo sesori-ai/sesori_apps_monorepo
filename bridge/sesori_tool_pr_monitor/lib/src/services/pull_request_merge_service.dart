@@ -2,6 +2,7 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart" show Log;
 
 import "../models/pull_request_target.dart";
 import "../repositories/models/pull_request_merge_outcome.dart";
+import "../repositories/models/pull_request_readiness_grant.dart";
 import "../repositories/models/pull_request_snapshot.dart";
 import "../repositories/pull_request_action_repository.dart";
 import "models/pull_request_merge_state.dart";
@@ -12,9 +13,10 @@ import "pull_request_readiness_calculator.dart";
 /// takes the PR's [PullRequestMergeState] and snapshot and returns the new
 /// ones, so the caller's per-PR queue is the only owner.
 ///
-/// Only a label this service adds triggers a merge, so a label a human adds
-/// is observed but never merges on its own; the user's own auto-merge switch
-/// ([approveByUser]) is the one approval that merges any ready label.
+/// Only a [PullRequestReadinessGrant] approves a merge: the label this
+/// service or `mark_pr_ready` added, for the PR's current head and base. A
+/// label anyone else added, or one left from an earlier watch, is observed but
+/// never merges, not even on the user's own auto-merge switch.
 class PullRequestMergeService({
   required final PullRequestActionRepository _actions,
   required final PullRequestReadinessCalculator _readiness,
@@ -32,12 +34,7 @@ class PullRequestMergeService({
     required bool autoMerge,
     required PullRequestMergeState state,
   }) async {
-    var current = activity
-        ? state.copyWith(
-            resetPending: false,
-            failedMerge: state.failedMerge == null ? null : PullRequestFailedMerge.retryDue,
-          )
-        : state;
+    var current = activity ? _afterActivity(state: state) : state;
     if (next.state != PullRequestState.open) {
       return _step(
         snapshot: next,
@@ -46,6 +43,8 @@ class PullRequestMergeService({
     }
     final wasReady = _readiness.hasReadyLabel(snapshot: previous);
     final observedReady = _readiness.hasReadyLabel(snapshot: next);
+    // A label gone from GitHub takes its grant along.
+    if (!observedReady) current = current.copyWith(grant: null);
 
     if (current.retry case final retry?) {
       if (retry.ready &&
@@ -90,9 +89,13 @@ class PullRequestMergeService({
           next: next,
           lastDefiniteMergeable: lastDefiniteMergeable,
         )) {
-      // Readiness was granted for the old base; the head pin alone would
-      // merge into whatever base the PR now targets.
-      if (previous.baseBranch != next.baseBranch) current = current.copyWith(retargetedFrom: previous.baseBranch);
+      // The grant was for the old head or base, and is gone even when the
+      // label's removal fails. A retarget says so, since the head pin alone
+      // would merge into whatever base the PR now targets.
+      current = current.copyWith(
+        grant: null,
+        retargetedFrom: previous.baseBranch != next.baseBranch ? previous.baseBranch : null,
+      );
       if (!observedReady) {
         return _step(
           snapshot: next,
@@ -112,20 +115,42 @@ class PullRequestMergeService({
   }
 
   /// The first poll after a restart, which has no earlier poll for
-  /// [applyPoll] to compare. Nothing in memory vouches for a ready label
-  /// then, so one on a head no report has shown ([reportedHead] is false) was
-  /// given before a push the bridge missed and is withdrawn, as [applyPoll]
-  /// does for a push it sees.
+  /// [applyPoll] to compare: the stored grant stands in for it. A label still
+  /// on the head and base its grant was for keeps it. One whose head or base
+  /// moved while the bridge was off (a push or a retarget), or that now has a
+  /// failed check or a conflict, is withdrawn, as [applyPoll] does for a
+  /// change it sees. New feedback has no stored baseline here, so a failed
+  /// merge is never retried past a change the bridge missed: with [activity],
+  /// whether the PR changed since the watches' last reports, its label is
+  /// withdrawn for a fresh judgment instead.
   Future<PullRequestMergeStep> applyFirstPoll({
     required PullRequestTarget target,
     required PullRequestSnapshot snapshot,
-    required bool reportedHead,
+    required bool activity,
     required PullRequestMergeState state,
   }) async {
-    if (reportedHead || snapshot.state != PullRequestState.open || !_readiness.hasReadyLabel(snapshot: snapshot)) {
+    final grant = state.grant;
+    if (grant == null || snapshot.state != PullRequestState.open) return _step(snapshot: snapshot, state: state);
+    if (!_readiness.hasReadyLabel(snapshot: snapshot)) {
+      return _step(
+        snapshot: snapshot,
+        state: _cleared(state: state),
+      );
+    }
+    if (grant.headSha == snapshot.headSha &&
+        grant.baseBranch == snapshot.baseBranch &&
+        !_readiness.hasFailedCheckOrConflict(snapshot: snapshot) &&
+        !(activity && grant.failedMerge != null)) {
       return _step(snapshot: snapshot, state: state);
     }
-    return await _withdraw(target: target, snapshot: snapshot, state: state);
+    return await _withdraw(
+      target: target,
+      snapshot: snapshot,
+      state: state.copyWith(
+        grant: null,
+        retargetedFrom: grant.baseBranch != snapshot.baseBranch ? grant.baseBranch : null,
+      ),
+    );
   }
 
   /// Right before a report: labels an eligible PR ready, and with
@@ -140,17 +165,14 @@ class PullRequestMergeService({
     // is the one moment a failed merge is tried again. A pending label
     // change, such as a failed withdrawal, holds it back: that label no
     // longer approves a merge.
-    if (state.failedMerge == PullRequestFailedMerge.retryDue &&
-        state.retry == null &&
-        autoMerge &&
-        snapshot.state == PullRequestState.open &&
-        _readiness.hasReadyLabel(snapshot: snapshot)) {
+    if (_approvedGrant(state: state, snapshot: snapshot) case final grant?
+        when grant.failedMerge == PullRequestFailedMerge.retryDue && autoMerge) {
       final attempt = await _merge(target: target, snapshot: snapshot);
       return _step(
         snapshot: snapshot,
         state: state.copyWith(
           mergeAttempt: attempt,
-          failedMerge: _failed(attempt: attempt),
+          grant: grant.copyWith(failedMerge: _failed(attempt: attempt)),
         ),
       );
     }
@@ -202,7 +224,12 @@ class PullRequestMergeService({
       return (
         step: _step(
           snapshot: changed,
-          state: next.copyWith(failedMerge: attempt == null ? null : _failed(attempt: attempt)),
+          state: next.copyWith(
+            grant: _grantFor(
+              snapshot: changed,
+              failedMerge: attempt == null ? null : _failed(attempt: attempt),
+            ),
+          ),
         ),
         change: PullRequestMarkedReady(mergeAttempt: attempt),
       );
@@ -244,11 +271,12 @@ class PullRequestMergeService({
   }
 
   /// The user turning auto-merge on from the app is their merge approval for
-  /// an open PR that carries the ready label they (or the monitor, as them)
-  /// added, while [autoMerge] is still off for it: the one merge at
-  /// [snapshot]'s head, as `mark_pr_ready` makes. A label someone else added,
-  /// or one still being withdrawn, is removed instead, as [resetForAutoMerge] does, so only a fresh
-  /// judgment merges the PR. [attempt] is null when no merge was made.
+  /// an open PR whose ready label has the bridge's grant for its current head
+  /// and base, while [autoMerge] is still off for it: the one merge at
+  /// [snapshot]'s head, as `mark_pr_ready` makes. A label without that grant
+  /// (added by someone else, left from an earlier watch, or still being
+  /// withdrawn) is removed instead, as [resetForAutoMerge] does, so only a
+  /// fresh judgment merges the PR. [attempt] is null when no merge was made.
   Future<({PullRequestMergeStep step, PullRequestMergeAttempt? attempt})> approveByUser({
     required PullRequestTarget target,
     required PullRequestSnapshot snapshot,
@@ -258,16 +286,21 @@ class PullRequestMergeService({
     if (autoMerge || snapshot.state != PullRequestState.open || !_readiness.hasReadyLabel(snapshot: snapshot)) {
       return (step: _step(snapshot: snapshot, state: state), attempt: null);
     }
-    // A label whose withdrawal (after a push, retarget or new feedback) is
-    // still being retried approves nothing.
-    final withdrawing = state.retry?.ready == false;
-    if (withdrawing || !await _actions.readyLabelAddedBySelf(target: target)) {
+    final grant = _approvedGrant(state: state, snapshot: snapshot);
+    if (grant == null) {
       return (step: await resetForAutoMerge(target: target, snapshot: snapshot, state: state), attempt: null);
     }
     return (
       step: _step(
         snapshot: snapshot,
-        state: _cleared(state: state).copyWith(mergeAttempt: null, resetPending: false, restoreAfterReport: false),
+        // A failed merge here leaves auto-merge off, so the grant stays for
+        // the next try.
+        state: _cleared(state: state).copyWith(
+          grant: grant.copyWith(failedMerge: null),
+          mergeAttempt: null,
+          resetPending: false,
+          restoreAfterReport: false,
+        ),
       ),
       attempt: await _merge(target: target, snapshot: snapshot),
     );
@@ -319,13 +352,22 @@ class PullRequestMergeService({
     }
     final changed = _withReadyLabel(snapshot: snapshot, ready: ready);
     final next = _cleared(state: state);
-    if (!ready || !autoMerge) return _step(snapshot: changed, state: next);
+    if (!ready) return _step(snapshot: changed, state: next);
+    if (!autoMerge) {
+      return _step(
+        snapshot: changed,
+        state: next.copyWith(grant: _grantFor(snapshot: changed, failedMerge: null)),
+      );
+    }
     final attempt = await _merge(target: target, snapshot: changed);
     return _step(
       snapshot: changed,
       state: next.copyWith(
         mergeAttempt: attempt,
-        failedMerge: _failed(attempt: attempt),
+        grant: _grantFor(
+          snapshot: changed,
+          failedMerge: _failed(attempt: attempt),
+        ),
       ),
     );
   }
@@ -351,9 +393,43 @@ class PullRequestMergeService({
     return PullRequestMergeAttempt(headSha: head, outcome: outcome);
   }
 
-  /// A label change starts over: its failures and any failed merge go.
+  /// A label change starts over: its failures and its grant go.
   PullRequestMergeState _cleared({required PullRequestMergeState state}) =>
-      state.copyWith(retry: null, reportedRetry: null, failedMerge: null);
+      state.copyWith(retry: null, reportedRetry: null, grant: null);
+
+  /// New activity ends a wait for activity: a failed merge becomes due again.
+  PullRequestMergeState _afterActivity({required PullRequestMergeState state}) => state.copyWith(
+    resetPending: false,
+    grant: switch (state.grant) {
+      final PullRequestReadinessGrant grant when grant.failedMerge != null => grant.copyWith(
+        failedMerge: PullRequestFailedMerge.retryDue,
+      ),
+      final grant => grant,
+    },
+  );
+
+  /// The grant that approves merging [snapshot] now: the bridge's own, for
+  /// its head and base, with its label present and no label change pending,
+  /// while no check failed and nothing conflicts.
+  PullRequestReadinessGrant? _approvedGrant({
+    required PullRequestMergeState state,
+    required PullRequestSnapshot snapshot,
+  }) => switch (state.grant) {
+    final grant?
+        when state.retry == null &&
+            snapshot.state == PullRequestState.open &&
+            _readiness.hasReadyLabel(snapshot: snapshot) &&
+            !_readiness.hasFailedCheckOrConflict(snapshot: snapshot) &&
+            grant.headSha == snapshot.headSha &&
+            grant.baseBranch == snapshot.baseBranch =>
+      grant,
+    _ => null,
+  };
+
+  PullRequestReadinessGrant _grantFor({
+    required PullRequestSnapshot snapshot,
+    required PullRequestFailedMerge? failedMerge,
+  }) => PullRequestReadinessGrant(headSha: snapshot.headSha, baseBranch: snapshot.baseBranch, failedMerge: failedMerge);
 
   PullRequestFailedMerge? _failed({required PullRequestMergeAttempt attempt}) =>
       attempt.outcome is PullRequestMerged ? null : PullRequestFailedMerge.awaitingChange;

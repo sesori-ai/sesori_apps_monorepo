@@ -21,4 +21,13 @@ class SideChatRepository({required final SideChatApi _api}) {
   }) => _api.askSideQuestion(
     request: AskSideQuestionRequest(sessionId: sessionId, sideChatId: sideChatId, question: question),
   );
+
+  /// Sends a summary of the side chat [sideChatId] into its session as a
+  /// Sesori notice. The bridge summarizes and delivers it after answering.
+  Future<ApiResponse<SuccessEmptyResponse>> mergeSideChat({
+    required String sessionId,
+    required String sideChatId,
+  }) => _api.mergeSideChat(
+    request: MergeSideChatRequest(sessionId: sessionId, sideChatId: sideChatId),
+  );
 }

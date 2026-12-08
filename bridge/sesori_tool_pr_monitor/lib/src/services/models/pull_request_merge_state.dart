@@ -1,12 +1,14 @@
 import "package:freezed_annotation/freezed_annotation.dart";
 
 import "../../repositories/models/pull_request_merge_outcome.dart";
+import "../../repositories/models/pull_request_readiness_grant.dart";
 import "../../repositories/models/pull_request_snapshot.dart";
 
 part "pull_request_merge_state.freezed.dart";
 
-/// A watched PR's readiness bookkeeping between polls (spec §6–§7). It lives
-/// in memory only: a restart starts again from [initial].
+/// A watched PR's readiness bookkeeping between polls (spec §6–§7). Only
+/// [grant] is stored, with each watch; the rest starts again from [initial]
+/// after a restart.
 @freezed
 sealed class PullRequestMergeState with _$PullRequestMergeState {
   const factory({
@@ -23,10 +25,9 @@ sealed class PullRequestMergeState with _$PullRequestMergeState {
     /// ready label; for the next report only.
     required String? retargetedFrom,
 
-    /// Where the ready label's failed merge stands, or null when its merge
-    /// has not failed. Until the label changes or a retry merges it, the PR
-    /// waits for someone rather than for auto-merge.
-    required PullRequestFailedMerge? failedMerge,
+    /// The bridge's own handoff that the present ready label stands for, or
+    /// null when the PR carries no label the bridge vouches for.
+    required PullRequestReadinessGrant? grant,
 
     /// Turning auto-merge on removed the label from an eligible PR. Until new
     /// activity, readiness waits for the agent's own judgment.
@@ -42,7 +43,7 @@ sealed class PullRequestMergeState with _$PullRequestMergeState {
     reportedRetry: null,
     mergeAttempt: null,
     retargetedFrom: null,
-    failedMerge: null,
+    grant: null,
     resetPending: false,
     restoreAfterReport: false,
   );
@@ -69,15 +70,6 @@ final class const PullRequestMergeAttempt({
   required final String headSha,
   required final PullRequestMergeOutcome outcome,
 });
-
-/// A failed auto-merge is never retried on an unchanged PR.
-enum PullRequestFailedMerge() {
-  /// Waits for new activity.
-  awaitingChange,
-
-  /// The PR changed since, so the next report tries the merge again.
-  retryDue,
-}
 
 /// When the PR needs a report because of a readiness change.
 enum PullRequestReportNeed() {
