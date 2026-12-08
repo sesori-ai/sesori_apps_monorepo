@@ -457,7 +457,7 @@ class ConfigToolGroupCommand() extends cli.Command<void> {
     };
     if (idText == null) {
       final settings = await repository.loadSettings();
-      for (final id in SesoriToolGroupIds.all) {
+      for (final id in SesoriToolGroupIds.toggled) {
         stdout.writeln('${id.value}: ${settings.agentToolGroups.isEnabled(id: id) ? 'on' : 'off'}');
       }
       if (!settings.agentTools) stdout.writeln('Agent tools are off, so no group is served.');
@@ -466,7 +466,7 @@ class ConfigToolGroupCommand() extends cli.Command<void> {
     final id =
         SesoriToolGroupIds.parse(value: idText) ??
         usageException(
-          'Unknown tool group "$idText". Known groups: ${SesoriToolGroupIds.all.map((id) => id.value).join(', ')}.',
+          'Unknown tool group "$idText". Known groups: ${SesoriToolGroupIds.toggled.map((id) => id.value).join(', ')}.',
         );
     if (enabled == null) {
       final settings = await repository.loadSettings();

@@ -25,6 +25,7 @@ import "package:sesori_bridge/src/repositories/sesori_mcp_grant_repository.dart"
 import "package:sesori_bridge/src/repositories/sesori_tool_record_repository.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/repositories/session_wake_up_repository.dart";
+import "package:sesori_bridge/src/routing/sesori_mcp/groups/agents/agent_tool_group.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/pages/page_tool_group.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/tasks/scheduled_task_tool_group.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/tasks/scheduled_task_tool_result_formatter.dart";
@@ -37,6 +38,7 @@ import "package:sesori_bridge/src/services/scheduled_task_change_description_bui
 import "package:sesori_bridge/src/services/scheduled_task_occurrence_calculator.dart";
 import "package:sesori_bridge/src/services/scheduled_task_run_service.dart";
 import "package:sesori_bridge/src/services/scheduled_task_service.dart";
+import "package:sesori_bridge/src/services/sesori_agent_service.dart";
 import "package:sesori_bridge/src/services/sesori_mcp_access_service.dart";
 import "package:sesori_bridge/src/services/session_wake_up_description_builder.dart";
 import "package:sesori_bridge/src/services/session_wake_up_service.dart";
@@ -227,6 +229,7 @@ void main() {
             agents: await loadTestSesoriAgents(database: db),
           ),
         ),
+        AgentToolGroup(agents: _UnusedSesoriAgentService()),
       ],
     );
     // As the Orchestrator wires it.
@@ -413,7 +416,9 @@ void main() {
     test("ping answers and tools/list names every tool", () async {
       expect((await rpc(method: "ping", params: null))["result"], <String, dynamic>{});
 
-      final tools = ((await rpc(method: "tools/list", params: null))["result"] as Map<String, dynamic>)["tools"];
+      // Unbound, so the token keeps every group, Sesori's own included.
+      final unbound = grants.mint(pluginId: "fake", groups: SesoriToolGroupIds.all.toSet());
+      final tools = ((await rpc(method: "tools/list", params: null, bearer: unbound))["result"] as Map)["tools"];
       expect(
         [for (final tool in tools as List<dynamic>) (tool as Map<String, dynamic>)["name"]],
         [
@@ -440,6 +445,12 @@ void main() {
           "unmark_pr_ready",
           "set_pr_auto_merge",
           "configure_pr_monitor",
+          "get_brief",
+          "list_harnesses",
+          "create_agent",
+          "list_agents",
+          "resume_agent",
+          "pause_self",
           "get_guide",
         ],
       );
@@ -455,7 +466,8 @@ void main() {
     // The exact text agents read. Set SESORI_UPDATE_GOLDENS=1 to rewrite the
     // file after an intended change, and review its diff.
     test("tools/list matches the golden", () async {
-      final result = (await rpc(method: "tools/list", params: null))["result"];
+      final unbound = grants.mint(pluginId: "fake", groups: SesoriToolGroupIds.all.toSet());
+      final result = (await rpc(method: "tools/list", params: null, bearer: unbound))["result"];
       final listed = "${const JsonEncoder.withIndent("  ").convert(result)}\n";
       final golden = File("test/bridge/sesori_mcp/goldens/tools_list.json");
 
@@ -1990,6 +2002,12 @@ void main() {
 }
 
 /// Records the tasks run now instead of starting sessions.
+/// Lists the agent tools; no test here calls one.
+class _UnusedSesoriAgentService() implements SesoriAgentService {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 class _FakeRunService() implements ScheduledTaskRunService {
   final List<String> ranNow = [];
   ScheduledTaskRunOutcome outcome = const ScheduledTaskRunOutcome.started(session: null, late: false);

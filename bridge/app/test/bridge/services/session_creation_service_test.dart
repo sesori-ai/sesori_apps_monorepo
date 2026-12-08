@@ -874,6 +874,8 @@ void main() {
 
       final created = await service.createSesoriSession(
         pluginId: "fake",
+        projectId: null,
+        model: null,
         register: ({required sessionId}) async {
           registeredId = sessionId;
           rowStoredWhenRegistered = await db.sessionDao.getSession(sessionId: sessionId) != null;
@@ -888,10 +890,30 @@ void main() {
       expect(await defaultsRepository.read(pluginId: "fake"), isNull);
     });
 
+    test("starts Sesori's own session in a catalog project on its model, in the project's folder", () async {
+      final created = await service.createSesoriSession(
+        pluginId: "fake",
+        projectId: "/repo",
+        model: const PromptModel(providerID: "provider", modelID: "model"),
+        register: ({required sessionId}) async {},
+      );
+
+      final stored = await db.sessionDao.getSession(sessionId: created.id) ?? fail("missing stored session");
+      expect(stored.projectId, "/repo");
+      expect(stored.directory, "/repo");
+      expect(stored.worktreePath, isNull);
+      expect(stored.lastAgentModel, const AgentModel(providerID: "provider", modelID: "model", variant: null));
+      expect(plugin.lastCreateParts, isEmpty);
+      await service.drain();
+      expect(await defaultsRepository.read(pluginId: "fake"), isNull);
+    });
+
     test("stores no session when registering Sesori's own session fails", () async {
       await expectLater(
         service.createSesoriSession(
           pluginId: "fake",
+          projectId: null,
+          model: null,
           register: ({required sessionId}) async => throw StateError("register failed"),
         ),
         throwsStateError,

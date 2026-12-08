@@ -39,21 +39,24 @@ class SessionCreationService({
   Future<Session> createSession({required CreateSessionRequest request}) =>
       _createRejectingStaleOptions(request: request, scheduledRun: null, runContext: null);
 
-  /// Starts a project-less session on [pluginId] for Sesori itself: no first
-  /// prompt, the harness's own defaults, and the user's new-session defaults
-  /// left alone. [register] runs in the transaction that stores the session,
-  /// so the session never shows without what it records about it. With no
-  /// options picked, the harness has no stale pick to refuse.
+  /// Starts a session on [pluginId] for Sesori itself, in the catalog project
+  /// [projectId] or, when null, project-less: no first prompt, the harness's
+  /// own defaults but for [model], and the user's new-session defaults left
+  /// alone. [register] runs in the transaction that stores the session, so
+  /// the session never shows without what it records about it. With no
+  /// prompt sent, the harness has no stale pick to refuse yet.
   Future<Session> createSesoriSession({
     required String pluginId,
+    required String? projectId,
+    required PromptModel? model,
     required Future<void> Function({required String sessionId}) register,
   }) => _createSession(
     request: CreateSessionRequest(
-      projectId: _projectCatalogIdentityCalculator.scratchRoot,
+      projectId: projectId ?? _projectCatalogIdentityCalculator.scratchRoot,
       pluginId: pluginId,
       parts: const [],
       agent: null,
-      model: null,
+      model: model,
       command: null,
       commandSource: null,
       variant: null,

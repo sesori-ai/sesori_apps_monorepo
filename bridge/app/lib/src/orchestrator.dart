@@ -88,6 +88,7 @@ import "repositories/external_action_repository.dart";
 import "repositories/filesystem_repository.dart";
 import "repositories/form_repository.dart";
 import "repositories/health_repository.dart";
+import "repositories/learning_repository.dart";
 import "repositories/mappers/agent_page_mapper.dart";
 import "repositories/mappers/plugin_message_mapper.dart";
 import "repositories/mappers/session_event_mapper.dart";
@@ -145,6 +146,7 @@ import "routing/delete_session_handler.dart";
 import "routing/desktop_update_handlers.dart";
 import "routing/filesystem_suggestions_handler.dart";
 import "routing/fork_session_handler.dart";
+import "routing/get_agents_handler.dart";
 import "routing/get_base_branch_handler.dart";
 import "routing/get_bridge_settings_handler.dart";
 import "routing/get_catalog_import_statuses_handler.dart";
@@ -211,6 +213,7 @@ import "routing/run_scheduled_task_now_handler.dart";
 import "routing/search_session_prompts_handler.dart";
 import "routing/send_prompt_handler.dart";
 import "routing/send_to_session_handler.dart";
+import "routing/sesori_mcp/groups/agents/agent_tool_group.dart";
 import "routing/sesori_mcp/groups/pages/page_tool_group.dart";
 import "routing/sesori_mcp/groups/tasks/scheduled_task_tool_group.dart";
 import "routing/sesori_mcp/groups/tasks/scheduled_task_tool_result_formatter.dart";
@@ -268,6 +271,7 @@ import "services/scheduled_task_compaction_service.dart";
 import "services/scheduled_task_occurrence_calculator.dart";
 import "services/scheduled_task_run_service.dart";
 import "services/scheduled_task_service.dart";
+import "services/sesori_agent_service.dart";
 import "services/sesori_guard_service.dart";
 import "services/sesori_mcp_access_service.dart";
 import "services/sesori_setup_service.dart";
@@ -1009,6 +1013,25 @@ class Orchestrator({
       configDescriptions: const PullRequestConfigDescriptionBuilder(),
       clock: clock,
     );
+    final sesoriSetupService = SesoriSetupService(
+      profiles: _sesoriProfiles,
+      agents: _sesoriAgents,
+      sessions: sessionRepository,
+      sessionCreation: sessionCreationService,
+      notices: sessionNoticeService,
+      plugins: _pluginLifecycleService,
+    );
+    final sesoriAgentService = SesoriAgentService(
+      agents: _sesoriAgents,
+      learning: LearningRepository(files: const FilesystemApi(), directoryOf: sesoriProfileLearningDirectory),
+      setup: sesoriSetupService,
+      sessionCreation: sessionCreationService,
+      sessions: sessionRepository,
+      options: sessionOptionsService,
+      projectIdentity: projectCatalogIdentityCalculator,
+      projects: projectMutationService,
+      clock: clock,
+    );
     final toolGroups = <SesoriToolGroup>[
       ScheduledTaskToolGroup(agent: scheduledTaskAgentService, formatter: const ScheduledTaskToolResultFormatter()),
       PageToolGroup(pages: agentPageService),
@@ -1019,6 +1042,7 @@ class Orchestrator({
         reports: pullRequestReports,
         configDescriptions: const PullRequestConfigDescriptionBuilder(),
       ),
+      AgentToolGroup(agents: sesoriAgentService),
     ];
     // Launches grant groups by SesoriToolGroupIds before these are built.
     assert(
@@ -1040,14 +1064,6 @@ class Orchestrator({
         settings: _bridgeSettingsRepository,
       ),
       groups: toolGroups,
-    );
-    final sesoriSetupService = SesoriSetupService(
-      profiles: _sesoriProfiles,
-      agents: _sesoriAgents,
-      sessions: sessionRepository,
-      sessionCreation: sessionCreationService,
-      notices: sessionNoticeService,
-      plugins: _pluginLifecycleService,
     );
     final normalizedPluginEvents = sessionEventDispatcher.events;
     final agentQuestionGuardListener = AgentQuestionGuardListener(
@@ -1177,6 +1193,7 @@ class Orchestrator({
         HideProjectHandler(projectMutationService: projectMutationService),
         GetSesoriHandler(setup: sesoriSetupService),
         PostSesoriSetupHandler(setup: sesoriSetupService),
+        GetAgentsHandler(agents: sesoriAgentService),
         GetBaseBranchHandler(projectRepository: projectRepository),
         SetBaseBranchHandler(projectRepository: projectRepository),
         FilesystemSuggestionsHandler(filesystemRepository: filesystemRepository),

@@ -1,0 +1,57 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+
+part of 'sesori_agent_list.dart';
+
+// **************************************************************************
+// JsonSerializableGenerator
+// **************************************************************************
+
+_SesoriAgentList _$SesoriAgentListFromJson(Map json) => _SesoriAgentList(
+  agents: (json['agents'] as List<dynamic>)
+      .map(
+        (e) => SesoriAgentSummary.fromJson(Map<String, dynamic>.from(e as Map)),
+      )
+      .toList(),
+);
+
+Map<String, dynamic> _$SesoriAgentListToJson(_SesoriAgentList instance) =>
+    <String, dynamic>{
+      'agents': instance.agents.map((e) => e.toJson()).toList(),
+    };
+
+_SesoriAgentSummary _$SesoriAgentSummaryFromJson(Map json) =>
+    _SesoriAgentSummary(
+      id: json['id'] as String,
+      name: json['name'] as String,
+      label: json['label'] as String?,
+      pluginId: json['pluginId'] as String,
+      sessionId: json['sessionId'] as String,
+      pause: json['pause'] == null
+          ? null
+          : SesoriAgentPauseSummary.fromJson(
+              Map<String, dynamic>.from(json['pause'] as Map),
+            ),
+    );
+
+Map<String, dynamic> _$SesoriAgentSummaryToJson(_SesoriAgentSummary instance) =>
+    <String, dynamic>{
+      'id': instance.id,
+      'name': instance.name,
+      'label': ?instance.label,
+      'pluginId': instance.pluginId,
+      'sessionId': instance.sessionId,
+      'pause': ?instance.pause?.toJson(),
+    };
+
+_SesoriAgentPauseSummary _$SesoriAgentPauseSummaryFromJson(Map json) =>
+    _SesoriAgentPauseSummary(
+      pausedAt: (json['pausedAt'] as num).toInt(),
+      reason: json['reason'] as String,
+    );
+
+Map<String, dynamic> _$SesoriAgentPauseSummaryToJson(
+  _SesoriAgentPauseSummary instance,
+) => <String, dynamic>{
+  'pausedAt': instance.pausedAt,
+  'reason': instance.reason,
+};

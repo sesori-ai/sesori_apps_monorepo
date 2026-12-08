@@ -45,6 +45,25 @@ class SesoriAgentRepository._({
     return row == null ? null : _fromRow(row: row);
   }
 
+  Future<SesoriAgent?> agentById({required String agentId}) async {
+    final row = await _dao.getById(id: agentId);
+    return row == null ? null : _fromRow(row: row);
+  }
+
+  /// The orchestrator and agents of [profileId], oldest first.
+  Future<List<SesoriAgent>> membersOfProfile({required String profileId}) async {
+    return [for (final row in await _dao.listByProfile(profileId: profileId)) _fromRow(row: row)];
+  }
+
+  /// Pauses the agent [agentId], or with a null [pause] resumes it.
+  Future<void> setPause({required String agentId, required SesoriAgentPause? pause}) async {
+    await _dao.updatePause(
+      id: agentId,
+      pausedAt: pause?.pausedAt.millisecondsSinceEpoch,
+      pauseReason: pause?.reason,
+    );
+  }
+
   /// The profiles that have an orchestrator.
   Future<Set<String>> profileIdsWithOrchestrator() async => {...await _dao.listOrchestratorProfileIds()};
 

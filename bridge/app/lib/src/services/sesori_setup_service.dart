@@ -64,7 +64,7 @@ class SesoriSetupService({
               orchestratorMissing: !withOrchestrator.contains(profile.id),
             ),
       ],
-      eligibleHarnesses: _eligibleHarnesses(),
+      eligibleHarnesses: eligibleHarnesses(),
     );
   }
 
@@ -80,7 +80,7 @@ class SesoriSetupService({
       if (_profiles.hasProfiles) throw const SesoriSetupRefusedException(reason: SesoriSetupRefusal.alreadySetUp);
       final name = profileName.trim();
       if (name.isEmpty) throw const SesoriSetupRefusedException(reason: SesoriSetupRefusal.blankName);
-      final harness = _eligibleHarnesses().where((harness) => harness.pluginId == pluginId).firstOrNull;
+      final harness = eligibleHarnesses().where((harness) => harness.pluginId == pluginId).firstOrNull;
       if (harness == null) throw const SesoriSetupRefusedException(reason: SesoriSetupRefusal.harnessNotEligible);
       if (!harness.available) throw const SesoriSetupRefusedException(reason: SesoriSetupRefusal.harnessUnavailable);
       // A dormant harness declares tool support before it knows its own
@@ -115,7 +115,7 @@ class SesoriSetupService({
       for (final profile in await _profiles.listProfiles()) {
         if (profile.archivedAt != null || withOrchestrator.contains(profile.id)) continue;
         final pluginId = profile.orchestratorPluginId;
-        final harness = _eligibleHarnesses().where((harness) => harness.pluginId == pluginId).firstOrNull;
+        final harness = eligibleHarnesses().where((harness) => harness.pluginId == pluginId).firstOrNull;
         if (harness == null || !harness.available) {
           Log.w("Sesori profile ${profile.id} has no orchestrator, and its harness $pluginId cannot start one now");
           continue;
@@ -158,6 +158,8 @@ class SesoriSetupService({
   }) async {
     final session = await _sessionCreation.createSesoriSession(
       pluginId: pluginId,
+      projectId: null,
+      model: null,
       // With the session row, so the orchestrator never exists outside the
       // roster or outside YOLO, and the brief's turn already runs in YOLO.
       register: ({required sessionId}) async {
@@ -185,7 +187,9 @@ class SesoriSetupService({
     );
   }
 
-  List<SesoriEligibleHarness> _eligibleHarnesses() => [
+  /// Every harness that serves Sesori's tools, and whether each can start a
+  /// session now.
+  List<SesoriEligibleHarness> eligibleHarnesses() => [
     for (final metadata in _plugins.metadataSnapshot)
       if (_sessions.sesoriToolsSupported(pluginId: metadata.id))
         SesoriEligibleHarness(

@@ -240,6 +240,8 @@ class _SessionCreation({required final AppDatabase db, required final SesoriProf
   @override
   Future<Session> createSesoriSession({
     required String pluginId,
+    required String? projectId,
+    required PromptModel? model,
     required Future<void> Function({required String sessionId}) register,
   }) async {
     sawProfileFirst = profiles.hasProfiles;

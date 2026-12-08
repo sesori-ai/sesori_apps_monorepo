@@ -90,9 +90,18 @@ String sesoriPageImagesDirectory() => path.join(_sesoriHomeDirectory(), "page-im
 /// [StateError] when the home environment variable is unset.
 String sesoriCommandOutputDirectory() => path.join(_sesoriHomeDirectory(), "command-output");
 
+/// The folder that holds what the orchestrator and agents of the Sesori
+/// profile [profileId] learn: `<home>/.sesori/profiles/<profileId>/learning`.
+///
+/// Beside the scratch root and for the same reasons. Profile ids are random,
+/// so every bridge data directory can share the root. Throws [StateError]
+/// when the home environment variable is unset.
+String sesoriProfileLearningDirectory({required String profileId}) =>
+    path.join(_sesoriHomeDirectory(), "profiles", profileId, "learning");
+
 /// `<home>/.sesori`, the one home folder that holds Sesori's worktrees,
-/// scratch folders, prompt uploads, sent transcripts, page images and command
-/// output.
+/// scratch folders, prompt uploads, sent transcripts, page images, command
+/// output and profile files.
 String _sesoriHomeDirectory() => path.join(_requireUserHome(environment: Platform.environment), ".sesori");
 
 /// Resolves the persistent attachment root shared by every bridge data directory
