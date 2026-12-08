@@ -153,13 +153,16 @@ void main() {
 
   bool switchValue(WidgetTester tester) => tester.widget<PregoSwitch>(find.byType(PregoSwitch)).value;
 
-  testWidgets("a sent task row archives its folded runs with it, under the same Undo", (tester) async {
+  testWidgets("a sent task row archives its folded runs but the destination, under the same Undo", (tester) async {
     answerSend(() async => const SendToSessionSent());
     await openSheet(
       tester: tester,
       sending: source,
       remembered: true,
-      alongside: [testSession(id: "older", title: "Older run")],
+      alongside: [
+        testSession(id: "older", title: "Older run"),
+        target,
+      ],
     );
 
     await tapSend(tester);

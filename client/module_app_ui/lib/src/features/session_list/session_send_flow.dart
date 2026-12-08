@@ -95,7 +95,8 @@ void _sendToAnother({
           session: source,
           deleteWorktree: source.hasWorktree,
           callerOffersUndo: true,
-          alongside: alongside,
+          // The destination may be a folded run; it carries on with the send.
+          alongside: [...alongside.where((run) => run.id != target.session.id)],
         );
         presenter.show(
           title: loc.sendSessionSentArchived(targetName, sourceName),
