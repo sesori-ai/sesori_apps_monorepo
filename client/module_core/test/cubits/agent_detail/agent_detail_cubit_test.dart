@@ -42,6 +42,7 @@ void main() {
   late MockConnectionService connectionService;
   late BehaviorSubject<SesoriComputerState> computer;
   late BehaviorSubject<ConnectionStatus> status;
+  late ComposerDraftRepository drafts;
 
   AgentDetailCubit createCubit() {
     final cubit = AgentDetailCubit(
@@ -50,6 +51,7 @@ void main() {
       agentsService: SesoriAgentsService(agentsRepository: agentsRepository, calendarRepository: calendarRepository),
       sseEventTracker: sseEventTracker,
       connectionService: connectionService,
+      composerDraftRepository: drafts,
     );
     addTearDown(cubit.close);
     return cubit;
@@ -61,6 +63,7 @@ void main() {
     calendarRepository = MockCalendarRepository();
     sseEventTracker = MockSseEventTracker();
     connectionService = MockConnectionService();
+    drafts = inMemoryComposerDraftRepository();
     computer = BehaviorSubject.seeded(readyComputer(profile: mainProfile));
     status = BehaviorSubject.seeded(connectedStatus());
     when(() => profileService.computer).thenAnswer((_) => computer.stream);
@@ -126,6 +129,25 @@ void main() {
     await pumpEventQueue();
     expect((cubit.state as AgentDetailLoaded).activity, const SesoriAgentActivity.idle());
     verify(() => agentsRepository.loadWork(agentId: "seo")).called(1);
+  });
+
+  test("adds the question to what Sesori's composer holds, unless Sesori is restarting", () async {
+    final cubit = createCubit();
+    drafts.saveForSession(
+      sessionId: "sesori-session",
+      draft: ComposerDraft.typed(text: "Also"),
+    );
+    final appended = <String>[];
+    final subscription = drafts.appended.listen(appended.add);
+    addTearDown(subscription.cancel);
+
+    expect(cubit.askSesori(text: "About SEO: "), isTrue);
+    await pumpEventQueue();
+    expect(drafts.readForSession(sessionId: "sesori-session").text, "Also\nAbout SEO: ");
+    expect(appended, ["sesori-session"]);
+
+    computer.add(readyComputer(profile: workProfile));
+    expect(cubit.askSesori(text: "About SEO: "), isFalse);
   });
 
   test("is missing once another profile without the agent opens", () async {

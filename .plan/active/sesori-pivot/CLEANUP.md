@@ -91,3 +91,8 @@ Each entry: what it is, where it lives, and why it is still needed.
   together with `PendingPageCubit`'s dismiss and `showQuestionPage`. The
   shared `requiresAnswers` gate stays for `InboxQuestionPageSource` and
   `showInboxQuestionPage`.
+- `ScheduledTaskFormatter` (`client/module_app_ui/lib/src/features/scheduled_tasks/`)
+  serves the 1.x scheduled-task screens, and also the Agents page and
+  Calendar (`sesori_agent_parts.dart`), whose duty cadences reuse its
+  `draftSchedule`. When step 27 removes the 1.x scheduled-task screens,
+  keep the formatter or move it next to `sesori_agent_parts.dart`.

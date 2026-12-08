@@ -138,6 +138,19 @@ void main() {
     expect(drafts.readForSession(sessionId: _sessionId).text, "why is this slow?", reason: "drafts are plain text");
   });
 
+  test("text another page adds to the draft shows in the open composer once", () async {
+    await openSession(sideQuestions: SideQuestionAvailability.available);
+    cubit.saveComposerDraft(draft: ComposerDraft.typed(text: "Also"));
+    final restorations = loaded().composerRestorations;
+
+    drafts.appendToSession(sessionId: "another", text: "elsewhere");
+    drafts.appendToSession(sessionId: _sessionId, text: "About SEO: ");
+    await pumpEventQueue();
+
+    expect(cubit.composerDraft.text, "Also\nAbout SEO: ");
+    expect(loaded().composerRestorations, restorations + 1);
+  });
+
   test('"/btw " anywhere but the start stays plain text', () async {
     await openSession(sideQuestions: SideQuestionAvailability.available);
 

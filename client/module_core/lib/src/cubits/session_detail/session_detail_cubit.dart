@@ -378,7 +378,8 @@ class SessionDetailCubit(
         _window.renameTitles
             .where((rename) => rename.sessionId == _sessionId)
             .listen((rename) => _onRenamed(title: rename.title)),
-      );
+      )
+      ..add(_composerDraftRepository.appended.where((sessionId) => sessionId == _sessionId).listen(_onDraftAppended));
     unawaited(_pluginManagementService.refresh());
     unawaited(_loadMessages(isReload: false));
   }
@@ -3873,6 +3874,20 @@ class SessionDetailCubit(
       restoredPrefix: held.restoredPrefix,
       attachments: held.attachments,
       stagedCommand: held.command,
+    );
+  }
+
+  /// Shows the saved draft another page added to, keeping what the composer
+  /// staged besides its text.
+  void _onDraftAppended(String _) {
+    _fillComposer(
+      draft: _composerDraftRepository.readForSession(sessionId: _sessionId),
+      restoredPrefix: "",
+      attachments: _composerAttachments,
+      stagedCommand: switch (state) {
+        SessionDetailLoaded(:final stagedCommand) => stagedCommand,
+        _ => null,
+      },
     );
   }
 

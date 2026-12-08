@@ -2,10 +2,12 @@ import "dart:async";
 
 import "package:bloc/bloc.dart";
 import "package:sesori_auth/sesori_auth.dart";
+import "package:sesori_shared/sesori_shared.dart";
 
 import "../../capabilities/server_connection/connection_service.dart";
 import "../../capabilities/server_connection/models/connection_status.dart";
 import "../../logging/logging.dart";
+import "../../repositories/composer_draft_repository.dart";
 import "../../services/models/sesori_agent_activity.dart";
 import "../../services/models/sesori_agent_loads.dart";
 import "../../services/models/sesori_computer_state.dart";
@@ -24,6 +26,7 @@ class AgentDetailCubit({
   required final SesoriAgentsService _agentsService,
   required final SseEventTracker _sseEventTracker,
   required final ConnectionService _connectionService,
+  required final ComposerDraftRepository _composerDraftRepository,
 }) extends Cubit<AgentDetailState> {
   late final StreamSubscription<SesoriComputerState> _computerSubscription;
   late final StreamSubscription<Map<String, Map<String, SessionActivityInfo>>> _activitySubscription;
@@ -49,6 +52,18 @@ class AgentDetailCubit({
   Future<void> refresh() async {
     if (state is AgentDetailLoadFailed) emit(const AgentDetailState.loading());
     await _load();
+  }
+
+  /// Adds [text] to what Sesori's composer holds, for the user to finish and
+  /// send. False while Sesori restarts and has no chat to add it to.
+  bool askSesori({required String text}) {
+    if (_profileService.computer.value case SesoriComputerReady(
+      openProfile: SesoriProfileSummary(orchestrator: final orchestrator?),
+    )) {
+      _composerDraftRepository.appendToSession(sessionId: orchestrator.sessionId, text: text);
+      return true;
+    }
+    return false;
   }
 
   void _onComputer(SesoriComputerState computer) {

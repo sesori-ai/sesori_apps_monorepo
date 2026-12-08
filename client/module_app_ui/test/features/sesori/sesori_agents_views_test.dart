@@ -1,0 +1,254 @@
+import "package:bloc_test/bloc_test.dart";
+import "package:flutter_test/flutter_test.dart";
+import "package:material_ui/material_ui.dart";
+import "package:mocktail/mocktail.dart";
+import "package:sesori_app_ui/sesori_app_ui.dart";
+import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_shared/sesori_shared.dart";
+import "package:theme_prego/module_prego.dart";
+
+class _MockAgentsCubit() extends MockCubit<AgentsState> implements AgentsCubit;
+
+class _MockAgentDetailCubit() extends MockCubit<AgentDetailState> implements AgentDetailCubit;
+
+class _MockCalendarCubit() extends MockCubit<CalendarState> implements CalendarCubit;
+
+Widget _app({required Widget child}) => MaterialApp(
+  theme: buildPregoThemeData(brightness: Brightness.light),
+  localizationsDelegates: AppLocalizations.localizationsDelegates,
+  supportedLocales: AppLocalizations.supportedLocales,
+  home: child,
+);
+
+const _seo = SesoriAgentSummary(
+  id: "seo",
+  name: "SEO",
+  label: "Website",
+  pluginId: "codex",
+  sessionId: "seo-session",
+  pause: null,
+);
+
+const _billing = SesoriAgentSummary(
+  id: "billing",
+  name: "Billing",
+  label: null,
+  pluginId: "codex",
+  sessionId: "billing-session",
+  pause: SesoriAgentPauseSummary(pausedAt: 0, reason: "card expired"),
+);
+
+SesoriCalendarDuty _duty({required String id, required SesoriDutyCadence cadence, required String? label}) =>
+    SesoriCalendarDuty(
+      id: id,
+      name: "Duty $id",
+      label: label,
+      ownerAgentId: "seo",
+      cadence: cadence,
+      itemName: id,
+      enabled: true,
+      nextDueAt: null,
+    );
+
+final _daily = _duty(
+  id: "rankings",
+  cadence: const SesoriDutyCadence.scheduled(
+    schedule: TaskSchedule.daily(time: TaskTimeOfDay(hour: 9, minute: 0)),
+    timeZone: "UTC",
+  ),
+  label: "Website",
+);
+final _uptime = _duty(id: "uptime", cadence: const SesoriDutyCadence.script(everyMinutes: 15), label: "Website");
+
+SesoriWorkItem _item({required String id, required SesoriWorkCompletion? completion}) => SesoriWorkItem(
+  id: id,
+  name: "Item $id",
+  summary: null,
+  details: null,
+  subtasks: const [
+    SesoriWorkSubtask(id: "a", text: "Audit the titles", completedAt: 1),
+    SesoriWorkSubtask(id: "b", text: "Fix the sitemap", completedAt: null),
+  ],
+  createdAt: 0,
+  updatedAt: 0,
+  completion: completion,
+);
+
+SesoriSkill _skill({required String id, required SesoriSkillAudience audience}) => SesoriSkill(
+  id: id,
+  name: "Skill $id",
+  description: "What $id does",
+  audience: audience,
+  learnedByAgentId: null,
+  createdAt: 0,
+  text: "How to $id",
+);
+
+final _page = AgentDetailState.loaded(
+  agent: _seo,
+  activity: const SesoriAgentActivity.idle(),
+  messages: const [
+    SesoriAgentMessage(
+      id: "m1",
+      direction: SesoriMessageDirection.toAgent,
+      text: "Check the rankings",
+      createdAt: 0,
+      sentAt: 1,
+    ),
+    SesoriAgentMessage(
+      id: "m2",
+      direction: SesoriMessageDirection.toSesori,
+      text: "Rankings are up",
+      createdAt: 2,
+      sentAt: null,
+    ),
+  ],
+  openItems: [_item(id: "open", completion: null)],
+  doneItems: [_item(id: "done", completion: const SesoriWorkCompletion(completedAt: 3, note: null))],
+  recurring: [_daily, _uptime],
+  skills: SesoriAgentSkills(
+    instructions: "Keep the site fast.",
+    own: [
+      _skill(
+        id: "titles",
+        audience: const SesoriSkillAudience.agents(agentIds: ["seo"]),
+      ),
+    ],
+    shared: [
+      _skill(
+        id: "tone",
+        audience: const SesoriSkillAudience.everyone(returnToAgentIds: []),
+      ),
+    ],
+  ),
+);
+
+void main() {
+  testWidgets("Agents lists Sesori and each agent with its state and label", (tester) async {
+    final cubit = _MockAgentsCubit();
+    when(() => cubit.state).thenReturn(
+      const AgentsState.loaded(
+        sesori: SesoriAgentActivity.idle(),
+        agents: [
+          AgentsRow(agent: _seo, activity: SesoriAgentActivity.working(backgroundTasks: 2), nextDueAt: null),
+          AgentsRow(agent: _billing, activity: SesoriAgentActivity.idle(), nextDueAt: null),
+        ],
+      ),
+    );
+    final opened = <String>[];
+    var openedSesori = 0;
+    await tester.pumpWidget(
+      _app(
+        child: SesoriAgentsView(
+          createCubit: () => cubit,
+          onOpenAgent: ({required agent}) => opened.add(agent.id),
+          onOpenSesori: () => openedSesori++,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text("Website"), findsOneWidget);
+    expect(find.textContaining("paused · card expired"), findsOneWidget);
+    expect(find.textContaining("working"), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key("sesori-agent-billing")));
+    await tester.tap(find.byKey(const Key("sesori-agents-sesori")));
+    expect(opened, ["billing"]);
+    expect(openedSesori, 1);
+  });
+
+  testWidgets("an agent's Talk tab shows the exchange and asks Sesori about the agent", (tester) async {
+    final cubit = _MockAgentDetailCubit();
+    when(() => cubit.state).thenReturn(_page);
+    when(() => cubit.askSesori(text: any(named: "text"))).thenReturn(true);
+    var asked = 0;
+    await tester.pumpWidget(
+      _app(
+        child: SesoriAgentView(createCubit: () => cubit, name: "SEO", onAskedSesori: () => asked++),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining("Check the rankings"), findsOneWidget);
+    expect(find.textContaining("Rankings are up"), findsOneWidget);
+    expect(find.text("Not delivered yet"), findsOneWidget);
+
+    await tester.ensureVisible(find.byKey(const Key("sesori-agent-ask")));
+    await tester.tap(find.byKey(const Key("sesori-agent-ask")));
+    verify(() => cubit.askSesori(text: "About SEO: ")).called(1);
+    expect(asked, 1);
+  });
+
+  testWidgets("an agent's Work tab lists open work, its recurring duties and folds what is done", (tester) async {
+    final cubit = _MockAgentDetailCubit();
+    when(() => cubit.state).thenReturn(_page);
+    await tester.pumpWidget(
+      _app(
+        child: SesoriAgentView(createCubit: () => cubit, name: "SEO", onAskedSesori: () {}),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Work"));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key("sesori-agent-work-open")), findsOneWidget);
+    expect(find.text("Fix the sitemap"), findsOneWidget);
+    expect(find.byKey(const Key("sesori-agent-duty-rankings")), findsOneWidget);
+    expect(find.textContaining("Checks every 15 min"), findsOneWidget);
+    expect(find.byKey(const Key("sesori-agent-done-done")).hitTestable(), findsNothing);
+
+    await tester.tap(find.text("Show"));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key("sesori-agent-done-done")), findsOneWidget);
+  });
+
+  testWidgets("an agent's Skills tab shows its instructions, its own skills, then shared ones", (tester) async {
+    final cubit = _MockAgentDetailCubit();
+    when(() => cubit.state).thenReturn(_page);
+    await tester.pumpWidget(
+      _app(
+        child: SesoriAgentView(createCubit: () => cubit, name: "SEO", onAskedSesori: () {}),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Skills"));
+    await tester.pumpAndSettle();
+
+    final instructions = tester.getTopLeft(find.text("Keep the site fast.")).dy;
+    final own = tester.getTopLeft(find.byKey(const Key("sesori-agent-skill-titles"))).dy;
+    final shared = tester.getTopLeft(find.byKey(const Key("sesori-agent-skill-tone"))).dy;
+    expect(instructions, lessThan(own));
+    expect(own, lessThan(shared));
+  });
+
+  testWidgets("Calendar groups fires by day, lists checks apart and filters by label", (tester) async {
+    final cubit = _MockCalendarCubit();
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final tomorrow9 = today.add(const Duration(days: 1, hours: 9));
+    when(() => cubit.state).thenReturn(
+      CalendarState.loaded(
+        days: [
+          CalendarDay(
+            date: today.add(const Duration(days: 1)),
+            fires: [CalendarFire(duty: _daily, at: tomorrow9)],
+          ),
+        ],
+        checks: [_uptime],
+        agentNames: const {"seo": "SEO"},
+        labels: const ["Website", "Shop"],
+        label: null,
+      ),
+    );
+    await tester.pumpWidget(_app(child: SesoriCalendarView(createCubit: () => cubit)));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining("Tomorrow"), findsOneWidget);
+    expect(find.byKey(Key("sesori-calendar-fire-rankings-${tomorrow9.millisecondsSinceEpoch}")), findsOneWidget);
+    expect(find.byKey(const Key("sesori-calendar-check-uptime")), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key("sesori-calendar-label-Shop")));
+    verify(() => cubit.selectLabel(label: "Shop")).called(1);
+  });
+}

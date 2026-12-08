@@ -1,0 +1,465 @@
+import "dart:async";
+
+import "package:flutter_bloc/flutter_bloc.dart";
+import "package:liquid_glass_widgets/liquid_glass_widgets.dart";
+import "package:material_ui/material_ui.dart";
+import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_shared/sesori_shared.dart";
+import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
+import "package:theme_prego/module_prego.dart";
+
+import "../../extensions/build_context_x.dart";
+import "../session_list/session_list_headings.dart";
+import "sesori_agent_parts.dart";
+import "sesori_status_view.dart";
+
+/// An agent's page, read-only: what it and Sesori said to each other, its
+/// work and its skills. The user talks to Sesori about it, never to it.
+class const SesoriAgentView({
+  super.key,
+  required final AgentDetailCubit Function() createCubit,
+
+  /// The agent's name while its page loads, when the opener knows it.
+  required final String? name,
+
+  /// Goes back to Sesori's chat, whose composer now starts a question about
+  /// the agent.
+  required final VoidCallback onAskedSesori,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => BlocProvider(
+    create: (_) => createCubit(),
+    child: _AgentPage(name: name, onAskedSesori: onAskedSesori),
+  );
+}
+
+enum _AgentTab() {
+  talk,
+  work,
+  skills,
+}
+
+class const _AgentPage({required final String? name, required final VoidCallback onAskedSesori})
+    extends StatefulWidget {
+  @override
+  State<_AgentPage> createState() => _AgentPageState();
+}
+
+class _AgentPageState() extends State<_AgentPage> {
+  _AgentTab _tab = _AgentTab.talk;
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    final cubit = context.read<AgentDetailCubit>();
+    final state = context.watch<AgentDetailCubit>().state;
+    return PregoGlassScaffold(
+      title: switch (state) {
+        AgentDetailLoaded(:final agent) => agent.name,
+        _ => widget.name ?? loc.sesoriAgents,
+      },
+      titleKeptSuffix: null,
+      titleMode: PregoTopNavigationTitleMode.inline,
+      subtitleText: switch (state) {
+        AgentDetailLoaded(:final agent, :final activity) => [
+          PregoBrandLogo.displayNameFor(agent.pluginId),
+          sesoriAgentStateText(loc: loc, agent: agent, activity: activity),
+        ].join(" · "),
+        _ => null,
+      },
+      onRefresh: cubit.refresh,
+      slivers: switch (state) {
+        AgentDetailLoading() => const [
+          SliverFillRemaining(hasScrollBody: false, child: Center(child: PregoActivityIndicator(color: null))),
+        ],
+        AgentDetailLoaded() => [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, PregoSpacing.lg, PregoSpacing.xl, 0),
+            sliver: SliverToBoxAdapter(
+              child: GlassSegmentedControl(
+                segments: [
+                  GlassSegment(label: loc.sesoriAgentTabTalk),
+                  GlassSegment(label: loc.sesoriAgentTabWork),
+                  GlassSegment(label: loc.sesoriAgentTabSkills),
+                ],
+                selectedIndex: _tab.index,
+                onSegmentSelected: (index) => setState(() => _tab = _AgentTab.values[index]),
+                useOwnLayer: true,
+              ),
+            ),
+          ),
+          SesoriSliverFadeIn(
+            key: ValueKey(_tab),
+            sliver: SliverPadding(
+              padding: EdgeInsets.fromLTRB(
+                PregoSpacing.xl,
+                PregoSpacing.lg,
+                PregoSpacing.xl,
+                PregoSpacing.xl + MediaQuery.paddingOf(context).bottom,
+              ),
+              sliver: SliverToBoxAdapter(
+                child: switch (_tab) {
+                  _AgentTab.talk => _TalkTab(
+                    loaded: state,
+                    onAsk: () {
+                      cubit.askSesori(text: loc.sesoriAskAboutDraft(state.agent.name));
+                      // ponytail: while Sesori restarts the question is not kept; its chat says why.
+                      widget.onAskedSesori();
+                    },
+                  ),
+                  _AgentTab.work => _WorkTab(loaded: state),
+                  _AgentTab.skills => _SkillsTab(loaded: state),
+                },
+              ),
+            ),
+          ),
+        ],
+        AgentDetailLoadFailed() => [
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: SesoriStatusView(
+              leading: null,
+              title: loc.sesoriAgentLoadFailed,
+              body: null,
+              actions: [
+                PregoButtonsSolid(
+                  label: loc.sesoriRetry,
+                  hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
+                  size: PregoButtonsSolidSize.md,
+                  onPressed: () => unawaited(cubit.refresh()),
+                ),
+              ],
+            ),
+          ),
+        ],
+        AgentDetailMissing() => [
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: SesoriStatusView(
+              leading: null,
+              title: loc.sesoriAgentMissing,
+              body: loc.sesoriAgentMissingBody,
+              actions: const [],
+            ),
+          ),
+        ],
+      },
+    );
+  }
+}
+
+// Talk.
+
+class const _TalkTab({required final AgentDetailLoaded loaded, required final VoidCallback onAsk})
+    extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    final prego = context.prego;
+    final AgentDetailLoaded(:agent, :messages) = loaded;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (messages.isEmpty)
+          _EmptyNote(text: loc.sesoriAgentTalkEmpty(agent.name))
+        else
+          for (final message in messages)
+            Padding(
+              key: Key("sesori-agent-message-${message.id}"),
+              padding: const EdgeInsets.symmetric(vertical: PregoSpacing.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: switch (message.direction) {
+                            SesoriMessageDirection.toAgent => sesoriName,
+                            SesoriMessageDirection.toSesori => agent.name,
+                          },
+                          style: prego.textTheme.textMd.bold,
+                        ),
+                        TextSpan(text: " · ${message.text}"),
+                      ],
+                    ),
+                    style: prego.textTheme.textMd.regular.copyWith(color: prego.colors.textPrimary),
+                  ),
+                  if (message.sentAt == null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: PregoSpacing.xs),
+                      child: Text(
+                        loc.sesoriAgentMessageWaiting,
+                        style: prego.textTheme.textXs.regular.copyWith(color: prego.colors.textTertiary),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+        const SizedBox(height: PregoSpacing.xl),
+        PregoButtonsSolid(
+          key: const Key("sesori-agent-ask"),
+          label: loc.sesoriAskAbout(agent.name),
+          hierarchy: PregoButtonsSolidHierarchy.secondary,
+          size: PregoButtonsSolidSize.lg,
+          onPressed: onAsk,
+        ),
+      ],
+    );
+  }
+}
+
+// Work.
+
+class const _WorkTab({required final AgentDetailLoaded loaded}) extends StatefulWidget {
+  @override
+  State<_WorkTab> createState() => _WorkTabState();
+}
+
+class _WorkTabState() extends State<_WorkTab> {
+  bool _showsDone = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    final prego = context.prego;
+    final AgentDetailLoaded(:openItems, :doneItems, :recurring) = widget.loaded;
+    if (openItems.isEmpty && doneItems.isEmpty && recurring.isEmpty) return _EmptyNote(text: loc.sesoriWorkEmpty);
+    final secondary = prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (openItems.isNotEmpty) ...[
+          SessionListHeading(heading: loc.sesoriWorkOpen(openItems.length), isFirst: true, action: null, accent: null),
+          for (final item in openItems) _OpenItemCard(item: item),
+        ],
+        if (recurring.isNotEmpty) ...[
+          SessionListHeading(
+            heading: loc.sesoriWorkRecurring,
+            isFirst: openItems.isEmpty,
+            action: null,
+            accent: null,
+          ),
+          PregoGroupedRows(
+            children: [
+              for (final duty in recurring)
+                PregoGroupedRow(
+                  key: Key("sesori-agent-duty-${duty.id}"),
+                  icon: TablerRegular.repeat,
+                  title: Text(duty.name),
+                  subtitle: Text(
+                    [
+                      sesoriDutyCadenceText(loc: loc, cadence: duty.cadence),
+                      if (!duty.enabled)
+                        loc.sesoriDutyOff
+                      else if ((duty.nextDueAt, duty.cadence) case (
+                        final next?,
+                        SesoriDutyCadenceScheduled(),
+                      ))
+                        loc.sesoriDutyNext(sesoriWhenText(context: context, ms: next)),
+                    ].join(" · "),
+                  ),
+                ),
+            ],
+          ),
+        ],
+        if (doneItems.isNotEmpty) ...[
+          SessionListHeading(
+            heading: loc.sesoriWorkDone(doneItems.length),
+            isFirst: openItems.isEmpty && recurring.isEmpty,
+            action: (
+              label: _showsDone ? loc.sesoriWorkHideDone : loc.sesoriWorkShowDone,
+              onTap: () => setState(() => _showsDone = !_showsDone),
+            ),
+            accent: null,
+          ),
+          AnimatedSize(
+            duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200),
+            alignment: Alignment.topCenter,
+            child: _showsDone
+                ? PregoGroupedRows(
+                    children: [
+                      for (final item in doneItems)
+                        PregoGroupedRow(
+                          key: Key("sesori-agent-done-${item.id}"),
+                          icon: TablerRegular.circle_check,
+                          title: Text(item.name),
+                          subtitle: Text(
+                            [
+                              ?item.completion?.note,
+                              if (item.completion case SesoriWorkCompletion(:final completedAt))
+                                context.formatTimestamp(completedAt),
+                            ].join(" · "),
+                            style: secondary,
+                          ),
+                        ),
+                    ],
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// An open work item with its steps.
+class const _OpenItemCard({required final SesoriWorkItem item}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final prego = context.prego;
+    final loc = context.loc;
+    final summary = item.summary;
+    final secondary = prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary);
+    final done = item.subtasks.where((subtask) => subtask.completedAt != null).length;
+    return Container(
+      key: Key("sesori-agent-work-${item.id}"),
+      margin: const EdgeInsets.only(bottom: PregoSpacing.lg),
+      padding: const EdgeInsets.all(PregoSpacing.xl),
+      decoration: BoxDecoration(
+        color: prego.colors.bgSurface3,
+        borderRadius: BorderRadius.circular(PregoRadius.x2l),
+        border: Border.all(color: prego.colors.borderSecondary),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(item.name, style: prego.textTheme.textMd.bold.copyWith(color: prego.colors.textPrimary)),
+          if (summary != null) Text(summary, style: secondary),
+          if (item.subtasks.isNotEmpty) ...[
+            Text(loc.sesoriWorkSubtasksDone(done, item.subtasks.length), style: secondary),
+            const SizedBox(height: PregoSpacing.sm),
+            for (final subtask in item.subtasks)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: PregoSpacing.xxs),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      subtask.completedAt == null ? TablerRegular.square_rounded : TablerRegular.square_rounded_check,
+                      size: 18,
+                      color: prego.colors.textSecondary,
+                    ),
+                    const SizedBox(width: PregoSpacing.md),
+                    Expanded(
+                      child: Text(
+                        subtask.text,
+                        style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textPrimary),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+// Skills.
+
+class const _SkillsTab({required final AgentDetailLoaded loaded}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    final prego = context.prego;
+    final AgentDetailLoaded(:agent, skills: SesoriAgentSkills(:instructions, :own, :shared)) = loaded;
+    if (instructions == null && own.isEmpty && shared.isEmpty) {
+      return _EmptyNote(text: loc.sesoriSkillsEmpty(agent.name));
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (instructions != null) ...[
+          SessionListHeading(heading: loc.sesoriSkillsInstructions, isFirst: true, action: null, accent: null),
+          Container(
+            padding: const EdgeInsets.all(PregoSpacing.xl),
+            decoration: BoxDecoration(
+              color: prego.colors.bgSurface3,
+              borderRadius: BorderRadius.circular(PregoRadius.x2l),
+              border: Border.all(color: prego.colors.borderSecondary),
+            ),
+            child: SesoriAgentMarkdown(data: instructions),
+          ),
+        ],
+        if (own.isNotEmpty) ...[
+          SessionListHeading(
+            heading: loc.sesoriSkillsOwn(agent.name),
+            isFirst: instructions == null,
+            action: null,
+            accent: null,
+          ),
+          _SkillRows(
+            skills: own,
+            subtitle: (skill) => _ownSkillNote(context: context, agent: agent, skill: skill),
+          ),
+        ],
+        if (shared.isNotEmpty) ...[
+          SessionListHeading(
+            heading: loc.sesoriSkillsShared,
+            isFirst: instructions == null && own.isEmpty,
+            action: null,
+            accent: null,
+          ),
+          _SkillRows(skills: shared, subtitle: (skill) => skill.description),
+        ],
+      ],
+    );
+  }
+}
+
+/// Where one of an agent's own skills came from: that the agent wrote it,
+/// that other agents load it too, or else what it is for.
+String _ownSkillNote({
+  required BuildContext context,
+  required SesoriAgentSummary agent,
+  required SesoriSkill skill,
+}) {
+  final loc = context.loc;
+  return switch (skill) {
+    SesoriSkill(audience: SesoriSkillAudienceAgents(:final agentIds)) when agentIds.length > 1 =>
+      loc.sesoriSkillSharedWith(agentIds.length - 1),
+    SesoriSkill(:final learnedByAgentId, :final createdAt) when learnedByAgentId == agent.id => loc.sesoriSkillLearned(
+      context.formatTimestamp(createdAt),
+    ),
+    SesoriSkill(:final description) => description,
+  };
+}
+
+class const _SkillRows({
+  required final List<SesoriSkill> skills,
+  required final String Function(SesoriSkill skill) subtitle,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => PregoGroupedRows(
+    children: [
+      for (final skill in skills)
+        PregoGroupedRow(
+          key: Key("sesori-agent-skill-${skill.id}"),
+          title: Text(skill.name),
+          subtitle: Text(subtitle(skill), maxLines: 2, overflow: TextOverflow.ellipsis),
+          trailing: const Icon(TablerRegular.chevron_right),
+          onTap: () => unawaited(
+            showPregoBottomSheet<void>(
+              context: context,
+              title: skill.name,
+              builder: (_) => SesoriAgentMarkdown(data: skill.text),
+            ),
+          ),
+        ),
+    ],
+  );
+}
+
+class const _EmptyNote({required final String text}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: PregoSpacing.x3l),
+    child: Text(
+      text,
+      textAlign: TextAlign.center,
+      style: context.prego.textTheme.textSm.regular.copyWith(color: context.prego.colors.textSecondary),
+    ),
+  );
+}

@@ -1,0 +1,115 @@
+import "package:flutter_markdown_plus/flutter_markdown_plus.dart";
+import "package:intl/intl.dart";
+import "package:material_ui/material_ui.dart";
+import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_shared/sesori_shared.dart";
+import "package:theme_prego/module_prego.dart";
+
+import "../../extensions/build_context_x.dart";
+import "../../l10n/app_localizations.dart";
+import "../../widgets/markdown_styles.dart";
+import "../scheduled_tasks/scheduled_task_formatter.dart";
+
+/// The orchestrator's name wherever it stands beside its agents.
+const sesoriName = "Sesori";
+
+/// What an agent, or Sesori, is doing: "idle", "working · 2 sub-tasks".
+String sesoriActivityText({required AppLocalizations loc, required SesoriAgentActivity activity}) => switch (activity) {
+  SesoriAgentIdle() => loc.sesoriAgentIdle,
+  SesoriAgentWorking(backgroundTasks: 0) => loc.sesoriAgentWorking,
+  SesoriAgentWorking(:final backgroundTasks) =>
+    "${loc.sesoriAgentWorking} · ${loc.sesoriAgentSubTasks(backgroundTasks)}",
+};
+
+/// An agent's state: paused with its reason, or what it is doing.
+String sesoriAgentStateText({
+  required AppLocalizations loc,
+  required SesoriAgentSummary agent,
+  required SesoriAgentActivity activity,
+}) => switch (agent.pause) {
+  SesoriAgentPauseSummary(:final reason) => loc.sesoriAgentPaused(reason),
+  null => sesoriActivityText(loc: loc, activity: activity),
+};
+
+/// How often a duty fires, in a line: "Every day at 9:00 AM", "Checks every
+/// 15 min".
+String sesoriDutyCadenceText({required AppLocalizations loc, required SesoriDutyCadence cadence}) => switch (cadence) {
+  SesoriDutyCadenceScheduled(:final schedule) => ScheduledTaskFormatter(
+    loc: loc,
+    now: DateTime.now,
+  ).draftSchedule(schedule: schedule, editing: null, deviceTimeZone: null),
+  SesoriDutyCadenceScript(:final everyMinutes) => loc.sesoriDutyChecksEvery(everyMinutes),
+  SesoriDutyCadenceUnknown() => loc.scheduledTaskNewerApp,
+};
+
+/// How often a duty fires, in a word: "daily", "once"; null when this app
+/// does not know its cadence.
+String? sesoriDutyCadenceShort({required AppLocalizations loc, required SesoriDutyCadence cadence}) =>
+    switch (cadence) {
+      SesoriDutyCadenceScheduled(:final schedule) => switch (schedule) {
+        TaskScheduleOnce() => loc.sesoriCadenceOnce,
+        TaskScheduleDaily() => loc.sesoriCadenceDaily,
+        TaskScheduleWeekdays() => loc.sesoriCadenceWeekdays,
+        TaskScheduleWeekly() => loc.sesoriCadenceWeekly,
+        TaskScheduleEveryHours(:final hours) => loc.sesoriCadenceEveryHours(hours),
+        TaskScheduleUnknown() => null,
+      },
+      SesoriDutyCadenceScript(:final everyMinutes) => loc.sesoriDutyChecksEvery(everyMinutes),
+      SesoriDutyCadenceUnknown() => null,
+    };
+
+/// When something happens, short: the time alone today, else the weekday and
+/// time within a week, else the date and time.
+String sesoriWhenText({required BuildContext context, required int ms}) {
+  final at = DateTime.fromMillisecondsSinceEpoch(ms);
+  final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  final day = DateTime(at.year, at.month, at.day);
+  final time = context.formatTimeOfDay(ms);
+  final locale = context.loc.localeName;
+  if (day == today) return time;
+  final days = day.difference(today).inDays;
+  if (days > 0 && days < 7) return "${DateFormat.E(locale).format(at)} $time";
+  return "${DateFormat.MMMd(locale).format(at)} $time";
+}
+
+/// A name's first two letters in a small circle, as an agent's avatar.
+class const SesoriAgentInitials({super.key, required final String name}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final prego = context.prego;
+    final initials = name.characters.take(2).toString().toUpperCase();
+    return ExcludeSemantics(
+      child: Container(
+        width: 32,
+        height: 32,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: prego.colors.bgSurface4, shape: BoxShape.circle),
+        child: Text(initials, style: prego.textTheme.textXs.bold.copyWith(color: prego.colors.textSecondary)),
+      ),
+    );
+  }
+}
+
+/// Markdown an agent wrote, such as a skill, in the chat's styles. Links and
+/// images stay inert: the page has nowhere to open them.
+class const SesoriAgentMarkdown({super.key, required final String data}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => MarkdownBody(
+    data: data,
+    imageBuilder: (_, _, _) => const SizedBox.shrink(),
+    styleSheet: buildChatMessageMarkdownStyleSheet(prego: context.prego),
+  );
+}
+
+/// Fades a page's content in when it first shows, so it does not pop in
+/// where the spinner was.
+class const SesoriSliverFadeIn({super.key, required final Widget sliver}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: 0, end: 1),
+    duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200),
+    builder: (context, opacity, child) => SliverOpacity(opacity: opacity, sliver: child),
+    child: sliver,
+  );
+}

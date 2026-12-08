@@ -5,6 +5,7 @@ const projectIdPathParam = "projectId";
 const sessionIdPathParam = "sessionId";
 const pluginIdPathParam = "pluginId";
 const taskIdPathParam = "taskId";
+const agentIdPathParam = "agentId";
 const harnessSettingsPresentationQueryParam = "presentation";
 
 /// How the harness settings page was raised, which decides both its page
@@ -43,6 +44,7 @@ enum AppRouteDef(final String path) {
   home("/sessions"),
   sesori("/sesori"),
   sesoriAgents("/sesori/agents"),
+  sesoriAgent("/sesori/agents/:$agentIdPathParam"),
   sesoriCalendar("/sesori/calendar"),
   settings("/settings"),
   settingsNotifications("/settings/notifications"),
@@ -93,6 +95,7 @@ sealed class const AppRoute() {
   const factory home() = AppRouteHome;
   const factory sesori() = AppRouteSesori;
   const factory sesoriAgents() = AppRouteSesoriAgents;
+  const factory sesoriAgent({required String agentId, required String? name}) = AppRouteSesoriAgent;
   const factory sesoriCalendar() = AppRouteSesoriCalendar;
   const factory settings() = AppRouteSettings;
   const factory settingsNotifications() = AppRouteSettingsNotifications;
@@ -145,6 +148,7 @@ sealed class const AppRoute() {
       AppRouteDef.home => const AppRoute.home(),
       AppRouteDef.sesori => const AppRoute.sesori(),
       AppRouteDef.sesoriAgents => const AppRoute.sesoriAgents(),
+      AppRouteDef.sesoriAgent => AppRouteSesoriAgent.fromParams(pathParams: pathParams, queryParams: queryParams),
       AppRouteDef.sesoriCalendar => const AppRoute.sesoriCalendar(),
       AppRouteDef.settings => const AppRoute.settings(),
       AppRouteDef.settingsNotifications => const AppRoute.settingsNotifications(),
@@ -215,6 +219,25 @@ class const AppRouteSesoriAgents() extends AppRoute {
 
   @override
   String buildPath() => def.path;
+}
+
+/// One agent's page; [name] titles it while it loads.
+class const AppRouteSesoriAgent({required final String agentId, required final String? name}) extends AppRoute {
+  static const _nameQueryParam = "name";
+
+  /// Decodes from path/query parameter maps (inverse of [buildPath]).
+  factory fromParams({required Map<String, String> pathParams, required Map<String, String> queryParams}) =>
+      AppRouteSesoriAgent(
+        agentId: pathParams[agentIdPathParam] ?? (throw ArgumentError("Missing agent identity")),
+        name: queryParams[_nameQueryParam],
+      );
+
+  @override
+  AppRouteDef get def => AppRouteDef.sesoriAgent;
+
+  @override
+  String buildPath() =>
+      _appendQuery(path: "/sesori/agents/${Uri.encodeComponent(agentId)}", queryParameters: {_nameQueryParam: ?name});
 }
 
 class const AppRouteSesoriCalendar() extends AppRoute {

@@ -5243,10 +5243,205 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriCalendar => 'Calendar';
 
   @override
-  String get sesoriAgentsPlaceholder => 'The agents Sesori runs for you will show here.';
+  String get sesoriAgentsLoadFailed => 'Couldn\'t load the agents.';
 
   @override
-  String get sesoriCalendarPlaceholder => 'What Sesori and its agents have planned will show here.';
+  String get sesoriAgentsFooter => 'Sesori creates, retires and assigns agents. Ask it in the chat.';
+
+  @override
+  String get sesoriOrchestrator => 'Orchestrator';
+
+  @override
+  String get sesoriAgentIdle => 'idle';
+
+  @override
+  String get sesoriAgentWorking => 'working';
+
+  @override
+  String sesoriAgentSubTasks(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sub-tasks',
+      one: '1 sub-task',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sesoriAgentPaused(String reason) {
+    return 'paused · $reason';
+  }
+
+  @override
+  String get sesoriAgentRestarting => 'restarting';
+
+  @override
+  String sesoriAgentNextFire(String when) {
+    return 'next: $when';
+  }
+
+  @override
+  String get sesoriAgentTabTalk => 'Talk';
+
+  @override
+  String get sesoriAgentTabWork => 'Work';
+
+  @override
+  String get sesoriAgentTabSkills => 'Skills';
+
+  @override
+  String get sesoriAgentLoadFailed => 'Couldn\'t load this agent.';
+
+  @override
+  String get sesoriAgentMissing => 'This agent is gone.';
+
+  @override
+  String get sesoriAgentMissingBody => 'Sesori may have retired it.';
+
+  @override
+  String sesoriAgentTalkEmpty(String name) {
+    return '$name and Sesori haven\'t talked yet.';
+  }
+
+  @override
+  String get sesoriAgentMessageWaiting => 'Not delivered yet';
+
+  @override
+  String sesoriAskAbout(String name) {
+    return 'Ask Sesori about $name';
+  }
+
+  @override
+  String sesoriAskAboutDraft(String name) {
+    return 'About $name: ';
+  }
+
+  @override
+  String sesoriWorkOpen(int count) {
+    return 'Open · $count';
+  }
+
+  @override
+  String get sesoriWorkRecurring => 'Recurring';
+
+  @override
+  String sesoriWorkDone(int count) {
+    return 'Done · $count';
+  }
+
+  @override
+  String get sesoriWorkShowDone => 'Show';
+
+  @override
+  String get sesoriWorkHideDone => 'Hide';
+
+  @override
+  String get sesoriWorkEmpty => 'No work yet.';
+
+  @override
+  String sesoriWorkSubtasksDone(int done, int total) {
+    return '$done of $total done';
+  }
+
+  @override
+  String sesoriDutyChecksEvery(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: 'Checks every $minutes min',
+      one: 'Checks every minute',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sesoriDutyNext(String when) {
+    return 'next $when';
+  }
+
+  @override
+  String get sesoriDutyOff => 'off';
+
+  @override
+  String get sesoriSkillsInstructions => 'Instructions';
+
+  @override
+  String sesoriSkillsOwn(String name) {
+    return '$name\'s own';
+  }
+
+  @override
+  String get sesoriSkillsShared => 'From everyone';
+
+  @override
+  String sesoriSkillsEmpty(String name) {
+    return '$name has no skills yet.';
+  }
+
+  @override
+  String sesoriSkillLearned(String date) {
+    return 'learned $date';
+  }
+
+  @override
+  String sesoriSkillSharedWith(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'shared with $count other agents',
+      one: 'shared with 1 other agent',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get sesoriCalendarAll => 'All';
+
+  @override
+  String sesoriCalendarToday(String day) {
+    return 'Today · $day';
+  }
+
+  @override
+  String sesoriCalendarTomorrow(String day) {
+    return 'Tomorrow · $day';
+  }
+
+  @override
+  String get sesoriCalendarEmpty => 'Nothing is planned for the next two weeks.';
+
+  @override
+  String get sesoriCalendarChecks => 'Checks';
+
+  @override
+  String get sesoriCalendarFooter => 'Agents create, move and label these. Ask Sesori in the chat to change them.';
+
+  @override
+  String get sesoriCalendarLoadFailed => 'Couldn\'t load the calendar.';
+
+  @override
+  String get sesoriCadenceOnce => 'once';
+
+  @override
+  String get sesoriCadenceDaily => 'daily';
+
+  @override
+  String get sesoriCadenceWeekdays => 'weekdays';
+
+  @override
+  String get sesoriCadenceWeekly => 'weekly';
+
+  @override
+  String sesoriCadenceEveryHours(int hours) {
+    String _temp0 = intl.Intl.pluralLogic(
+      hours,
+      locale: localeName,
+      other: 'every $hours h',
+      one: 'hourly',
+    );
+    return '$_temp0';
+  }
 
   @override
   String sesoriQuestionsPlaceholder(int count) {
