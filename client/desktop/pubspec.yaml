@@ -29,7 +29,7 @@ dependencies:
   go_router: ^18.2.0
   http: ^1.6.0
   injectable: ^3.0.0
-  liquid_glass_widgets: 1.23.0
+  liquid_glass_widgets: 1.26.0
   material_ui: ^1.13.0
   nativeapi: ^0.6.3
   package_info_plus: ^10.2.2
