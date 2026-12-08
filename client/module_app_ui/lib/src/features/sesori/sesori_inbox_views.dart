@@ -1,6 +1,7 @@
 import "dart:async";
 
 import "package:flutter_bloc/flutter_bloc.dart";
+import "package:flutter_markdown_plus/flutter_markdown_plus.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -336,7 +337,7 @@ class const _QuestionCard({
       key: Key("sesori-question-${page.page.id}"),
       priority: page.priority,
       meta: meta,
-      title: page.page.title,
+      title: Text(page.page.title, style: _titleStyle(prego: context.prego)),
       // A one-tap answer is only as informed as the card, so the card shows
       // the question itself.
       details: switch (quick) {
@@ -439,7 +440,7 @@ class const _TodoCard({required final SesoriInboxTodo todo, required final Inbox
       key: Key("sesori-todo-${todo.id}"),
       priority: todo.priority,
       meta: agent == null ? null : loc.sesoriTodoFor(agent.name),
-      title: todo.title,
+      title: _MarkdownTitle(data: todo.title),
       details: todo.details,
       actions: [
         PregoButtonsSolid(
@@ -580,13 +581,28 @@ class _CantDoSheetState() extends State<_CantDoSheet> {
 
 // Shared card.
 
+TextStyle _titleStyle({required PregoDesignSystem prego}) =>
+    prego.textTheme.textMd.regular.copyWith(color: prego.colors.textPrimary);
+
+/// An agent-written title, with its code spans, bold and links rendered
+/// rather than shown as Markdown.
+class const _MarkdownTitle({required final String data}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => MarkdownBody(
+    data: data,
+    onTapLink: QuestionPageLinks.of(context),
+    imageBuilder: (_, _, _) => const SizedBox.shrink(),
+    styleSheet: buildChatMessageMarkdownStyleSheet(prego: context.prego).copyWith(p: _titleStyle(prego: context.prego)),
+  );
+}
+
 /// One waiting item: its priority and [meta] line, [title], Markdown
 /// [details], then [actions]. An urgent one stands out with a heavier edge.
 class const _InboxCard({
   super.key,
   required final SesoriInboxPriority priority,
   required final String? meta,
-  required final String title,
+  required final Widget title,
   required final String? details,
   required final List<Widget> actions,
 
@@ -634,7 +650,7 @@ class const _InboxCard({
                 ],
               ),
               const SizedBox(height: PregoSpacing.sm),
-              Text(title, style: prego.textTheme.textMd.regular.copyWith(color: prego.colors.textPrimary)),
+              title,
               if (details != null && details.trim().isNotEmpty) ...[
                 const SizedBox(height: PregoSpacing.xs),
                 QuestionPageMarkdown(data: details),

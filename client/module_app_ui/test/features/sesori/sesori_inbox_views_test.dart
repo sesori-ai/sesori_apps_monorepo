@@ -84,7 +84,7 @@ final _logo = _page(
 );
 const _dns = SesoriInboxTodo(
   id: "dns",
-  title: "Add a DNS record",
+  title: "Add a DNS record: `blog CNAME`",
   details: "Open Cloudflare",
   priority: SesoriInboxPriority.high,
   forAgent: SesoriInboxAgentTag(id: "seo", name: "SEO"),
@@ -202,6 +202,11 @@ void main() {
   testWidgets("Can't do asks why before it sends, and closes once sent", (tester) async {
     when(() => cubit.cantDo(todoId: "dns", note: "No access")).thenAnswer((_) async => true);
     await pump(tester, child: SesoriTodosView(openExternalLink: ({required url, required mode}) async => true));
+    expect(
+      find.text("Add a DNS record: blog CNAME", findRichText: true),
+      findsOneWidget,
+      reason: "the title's code span renders without its backticks",
+    );
 
     expect(find.text("for SEO"), findsOneWidget);
     await tester.tap(find.byKey(const Key("sesori-todo-cant-dns")));

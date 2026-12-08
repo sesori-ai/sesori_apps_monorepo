@@ -27,7 +27,7 @@ Status values: `pending`, `in-progress`, `done`, `blocked`. Step details live in
 | 18b | Glass chrome for Sesori's home | done: the 1.x home's computer button (shared as `HomeComputerButton`) and the Settings gear in Sesori's header, after Agents and Calendar; Chat, Questions and To-dos in a floating `GlassTabBar`, its badges outside the layout. The glass top bar is left for a later PR: the chat would have to scroll under a header whose height changes with the connection banner, which the shared session body does not support yet. |
 | 19 | Profile switcher | pending |
 | 20 | Chat cards and folded agent talk | pending |
-| 21 | Questions and To-dos | in review: 21a `InboxCubit`, the inbox repository's open/submit/settle, and a `QuestionPageSource` seam (`AgentQuestionPageSource` for sessions, `InboxQuestionPageSource` for Questions) so `PendingPageCubit` and the question page serve both; 21b the Questions and To-dos tabs. Deviations: a question card says "from <agent>" (the agent asking), as drawn; settled To-dos are not listed; one-tap answers only for a page with one single-choice question of at most 3 options, otherwise Answer/Reply open the page; inbox pages have no dismiss and no live settled-elsewhere signal (a refused submit or the next lookup shows it); Can't do requires a note; Done needs no confirmation. |
+| 21 | Questions and To-dos | in review: 21a `InboxCubit`, the inbox repository's open/submit/settle, and a `QuestionPageSource` seam (`AgentQuestionPageSource` for sessions, `InboxQuestionPageSource` for Questions) so `PendingPageCubit` and the question page serve both; 21b the Questions and To-dos tabs. Deviations: a question card says "from <agent>" (the agent asking), as drawn; settled To-dos are not listed; one-tap answers only for a page with one single-choice question of at most 3 options, otherwise Answer/Reply open the page; inbox pages have no dismiss and no live settled-elsewhere signal (a refused submit or the next lookup shows it); Can't do requires a note; Done needs no confirmation; To-do titles render inline Markdown. |
 | 22 | Agents, the agent page and Calendar | pending |
 | 23 | Desktop D1 shell | pending |
 | 24 | Settings | pending |
@@ -38,7 +38,7 @@ Status values: `pending`, `in-progress`, `done`, `blocked`. Step details live in
 | 29 | Remove search and prompts | pending |
 | 30 | Remove the PR screen and archived sessions | pending |
 | 31 | Remove desktop leftovers | pending |
-| 32 | Regression docs | pending |
+| 32 | Regression docs | pending. From step 21: consider product analytics events for a question page answered and a To-do settled (Done or Can't do); step 21 added none. |
 | 33 | Run the matrix and retire the plan | pending |
 
 ## Notes
