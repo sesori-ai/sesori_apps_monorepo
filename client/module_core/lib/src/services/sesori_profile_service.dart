@@ -102,14 +102,9 @@ class SesoriProfileService({
         logw("Failed to load Sesori from bridge $bridgeId", error);
         if (!_isCurrent(bridgeId: bridgeId)) return;
         // A failed reload keeps the Sesori this computer already showed.
-        if (_computer.value
-            case SesoriComputerReady(bridgeId: final shown) ||
-                SesoriComputerNotSetUp(
-                  bridgeId: final shown,
-                )
-            when shown == bridgeId) {
-          return;
-        }
+        final shown = _computer.value;
+        final showsSesori = shown is SesoriComputerReady || shown is SesoriComputerNotSetUp;
+        if (showsSesori && shown.bridgeId == bridgeId) return;
         _publish(state: SesoriComputerState.loadFailed(bridgeId: bridgeId));
     }
   }
@@ -117,8 +112,14 @@ class SesoriProfileService({
   Future<void> _apply({required String bridgeId, required SesoriState sesori}) async {
     final rememberedId = await _openProfileStore.read(bridgeId: bridgeId);
     if (!_isCurrent(bridgeId: bridgeId)) return;
+    // A reload keeps the profile open now, which a `select` during the read
+    // may not have stored yet.
+    final openId = switch (_computer.value) {
+      SesoriComputerReady(bridgeId: final shown, :final openProfile) when shown == bridgeId => openProfile.id,
+      _ => rememberedId,
+    };
     final profiles = sesori.profiles;
-    final openProfile = profiles.where((profile) => profile.id == rememberedId).firstOrNull ?? profiles.firstOrNull;
+    final openProfile = profiles.where((profile) => profile.id == openId).firstOrNull ?? profiles.firstOrNull;
     _publish(
       state: switch (openProfile) {
         null => SesoriComputerState.notSetUp(bridgeId: bridgeId, eligibleHarnesses: sesori.eligibleHarnesses),
