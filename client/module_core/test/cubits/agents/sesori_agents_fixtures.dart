@@ -13,6 +13,8 @@ const mainProfile = SesoriProfileSummary(
   name: "Main",
   pluginId: "claude",
   openCount: 0,
+  agentCount: 0,
+  skillCount: 0,
   orchestrator: SesoriOrchestratorSummary(projectId: "scratch", sessionId: "sesori-session"),
 );
 const workProfile = SesoriProfileSummary(
@@ -20,6 +22,8 @@ const workProfile = SesoriProfileSummary(
   name: "Work",
   pluginId: "claude",
   openCount: 0,
+  agentCount: 0,
+  skillCount: 0,
   orchestrator: null,
 );
 

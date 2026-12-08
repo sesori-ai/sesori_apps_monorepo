@@ -258,12 +258,22 @@ void main() {
   });
 
   group("profile sheet", () {
-    const main = SesoriProfileSummary(id: "main", name: "Main", pluginId: "claude", openCount: 3, orchestrator: null);
+    const main = SesoriProfileSummary(
+      id: "main",
+      name: "Main",
+      pluginId: "claude",
+      openCount: 3,
+      agentCount: 2,
+      skillCount: 1,
+      orchestrator: null,
+    );
     const game = SesoriProfileSummary(
       id: "game",
       name: "Game idea",
       pluginId: "claude",
       openCount: 2,
+      agentCount: 0,
+      skillCount: 0,
       orchestrator: null,
     );
 
@@ -298,6 +308,8 @@ void main() {
       expect(find.descendant(of: mainRow, matching: find.text("Open")), findsOneWidget);
       expect(find.descendant(of: mainRow, matching: find.byType(SesoriCountBadge)), findsNothing);
       expect(find.descendant(of: gameRow, matching: find.text("2")), findsOneWidget);
+      expect(find.descendant(of: mainRow, matching: find.text("Sesori + 2 agents · 1 skill")), findsOneWidget);
+      expect(find.descendant(of: gameRow, matching: find.text("Sesori alone · 0 skills")), findsOneWidget);
     });
 
     testWidgets("opens a picked profile and closes", (tester) async {

@@ -217,7 +217,7 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   answers neither wait nor count. A check-in that waited into quiet hours or past the cap is not sent.
 - The phone's Settings shows a "Sesori · <profile>" section, under Account, while a profile is open. "Sesori's AI"
   names the harness from the profile summary's `pluginId`, read-only. Check-ins edits the global `checkIns` setting:
-  Every steps through 15 min to 24 hours, Only between turns the quiet hours on (the defaults) or off, From and Until
+  "Every" steps through 15 min to 24 hours, "Only between" switches the quiet hours on (the defaults) or off, "From" and "Until"
   are the ends of the quiet hours turned inside out, and Daily limit steps through 0 (Off) to 96. Edits show at once,
   save 600 ms after the last one or when the page closes, and a save that fails while the page is open puts the saved
   settings back with a note (one that fails after it closed is only logged); a From equal to Until is not saved. A

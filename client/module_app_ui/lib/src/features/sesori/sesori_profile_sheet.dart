@@ -55,6 +55,7 @@ class const _ProfileSheet({required final VoidCallback onNewProfile}) extends St
                         ? loc.sesoriProfileWaiting(profile.name, profile.openCount)
                         : null,
                   ),
+                  subtitle: Text(loc.sesoriProfileMembers(profile.agentCount, profile.skillCount)),
                   trailing: profile.id == openProfileId
                       ? Text(
                           loc.sesoriProfileOpen,

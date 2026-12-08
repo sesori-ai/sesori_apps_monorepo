@@ -9142,6 +9142,12 @@ abstract class AppLocalizations {
   /// **'Open'**
   String get sesoriProfileOpen;
 
+  /// Subtitle of a profile row in the profile sheet: the profile's agents besides Sesori, and its skills.
+  ///
+  /// In en, this message translates to:
+  /// **'{agents, plural, =0{Sesori alone} =1{Sesori + 1 agent} other{Sesori + {agents} agents}} · {skills, plural, =1{1 skill} other{{skills} skills}}'**
+  String sesoriProfileMembers(int agents, int skills);
+
   /// Screen reader label of a profile row whose badge shows how many questions and To-dos wait in it.
   ///
   /// In en, this message translates to:

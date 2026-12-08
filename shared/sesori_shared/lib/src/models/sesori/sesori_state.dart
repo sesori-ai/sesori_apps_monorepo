@@ -31,6 +31,12 @@ sealed class SesoriProfileSummary with _$SesoriProfileSummary {
     /// How many of the profile's questions and To-dos wait for the user.
     required int openCount,
 
+    /// How many agents work for the profile's orchestrator.
+    required int agentCount,
+
+    /// How many skills the profile's agents have learned or been given.
+    required int skillCount,
+
     /// The session the profile's chat shows, or null while the profile has no
     /// orchestrator: setup failed after storing it, and the bridge starts a
     /// new one at its next start.

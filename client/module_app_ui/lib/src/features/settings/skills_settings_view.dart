@@ -5,7 +5,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../extensions/build_context_x.dart";
-import "widgets/sesori_settings_section.dart";
+import "widgets/sesori_settings_rows.dart";
 import "widgets/settings_section.dart";
 import "widgets/settings_window_page.dart";
 
