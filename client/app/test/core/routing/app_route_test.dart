@@ -53,7 +53,11 @@ void main() {
           ),
           zoneSpecification: ZoneSpecification(print: (_, _, _, message) => logs.add(message)),
         );
-        expect(result, same(previousRoutes));
+        // Nothing is committed in this test, so go_router (18.2+) lets the
+        // parser's error result establish the configuration; with a committed
+        // route it keeps that route and does not navigate.
+        expect(previousRoutes.isEmpty, isTrue);
+        expect(result, same(unmatched));
         expect(unmatched.uri, uri);
         expect(logs, hasLength(1));
         expect(logs.single, contains("scheme=$scheme, host=sesori.com"));
@@ -61,6 +65,48 @@ void main() {
         expect(logs.single, isNot(contains("private-")));
       });
     }
+  });
+
+  group("unmatched locations", () {
+    GoRouter buildRouter({required String initialLocation}) {
+      late final GoRouter router;
+      router = GoRouter(
+        initialLocation: initialLocation,
+        redirect: (context, state) => redirectUnmatchedColdStart(state: state, router: router),
+        onException: (context, state, router) => logUnmatchedRoute(uri: state.uri),
+        routes: [
+          GoRoute(path: AppRouteDef.splash.path, builder: (_, _) => const Text("splash")),
+          GoRoute(path: AppRouteDef.home.path, builder: (_, _) => const Text("home")),
+        ],
+      );
+      addTearDown(router.dispose);
+      return router;
+    }
+
+    testWidgets("a cold start from an unmatched deep link starts at splash, not an error page", (tester) async {
+      final router = buildRouter(initialLocation: "/link/private-path?token=private-token");
+
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      expect(find.text("Page Not Found"), findsNothing);
+      await tester.pumpAndSettle();
+
+      expect(find.text("Page Not Found"), findsNothing);
+      expect(find.text("splash"), findsOneWidget);
+      expect(router.routerDelegate.currentConfiguration.uri.path, AppRouteDef.splash.path);
+    });
+
+    testWidgets("an unmatched link while a route is shown keeps that route", (tester) async {
+      final router = buildRouter(initialLocation: AppRouteDef.home.path);
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      await tester.pumpAndSettle();
+
+      router.go("/link/private-path?token=private-token");
+      await tester.pumpAndSettle();
+
+      expect(find.text("Page Not Found"), findsNothing);
+      expect(find.text("home"), findsOneWidget);
+      expect(router.routerDelegate.currentConfiguration.uri.path, AppRouteDef.home.path);
+    });
   });
 
   group("AppRoute.buildPath", () {

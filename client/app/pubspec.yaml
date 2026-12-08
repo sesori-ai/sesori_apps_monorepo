@@ -17,7 +17,7 @@ resolution: workspace
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 version: 1.16.0+1
 environment:
-  sdk: ^3.14.0
+  sdk: ^3.14.2
 
 # Dependencies specify other packages that your package needs in order to work.
 # To automatically upgrade your package dependencies to the latest versions
@@ -28,14 +28,14 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  material_ui: ^1.12.0
-  cupertino_ui: ^1.1.7
+  material_ui: ^1.13.0
+  cupertino_ui: ^1.1.8
 
-  liquid_glass_widgets: 1.23.0
+  liquid_glass_widgets: 1.26.0
   http: ^1.6.0
   rxdart: ^0.28.0
-  flutter_bloc: ^9.1.2
-  go_router: ^18.1.5
+  flutter_bloc: ^9.1.3
+  go_router: ^18.2.0
   get_it: ^9.3.0
   injectable: ^3.0.0
   flutter_markdown_plus: ^1.0.12
@@ -81,9 +81,9 @@ dev_dependencies:
   integration_test:
     sdk: flutter
   flutter_svg: ^2.5.1
-  injectable_generator: ^3.1.3
-  bloc_test: ^10.0.1
-  build_runner: ^2.16.1
+  injectable_generator: ^3.1.4
+  bloc_test: ^10.0.2
+  build_runner: ^2.16.2
   mocktail: ^1.0.5
   flutter_native_splash: ^2.4.8
 
