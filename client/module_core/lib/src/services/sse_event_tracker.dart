@@ -182,7 +182,8 @@ class SseEventTracker(
           infoMap[session.id] = SessionActivityInfo(
             mainAgentRunning: session.mainAgentRunning,
             awaitingInput: session.awaitingInput,
-            backgroundTaskCount: session.childSessionIds.length,
+            backgroundTaskCount: session.childSessionIds.length + session.backgroundCommands.length,
+            backgroundCommands: session.backgroundCommands,
             isRetrying: session.isRetrying,
             isRunning: _runningCalculator.isRunning(session: session),
             lastUserActivityAt: session.lastUserActivityAt,

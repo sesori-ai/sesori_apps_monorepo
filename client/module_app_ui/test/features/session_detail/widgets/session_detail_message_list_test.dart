@@ -71,6 +71,9 @@ class _SessionDetailMessageListHarnessState() extends State<_SessionDetailMessag
   late String? _retryErrorMessage;
   bool _isBusy = false;
   bool _mainAgentRunning = false;
+  List<ActiveSessionBackgroundCommand> _backgroundCommands = const [];
+  Set<String> _stoppingBackgroundCommandIds = const {};
+  final List<List<String>> stopBackgroundCommandTaps = [];
   List<Session> _children = const [];
   Map<String, SessionStatus> _childStatuses = const {};
   bool _isLoadingOlderMessages = false;
@@ -195,6 +198,13 @@ class _SessionDetailMessageListHarnessState() extends State<_SessionDetailMessag
 
   void setMainAgentRunning(bool running) {
     setState(() => _mainAgentRunning = running);
+  }
+
+  void setBackgroundCommands({required List<ActiveSessionBackgroundCommand> commands, required Set<String> stopping}) {
+    setState(() {
+      _backgroundCommands = commands;
+      _stoppingBackgroundCommandIds = stopping;
+    });
   }
 
   void setChildren({required List<Session> children, required Map<String, SessionStatus> childStatuses}) {
@@ -367,6 +377,9 @@ class _SessionDetailMessageListHarnessState() extends State<_SessionDetailMessag
           childStatuses: _childStatuses,
           isBusy: _isBusy,
           mainAgentRunning: _mainAgentRunning,
+          backgroundCommands: _backgroundCommands,
+          stoppingBackgroundCommandIds: _stoppingBackgroundCommandIds,
+          onStopBackgroundCommands: ({required commandIds}) => stopBackgroundCommandTaps.add(commandIds),
           interruptedTurn: _interruptedTurn,
           onContinueInterruptedTurn: () async {
             continueTaps++;
@@ -4031,6 +4044,61 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text("Working…"), findsOneWidget);
+    });
+  });
+
+  testWidgets("the background commands row takes over from Working… once the turn ends on a command", (tester) async {
+    await withClock(Clock(() => tester.binding.clock.now()), () async {
+      final harness = await _pumpTurns(
+        tester,
+        messages: _turns(count: 1, promptLines: 1, answers: 1, paragraphs: 1),
+      );
+      harness
+        ..setBusy(true)
+        ..setMainAgentRunning(true);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text("Working…"), findsOneWidget);
+
+      final command = ActiveSessionBackgroundCommand(
+        id: "b1",
+        command: "caffeinate -dimsu -t 7100",
+        startedAt: tester.binding.clock.now().millisecondsSinceEpoch - 185000,
+        stoppable: true,
+      );
+      harness
+        ..setMainAgentRunning(false)
+        ..setBackgroundCommands(commands: [command], stopping: const {});
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text("Working…"), findsNothing);
+      expect(find.text("1 command running in the background · "), findsOneWidget);
+      expect(find.text("3m 05s"), findsOneWidget);
+      expect(find.text("caffeinate -dimsu -t 7100"), findsOneWidget);
+
+      await tester.tap(find.text("Stop"));
+      expect(harness.stopBackgroundCommandTaps, [
+        ["b1"],
+      ]);
+
+      // A stop on its way spins and takes no tap.
+      harness.setBackgroundCommands(commands: [command], stopping: const {"b1"});
+      await tester.pump();
+      expect(tester.widget<PregoButtonsSolid>(find.byType(PregoButtonsSolid)).isLoading, isTrue);
+
+      // A command no harness can stop shows no Stop.
+      harness.setBackgroundCommands(commands: [command.copyWith(stoppable: false)], stopping: const {});
+      await tester.pump();
+      expect(find.text("Stop"), findsNothing);
+
+      // The wake-up turn the command's end opens works as usual.
+      harness
+        ..setMainAgentRunning(true)
+        ..setBackgroundCommands(commands: const [], stopping: const {});
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text("Working…"), findsOneWidget);
+      expect(find.text("1 command running in the background · "), findsNothing);
     });
   });
 
