@@ -416,7 +416,7 @@ void main() {
     test("history reads a Sesori tool's detail from the plugin's output", () {
       final part = toolPart(
         sesoriTool: "share_skill",
-        output: detail.appendedTo(text: "Shared “Deploy”."),
+        output: detail.leading(text: "Shared “Deploy”."),
       );
 
       expect(detailOf(part.toShared(sessionId: "s1")), detail);
@@ -426,16 +426,18 @@ void main() {
       final long = SesoriToolDetail.messageAgent(agentId: "seo", agentName: "SEO", preview: "a" * 280);
       final part = toolPart(
         sesoriTool: "message_agent",
-        output: long.appendedTo(text: "b" * maxToolOutputLength),
+        output: long.leading(text: "b" * maxToolOutputLength),
       );
 
       expect(detailOf(BridgeEventMapper(failureReporter: FakeFailureReporter()).mapMessagePart(part: part)), long);
     });
 
-    test("ignores a detail line in another tool's output", () {
-      final part = toolPart(sesoriTool: null, output: detail.appendedTo(text: "Shared “Deploy”."));
+    test("ignores a detail line in another tool's output, a Sesori tool's too", () {
+      final output = detail.leading(text: "Shared “Deploy”.");
 
-      expect(detailOf(part.toShared(sessionId: "s1")), isNull);
+      expect(detailOf(toolPart(sesoriTool: null, output: output).toShared(sessionId: "s1")), isNull);
+      // read_skill returns a skill's text, which an agent wrote.
+      expect(detailOf(toolPart(sesoriTool: "read_skill", output: output).toShared(sessionId: "s1")), isNull);
     });
 
     test("shows a kind this bridge does not know as unknown", () {

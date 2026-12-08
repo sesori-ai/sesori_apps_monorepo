@@ -230,25 +230,25 @@ SessionNoticeFrame? _parseNoticeFrame({required String line}) {
   };
 }
 
-const _toolDetailReference = "\n[SESORI TOOL DETAIL] ";
+const _toolDetailReference = "[SESORI TOOL DETAIL] ";
 
-/// [text], the result of one of Sesori's own tools, followed by what the call
-/// did as [detail], on a last line of its own. The agent reads that line too;
+/// What one of Sesori's own tools did as [detail], on a first line of its
+/// own, followed by the call's result [text]. The agent reads that line too;
 /// [parseSesoriToolDetail] reads it back from the tool part's output, so apps
-/// can show the call as what it did rather than as a tool.
+/// can show the call as what it did rather than as a tool. It comes first
+/// because plugins keep only the start of a long tool output.
 String withSesoriToolDetail({required String text, required SessionNoticeFrame detail}) =>
-    "$text$_toolDetailReference${detail.kind} ${jsonEncode(detail.payload)}";
+    "$_toolDetailReference${detail.kind} ${jsonEncode(detail.payload)}\n$text";
 
 /// The text and detail of a tool result [withSesoriToolDetail] wrote, or null
-/// when [output] ends with no detail line. Harnesses may add whitespace around
-/// the result, so the line counts when it is the last one apart from that.
+/// when [output] does not start with a detail line. Harnesses may add
+/// whitespace around the result, so leading whitespace is skipped.
 ({String text, SessionNoticeFrame detail})? parseSesoriToolDetail({required String output}) {
-  final trimmed = output.trimRight();
-  final index = trimmed.lastIndexOf(_toolDetailReference);
-  if (index < 0) return null;
-  final line = trimmed.substring(index + _toolDetailReference.length);
-  if (line.contains("\n")) return null;
+  final trimmed = output.trimLeft();
+  if (!trimmed.startsWith(_toolDetailReference)) return null;
+  final end = trimmed.indexOf("\n");
+  final line = trimmed.substring(_toolDetailReference.length, end < 0 ? null : end);
   final detail = _parseNoticeFrame(line: line);
   if (detail == null) return null;
-  return (text: trimmed.substring(0, index), detail: detail);
+  return (text: end < 0 ? "" : trimmed.substring(end + 1), detail: detail);
 }

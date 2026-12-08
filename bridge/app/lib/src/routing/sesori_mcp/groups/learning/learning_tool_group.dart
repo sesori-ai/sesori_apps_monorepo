@@ -104,7 +104,7 @@ class LearningToolGroup({required final LearningService _learning}) implements S
       case LearningTool.shareSkill:
         final args = _arguments.parse(json: arguments, fromJson: SkillIdArguments.fromJson);
         final skill = await _learning.shareSkill(caller: caller, skillId: args.skillId);
-        return SesoriToolDetail.shareSkill(skillId: skill.id, name: skill.name).appendedTo(
+        return SesoriToolDetail.shareSkill(skillId: skill.id, name: skill.name).leading(
           text: "Shared “${skill.name}” with everyone in your profile. The user can undo it.",
         );
     }
