@@ -143,6 +143,23 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   until one is back. While the owner is paused the item still lands but no notice is sent: the addition is stored,
   and `resume_agent` names it in its `workChanged` notice. A schedule or time zone change counts the next fire from
   the change; an owner change sends the next fire's item to the new owner.
+- Setup adopts the scheduled tasks from before: in one transaction, every task with runs left becomes a duty of the
+  new profile owned by Sesori and marked `needsReassignment`, and the task is turned off. The duty keeps the task's
+  name (trimmed, cut to the duty limit, notice brackets softened), schedule, time zone, on or off and next due time;
+  its item carries the name, a summary of where and how the task ran (folder, harness, model, new or continuing
+  session) and, for the prompt kinds the bridge knows, the prompt as written (a slash command as `/name arguments`).
+  A task's command becomes the template's command, pinned to the folder it ran in (a same-session task's live
+  session checkout, otherwise the project folder): each fire runs it first through the scheduled-command runner, then
+  appends its result to the item's details (cut to the work list's limit), and the notice to the owner never holds
+  up the duty's next command or shutdown. The duty stays due while its command runs, so later passes never start it
+  twice and a crash meanwhile fires it again after the restart. A duty's work runs without asking, so a task that
+  asked before acting is adopted off; one whose project is gone loses its command and is adopted off too. The
+  summary says why, and the notice asks Sesori to turn an asking one on only once the user agrees. A failed adoption
+  leaves every task a running scheduled task and setup goes on. After the brief, and again at every start, Sesori
+  gets one after-turn `reassignDuties{dutyIds}` notice per profile with an orchestrator, listing every duty still
+  marked and asking it to give each to the right agent; the marks clear only once it is sent, so a drop, a crash
+  before the stamp, or a missing orchestrator sends it at a later start. Only setup adopts: no duty exists before
+  it, a recreated orchestrator adopts nothing, and tasks a v1.16 app creates later stay tasks.
 - `GET /calendar?profile=<id>` lists the profile's duties, oldest first and including those turned off, with owner
   (null for Sesori), cadence, the item name, on or off and next fire; and every fire from now until 14 days from now,
   soonest first, as `{dutyId, at}` in UTC milliseconds. An overdue duty lists its due time once, before `from`, and its
@@ -451,6 +468,10 @@ task to its start and compare it with the app's view of the session. Use fixture
   running one, stops firing after its owner is deleted, or holds up a 1.x scheduled task due on the same pass.
 - An agent creates, deletes or reassigns a duty, or changes one it does not own; `GET /calendar` lists another
   profile's duties or a fire the timer would not make.
+- A pre-pivot task keeps running as a task after setup, becomes a duty before setup or twice, loses its prompt text
+  or a command whose folder is still there, runs its command in another checkout, or is adopted on when it asked
+  before acting; a command duty runs its command twice at once, holds up the pass, or waits on its notice; or Sesori
+  never hears about the adopted duties or hears about them again after the notice was stamped.
 - Another server's tool is marked as Sesori's, or a marked call loses its mark after history load.
 - An outcome notice stops a running turn, lands while a question or permission waits on the user, reaches an
   archived session, shows as the user's own message, or moves the session's last user message time.
@@ -536,7 +557,9 @@ The endpoint and tools are harness-neutral and live in `bridge/app`. Injected: C
   `WorkListService`, `WorkListRepository` and `GetAgentWorkHandler`, with `work_list_service_test.dart`.
   Duties: `DutyToolGroup` (`routing/sesori_mcp/groups/duties/`), `DutyService`, `DutyRepository`,
   `GetCalendarHandler` and `ScheduledTaskTimerListener`, with `duty_service_test.dart`,
-  `scheduled_task_timer_listener_test.dart` and `sesori_duties_migration_test.dart`.
+  `scheduled_task_timer_listener_test.dart` and `sesori_duties_migration_test.dart`. Adopting pre-pivot tasks:
+  `LegacyTaskAdoptionService`, called by `SesoriSetupService` and at start, with
+  `legacy_task_adoption_service_test.dart`.
 - Plan: [.plan/completed/sesori-mcp/PLAN.md](../../.plan/completed/sesori-mcp/PLAN.md); agents in
   [.plan/active/sesori-pivot/PLAN.md](../../.plan/active/sesori-pivot/PLAN.md).
 

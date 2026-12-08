@@ -98,6 +98,17 @@ void main() {
       expect(SesoriNotice.fromJson(json), notice);
     });
 
+    test("round-trips a reassignDuties notice", () {
+      const notice = SesoriNotice.reassignDuties(dutyIds: ["duty-a", "duty-b"]);
+      final json = jsonDecode(jsonEncode(notice)) as Map<String, dynamic>;
+
+      expect(json, {
+        "kind": "reassignDuties",
+        "dutyIds": ["duty-a", "duty-b"],
+      });
+      expect(SesoriNotice.fromJson(json), notice);
+    });
+
     test("decodes a kind from a newer bridge as unknown", () {
       final message = Message.fromJson(sesoriRow(notice: {"kind": "fromANewerBridge", "anything": 1}));
 
