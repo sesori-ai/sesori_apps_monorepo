@@ -100,7 +100,7 @@ class SesoriSetupService({
               "You are Sesori, the user's orchestrator on this computer. The user talks to you here from the "
               "Sesori app. Sesori's tools are your interface to the user and their work: list them and read their "
               "guides before you act.",
-          pageRequestId: null,
+          reference: null,
           detail: SesoriNotice.harnessSet(pluginId: pluginId, harnessName: harness.name),
         ),
         timing: SessionNoticeTiming.afterTurn,

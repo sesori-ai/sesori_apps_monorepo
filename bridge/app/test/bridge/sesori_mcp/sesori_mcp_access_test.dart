@@ -203,8 +203,18 @@ void main() {
       final minted = {...tasksOnly, ...SesoriToolGroupIds.pivot};
       enabled = {};
 
-      expect(await service.groupsFor(token: grants.mint(pluginId: "fake", groups: minted)), minted);
-      expect(await service.groupsFor(token: boundToken(groups: minted, backendSessionId: "backend-missing")), minted);
+      expect(
+        await service.groupsFor(
+          token: grants.mint(pluginId: "fake", groups: minted),
+        ),
+        minted,
+      );
+      expect(
+        await service.groupsFor(
+          token: boundToken(groups: minted, backendSessionId: "backend-missing"),
+        ),
+        minted,
+      );
     });
 
     test("with the master switch off, a pivot session keeps its groups and any other session has none", () async {
@@ -244,10 +254,17 @@ void main() {
       enabled = tasksOnly;
 
       expect(
-        await service.groupsFor(token: boundToken(groups: minted, backendSessionId: "backend-orchestrator")),
+        await service.groupsFor(
+          token: boundToken(groups: minted, backendSessionId: "backend-orchestrator"),
+        ),
         SesoriToolGroupIds.pivot,
       );
-      expect(await service.groupsFor(token: boundToken(groups: minted, backendSessionId: "backend-s1")), tasksOnly);
+      expect(
+        await service.groupsFor(
+          token: boundToken(groups: minted, backendSessionId: "backend-s1"),
+        ),
+        tasksOnly,
+      );
     });
   });
 }

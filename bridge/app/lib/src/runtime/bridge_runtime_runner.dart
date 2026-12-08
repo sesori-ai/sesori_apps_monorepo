@@ -838,7 +838,10 @@ class const BridgeRuntimeRunner._() {
         clock: clock,
       );
       sesoriProfiles = loadedSesoriProfiles;
-      final sesoriAgents = await SesoriAgentRepository.load(dao: SesoriAgentDao(database: database), clock: clock);
+      final sesoriAgents = await SesoriAgentRepository.load(
+        dao: SesoriAgentDao(database: database),
+        clock: clock,
+      );
       final chatHistoryDatabase = ChatHistoryDatabase.create(
         dataDirectory: options.dataDirectory,
       );

@@ -867,6 +867,38 @@ void main() {
       expect(stored?.baseCommit, isNull);
     });
 
+    test("starts Sesori's own session project-less, with no prompt, registering it as the row is stored", () async {
+      String? registeredId;
+      bool? rowStoredWhenRegistered;
+
+      final created = await service.createSesoriSession(
+        pluginId: "fake",
+        register: ({required sessionId}) async {
+          registeredId = sessionId;
+          rowStoredWhenRegistered = await db.sessionDao.getSession(sessionId: sessionId) != null;
+        },
+      );
+
+      expect(registeredId, created.id);
+      expect(rowStoredWhenRegistered, isTrue);
+      expect(plugin.lastCreateParts, isEmpty);
+      expect((await db.sessionDao.getSession(sessionId: created.id))?.projectId, scratchRoot);
+      await service.drain();
+      expect(await defaultsRepository.read(pluginId: "fake"), isNull);
+    });
+
+    test("stores no session when registering Sesori's own session fails", () async {
+      await expectLater(
+        service.createSesoriSession(
+          pluginId: "fake",
+          register: ({required sessionId}) async => throw StateError("register failed"),
+        ),
+        throwsStateError,
+      );
+
+      expect(await db.select(db.sessionTable).get(), isEmpty);
+    });
+
     test("runs a scratch session in a new dated folder and ignores a dedicated-worktree request", () async {
       final created = await withClock(
         Clock.fixed(DateTime(2026, 3, 7, 23, 30)),
