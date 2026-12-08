@@ -112,7 +112,8 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   one, and only an agent of its own profile; another profile's agent reads as unknown, and an item or subtask id the
   list does not have is refused. A name over 200 characters, a summary over 2,000, details over 16,000, a note over
   4,000 or a subtask over 500 are refused, as is a name or subtask holding a notice marker. Completing a completed item
-  or subtask keeps its first completion.
+  or subtask keeps its first completion. Edits made at once to one item, by the agent and Sesori or by parallel tool
+  calls, keep each other's; an edit and the change stored for its notice are saved together.
 - Each change the orchestrator makes to an agent's list is stored for the agent and told in a `workChanged` notice
   ("Sesori changed <agent>'s work list:" with one line per change) that steers into a busy turn where the harness
   steers, otherwise after the turn; one notice carries every change not yet told, oldest first, and they are forgotten

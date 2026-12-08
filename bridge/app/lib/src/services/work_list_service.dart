@@ -100,8 +100,13 @@ class WorkListService({
     required WorkItemDraft draft,
   }) async {
     final target = await _target(caller: caller, agentId: agentId);
-    final item = await add(owner: target.owner, draft: draft);
-    await _record(target: target, item: item, text: "added “${item.name}”");
+    final item = await _edit(
+      target: target,
+      edit: () async {
+        final item = await add(owner: target.owner, draft: draft);
+        return (item: item, change: "added “${item.name}”");
+      },
+    );
     return (owner: target.owner, item: item);
   }
 
@@ -130,18 +135,24 @@ class WorkListService({
     required String? details,
   }) async {
     final target = await _target(caller: caller, agentId: agentId);
-    final current = await _item(owner: target.owner, itemId: itemId);
-    final item = await _save(
-      owner: target.owner,
-      item: current.copyWith(
-        name: name == null ? current.name : _name(text: name),
-        summary:
-            _optional(text: summary, max: maxSummaryLength, refusal: WorkListRefusal.summaryTooLong) ?? current.summary,
-        details:
-            _optional(text: details, max: maxDetailsLength, refusal: WorkListRefusal.detailsTooLong) ?? current.details,
-      ),
+    final newName = name == null ? null : _name(text: name);
+    final newSummary = _optional(text: summary, max: maxSummaryLength, refusal: WorkListRefusal.summaryTooLong);
+    final newDetails = _optional(text: details, max: maxDetailsLength, refusal: WorkListRefusal.detailsTooLong);
+    final item = await _edit(
+      target: target,
+      edit: () async {
+        final current = await _item(owner: target.owner, itemId: itemId);
+        final item = await _save(
+          owner: target.owner,
+          item: current.copyWith(
+            name: newName ?? current.name,
+            summary: newSummary ?? current.summary,
+            details: newDetails ?? current.details,
+          ),
+        );
+        return (item: item, change: "updated “${item.name}”");
+      },
     );
-    await _record(target: target, item: item, text: "updated “${item.name}”");
     return (owner: target.owner, item: item);
   }
 
@@ -154,18 +165,21 @@ class WorkListService({
     required String? note,
   }) async {
     final target = await _target(caller: caller, agentId: agentId);
-    final current = await _item(owner: target.owner, itemId: itemId);
-    if (current.completion != null) return (owner: target.owner, item: current);
-    final item = await _save(
-      owner: target.owner,
-      item: current.copyWith(
-        completion: WorkCompletion(
-          completedAt: _now(),
-          note: _optional(text: note, max: maxNoteLength, refusal: WorkListRefusal.noteTooLong),
-        ),
-      ),
+    final checkedNote = _optional(text: note, max: maxNoteLength, refusal: WorkListRefusal.noteTooLong);
+    final item = await _edit(
+      target: target,
+      edit: () async {
+        final current = await _item(owner: target.owner, itemId: itemId);
+        if (current.completion != null) return (item: current, change: null);
+        final item = await _save(
+          owner: target.owner,
+          item: current.copyWith(
+            completion: WorkCompletion(completedAt: _now(), note: checkedNote),
+          ),
+        );
+        return (item: item, change: "completed “${item.name}”");
+      },
     );
-    await _record(target: target, item: item, text: "completed “${item.name}”");
     return (owner: target.owner, item: item);
   }
 
@@ -176,9 +190,14 @@ class WorkListService({
     required String itemId,
   }) async {
     final target = await _target(caller: caller, agentId: agentId);
-    final item = await _item(owner: target.owner, itemId: itemId);
-    await _work.delete(sessionId: target.owner.sessionId, itemId: item.id);
-    await _record(target: target, item: item, text: "removed “${item.name}”");
+    final item = await _edit(
+      target: target,
+      edit: () async {
+        final item = await _item(owner: target.owner, itemId: itemId);
+        await _work.delete(sessionId: target.owner.sessionId, itemId: item.id);
+        return (item: item, change: "removed “${item.name}”");
+      },
+    );
     return (owner: target.owner, item: item);
   }
 
@@ -190,13 +209,18 @@ class WorkListService({
     required String text,
   }) async {
     final target = await _target(caller: caller, agentId: agentId);
-    final current = await _item(owner: target.owner, itemId: itemId);
     final subtask = _work.newSubtask(text: _subtaskText(text: text));
-    final item = await _save(
-      owner: target.owner,
-      item: current.copyWith(subtasks: [...current.subtasks, subtask]),
+    final item = await _edit(
+      target: target,
+      edit: () async {
+        final current = await _item(owner: target.owner, itemId: itemId);
+        final item = await _save(
+          owner: target.owner,
+          item: current.copyWith(subtasks: [...current.subtasks, subtask]),
+        );
+        return (item: item, change: "added subtask “${subtask.text}” to “${item.name}”");
+      },
     );
-    await _record(target: target, item: item, text: "added subtask “${subtask.text}” to “${item.name}”");
     return (owner: target.owner, item: item, subtask: subtask);
   }
 
@@ -208,17 +232,22 @@ class WorkListService({
     required String text,
   }) async {
     final target = await _target(caller: caller, agentId: agentId);
-    final current = await _item(owner: target.owner, itemId: itemId);
     final newText = _subtaskText(text: text);
-    final item = await _save(
-      owner: target.owner,
-      item: _changeSubtask(
-        item: current,
-        subtaskId: subtaskId,
-        change: (subtask) => subtask.copyWith(text: newText),
-      ),
+    final item = await _edit(
+      target: target,
+      edit: () async {
+        final current = await _item(owner: target.owner, itemId: itemId);
+        final item = await _save(
+          owner: target.owner,
+          item: _changeSubtask(
+            item: current,
+            subtaskId: subtaskId,
+            change: (subtask) => subtask.copyWith(text: newText),
+          ),
+        );
+        return (item: item, change: "updated subtask “$newText” of “${item.name}”");
+      },
     );
-    await _record(target: target, item: item, text: "updated subtask “$newText” of “${item.name}”");
     return (owner: target.owner, item: item);
   }
 
@@ -231,19 +260,24 @@ class WorkListService({
     required String subtaskId,
   }) async {
     final target = await _target(caller: caller, agentId: agentId);
-    final current = await _item(owner: target.owner, itemId: itemId);
-    final subtask = _subtask(item: current, subtaskId: subtaskId);
-    if (subtask.completedAt != null) return (owner: target.owner, item: current);
-    final now = _now();
-    final item = await _save(
-      owner: target.owner,
-      item: _changeSubtask(
-        item: current,
-        subtaskId: subtaskId,
-        change: (subtask) => subtask.copyWith(completedAt: now),
-      ),
+    final item = await _edit(
+      target: target,
+      edit: () async {
+        final current = await _item(owner: target.owner, itemId: itemId);
+        final subtask = _subtask(item: current, subtaskId: subtaskId);
+        if (subtask.completedAt != null) return (item: current, change: null);
+        final now = _now();
+        final item = await _save(
+          owner: target.owner,
+          item: _changeSubtask(
+            item: current,
+            subtaskId: subtaskId,
+            change: (subtask) => subtask.copyWith(completedAt: now),
+          ),
+        );
+        return (item: item, change: "completed subtask “${subtask.text}” of “${item.name}”");
+      },
     );
-    await _record(target: target, item: item, text: "completed subtask “${subtask.text}” of “${item.name}”");
     return (owner: target.owner, item: item);
   }
 
@@ -254,13 +288,18 @@ class WorkListService({
     required String subtaskId,
   }) async {
     final target = await _target(caller: caller, agentId: agentId);
-    final current = await _item(owner: target.owner, itemId: itemId);
-    final subtask = _subtask(item: current, subtaskId: subtaskId);
-    final item = await _save(
-      owner: target.owner,
-      item: _changeSubtask(item: current, subtaskId: subtaskId, change: (_) => null),
+    final item = await _edit(
+      target: target,
+      edit: () async {
+        final current = await _item(owner: target.owner, itemId: itemId);
+        final subtask = _subtask(item: current, subtaskId: subtaskId);
+        final item = await _save(
+          owner: target.owner,
+          item: _changeSubtask(item: current, subtaskId: subtaskId, change: (_) => null),
+        );
+        return (item: item, change: "removed subtask “${subtask.text}” from “${item.name}”");
+      },
     );
-    await _record(target: target, item: item, text: "removed subtask “${subtask.text}” from “${item.name}”");
     return (owner: target.owner, item: item);
   }
 
@@ -332,23 +371,34 @@ class WorkListService({
     return saved;
   }
 
-  /// Stores the change [text] for the owner when the orchestrator made it to
-  /// an agent's list, and starts telling the agent.
-  Future<void> _record({
+  /// Runs [edit] on the owner's list in one transaction, so concurrent edits
+  /// of an item cannot drop each other's, and stores the change it names
+  /// with it when the orchestrator made it to an agent's list. Then starts
+  /// telling the agent. A null change, such as completing a completed item,
+  /// tells nothing.
+  Future<WorkItem> _edit({
     required ({SesoriAgent owner, SesoriAgent editor}) target,
-    required WorkItem item,
-    required String text,
+    required Future<({WorkItem item, String? change})> Function() edit,
   }) async {
-    if (target.owner.id == target.editor.id) return;
-    await _work.addChange(
-      sessionId: target.owner.sessionId,
-      itemId: item.id,
-      itemName: item.name,
-      text: text,
-      now: _now(),
+    final told = target.owner.id != target.editor.id;
+    final edited = await _work.transaction(
+      action: () async {
+        final edited = await edit();
+        if (edited.change case final text? when told) {
+          await _work.addChange(
+            sessionId: target.owner.sessionId,
+            itemId: edited.item.id,
+            itemName: edited.item.name,
+            text: text,
+            now: _now(),
+          );
+        }
+        return edited;
+      },
     );
     // The notice may wait for the agent's turn to end; the tool call does not.
-    unawaited(_deliver(agent: target.owner));
+    if (told && edited.change != null) unawaited(_deliver(agent: target.owner));
+    return edited.item;
   }
 
   /// Sends one notice with every change to [agent]'s list it has not been

@@ -24,10 +24,15 @@ class WorkListRepository({required final SesoriToolRecordDao _dao}) {
 
   static final Random _secureRandom = Random.secure();
 
+  /// Runs [action] in one database transaction: no other list operation
+  /// interleaves with its reads and writes, and they are stored together or
+  /// not at all.
+  Future<T> transaction<T>({required Future<T> Function() action}) => _dao.transaction(action);
+
   /// Stores [draft] as a new open item on the list of [sessionId].
   Future<WorkItem> add({required String sessionId, required WorkItemDraft draft, required DateTime now}) async {
     final item = WorkItem(
-      id: generateRandomHexId(secureRandom: _secureRandom, prefix: "work-", byteLength: 4),
+      id: generateRandomHexId(secureRandom: _secureRandom, prefix: "work-", byteLength: 8),
       name: draft.name,
       summary: draft.summary,
       details: draft.details,

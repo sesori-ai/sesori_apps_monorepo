@@ -347,6 +347,34 @@ void main() {
     );
     expect(notices.sent, isEmpty);
     expect((await workOf(agentId: seo.id)).single.subtasks, isEmpty);
+
+    await succeeded(tool: "complete_work_item", sessionId: "seo", arguments: {"item_id": itemId});
+    expect(
+      await refused(
+        tool: "complete_work_item",
+        sessionId: "seo",
+        arguments: {"item_id": itemId, "note": "x" * (WorkListService.maxNoteLength + 1)},
+      ),
+      "note is longer than 4000 characters.",
+    );
+  });
+
+  test("edits made at once to one item keep each other's", () async {
+    final itemId = await sesoriAdds(name: "Audit pricing");
+
+    await Future.wait([
+      succeeded(
+        tool: "add_subtask",
+        sessionId: "orchestrator-a",
+        arguments: {"agent_id": seo.id, "item_id": itemId, "text": "Free plan"},
+      ),
+      succeeded(tool: "add_subtask", sessionId: "seo", arguments: {"item_id": itemId, "text": "Pro plan"}),
+      succeeded(tool: "update_work_item", sessionId: "seo", arguments: {"item_id": itemId, "summary": "All plans."}),
+    ]);
+
+    final item = (await workOf(agentId: seo.id)).single;
+    expect({for (final subtask in item.subtasks) subtask.text}, {"Free plan", "Pro plan"});
+    expect(item.summary, "All plans.");
   });
 
   test("a paused agent's list still changes, and it hears every change at once when resumed", () async {
