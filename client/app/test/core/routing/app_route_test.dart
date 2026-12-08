@@ -53,7 +53,11 @@ void main() {
           ),
           zoneSpecification: ZoneSpecification(print: (_, _, _, message) => logs.add(message)),
         );
-        expect(result, same(previousRoutes));
+        // Nothing is committed in this test, so go_router (18.2+) lets the
+        // parser's error result establish the configuration; with a committed
+        // route it keeps that route and does not navigate.
+        expect(previousRoutes.isEmpty, isTrue);
+        expect(result, same(unmatched));
         expect(unmatched.uri, uri);
         expect(logs, hasLength(1));
         expect(logs.single, contains("scheme=$scheme, host=sesori.com"));
