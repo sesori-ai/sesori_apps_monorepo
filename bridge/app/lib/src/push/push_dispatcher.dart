@@ -56,7 +56,9 @@ class PushDispatcher({
   }
 
   /// An urgent question page or To-do Sesori filed. It names no session, so
-  /// it is collapsed per item: two urgent items both stay on screen.
+  /// it is collapsed per item: two urgent items both stay on screen. The
+  /// item id is the whole scope: it is already prefixed by kind, and APNs
+  /// rejects collapse ids over 64 bytes.
   void dispatchInboxUrgent({required String itemId, required String title, required String body}) {
     _sendNotification(
       category: NotificationCategory.aiInteraction,
@@ -66,7 +68,7 @@ class PushDispatcher({
       sessionId: null,
       projectId: null,
       taskId: null,
-      scope: "inbox-$itemId",
+      scope: itemId,
     );
   }
 

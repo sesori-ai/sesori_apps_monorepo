@@ -1531,10 +1531,12 @@
         "properties": {
           "title": {
             "type": "string",
+            "minLength": 1,
             "description": "Up to 200 characters."
           },
           "details": {
             "type": "string",
+            "minLength": 1,
             "description": "Markdown, up to 16,000 characters."
           },
           "priority": {

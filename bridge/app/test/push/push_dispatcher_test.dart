@@ -226,8 +226,10 @@ void main() {
       )..start();
       addTearDown(listener.dispose);
 
+      // As long as a stored page's id, so the key is checked against APNs's 64 bytes.
+      final pageId = "question-page-${"a" * 32}";
       items
-        ..add((profileName: "Work", itemId: "question-page-a", title: "Pick the launch date"))
+        ..add((profileName: "Work", itemId: pageId, title: "Pick the launch date"))
         ..add((profileName: "Home", itemId: "todo-b", title: "Renew the domain"));
       await pumpEventQueue();
 
@@ -242,10 +244,11 @@ void main() {
       expect(
         [for (final payload in payloads) payload.collapseKey],
         [
-          "${NotificationCategory.aiInteraction.id}-inbox-question-page-a",
-          "${NotificationCategory.aiInteraction.id}-inbox-todo-b",
+          "${NotificationCategory.aiInteraction.id}-$pageId",
+          "${NotificationCategory.aiInteraction.id}-todo-b",
         ],
       );
+      expect(payloads.first.collapseKey?.length, lessThanOrEqualTo(64));
       expect(payloads.first.data?.eventType, NotificationEventType.inboxUrgent);
       expect(payloads.first.data?.sessionId, isNull);
       expect(payloads.first.data?.taskId, isNull);

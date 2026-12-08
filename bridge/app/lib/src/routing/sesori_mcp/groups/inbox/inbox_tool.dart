@@ -72,8 +72,8 @@ enum InboxTool({
     inputSchema: {
       "type": "object",
       "properties": {
-        "title": {"type": "string", "description": "Up to 200 characters."},
-        "details": {"type": "string", "description": "Markdown, up to 16,000 characters."},
+        "title": {"type": "string", "minLength": 1, "description": "Up to 200 characters."},
+        "details": {"type": "string", "minLength": 1, "description": "Markdown, up to 16,000 characters."},
         "priority": _prioritySchema,
         "for_agent": _forAgentSchema,
       },

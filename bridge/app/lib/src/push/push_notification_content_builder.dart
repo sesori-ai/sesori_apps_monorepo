@@ -8,7 +8,10 @@ class const PushNotificationContentBuilder() {
     }
 
     final cutoffIndex = normalized.lastIndexOf(" ", maxChars);
-    final safeCutoff = cutoffIndex > 0 ? cutoffIndex : maxChars;
+    var safeCutoff = cutoffIndex > 0 ? cutoffIndex : maxChars;
+    // Never split an emoji's surrogate pair when the title has no space to cut at.
+    final lastKept = normalized.codeUnitAt(safeCutoff - 1);
+    if (lastKept >= 0xD800 && lastKept <= 0xDBFF) safeCutoff--;
     return "${normalized.substring(0, safeCutoff).trimRight()}...";
   }
 
