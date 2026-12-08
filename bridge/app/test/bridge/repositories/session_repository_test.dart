@@ -873,6 +873,7 @@ void main() {
         lastAgent: "agent",
         lastAgentModel: lastAgentModel,
         scheduledRun: null,
+        completeInTransaction: null,
       );
       final publication = await committed;
       final row = await db.sessionDao.getSession(sessionId: created.id);
@@ -949,6 +950,7 @@ void main() {
         lastAgent: null,
         lastAgentModel: null,
         scheduledRun: null,
+        completeInTransaction: null,
       );
 
       expect(
@@ -1019,6 +1021,7 @@ void main() {
         lastAgent: null,
         lastAgentModel: null,
         scheduledRun: null,
+        completeInTransaction: null,
       );
 
       expect(created.id, "stable-session");
@@ -1063,6 +1066,7 @@ void main() {
           lastAgent: null,
           lastAgentModel: null,
           scheduledRun: null,
+          completeInTransaction: null,
         );
 
         expect(plugin.lastCreateSessionVariant, equals(variant?.id));
@@ -1104,6 +1108,7 @@ void main() {
           lastAgent: null,
           lastAgentModel: null,
           scheduledRun: null,
+          completeInTransaction: null,
         ),
         throwsA(isA<PluginOperationException>().having((error) => error.statusCode, "statusCode", 503)),
       );

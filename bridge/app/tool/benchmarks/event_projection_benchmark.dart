@@ -8,6 +8,7 @@ import "package:cryptography/cryptography.dart";
 import "package:path/path.dart" as p;
 import "package:sesori_bridge/src/api/bridge_settings_api.dart";
 import "package:sesori_bridge/src/api/database/daos/scheduled_task_dao.dart";
+import "package:sesori_bridge/src/api/database/daos/sesori_agent_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/session_continuation_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/session_interruption_dao.dart";
@@ -18,6 +19,7 @@ import "package:sesori_bridge/src/repositories/mappers/session_event_mapper.dart
 import "package:sesori_bridge/src/repositories/models/sesori_tool_group_ids.dart";
 import "package:sesori_bridge/src/repositories/project_catalog_identity_calculator.dart";
 import "package:sesori_bridge/src/repositories/scheduled_task_repository.dart";
+import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_tool_record_repository.dart";
 import "package:sesori_bridge/src/repositories/session_continuation_repository.dart";
 import "package:sesori_bridge/src/repositories/session_interruption_repository.dart";
@@ -131,6 +133,10 @@ class const _EventProjectionBenchmark({required final _BenchmarkConfiguration _c
             ),
           ),
           settings: bridgeSettings,
+          agents: await SesoriAgentRepository.load(
+            dao: SesoriAgentDao(database: database),
+            clock: const Clock(),
+          ),
           resetBuffer: const Duration(minutes: 2),
         ),
         sessionPromptService: const _UnusedSessionPromptService(),

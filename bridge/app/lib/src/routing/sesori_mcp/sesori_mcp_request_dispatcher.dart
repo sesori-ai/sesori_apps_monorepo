@@ -43,6 +43,7 @@ class SesoriMcpRequestDispatcher({
   static const int _invalidRequest = -32600;
   static const int _methodNotFound = -32601;
   static const int _invalidParams = -32602;
+  static const int _internalError = -32603;
 
   final PendingOperations _inFlight = PendingOperations();
 
@@ -73,7 +74,13 @@ class SesoriMcpRequestDispatcher({
   Future<void> drain() => _inFlight.drain();
 
   Future<SesoriMcpReply> _dispatch({required String token, required String body}) async {
-    final granted = _access.grantedGroups(token: token);
+    final Set<SesoriToolGroupId>? granted;
+    try {
+      granted = await _access.groupsFor(token: token);
+    } on Object catch (error, stackTrace) {
+      Log.w("Sesori MCP could not read a token's grant", error, stackTrace);
+      return _error(id: null, code: _internalError, message: "The bridge could not read this session's grant.");
+    }
     if (granted == null) return const SesoriMcpUnauthorizedReply();
     final groups = [
       for (final group in _groups)

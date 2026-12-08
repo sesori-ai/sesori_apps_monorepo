@@ -3,9 +3,11 @@ import "package:sesori_bridge/src/api/database/daos/session_continuation_dao.dar
 import "package:sesori_bridge/src/api/database/daos/session_wake_up_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/repositories/bridge_settings_repository.dart";
+import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_tool_group_ids.dart";
 import "package:sesori_bridge/src/repositories/models/session_wake_up.dart";
 import "package:sesori_bridge/src/repositories/scheduled_task_repository.dart";
+import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/session_continuation_repository.dart";
 import "package:sesori_bridge/src/repositories/session_wake_up_repository.dart";
 import "package:sesori_bridge/src/services/session_view_service.dart";
@@ -15,6 +17,7 @@ import "package:test/test.dart";
 
 import "../../helpers/in_memory_bridge_settings_api.dart";
 import "../../helpers/plugin_runtime_test_support.dart";
+import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/session_interruption_test_support.dart";
 import "../../helpers/test_database.dart";
 import "../routing/routing_test_helpers.dart";
@@ -42,6 +45,7 @@ void main() {
   late SessionViewService views;
   late SessionWakeUpRepository wakeUps;
   late BridgeSettingsRepository settings;
+  late SesoriAgentRepository agents;
 
   setUp(() async {
     db = createTestDatabase();
@@ -49,6 +53,7 @@ void main() {
     tasks = _CountingTasks(dao: ScheduledTaskDao(database: db));
     wakeUps = SessionWakeUpRepository(dao: SessionWakeUpDao(database: db));
     settings = await loadTestBridgeSettings(config: null);
+    agents = await loadTestSesoriAgents(database: db);
     views = SessionViewService(
       wakeUps: wakeUps,
       sessions: FakeSessionRepository(plugin: FakeBridgePlugin()),
@@ -60,6 +65,7 @@ void main() {
       interruptions: const NoSessionInterruptions(),
       pullRequestWatches: createTestPullRequestWatches(database: db),
       settings: settings,
+      agents: agents,
       resetBuffer: const Duration(minutes: 2),
     );
   });
@@ -104,9 +110,11 @@ void main() {
       pullRequestWatches: const _Watches(
         bySession: {
           "ses_watching": [watch],
+          "ses_sesori": [watch],
         },
       ),
       settings: settings,
+      agents: agents,
       resetBuffer: const Duration(minutes: 2),
     );
 
@@ -131,6 +139,26 @@ void main() {
       await settings.updateAgentTools(enabled: true);
 
       expect((await views.enrich(session: _session(id: "ses_watching"))).pullRequestWatches, [watch]);
+    });
+
+    test("Sesori's own session keeps its watches while the PR monitor is off", () async {
+      await storeSession(sessionId: "ses_sesori", taskId: null);
+      final profile = await (await loadTestSesoriProfiles(
+        database: db,
+      )).createProfile(name: "Work", orchestratorPluginId: "fake");
+      await agents.addAgent(
+        profileId: profile.id,
+        role: SesoriAgentRole.orchestrator,
+        name: "Sesori",
+        label: null,
+        sessionId: "ses_sesori",
+        pluginId: "fake",
+      );
+      final views = viewsWithWatch();
+      await settings.updateAgentTools(enabled: false);
+
+      expect((await views.enrich(session: _session(id: "ses_sesori"))).pullRequestWatches, [watch]);
+      expect((await views.enrich(session: _session(id: "ses_watching"))).pullRequestWatches, isEmpty);
     });
   });
 

@@ -1,4 +1,7 @@
+import "dart:async";
+
 import "package:clock/clock.dart";
+import "package:fake_async/fake_async.dart";
 import "package:sesori_shared/sesori_shared.dart"
     show PullRequestMergeFailureReason, PullRequestWatchNeed, PullRequestWatchStatus, SessionPullRequestWatch;
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
@@ -471,6 +474,38 @@ void main() {
     expect(h.snapshots.fetches, hasLength(fetches + 1));
   });
 
+  test("while the group is off, a PR still polls for a session the host always serves", () async {
+    await h.watch(sessionId: "s1");
+    h
+      ..now = h.now.add(const Duration(minutes: 5))
+      ..host.enabled = false
+      ..host.alwaysServed.add("s1");
+    final fetches = h.snapshots.fetches.length;
+    final listener = PullRequestPollListener(service: h.service, host: h.host)..start();
+    await pumpEventQueue();
+    await listener.dispose();
+    expect(h.snapshots.fetches, hasLength(fetches + 1));
+  });
+
+  test("turning the group off keeps the ticks going for a session the host always serves", () {
+    fakeAsync((async) {
+      unawaited(h.watch(sessionId: "s1"));
+      async.flushMicrotasks();
+      h.host.alwaysServed.add("s1");
+      final listener = PullRequestPollListener(service: h.service, host: h.host)..start();
+      async.flushMicrotasks();
+      h.host.toggle(enabled: false);
+      async.flushMicrotasks();
+      final fetches = h.snapshots.fetches.length;
+
+      h.now = h.now.add(const Duration(minutes: 5));
+      async.elapse(PullRequestPollListener.tick);
+      expect(h.snapshots.fetches, hasLength(fetches + 1));
+      unawaited(listener.dispose());
+      async.flushMicrotasks();
+    });
+  });
+
   test("toggling the group republishes every watched session, polling first when it comes back on", () async {
     await h.watch(sessionId: "s1");
     final changes = <Set<String>>[];
@@ -531,6 +566,17 @@ void main() {
         "mergedAt": h.now.millisecondsSinceEpoch,
         "autoMerged": true,
       });
+    });
+
+    test("while the group is off, a session it no longer serves does not merge through a served one's watch", () async {
+      await h.watch(sessionId: "s1", autoMerge: true);
+      await h.watch(sessionId: "s2");
+      h
+        ..host.enabled = false
+        ..host.alwaysServed.add("s2");
+      await settle(snapshot: passing);
+
+      expect(h.actions.calls, isNot(contains("merge head-1")));
     });
 
     test("a get_pr_report that shows the merge result is not followed by a report repeating it", () async {

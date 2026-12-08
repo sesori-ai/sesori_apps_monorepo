@@ -1,0 +1,484 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// coverage:ignore-file
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
+// ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
+
+part of 'sesori_state.dart';
+
+// **************************************************************************
+// FreezedGenerator
+// **************************************************************************
+
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// dart format off
+T _$identity<T>(T value) => value;
+
+/// @nodoc
+mixin _$SesoriState {
+
+/// Profiles in use, oldest first.
+ List<SesoriProfileSummary> get profiles;/// Every harness that serves Sesori's tools, in presentation order.
+ List<SesoriEligibleHarness> get eligibleHarnesses;
+/// Create a copy of SesoriState
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriStateCopyWith<SesoriState> get copyWith => _$SesoriStateCopyWithImpl<SesoriState>(this as SesoriState, _$identity);
+
+  /// Serializes this SesoriState to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as SesoriState;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriState&&const DeepCollectionEquality().equals(other.profiles, _this.profiles)&&const DeepCollectionEquality().equals(other.eligibleHarnesses, _this.eligibleHarnesses));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as SesoriState;
+  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.profiles),const DeepCollectionEquality().hash(_this.eligibleHarnesses));
+}
+
+@override
+String toString() {
+  final _this = this as SesoriState;
+  return 'SesoriState(profiles: ${_this.profiles}, eligibleHarnesses: ${_this.eligibleHarnesses})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriStateCopyWith<$Res>  {
+  factory $SesoriStateCopyWith(SesoriState value, $Res Function(SesoriState) _then) = _$SesoriStateCopyWithImpl;
+@useResult
+$Res call({
+ List<SesoriProfileSummary> profiles, List<SesoriEligibleHarness> eligibleHarnesses
+});
+
+
+
+
+}
+/// @nodoc
+class _$SesoriStateCopyWithImpl<$Res>
+    implements $SesoriStateCopyWith<$Res> {
+  _$SesoriStateCopyWithImpl(this._self, this._then);
+
+  final SesoriState _self;
+  final $Res Function(SesoriState) _then;
+
+/// Create a copy of SesoriState
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? profiles = null,Object? eligibleHarnesses = null,}) {
+  return _then(SesoriState(
+profiles: null == profiles ? _self.profiles : profiles // ignore: cast_nullable_to_non_nullable
+as List<SesoriProfileSummary>,eligibleHarnesses: null == eligibleHarnesses ? _self.eligibleHarnesses : eligibleHarnesses // ignore: cast_nullable_to_non_nullable
+as List<SesoriEligibleHarness>,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class _SesoriState implements SesoriState {
+  const _SesoriState({required  List<SesoriProfileSummary> profiles, required  List<SesoriEligibleHarness> eligibleHarnesses}): _profiles = profiles,_eligibleHarnesses = eligibleHarnesses;
+  factory _SesoriState.fromJson(Map<String, dynamic> json) => _$SesoriStateFromJson(json);
+
+/// Profiles in use, oldest first.
+ final  List<SesoriProfileSummary> _profiles;
+/// Profiles in use, oldest first.
+@override List<SesoriProfileSummary> get profiles {
+  if (_profiles is EqualUnmodifiableListView) return _profiles;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_profiles);
+}
+
+/// Every harness that serves Sesori's tools, in presentation order.
+ final  List<SesoriEligibleHarness> _eligibleHarnesses;
+/// Every harness that serves Sesori's tools, in presentation order.
+@override List<SesoriEligibleHarness> get eligibleHarnesses {
+  if (_eligibleHarnesses is EqualUnmodifiableListView) return _eligibleHarnesses;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_eligibleHarnesses);
+}
+
+
+/// Create a copy of SesoriState
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$SesoriStateCopyWith<_SesoriState> get copyWith => __$SesoriStateCopyWithImpl<_SesoriState>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriStateToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriState&&const DeepCollectionEquality().equals(other.profiles, _profiles)&&const DeepCollectionEquality().equals(other.eligibleHarnesses, _eligibleHarnesses));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_profiles),const DeepCollectionEquality().hash(_eligibleHarnesses));
+}
+
+@override
+String toString() {
+    return 'SesoriState(profiles: $profiles, eligibleHarnesses: $eligibleHarnesses)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$SesoriStateCopyWith<$Res> implements $SesoriStateCopyWith<$Res> {
+  factory _$SesoriStateCopyWith(_SesoriState value, $Res Function(_SesoriState) _then) = __$SesoriStateCopyWithImpl;
+@override @useResult
+$Res call({
+ List<SesoriProfileSummary> profiles, List<SesoriEligibleHarness> eligibleHarnesses
+});
+
+
+
+
+}
+/// @nodoc
+class __$SesoriStateCopyWithImpl<$Res>
+    implements _$SesoriStateCopyWith<$Res> {
+  __$SesoriStateCopyWithImpl(this._self, this._then);
+
+  final _SesoriState _self;
+  final $Res Function(_SesoriState) _then;
+
+/// Create a copy of SesoriState
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? profiles = null,Object? eligibleHarnesses = null,}) {
+  return _then(_SesoriState(
+profiles: null == profiles ? _self._profiles : profiles // ignore: cast_nullable_to_non_nullable
+as List<SesoriProfileSummary>,eligibleHarnesses: null == eligibleHarnesses ? _self._eligibleHarnesses : eligibleHarnesses // ignore: cast_nullable_to_non_nullable
+as List<SesoriEligibleHarness>,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
+mixin _$SesoriProfileSummary {
+
+ String get id; String get name;/// How many of the profile's questions and To-dos wait for the user.
+ int get openCount;/// Whether the profile has lost its orchestrator, so its chat has no
+/// session until the bridge recreates one.
+ bool get orchestratorMissing;
+/// Create a copy of SesoriProfileSummary
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriProfileSummaryCopyWith<SesoriProfileSummary> get copyWith => _$SesoriProfileSummaryCopyWithImpl<SesoriProfileSummary>(this as SesoriProfileSummary, _$identity);
+
+  /// Serializes this SesoriProfileSummary to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as SesoriProfileSummary;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriProfileSummary&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.openCount, _this.openCount) || other.openCount == _this.openCount)&&(identical(other.orchestratorMissing, _this.orchestratorMissing) || other.orchestratorMissing == _this.orchestratorMissing));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as SesoriProfileSummary;
+  return Object.hash(runtimeType,_this.id,_this.name,_this.openCount,_this.orchestratorMissing);
+}
+
+@override
+String toString() {
+  final _this = this as SesoriProfileSummary;
+  return 'SesoriProfileSummary(id: ${_this.id}, name: ${_this.name}, openCount: ${_this.openCount}, orchestratorMissing: ${_this.orchestratorMissing})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriProfileSummaryCopyWith<$Res>  {
+  factory $SesoriProfileSummaryCopyWith(SesoriProfileSummary value, $Res Function(SesoriProfileSummary) _then) = _$SesoriProfileSummaryCopyWithImpl;
+@useResult
+$Res call({
+ String id, String name, int openCount, bool orchestratorMissing
+});
+
+
+
+
+}
+/// @nodoc
+class _$SesoriProfileSummaryCopyWithImpl<$Res>
+    implements $SesoriProfileSummaryCopyWith<$Res> {
+  _$SesoriProfileSummaryCopyWithImpl(this._self, this._then);
+
+  final SesoriProfileSummary _self;
+  final $Res Function(SesoriProfileSummary) _then;
+
+/// Create a copy of SesoriProfileSummary
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? openCount = null,Object? orchestratorMissing = null,}) {
+  return _then(SesoriProfileSummary(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as String,openCount: null == openCount ? _self.openCount : openCount // ignore: cast_nullable_to_non_nullable
+as int,orchestratorMissing: null == orchestratorMissing ? _self.orchestratorMissing : orchestratorMissing // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class _SesoriProfileSummary implements SesoriProfileSummary {
+  const _SesoriProfileSummary({required this.id, required this.name, required this.openCount, required this.orchestratorMissing});
+  factory _SesoriProfileSummary.fromJson(Map<String, dynamic> json) => _$SesoriProfileSummaryFromJson(json);
+
+@override final  String id;
+@override final  String name;
+/// How many of the profile's questions and To-dos wait for the user.
+@override final  int openCount;
+/// Whether the profile has lost its orchestrator, so its chat has no
+/// session until the bridge recreates one.
+@override final  bool orchestratorMissing;
+
+/// Create a copy of SesoriProfileSummary
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$SesoriProfileSummaryCopyWith<_SesoriProfileSummary> get copyWith => __$SesoriProfileSummaryCopyWithImpl<_SesoriProfileSummary>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriProfileSummaryToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriProfileSummary&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.openCount, openCount) || other.openCount == openCount)&&(identical(other.orchestratorMissing, orchestratorMissing) || other.orchestratorMissing == orchestratorMissing));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,id,name,openCount,orchestratorMissing);
+}
+
+@override
+String toString() {
+    return 'SesoriProfileSummary(id: $id, name: $name, openCount: $openCount, orchestratorMissing: $orchestratorMissing)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$SesoriProfileSummaryCopyWith<$Res> implements $SesoriProfileSummaryCopyWith<$Res> {
+  factory _$SesoriProfileSummaryCopyWith(_SesoriProfileSummary value, $Res Function(_SesoriProfileSummary) _then) = __$SesoriProfileSummaryCopyWithImpl;
+@override @useResult
+$Res call({
+ String id, String name, int openCount, bool orchestratorMissing
+});
+
+
+
+
+}
+/// @nodoc
+class __$SesoriProfileSummaryCopyWithImpl<$Res>
+    implements _$SesoriProfileSummaryCopyWith<$Res> {
+  __$SesoriProfileSummaryCopyWithImpl(this._self, this._then);
+
+  final _SesoriProfileSummary _self;
+  final $Res Function(_SesoriProfileSummary) _then;
+
+/// Create a copy of SesoriProfileSummary
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? openCount = null,Object? orchestratorMissing = null,}) {
+  return _then(_SesoriProfileSummary(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as String,openCount: null == openCount ? _self.openCount : openCount // ignore: cast_nullable_to_non_nullable
+as int,orchestratorMissing: null == orchestratorMissing ? _self.orchestratorMissing : orchestratorMissing // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
+mixin _$SesoriEligibleHarness {
+
+ String get pluginId;/// The harness's display name.
+ String get name;/// Whether Sesori can start on it now: it is enabled and set up.
+ bool get available;
+/// Create a copy of SesoriEligibleHarness
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriEligibleHarnessCopyWith<SesoriEligibleHarness> get copyWith => _$SesoriEligibleHarnessCopyWithImpl<SesoriEligibleHarness>(this as SesoriEligibleHarness, _$identity);
+
+  /// Serializes this SesoriEligibleHarness to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as SesoriEligibleHarness;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriEligibleHarness&&(identical(other.pluginId, _this.pluginId) || other.pluginId == _this.pluginId)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.available, _this.available) || other.available == _this.available));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as SesoriEligibleHarness;
+  return Object.hash(runtimeType,_this.pluginId,_this.name,_this.available);
+}
+
+@override
+String toString() {
+  final _this = this as SesoriEligibleHarness;
+  return 'SesoriEligibleHarness(pluginId: ${_this.pluginId}, name: ${_this.name}, available: ${_this.available})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriEligibleHarnessCopyWith<$Res>  {
+  factory $SesoriEligibleHarnessCopyWith(SesoriEligibleHarness value, $Res Function(SesoriEligibleHarness) _then) = _$SesoriEligibleHarnessCopyWithImpl;
+@useResult
+$Res call({
+ String pluginId, String name, bool available
+});
+
+
+
+
+}
+/// @nodoc
+class _$SesoriEligibleHarnessCopyWithImpl<$Res>
+    implements $SesoriEligibleHarnessCopyWith<$Res> {
+  _$SesoriEligibleHarnessCopyWithImpl(this._self, this._then);
+
+  final SesoriEligibleHarness _self;
+  final $Res Function(SesoriEligibleHarness) _then;
+
+/// Create a copy of SesoriEligibleHarness
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? pluginId = null,Object? name = null,Object? available = null,}) {
+  return _then(SesoriEligibleHarness(
+pluginId: null == pluginId ? _self.pluginId : pluginId // ignore: cast_nullable_to_non_nullable
+as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as String,available: null == available ? _self.available : available // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class _SesoriEligibleHarness implements SesoriEligibleHarness {
+  const _SesoriEligibleHarness({required this.pluginId, required this.name, required this.available});
+  factory _SesoriEligibleHarness.fromJson(Map<String, dynamic> json) => _$SesoriEligibleHarnessFromJson(json);
+
+@override final  String pluginId;
+/// The harness's display name.
+@override final  String name;
+/// Whether Sesori can start on it now: it is enabled and set up.
+@override final  bool available;
+
+/// Create a copy of SesoriEligibleHarness
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$SesoriEligibleHarnessCopyWith<_SesoriEligibleHarness> get copyWith => __$SesoriEligibleHarnessCopyWithImpl<_SesoriEligibleHarness>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriEligibleHarnessToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriEligibleHarness&&(identical(other.pluginId, pluginId) || other.pluginId == pluginId)&&(identical(other.name, name) || other.name == name)&&(identical(other.available, available) || other.available == available));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,pluginId,name,available);
+}
+
+@override
+String toString() {
+    return 'SesoriEligibleHarness(pluginId: $pluginId, name: $name, available: $available)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$SesoriEligibleHarnessCopyWith<$Res> implements $SesoriEligibleHarnessCopyWith<$Res> {
+  factory _$SesoriEligibleHarnessCopyWith(_SesoriEligibleHarness value, $Res Function(_SesoriEligibleHarness) _then) = __$SesoriEligibleHarnessCopyWithImpl;
+@override @useResult
+$Res call({
+ String pluginId, String name, bool available
+});
+
+
+
+
+}
+/// @nodoc
+class __$SesoriEligibleHarnessCopyWithImpl<$Res>
+    implements _$SesoriEligibleHarnessCopyWith<$Res> {
+  __$SesoriEligibleHarnessCopyWithImpl(this._self, this._then);
+
+  final _SesoriEligibleHarness _self;
+  final $Res Function(_SesoriEligibleHarness) _then;
+
+/// Create a copy of SesoriEligibleHarness
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? pluginId = null,Object? name = null,Object? available = null,}) {
+  return _then(_SesoriEligibleHarness(
+pluginId: null == pluginId ? _self.pluginId : pluginId // ignore: cast_nullable_to_non_nullable
+as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as String,available: null == available ? _self.available : available // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+
+}
+
+// dart format on

@@ -244,37 +244,18 @@ class ScheduledTaskRunService({
     return null;
   }
 
-  /// Whether the harness's current option list still offers [model]. A list
-  /// that cannot be read lets the run go ahead; the harness then reports any
-  /// problem in the session. [context] prefixes the log line for that case.
+  /// Whether the task's harness still offers [model]; see
+  /// [SessionOptionsService.offersModel].
   Future<bool> offersModel({
     required ScheduledTaskDefinition definition,
     required PromptModel model,
     required String context,
-  }) async {
-    try {
-      var outcome = await _sessionOptions.loadDynamic(pluginId: definition.pluginId, projectId: definition.projectId);
-      if (outcome case SessionOptionsAvailable(:final response)
-          when response.stale && !_offers(response: response, model: model)) {
-        // An old snapshot can predate the model, so ask the harness once.
-        outcome = await _sessionOptions.refreshExplicit(pluginId: definition.pluginId, projectId: definition.projectId);
-      }
-      return switch (outcome) {
-        SessionOptionsAvailable(:final response) => _offers(response: response, model: model),
-        _ => true,
-      };
-    } on Object catch (error, stackTrace) {
-      Log.w("$context could not read the harness's models; assuming it offers the model", error, stackTrace);
-      return true;
-    }
-  }
-
-  static bool _offers({required SessionOptionsResponse response, required PromptModel model}) =>
-      response.providers.items.any(
-        (provider) =>
-            provider.id == model.providerID &&
-            provider.models.values.any((offered) => offered.id == model.modelID && offered.isAvailable),
-      );
+  }) => _sessionOptions.offersModel(
+    pluginId: definition.pluginId,
+    projectId: definition.projectId,
+    model: model,
+    context: context,
+  );
 
   Future<ScheduledTaskRun> _afterReserved({
     required ScheduledTaskRecord task,

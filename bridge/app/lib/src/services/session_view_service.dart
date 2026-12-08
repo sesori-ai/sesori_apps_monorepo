@@ -7,6 +7,7 @@ import "../repositories/models/sesori_tool_group_ids.dart";
 import "../repositories/models/session_continuation_record.dart";
 import "../repositories/models/session_wake_up.dart";
 import "../repositories/scheduled_task_repository.dart";
+import "../repositories/sesori_agent_repository.dart";
 import "../repositories/session_continuation_repository.dart";
 import "../repositories/session_interruption_repository.dart";
 import "../repositories/session_repository.dart";
@@ -14,8 +15,9 @@ import "../repositories/session_wake_up_repository.dart";
 
 /// Projects bridge-owned continuation, interruption and wake-up state,
 /// scheduled-run marks, arming and watched PRs onto existing session
-/// responses. Watched PRs are left out while the user has the PR monitor
-/// off, since their statuses stop following GitHub then.
+/// responses. While the user has the PR monitor off, only Sesori's own
+/// sessions show watched PRs: any other session's statuses stop following
+/// GitHub then.
 class const SessionViewService({
   required final SessionRepository _sessions,
   required final SessionContinuationRepository _continuations,
@@ -24,6 +26,7 @@ class const SessionViewService({
   required final SessionWakeUpRepository _wakeUps,
   required final PullRequestWatchRepository _pullRequestWatches,
   required final BridgeSettingsRepository _settings,
+  required final SesoriAgentRepository _agents,
   required final Duration _resetBuffer,
 }) {
   Future<Session> get({required String sessionId}) async {
@@ -92,11 +95,16 @@ class const SessionViewService({
     ],
   );
 
-  /// The stored watches by session, or none while the PR monitor is off.
+  /// The stored watches by session. While the PR monitor is off, only those
+  /// of Sesori's own sessions, which keep the group whatever the toggles say.
   /// The monitor republishes their sessions when it is turned on or off.
   Future<Map<String, List<SessionPullRequestWatch>>> _shownPullRequestWatches() async {
-    if (!_settings.currentSettings.toolGroupEnabled(id: SesoriToolGroupIds.prMonitor)) return const {};
-    return await _pullRequestWatches.watchesBySession();
+    final watches = await _pullRequestWatches.watchesBySession();
+    if (_settings.currentSettings.toolGroupEnabled(id: SesoriToolGroupIds.prMonitor)) return watches;
+    return {
+      for (final MapEntry(key: sessionId, value: sessionWatches) in watches.entries)
+        if (_agents.isPivotSession(sessionId: sessionId)) sessionId: sessionWatches,
+    };
   }
 
   /// The soonest of the session's wake-ups and the next run of a task that

@@ -4,10 +4,12 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart";
 
 import "../services/pull_request_watch_service.dart";
 
-/// Polls the due PRs once at start and then every 30 seconds, while the user
-/// has the group on. Watches stay stored while it is off and resume with it.
+/// Polls the due PRs once at start and then every 30 seconds. A PR is polled
+/// only while a session watching it is still granted the group, so watches
+/// stay stored while the user has it off and resume with it.
 ///
-/// The app shows watches only while the group is on, so turning it off
+/// The app shows a session's watches only while it is granted the group, so
+/// turning the group off
 /// republishes their sessions at once, and turning it on polls first, so
 /// they come back with fresh statuses.
 class PullRequestPollListener({
@@ -28,7 +30,7 @@ class PullRequestPollListener({
 
   Future<void> _run() async {
     try {
-      if (_host.enabled) await _service.pollDue();
+      await _service.pollDue();
     } on Object catch (error, stackTrace) {
       Log.w("PR monitor: poll tick failed", error, stackTrace);
     } finally {
@@ -40,15 +42,18 @@ class PullRequestPollListener({
     }
   }
 
-  /// Runs after any tick in flight, so polls never overlap. While the group
-  /// is off no tick is due; turning it on polls and restarts the ticks.
+  /// Runs after any tick in flight, so polls never overlap. Turning the group
+  /// on polls and restarts the ticks; turning it off keeps them, for the
+  /// sessions still granted it.
   void _onEnabledChanged(bool enabled) {
     final previous = _tick;
     _tick = () async {
       await previous;
-      _timer?.cancel();
       if (_disposed) return;
-      if (enabled) await _run();
+      if (enabled) {
+        _timer?.cancel();
+        await _run();
+      }
       try {
         await _service.announceAll();
       } on Object catch (error, stackTrace) {

@@ -38,6 +38,9 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
   goes out, and the watches stay stored; they are left out of `Session.pullRequestWatches` and
   `GET /pull-request-watches`. Turning the group off republishes every watched session at once; turning it on polls
   the due PRs first, then republishes them, so they come back with fresh statuses.
+- A session Sesori runs itself (its orchestrator or one of its agents) keeps the group whatever the toggles say, as
+  its token does: while the toggle is off, a PR it watches still polls and reports, and its watches stay listed.
+  Reports advance per PR, so another session watching the same PR hears it too.
 - A watch belongs to the caller's root session, as wake-ups do, so a sub-agent's watch reports to its root. The
   bridge resolves its `gh api user` login once, retrying after a failure, before the first watch. `watch_pr` refuses
   a merged or closed PR, and a second watch from the same session answers with the first one's status. The first
@@ -270,7 +273,9 @@ Use only scratch repositories and fixture text.
 
 - A report is duplicated, delivered to the wrong session, lost on an ordinary restart, or delayed by the quiet window
   when it should be urgent; running-CI progress produces reports.
-- A PR is polled twice a minute, or a disabled group still polls, lists its tools or shows watches in the app.
+- A PR is polled twice a minute; with the group disabled, a PR no session Sesori runs watches still polls, or a
+  session Sesori does not run lists the tools or shows watches in the app; or a session Sesori runs offers `watch_pr`
+  while its watches never poll.
 - A failed delivery advances the baseline, or a prefixed reply shows as new feedback.
 - A merge is not pinned to the head, goes ahead after a poll saw the PR retargeted to another base, carries a body,
   is retried on an unchanged PR, or an unknown outcome is retried without reconciling.
@@ -309,6 +314,8 @@ Use only scratch repositories and fixture text.
 - On harnesses that load the skill per process (Codex's app-server until its next thread start, resume or fork; Oh
   My Pi and GitHub Copilot until the process restarts), a toggle leaves the skill loaded; its text says to skip tools
   that are missing.
+- The skill bundle is one file for every session and follows the toggle only, so with the toggle off Sesori's own
+  sessions get no PR-monitor skill; they read the same text through `get_guide`.
 - Polling, not webhooks: a report waits for the next 60-second poll, and each poll costs about one GraphQL point, so
   50 watched PRs use about 3,000 of the 5,000 points an hour.
 - `gh` must be on the bridge's PATH; a supervised desktop bridge gets the user's login-shell environment.

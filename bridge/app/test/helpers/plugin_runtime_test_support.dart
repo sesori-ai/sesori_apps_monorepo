@@ -73,6 +73,10 @@ class TestPluginRuntime({
   /// Plugin ids whose descriptor declares side questions: none unless a test
   /// adds one, as no production plugin declares them by default.
   final Set<String> sideQuestionPluginIds = {};
+
+  /// Plugin ids whose launches carry Sesori's tools: none unless a test adds
+  /// one.
+  final Set<String> sesoriToolsPluginIds = {};
   Completer<void>? useStarted;
   Future<void>? useGate;
   bool generationCurrent = true;
@@ -104,6 +108,9 @@ class TestPluginRuntime({
 
   @override
   bool supportsSideQuestions({required String pluginId}) => sideQuestionPluginIds.contains(pluginId);
+
+  @override
+  bool injectsSesoriTools({required String pluginId}) => sesoriToolsPluginIds.contains(pluginId);
 
   /// Backend activity times by backend session id, as a dormant descriptor
   /// would read them. Absent sessions report unavailable.

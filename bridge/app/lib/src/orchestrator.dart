@@ -87,6 +87,7 @@ import "repositories/external_action_repository.dart";
 import "repositories/filesystem_repository.dart";
 import "repositories/form_repository.dart";
 import "repositories/health_repository.dart";
+import "repositories/learning_repository.dart";
 import "repositories/mappers/agent_page_mapper.dart";
 import "repositories/mappers/plugin_message_mapper.dart";
 import "repositories/mappers/session_event_mapper.dart";
@@ -112,7 +113,9 @@ import "repositories/question_repository.dart";
 import "repositories/scheduled_command_repository.dart";
 import "repositories/scheduled_task_repository.dart";
 import "repositories/scratch_repository.dart";
+import "repositories/sesori_agent_repository.dart";
 import "repositories/sesori_mcp_grant_repository.dart";
+import "repositories/sesori_profile_repository.dart";
 import "repositories/sesori_skill_bundle_repository.dart";
 import "repositories/sesori_tool_record_repository.dart";
 import "repositories/session_continuation_repository.dart";
@@ -141,6 +144,7 @@ import "routing/delete_session_handler.dart";
 import "routing/desktop_update_handlers.dart";
 import "routing/filesystem_suggestions_handler.dart";
 import "routing/fork_session_handler.dart";
+import "routing/get_agents_handler.dart";
 import "routing/get_base_branch_handler.dart";
 import "routing/get_bridge_settings_handler.dart";
 import "routing/get_catalog_import_statuses_handler.dart";
@@ -157,6 +161,7 @@ import "routing/get_pull_request_watches_handler.dart";
 import "routing/get_queued_prompts_handler.dart";
 import "routing/get_scheduled_task_runs_handler.dart";
 import "routing/get_scheduled_tasks_handler.dart";
+import "routing/get_sesori_handler.dart";
 import "routing/get_session_attachment_handler.dart";
 import "routing/get_session_external_actions_handler.dart";
 import "routing/get_session_forms_handler.dart";
@@ -188,6 +193,7 @@ import "routing/post_mcp_authentication_handler.dart";
 import "routing/post_mcp_entry_action_handler.dart";
 import "routing/post_mcp_inventory_handler.dart";
 import "routing/post_plugin_lifecycle_command_handler.dart";
+import "routing/post_sesori_setup_handler.dart";
 import "routing/post_session_options_handler.dart";
 import "routing/read_file_preview_handler.dart";
 import "routing/reject_question_handler.dart";
@@ -205,6 +211,7 @@ import "routing/run_scheduled_task_now_handler.dart";
 import "routing/search_session_prompts_handler.dart";
 import "routing/send_prompt_handler.dart";
 import "routing/send_to_session_handler.dart";
+import "routing/sesori_mcp/groups/agents/agent_tool_group.dart";
 import "routing/sesori_mcp/groups/pages/page_tool_group.dart";
 import "routing/sesori_mcp/groups/tasks/scheduled_task_tool_group.dart";
 import "routing/sesori_mcp/groups/tasks/scheduled_task_tool_result_formatter.dart";
@@ -262,7 +269,9 @@ import "services/scheduled_task_compaction_service.dart";
 import "services/scheduled_task_occurrence_calculator.dart";
 import "services/scheduled_task_run_service.dart";
 import "services/scheduled_task_service.dart";
+import "services/sesori_agent_service.dart";
 import "services/sesori_mcp_access_service.dart";
+import "services/sesori_setup_service.dart";
 import "services/session_abort_service.dart";
 import "services/session_continuation_service.dart";
 import "services/session_creation_service.dart";
@@ -345,6 +354,8 @@ class Orchestrator({
   required final Stream<SesoriMcpInboundRequest> _sesoriMcpRequests,
   required final SesoriMcpGrantRepository _sesoriMcpGrants,
   required final SesoriSkillBundleRepository _skillBundles,
+  required final SesoriProfileRepository _sesoriProfiles,
+  required final SesoriAgentRepository _sesoriAgents,
 }) {
   /// Creates a new session with a fresh room key and SSE manager.
   OrchestratorComposition create() {
@@ -508,6 +519,7 @@ class Orchestrator({
       wakeUps: sessionWakeUps,
       pullRequestWatches: pullRequestWatches,
       settings: _bridgeSettingsRepository,
+      agents: _sesoriAgents,
       resetBuffer: quotaResetBuffer,
     );
     final archivedSessionValidator = ArchivedSessionValidator(sessionRepository: sessionRepository);
@@ -973,6 +985,7 @@ class Orchestrator({
       sessions: sessionRepository,
       settings: _bridgeSettingsRepository,
       approvals: toolGroupApprovalService,
+      agents: _sesoriAgents,
     );
     final ghCliApi = GhCliApi(commandExecutor: ProcessRunnerCommandExecutor(processRunner: _processRunner));
     const pullRequestActivity = PullRequestActivityCalculator();
@@ -992,6 +1005,25 @@ class Orchestrator({
       configDescriptions: const PullRequestConfigDescriptionBuilder(),
       clock: clock,
     );
+    final sesoriSetupService = SesoriSetupService(
+      profiles: _sesoriProfiles,
+      agents: _sesoriAgents,
+      sessions: sessionRepository,
+      sessionCreation: sessionCreationService,
+      notices: sessionNoticeService,
+      plugins: _pluginLifecycleService,
+    );
+    final sesoriAgentService = SesoriAgentService(
+      agents: _sesoriAgents,
+      learning: LearningRepository(files: const FilesystemApi(), directoryOf: sesoriProfileLearningDirectory),
+      setup: sesoriSetupService,
+      sessionCreation: sessionCreationService,
+      sessions: sessionRepository,
+      options: sessionOptionsService,
+      projectIdentity: projectCatalogIdentityCalculator,
+      projects: projectMutationService,
+      clock: clock,
+    );
     final toolGroups = <SesoriToolGroup>[
       ScheduledTaskToolGroup(agent: scheduledTaskAgentService, formatter: const ScheduledTaskToolResultFormatter()),
       PageToolGroup(pages: agentPageService),
@@ -1002,6 +1034,7 @@ class Orchestrator({
         reports: pullRequestReports,
         configDescriptions: const PullRequestConfigDescriptionBuilder(),
       ),
+      AgentToolGroup(agents: sesoriAgentService),
     ];
     // Launches grant groups by SesoriToolGroupIds before these are built.
     assert(
@@ -1016,7 +1049,12 @@ class Orchestrator({
       updatesItself: config.updatesItself,
     );
     final sesoriMcpRequestDispatcher = SesoriMcpRequestDispatcher(
-      access: SesoriMcpAccessService(grants: _sesoriMcpGrants, sessions: sessionRepository),
+      access: SesoriMcpAccessService(
+        grants: _sesoriMcpGrants,
+        sessions: sessionRepository,
+        agents: _sesoriAgents,
+        settings: _bridgeSettingsRepository,
+      ),
       groups: toolGroups,
     );
     final normalizedPluginEvents = sessionEventDispatcher.events;
@@ -1141,6 +1179,9 @@ class Orchestrator({
         CreateProjectHandler(projectMutationService: projectMutationService),
         OpenProjectHandler(projectMutationService: projectMutationService),
         HideProjectHandler(projectMutationService: projectMutationService),
+        GetSesoriHandler(setup: sesoriSetupService),
+        PostSesoriSetupHandler(setup: sesoriSetupService),
+        GetAgentsHandler(agents: sesoriAgentService),
         GetBaseBranchHandler(projectRepository: projectRepository),
         SetBaseBranchHandler(projectRepository: projectRepository),
         FilesystemSuggestionsHandler(filesystemRepository: filesystemRepository),

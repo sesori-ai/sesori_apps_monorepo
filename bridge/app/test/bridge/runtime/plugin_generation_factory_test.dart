@@ -91,6 +91,7 @@ void main() {
         sesoriMcpGrants: SesoriMcpGrantRepository(random: Random()),
         skillBundles: temporarySkillBundles(),
         enabledToolGroups: () => SesoriToolGroupIds.all.toSet(),
+        hasSesoriProfiles: () => false,
       );
       BridgePlugin? startedPlugin;
       await for (final event in factory.start(
@@ -140,6 +141,7 @@ void main() {
         sesoriMcpGrants: SesoriMcpGrantRepository(random: Random()),
         skillBundles: temporarySkillBundles(),
         enabledToolGroups: () => SesoriToolGroupIds.all.toSet(),
+        hasSesoriProfiles: () => false,
       );
     }
 
@@ -430,6 +432,7 @@ void main() {
         sesoriMcpGrants: SesoriMcpGrantRepository(random: Random()),
         skillBundles: temporarySkillBundles(),
         enabledToolGroups: () => SesoriToolGroupIds.all.toSet(),
+        hasSesoriProfiles: () => false,
       );
       await factory.enforceBridgeOwnership();
 

@@ -4,7 +4,8 @@
 
 import "package:freezed_annotation/freezed_annotation.dart";
 import "package:sesori_shared/sesori_shared.dart"
-    show TaskApprovalMode, TaskMissedRunPolicy, TaskRunMode, TaskSchedule, TaskWeekday;
+    show PromptModel, TaskApprovalMode, TaskMissedRunPolicy, TaskRunMode, TaskSchedule, TaskWeekday;
+import "package:sesori_tool_interface/sesori_tool_interface.dart" show InvalidToolArguments;
 
 part "sesori_mcp_tool_arguments.freezed.dart";
 part "sesori_mcp_tool_arguments.g.dart";
@@ -209,4 +210,50 @@ sealed class CancelWakeUpArguments with _$CancelWakeUpArguments {
   const factory({@JsonKey(name: "wakeup_id") required String wakeUpId}) = _CancelWakeUpArguments;
 
   factory fromJson(Map<String, dynamic> json) => _$CancelWakeUpArgumentsFromJson(json);
+}
+
+// The agent arguments reject unknown fields, as their schemas say, so a
+// misspelled field fails instead of being dropped.
+
+/// `model` is `provider/model`.
+@Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
+sealed class CreateAgentArguments with _$CreateAgentArguments {
+  @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+  const factory({
+    required String name,
+    required String role,
+    required String harness,
+    required String? model,
+    required String? folder,
+    required String? label,
+  }) = _CreateAgentArguments;
+
+  factory fromJson(Map<String, dynamic> json) => _$CreateAgentArgumentsFromJson(json);
+}
+
+@Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
+sealed class AgentIdArguments with _$AgentIdArguments {
+  @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+  const factory({@JsonKey(name: "agent_id") required String agentId}) = _AgentIdArguments;
+
+  factory fromJson(Map<String, dynamic> json) => _$AgentIdArgumentsFromJson(json);
+}
+
+@Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
+sealed class PauseSelfArguments with _$PauseSelfArguments {
+  @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+  const factory({required String reason}) = _PauseSelfArguments;
+
+  factory fromJson(Map<String, dynamic> json) => _$PauseSelfArgumentsFromJson(json);
+}
+
+/// A `model` argument, `provider/model`; the model id may itself contain
+/// slashes. Null when it is left out.
+PromptModel? promptModelArgument({required String? text}) {
+  if (text == null) return null;
+  final slash = text.indexOf("/");
+  if (slash <= 0 || slash == text.length - 1) {
+    throw const InvalidToolArguments(reason: "model must be provider/model.");
+  }
+  return PromptModel(providerID: text.substring(0, slash), modelID: text.substring(slash + 1));
 }

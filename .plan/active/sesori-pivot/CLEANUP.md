@@ -17,6 +17,11 @@ Each entry: what it is, where it lives, and why it is still needed.
 - `send_page` and marker pages (`interactionKind: page`) in `agent_pages`:
   non-pivot sessions still ask through them.
 - `marksOfSessions`: still marks 1.x scheduled-task sessions.
+- The toggle-based grant for non-pivot sessions (the `agent-tools` master
+  switch and per-group toggles narrowing `SesoriMcpAccessService.groupsFor`,
+  and `mint` adding the groups that are on to every launch): 1.x sessions
+  still get their tools from the settings toggles. `SesoriToolGroupIds.toggled`
+  (the groups with a switch, unlike `agents`) goes with them.
 
 ## Client
 

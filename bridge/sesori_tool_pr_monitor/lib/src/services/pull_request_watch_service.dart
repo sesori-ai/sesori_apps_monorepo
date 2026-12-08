@@ -581,13 +581,17 @@ class PullRequestWatchService({
 
   /// Polls each watched PR whose last poll is [pollInterval] old, one at a
   /// time, and sends the reports and reminders that are due. A PR whose
-  /// previous operation still runs waits for the next call.
+  /// previous operation still runs waits for the next call, and one no
+  /// session the host serves watches waits until one does.
   Future<void> pollDue() async {
+    if (!_runtimes.values.any((runtime) => _served(runtime: runtime))) return;
     await _dropInactiveWatches();
     final now = _clock.now();
     for (final runtime in [..._runtimes.values]) {
       final lastPolledAt = runtime.lastPolledAt;
-      if (runtime.pendingOperations > 0 || (lastPolledAt != null && now.difference(lastPolledAt) < pollInterval)) {
+      if (!_served(runtime: runtime) ||
+          runtime.pendingOperations > 0 ||
+          (lastPolledAt != null && now.difference(lastPolledAt) < pollInterval)) {
         continue;
       }
       await _run(
@@ -596,6 +600,11 @@ class PullRequestWatchService({
       );
     }
   }
+
+  // Per PR, not per watch: a PR's reports advance together, so a session the
+  // host no longer serves still hears a PR that a served session also watches.
+  bool _served({required _PullRequestRuntime runtime}) =>
+      runtime.watches.keys.any((sessionId) => _host.serves(sessionId: sessionId));
 
   /// Ends watches whose session was archived or deleted, with one lookup
   /// for every watching session.
@@ -1132,9 +1141,12 @@ class PullRequestWatchService({
   PullRequestWatchStatus _mergedStatus({required _PullRequestRuntime runtime}) =>
       PullRequestWatchStatus.merged(mergedAt: _clock.now().millisecondsSinceEpoch, autoMerged: runtime.autoMerged);
 
-  /// Auto-merge applies to the PR when any of its watches has it on.
-  bool _autoMerge({required _PullRequestRuntime runtime}) =>
-      runtime.watches.values.any((watch) => watch.stored.autoMerge);
+  /// Auto-merge applies to the PR when any of its watches has it on, counting
+  /// only sessions the host still serves: a session whose grant is off never
+  /// merges through another session's watch of the same PR.
+  bool _autoMerge({required _PullRequestRuntime runtime}) => runtime.watches.entries.any(
+    (entry) => entry.value.stored.autoMerge && _host.serves(sessionId: entry.key),
+  );
 
   bool _isCurrent({required _PullRequestRuntime runtime, required _Watch watch}) =>
       identical(_runtimes[runtime.target.registryKey], runtime) && identical(runtime.watches[watch.sessionId], watch);

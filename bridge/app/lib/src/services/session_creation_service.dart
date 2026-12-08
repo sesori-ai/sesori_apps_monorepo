@@ -39,6 +39,34 @@ class SessionCreationService({
   Future<Session> createSession({required CreateSessionRequest request}) =>
       _createRejectingStaleOptions(request: request, scheduledRun: null, runContext: null);
 
+  /// Starts a session on [pluginId] for Sesori itself, in the catalog project
+  /// [projectId] or, when null, project-less: no first prompt, the harness's
+  /// own defaults but for [model], and the user's new-session defaults left
+  /// alone. [register] runs in the transaction that stores the session, so
+  /// the session never shows without what it records about it. With no
+  /// prompt sent, the harness has no stale pick to refuse yet.
+  Future<Session> createSesoriSession({
+    required String pluginId,
+    required String? projectId,
+    required PromptModel? model,
+    required Future<void> Function({required String sessionId}) register,
+  }) => _createSession(
+    request: CreateSessionRequest(
+      projectId: projectId ?? _projectCatalogIdentityCalculator.scratchRoot,
+      pluginId: pluginId,
+      parts: const [],
+      agent: null,
+      model: model,
+      command: null,
+      commandSource: null,
+      variant: null,
+      dedicatedWorktree: false,
+    ),
+    scheduledRun: null,
+    runContext: null,
+    register: register,
+  );
+
   /// Starts a scheduled task's run as a new session. It goes through every
   /// check and step of [createSession] except remembering the picks as the
   /// user's new-session defaults, and the session row carries
@@ -58,7 +86,7 @@ class SessionCreationService({
     required String? runContext,
   }) async {
     try {
-      return await _createSession(request: request, scheduledRun: scheduledRun, runContext: runContext);
+      return await _createSession(request: request, scheduledRun: scheduledRun, runContext: runContext, register: null);
     } on PluginStaleOptionsException catch (error, stackTrace) {
       try {
         await _sessionOptionsService.invalidateRejectedSelection(
@@ -82,6 +110,9 @@ class SessionCreationService({
     required CreateSessionRequest request,
     required ScheduledRunSessionLink? scheduledRun,
     required String? runContext,
+
+    /// Set only for Sesori's own sessions.
+    required Future<void> Function({required String sessionId})? register,
   }) async {
     // Validate the opaque project handle before any plugin/git side effect.
     // The stored path is authoritative; unknown ids are not directories.
@@ -163,6 +194,7 @@ class SessionCreationService({
       lastAgent: promptDefaults.agent,
       lastAgentModel: promptDefaults.model,
       scheduledRun: scheduledRun,
+      completeInTransaction: register,
     );
     try {
       await _maybeSendCommand(
@@ -190,8 +222,9 @@ class SessionCreationService({
       );
       rethrow;
     }
-    // A scheduled run must not change the user's remembered picks.
-    if (scheduledRun == null) {
+    // Neither a scheduled run nor Sesori's own session may change the user's
+    // remembered picks.
+    if (scheduledRun == null && register == null) {
       unawaited(
         _recordNewSessionDefaults(
           sessionId: created.id,

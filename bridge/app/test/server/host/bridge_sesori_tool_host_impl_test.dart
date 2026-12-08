@@ -5,7 +5,10 @@ import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart"
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/repositories/agent_approval_repository.dart";
 import "package:sesori_bridge/src/repositories/bridge_settings_repository.dart";
+import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
+import "package:sesori_bridge/src/repositories/models/sesori_tool_group_ids.dart";
 import "package:sesori_bridge/src/repositories/models/session_notice.dart";
+import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_tool_record_repository.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
@@ -19,6 +22,7 @@ import "package:test/test.dart";
 import "../../helpers/fakes/fake_bridge_plugin.dart";
 import "../../helpers/fakes/wake_up_command_fakes.dart";
 import "../../helpers/in_memory_bridge_settings_api.dart";
+import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/test_database.dart";
 
 const _monitor = SesoriToolGroupId("pr_monitor");
@@ -30,6 +34,7 @@ void main() {
   late BridgeSettingsRepository settings;
   late _Notices notices;
   late AgentApprovalRepository approvals;
+  late SesoriAgentRepository agents;
 
   BridgeSesoriToolHostImpl hostFor({required SesoriToolGroupId groupId}) => BridgeSesoriToolHostImpl(
     groupId: groupId,
@@ -44,6 +49,7 @@ void main() {
     sessions: sessions,
     settings: settings,
     approvals: ToolGroupApprovalService(approvals: approvals, sessions: sessions, autoApproval: FakeAutoApproval()),
+    agents: agents,
   );
 
   Future<void> insertSession({required String sessionId, required String? worktreePath}) => insertTestSession(
@@ -76,6 +82,7 @@ void main() {
     notices = _Notices();
     approvals = AgentApprovalRepository(random: Random(1));
     addTearDown(approvals.dispose);
+    agents = await loadTestSesoriAgents(database: db);
     await insertSession(sessionId: "root", worktreePath: null);
   });
 
@@ -159,22 +166,42 @@ void main() {
     expect(found["archived"]?.archived, isTrue);
   });
 
-  test("enabled follows the group's toggle and the master switch", () async {
+  test("serves every session while the group's toggle and the master switch are on", () async {
     final host = hostFor(groupId: _monitor);
     final changes = <bool>[];
     final subscription = host.enabledChanges.listen(changes.add);
     addTearDown(subscription.cancel);
-    expect(host.enabled, isTrue);
+    expect(host.serves(sessionId: "root"), isTrue);
 
     await settings.updateToolGroup(id: _other, enabled: false);
     await settings.updateToolGroup(id: _monitor, enabled: false);
-    expect(host.enabled, isFalse);
+    expect(host.serves(sessionId: "root"), isFalse);
     await settings.updateToolGroup(id: _monitor, enabled: true);
     await settings.updateAgentTools(enabled: false);
-    expect(host.enabled, isFalse);
+    expect(host.serves(sessionId: "root"), isFalse);
     await pumpEventQueue();
 
     expect(changes, [false, true, false], reason: "the other group's toggle is not this group's change");
+  });
+
+  test("serves Sesori's own session a pivot group whatever the toggles say", () async {
+    await insertSession(sessionId: "orchestrator", worktreePath: null);
+    final profile = await (await loadTestSesoriProfiles(
+      database: db,
+    )).createProfile(name: "Work", orchestratorPluginId: "fake");
+    await agents.addAgent(
+      profileId: profile.id,
+      role: SesoriAgentRole.orchestrator,
+      name: "Sesori",
+      label: null,
+      sessionId: "orchestrator",
+      pluginId: "fake",
+    );
+    await settings.updateAgentTools(enabled: false);
+
+    expect(hostFor(groupId: SesoriToolGroupIds.prMonitor).serves(sessionId: "orchestrator"), isTrue);
+    expect(hostFor(groupId: SesoriToolGroupIds.prMonitor).serves(sessionId: "root"), isFalse);
+    expect(hostFor(groupId: SesoriToolGroupIds.tasks).serves(sessionId: "orchestrator"), isFalse);
   });
 
   test("each group's store sees only its own records", () async {

@@ -1,0 +1,62 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+
+part of 'sesori_state.dart';
+
+// **************************************************************************
+// JsonSerializableGenerator
+// **************************************************************************
+
+_SesoriState _$SesoriStateFromJson(Map json) => _SesoriState(
+  profiles: (json['profiles'] as List<dynamic>)
+      .map(
+        (e) =>
+            SesoriProfileSummary.fromJson(Map<String, dynamic>.from(e as Map)),
+      )
+      .toList(),
+  eligibleHarnesses: (json['eligibleHarnesses'] as List<dynamic>)
+      .map(
+        (e) =>
+            SesoriEligibleHarness.fromJson(Map<String, dynamic>.from(e as Map)),
+      )
+      .toList(),
+);
+
+Map<String, dynamic> _$SesoriStateToJson(_SesoriState instance) =>
+    <String, dynamic>{
+      'profiles': instance.profiles.map((e) => e.toJson()).toList(),
+      'eligibleHarnesses': instance.eligibleHarnesses
+          .map((e) => e.toJson())
+          .toList(),
+    };
+
+_SesoriProfileSummary _$SesoriProfileSummaryFromJson(Map json) =>
+    _SesoriProfileSummary(
+      id: json['id'] as String,
+      name: json['name'] as String,
+      openCount: (json['openCount'] as num).toInt(),
+      orchestratorMissing: json['orchestratorMissing'] as bool,
+    );
+
+Map<String, dynamic> _$SesoriProfileSummaryToJson(
+  _SesoriProfileSummary instance,
+) => <String, dynamic>{
+  'id': instance.id,
+  'name': instance.name,
+  'openCount': instance.openCount,
+  'orchestratorMissing': instance.orchestratorMissing,
+};
+
+_SesoriEligibleHarness _$SesoriEligibleHarnessFromJson(Map json) =>
+    _SesoriEligibleHarness(
+      pluginId: json['pluginId'] as String,
+      name: json['name'] as String,
+      available: json['available'] as bool,
+    );
+
+Map<String, dynamic> _$SesoriEligibleHarnessToJson(
+  _SesoriEligibleHarness instance,
+) => <String, dynamic>{
+  'pluginId': instance.pluginId,
+  'name': instance.name,
+  'available': instance.available,
+};

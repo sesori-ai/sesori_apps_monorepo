@@ -297,7 +297,7 @@ class const BridgeSettings({
 
   /// The served tool groups sessions launched now get.
   Set<SesoriToolGroupId> get enabledToolGroups => {
-    for (final id in SesoriToolGroupIds.all)
+    for (final id in SesoriToolGroupIds.toggled)
       if (toolGroupEnabled(id: id)) id,
   };
 

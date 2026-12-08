@@ -25,6 +25,7 @@ import "package:sesori_bridge/src/repositories/sesori_mcp_grant_repository.dart"
 import "package:sesori_bridge/src/repositories/sesori_tool_record_repository.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/repositories/session_wake_up_repository.dart";
+import "package:sesori_bridge/src/routing/sesori_mcp/groups/agents/agent_tool_group.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/pages/page_tool_group.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/tasks/scheduled_task_tool_group.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/tasks/scheduled_task_tool_result_formatter.dart";
@@ -37,6 +38,7 @@ import "package:sesori_bridge/src/services/scheduled_task_change_description_bui
 import "package:sesori_bridge/src/services/scheduled_task_occurrence_calculator.dart";
 import "package:sesori_bridge/src/services/scheduled_task_run_service.dart";
 import "package:sesori_bridge/src/services/scheduled_task_service.dart";
+import "package:sesori_bridge/src/services/sesori_agent_service.dart";
 import "package:sesori_bridge/src/services/sesori_mcp_access_service.dart";
 import "package:sesori_bridge/src/services/session_wake_up_description_builder.dart";
 import "package:sesori_bridge/src/services/session_wake_up_service.dart";
@@ -49,6 +51,7 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart"
         SesoriToolApprovalDropped,
         SesoriToolApprovalOutcome,
         SesoriToolApprovalShown,
+        SesoriToolCaller,
         SesoriToolGroupId,
         SesoriToolHost;
 import "package:sesori_tool_pr_monitor/sesori_tool_pr_monitor.dart";
@@ -63,6 +66,8 @@ import "../../helpers/fake_git_cli_api.dart";
 import "../../helpers/fakes/fake_bridge_plugin.dart";
 import "../../helpers/fakes/wake_up_command_fakes.dart";
 import "../../helpers/in_memory_bridge_settings_api.dart";
+import "../../helpers/plugin_lifecycle_test_support.dart";
+import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/test_chat_history.dart";
 import "../../helpers/test_database.dart";
 
@@ -181,7 +186,12 @@ void main() {
         autoApproval: autoApproval,
       ),
     );
-    access = SesoriMcpAccessService(grants: grants, sessions: sessions);
+    access = SesoriMcpAccessService(
+      grants: grants,
+      sessions: sessions,
+      agents: await loadTestSesoriAgents(database: db),
+      settings: createTestBridgeSettingsRepository(),
+    );
     final dispatcher = SesoriMcpRequestDispatcher(
       access: access,
       groups: [
@@ -216,8 +226,10 @@ void main() {
             sessions: sessions,
             settings: BridgeSettingsRepository(defaultEditorApi: null, api: InMemoryBridgeSettingsApi(config: "{}")),
             approvals: toolGroupApprovals,
+            agents: await loadTestSesoriAgents(database: db),
           ),
         ),
+        AgentToolGroup(agents: _UnusedSesoriAgentService()),
       ],
     );
     // As the Orchestrator wires it.
@@ -404,7 +416,9 @@ void main() {
     test("ping answers and tools/list names every tool", () async {
       expect((await rpc(method: "ping", params: null))["result"], <String, dynamic>{});
 
-      final tools = ((await rpc(method: "tools/list", params: null))["result"] as Map<String, dynamic>)["tools"];
+      // Unbound, so the token keeps every group, Sesori's own included.
+      final unbound = grants.mint(pluginId: "fake", groups: SesoriToolGroupIds.all.toSet());
+      final tools = ((await rpc(method: "tools/list", params: null, bearer: unbound))["result"] as Map)["tools"];
       expect(
         [for (final tool in tools as List<dynamic>) (tool as Map<String, dynamic>)["name"]],
         [
@@ -431,6 +445,12 @@ void main() {
           "unmark_pr_ready",
           "set_pr_auto_merge",
           "configure_pr_monitor",
+          "get_brief",
+          "list_harnesses",
+          "create_agent",
+          "list_agents",
+          "resume_agent",
+          "pause_self",
           "get_guide",
         ],
       );
@@ -446,7 +466,8 @@ void main() {
     // The exact text agents read. Set SESORI_UPDATE_GOLDENS=1 to rewrite the
     // file after an intended change, and review its diff.
     test("tools/list matches the golden", () async {
-      final result = (await rpc(method: "tools/list", params: null))["result"];
+      final unbound = grants.mint(pluginId: "fake", groups: SesoriToolGroupIds.all.toSet());
+      final result = (await rpc(method: "tools/list", params: null, bearer: unbound))["result"];
       final listed = "${const JsonEncoder.withIndent("  ").convert(result)}\n";
       final golden = File("test/bridge/sesori_mcp/goldens/tools_list.json");
 
@@ -557,6 +578,18 @@ void main() {
       final result = await call(tool: "list_tasks", arguments: {}, bearer: unbound);
       expect(result.isError, isTrue);
       expect(result.text, contains("not linked"));
+    });
+
+    test("a grant that cannot be read is an internal error, not a hung request", () async {
+      final reply = await SesoriMcpRequestDispatcher(access: _UnreadableAccess(), groups: const []).dispatch(
+        token: "any",
+        body: jsonEncode({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}),
+      );
+
+      expect(
+        reply,
+        isA<SesoriMcpJsonReply>().having((reply) => reply.body, "body", contains('"code":-32603')),
+      );
     });
   });
 
@@ -1969,6 +2002,12 @@ void main() {
 }
 
 /// Records the tasks run now instead of starting sessions.
+/// Lists the agent tools; no test here calls one.
+class _UnusedSesoriAgentService() implements SesoriAgentService {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 class _FakeRunService() implements ScheduledTaskRunService {
   final List<String> ranNow = [];
   ScheduledTaskRunOutcome outcome = const ScheduledTaskRunOutcome.started(session: null, late: false);
@@ -2023,4 +2062,13 @@ PullRequestMonitorToolGroup _pullRequestMonitorGroup({required SesoriToolHost ho
     reports: reports,
     configDescriptions: const PullRequestConfigDescriptionBuilder(),
   );
+}
+
+/// Access whose grant lookup fails, as a database read can.
+class _UnreadableAccess() implements SesoriMcpAccessService {
+  @override
+  Future<Set<SesoriToolGroupId>?> groupsFor({required String token}) => Future.error(StateError("database closed"));
+
+  @override
+  Future<SesoriToolCaller?> resolve({required String token}) async => null;
 }

@@ -74,6 +74,9 @@ class PluginGenerationFactory({
 
   /// The tool groups on in bridge settings, read at each launch.
   required final Set<SesoriToolGroupId> Function() _enabledToolGroups,
+
+  /// Whether Sesori is set up with any profile, read at each launch.
+  required final bool Function() _hasSesoriProfiles,
   required final SesoriSkillBundleRepository _skillBundles,
 }) {
   final Map<String, String> _environment = Map<String, String>.unmodifiable(environment);
@@ -307,6 +310,7 @@ class PluginGenerationFactory({
         url: _sesoriMcpUrl,
         grants: _sesoriMcpGrants,
         enabledToolGroups: _enabledToolGroups,
+        hasSesoriProfiles: _hasSesoriProfiles,
         skillBundles: _skillBundles,
       ),
       resolveIdleTimeout: () => _idleTimeoutForPlugin(
