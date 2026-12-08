@@ -9022,11 +9022,17 @@ abstract class AppLocalizations {
   /// **'{count, plural, =0{No To-dos wait for you.} =1{1 To-do waits for you.} other{{count} To-dos wait for you.}}'**
   String sesoriTodosPlaceholder(int count);
 
-  /// No description provided for @sesoriInboxComingSoon.
+  /// No description provided for @sesoriQuestionsComingSoon.
   ///
   /// In en, this message translates to:
   /// **'You\'ll answer them here in a coming update. Sesori asks in the chat meanwhile.'**
-  String get sesoriInboxComingSoon;
+  String get sesoriQuestionsComingSoon;
+
+  /// No description provided for @sesoriTodosComingSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'ll see and settle them here in a coming update.'**
+  String get sesoriTodosComingSoon;
 
   /// No description provided for @sesoriConnecting.
   ///

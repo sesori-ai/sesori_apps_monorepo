@@ -1,4 +1,5 @@
 import "dart:async";
+import "dart:math" as math;
 
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:material_ui/material_ui.dart";
@@ -10,11 +11,13 @@ import "package:theme_prego/module_prego.dart";
 
 import "../../core/di/injection.dart";
 import "../../core/routing/app_router.dart";
-import "../session_detail/session_detail_screen.dart";
 
 /// Sesori's home: the first run on a computer without Sesori, then the chat
 /// with the open profile and its Questions and To-dos tabs.
-class const SesoriHomeScreen({super.key}) extends StatelessWidget {
+///
+/// [chatBuilder] builds the chat with a profile's orchestrator session; the
+/// router passes the session screen in, so this feature does not import it.
+class const SesoriHomeScreen({super.key, required final SesoriChatBuilder chatBuilder}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
@@ -23,12 +26,14 @@ class const SesoriHomeScreen({super.key}) extends StatelessWidget {
         inboxRepository: getIt<InboxRepository>(),
         connectionService: getIt<ConnectionService>(),
       ),
-      child: const _SesoriHomeView(),
+      child: _SesoriHomeView(chatBuilder: chatBuilder),
     );
   }
 }
 
-class const _SesoriHomeView() extends StatelessWidget {
+typedef SesoriChatBuilder = Widget Function({required String projectId, required String sessionId});
+
+class const _SesoriHomeView({required final SesoriChatBuilder chatBuilder}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
@@ -95,6 +100,7 @@ class const _SesoriHomeView() extends StatelessWidget {
         key: const ValueKey("chat"),
         profile: profile,
         counts: counts,
+        chatBuilder: chatBuilder,
       ),
     };
     final reducedMotion = context.isReducedMotion;
@@ -145,6 +151,7 @@ class const _SesoriChatShell({
   super.key,
   required final SesoriProfileSummary profile,
   required final InboxCounts? counts,
+  required final SesoriChatBuilder chatBuilder,
 }) extends StatefulWidget {
   @override
   State<_SesoriChatShell> createState() => _SesoriChatShellState();
@@ -160,15 +167,15 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
     final counts = widget.counts;
     final orchestrator = profile.orchestrator;
     final media = MediaQuery.of(context);
-    final keyboardOpen = media.viewInsets.bottom > 0;
-    // The tabs run under the tab bar, which the keyboard covers, so they
-    // treat it as part of the bottom safe area while the keyboard is down.
-    final tabsMedia = keyboardOpen
-        ? media
-        : media.copyWith(
-            padding: media.padding.copyWith(bottom: media.padding.bottom + SesoriTabBar.height),
-            viewPadding: media.viewPadding.copyWith(bottom: media.viewPadding.bottom + SesoriTabBar.height),
-          );
+    // The tabs run under the tab bar, so they treat it as part of the bottom
+    // safe area. The keyboard covers the bar; like the system's own safe area,
+    // the padding shrinks as the keyboard grows, so the composer rises
+    // smoothly instead of dropping by the bar's height first.
+    final barViewPadding = media.viewPadding.bottom + SesoriTabBar.height;
+    final tabsMedia = media.copyWith(
+      padding: media.padding.copyWith(bottom: math.max(0, barViewPadding - media.viewInsets.bottom)),
+      viewPadding: media.viewPadding.copyWith(bottom: barViewPadding),
+    );
     return Column(
       children: [
         SesoriHomeHeader(
@@ -198,10 +205,12 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
                                   body: loc.sesoriRestartingBody,
                                   actions: const [],
                                 )
-                              : SesoriChatSession(
+                              : KeyedSubtree(
                                   key: ValueKey(orchestrator.sessionId),
-                                  projectId: orchestrator.projectId,
-                                  sessionId: orchestrator.sessionId,
+                                  child: widget.chatBuilder(
+                                    projectId: orchestrator.projectId,
+                                    sessionId: orchestrator.sessionId,
+                                  ),
                                 ),
                         ),
                       ),
@@ -210,7 +219,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
                         child: SesoriStatusView(
                           leading: null,
                           title: loc.sesoriQuestionsPlaceholder(counts?.questions ?? 0),
-                          body: loc.sesoriInboxComingSoon,
+                          body: loc.sesoriQuestionsComingSoon,
                           actions: const [],
                         ),
                       ),
@@ -219,7 +228,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
                         child: SesoriStatusView(
                           leading: null,
                           title: loc.sesoriTodosPlaceholder(counts?.todos ?? 0),
-                          body: loc.sesoriInboxComingSoon,
+                          body: loc.sesoriTodosComingSoon,
                           actions: const [],
                         ),
                       ),

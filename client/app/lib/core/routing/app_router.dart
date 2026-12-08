@@ -118,7 +118,10 @@ extension on AppRoute {
       AppRouteSplash() => const SplashScreen(),
       AppRouteLogin() => const LoginScreen(),
       AppRouteHome() => const HomeScreen(),
-      AppRouteSesori() => const SesoriHomeScreen(),
+      AppRouteSesori() => SesoriHomeScreen(
+        chatBuilder: ({required projectId, required sessionId}) =>
+            SesoriChatSession(projectId: projectId, sessionId: sessionId),
+      ),
       AppRouteSesoriAgents() => const SesoriPlaceholderScreen(page: SesoriPlaceholder.agents),
       AppRouteSesoriCalendar() => const SesoriPlaceholderScreen(page: SesoriPlaceholder.calendar),
       AppRouteSettings() => const SettingsScreen(),

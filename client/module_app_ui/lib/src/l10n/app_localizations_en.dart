@@ -5273,7 +5273,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get sesoriInboxComingSoon => 'You\'ll answer them here in a coming update. Sesori asks in the chat meanwhile.';
+  String get sesoriQuestionsComingSoon =>
+      'You\'ll answer them here in a coming update. Sesori asks in the chat meanwhile.';
+
+  @override
+  String get sesoriTodosComingSoon => 'You\'ll see and settle them here in a coming update.';
 
   @override
   String get sesoriConnecting => 'Waiting for your computer…';

@@ -25,7 +25,7 @@ void main() {
       app.main();
       final loc = AppLocalizationsEn();
       final signIn = find.text(loc.signInWithEmail);
-      final use = find.byKey(Key("sesori-first-run-use-$_harness"));
+      final use = find.byKey(const Key("sesori-first-run-use-$_harness"));
       final chatTab = find.byKey(const Key("sesori-tab-chat"));
       await _pumpUntil(tester, () => _shows(signIn) || _shows(use) || _shows(chatTab), "login or Sesori's home");
       _restoreTestErrorHandler();
@@ -54,6 +54,9 @@ void main() {
       await _step("todos");
       await tester.tap(chatTab);
       await _step("chat-again");
+      final startTyping = find.byKey(PromptInput.startTypingKey);
+      await tester.tap(_shows(startTyping) ? startTyping : find.byKey(PromptInput.textFieldKey));
+      await _step("keyboard");
     },
     skip: !sesoriTestMode || _email.isEmpty || _password.isEmpty,
   );
