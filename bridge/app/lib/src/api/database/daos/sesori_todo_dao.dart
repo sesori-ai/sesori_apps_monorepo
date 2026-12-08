@@ -34,6 +34,30 @@ class SesoriTodoDao({required AppDatabase database}) extends DatabaseAccessor<Ap
         .get();
   }
 
+  /// [profileId]'s settled To-dos whose orchestrator has not been told,
+  /// oldest settlement first.
+  Future<List<SesoriTodoDto>> listUnnotified({required String profileId}) {
+    return (select(sesoriTodosTable)
+          ..where((row) => row.profileId.equals(profileId) & _unnotified(row: row))
+          ..orderBy([(row) => OrderingTerm.asc(row.settledAt), (row) => OrderingTerm.asc(row.id)]))
+        .get();
+  }
+
+  /// The profiles with a settled To-do whose orchestrator has not been told.
+  Future<List<String>> listUnnotifiedProfileIds() async {
+    final query = selectOnly(sesoriTodosTable, distinct: true)
+      ..addColumns([sesoriTodosTable.profileId])
+      ..where(_unnotified(row: sesoriTodosTable));
+    return [for (final row in await query.get()) ?row.read(sesoriTodosTable.profileId)];
+  }
+
+  /// Stamps the To-dos [ids] as told to their orchestrator; a To-do told
+  /// before keeps its first stamp.
+  Future<void> markNotified({required List<String> ids, required int notifiedAt}) async {
+    final statement = update(sesoriTodosTable)..where((row) => row.id.isIn(ids) & row.notifiedAt.isNull());
+    await statement.write(SesoriTodosTableCompanion(notifiedAt: Value(notifiedAt)));
+  }
+
   Future<int> countOpen({required String profileId}) async {
     final count = sesoriTodosTable.id.count();
     final query = selectOnly(sesoriTodosTable)
@@ -61,4 +85,7 @@ class SesoriTodoDao({required AppDatabase database}) extends DatabaseAccessor<Ap
     );
     return rows.firstOrNull;
   }
+
+  static Expression<bool> _unnotified({required $SesoriTodosTableTable row}) =>
+      row.status.equalsValue(SesoriTodoStatus.open).not() & row.notifiedAt.isNull();
 }

@@ -54,6 +54,21 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
 
   Future<int> countOpen({required String profileId}) => _dao.countOpen(profileId: profileId);
 
+  /// [profileId]'s settled To-dos its orchestrator has not been told about,
+  /// in the order they were settled.
+  Future<List<Todo>> unnotified({required String profileId}) async {
+    return [for (final row in await _dao.listUnnotified(profileId: profileId)) _fromRow(row: row)];
+  }
+
+  /// The profiles whose orchestrator has a settled To-do to hear about.
+  Future<Set<String>> profileIdsWithUnnotified() async => {...await _dao.listUnnotifiedProfileIds()};
+
+  /// Records that the orchestrator was told about the settled To-dos [ids].
+  Future<void> markNotified({required List<String> ids}) async {
+    if (ids.isEmpty) return;
+    await _dao.markNotified(ids: ids, notifiedAt: _clock.now().millisecondsSinceEpoch);
+  }
+
   /// Settles the open To-do [id] and returns it. Null when it is missing or
   /// already settled, so of concurrent settles only one wins.
   Future<Todo?> settle({required String id, required TodoOutcome outcome}) async {

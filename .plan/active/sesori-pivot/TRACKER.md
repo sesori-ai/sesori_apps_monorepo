@@ -17,7 +17,7 @@ Status values: `pending`, `in-progress`, `done`, `blocked`. Step details live in
 | 9 | Pre-pivot tasks join Main | pending |
 | 10 | Duties triggered by a script | pending |
 | 11 | Inbox storage, tools, routes and push | done (#3046 storage and service, 11b tools, routes and push). Deviations: schema 37, not 38; pages have no `dismissed` status, since nothing dismisses them; `/inbox/page/submit` takes `{pageId, answers, note}`, because `/page/submit`'s body is keyed by session; `send_page`'s draft composing moved into a shared `PageDraftService` along with the validator; `/inbox` returns the 50 most recently settled items of each kind; urgent pushes use the AI-interaction category, collapsed per item; the client gained only the `SesoriInboxCounts` case in its exhaustive SSE switches. |
-| 12 | Combined answers to Sesori | pending |
+| 12 | Combined answers to Sesori | done. Deviations: the answer-line formatting of `send_page` notices moved into a shared `PageAnswerTextBuilder`, injected into both answer notice builders; the notice has no page `reference`, since it can carry several pages. |
 | 13 | Check-ins | done. Deviations: the `checkIns` setting rides `/settings` (`BridgeSettingsResponse.checkIns`, a `checkIns` PATCH variant) for step 24's client; defaults are a 120-minute cadence, quiet 20:00–08:00 and a cap of 24; the cap counts timer check-ins plus agent wake-ups, and orchestrator wake-ups are not limited; a held agent wake-up stays due rather than skipping; the first check-in comes one cadence after the bridge first sees the profile (in memory, so a restart moves it). No schema change. |
 | 14 | Spotting Sesori tool calls | done |
 | 15 | Skills | pending |
