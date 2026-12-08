@@ -210,7 +210,7 @@ void main() {
       expect(mapper.toolStatus(status: "future"), isNull);
     });
 
-    test("maps typed tool content text and diff while ignoring terminal and unknown variants", () {
+    test("maps typed tool content text while ignoring diff, terminal and unknown variants", () {
       final mapped = mapper.toolContent(
         update: {
           "content": [
@@ -247,7 +247,6 @@ void main() {
       expect(mapped, isA<AcpReplaceToolContentMutation>());
       final replacement = mapped as AcpReplaceToolContentMutation;
       expect(replacement.output, "one two");
-      expect(replacement.hasDiff, isTrue);
       expect(replacement.imageCandidates, hasLength(1));
       expect(replacement.imageCandidates.single, isA<AcpMappedInlineImageContentBlock>());
       expect(mapped.toString(), isNot(contains("private-terminal")));
@@ -288,7 +287,6 @@ void main() {
 
       expect(replacement.imageCandidates, hasLength(4));
       expect(replacement.output, "after images");
-      expect(replacement.hasDiff, isTrue);
       expect("exceeds the count limit".allMatches(output), hasLength(1));
       expect(output, isNot(contains("source.dart")));
       expect(output, isNot(contains("image-4.png")));
@@ -304,9 +302,7 @@ void main() {
             ],
           },
         ),
-        isA<AcpReplaceToolContentMutation>()
-            .having((content) => content.output, "output", "legacy")
-            .having((content) => content.hasDiff, "hasDiff", isTrue),
+        isA<AcpReplaceToolContentMutation>().having((content) => content.output, "output", "legacy"),
       );
       expect(
         (mapper.toolContent(
@@ -397,8 +393,7 @@ void main() {
               (mutation) => mutation.imageCandidates,
               "imageCandidates",
               isEmpty,
-            )
-            .having((mutation) => mutation.hasDiff, "hasDiff", isFalse),
+            ),
       );
 
       final imageOnly = mapper.toolContent(

@@ -70,11 +70,6 @@ void main() {
           expectedBackendIds: ids.keys.toSet(),
         ),
         (
-          name: "session diff",
-          event: const BridgeSseSessionDiff(sessionID: "backend-session"),
-          expectedBackendIds: {"backend-session"},
-        ),
-        (
           name: "session error",
           event: const BridgeSseSessionError(sessionID: "backend-session"),
           expectedBackendIds: {"backend-session"},

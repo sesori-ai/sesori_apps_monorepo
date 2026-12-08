@@ -216,12 +216,12 @@ void main() {
           },
         ),
       );
-      plugin.emitEvent(const BridgeSseSessionDiff(sessionID: "s1"));
+      plugin.emitEvent(const BridgeSseSessionCompacted(sessionID: "s1"));
 
       final mappedEvents = <Map<String, dynamic>>[];
       while (mappedEvents.length < 2) {
         final event = jsonDecode(await client.nextEvent()) as Map<String, dynamic>;
-        if (event["type"] == "session.created" || event["type"] == "session.diff") {
+        if (event["type"] == "session.created" || event["type"] == "session.compacted") {
           mappedEvents.add(event);
         }
       }
@@ -229,7 +229,7 @@ void main() {
       final secondEvent = mappedEvents.last;
 
       expect(firstEvent["type"], equals("session.created"));
-      expect(secondEvent["type"], equals("session.diff"));
+      expect(secondEvent["type"], equals("session.compacted"));
     });
 
     test("debug client disconnect does not tear down the orchestrator plugin listeners", () async {

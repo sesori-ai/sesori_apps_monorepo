@@ -84,10 +84,6 @@ SesoriSseEvent _$SesoriSseEventFromJson(
           return SesoriSessionDeleted.fromJson(
             json
           );
-                case 'session.diff':
-          return SesoriSessionDiff.fromJson(
-            json
-          );
                 case 'session.error':
           return SesoriSessionError.fromJson(
             json
@@ -1350,81 +1346,6 @@ $SessionCopyWith<$Res> get info {
     return _then(_self.copyWith(info: value));
   });
 }
-}
-
-/// @nodoc
-@JsonSerializable()
-
-class SesoriSessionDiff implements SesoriSseEvent, SesoriSessionEvent {
-  const SesoriSessionDiff({required this.sessionID,  String? $type}): $type = $type ?? 'session.diff';
-  factory SesoriSessionDiff.fromJson(Map<String, dynamic> json) => _$SesoriSessionDiffFromJson(json);
-
- final  String sessionID;
-
-@JsonKey(name: 'type')
-final String $type;
-
-
-/// Create a copy of SesoriSseEvent
-/// with the given fields replaced by the non-null parameter values.
-@JsonKey(includeFromJson: false, includeToJson: false)
-@pragma('vm:prefer-inline')
-$SesoriSessionDiffCopyWith<SesoriSessionDiff> get copyWith => _$SesoriSessionDiffCopyWithImpl<SesoriSessionDiff>(this, _$identity);
-
-@override
-Map<String, dynamic> toJson() {
-  return _$SesoriSessionDiffToJson(this, );
-}
-
-@override
-bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriSessionDiff&&(identical(other.sessionID, sessionID) || other.sessionID == sessionID));
-}
-
-@JsonKey(includeFromJson: false, includeToJson: false)
-@override
-int get hashCode {
-    return Object.hash(runtimeType,sessionID);
-}
-
-@override
-String toString() {
-    return 'SesoriSseEvent.sessionDiff(sessionID: $sessionID)';
-}
-
-
-}
-
-/// @nodoc
-abstract mixin class $SesoriSessionDiffCopyWith<$Res> implements $SesoriSseEventCopyWith<$Res> {
-  factory $SesoriSessionDiffCopyWith(SesoriSessionDiff value, $Res Function(SesoriSessionDiff) _then) = _$SesoriSessionDiffCopyWithImpl;
-@useResult
-$Res call({
- String sessionID
-});
-
-
-
-
-}
-/// @nodoc
-class _$SesoriSessionDiffCopyWithImpl<$Res>
-    implements $SesoriSessionDiffCopyWith<$Res> {
-  _$SesoriSessionDiffCopyWithImpl(this._self, this._then);
-
-  final SesoriSessionDiff _self;
-  final $Res Function(SesoriSessionDiff) _then;
-
-/// Create a copy of SesoriSseEvent
-/// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? sessionID = null,}) {
-  return _then(SesoriSessionDiff(
-sessionID: null == sessionID ? _self.sessionID : sessionID // ignore: cast_nullable_to_non_nullable
-as String,
-  ));
-}
-
-
 }
 
 /// @nodoc

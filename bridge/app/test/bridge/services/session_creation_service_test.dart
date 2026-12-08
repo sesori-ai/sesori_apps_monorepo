@@ -158,7 +158,6 @@ void main() {
 
       expect(metadataRepository.generateCalls, isZero);
       expect(worktreeService.prepareCalls, isZero);
-      expect(worktreeService.resolveCalls, isZero);
       expect(plugin.createCalls, isZero);
       expect(await db.sessionDao.getSession(sessionId: "backend-session"), isNull);
     });
@@ -821,9 +820,7 @@ void main() {
       expect(Directory(uploadsRoot).existsSync(), isFalse);
     });
 
-    test("stores the HEAD commit for an in-place session", () async {
-      worktreeService.headCommit = "abc123";
-
+    test("stores an in-place session without worktree facts", () async {
       final created = await service.createSession(
         request: const CreateSessionRequest(
           commandSource: null,
@@ -842,14 +839,11 @@ void main() {
       expect(stored?.worktreePath, isNull);
       expect(stored?.branchName, isNull);
       expect(stored?.baseBranch, isNull);
-      expect(stored?.baseCommit, "abc123");
-      expect(worktreeService.resolveCalls, 1);
+      expect(stored?.baseCommit, isNull);
     });
 
-    test("stores a dedicated-worktree fallback as in-place with the HEAD commit", () async {
-      worktreeService
-        ..prepareResult = WorktreeFallback(originalPath: "/fallback/repo", reason: "not git")
-        ..headCommit = "fallback-head";
+    test("stores a dedicated-worktree fallback as in-place", () async {
+      worktreeService.prepareResult = WorktreeFallback(originalPath: "/fallback/repo", reason: "not git");
 
       final created = await service.createSession(
         request: const CreateSessionRequest(
@@ -870,8 +864,7 @@ void main() {
       expect(stored?.directory, "/fallback/repo");
       expect(stored?.isDedicated, isFalse);
       expect(stored?.worktreePath, isNull);
-      expect(stored?.baseCommit, "fallback-head");
-      expect(worktreeService.resolveCalls, 1);
+      expect(stored?.baseCommit, isNull);
     });
 
     test("runs a scratch session in a new dated folder and ignores a dedicated-worktree request", () async {
@@ -901,7 +894,6 @@ void main() {
       expect(plugin.lastCreateDirectory, folder.path);
       expect(plugin.lastCreateParts, [const PluginPromptPart.text(text: "Build it")]);
       expect(worktreeService.prepareCalls, isZero);
-      expect(worktreeService.resolveCalls, isZero);
       final stored = await db.sessionDao.getSession(sessionId: created.id);
       expect(stored?.projectId, scratchRoot);
       expect(stored?.directory, folder.path);
@@ -1010,10 +1002,8 @@ Future<String> _captureWarningLog(Future<void> Function() action) async {
 
 class _FakeWorktreeService({required super.worktreeRepository}) extends WorktreeService {
   int prepareCalls = 0;
-  int resolveCalls = 0;
   Completer<void>? prepareStarted;
   WorktreeResult prepareResult = WorktreeFallback(originalPath: "/repo", reason: "fallback");
-  String? headCommit;
 
   @override
   Future<WorktreeResult> prepareWorktreeForSession({
@@ -1022,14 +1012,6 @@ class _FakeWorktreeService({required super.worktreeRepository}) extends Worktree
     prepareCalls++;
     if (prepareStarted case final started? when !started.isCompleted) started.complete();
     return prepareResult;
-  }
-
-  @override
-  Future<String?> resolveHeadCommit({
-    required String projectId,
-  }) async {
-    resolveCalls++;
-    return headCommit;
   }
 }
 

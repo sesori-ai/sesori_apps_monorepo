@@ -109,9 +109,8 @@ class SseEventMapper({final AssistantMessageMapper _assistantMessageMapper = con
       SseSessionCreated(:final info) => BridgeSseSessionCreated(info: info.toJson()),
       SseSessionUpdated(:final info) => BridgeSseSessionUpdated(info: info.toJson(), titleChanged: false),
       SseSessionDeleted(:final info) => BridgeSseSessionDeleted(info: info.toJson()),
-      SseSessionDiff(:final sessionID) => BridgeSseSessionDiff(
-        sessionID: sessionID,
-      ),
+      // The bridge does not track per-session changes.
+      SseSessionDiff() => null,
       SseSessionError(:final sessionID) => BridgeSseSessionError(sessionID: sessionID),
       SseSessionCompacted(:final sessionID) => BridgeSseSessionCompacted(sessionID: sessionID),
       SseSessionStatus(:final sessionID, :final status) => switch (knownPluginSessionStatus(status)) {

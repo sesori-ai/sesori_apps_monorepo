@@ -78,7 +78,6 @@ class const PushNotificationContentBuilder() {
       SesoriSessionCreated() ||
       SesoriSessionUpdated() ||
       SesoriSessionDeleted() ||
-      SesoriSessionDiff() ||
       SesoriSessionError() ||
       SesoriSessionCompacted() ||
       SesoriSessionHistoryRefreshed() ||

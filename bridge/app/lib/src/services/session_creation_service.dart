@@ -128,12 +128,10 @@ class SessionCreationService({
       worktreeResult = null;
       worktreeState = _InPlaceSessionCreationWorktreeState(
         directory: await _scratchRepository.createSessionDirectory(),
-        baseCommit: null,
       );
     } else {
       worktreeResult = await _prepareWorktree(request: request);
-      worktreeState = await _resolveWorktreeState(
-        projectId: request.projectId,
+      worktreeState = _resolveWorktreeState(
         projectDirectory: projectDirectory,
         worktreeResult: worktreeResult,
       );
@@ -331,11 +329,10 @@ class SessionCreationService({
     return userArguments;
   }
 
-  Future<_SessionCreationWorktreeState> _resolveWorktreeState({
-    required String projectId,
+  _SessionCreationWorktreeState _resolveWorktreeState({
     required String projectDirectory,
     required WorktreeResult? worktreeResult,
-  }) async {
+  }) {
     final String directory;
     switch (worktreeResult) {
       case WorktreeSuccess(
@@ -353,13 +350,7 @@ class SessionCreationService({
       case null:
         directory = projectDirectory;
     }
-    final startCommit = await _worktreeService.resolveHeadCommit(projectId: projectId);
-    // In-place sessions have no branch baseline. The immutable HEAD commit is
-    // their exact comparison point even when local changes already exist.
-    return _InPlaceSessionCreationWorktreeState(
-      directory: directory,
-      baseCommit: startCommit,
-    );
+    return _InPlaceSessionCreationWorktreeState(directory: directory);
   }
 
   void _startLateMetadata({required Session session, required String? firstText}) {
@@ -438,7 +429,6 @@ class _DedicatedSessionCreationWorktreeState({
 
 class _InPlaceSessionCreationWorktreeState({
   @override required final String directory,
-  @override required final String? baseCommit,
 }) implements _SessionCreationWorktreeState {
   @override
   bool get isDedicated => false;
@@ -448,4 +438,7 @@ class _InPlaceSessionCreationWorktreeState({
 
   @override
   String? get baseBranch => null;
+
+  @override
+  String? get baseCommit => null;
 }

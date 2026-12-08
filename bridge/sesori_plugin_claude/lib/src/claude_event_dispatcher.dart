@@ -580,7 +580,6 @@ final class ClaudeEventDispatcher({
         );
         if (tool == null) continue;
         events.addAll(_partEvents(tool: tool));
-        if (tool.sessionDiffRequired) events.add(BridgeSseSessionDiff(sessionID: sessionId));
         if (tool.todoRefreshRequired) events.add(BridgeSseTodoUpdated(sessionID: sessionId));
       }
       return events;

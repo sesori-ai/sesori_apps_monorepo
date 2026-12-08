@@ -61,8 +61,6 @@ class const BridgeSseSessionEditsAutoAcceptedChanged({
 
 class const BridgeSseSessionDeleted({required final Map<String, dynamic> info}) extends BridgeSseEvent;
 
-class const BridgeSseSessionDiff({required final String sessionID}) extends BridgeSseEvent;
-
 class const BridgeSseSessionError({required final String? sessionID}) extends BridgeSseEvent;
 
 class const BridgeSseSessionCompacted({required final String sessionID}) extends BridgeSseEvent;

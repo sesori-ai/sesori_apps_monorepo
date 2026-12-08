@@ -215,7 +215,7 @@ void main() {
         name: "Write",
         input: null,
       );
-      final first = tracker.complete(
+      tracker.complete(
         sessionId: "session-1",
         toolId: "toolu-1",
         output: "first failure",
@@ -233,69 +233,10 @@ void main() {
         result: const ClaudeToolUseResultAbsent(),
       );
 
-      expect(first?.sessionDiffRequired, isTrue);
-      expect(duplicate?.sessionDiffRequired, isFalse);
       expect(duplicate?.state.status, PluginToolStatus.error);
       expect(duplicate?.state.error, "first failure");
       expect(duplicate?.state.output, isNull);
       expect(duplicate?.state.attachments, isEmpty);
-    });
-
-    test("edit-shaped results request one session diff", () {
-      for (final name in ["Write", "Edit", "MultiEdit", "NotebookEdit"]) {
-        tracker.start(
-          sessionId: name,
-          messageId: "message-1",
-          blockIndex: 0,
-          toolId: "toolu-1",
-          name: name,
-          input: null,
-        );
-
-        final first = tracker.complete(
-          sessionId: name,
-          toolId: "toolu-1",
-          output: name == "Edit" ? "failed" : "done",
-          isError: name == "Edit",
-          attachments: const [],
-          result: const ClaudeToolUseResultAbsent(),
-        );
-        final duplicate = tracker.complete(
-          sessionId: name,
-          toolId: "toolu-1",
-          output: "done again",
-          isError: false,
-          attachments: const [],
-          result: const ClaudeToolUseResultAbsent(),
-        );
-
-        expect(first?.sessionDiffRequired, isTrue, reason: name);
-        expect(duplicate?.sessionDiffRequired, isFalse, reason: name);
-      }
-    });
-
-    test("non-mutating tools do not request a session diff", () {
-      for (final name in ["Read", "Glob", "Grep", "Bash"]) {
-        tracker.start(
-          sessionId: name,
-          messageId: "message-1",
-          blockIndex: 0,
-          toolId: "toolu-1",
-          name: name,
-          input: null,
-        );
-
-        final result = tracker.complete(
-          sessionId: name,
-          toolId: "toolu-1",
-          output: "done",
-          isError: false,
-          attachments: const [],
-          result: const ClaudeToolUseResultAbsent(),
-        );
-
-        expect(result?.sessionDiffRequired, isFalse, reason: name);
-      }
     });
 
     test("keeps concurrent blocks and sessions isolated", () {

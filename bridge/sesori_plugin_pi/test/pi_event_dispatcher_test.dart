@@ -574,7 +574,6 @@ void main() {
     expect((first.single as BridgeSseMessagePartUpdated).part.state.output, "a");
     expect((second.single as BridgeSseMessagePartUpdated).part.state.output, "abc");
     expect(completed.whereType<BridgeSseMessagePartUpdated>().single.part.state.output, "done");
-    expect(completed.whereType<BridgeSseSessionDiff>(), hasLength(1));
     expect(duplicate, isEmpty);
   });
 
@@ -780,7 +779,6 @@ void main() {
     expect(pending.whereType<BridgeSseMessagePartUpdated>().single.part.state.status, PluginToolStatus.pending);
     expect(failed.whereType<BridgeSseMessagePartUpdated>().single.part.state.status, PluginToolStatus.error);
     expect(failed.whereType<BridgeSseMessagePartUpdated>().single.part.state.error, "Pi tool call did not complete.");
-    expect(failed.whereType<BridgeSseSessionDiff>(), hasLength(1));
   });
 
   test("tool-call discriminator is enforced below the dispatcher", () {
