@@ -676,7 +676,7 @@ class const _PageBody({
                       Text(page.title, style: prego.textTheme.textXl.medium.copyWith(color: prego.colors.textPrimary)),
                       if (intro != null) ...[
                         const SizedBox(height: PregoSpacing.md),
-                        QuestionPageMarkdown(data: intro),
+                        QuestionPageMarkdown(data: intro, textStyle: null),
                       ],
                       for (final (sectionIndex, section) in page.sections.indexed) ...[
                         const SizedBox(height: PregoSpacing.x3l),
@@ -685,7 +685,7 @@ class const _PageBody({
                           const SizedBox(height: PregoSpacing.md),
                         ],
                         if (section.body case final body?) ...[
-                          QuestionPageMarkdown(data: body),
+                          QuestionPageMarkdown(data: body, textStyle: null),
                           const SizedBox(height: PregoSpacing.md),
                         ],
                         for (final image in section.images) ...[

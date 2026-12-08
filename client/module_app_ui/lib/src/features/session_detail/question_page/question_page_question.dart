@@ -41,8 +41,10 @@ class const QuestionPageLinks({super.key, required final MarkdownTapLinkCallback
 
 /// Agent-written Markdown in the chat's styles. Images in it render nothing,
 /// so the page never loads from the network; the agent shows images through
-/// the page's own image fields. Links open only when tapped.
-class const QuestionPageMarkdown({super.key, required final String data}) extends StatelessWidget {
+/// the page's own image fields. Links open only when tapped. It is set in
+/// [textStyle], or the chat's text when null.
+class const QuestionPageMarkdown({super.key, required final String data, required final TextStyle? textStyle})
+    extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // ignore: no_slop_linter/prefer_required_named_parameters, callback signature is defined by MarkdownBody.onTapLink
@@ -52,7 +54,7 @@ class const QuestionPageMarkdown({super.key, required final String data}) extend
       selectable: false,
       onTapLink: onTapLink,
       imageBuilder: (_, _, _) => const SizedBox.shrink(),
-      styleSheet: buildChatMessageMarkdownStyleSheet(prego: context.prego),
+      styleSheet: _styleSheet(prego: context.prego, textStyle: textStyle),
       blockSyntaxes: sessionMarkdownBlockSyntaxes,
       inlineSyntaxes: sessionMarkdownInlineSyntaxes,
       builders: buildSessionMarkdownBuilders(
@@ -62,6 +64,20 @@ class const QuestionPageMarkdown({super.key, required final String data}) extend
       ),
     );
   }
+}
+
+/// The chat's style sheet, with its text and inline spans set in [textStyle]
+/// when given, so one run of text keeps one size.
+MarkdownStyleSheet _styleSheet({required PregoDesignSystem prego, required TextStyle? textStyle}) {
+  final chat = buildChatMessageMarkdownStyleSheet(prego: prego);
+  if (textStyle == null) return chat;
+  return chat.copyWith(
+    p: textStyle,
+    a: textStyle.copyWith(color: chat.a?.color),
+    em: textStyle.copyWith(fontStyle: FontStyle.italic),
+    strong: textStyle.copyWith(fontWeight: chat.strong?.fontWeight),
+    del: textStyle.copyWith(decoration: TextDecoration.lineThrough),
+  );
 }
 
 /// A free-text box styled like the question sheet's own answer box. Disabled
@@ -183,7 +199,10 @@ class const QuestionPageQuestion({
             null => const SizedBox(width: double.infinity),
           },
         ),
-        if (body != null) ...[const SizedBox(height: PregoSpacing.sm), QuestionPageMarkdown(data: body)],
+        if (body != null) ...[
+          const SizedBox(height: PregoSpacing.sm),
+          QuestionPageMarkdown(data: body, textStyle: null),
+        ],
         for (final image in question.images) ...[
           const SizedBox(height: PregoSpacing.md),
           QuestionPageImage(image: image, maxHeight: questionPageImageMaxHeight),

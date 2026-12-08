@@ -5370,35 +5370,102 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriCalendarPlaceholder => 'What Sesori and its agents have planned will show here.';
 
   @override
-  String sesoriQuestionsPlaceholder(int count) {
+  String sesoriInboxOpenCount(int count) {
+    return '$count open';
+  }
+
+  @override
+  String get sesoriInboxLoadFailed => 'Couldn\'t load them from your computer.';
+
+  @override
+  String get sesoriInboxSendFailed => 'Couldn\'t reach your computer. Try again.';
+
+  @override
+  String get sesoriPriorityUrgent => 'Urgent';
+
+  @override
+  String get sesoriPriorityHigh => 'High';
+
+  @override
+  String get sesoriPriorityNormal => 'Normal';
+
+  @override
+  String get sesoriPriorityWhenever => 'Whenever';
+
+  @override
+  String sesoriQuestionFrom(String agent) {
+    return 'from $agent';
+  }
+
+  @override
+  String sesoriQuestionCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count questions wait for you.',
-      one: '1 question waits for you.',
-      zero: 'No questions wait for you.',
+      other: '$count questions',
+      one: '1 question',
     );
     return '$_temp0';
   }
 
   @override
-  String sesoriTodosPlaceholder(int count) {
+  String get sesoriQuestionAnswer => 'Answer';
+
+  @override
+  String get sesoriQuestionReply => 'Reply…';
+
+  @override
+  String get sesoriQuestionsEmpty => 'No questions wait for you.';
+
+  @override
+  String get sesoriQuestionsAnswered => 'Answered';
+
+  @override
+  String sesoriAnswerCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count To-dos wait for you.',
-      one: '1 To-do waits for you.',
-      zero: 'No To-dos wait for you.',
+      other: '$count answers',
+      one: '1 answer',
+      zero: 'No answers',
     );
     return '$_temp0';
   }
 
   @override
-  String get sesoriQuestionsComingSoon =>
-      'You\'ll answer them here in a coming update. Sesori asks in the chat meanwhile.';
+  String get sesoriTodosTitle => 'Your to-dos';
 
   @override
-  String get sesoriTodosComingSoon => 'You\'ll see and settle them here in a coming update.';
+  String get sesoriTodosEmpty => 'No To-dos wait for you.';
+
+  @override
+  String sesoriTodoFor(String agent) {
+    return 'for $agent';
+  }
+
+  @override
+  String get sesoriTodoDone => 'Done';
+
+  @override
+  String get sesoriTodoCantDo => 'Can\'t do';
+
+  @override
+  String get sesoriTodoCantDoTitle => 'Can\'t do this?';
+
+  @override
+  String get sesoriTodoCantDoLabel => 'Why not?';
+
+  @override
+  String get sesoriTodoCantDoHint => 'The agent reads this to plan around it';
+
+  @override
+  String get sesoriTodoCantDoNoteRequired => 'Tell the agent why, so it can plan around it.';
+
+  @override
+  String get sesoriTodoCantDoSend => 'Send';
+
+  @override
+  String get sesoriTodoCantDoCancel => 'Cancel';
 
   @override
   String get sesoriConnecting => 'Waiting for your computer…';
