@@ -68,6 +68,18 @@ void main() {
     expect(cubit.state.tab, DesktopSidePanelTab.todos);
   });
 
+  test("pending restore does not overwrite a drag that left the width as it was", () async {
+    final restore = Completer<DesktopSidePanelLayout>();
+    when(repository.readSidePanelLayout).thenAnswer((_) => restore.future);
+    cubit = DesktopSidePanelCubit(repository: repository);
+    cubit.resize(width: 360);
+    final save = cubit.saveLayout();
+    restore.complete(const DesktopSidePanelLayout(width: 480, tab: DesktopSidePanelTab.calendar));
+    await save;
+    expect(cubit.state, const DesktopSidePanelLayout());
+    verify(() => repository.writeSidePanelLayout(layout: const DesktopSidePanelLayout())).called(1);
+  });
+
   test("read and write failures keep the live layout", () async {
     when(repository.readSidePanelLayout).thenThrow(const FormatException("invalid side panel JSON"));
     when(() => repository.writeSidePanelLayout(layout: any(named: "layout"))).thenThrow(StateError("disk unavailable"));
