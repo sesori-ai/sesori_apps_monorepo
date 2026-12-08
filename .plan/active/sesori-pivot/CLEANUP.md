@@ -18,8 +18,8 @@ Each entry: what it is, where it lives, and why it is still needed.
   duties share the timer, so only that pass goes with the scheduled tasks; the
   timer and `ScheduledTaskOccurrenceCalculator` stay for duties.
 - Adopting pre-pivot tasks (`LegacyTaskAdoptionService`, its `resumePending()` call in `_recoverSesori()`, the
-  `reassignDuties` notice, `sesori_duties.needsReassignment`, and `WorkTemplate.command`, which only adopted duties
-  carry): setup turns every 1.x task into a duty, so this goes once no computer still sets Sesori up with 1.x tasks
+  `reassignDuties` notice, `sesori_duties.needsReassignment`, `ScheduledTaskService.announceTurnedOff`, and
+  `WorkTemplate.command`, which only adopted duties carry): setup turns every 1.x task into a duty, so this goes once no computer still sets Sesori up with 1.x tasks
   left. Tasks a v1.16 app creates after setup stay 1.x tasks run by `ScheduledTaskRunService` and are never adopted;
   a v1.16 app can also resume an adopted task, which then runs as a task beside its duty.
 - `send_page` and marker pages (`interactionKind: page`) in `agent_pages`:

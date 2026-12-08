@@ -111,8 +111,6 @@ class ScheduledTaskService({
     await _announceTarget(sessionId: targetSessionId);
   }
 
-  /// A task that continues in a session moves or ends that session's arming
-  /// when it changes.
   /// Tells apps that tasks were turned off outside this service, as Sesori's
   /// setup does when it adopts them; [targetSessionIds] are the sessions
   /// their same-session runs continued, whose marks change.
@@ -123,6 +121,8 @@ class ScheduledTaskService({
     }
   }
 
+  /// A task that continues in a session moves or ends that session's arming
+  /// when it changes.
   Future<void> _announceTarget({required String? sessionId}) async {
     if (sessionId != null) await _mutations.armingUpdated(sessionId: sessionId);
   }
