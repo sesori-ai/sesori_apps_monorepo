@@ -48,7 +48,8 @@ declaration into a `SideQuestionAvailability`: `available`,
 - A merge validates like an ask (unknown, archived or sub-agent session, or a
   chat with no exchanges, fails), answers, then works on without the client.
   The summary ask stores no exchange. A refusal or error falls back to the raw
-  exchanges, oldest first, dropping the oldest to fit about 6,000 characters.
+  exchanges, oldest first, dropping the oldest and then cutting the newest
+  short to fit 6,000 characters.
   The notice is delivered with `derived` timing: it joins a running turn on a
   harness that steers, otherwise it waits for the turn to end; a scheduled
   run's session always gets it after the turn. Logs carry ids, counts and the

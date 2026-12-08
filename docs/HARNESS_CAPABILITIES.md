@@ -443,7 +443,7 @@ leaves a running turn alone and is never written to the main transcript.
 
 Merging a side chat into its session (Merge into chat) is available wherever
 side questions are, so on Claude Code and Codex. The summary is one more side
-question, and a refusal falls back to the raw exchanges. The merged notice
+question, and a refusal or failure falls back to the raw exchanges. The merged notice
 joins a running turn on a harness that steers and otherwise arrives after the
 turn ends.
 

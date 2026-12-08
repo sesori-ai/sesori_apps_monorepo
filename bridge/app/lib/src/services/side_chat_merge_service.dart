@@ -37,11 +37,11 @@ class SideChatMergeService({
       "questions and anything the user asked for. Leave out what the main conversation already covers. Keep it "
       "short. Start directly with the summary, with no preamble or closing remarks. Markdown is allowed.";
 
-  /// What the agent reads beside the merged summary.
+  /// What the agent reads beside the merged summary or raw exchanges.
   static const guidance =
       "The user merged a side conversation they had about this session into this chat. The text above is its "
-      "summary. Take it into account as context from the user. If it asks for nothing new, acknowledge it in one "
-      "short line and carry on.";
+      "summary, or its own exchanges when no summary could be made. Take it into account as context from the "
+      "user. If it asks for nothing new, acknowledge it in one short line and carry on.";
 
   /// The rough size of the raw exchanges sent when there is no summary.
   static const rawExchangesMaxLength = 6000;
@@ -144,14 +144,16 @@ class SideChatMergeService({
 
   /// [exchanges] as Markdown question and answer blocks, oldest first, within
   /// about [rawExchangesMaxLength] characters: the oldest are left out first,
-  /// and the newest alone has its answer cut when it is still too long.
+  /// and the newest alone is cut short when it is still too long.
   static String rawExchanges({required List<PluginSideExchange> exchanges}) {
     final newestFirst = <String>[];
     var length = 0;
     for (final exchange in exchanges.reversed) {
       final block = _exchangeBlock(question: exchange.question, answer: exchange.answer);
       if (newestFirst.isEmpty) {
-        final kept = block.length <= rawExchangesMaxLength ? block : _cutExchangeBlock(exchange: exchange);
+        final kept = block.length <= rawExchangesMaxLength
+            ? block
+            : "${block.substring(0, rawExchangesMaxLength - 1)}…";
         newestFirst.add(kept);
         length = kept.length;
         continue;
@@ -169,12 +171,6 @@ class SideChatMergeService({
 
   static String _exchangeBlock({required String question, required String answer}) =>
       "**Q:** $question\n\n**A:** $answer";
-
-  static String _cutExchangeBlock({required PluginSideExchange exchange}) {
-    final opening = _exchangeBlock(question: exchange.question, answer: "");
-    final room = (rawExchangesMaxLength - opening.length - 1).clamp(0, exchange.answer.length);
-    return "$opening${exchange.answer.substring(0, room)}…";
-  }
 }
 
 /// The text a merge sends, and how it came about.
