@@ -2967,6 +2967,8 @@
   "@pullRequestWatchMergeHeadMoved": {"description": "Alert message when the pull request got new commits since it was marked ready, so it was not merged."},
   "pullRequestWatchMergeUnconfirmed": "GitHub did not confirm the merge. Check the pull request on GitHub.",
   "@pullRequestWatchMergeUnconfirmed": {"description": "Alert message when GitHub gave no clear answer about the merge."},
+  "pullRequestWatchMergeOtherReason": "Auto-merge stays off. Check the pull request on GitHub.",
+  "@pullRequestWatchMergeOtherReason": {"description": "Alert message when the computer gave a reason for the failed merge that this app version does not know."},
   "pullRequestWatchStop": "Stop watching",
   "@pullRequestWatchStop": {"description": "Destructive row in a watched pull request's detail card: the agent stops watching it."},
   "pullRequestWatchesEmpty": "No pull requests are watched on this computer. Ask an agent to watch one.",

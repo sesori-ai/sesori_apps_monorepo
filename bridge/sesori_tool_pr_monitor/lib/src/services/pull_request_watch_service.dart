@@ -82,8 +82,9 @@ class PullRequestWatchService({
   Future<void> resume() async {
     _config = await _watches.loadConfig();
     for (final (:sessionId, :watch) in await _watches.loadAll()) {
-      // A merged watch only stays listed, until midnight.
-      if (watch.status is PullRequestWatchStatusMerged) continue;
+      // A merged watch whose last report was sent only stays listed, until
+      // midnight; one listed merged by a poll still owes that report.
+      if (watch.baseline.state != PullRequestState.open) continue;
       _runtimeOf(
         target: PullRequestTarget(owner: watch.owner, repo: watch.repo, number: watch.number),
       ).watches.putIfAbsent(sessionId, () => _Watch(sessionId: sessionId, stored: watch, resumed: true));
@@ -960,8 +961,10 @@ class PullRequestWatchService({
       _dropIfUnused(runtime: runtime);
       await _watches.save(
         sessionId: watch.sessionId,
+        // The merged baseline tells a restart that the last report was sent.
         watch: watch.stored.copyWith(
           title: snapshot.title,
+          baseline: _activity.baselineOf(snapshot: snapshot),
           status: switch (watch.stored.status) {
             final PullRequestWatchStatusMerged merged => merged,
             _ => PullRequestWatchStatus.merged(mergedAt: _clock.now().millisecondsSinceEpoch),

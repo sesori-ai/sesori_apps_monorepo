@@ -174,7 +174,8 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
   Auto-merge switch (absent once merged), and Stop watching in red. The card follows the list while open, so a status
   or auto-merge change shows in place. Auto-merge moves at once and a failed change goes back and says so. On a To
   merge PR it merges the PR, which moves to Merged today; a failed merge puts the switch back and shows "Could not
-  merge the pull request" with GitHub's reason, and the row keeps the stage the fresh poll gives it; Stop
+  merge the pull request" with GitHub's explanation for a refusal, or the new-commits or no-clear-answer reason, and
+  the row keeps the stage the fresh poll gives it; Stop
   watching closes the card and shows a spinner on the row, and a failed stop keeps the row and says so. A computer switch clears the list until the new
   computer's loads. A bridge without the list route shows an update note instead.
 - On desktop the sidebar has an always-shown "Pull requests" row under Scheduled, with the same muted To merge count

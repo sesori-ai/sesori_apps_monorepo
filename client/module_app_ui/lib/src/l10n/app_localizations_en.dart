@@ -4045,6 +4045,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pullRequestWatchMergeUnconfirmed => 'GitHub did not confirm the merge. Check the pull request on GitHub.';
 
   @override
+  String get pullRequestWatchMergeOtherReason => 'Auto-merge stays off. Check the pull request on GitHub.';
+
+  @override
   String get pullRequestWatchStop => 'Stop watching';
 
   @override
