@@ -1,3 +1,5 @@
+import "package:sesori_shared/sesori_shared.dart" show PullRequestMergeFailureReason;
+
 import "../../models/gh_cli_exception.dart";
 import "../../models/pull_request_target.dart";
 import "../../repositories/models/pull_request_monitor_config.dart";
@@ -104,6 +106,20 @@ final class const PullRequestAutoMergeSet({
   /// Turning auto-merge on removed a ready label the PR already carried.
   required final bool readyLabelRemoved,
 }) extends PullRequestAutoMergeResult;
+
+/// How the user's own auto-merge switch from the app ended.
+sealed class const PullRequestUserAutoMergeResult();
+
+/// The watch has the asked-for auto-merge, a ready PR was merged, or the
+/// watch had already ended.
+final class const PullRequestUserAutoMergeApplied() extends PullRequestUserAutoMergeResult;
+
+/// The PR was ready but its merge failed, so auto-merge stayed off. [detail]
+/// is GitHub's own explanation of a refusal.
+final class const PullRequestUserAutoMergeNotMerged({
+  required final PullRequestMergeFailureReason reason,
+  required final String? detail,
+}) extends PullRequestUserAutoMergeResult;
 
 /// How an agent's request to turn auto-merge on for its watch ended.
 sealed class const PullRequestAutoMergeRequest();

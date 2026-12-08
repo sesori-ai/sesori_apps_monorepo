@@ -163,3 +163,28 @@ Map<String, dynamic> _$SetPullRequestWatchAutoMergeRequestToJson(
   'number': instance.number,
   'enabled': instance.enabled,
 };
+
+_PullRequestWatchMergeErrorResponse
+_$PullRequestWatchMergeErrorResponseFromJson(Map json) =>
+    _PullRequestWatchMergeErrorResponse(
+      reason: $enumDecode(
+        _$PullRequestMergeFailureReasonEnumMap,
+        json['reason'],
+        unknownValue: PullRequestMergeFailureReason.unknown,
+      ),
+      detail: json['detail'] as String?,
+    );
+
+Map<String, dynamic> _$PullRequestWatchMergeErrorResponseToJson(
+  _PullRequestWatchMergeErrorResponse instance,
+) => <String, dynamic>{
+  'reason': _$PullRequestMergeFailureReasonEnumMap[instance.reason]!,
+  'detail': ?instance.detail,
+};
+
+const _$PullRequestMergeFailureReasonEnumMap = {
+  PullRequestMergeFailureReason.refused: 'refused',
+  PullRequestMergeFailureReason.headMoved: 'headMoved',
+  PullRequestMergeFailureReason.unconfirmed: 'unconfirmed',
+  PullRequestMergeFailureReason.unknown: 'unknown',
+};

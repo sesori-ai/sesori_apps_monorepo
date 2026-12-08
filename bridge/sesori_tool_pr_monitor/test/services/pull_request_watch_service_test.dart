@@ -1,6 +1,6 @@
 import "package:clock/clock.dart";
 import "package:sesori_shared/sesori_shared.dart"
-    show PullRequestWatchNeed, PullRequestWatchStatus, SessionPullRequestWatch;
+    show PullRequestMergeFailureReason, PullRequestWatchNeed, PullRequestWatchStatus, SessionPullRequestWatch;
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 import "package:sesori_tool_pr_monitor/src/listeners/pull_request_poll_listener.dart";
 import "package:sesori_tool_pr_monitor/src/models/gh_cli_exception.dart";
@@ -611,6 +611,82 @@ void main() {
 
       await settle(snapshot: passing.copyWith(headSha: "head-2"));
       expect(h.actions.calls, ["remove label", "add label", "merge head-2"]);
+    });
+
+    group("the user's own auto-merge switch", () {
+      // Marking ready accepted the bot's summary, which has no Sesori reply.
+      final handedOff = ready.copyWith(
+        issueComments: [comment(id: "c1", author: "bot", at: "2026-11-25T12:00:30Z")],
+        issueCommentsTotal: 1,
+      );
+
+      Future<void> watchHandedOff() async {
+        await h.watch(sessionId: "s1");
+        h.snapshots.enqueue(handedOff);
+        await h.poll();
+        expect(h.storedStatus(sessionId: "s1"), {
+          "kind": "needsYou",
+          "reasons": ["readyWithoutAutoMerge"],
+        });
+      }
+
+      test("on a ready PR merges it at once at the polled head and lists it merged", () async {
+        await watchHandedOff();
+        h.snapshots.enqueue(handedOff.copyWith(state: PullRequestState.merged));
+
+        expect(
+          await h.service.setAutoMergeByUser(sessionId: "s1", target: target, enabled: true),
+          isA<PullRequestUserAutoMergeApplied>(),
+        );
+        expect(h.actions.calls, ["merge head-1"], reason: "the ready label stays: it is the user's approval");
+        expect(h.storedStatus(sessionId: "s1"), {"kind": "merged", "mergedAt": h.now.millisecondsSinceEpoch});
+        await pumpEventQueue();
+        expect(h.sentTo, ["s1"], reason: "the agent hears of the merge right away");
+        expect(h.store.sessionRecords["s1"]?.values.single["autoMerge"], isTrue);
+      });
+
+      test("a failed merge leaves auto-merge off and says why", () async {
+        await watchHandedOff();
+        h.actions.mergeOutcome = const PullRequestMergeRejected(reason: "Required review is missing", cause: null);
+
+        expect(
+          await h.service.setAutoMergeByUser(sessionId: "s1", target: target, enabled: true),
+          isA<PullRequestUserAutoMergeNotMerged>()
+              .having((result) => result.reason, "reason", PullRequestMergeFailureReason.refused)
+              .having((result) => result.detail, "detail", "Required review is missing"),
+        );
+        expect(h.actions.calls, ["merge head-1"]);
+        expect(h.store.sessionRecords["s1"]?.values.single["autoMerge"], isFalse);
+        expect(h.storedStatus(sessionId: "s1"), {
+          "kind": "needsYou",
+          "reasons": ["readyWithoutAutoMerge"],
+        });
+      });
+
+      test("a merge that finds a conflict lists the PR for the agent", () async {
+        await watchHandedOff();
+        h.actions.mergeOutcome = const PullRequestMergeRejected(reason: "Pull request is not mergeable", cause: null);
+        h.snapshots.enqueue(handedOff.copyWith(mergeable: PullRequestMergeable.conflicting));
+
+        expect(
+          await h.service.setAutoMergeByUser(sessionId: "s1", target: target, enabled: true),
+          isA<PullRequestUserAutoMergeNotMerged>(),
+        );
+        expect((h.storedStatus(sessionId: "s1") as Map?)?["reasons"], contains("conflict"));
+      });
+
+      test("on a PR without the ready label only turns auto-merge on", () async {
+        await h.watch(sessionId: "s1");
+        h.snapshots.enqueue(passing);
+        await h.poll();
+
+        expect(
+          await h.service.setAutoMergeByUser(sessionId: "s1", target: target, enabled: true),
+          isA<PullRequestUserAutoMergeApplied>(),
+        );
+        expect(h.actions.calls, isEmpty);
+        expect(h.store.sessionRecords["s1"]?.values.single["autoMerge"], isTrue);
+      });
     });
 
     test("a push withdraws the ready label at once, and a later quiet report adds it back", () async {

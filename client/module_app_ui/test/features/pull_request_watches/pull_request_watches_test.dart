@@ -1,4 +1,5 @@
 import "dart:async";
+import "dart:convert";
 
 import "package:bloc_test/bloc_test.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
@@ -294,6 +295,61 @@ void main() {
 
     expect(find.text("Add search"), findsOneWidget);
     expect(find.text("Could not stop watching the pull request. Reconnect and try again."), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+  });
+
+  testWidgets("auto-merge on a ready pull request whose merge fails goes back off and shows GitHub's reason", (
+    tester,
+  ) async {
+    answerList([
+      _item(
+        number: 1,
+        title: "Add search",
+        status: const PullRequestWatchStatus.needsYou(reasons: [PullRequestWatchNeed.readyWithoutAutoMerge]),
+      ),
+    ]);
+    when(
+      () => sessions.setPullRequestWatchAutoMerge(
+        sessionId: any(named: "sessionId"),
+        repository: any(named: "repository"),
+        number: any(named: "number"),
+        enabled: any(named: "enabled"),
+      ),
+    ).thenAnswer(
+      (_) async => ApiResponse.error(
+        ApiError.nonSuccessCode(
+          errorCode: 409,
+          rawErrorString: jsonEncode(
+            const PullRequestWatchMergeErrorResponse(
+              reason: PullRequestMergeFailureReason.refused,
+              detail: "At least 1 approving review is required.",
+            ).toJson(),
+          ),
+        ),
+      ),
+    );
+    await pump(
+      tester,
+      PullRequestWatchesList(
+        sessionId: null,
+        openExternalLink: ({required url, required mode}) async => true,
+        onOpenSession: ({
+          required projectId,
+          required projectName,
+          required sessionId,
+          required sessionTitle,
+        }) {},
+      ),
+    );
+
+    await tester.tap(find.text("Add search"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key("pull-request-watch-auto-merge")));
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<PregoSwitch>(find.byType(PregoSwitch)).value, isFalse);
+    expect(find.text("Could not merge the pull request"), findsOneWidget);
+    expect(find.text("At least 1 approving review is required."), findsOneWidget);
     await tester.pumpAndSettle(const Duration(seconds: 5));
   });
 

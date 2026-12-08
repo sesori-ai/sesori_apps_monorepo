@@ -104,9 +104,12 @@ class PullRequestWatchListCubit({
   }
 
   /// Turns the bridge's auto-merge for [item] on or off. The mark moves at
-  /// once; the bridge's answer decides where it ends, and false means it went
-  /// back.
-  Future<bool> setAutoMerge({required PullRequestWatchListItem item, required bool enabled}) async {
+  /// once; the bridge's answer decides where it ends. Turning it on for a
+  /// ready pull request merges it, and a failed merge puts the mark back.
+  Future<PullRequestAutoMergeChange> setAutoMerge({
+    required PullRequestWatchListItem item,
+    required bool enabled,
+  }) async {
     final key = item.key;
     final pending = (enabled: enabled, request: ++_autoMergeRequests);
     _pendingAutoMerge[key] = pending;
@@ -117,28 +120,34 @@ class PullRequestWatchListCubit({
       number: key.number,
       enabled: enabled,
     );
-    if (isClosed) return false;
+    final PullRequestAutoMergeChange change = switch (response) {
+      SuccessResponse() => const PullRequestAutoMergeChanged(),
+      ErrorResponse(:final error) => switch (SessionRepository.pullRequestWatchMergeError(error: error)) {
+        PullRequestWatchMergeErrorResponse(:final reason, :final detail) => PullRequestAutoMergeNotMerged(
+          reason: reason,
+          detail: detail,
+        ),
+        null => const PullRequestAutoMergeChangeFailed(),
+      },
+    };
+    if (isClosed) return change;
     if (response case ErrorResponse(:final error)) {
       logw("Failed to turn auto-merge ${enabled ? "on" : "off"} for ${key.repository}#${key.number}", error);
     }
     // A newer tap owns the mark until its own answer settles it.
-    if (_pendingAutoMerge[key] != pending) return response is SuccessResponse;
+    if (_pendingAutoMerge[key] != pending) return change;
     _pendingAutoMerge.remove(key);
-    switch (response) {
-      case SuccessResponse(:final data):
-        final updated = data.pullRequestWatches.where(
-          (watch) => watch.repository == key.repository && watch.number == key.number,
-        );
-        _watches = [
-          for (final listed in _watches)
-            if (listed.key == key && updated.isNotEmpty) listed.copyWith(watch: updated.first) else listed,
-        ];
-        _emitLoaded();
-        return true;
-      case ErrorResponse():
-        _emitLoaded();
-        return false;
+    if (response case SuccessResponse(:final data)) {
+      final updated = data.pullRequestWatches.where(
+        (watch) => watch.repository == key.repository && watch.number == key.number,
+      );
+      _watches = [
+        for (final listed in _watches)
+          if (listed.key == key && updated.isNotEmpty) listed.copyWith(watch: updated.first) else listed,
+      ];
     }
+    _emitLoaded();
+    return change;
   }
 
   /// Stops the session's watch of [item]'s pull request. The row shows that

@@ -32,3 +32,19 @@ final class const PullRequestWatchListFailed() extends PullRequestWatchListState
 
 /// The computer's bridge predates the PR monitor.
 final class const PullRequestWatchListUnsupported() extends PullRequestWatchListState;
+
+/// How a tap on a watch's Auto-merge switch ended.
+sealed class const PullRequestAutoMergeChange();
+
+final class const PullRequestAutoMergeChanged() extends PullRequestAutoMergeChange;
+
+/// The bridge did not take the change, so the switch went back.
+final class const PullRequestAutoMergeChangeFailed() extends PullRequestAutoMergeChange;
+
+/// Turning auto-merge on tried to merge the ready pull request and the merge
+/// failed, so the switch went back. [detail] is GitHub's own explanation of
+/// a refusal.
+final class const PullRequestAutoMergeNotMerged({
+  required final PullRequestMergeFailureReason reason,
+  required final String? detail,
+}) extends PullRequestAutoMergeChange;

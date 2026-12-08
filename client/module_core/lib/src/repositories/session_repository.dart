@@ -85,6 +85,19 @@ class SessionRepository({
     );
   }
 
+  /// Why turning auto-merge on for a ready pull request did not merge it,
+  /// when [error] is the bridge's 409 saying so.
+  static PullRequestWatchMergeErrorResponse? pullRequestWatchMergeError({required ApiError error}) {
+    if (error case NonSuccessCodeError(errorCode: 409, :final rawErrorString?)) {
+      try {
+        return PullRequestWatchMergeErrorResponse.fromJson(jsonDecodeMap(rawErrorString));
+      } on Object catch (parseError, stackTrace) {
+        logw("Auto-merge conflict carried no structured merge failure", parseError, stackTrace);
+      }
+    }
+    return null;
+  }
+
   Future<ApiResponse<Session>> setApprovalOverride({
     required String sessionId,
     required SessionApprovalMode? approvalOverride,

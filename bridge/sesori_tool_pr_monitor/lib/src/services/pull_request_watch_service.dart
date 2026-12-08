@@ -1,12 +1,14 @@
 import "dart:async";
 
 import "package:clock/clock.dart";
-import "package:sesori_shared/sesori_shared.dart" show PullRequestWatchStatus, PullRequestWatchStatusMerged;
+import "package:sesori_shared/sesori_shared.dart"
+    show PullRequestMergeFailureReason, PullRequestWatchStatus, PullRequestWatchStatusMerged;
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 
 import "../models/gh_cli_exception.dart";
 import "../models/pull_request_target.dart";
 import "../repositories/models/pull_request_ci_phase.dart";
+import "../repositories/models/pull_request_merge_outcome.dart";
 import "../repositories/models/pull_request_monitor_config.dart";
 import "../repositories/models/pull_request_snapshot.dart";
 import "../repositories/models/stored_pull_request_watch.dart";
@@ -454,6 +456,63 @@ class PullRequestWatchService({
     required PullRequestTarget target,
     required bool enabled,
   }) => _setAutoMerge(sessionId: sessionId, target: target, enabled: enabled, shown: null);
+
+  /// The user's own auto-merge switch for [sessionId]'s watch, from the app.
+  /// Turning it on for an open PR that carries the ready label, while no
+  /// watch auto-merges it yet, is the user's merge approval: the one squash
+  /// merge at the last polled head happens at once, then a fresh poll shows
+  /// its result. When that merge fails, auto-merge stays off. Anything else
+  /// is [setAutoMerge].
+  Future<PullRequestUserAutoMergeResult> setAutoMergeByUser({
+    required String sessionId,
+    required PullRequestTarget target,
+    required bool enabled,
+  }) async {
+    final runtime = _runtimes[target.registryKey];
+    if (!enabled || runtime == null) {
+      await setAutoMerge(sessionId: sessionId, target: target, enabled: enabled);
+      return const PullRequestUserAutoMergeApplied();
+    }
+    return await _run(
+      runtime: runtime,
+      operation: () async {
+        final watch = runtime.watches[sessionId];
+        if (watch == null || watch.stored.autoMerge) return const PullRequestUserAutoMergeApplied();
+        final snapshot = await _currentSnapshot(runtime: runtime);
+        final mergesNow =
+            !_autoMerge(runtime: runtime) &&
+            snapshot.state == PullRequestState.open &&
+            _readiness.hasReadyLabel(snapshot: snapshot);
+        final failure = mergesNow
+            ? switch ((await _merges.merge(target: target, snapshot: snapshot)).outcome) {
+                PullRequestMerged() => null,
+                PullRequestMergeRejected(:final reason) => PullRequestUserAutoMergeNotMerged(
+                  reason: PullRequestMergeFailureReason.refused,
+                  detail: reason,
+                ),
+                PullRequestMergeHeadChanged() => const PullRequestUserAutoMergeNotMerged(
+                  reason: PullRequestMergeFailureReason.headMoved,
+                  detail: null,
+                ),
+                PullRequestMergeOutcomeUnknown() => const PullRequestUserAutoMergeNotMerged(
+                  reason: PullRequestMergeFailureReason.unconfirmed,
+                  detail: null,
+                ),
+              }
+            : null;
+        if (failure == null &&
+            await _saveIfCurrent(
+              runtime: runtime,
+              watch: watch,
+              stored: watch.stored.copyWith(autoMerge: true),
+            )) {
+          _announce(sessionIds: {sessionId});
+        }
+        if (mergesNow) await _poll(runtime: runtime);
+        return failure ?? const PullRequestUserAutoMergeApplied();
+      },
+    );
+  }
 
   /// [setAutoMerge], for [shown] only when it is set: an Allow card's watch
   /// that ended, or was replaced by a new watch, counts as not watched.
@@ -903,7 +962,10 @@ class PullRequestWatchService({
         sessionId: watch.sessionId,
         watch: watch.stored.copyWith(
           title: snapshot.title,
-          status: PullRequestWatchStatus.merged(mergedAt: _clock.now().millisecondsSinceEpoch),
+          status: switch (watch.stored.status) {
+            final PullRequestWatchStatusMerged merged => merged,
+            _ => PullRequestWatchStatus.merged(mergedAt: _clock.now().millisecondsSinceEpoch),
+          },
         ),
       );
       _announce(sessionIds: {watch.sessionId});
@@ -982,18 +1044,23 @@ class PullRequestWatchService({
     _announce(sessionIds: {sessionId});
   }
 
-  /// Stores each watch's status when the PR's last poll changed it.
+  /// Stores each watch's status when the PR's last poll changed it. A merged
+  /// PR is listed as merged at once; its watches end with their next report.
   Future<void> _syncStatuses({required _PullRequestRuntime runtime}) async {
     final snapshot = runtime.snapshot;
-    // A merged or closed PR's watches end with their next report.
-    if (snapshot == null || snapshot.state != PullRequestState.open) return;
-    final status = _readiness.watchStatus(
-      snapshot: snapshot,
-      autoMerge: _autoMerge(runtime: runtime),
-    );
+    if (snapshot == null) return;
+    final status = switch (snapshot.state) {
+      PullRequestState.open => _readiness.watchStatus(
+        snapshot: snapshot,
+        autoMerge: _autoMerge(runtime: runtime),
+      ),
+      PullRequestState.merged => PullRequestWatchStatus.merged(mergedAt: _clock.now().millisecondsSinceEpoch),
+      PullRequestState.closed => null,
+    };
+    if (status == null) return;
     final changed = <String>{};
     for (final watch in [...runtime.watches.values]) {
-      if (watch.stored.status == status) continue;
+      if (watch.stored.status == status || watch.stored.status is PullRequestWatchStatusMerged) continue;
       if (await _saveIfCurrent(
         runtime: runtime,
         watch: watch,

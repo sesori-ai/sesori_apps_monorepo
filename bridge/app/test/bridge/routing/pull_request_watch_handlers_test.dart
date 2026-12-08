@@ -37,25 +37,45 @@ void main() {
     expect(watches.calls, isEmpty);
   });
 
-  test("auto-merge sets the session's watch, with no Allow, and answers with the session", () async {
-    final response = await SetPullRequestWatchAutoMergeHandler(watches: watches, sessionViews: const _Views())
-        .routeForTest(
-          makeRequest(
-            "POST",
-            "/session/pull-request-watch/auto-merge",
-            body: jsonEncode(
-              const SetPullRequestWatchAutoMergeRequest(
-                sessionId: "s1",
-                repository: "sesori/app",
-                number: 7,
-                enabled: true,
-              ).toJson(),
-            ),
+  Future<RelayResponse> setAutoMerge() =>
+      SetPullRequestWatchAutoMergeHandler(watches: watches, sessionViews: const _Views()).routeForTest(
+        makeRequest(
+          "POST",
+          "/session/pull-request-watch/auto-merge",
+          body: jsonEncode(
+            const SetPullRequestWatchAutoMergeRequest(
+              sessionId: "s1",
+              repository: "sesori/app",
+              number: 7,
+              enabled: true,
+            ).toJson(),
           ),
-        );
+        ),
+      );
+
+  test("auto-merge sets the session's watch, with no Allow, and answers with the session", () async {
+    final response = await setAutoMerge();
 
     expect(response.status, 200);
     expect(watches.calls, ["auto-merge s1 sesori/app#7 true"]);
+    expect(Session.fromJson(jsonDecodeMap(response.body ?? "")).id, "s1");
+  });
+
+  test("a failed merge of a ready PR answers 409 with why", () async {
+    watches.autoMergeResult = const PullRequestUserAutoMergeNotMerged(
+      reason: PullRequestMergeFailureReason.refused,
+      detail: "Required review is missing",
+    );
+    final response = await setAutoMerge();
+
+    expect(response.status, 409);
+    expect(
+      PullRequestWatchMergeErrorResponse.fromJson(jsonDecodeMap(response.body ?? "")),
+      const PullRequestWatchMergeErrorResponse(
+        reason: PullRequestMergeFailureReason.refused,
+        detail: "Required review is missing",
+      ),
+    );
   });
 
   test("the list route answers with every watch on this bridge", () async {
@@ -77,14 +97,17 @@ class _Watches() implements PullRequestWatchService {
     return true;
   }
 
+  /// What [setAutoMergeByUser] answers.
+  PullRequestUserAutoMergeResult autoMergeResult = const PullRequestUserAutoMergeApplied();
+
   @override
-  Future<PullRequestAutoMergeResult> setAutoMerge({
+  Future<PullRequestUserAutoMergeResult> setAutoMergeByUser({
     required String sessionId,
     required PullRequestTarget target,
     required bool enabled,
   }) async {
     calls.add("auto-merge $sessionId ${target.displayKey} $enabled");
-    return const PullRequestAutoMergeNotWatched();
+    return autoMergeResult;
   }
 
   @override

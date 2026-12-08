@@ -94,7 +94,13 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
   head changed; an indeterminate answer is reconciled against the PR (merged at that head is success, open at another
   head is a changed head, anything else unknown). A rejected or unknown merge keeps the label and is not retried on an
   unchanged PR; the result goes to every watcher once. A merge stays a success when the merged label cannot be added.
-  Turning auto-merge on removes a ready label the PR already carries, so it merges only after a fresh judgment.
+  An agent turning auto-merge on removes a ready label the PR already carries, so it merges only after a fresh
+  judgment. The user turning it on from the app for a PR that carries the label, while no watch auto-merges it yet,
+  is their merge approval instead: the label stays, the one squash merge at the last polled head happens at once, and
+  a fresh poll follows, so a merged PR is listed as merged and the agent hears of it. When that merge fails, auto-merge
+  stays off and the route answers 409 with the reason (refused with GitHub's explanation, new commits, or no clear
+  answer). Failure signal: the app's toggle on a To merge PR removes the label or lists it as Agent on it or Waiting.
+- A merged PR's watches are listed as merged from the poll that sees the merge; they end with their next report.
 - An agent turning auto-merge on for one PR (`watch_pr` with `auto_merge: true`, or `set_pr_auto_merge` turning it
   on) asks the calling session's user with an Allow card while the repository's default is off, unless that session
   approves everything. `watch_pr` starts the watch at once without auto-merge. The root session hears the answer
@@ -120,7 +126,8 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
   skipping deleted sessions. `POST /session/pull-request-watch/stop` and `/session/pull-request-watch/auto-merge` end
   a watch or set its auto-merge without an Allow card or a notice to the agent, answer with the updated session (also
   when the watch was already gone), and refuse a repository that is not `owner/repo` with 400. Older bridges omit
-  the list, which reads as no watches; an unknown status or reason from a newer bridge reads as `unknown`.
+  the list, which reads as no watches; an unknown status, reason or merge failure reason from a newer bridge reads as
+  `unknown`. An older app reads the auto-merge route's 409 as a failed change.
 
 ### App
 
@@ -161,7 +168,9 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
   `owner/repo#N`, and each of the agent's reasons with a line on what it means. Its actions: Open on GitHub (the
   watch's URL in the browser), Go to session (closes the card and list and opens it; absent inside that session), an
   Auto-merge switch (absent once merged), and Stop watching in red. The card follows the list while open, so a status
-  or auto-merge change shows in place. Auto-merge moves at once and a failed change goes back and says so; Stop
+  or auto-merge change shows in place. Auto-merge moves at once and a failed change goes back and says so. On a To
+  merge PR it merges the PR, which moves to Merged today; a failed merge puts the switch back and shows "Could not
+  merge the pull request" with GitHub's reason, and the row keeps the stage the fresh poll gives it; Stop
   watching closes the card and shows a spinner on the row, and a failed stop keeps the row and says so. A computer switch clears the list until the new
   computer's loads. A bridge without the list route shows an update note instead.
 - On desktop the sidebar has an always-shown "Pull requests" row under Scheduled, with the same muted To merge count

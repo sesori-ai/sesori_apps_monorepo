@@ -152,7 +152,7 @@ class PullRequestMergeService({
       return (
         step: _step(snapshot: changed, state: next),
         change: PullRequestMarkedReady(
-          mergeAttempt: autoMerge ? await _merge(target: target, snapshot: changed) : null,
+          mergeAttempt: autoMerge ? await merge(target: target, snapshot: changed) : null,
         ),
       );
     }
@@ -242,14 +242,14 @@ class PullRequestMergeService({
     return _step(
       snapshot: changed,
       state: next.copyWith(
-        mergeAttempt: await _merge(target: target, snapshot: changed),
+        mergeAttempt: await merge(target: target, snapshot: changed),
       ),
     );
   }
 
-  /// The one squash merge a ready label from this service allows, at
-  /// [snapshot]'s head and title.
-  Future<PullRequestMergeAttempt> _merge({
+  /// The one squash merge a ready label from this service, or the user's own
+  /// auto-merge switch on a ready PR, allows, at [snapshot]'s head and title.
+  Future<PullRequestMergeAttempt> merge({
     required PullRequestTarget target,
     required PullRequestSnapshot snapshot,
   }) async {

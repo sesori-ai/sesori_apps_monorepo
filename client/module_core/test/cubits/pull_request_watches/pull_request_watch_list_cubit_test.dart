@@ -1,4 +1,5 @@
 import "dart:async";
+import "dart:convert";
 
 import "package:fake_async/fake_async.dart";
 import "package:mocktail/mocktail.dart";
@@ -154,25 +155,53 @@ void main() {
           ),
         ),
       );
-      expect(await result, isTrue);
+      expect(await result, isA<PullRequestAutoMergeChanged>());
       expect(watchesOf(cubit).single.watch.status, isA<PullRequestWatchStatusReady>());
     });
+
+    void answerAutoMerge({required ApiError error}) => when(
+      () => sessions.setPullRequestWatchAutoMerge(
+        sessionId: any(named: "sessionId"),
+        repository: any(named: "repository"),
+        number: any(named: "number"),
+        enabled: any(named: "enabled"),
+      ),
+    ).thenAnswer((_) async => ApiResponse.error(error));
 
     test("a failure goes back and says so", () async {
       final item = _item(number: 1);
       answerList([item]);
       final cubit = create();
       await pumpEventQueue();
-      when(
-        () => sessions.setPullRequestWatchAutoMerge(
-          sessionId: any(named: "sessionId"),
-          repository: any(named: "repository"),
-          number: any(named: "number"),
-          enabled: any(named: "enabled"),
-        ),
-      ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+      answerAutoMerge(error: ApiError.generic());
 
-      expect(await cubit.setAutoMerge(item: item, enabled: true), isFalse);
+      expect(await cubit.setAutoMerge(item: item, enabled: true), isA<PullRequestAutoMergeChangeFailed>());
+      expect(watchesOf(cubit).single.watch.autoMerge, isFalse);
+    });
+
+    test("a ready pull request whose merge failed goes back with GitHub's reason", () async {
+      final item = _item(number: 1);
+      answerList([item]);
+      final cubit = create();
+      await pumpEventQueue();
+      answerAutoMerge(
+        error: ApiError.nonSuccessCode(
+          errorCode: 409,
+          rawErrorString: jsonEncode(
+            const PullRequestWatchMergeErrorResponse(
+              reason: PullRequestMergeFailureReason.refused,
+              detail: "Required review is missing",
+            ).toJson(),
+          ),
+        ),
+      );
+
+      expect(
+        await cubit.setAutoMerge(item: item, enabled: true),
+        isA<PullRequestAutoMergeNotMerged>()
+            .having((change) => change.reason, "reason", PullRequestMergeFailureReason.refused)
+            .having((change) => change.detail, "detail", "Required review is missing"),
+      );
       expect(watchesOf(cubit).single.watch.autoMerge, isFalse);
     });
   });
