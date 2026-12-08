@@ -9,6 +9,7 @@ enum SessionOperation() {
   forkSession,
   sendToSession,
   askSideQuestion,
+  stopBackgroundCommand,
   getSessionMessages,
   deleteSession,
   getSession,

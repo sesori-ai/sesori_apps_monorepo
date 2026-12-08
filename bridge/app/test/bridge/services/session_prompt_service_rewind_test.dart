@@ -184,6 +184,24 @@ void main() {
     expect(continuations.cancellations, isEmpty, reason: "a refused edit leaves a pending continuation alone");
   });
 
+  test("refuses a session whose only work is a background command", () async {
+    plugin.activeSummaries = const [
+      PluginProjectActivitySummary(
+        id: "/repo",
+        activeSessions: [
+          PluginActiveSession(
+            id: "backend-s1",
+            mainAgentRunning: false,
+            backgroundCommands: [PluginBackgroundCommand(id: "task-1", command: "sleep 900", startedAt: null)],
+          ),
+        ],
+      ),
+    ];
+
+    await expectLater(rewind(messageId: "u2"), refusedWith(SessionBranchErrorCode.sessionBusy));
+    expect(plugin.rewinds, isEmpty);
+  });
+
   test("backfills a partial store before validating the turn", () async {
     // Only the first prompt was captured live; the store was never synced.
     await history.service.captureMessage(

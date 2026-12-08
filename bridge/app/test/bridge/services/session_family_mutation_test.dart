@@ -481,6 +481,9 @@ class _FamilyRepository() implements SessionRepository {
   @override
   Future<bool> isSessionRunning({required String sessionId}) async => false;
 
+  @override
+  Future<bool> sessionHasWork({required String sessionId}) async => false;
+
   Future<void> executeAction({required String sessionId}) async {
     final started = actionStarted;
     if (started != null && !started.isCompleted) started.complete();
