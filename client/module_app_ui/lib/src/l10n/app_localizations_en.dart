@@ -5356,6 +5356,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriProfileOpen => 'Open';
 
   @override
+  String sesoriProfileMembers(int agents, int skills) {
+    String _temp0 = intl.Intl.pluralLogic(
+      agents,
+      locale: localeName,
+      other: 'Sesori + $agents agents',
+      one: 'Sesori + 1 agent',
+      zero: 'Sesori alone',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      skills,
+      locale: localeName,
+      other: '$skills skills',
+      one: '1 skill',
+    );
+    return '$_temp0 · $_temp1';
+  }
+
+  @override
   String sesoriProfileWaiting(String profile, int count) {
     return '$profile, $count waiting';
   }

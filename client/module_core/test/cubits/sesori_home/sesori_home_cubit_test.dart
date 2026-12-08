@@ -16,9 +16,18 @@ const _main = SesoriProfileSummary(
   id: "main",
   name: "Main",
   openCount: 2,
+  agentCount: 0,
+  skillCount: 0,
   orchestrator: SesoriOrchestratorSummary(projectId: "scratch", sessionId: "orchestrator"),
 );
-const _work = SesoriProfileSummary(id: "work", name: "Work", openCount: 0, orchestrator: null);
+const _work = SesoriProfileSummary(
+  id: "work",
+  name: "Work",
+  openCount: 0,
+  agentCount: 0,
+  skillCount: 0,
+  orchestrator: null,
+);
 const _sesori = SesoriState(profiles: [_main, _work], eligibleHarnesses: [_harness]);
 const _notSetUp = SesoriComputerState.notSetUp(bridgeId: "computer-a", eligibleHarnesses: [_harness]);
 
