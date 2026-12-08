@@ -242,7 +242,7 @@ Widget? sesoriNoticeRow({
     SesoriNoticeDutyScriptFailing(:final lastLines) => card(
       icon: TablerRegular.alert_triangle,
       title: loc.sesoriNoticeDutyScriptFailing,
-      body: [summary, if (lastLines.isNotEmpty) "```\n${lastLines.join("\n")}\n```"].join("\n\n"),
+      body: [summary, if (lastLines.isNotEmpty) _codeBlock(lines: lastLines)].join("\n\n"),
       onTap: null,
     ),
     SesoriNoticeAgentMessage() ||
@@ -250,4 +250,15 @@ Widget? sesoriNoticeRow({
     SesoriNoticeQuestionGuidance() ||
     SesoriNoticeUnknown() => null,
   };
+}
+
+/// [lines] as a fenced Markdown code block, with a fence longer than any run
+/// of backticks in them so the output cannot close it.
+String _codeBlock({required List<String> lines}) {
+  final text = lines.join("\n");
+  final longestRun = RegExp("`+")
+      .allMatches(text)
+      .fold(0, (longest, run) => run.end - run.start > longest ? run.end - run.start : longest);
+  final fence = "`" * (longestRun < 3 ? 3 : longestRun + 1);
+  return "$fence\n$text\n$fence";
 }

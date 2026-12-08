@@ -2011,7 +2011,7 @@ void main() {
                 "script",
                 notice: const SesoriNotice.dutyScriptFailing(
                   dutyId: "d1",
-                  lastLines: ["curl: (6) Could not resolve host"],
+                  lastLines: ["```", "curl: (6) Could not resolve host"],
                 ),
                 parts: [text("script", "The script of duty “Uptime” failed 3 times in a row.")],
               ),
@@ -2035,6 +2035,8 @@ void main() {
 
       expect(find.text("A duty's script keeps failing"), findsOneWidget);
       expect(find.textContaining("Could not resolve host", findRichText: true), findsOneWidget);
+      // A fence in the output stays output: the block's own fence is longer.
+      expect(find.textContaining("```", findRichText: true), findsOneWidget);
 
       await tester.tap(find.text("Your answers went to Sesori"));
       expect(opened, [
