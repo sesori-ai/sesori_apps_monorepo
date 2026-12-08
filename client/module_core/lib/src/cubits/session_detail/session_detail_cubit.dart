@@ -3880,8 +3880,22 @@ class SessionDetailCubit(
   /// Shows the saved draft another page added to, keeping what the composer
   /// staged besides its text.
   void _onDraftAppended(String _) {
+    final draft = _composerDraftRepository.readForSession(sessionId: _sessionId);
+    // An edit holds the composer; the added text comes back when it ends.
+    if (_edit case final edit?) {
+      final held = edit.held;
+      _override = edit.withHeld(
+        held: (
+          draft: draft,
+          restoredPrefix: held.restoredPrefix,
+          attachments: held.attachments,
+          command: held.command,
+        ),
+      );
+      return;
+    }
     _fillComposer(
-      draft: _composerDraftRepository.readForSession(sessionId: _sessionId),
+      draft: draft,
       restoredPrefix: "",
       attachments: _composerAttachments,
       stagedCommand: switch (state) {
