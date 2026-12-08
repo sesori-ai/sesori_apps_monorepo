@@ -409,7 +409,7 @@ class const _WatchRow({
       PullRequestWatchStage.merged => false,
     };
     // Waiting says it in words, and merging automatically already means it.
-    // On a merged row it tells an automatic merge from a manual one.
+    // On a merged row it says auto-merge was on when the PR merged.
     final autoMergeMark = switch (stage) {
       PullRequestWatchStage.toMerge ||
       PullRequestWatchStage.agentOnIt ||

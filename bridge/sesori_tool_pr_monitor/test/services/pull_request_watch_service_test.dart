@@ -201,6 +201,14 @@ void main() {
     expect(h.service.statusOf(sessionId: "s1").watches, isEmpty);
   });
 
+  test("a merge that get_pr_report sees first is stored as merged", () async {
+    await h.watch(sessionId: "s1");
+    h.snapshots.enqueue(emptySnapshot.copyWith(state: PullRequestState.merged));
+    expect(await h.service.report(sessionId: "s1", target: target), isA<PullRequestReportFresh>());
+    expect(h.storedStatus(sessionId: "s1"), {"kind": "merged", "mergedAt": h.now.millisecondsSinceEpoch});
+    expect(h.service.statusOf(sessionId: "s1").watches, isEmpty);
+  });
+
   test("a reported merged watch stays listed without polling, across restarts and days", () async {
     await h.watch(sessionId: "s1");
     h.snapshots.enqueue(emptySnapshot.copyWith(state: PullRequestState.merged));

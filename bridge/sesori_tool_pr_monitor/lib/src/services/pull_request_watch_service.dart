@@ -876,13 +876,18 @@ class PullRequestWatchService({
     if (snapshot.state == PullRequestState.merged) {
       runtime.watches.remove(watch.sessionId);
       _dropIfUnused(runtime: runtime);
-      // Its status turned merged with the poll that saw the merge; the
-      // merged baseline tells a restart that the last report was sent.
+      // A poll that saw the merge already stored its time; a get_pr_report
+      // can see it first. The merged baseline tells a restart that the last
+      // report was sent.
       await _watches.save(
         sessionId: watch.sessionId,
         watch: watch.stored.copyWith(
           title: snapshot.title,
           baseline: _activity.baselineOf(snapshot: snapshot),
+          status: switch (watch.stored.status) {
+            final PullRequestWatchStatusMerged merged => merged,
+            _ => PullRequestWatchStatus.merged(mergedAt: _clock.now().millisecondsSinceEpoch),
+          },
         ),
       );
       _announce(sessionIds: {watch.sessionId});
