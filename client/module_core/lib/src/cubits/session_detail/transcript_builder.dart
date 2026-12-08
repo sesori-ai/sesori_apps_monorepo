@@ -291,7 +291,7 @@ class const TranscriptBuilder() {
       for (final part in message.parts)
         if (part case MessagePartText(:final text)) text,
     ].join();
-    final pieces = summary.split("\n\n---\n\n");
+    final pieces = summary.split(sesoriAgentMessageSeparator);
     final messages = pieces.length == notice.messageIds.length
         ? [for (final (index, id) in notice.messageIds.indexed) (id: id, text: pieces[index])]
         : [(id: message.info.id, text: summary)];
