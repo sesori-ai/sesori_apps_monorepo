@@ -485,7 +485,10 @@ void main() {
       final tools = ((await rpc(method: "tools/list", params: null, bearer: pagesOnly))["result"] as Map)["tools"];
       expect([for (final tool in tools as List<dynamic>) (tool as Map<String, dynamic>)["name"]], ["send_page"]);
       final initialized = (await rpc(method: "initialize", params: {}, bearer: pagesOnly))["result"] as Map;
-      expect(initialized["instructions"], allOf(contains("send_page"), isNot(contains("list_tasks"))));
+      expect(
+        initialized["instructions"],
+        allOf(contains("send_page"), isNot(contains("list_tasks")), contains("never run caffeinate")),
+      );
       final outside = await rpc(method: "tools/call", params: {"name": "list_tasks"}, bearer: pagesOnly);
       expect(outside["error"], {"code": -32602, "message": "Unknown tool: list_tasks"});
     });

@@ -546,18 +546,33 @@ List<RouteBase> _buildSignedInRoutes({required GlobalKey<NavigatorState> session
   ];
 }
 
-final appRouter = GoRouter(
+final GoRouter appRouter = GoRouter(
   navigatorKey: _rootNavigatorKey,
   initialLocation: AppRouteDef.splash.path,
-  onException: (context, state, router) {
-    final uri = state.uri;
-    if (uri.scheme == bundleId) {
-      return logd("GoRouter ignoring deep link: ${uri.diagnosticOrigin}");
-    }
-    loge("GoRouter could not match route: ${uri.diagnosticOrigin}");
-  },
+  redirect: (context, state) => redirectUnmatchedColdStart(state: state, router: appRouter),
+  // With a route committed, go_router keeps it, so the link is ignored.
+  onException: (context, state, router) => logUnmatchedRoute(uri: state.uri),
   routes: buildAppRoutes(),
 );
+
+/// Starts at splash, like a normal launch, when the app cold-starts from a
+/// deep link no route matches. Nothing is committed yet, so go_router would
+/// otherwise show its error page.
+@visibleForTesting
+String? redirectUnmatchedColdStart({required GoRouterState state, required GoRouter router}) {
+  if (state.error == null || router.routerDelegate.currentConfiguration.isNotEmpty) return null;
+  logUnmatchedRoute(uri: state.uri);
+  return AppRouteDef.splash.path;
+}
+
+@visibleForTesting
+void logUnmatchedRoute({required Uri uri}) {
+  if (uri.scheme == bundleId) {
+    logd("GoRouter ignoring deep link: ${uri.diagnosticOrigin}");
+  } else {
+    loge("GoRouter could not match route: ${uri.diagnosticOrigin}");
+  }
+}
 
 /// Harness-only navigator and provider shared by overview and URL detail pages.
 @visibleForTesting

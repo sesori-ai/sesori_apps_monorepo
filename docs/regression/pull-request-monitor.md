@@ -115,8 +115,8 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
 - Sessions carry their watches (`Session.pullRequestWatches`: repository, number, title, url, the session's
   auto-merge, and a status). The status is `needsYou` with its reasons (CI concluded and failing, a merge conflict,
   review feedback without a `[Sesori reply]`, or ready while no watch auto-merges it), otherwise `ready` when labelled
-  ready, otherwise `waiting`, or `merged` with its time and `autoMerged` when the bridge's own squash merge (the one
-  that adds `automatically-merged`) made it; older bridges omit `autoMerged`, which reads as false. The bridge stores the status after every poll, watch, unwatch
+  ready, otherwise `waiting`, or `merged` with its time and `autoMerged` when the bridge's own squash merge made
+  it; older bridges omit `autoMerged`, which reads as false. The bridge stores the status after every poll, watch, unwatch
   and auto-merge change, and republishes each session whose watches changed plus a `pullRequestWatches.changed`
   event. `GET /pull-request-watches` lists every watch on the bridge with its session's id, title and project,
   skipping deleted sessions. `POST /session/pull-request-watch/stop` and `/session/pull-request-watch/auto-merge` end
@@ -275,6 +275,8 @@ Use only scratch repositories and fixture text.
 - Readiness retries and the last merge attempt live in memory. After a restart they start empty, so the first poll
   cannot withdraw a ready label for what changed while the bridge was off, and at most one extra idle reminder goes
   out.
+- Whether the bridge made a merge is also held in memory: a restart between its merge and the poll that stores it
+  stores the merge without the Auto-merged mark.
 - An Allow card for an agent's per-PR auto-merge still applies when that watch's auto-merge went on and back off while
   the card was open.
 - On harnesses that load the skill per process (Codex's app-server until its next thread start, resume or fork; Oh
