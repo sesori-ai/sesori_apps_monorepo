@@ -2,6 +2,8 @@ import "dart:developer" as developer;
 
 import "package:freezed_annotation/freezed_annotation.dart";
 
+import "sesori_tool_detail.dart";
+
 part "message_part.freezed.dart";
 
 part "message_part.g.dart";
@@ -147,6 +149,11 @@ sealed class const MessagePart._() with _$MessagePart {
     /// so a client can fold or label Sesori's own calls. Null for every other
     /// tool, and from a bridge that does not mark them.
     required String? sesoriTool,
+
+    /// What the call to [sesoriTool] did, read from the detail its result
+    /// ends with; null for every other tool, for a Sesori tool that reports
+    /// none, and from a bridge that does not read it.
+    required SesoriToolDetail? sesoriDetail,
   }) = MessagePartTool;
 
   @FreezedUnionValue("subtask")

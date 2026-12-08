@@ -441,8 +441,15 @@ MessageWithParts _assistant({required List<MessagePart> parts}) => MessageWithPa
 
 MessagePart _text({required String text}) => MessagePart.text(id: "t", sessionID: "ses_1", messageID: "m", text: text);
 
-MessagePart _tool({required String tool, required ToolState state}) =>
-    MessagePart.tool(id: "tool", sessionID: "ses_1", messageID: "m", tool: tool, state: state, sesoriTool: null);
+MessagePart _tool({required String tool, required ToolState state}) => MessagePart.tool(
+  id: "tool",
+  sessionID: "ses_1",
+  messageID: "m",
+  tool: tool,
+  state: state,
+  sesoriTool: null,
+  sesoriDetail: null,
+);
 
 MessagePart _file({required MessageAttachment attachment}) =>
     MessagePart.file(id: "f", sessionID: "ses_1", messageID: "m", attachment: attachment);

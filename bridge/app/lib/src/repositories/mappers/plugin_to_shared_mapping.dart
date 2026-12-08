@@ -1,3 +1,5 @@
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
+    show parseSesoriToolDetail, withSesoriToolDetail;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
@@ -181,6 +183,7 @@ extension PluginMessagePartMapping on PluginMessagePart {
         tool: tool ?? "",
         state: state.toShared(retainSummary: false),
         sesoriTool: sesoriTool,
+        sesoriDetail: _toolsWithDetail.contains(sesoriTool) ? _sesoriToolDetailOf(output: state.output) : null,
       ),
     PluginMessagePartSubtask(
       :final id,
@@ -278,4 +281,39 @@ extension PluginQueuedPromptMapping on PluginQueuedPrompt {
 extension PluginQueuedPromptsMapping on Iterable<PluginQueuedPrompt> {
   List<QueuedSessionPrompt> toSharedQueuedPrompts() =>
       map((prompt) => prompt.toSharedQueuedPrompt()).toList(growable: false);
+}
+
+/// The Sesori tools whose results start with a detail line, by the names
+/// `MessageTool.messageAgent` and `LearningTool.shareSkill` advertise. Other
+/// Sesori tools may return text an agent wrote, such as a skill's, so their
+/// output is never read for one.
+const _toolsWithDetail = {"message_agent", "share_skill"};
+
+extension SesoriToolDetailResultMapping on SesoriToolDetail {
+  /// The result [text] of a Sesori tool, led by this detail on the line
+  /// [PluginMessagePartMapping.toShared] reads back into
+  /// [MessagePartTool.sesoriDetail].
+  String leading({required String text}) {
+    final json = toJson();
+    return switch (json.remove("kind")) {
+      final String kind => withSesoriToolDetail(text: text, detail: (kind: kind, payload: json)),
+      final kind => throw StateError("A Sesori tool detail wrote its kind as $kind"),
+    };
+  }
+}
+
+/// The only place a Sesori tool's detail line becomes a [SesoriToolDetail].
+/// It is read from the plugin's own output, before the shared part drops it.
+/// A detail this bridge cannot read shows as the tool call alone.
+SesoriToolDetail? _sesoriToolDetailOf({required String? output}) {
+  if (output == null) return null;
+  final parsed = parseSesoriToolDetail(output: output);
+  if (parsed == null) return null;
+  final (:kind, :payload) = parsed.detail;
+  try {
+    return SesoriToolDetail.fromJson({...payload, "kind": kind});
+  } on Object catch (error, stackTrace) {
+    Log.w("Showing a Sesori tool call of kind $kind without its detail", error, stackTrace);
+    return null;
+  }
 }

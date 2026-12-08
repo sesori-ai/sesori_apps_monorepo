@@ -34,6 +34,7 @@ MessagePart _tool({required ToolStatus status}) => MessagePart.tool(
   tool: "read",
   state: ToolState(status: status, title: null, shellCommand: null, output: null, error: null),
   sesoriTool: null,
+  sesoriDetail: null,
 );
 
 /// `prompt:u1(u1,a1)` or `leading(a1)` per segment, oldest first.

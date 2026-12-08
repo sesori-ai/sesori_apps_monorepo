@@ -447,6 +447,13 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   after history load, on every harness the [harness capabilities](../HARNESS_CAPABILITIES.md) table marks. Each plugin
   reads its harness's naming; a same-named tool on another server stays unmarked. An unmarked part sends no key, so an
   older app sees nothing new.
+- `message_agent` and `share_skill` start their result with a `[SESORI TOOL DETAIL] <kind> <json>` line (the agent,
+  its name and the first 200 characters of the message; the shared skill's id and name). It comes first because
+  plugins keep only the first 500 characters of a tool's output. The bridge reads that line from a part marked as one
+  of these two tools into `sesoriDetail`, live and after history load, as wire data for the app's agent talk and
+  shared-skill Undo. Other tools, Sesori's included (`read_skill` returns text an agent wrote), are never read. An
+  unknown kind decodes as `unknown`; a broken or missing line, or a harness that changes the result, leaves the part
+  without detail, shown as the tool it was.
 
 ## Regression Levels
 

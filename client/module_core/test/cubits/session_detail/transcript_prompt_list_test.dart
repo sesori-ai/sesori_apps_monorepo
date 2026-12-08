@@ -60,6 +60,7 @@ MessageWithParts _working({required String id}) => _agent(
     tool: "read",
     state: ToolState(status: ToolStatus.running, title: null, shellCommand: null, output: null, error: null),
     sesoriTool: null,
+    sesoriDetail: null,
   ),
 );
 

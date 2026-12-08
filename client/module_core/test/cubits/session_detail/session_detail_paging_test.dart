@@ -561,6 +561,7 @@ void main() {
           attachments: [],
         ),
         sesoriTool: null,
+        sesoriDetail: null,
       );
       sessionEvents.add(const SesoriMessagePartUpdated(part: running));
       await pumpEventQueue();
@@ -582,6 +583,7 @@ void main() {
               attachments: [],
             ),
             sesoriTool: null,
+            sesoriDetail: null,
           ),
         ),
       );

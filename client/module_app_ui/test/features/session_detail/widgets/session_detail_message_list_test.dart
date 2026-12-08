@@ -1949,6 +1949,7 @@ void main() {
           error: null,
         ),
         sesoriTool: null,
+        sesoriDetail: null,
       );
       MessageWithParts assistant({
         required String id,
@@ -3769,6 +3770,7 @@ void main() {
           tool: "bash",
           state: ToolState(status: status, title: null, shellCommand: "make check", output: null, error: null),
           sesoriTool: null,
+          sesoriDetail: null,
         ),
       ],
     );
@@ -3827,6 +3829,7 @@ void main() {
           tool: "read",
           state: ToolState(status: status, title: "notes.md", shellCommand: null, output: null, error: null),
           sesoriTool: null,
+          sesoriDetail: null,
         ),
         // Shows only once it streams.
         const MessagePart.text(id: "assistant-1-text", sessionID: "session-1", messageID: "assistant-1", text: ""),
@@ -4164,6 +4167,7 @@ void main() {
       tool: "read",
       state: ToolState(status: status, title: id, shellCommand: null, output: null, error: null),
       sesoriTool: null,
+      sesoriDetail: null,
     );
     MessageWithParts assistant({required ToolStatus last}) => MessageWithParts(
       info: const Message.assistant(
@@ -4304,6 +4308,7 @@ void main() {
           tool: "read",
           state: ToolState(status: status, title: file, shellCommand: null, output: null, error: null),
           sesoriTool: null,
+          sesoriDetail: null,
         ),
       ],
     );
@@ -4389,6 +4394,7 @@ void main() {
               error: null,
             ),
             sesoriTool: null,
+            sesoriDetail: null,
           ),
         ],
       ),
