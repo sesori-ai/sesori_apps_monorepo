@@ -49,6 +49,7 @@ import 'package:sesori_dart_core/src/api/product_analytics_preference_api.dart'
 import 'package:sesori_dart_core/src/api/project_api.dart' as _i734;
 import 'package:sesori_dart_core/src/api/pull_request_watch_api.dart' as _i675;
 import 'package:sesori_dart_core/src/api/scheduled_task_api.dart' as _i655;
+import 'package:sesori_dart_core/src/api/sesori_api.dart' as _i581;
 import 'package:sesori_dart_core/src/api/session_api.dart' as _i603;
 import 'package:sesori_dart_core/src/api/side_chat_api.dart' as _i617;
 import 'package:sesori_dart_core/src/api/storage/composer_draft_storage.dart'
@@ -177,6 +178,8 @@ import 'package:sesori_dart_core/src/repositories/notification_preferences_repos
     as _i458;
 import 'package:sesori_dart_core/src/repositories/notification_repository.dart'
     as _i471;
+import 'package:sesori_dart_core/src/repositories/open_sesori_profile_store.dart'
+    as _i720;
 import 'package:sesori_dart_core/src/repositories/page_draft_repository.dart'
     as _i556;
 import 'package:sesori_dart_core/src/repositories/permission_repository.dart'
@@ -197,6 +200,8 @@ import 'package:sesori_dart_core/src/repositories/registered_bridges_store.dart'
     as _i217;
 import 'package:sesori_dart_core/src/repositories/scheduled_task_repository.dart'
     as _i63;
+import 'package:sesori_dart_core/src/repositories/sesori_repository.dart'
+    as _i108;
 import 'package:sesori_dart_core/src/repositories/session_launch_repository.dart'
     as _i818;
 import 'package:sesori_dart_core/src/repositories/session_repository.dart'
@@ -278,6 +283,8 @@ import 'package:sesori_dart_core/src/services/registered_bridges_service.dart'
     as _i699;
 import 'package:sesori_dart_core/src/services/selected_computer_service.dart'
     as _i370;
+import 'package:sesori_dart_core/src/services/sesori_profile_service.dart'
+    as _i831;
 import 'package:sesori_dart_core/src/services/session_abort_service.dart'
     as _i386;
 import 'package:sesori_dart_core/src/services/session_action_service.dart'
@@ -512,6 +519,11 @@ extension GetItInjectableX on _i174.GetIt {
         persister: gh<_i903.PersisterRepository>(),
       ),
     );
+    gh.lazySingleton<_i720.OpenSesoriProfileStore>(
+      () => _i720.OpenSesoriProfileStore(
+        persister: gh<_i903.PersisterRepository>(),
+      ),
+    );
     gh.lazySingleton<_i507.InstalledAppBuildRepository>(
       () => _i507.InstalledAppBuildRepository(
         api: gh<_i258.InstalledAppBuildApi>(),
@@ -733,6 +745,9 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i655.ScheduledTaskApi>(
       () => _i655.ScheduledTaskApi(client: gh<_i857.RelayHttpApiClient>()),
     );
+    gh.lazySingleton<_i581.SesoriApi>(
+      () => _i581.SesoriApi(client: gh<_i857.RelayHttpApiClient>()),
+    );
     gh.lazySingleton<_i603.SessionApi>(
       () => _i603.SessionApi(client: gh<_i857.RelayHttpApiClient>()),
     );
@@ -800,6 +815,9 @@ extension GetItInjectableX on _i174.GetIt {
         connectionService: gh<_i369.ConnectionService>(),
       ),
     );
+    gh.lazySingleton<_i108.SesoriRepository>(
+      () => _i108.SesoriRepository(api: gh<_i581.SesoriApi>()),
+    );
     gh.lazySingleton<_i699.RegisteredBridgesService>(
       () => _i699.RegisteredBridgesService(
         bridgeRepository: gh<_i205.BridgeRepository>(),
@@ -848,6 +866,13 @@ extension GetItInjectableX on _i174.GetIt {
         authenticationBrowserService:
             gh<_i674.PluginAuthenticationBrowserService>(),
         activeBridgeLocality: gh<_i1023.ActiveBridgeLocality>(),
+      ),
+    );
+    gh.lazySingleton<_i831.SesoriProfileService>(
+      () => _i831.SesoriProfileService(
+        connectionService: gh<_i369.ConnectionService>(),
+        repository: gh<_i108.SesoriRepository>(),
+        openProfileStore: gh<_i720.OpenSesoriProfileStore>(),
       ),
     );
     gh.lazySingleton<_i1070.SessionListFilterTracker>(

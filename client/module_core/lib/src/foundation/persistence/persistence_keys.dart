@@ -26,6 +26,14 @@ final class const PluginPreferenceKey({required final String bridgeId}) implemen
   String get storageKey => "$prefix${Uri.encodeComponent(bridgeId)}";
 }
 
+/// The Sesori profile the user last opened on the computer [bridgeId].
+final class const OpenSesoriProfileKey({required final String bridgeId}) implements StringPersistenceKey {
+  static const prefix = "open_sesori_profile_v1:";
+
+  @override
+  String get storageKey => "$prefix${Uri.encodeComponent(bridgeId)}";
+}
+
 final class const ProductAnalyticsPreferenceKey({required final String userId}) implements StringPersistenceKey {
   static const prefix = "product_analytics_preference_v1:";
 

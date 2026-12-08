@@ -22,7 +22,7 @@ Status values: `pending`, `in-progress`, `done`, `blocked`. Step details live in
 | 14 | Spotting Sesori tool calls | done |
 | 15 | Skills | pending |
 | 16 | More than one profile | pending |
-| 17 | Client foundation and version gate | pending |
+| 17 | Client foundation and version gate | done: `SesoriApi` → `SesoriRepository` (`GET /sesori`, setup; the profiles route waits for step 16), `SesoriProfileService` reads the computer and its health together from `ConnectionStatus.connected` rather than `targetBridgeId()` plus `lastHealth`, and gates on the major version so `2.0.0-internal.N` passes; by the owner's decision main moves to 2.0.0 with this step, with app, desktop and bridge bumped together by `tool/sync_versions.dart` (internal tags from main are 2.0.0 from here on) |
 | 18 | Phone shell, tabs and first run | pending |
 | 19 | Profile switcher | pending |
 | 20 | Chat cards and folded agent talk | pending |
