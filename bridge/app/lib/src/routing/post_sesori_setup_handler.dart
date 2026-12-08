@@ -19,29 +19,20 @@ class PostSesoriSetupHandler({required final SesoriSetupService _setup})
     try {
       await _setup.setUp(profileName: body.profileName, pluginId: body.pluginId);
     } on SesoriSetupRefusedException catch (error) {
-      throw switch (error.reason) {
-        SesoriSetupRefusal.alreadySetUp => buildErrorResponse(
-          request: request,
-          status: 409,
-          message: "Sesori is already set up",
-        ),
-        SesoriSetupRefusal.blankName => buildErrorResponse(
-          request: request,
-          status: 400,
-          message: "the profile name is blank",
-        ),
-        SesoriSetupRefusal.harnessNotEligible => buildErrorResponse(
-          request: request,
-          status: 400,
-          message: "this harness cannot run Sesori",
-        ),
-        SesoriSetupRefusal.harnessUnavailable => buildErrorResponse(
-          request: request,
-          status: 409,
-          message: "this harness cannot start a session now",
-        ),
-      };
+      throw sesoriSetupRefusalResponse(request: request, reason: error.reason);
     }
     return await _setup.state();
   }
+}
+
+/// The plain error a refused setup or new profile answers with.
+RelayResponse sesoriSetupRefusalResponse({required RelayRequest request, required SesoriSetupRefusal reason}) {
+  final (status, message) = switch (reason) {
+    SesoriSetupRefusal.alreadySetUp => (409, "Sesori is already set up"),
+    SesoriSetupRefusal.notSetUp => (409, "Sesori is not set up yet"),
+    SesoriSetupRefusal.blankName => (400, "the profile name is blank"),
+    SesoriSetupRefusal.harnessNotEligible => (400, "this harness cannot run Sesori"),
+    SesoriSetupRefusal.harnessUnavailable => (409, "this harness cannot start a session now"),
+  };
+  return RelayResponse(id: request.id, status: status, headers: {}, body: message);
 }

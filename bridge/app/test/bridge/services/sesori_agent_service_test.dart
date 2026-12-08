@@ -4,6 +4,8 @@ import "dart:io";
 
 import "package:clock/clock.dart";
 import "package:path/path.dart" as p;
+import "package:sesori_bridge/src/api/database/daos/sesori_question_page_dao.dart";
+import "package:sesori_bridge/src/api/database/daos/sesori_todo_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/filesystem_api.dart";
@@ -11,9 +13,11 @@ import "package:sesori_bridge/src/repositories/learning_repository.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/work_item.dart";
 import "package:sesori_bridge/src/repositories/project_catalog_identity_calculator.dart";
+import "package:sesori_bridge/src/repositories/question_page_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_message_repository.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
+import "package:sesori_bridge/src/repositories/todo_repository.dart";
 import "package:sesori_bridge/src/repositories/work_list_repository.dart";
 import "package:sesori_bridge/src/routing/get_agents_handler.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/agents/agent_tool_group.dart";
@@ -137,6 +141,14 @@ void main() {
       setup: SesoriSetupService(
         profiles: profiles,
         agents: agents,
+        pages: QuestionPageRepository(
+          dao: SesoriQuestionPageDao(database: db),
+          clock: clock,
+        ),
+        todos: TodoRepository(
+          dao: SesoriTodoDao(database: db),
+          clock: clock,
+        ),
         sessions: sessions,
         sessionCreation: creation,
         notices: _UnusedNotices(),
