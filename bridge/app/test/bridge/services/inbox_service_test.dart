@@ -322,11 +322,19 @@ void main() {
       priority: SesoriInboxPriority.urgent,
       forAgentId: null,
     );
+    final homeTodo = await service.fileTodo(
+      caller: const SesoriToolCaller(sessionId: "orchestrator-b"),
+      title: "Book the plumber",
+      details: "",
+      priority: SesoriInboxPriority.urgent,
+      forAgentId: null,
+    );
     await pumpEventQueue();
 
     expect(pushes.map((push) => (push.profileName, push.itemId, push.title)), [
       ("Work", urgentPage, "Launch"),
       ("Work", urgentTodo.id, "Renew the domain"),
+      ("Home", homeTodo.id, "Book the plumber"),
     ]);
   });
 
