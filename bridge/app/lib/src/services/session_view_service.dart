@@ -15,8 +15,9 @@ import "../repositories/session_wake_up_repository.dart";
 
 /// Projects bridge-owned continuation, interruption and wake-up state,
 /// scheduled-run marks, arming and watched PRs onto existing session
-/// responses. Watched PRs are left out while the user has the PR monitor
-/// off, since their statuses stop following GitHub then.
+/// responses. While the user has the PR monitor off, only Sesori's own
+/// sessions show watched PRs: any other session's statuses stop following
+/// GitHub then.
 class const SessionViewService({
   required final SessionRepository _sessions,
   required final SessionContinuationRepository _continuations,

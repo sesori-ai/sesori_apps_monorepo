@@ -41,8 +41,9 @@ final class const SesoriSkillBundle({
 /// [bind] once it knows the backend session id. Calls made with an unbound
 /// launch are not attributed to any session, so the tools refuse them.
 abstract class SesoriMcpAccess() {
-  /// A fresh launch identity, or null when the user turned agent tools off.
-  /// A null result means: inject nothing.
+  /// A fresh launch identity, or null when it would grant no tool group, as
+  /// when the user turned agent tools off and Sesori is not set up. A null result
+  /// means: inject nothing.
   SesoriMcpLaunch? mint();
 
   /// Attributes [launch] to [backendSessionId], the id the harness uses for

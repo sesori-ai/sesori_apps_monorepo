@@ -43,8 +43,8 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   `initialize`, `ping` and list tools, but every tool call answers that the session is not linked yet.
 - A bound token resolves to the Sesori session that holds its plugin and backend session id, read from the session row
   at each call. A token never resolves to another plugin's session with the same backend id.
-- With `agent-tools` off, `SesoriMcpAccess.mint()` returns null, so no launch gets a token. The setting is read at each
-  launch; a CLI change needs a bridge restart. The app sets it too: `GET /settings` sends `agentToolsEnabled` and
+- With `agent-tools` off, `SesoriMcpAccess.mint()` returns null until Sesori is set up, so no launch gets a
+  token. The setting is read at each launch; a CLI change needs a bridge restart. The app sets it too: `GET /settings` sends `agentToolsEnabled` and
   `PATCH /settings` takes an `agentTools` update, which leaves each group's own switch as it was. v1.15.0 bridges omit
   the field, which reads as unknown, so the app shows no Agent tools section for them and never sends the update.
 - The tools come in groups (`tasks`, `pages`, `wake_ups`, `pr_monitor`), each on unless listed in `agentToolGroups.disabled`, set
@@ -55,7 +55,10 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   exist. A change applies to launches after it. With the `tasks` group off, scheduled runs get no improvement note.
 - Once Sesori is set up, every launch also mints `wake_ups` and `pr_monitor`, even with `agent-tools` off. A session
   Sesori runs itself (its orchestrator or one of its agents) gets those two groups and only those; any other session
-  is narrowed back to the groups on at each call, so the toggle rule above still holds for it.
+  is narrowed to the groups still on at each call once its launch is bound: a group turned off reaches it at once,
+  one turned on only at its next launch. Before binding, a launch lists every group it was minted with, so a
+  non-pivot session may briefly see the pivot groups and the orchestrator other groups still on; their calls are
+  refused.
 - A group with a guide (today `pr_monitor`) adds `get_guide` to `tools/list`, whose `topic` enum names only the token's
   groups that have one; an unknown topic is an `isError` result, and a token without such a group lists no `get_guide`.
   The `initialize` instructions and the `get_guide` description name the matching skill under each harness's spelling

@@ -9,16 +9,13 @@ import "package:sesori_bridge/src/routing/post_sesori_setup_handler.dart";
 import "package:sesori_bridge/src/runtime/plugin_runtime.dart";
 import "package:sesori_bridge/src/services/sesori_setup_service.dart";
 import "package:sesori_bridge/src/services/session_creation_service.dart";
-import "package:sesori_bridge/src/services/session_mutation_dispatcher.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
-import "package:sesori_bridge/src/services/session_operation_dispatcher.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
 import "../../helpers/plugin_lifecycle_test_support.dart";
 import "../../helpers/plugin_runtime_test_support.dart";
 import "../../helpers/sesori_roster_test_support.dart";
-import "../../helpers/session_interruption_test_support.dart";
 import "../../helpers/test_database.dart";
 import "../routing/routing_test_helpers.dart";
 
@@ -27,8 +24,6 @@ void main() {
   late TestPluginRuntime runtime;
   late SesoriProfileRepository profiles;
   late SesoriAgentRepository agents;
-  late SessionOperationDispatcher operations;
-  late SessionMutationDispatcher mutations;
   late _SessionCreation creation;
   late _Notices notices;
   late SesoriSetupService service;
@@ -49,14 +44,6 @@ void main() {
     );
     profiles = await loadTestSesoriProfiles(database: db);
     agents = await loadTestSesoriAgents(database: db);
-    operations = SessionOperationDispatcher(sessionRepository: sessions);
-    addTearDown(operations.dispose);
-    mutations = SessionMutationDispatcher(
-      interruptions: const NoSessionInterruptions(),
-      sessionRepository: sessions,
-      sessionOperationDispatcher: operations,
-    );
-    addTearDown(mutations.dispose);
     creation = _SessionCreation(db: db, profiles: profiles);
     notices = _Notices();
     service = SesoriSetupService(
@@ -64,7 +51,6 @@ void main() {
       agents: agents,
       sessions: sessions,
       sessionCreation: creation,
-      mutations: mutations,
       notices: notices,
       plugins: lifecycle,
     );

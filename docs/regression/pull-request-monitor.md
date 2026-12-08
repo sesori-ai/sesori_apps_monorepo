@@ -313,6 +313,8 @@ Use only scratch repositories and fixture text.
 - On harnesses that load the skill per process (Codex's app-server until its next thread start, resume or fork; Oh
   My Pi and GitHub Copilot until the process restarts), a toggle leaves the skill loaded; its text says to skip tools
   that are missing.
+- The skill bundle is one file for every session and follows the toggle only, so with the toggle off Sesori's own
+  sessions get no PR-monitor skill; they read the same text through `get_guide`.
 - Polling, not webhooks: a report waits for the next 60-second poll, and each poll costs about one GraphQL point, so
   50 watched PRs use about 3,000 of the 5,000 points an hour.
 - `gh` must be on the bridge's PATH; a supervised desktop bridge gets the user's login-shell environment.
