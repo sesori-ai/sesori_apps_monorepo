@@ -209,11 +209,6 @@ void main() {
       ),
       (event: const ProductAnalyticsEvent.sessionAbortSucceeded(), name: "session_abort_succeeded", params: const {}),
       (
-        event: const ProductAnalyticsEvent.sessionDiffViewed(changeState: AnalyticsChangeState.nonEmpty),
-        name: "session_diff_viewed",
-        params: const {"change_state": "non_empty"},
-      ),
-      (
         event: const ProductAnalyticsEvent.feedbackPromptAnswered(
           answer: AnalyticsFeedbackAnswer.loveReviewRequested,
           source: AnalyticsFeedbackSource.automatic,
@@ -359,8 +354,8 @@ void main() {
       ),
     ];
 
-    test("covers all 35 event names in the contract", () {
-      expect(sentEvents.map((event) => event.name).toSet(), hasLength(35));
+    test("covers all 34 event names the desktop sends", () {
+      expect(sentEvents.map((event) => event.name).toSet(), hasLength(34));
     });
 
     for (final sent in sentEvents) {
@@ -444,10 +439,6 @@ void main() {
       (
         client: AnalyticsPermissionDecision.values.map((value) => value.wireValue),
         contract: const {"once", "always", "reject"},
-      ),
-      (
-        client: AnalyticsChangeState.values.map((value) => value.wireValue),
-        contract: const {"empty", "non_empty"},
       ),
       (
         client: AnalyticsFeedbackAnswer.values.map((value) => value.wireValue),

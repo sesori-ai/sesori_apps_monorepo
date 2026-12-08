@@ -129,20 +129,10 @@ void main() {
         await Future<void>.delayed(Duration.zero);
         routeSource.currentLocation = "/sessions/project-1/session-1";
         events.add(SseEvent(data: toast));
-        await Future<void>.delayed(Duration.zero);
-        routeSource.emitRoute(AppRouteDef.sessionDiffs);
-        routeSource.currentLocation = "/sessions/project-1/session-1/diffs";
-        events.add(SseEvent(data: toast));
       },
       expect: () => const [
         SseToastState.show(
           sequence: 1,
-          title: "Pi",
-          message: "Extension finished",
-          variant: SseToastVariant.success,
-        ),
-        SseToastState.show(
-          sequence: 2,
           title: "Pi",
           message: "Extension finished",
           variant: SseToastVariant.success,

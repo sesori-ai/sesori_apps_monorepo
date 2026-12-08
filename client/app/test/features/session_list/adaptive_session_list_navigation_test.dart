@@ -437,10 +437,6 @@ void main() {
     final first = listCubit();
     expect(find.descendant(of: leftPane, matching: find.text("Session Two")), findsOneWidget);
 
-    harness.router.go("/sessions/p1/session-1/diffs");
-    await _pumpRouteFrames(tester);
-    expect(identical(listCubit(), first), isTrue);
-
     harness.router.go("/sessions/p2/session-2?title=Session+Two&readOnly=false");
     await _pumpRouteFrames(tester);
     expect(identical(listCubit(), first), isTrue);

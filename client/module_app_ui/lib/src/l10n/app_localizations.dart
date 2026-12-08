@@ -292,18 +292,6 @@ abstract class AppLocalizations {
   /// **'Most sessions'**
   String get projectPickerMostSessions;
 
-  /// Control that opens the session's file changes: the desktop toolbar button and the phone's menu row.
-  ///
-  /// In en, this message translates to:
-  /// **'Changes'**
-  String get sessionChangesLabel;
-
-  /// Desktop file changes toolbar breadcrumb that returns to the session.
-  ///
-  /// In en, this message translates to:
-  /// **'Session'**
-  String get desktopSessionBreadcrumb;
-
   /// Desktop subtask toolbar breadcrumb that returns to the session that started the subtask.
   ///
   /// In en, this message translates to:
@@ -5548,36 +5536,6 @@ abstract class AppLocalizations {
   /// **'Always approve'**
   String get diffPermissionAlwaysAllow;
 
-  /// No description provided for @diffFileChangesTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'File changes'**
-  String get diffFileChangesTitle;
-
-  /// No description provided for @diffFilesChangedCount.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} file{count, plural, =1{} other{s}} changed'**
-  String diffFilesChangedCount(int count);
-
-  /// No description provided for @diffNoFileChanges.
-  ///
-  /// In en, this message translates to:
-  /// **'No file changes in this session'**
-  String get diffNoFileChanges;
-
-  /// No description provided for @diffErrorPrefix.
-  ///
-  /// In en, this message translates to:
-  /// **'Error: {message}'**
-  String diffErrorPrefix(String message);
-
-  /// No description provided for @diffRetry.
-  ///
-  /// In en, this message translates to:
-  /// **'Retry'**
-  String get diffRetry;
-
   /// No description provided for @newSessionLoadingMessage1.
   ///
   /// In en, this message translates to:
@@ -5655,24 +5613,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{source, select, command{You ran command {name}} skill{You ran skill {name}} mcp{You ran MCP prompt {name}} other{You ran {name}}}'**
   String invocationCardSemantics(String source, String name);
-
-  /// No description provided for @diffBinaryFileChanged.
-  ///
-  /// In en, this message translates to:
-  /// **'Binary file changed'**
-  String get diffBinaryFileChanged;
-
-  /// No description provided for @diffFileTooLarge.
-  ///
-  /// In en, this message translates to:
-  /// **'File diff too large to display'**
-  String get diffFileTooLarge;
-
-  /// No description provided for @diffCouldNotReadFile.
-  ///
-  /// In en, this message translates to:
-  /// **'Could not read file'**
-  String get diffCouldNotReadFile;
 
   /// No description provided for @timestampJustNow.
   ///

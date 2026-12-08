@@ -787,25 +787,5 @@ void main() {
         expect((result as ErrorResponse<SessionAbortResponse>).error, same(transportError));
       }
     });
-
-    test("getSessionDiffs posts the session id request", () async {
-      when(
-        () => client.post<SessionDiffsResponse>(
-          any(),
-          fromJson: any(named: "fromJson"),
-          body: any(named: "body"),
-        ),
-      ).thenAnswer((_) async => ApiResponse.success(const SessionDiffsResponse(diffs: <FileDiff>[])));
-
-      await api.getSessionDiffs(sessionId: "session-1");
-
-      verify(
-        () => client.post<SessionDiffsResponse>(
-          "/session/diffs",
-          fromJson: any(named: "fromJson"),
-          body: const SessionIdRequest(sessionId: "session-1"),
-        ),
-      ).called(1);
-    });
   });
 }

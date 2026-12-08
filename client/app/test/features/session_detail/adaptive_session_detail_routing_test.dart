@@ -9,93 +9,8 @@ import "package:theme_prego/module_prego.dart";
 import "../../core/routing/adaptive_session_router_test_harness.dart";
 import "../../helpers/test_helpers.dart";
 
-/// Opens the session page's menu and picks Changes, which is where the phone
-/// bar keeps it so the centred title has room.
-Future<void> _openChanges(WidgetTester tester) async {
-  await tester.tap(find.byKey(const Key("session-detail-more")));
-  await tester.pumpAndSettle();
-  await tester.tap(find.byKey(const Key("session-detail-changes")));
-}
-
 void main() {
   setUpAll(registerAllFallbackValues);
-
-  testWidgets("diff button pushes diffs on narrow layouts", (tester) async {
-    final harness = AdaptiveSessionRouterTestHarness();
-    await tester.binding.setSurfaceSize(const Size(390, 800));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    addTearDown(harness.tearDown);
-    await harness.setUp(
-      initialLocation: "/sessions/p1/session-1?title=Session+One&readOnly=false",
-      currentRouteDef: AppRouteDef.sessionDetail,
-      sessionsByProject: {
-        "p1": [adaptiveTestSession(projectId: "p1", id: "session-1", title: "Session One")],
-      },
-      diffsBySession: {
-        "session-1": [adaptiveTestDiff()],
-      },
-    );
-
-    await tester.pumpWidget(harness.buildApp());
-    await tester.pumpAndSettle();
-
-    await _openChanges(tester);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-
-    expect(harness.router.canPop(), isTrue);
-    expect(find.byKey(const ValueKey("session-diffs-session-1")), findsOneWidget);
-    expect(find.byKey(const Key("session-sidebar")), findsNothing);
-  });
-
-  testWidgets("diff button pushes diffs in the right pane on wide layouts", (tester) async {
-    final harness = AdaptiveSessionRouterTestHarness();
-    await tester.binding.setSurfaceSize(const Size(1024, 800));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    addTearDown(harness.tearDown);
-    await harness.setUp(
-      initialLocation: "/sessions/p1/session-1?title=Session+One&readOnly=false",
-      currentRouteDef: AppRouteDef.sessionDetail,
-      sessionsByProject: {
-        "p1": [adaptiveTestSession(projectId: "p1", id: "session-1", title: "Session One")],
-      },
-      diffsBySession: {
-        "session-1": [adaptiveTestDiff()],
-      },
-    );
-
-    await tester.pumpWidget(harness.buildApp());
-    await tester.pumpAndSettle();
-
-    await _openChanges(tester);
-    await tester.pumpAndSettle();
-
-    expect(harness.router.state.uri.toString(), "/sessions/p1/session-1/diffs");
-    expect(harness.router.canPop(), isTrue);
-    final rightPane = find.byKey(const Key("session-sidebar-content"));
-    expect(find.byKey(const Key("session-sidebar")), findsOneWidget);
-    expect(rightPane, findsOneWidget);
-    expect(
-      find.descendant(of: rightPane, matching: find.byKey(const ValueKey("session-diffs-session-1"))),
-      findsOneWidget,
-    );
-    // The session route is retained under the pushed diffs route, so its title
-    // is still in the tree — offstage, as any covered route's is.
-    expect(
-      find.descendant(of: rightPane, matching: find.text("Session One", skipOffstage: false), skipOffstage: false),
-      findsOneWidget,
-    );
-
-    harness.router.pop();
-    await tester.pumpAndSettle();
-
-    expect(Uri.parse(harness.currentLocation).path, "/sessions/p1/session-1");
-    expect(
-      find.descendant(of: rightPane, matching: find.byKey(const ValueKey("session-detail-session-1"))),
-      findsOneWidget,
-    );
-    expect(find.byKey(const Key("session-sidebar")), findsOneWidget);
-  });
 
   testWidgets("child-session push from wide detail returns to parent detail on back", (tester) async {
     final harness = AdaptiveSessionRouterTestHarness();
@@ -129,22 +44,6 @@ void main() {
       findsOneWidget,
     );
     expect(find.descendant(of: rightPane, matching: find.byIcon(TablerRegular.chevron_left)), findsOneWidget);
-
-    await _openChanges(tester);
-    await tester.pumpAndSettle();
-
-    expect(
-      find.descendant(of: rightPane, matching: find.byKey(const ValueKey("session-diffs-child-1"))),
-      findsOneWidget,
-    );
-
-    harness.router.pop();
-    await tester.pumpAndSettle();
-
-    expect(
-      find.descendant(of: rightPane, matching: find.byKey(const ValueKey("session-detail-child-1"))),
-      findsOneWidget,
-    );
 
     await tester.tap(find.descendant(of: rightPane, matching: find.byIcon(TablerRegular.chevron_left)));
     await tester.pumpAndSettle();

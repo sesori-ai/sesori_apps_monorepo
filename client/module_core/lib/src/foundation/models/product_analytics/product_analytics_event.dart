@@ -33,7 +33,6 @@ enum AnalyticsScreen({required final String wireValue}) {
   sessions(wireValue: "sessions"),
   newSession(wireValue: "new_session"),
   sessionDetail(wireValue: "session_detail"),
-  sessionDiffs(wireValue: "session_diffs"),
   scheduledTasks(wireValue: "scheduled_tasks"),
   scheduledTaskDetail(wireValue: "scheduled_task_detail"),
   scheduledTaskEditor(wireValue: "scheduled_task_editor"),
@@ -140,11 +139,6 @@ enum AnalyticsPermissionDecision({required final String wireValue}) {
 enum AnalyticsHarnessInstallOutcome({required final String wireValue}) {
   completed(wireValue: "completed"),
   failed(wireValue: "failed"),
-}
-
-enum AnalyticsChangeState({required final String wireValue}) {
-  empty(wireValue: "empty"),
-  nonEmpty(wireValue: "non_empty"),
 }
 
 /// What opened the Prompts screen.
@@ -411,9 +405,6 @@ sealed class const ProductAnalyticsEvent() {
   const factory harnessInstallFinished({
     required AnalyticsHarnessInstallOutcome outcome,
   }) = HarnessInstallFinishedEvent;
-  const factory sessionDiffViewed({
-    required AnalyticsChangeState changeState,
-  }) = SessionDiffViewedEvent;
   const factory transcriptPromptsOpened({
     required AnalyticsPromptsEntry entry,
   }) = TranscriptPromptsOpenedEvent;
@@ -659,15 +650,6 @@ final class const HarnessInstallFinishedEvent({required final AnalyticsHarnessIn
 
   @override
   Map<String, String> get parameters => {"outcome": outcome.wireValue};
-}
-
-final class const SessionDiffViewedEvent({required final AnalyticsChangeState changeState})
-    extends ProductAnalyticsEvent {
-  @override
-  String get wireName => "session_diff_viewed";
-
-  @override
-  Map<String, String> get parameters => {"change_state": changeState.wireValue};
 }
 
 /// The Prompts screen opened: reported once per opening, with what opened it.

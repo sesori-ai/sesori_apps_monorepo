@@ -34,16 +34,6 @@ class _StubConnectionOverlayCubit() extends Cubit<ConnectionOverlayState> implem
   void reconnect() {}
 }
 
-class _StubDiffSummaryCubit() extends Cubit<DiffSummaryState> implements DiffSummaryCubit {
-  this : super(const DiffSummaryState.unknown());
-
-  @override
-  String get sessionId => "session-1";
-
-  @override
-  Duration get refreshInterval => Duration.zero;
-}
-
 /// The session page without a composer: these tests cover the Prompts
 /// screen's transition over the transcript, which the phone and desktop
 /// shells share.
@@ -82,7 +72,6 @@ Widget _buildApp({required SessionDetailCubit cubit}) {
               readOnly: false,
               banner: null,
               onBack: context.pop,
-              onShowDiffs: () {},
               pageChrome: null,
               menuEntriesBuilder: null,
               bottomControlsBuilder: null,
@@ -96,7 +85,6 @@ Widget _buildApp({required SessionDetailCubit cubit}) {
   return MultiBlocProvider(
     providers: [
       BlocProvider<ConnectionOverlayCubit>(create: (_) => _StubConnectionOverlayCubit()),
-      BlocProvider<DiffSummaryCubit>(create: (_) => _StubDiffSummaryCubit()),
     ],
     child: MaterialApp.router(
       routerConfig: router,

@@ -10,7 +10,7 @@ import "../../../extensions/build_context_x.dart";
 import "../../../platform/external_link_opener.dart";
 import "../../../utils/copy_text_to_clipboard.dart";
 import "../../../widgets/markdown_styles.dart";
-import "../../session_diffs/utils/diff_theme.dart";
+import "diff_theme.dart";
 import "pending_request_auto_dismiss.dart";
 import "permission_field_change.dart";
 
@@ -281,9 +281,9 @@ Map<int, List<_Span>> _changedWords({required String? metadata}) {
   return words;
 }
 
-/// A unified diff, such as the prompt change of a task update, tinted like
-/// the session's file diffs: removed lines red, added lines green, and the
-/// words a changed line changed in a stronger tint. A wrapped line keeps its
+/// A unified diff, such as the prompt change of a task update: removed lines
+/// red, added lines green, and the words a changed line changed in a stronger
+/// tint. A wrapped line keeps its
 /// text clear of the `-`/`+` marker.
 class const _DiffBlock({
   required final String diff,

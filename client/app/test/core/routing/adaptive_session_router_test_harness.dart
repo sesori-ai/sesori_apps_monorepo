@@ -60,7 +60,6 @@ class AdaptiveSessionRouterTestHarness() {
     required String initialLocation,
     required AppRouteDef currentRouteDef,
     required Map<String, List<Session>> sessionsByProject,
-    Map<String, List<FileDiff>> diffsBySession = const {},
     Map<String, List<Session>> childSessionsBySession = const {},
     List<RouteBase> extraRoutes = const [],
 
@@ -171,12 +170,6 @@ class AdaptiveSessionRouterTestHarness() {
       return ApiResponse.success(SessionListResponse(items: sessionsByProject[projectId] ?? const []));
     });
 
-    when(
-      () => sessionRepository.getSessionDiffs(sessionId: any(named: "sessionId")),
-    ).thenAnswer((invocation) async {
-      final sessionId = invocation.namedArguments[#sessionId] as String;
-      return ApiResponse.success(SessionDiffsResponse(diffs: diffsBySession[sessionId] ?? const []));
-    });
     Future<SessionDetailLoadResult> loadSnapshot(Invocation invocation) async {
       final projectId = invocation.namedArguments[#projectId] as String;
       final sessionId = (invocation.namedArguments[#session] as Session).id;
@@ -377,17 +370,6 @@ Session adaptiveTestSession({
     scheduledTask: null,
     interruption: null,
     forkedFrom: null,
-  );
-}
-
-FileDiff adaptiveTestDiff({String file = "lib/src/example.dart"}) {
-  return FileDiff.content(
-    file: file,
-    before: "class Example {}",
-    after: "class Example { int value = 1; }",
-    additions: 1,
-    deletions: 0,
-    status: FileDiffStatus.modified,
   );
 }
 

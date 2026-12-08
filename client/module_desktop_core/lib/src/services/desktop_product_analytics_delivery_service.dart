@@ -134,7 +134,6 @@ class DesktopProductAnalyticsDeliveryService({
     SessionQuestionRejectedEvent() ||
     SessionPermissionAnsweredEvent() ||
     SessionAbortSucceededEvent() ||
-    SessionDiffViewedEvent() ||
     FeedbackPromptAnsweredEvent() ||
     PrivateFeedbackSentEvent() ||
     NeedHelpMenuOpenedEvent() ||

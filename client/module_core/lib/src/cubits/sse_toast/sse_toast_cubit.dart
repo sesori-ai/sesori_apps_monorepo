@@ -12,11 +12,11 @@ import "sse_toast_state.dart";
 /// Surfaces backend-neutral `tui.toast.show` SSE events (backend notifications
 /// and guidance such as a local `/login` hint) as toast states.
 ///
-/// Session-attributed events are accepted only while that session's detail or
-/// diffs route is the top route. Unattributed events remain app-wide. Every
-/// accepted event emits a new [SseToastShow] with a monotonic sequence, so equal
-/// repeated guidance is still a distinct effect. Events carrying no renderable
-/// text are dropped.
+/// Session-attributed events are accepted only while that session's detail
+/// route is the top route. Unattributed events remain app-wide. Every accepted
+/// event emits a new [SseToastShow] with a monotonic sequence, so equal repeated
+/// guidance is still a distinct effect. Events carrying no renderable text are
+/// dropped.
 class SseToastCubit({
   required final ConnectionService _connectionService,
   required final RouteSource _routeSource,
@@ -49,12 +49,11 @@ class SseToastCubit({
   }
 
   bool _isShowingSession({required String sessionId}) {
-    final route = _routeSource.currentRoute;
-    if (route == null || (route != AppRouteDef.sessionDetail && route != AppRouteDef.sessionDiffs)) return false;
+    if (_routeSource.currentRoute != AppRouteDef.sessionDetail) return false;
     final location = _routeSource.currentLocation;
     final locationSegments = location == null ? null : Uri.tryParse(location)?.pathSegments;
     if (locationSegments == null) return false;
-    final sessionIdIndex = Uri.parse(route.path).pathSegments.indexOf(":$sessionIdPathParam");
+    final sessionIdIndex = Uri.parse(AppRouteDef.sessionDetail.path).pathSegments.indexOf(":$sessionIdPathParam");
     return sessionIdIndex >= 0 &&
         sessionIdIndex < locationSegments.length &&
         locationSegments[sessionIdIndex] == sessionId;

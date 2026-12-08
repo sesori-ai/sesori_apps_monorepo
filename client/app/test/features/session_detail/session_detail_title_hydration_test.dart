@@ -396,7 +396,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(context.loc.mcpMenuLabel), findsNothing);
-    expect(find.text(context.loc.sessionChangesLabel), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

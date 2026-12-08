@@ -34,15 +34,6 @@ class const SessionDetailScreen({
             projectId: projectId,
           ),
         ),
-        // Lazy, so only a page whose Changes button shows asks for totals.
-        BlocProvider<DiffSummaryCubit>(
-          create: (_) => DiffSummaryCubit(
-            sessionRepository: getIt<SessionRepository>(),
-            connectionService: getIt<ConnectionService>(),
-            sessionId: sessionId,
-            refreshInterval: const Duration(seconds: 2),
-          ),
-        ),
         // Lazy: only the live page's menu actions run on it.
         BlocProvider(
           create: (context) => createSessionActionsCubit(locator: getIt, window: context.read<SessionWindowService>()),
@@ -215,15 +206,6 @@ class const _MobileSessionDetailBody({
         onBack:
             onBack ??
             (showLeading ? () => isImperative ? context.pop() : context.goRoute(const AppRoute.home()) : null),
-        onShowDiffs: auditView
-            ? null
-            : () => context.pushRoute(
-                AppRoute.sessionDiffs(
-                  projectId: projectId,
-                  projectName: projectName,
-                  sessionId: sessionId,
-                ),
-              ),
         pageChrome: null,
         // Audit and read-only views retain read-only inventory without session mutations.
         menuEntriesBuilder: ({required context, required session, required isBusy, required canFork}) {

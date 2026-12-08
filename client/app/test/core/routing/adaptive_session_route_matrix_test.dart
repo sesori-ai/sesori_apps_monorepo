@@ -8,7 +8,7 @@ import "package:theme_prego/module_prego.dart";
 import "../../helpers/test_helpers.dart";
 import "adaptive_session_router_test_harness.dart";
 
-Future<void> _pumpDiffFrames(WidgetTester tester) async {
+Future<void> _pumpFrames(WidgetTester tester) async {
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 100));
   await tester.pump(const Duration(milliseconds: 100));
@@ -35,7 +35,7 @@ void main() {
           );
 
           await tester.pumpWidget(harness.buildApp());
-          await _pumpDiffFrames(tester);
+          await _pumpFrames(tester);
 
           expect(find.text("Session One"), findsOneWidget);
 
@@ -73,7 +73,7 @@ void main() {
           );
 
           await tester.pumpWidget(harness.buildApp());
-          await _pumpDiffFrames(tester);
+          await _pumpFrames(tester);
 
           expect(find.byKey(const ValueKey("session-detail-session-1")), findsOneWidget);
 
@@ -83,47 +83,6 @@ void main() {
           } else {
             expect(find.byKey(const Key("session-sidebar")), findsOneWidget);
             expect(find.byKey(const Key("session-sidebar-content")), findsOneWidget);
-          }
-        } finally {
-          await harness.tearDown();
-        }
-      }
-
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-    });
-
-    testWidgets("/sessions/:projectId/:sessionId/diffs renders correctly at 390px and 1024px", (tester) async {
-      const location = "/sessions/p1/session-1/diffs";
-      final sessions = {
-        "p1": [adaptiveTestSession(projectId: "p1", id: "session-1", title: "Session One")],
-      };
-
-      for (final width in [390.0, 1024.0]) {
-        final harness = AdaptiveSessionRouterTestHarness();
-        await tester.binding.setSurfaceSize(Size(width, 800));
-        try {
-          await harness.setUp(
-            initialLocation: location,
-            currentRouteDef: AppRouteDef.sessionDiffs,
-            sessionsByProject: sessions,
-            diffsBySession: {
-              "session-1": [adaptiveTestDiff()],
-            },
-          );
-
-          await tester.pumpWidget(harness.buildApp());
-          await _pumpDiffFrames(tester);
-
-          expect(find.byKey(const ValueKey("session-diffs-session-1")), findsOneWidget);
-          expect(find.text("File changes"), findsOneWidget);
-
-          if (width == 390) {
-            expect(find.byKey(const Key("session-sidebar")), findsNothing);
-            expect(find.byKey(const Key("session-sidebar-content")), findsNothing);
-          } else {
-            expect(find.byKey(const Key("session-sidebar")), findsOneWidget);
-            expect(find.byKey(const Key("session-sidebar-content")), findsOneWidget);
-            expect(find.text("Session One"), findsOneWidget);
           }
         } finally {
           await harness.tearDown();
@@ -195,7 +154,7 @@ void main() {
       );
 
       await tester.pumpWidget(harness.buildApp());
-      await _pumpDiffFrames(tester);
+      await _pumpFrames(tester);
 
       await tester.tap(find.byIcon(TablerRegular.chevron_left));
       await tester.pumpAndSettle();
@@ -219,7 +178,7 @@ void main() {
       );
 
       await tester.pumpWidget(harness.buildApp());
-      await _pumpDiffFrames(tester);
+      await _pumpFrames(tester);
 
       expect(find.byKey(const Key("session-sidebar")), findsOneWidget);
       expect(find.byKey(const Key("session-sidebar-content")), findsOneWidget);
@@ -231,41 +190,6 @@ void main() {
       expect(find.byKey(const ValueKey("session-detail-session-1")), findsOneWidget);
       expect(find.byKey(const Key("session-sidebar")), findsNothing);
       expect(find.byKey(const Key("session-sidebar-content")), findsNothing);
-    });
-
-    testWidgets("expanding from narrow diffs to 1024 keeps the same route and shows split list plus diffs", (
-      tester,
-    ) async {
-      const location = "/sessions/p1/session-1/diffs";
-      final harness = AdaptiveSessionRouterTestHarness();
-      await tester.binding.setSurfaceSize(const Size(390, 800));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-      addTearDown(harness.tearDown);
-      await harness.setUp(
-        initialLocation: location,
-        currentRouteDef: AppRouteDef.sessionDiffs,
-        sessionsByProject: {
-          "p1": [adaptiveTestSession(projectId: "p1", id: "session-1", title: "Session One")],
-        },
-        diffsBySession: {
-          "session-1": [adaptiveTestDiff()],
-        },
-      );
-
-      await tester.pumpWidget(harness.buildApp());
-      await _pumpDiffFrames(tester);
-
-      expect(find.byKey(const ValueKey("session-diffs-session-1")), findsOneWidget);
-      expect(find.byKey(const Key("session-sidebar")), findsNothing);
-
-      await tester.binding.setSurfaceSize(const Size(1024, 800));
-      await _pumpDiffFrames(tester);
-
-      expect(harness.currentLocation, location);
-      expect(find.byKey(const ValueKey("session-diffs-session-1")), findsOneWidget);
-      expect(find.byKey(const Key("session-sidebar")), findsOneWidget);
-      expect(find.byKey(const Key("session-sidebar-content")), findsOneWidget);
-      expect(find.text("Session One"), findsOneWidget);
     });
   });
 }

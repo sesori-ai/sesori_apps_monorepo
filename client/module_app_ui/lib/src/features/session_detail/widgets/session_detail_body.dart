@@ -11,7 +11,6 @@ import "package:theme_prego/module_prego.dart";
 import "../../../extensions/build_context_x.dart";
 import "../../../widgets/composer_or_notice.dart";
 import "../../pull_request_watches/pull_request_watches_list.dart";
-import "../../session_diffs/widgets/session_changes_counts.dart";
 import "../../session_prompts/session_prompts_view.dart";
 import "../session_auto_continuation_menu.dart";
 import "../session_detail_presentation_scope.dart";
@@ -35,9 +34,6 @@ typedef SessionDetailHeaderBuilder = Widget Function({
   required BuildContext context,
   required String title,
   required bool isBusy,
-
-  /// Null while the session has no diff to show.
-  required VoidCallback? onShowDiffs,
 
   /// The hydrated session, or null until the page has resolved it.
   required Session? session,
@@ -136,7 +132,6 @@ class const SessionDetailBody({
   required final bool readOnly,
   required final Widget? banner,
   required final VoidCallback? onBack,
-  required final VoidCallback? onShowDiffs,
   required final SessionDetailBottomControlsBuilder? bottomControlsBuilder,
 
   /// Null keeps the floating glass bar and a full-width transcript.
@@ -592,8 +587,6 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
       SessionDetailHarnessUnavailable(:final session) => session.title ?? fallbackTitle,
       SessionDetailLoading() || SessionDetailFailed() => fallbackTitle,
     };
-    final canShowDiffs = state is SessionDetailLoaded && (state.isRootSession ?? false) && !state.isArchived;
-    final openDiffs = canShowDiffs ? widget.onShowDiffs : null;
     final statusWarning = switch (state) {
       SessionDetailLoaded(isArchived: true) => null,
       SessionDetailLoaded(:final SessionInteractionLegacyUnverified interaction) => interaction,
@@ -665,7 +658,6 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
                 title: title,
                 banner: banner,
                 content: content,
-                openDiffs: openDiffs,
                 openPrompts: openPrompts,
               ),
             ),
@@ -839,7 +831,6 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
     required String title,
     required Widget? banner,
     required Widget content,
-    required VoidCallback? openDiffs,
     required void Function({required Offset origin})? openPrompts,
   }) {
     final loc = context.loc;
@@ -876,7 +867,6 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
                 context: context,
                 title: title,
                 isBusy: isBusy,
-                onShowDiffs: openDiffs,
                 session: session,
                 onShowPrompts: openPrompts,
               ),
@@ -903,14 +893,8 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
     // The floating glass bar's centred title shares one row with its controls,
     // and on a phone that row runs out first: every control it carries is taken
     // out of the title. So it keeps only those the reader acts on here — Prompts
-    // and the menu — while Changes rides in that menu with its counts, and the
-    // session's progress is left to the transcript, the composer and the
-    // sub-agents bar, which all report it already.
-    //
-    // Watched rather than read so the totals are on hand when the menu opens,
-    // and only for a page that offers Changes at all: the summary request is
-    // made by whoever first asks this cubit for its state.
-    final changesSummary = openDiffs == null ? null : context.watch<DiffSummaryCubit>().state;
+    // and the menu — and the session's progress is left to the transcript, the
+    // composer and the sub-agents bar, which all report it already.
     final actions = <Widget>[
       SessionDetailActionSwitcher(
         surface: SessionDetailActionSurface.glass,
@@ -960,25 +944,12 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
       SessionDetailActionSwitcher(
         surface: SessionDetailActionSurface.glass,
         gapAfter: 0,
-        child: session == null || (openDiffs == null && shellMenuEntries.isEmpty && !canConfigureContinuation)
+        child: session == null || (shellMenuEntries.isEmpty && !canConfigureContinuation)
             ? null
             : PregoAnchorMenu(
                 flat: true,
                 menuWidth: 240,
                 entriesBuilder: () => [
-                  if (openDiffs != null)
-                    PregoMenuItem(
-                      key: const Key("session-detail-changes"),
-                      leadingIcon: TablerRegular.git_compare,
-                      title: loc.sessionChangesLabel,
-                      subtitle: null,
-                      isSelected: false,
-                      shortcutLabel: null,
-                      trailing: changesSummary == null
-                          ? null
-                          : sessionChangesCounts(state: changesSummary, style: context.prego.textTheme.textSm.medium),
-                      onTap: openDiffs,
-                    ),
                   if (canConfigureContinuation) sessionAutoContinuationMenuEntry(context: context, session: session),
                   ...shellMenuEntries,
                 ],

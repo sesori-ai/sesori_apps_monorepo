@@ -218,18 +218,8 @@ Widget _composerScope({required Widget child, required ComposerCapabilityProvide
     fileClipboard: null,
     droppedPaths: null,
     attachKind: ComposerAttachKind.files,
-    child: BlocProvider<DiffSummaryCubit>(create: (_) => _StubDiffSummaryCubit(), child: child),
+    child: child,
   );
-}
-
-class _StubDiffSummaryCubit() extends Cubit<DiffSummaryState> implements DiffSummaryCubit {
-  this : super(const DiffSummaryState.counts(additions: 12, deletions: 2));
-
-  @override
-  String get sessionId => "session-1";
-
-  @override
-  Duration get refreshInterval => Duration.zero;
 }
 
 SideChatCubit _unusedSideChatCubit({
@@ -282,7 +272,6 @@ void main() {
     var imageSaverResolutions = 0;
     var imageClipboardResolutions = 0;
     var imageSharerResolutions = 0;
-    var diffCalls = 0;
 
     await tester.pumpWidget(
       MultiBlocProvider(
@@ -316,7 +305,6 @@ void main() {
               onMarkedUnread: () {},
               readOnly: false,
               onOpenParentSession: ({required parentSessionId}) {},
-              onShowDiffs: () => diffCalls++,
               onOpenSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) {},
               messageImageRepository: () {
                 messageImageRepositoryResolutions++;
@@ -368,12 +356,6 @@ void main() {
     expect(imageSaverResolutions, 0);
     expect(imageClipboardResolutions, 0);
     expect(imageSharerResolutions, 0);
-
-    final changes = find.byKey(const Key("desktop-session-page-changes"));
-    expect(find.descendant(of: changes, matching: find.text("+12")), findsOneWidget);
-    expect(find.descendant(of: changes, matching: find.text("−2")), findsOneWidget);
-    await tester.tap(find.byIcon(TablerRegular.git_compare));
-    expect(diffCalls, 1);
 
     await tester.tap(find.text("Follow up..."));
     await tester.pumpAndSettle();
@@ -453,7 +435,6 @@ void main() {
                 onMarkedUnread: () {},
                 readOnly: false,
                 onOpenParentSession: ({required parentSessionId}) {},
-                onShowDiffs: () {},
                 onOpenSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) =>
                     openedSession = (
                       projectId: projectId,
@@ -582,7 +563,6 @@ void main() {
           onMarkedUnread: () => leftPage++,
           readOnly: readOnly,
           onOpenParentSession: ({required parentSessionId}) => openedParents.add(parentSessionId),
-          onShowDiffs: () {},
           onOpenSession: ({
             required projectId,
             required sessionId,
@@ -850,7 +830,7 @@ void main() {
       expect(find.byTooltip("Close prompts"), findsNothing);
     });
 
-    testWidgets("Changes and Prompts fade in with the transcript and out when it leaves", (tester) async {
+    testWidgets("Prompts fades in with the transcript and out when it leaves", (tester) async {
       const frame = Duration(milliseconds: 16);
       const notice = SessionDetailState.harnessUnavailable(
         session: _session,
@@ -865,12 +845,10 @@ void main() {
       final states = StreamController<SessionDetailState>();
       addTearDown(states.close);
       await pumpPage(tester, session: _session, initialState: notice, states: states.stream);
-      final changes = find.byKey(const Key("desktop-session-page-changes"));
       final prompts = find.byKey(const Key("desktop-session-page-prompts"));
       double opacityOf(Finder finder) => tester
           .widgetList<FadeTransition>(find.ancestor(of: finder, matching: find.byType(FadeTransition)))
           .fold(1, (opacity, fade) => opacity * fade.opacity.value);
-      expect(changes, findsNothing);
       expect(prompts, findsNothing);
 
       Future<void> expectFade({required SessionDetailState to, required bool arriving}) async {
@@ -878,19 +856,13 @@ void main() {
         final seen = <double>[];
         for (var elapsed = Duration.zero; elapsed <= const Duration(milliseconds: 320); elapsed += frame) {
           await tester.pump(frame);
-          if (changes.evaluate().isEmpty) break;
-          // The two move as one, neither popping in or out.
-          expect(opacityOf(prompts), opacityOf(changes));
-          seen.add(opacityOf(changes));
+          if (prompts.evaluate().isEmpty) break;
+          seen.add(opacityOf(prompts));
           if (!arriving) {
-            // Leaving, they no longer act on the transcript they leave.
-            expect(changes.hitTestable(), findsNothing);
+            // Leaving, it no longer acts on the transcript it leaves.
             expect(prompts.hitTestable(), findsNothing);
-            expect(find.semantics.byLabel(RegExp("Changes")), findsNothing);
           }
         }
-        expect(find.semantics.byLabel(RegExp("Changes")), arriving ? findsOneWidget : findsNothing);
-        expect(changes, arriving ? findsOneWidget : findsNothing);
         expect(prompts, arriving ? findsOneWidget : findsNothing);
         expect(seen.where((opacity) => opacity > 0 && opacity < 1), hasLength(greaterThanOrEqualTo(10)));
         for (var i = 1; i < seen.length; i++) {
@@ -911,7 +883,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets("absent Changes and Prompts leave the title its room", (tester) async {
+    testWidgets("an absent Prompts leaves the title its room", (tester) async {
       await pumpPage(
         tester,
         session: _session,

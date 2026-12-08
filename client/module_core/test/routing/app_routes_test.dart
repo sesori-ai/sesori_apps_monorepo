@@ -242,35 +242,5 @@ void main() {
         isNot(contains("fromLaunch")),
       );
     });
-
-    test("session diffs with name encodes path params exactly once and round-trips", () {
-      const route = AppRoute.sessionDiffs(
-        projectId: "project/with?special&chars",
-        projectName: "Project / Name?",
-        sessionId: "session/with?special&chars",
-      );
-
-      final path = route.buildPath();
-      final uri = Uri.parse(path);
-      final decoded = AppRoute.fromDef(
-        def: AppRouteDef.sessionDiffs,
-        pathParams: {
-          "projectId": uri.pathSegments[1],
-          "sessionId": uri.pathSegments[2],
-        },
-        queryParams: uri.queryParameters,
-      );
-
-      expect(
-        path,
-        startsWith("/sessions/project%2Fwith%3Fspecial%26chars/session%2Fwith%3Fspecial%26chars/diffs?"),
-      );
-      expect(path, isNot(contains("%252F")));
-      expect(decoded, isA<AppRouteSessionDiffs>());
-      final diffs = decoded as AppRouteSessionDiffs;
-      expect(diffs.projectId, "project/with?special&chars");
-      expect(diffs.projectName, "Project / Name?");
-      expect(diffs.sessionId, "session/with?special&chars");
-    });
   });
 }
