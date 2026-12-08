@@ -113,6 +113,24 @@ void main() {
     );
   });
 
+  test("loads the agents again when a turn of Sesori or an agent ends", () async {
+    createCubit();
+    await pumpEventQueue();
+    clearInteractions(agentsRepository);
+
+    sseEventTracker.emitSessionActivity(runningSessions(["sesori-session"]));
+    await pumpEventQueue();
+    verifyNever(() => agentsRepository.listAgents(profileId: "main"));
+
+    sseEventTracker.emitSessionActivity(runningSessions(["billing-session"]));
+    await pumpEventQueue();
+    verify(() => agentsRepository.listAgents(profileId: "main")).called(1);
+
+    sseEventTracker.emitSessionActivity(const {});
+    await pumpEventQueue();
+    verify(() => agentsRepository.listAgents(profileId: "main")).called(1);
+  });
+
   test("lists the agents without next fires when the calendar fails", () async {
     when(
       () => calendarRepository.loadCalendar(profileId: any(named: "profileId")),

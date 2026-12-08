@@ -35,6 +35,8 @@ export "src/features/sesori/sesori_calendar_view.dart";
 export "src/features/sesori/sesori_first_run_view.dart";
 export "src/features/sesori/sesori_home_chrome.dart";
 export "src/features/sesori/sesori_inbox_views.dart";
+export "src/features/sesori/sesori_new_profile_view.dart";
+export "src/features/sesori/sesori_profile_sheet.dart";
 export "src/features/sesori/sesori_status_view.dart";
 export "src/features/session_detail/composer_presentation_scope.dart";
 export "src/features/session_detail/question_page/question_page_screen.dart"

@@ -141,13 +141,29 @@ void main() {
     final subscription = drafts.appended.listen(appended.add);
     addTearDown(subscription.cancel);
 
-    expect(cubit.askSesori(text: "About SEO: "), isTrue);
+    cubit.askSesori(text: "About SEO: ");
     await pumpEventQueue();
     expect(drafts.readForSession(sessionId: "sesori-session").text, "Also\nAbout SEO: ");
     expect(appended, ["sesori-session"]);
 
     computer.add(readyComputer(profile: workProfile));
-    expect(cubit.askSesori(text: "About SEO: "), isFalse);
+    cubit.askSesori(text: "About SEO: ");
+    await pumpEventQueue();
+    expect(appended, ["sesori-session"]);
+  });
+
+  test("loads again when a turn of Sesori ends, which changes a paused agent's talk and work", () async {
+    createCubit();
+    await pumpEventQueue();
+    clearInteractions(agentsRepository);
+
+    sseEventTracker.emitSessionActivity(runningSessions(["sesori-session"]));
+    await pumpEventQueue();
+    verifyNever(() => agentsRepository.loadWork(agentId: "seo"));
+
+    sseEventTracker.emitSessionActivity(const {});
+    await pumpEventQueue();
+    verify(() => agentsRepository.loadWork(agentId: "seo")).called(1);
   });
 
   test("is missing once another profile without the agent opens", () async {

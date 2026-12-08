@@ -25,4 +25,15 @@ extension SesoriAgentActivityLookup on Map<String, Map<String, SessionActivityIn
     }
     return const SesoriAgentActivity.idle();
   }
+
+  /// Whether a turn of one of [sessionIds] ended between [previous] and this
+  /// map, the only signal that what the turn did may have changed.
+  bool endsTurnOf({
+    required Map<String, Map<String, SessionActivityInfo>> previous,
+    required Iterable<String> sessionIds,
+  }) => sessionIds.any(
+    (sessionId) =>
+        previous.activityOf(sessionId: sessionId) is SesoriAgentWorking &&
+        activityOf(sessionId: sessionId) is SesoriAgentIdle,
+  );
 }
