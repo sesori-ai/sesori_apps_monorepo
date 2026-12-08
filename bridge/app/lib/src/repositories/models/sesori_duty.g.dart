@@ -12,6 +12,7 @@ DutyCadenceScheduled _$DutyCadenceScheduledFromJson(Map json) =>
         Map<String, dynamic>.from(json['schedule'] as Map),
       ),
       timeZone: json['timeZone'] as String,
+      $type: json['kind'] as String?,
     );
 
 Map<String, dynamic> _$DutyCadenceScheduledToJson(
@@ -19,7 +20,21 @@ Map<String, dynamic> _$DutyCadenceScheduledToJson(
 ) => <String, dynamic>{
   'schedule': instance.schedule.toJson(),
   'timeZone': instance.timeZone,
+  'kind': instance.$type,
 };
+
+DutyCadenceScript _$DutyCadenceScriptFromJson(Map json) => DutyCadenceScript(
+  script: json['script'] as String,
+  everyMinutes: (json['everyMinutes'] as num).toInt(),
+  $type: json['kind'] as String?,
+);
+
+Map<String, dynamic> _$DutyCadenceScriptToJson(DutyCadenceScript instance) =>
+    <String, dynamic>{
+      'script': instance.script,
+      'everyMinutes': instance.everyMinutes,
+      'kind': instance.$type,
+    };
 
 _WorkTemplate _$WorkTemplateFromJson(Map json) => _WorkTemplate(
   name: json['name'] as String,

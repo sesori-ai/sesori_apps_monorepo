@@ -19,12 +19,13 @@ class ScheduledCommandRepository({required final ShellCommandApi _shell, require
   static const Duration _drainGrace = Duration(seconds: 5);
 
   /// Runs [command] in [workingDirectory] with its output in [folder], which
-  /// only the user can open. Kills it after [timeout], or once [stop]
-  /// completes.
+  /// only the user can open, with [environment] added to the bridge's own.
+  /// Kills it after [timeout], or once [stop] completes.
   Future<ScheduledCommandResult> run({
     required String folder,
     required String command,
     required String workingDirectory,
+    required Map<String, String>? environment,
     required Duration timeout,
     required Future<void> stop,
   }) async {
@@ -33,6 +34,7 @@ class ScheduledCommandRepository({required final ShellCommandApi _shell, require
       run = await _shell.run(
         command: command,
         workingDirectory: workingDirectory,
+        environment: environment,
         timeout: timeout,
         stop: stop,
         capture: ({required stdout, required stderr}) => (

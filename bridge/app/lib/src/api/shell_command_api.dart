@@ -41,12 +41,14 @@ sealed class ShellCommandApi._({
 
   /// Runs [command] in [workingDirectory] with no input, handing its stdout
   /// and stderr to [capture] as soon as it starts, and returns what [capture]
-  /// returned. Kills the command after [timeout], or as soon as [stop]
-  /// completes. Throws a `ProcessException` when the shell cannot start, for
-  /// example because the folder is gone.
+  /// returned. [environment] is added to the bridge's own. Kills the command
+  /// after [timeout], or as soon as [stop] completes. Throws a
+  /// `ProcessException` when the shell cannot start, for example because the
+  /// folder is gone.
   Future<({ShellCommandEnding ending, T output})> run<T>({
     required String command,
     required String workingDirectory,
+    required Map<String, String>? environment,
     required Duration timeout,
     required Future<void> stop,
     required T Function({required Stream<List<int>> stdout, required Stream<List<int>> stderr}) capture,
@@ -54,7 +56,7 @@ sealed class ShellCommandApi._({
     executable: _shell,
     arguments: [..._shellArguments, command],
     workingDirectory: workingDirectory,
-    environment: null,
+    environment: environment,
     // A backstop only: the operation ends by itself soon after [timeout].
     timeout: timeout + const Duration(minutes: 1),
     operation: ({required process}) async {

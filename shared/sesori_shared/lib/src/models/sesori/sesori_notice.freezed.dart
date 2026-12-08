@@ -40,6 +40,10 @@ SesoriNotice _$SesoriNoticeFromJson(
           return SesoriNoticeReassignDuties.fromJson(
             json
           );
+                case 'dutyScriptFailing':
+          return SesoriNoticeDutyScriptFailing.fromJson(
+            json
+          );
                 case 'sesoriRestarted':
           return SesoriNoticeSesoriRestarted.fromJson(
             json
@@ -581,6 +585,89 @@ class _$SesoriNoticeReassignDutiesCopyWithImpl<$Res>
 @pragma('vm:prefer-inline') $Res call({Object? dutyIds = null,}) {
   return _then(SesoriNoticeReassignDuties(
 dutyIds: null == dutyIds ? _self._dutyIds : dutyIds // ignore: cast_nullable_to_non_nullable
+as List<String>,
+  ));
+}
+
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class SesoriNoticeDutyScriptFailing implements SesoriNotice {
+  const SesoriNoticeDutyScriptFailing({required this.dutyId, required  List<String> lastLines,  String? $type}): _lastLines = lastLines,$type = $type ?? 'dutyScriptFailing';
+  factory SesoriNoticeDutyScriptFailing.fromJson(Map<String, dynamic> json) => _$SesoriNoticeDutyScriptFailingFromJson(json);
+
+ final  String dutyId;
+ final  List<String> _lastLines;
+ List<String> get lastLines {
+  if (_lastLines is EqualUnmodifiableListView) return _lastLines;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_lastLines);
+}
+
+
+@JsonKey(name: 'kind')
+final String $type;
+
+
+/// Create a copy of SesoriNotice
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriNoticeDutyScriptFailingCopyWith<SesoriNoticeDutyScriptFailing> get copyWith => _$SesoriNoticeDutyScriptFailingCopyWithImpl<SesoriNoticeDutyScriptFailing>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriNoticeDutyScriptFailingToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriNoticeDutyScriptFailing&&(identical(other.dutyId, dutyId) || other.dutyId == dutyId)&&const DeepCollectionEquality().equals(other.lastLines, _lastLines));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,dutyId,const DeepCollectionEquality().hash(_lastLines));
+}
+
+@override
+String toString() {
+    return 'SesoriNotice.dutyScriptFailing(dutyId: $dutyId, lastLines: $lastLines)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriNoticeDutyScriptFailingCopyWith<$Res> implements $SesoriNoticeCopyWith<$Res> {
+  factory $SesoriNoticeDutyScriptFailingCopyWith(SesoriNoticeDutyScriptFailing value, $Res Function(SesoriNoticeDutyScriptFailing) _then) = _$SesoriNoticeDutyScriptFailingCopyWithImpl;
+@useResult
+$Res call({
+ String dutyId, List<String> lastLines
+});
+
+
+
+
+}
+/// @nodoc
+class _$SesoriNoticeDutyScriptFailingCopyWithImpl<$Res>
+    implements $SesoriNoticeDutyScriptFailingCopyWith<$Res> {
+  _$SesoriNoticeDutyScriptFailingCopyWithImpl(this._self, this._then);
+
+  final SesoriNoticeDutyScriptFailing _self;
+  final $Res Function(SesoriNoticeDutyScriptFailing) _then;
+
+/// Create a copy of SesoriNotice
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? dutyId = null,Object? lastLines = null,}) {
+  return _then(SesoriNoticeDutyScriptFailing(
+dutyId: null == dutyId ? _self.dutyId : dutyId // ignore: cast_nullable_to_non_nullable
+as String,lastLines: null == lastLines ? _self._lastLines : lastLines // ignore: cast_nullable_to_non_nullable
 as List<String>,
   ));
 }

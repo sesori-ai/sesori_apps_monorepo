@@ -56,6 +56,11 @@ sealed class SesoriNotice with _$SesoriNotice {
   /// before Sesori was set up, were handed to Sesori to give each an owner.
   const factory reassignDuties({required List<String> dutyIds}) = SesoriNoticeReassignDuties;
 
+  /// The script of the duty [dutyId] failed several runs in a row; the last
+  /// one ended with [lastLines] of its output.
+  const factory dutyScriptFailing({required String dutyId, required List<String> lastLines}) =
+      SesoriNoticeDutyScriptFailing;
+
   /// Sesori lost its conversation and starts a new one on the harness
   /// [harnessName], plugin [pluginId], keeping its profile.
   const factory sesoriRestarted({required String pluginId, required String harnessName}) = SesoriNoticeSesoriRestarted;
