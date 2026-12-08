@@ -12,7 +12,7 @@ Status values: `pending`, `in-progress`, `done`, `blocked`. Step details live in
 | 4 | Guards and orchestrator recovery | done |
 | 5 | Agent roster tools and instructions storage | done |
 | 6 | Messaging outbox | done |
-| 7 | Work lists | pending |
+| 7 | Work lists | done |
 | 8 | Duties and Calendar data | pending |
 | 9 | Pre-pivot tasks join Main | pending |
 | 10 | Duties triggered by a script | pending |
@@ -22,7 +22,7 @@ Status values: `pending`, `in-progress`, `done`, `blocked`. Step details live in
 | 14 | Spotting Sesori tool calls | done |
 | 15 | Skills | pending |
 | 16 | More than one profile | pending |
-| 17 | Client foundation and version gate | pending |
+| 17 | Client foundation and version gate | done: `SesoriApi` → `SesoriRepository` (`GET /sesori`, setup; the profiles route waits for step 16), `SesoriProfileService` reads the computer and its health together from `ConnectionStatus.connected` rather than `targetBridgeId()` plus `lastHealth`, and gates on the major version so `2.0.0-internal.N` passes; by the owner's decision main moves to 2.0.0 with this step, with app, desktop and bridge bumped together by `tool/sync_versions.dart` (internal tags from main are 2.0.0 from here on) |
 | 18 | Phone shell, tabs and first run | pending |
 | 19 | Profile switcher | pending |
 | 20 | Chat cards and folded agent talk | pending |
@@ -48,3 +48,10 @@ Status values: `pending`, `in-progress`, `done`, `blocked`. Step details live in
   (the bridge adapter maps it to `build`), so the PR monitor package is
   untouched. Messages to Sesori wait while the profile has no orchestrator;
   step 4's recovery could call `resumePending` once it lands.
+- Step 7: the `work` group also has `delete_work_item` and `delete_subtask`
+  (the plan's CRUD check needs a delete). Sesori's unsent changes to an
+  agent's list are their own records (`work_changes`, beside the items), so a
+  removal can still be told; `resume_agent` sends them as one `workChanged`
+  notice. `GET /agents/:id/work` serves the orchestrator's list too. Step 8:
+  `WorkListService.add` tells no one, so a duty fire while its owner is paused
+  should also store a change for the resume notice.

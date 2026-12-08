@@ -10,11 +10,12 @@ abstract final class SesoriToolGroupIds() {
   static const SesoriToolGroupId prMonitor = PullRequestMonitorToolGroup.groupId;
   static const SesoriToolGroupId agents = SesoriToolGroupId("agents");
   static const SesoriToolGroupId messages = SesoriToolGroupId("messages");
+  static const SesoriToolGroupId work = SesoriToolGroupId("work");
   static const SesoriToolGroupId inbox = SesoriToolGroupId("inbox");
 
   /// Every group, in the order the server lists their tools. The orchestrator
   /// asserts that its groups match.
-  static const List<SesoriToolGroupId> all = [...toggled, agents, messages, inbox];
+  static const List<SesoriToolGroupId> all = [...toggled, agents, messages, work, inbox];
 
   /// The groups the settings turn on and off, for every session but Sesori's
   /// own. The others only Sesori's orchestrators and agents use, so they have
@@ -24,7 +25,7 @@ abstract final class SesoriToolGroupIds() {
   /// The groups the session of a Sesori orchestrator or agent gets whatever
   /// the toggles say: every group but [tasks] and [pages], which only 1.x
   /// sessions use. Each group a Sesori step adds joins this set.
-  static const Set<SesoriToolGroupId> pivot = {wakeUps, prMonitor, agents, messages, inbox};
+  static const Set<SesoriToolGroupId> pivot = {wakeUps, prMonitor, agents, messages, work, inbox};
 
   /// The [toggled] group [value] names, or null for any other id.
   static SesoriToolGroupId? parse({required String value}) {

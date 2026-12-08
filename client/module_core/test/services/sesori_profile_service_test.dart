@@ -1,0 +1,350 @@
+import "dart:async";
+
+import "package:mocktail/mocktail.dart";
+import "package:rxdart/rxdart.dart";
+import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_dart_core/testing.dart";
+import "package:sesori_persistence/sesori_persistence.dart";
+import "package:sesori_shared/sesori_shared.dart";
+import "package:test/test.dart";
+
+class _MockSesoriRepository() extends Mock implements SesoriRepository;
+
+class _MemoryPersister() extends Fake implements PersisterRepository {
+  final values = <String, String>{};
+
+  /// When set, writes land only once it completes, like a slow disk.
+  Completer<void>? writeGate;
+
+  @override
+  Future<String?> readString({required StringPersistenceKey key}) async => values[key.storageKey];
+
+  @override
+  Future<void> writeString({required StringPersistenceKey key, required String value}) async {
+    await writeGate?.future;
+    values[key.storageKey] = value;
+  }
+}
+
+const _harness = SesoriEligibleHarness(pluginId: "claude-code", name: "Claude Code", available: true);
+
+SesoriProfileSummary _profile({required String id}) =>
+    SesoriProfileSummary(id: id, name: "Profile $id", openCount: 0, orchestratorMissing: false);
+
+SesoriState _sesori({required List<String> profileIds}) => SesoriState(
+  profiles: [for (final id in profileIds) _profile(id: id)],
+  eligibleHarnesses: const [_harness],
+);
+
+ServerConnectionConfig _config({required String? bridgeId}) =>
+    ServerConnectionConfig(relayHost: "relay.test", authToken: "token", bridgeId: bridgeId);
+
+ConnectionStatus _connected({required String bridgeId, String version = "2.0.0"}) => ConnectionStatus.connected(
+  config: _config(bridgeId: bridgeId),
+  health: HealthResponse(healthy: true, version: version, filesystemAccessDegraded: false, bridgeKind: BridgeKind.cli),
+);
+
+ConnectionStatus _reconnecting({required String bridgeId}) =>
+    ConnectionStatus.reconnecting(config: _config(bridgeId: bridgeId));
+
+final _sesoriA = _sesori(profileIds: ["a1", "a2"]);
+final _sesoriB = _sesori(profileIds: ["b1", "b2"]);
+
+void main() {
+  late MockConnectionService connectionService;
+  late BehaviorSubject<ConnectionStatus> status;
+  late _MockSesoriRepository repository;
+  late _MemoryPersister persister;
+  late Map<String, SesoriState> sesoriByBridge;
+
+  SesoriProfileService createService() {
+    final service = SesoriProfileService(
+      connectionService: connectionService,
+      repository: repository,
+      openProfileStore: OpenSesoriProfileStore(persister: persister),
+    );
+    addTearDown(service.onDispose);
+    return service;
+  }
+
+  Future<void> switchTo({required String bridgeId}) async {
+    status.add(_reconnecting(bridgeId: bridgeId));
+    await pumpEventQueue();
+    status.add(_connected(bridgeId: bridgeId));
+    await pumpEventQueue();
+  }
+
+  setUp(() {
+    connectionService = MockConnectionService();
+    status = BehaviorSubject.seeded(const ConnectionStatus.disconnected());
+    when(() => connectionService.status).thenAnswer((_) => status.stream);
+    when(() => connectionService.currentStatus).thenAnswer((_) => status.value);
+    repository = _MockSesoriRepository();
+    persister = _MemoryPersister();
+    sesoriByBridge = {"computer-a": _sesoriA, "computer-b": _sesoriB};
+    when(() => repository.loadState()).thenAnswer(
+      (_) async => ApiResponse.success(sesoriByBridge[status.value.targetBridgeId] ?? _sesori(profileIds: [])),
+    );
+  });
+
+  tearDown(() => status.close());
+
+  group("version gate", () {
+    test("asks to update a bridge older than 2.0.0 without loading Sesori", () async {
+      final service = createService();
+
+      status.add(_connected(bridgeId: "computer-a", version: "1.17.0"));
+      await pumpEventQueue();
+
+      expect(
+        service.computer.value,
+        const SesoriComputerState.bridgeOutdated(
+          bridgeId: "computer-a",
+          bridgeVersion: "1.17.0",
+          bridgeKind: BridgeKind.cli,
+        ),
+      );
+      expect(service.selection.value, isNull);
+      verifyNever(() => repository.loadState());
+    });
+
+    test("lets an internal 2.0 build through, which semver orders before 2.0.0", () async {
+      final service = createService();
+
+      status.add(_connected(bridgeId: "computer-a", version: "2.0.0-internal.1400"));
+      await pumpEventQueue();
+
+      expect(service.computer.value, isA<SesoriComputerReady>());
+    });
+
+    test("treats a version it cannot read as too old", () async {
+      final service = createService();
+
+      status.add(_connected(bridgeId: "computer-a", version: "dev"));
+      await pumpEventQueue();
+
+      expect(service.computer.value, isA<SesoriComputerBridgeOutdated>());
+    });
+
+    test("loads Sesori once the same computer reconnects after its bridge updated", () async {
+      final service = createService();
+      status.add(_connected(bridgeId: "computer-a", version: "1.17.0"));
+      await pumpEventQueue();
+
+      status.add(_connected(bridgeId: "computer-a", version: "2.0.0"));
+      await pumpEventQueue();
+
+      expect(service.selection.value, const SesoriProfileSelection(bridgeId: "computer-a", profileId: "a1"));
+    });
+  });
+
+  group("open profile", () {
+    test("opens the oldest profile on a computer with no remembered one", () async {
+      final service = createService();
+
+      status.add(_connected(bridgeId: "computer-a"));
+      await pumpEventQueue();
+
+      expect(
+        service.computer.value,
+        SesoriComputerState.ready(
+          bridgeId: "computer-a",
+          sesori: _sesoriA,
+          openProfile: _profile(id: "a1"),
+        ),
+      );
+      expect(service.selection.value, const SesoriProfileSelection(bridgeId: "computer-a", profileId: "a1"));
+    });
+
+    test("offers the first run on a computer without profiles", () async {
+      sesoriByBridge["computer-a"] = _sesori(profileIds: []);
+      final service = createService();
+
+      status.add(_connected(bridgeId: "computer-a"));
+      await pumpEventQueue();
+
+      expect(
+        service.computer.value,
+        const SesoriComputerState.notSetUp(bridgeId: "computer-a", eligibleHarnesses: [_harness]),
+      );
+      expect(service.selection.value, isNull);
+    });
+
+    test("remembers the open profile per computer across switches", () async {
+      final service = createService();
+      await switchTo(bridgeId: "computer-a");
+      await service.select(profileId: "a2");
+
+      status.add(_reconnecting(bridgeId: "computer-b"));
+      await pumpEventQueue();
+      expect(service.computer.value, const SesoriComputerState.pending());
+      expect(service.selection.value, isNull);
+
+      status.add(_connected(bridgeId: "computer-b"));
+      await pumpEventQueue();
+      expect(service.selection.value, const SesoriProfileSelection(bridgeId: "computer-b", profileId: "b1"));
+
+      await switchTo(bridgeId: "computer-a");
+      expect(service.selection.value, const SesoriProfileSelection(bridgeId: "computer-a", profileId: "a2"));
+    });
+
+    test("remembers the open profile across app restarts", () async {
+      final first = createService();
+      await switchTo(bridgeId: "computer-a");
+      await first.select(profileId: "a2");
+
+      final second = createService();
+      await pumpEventQueue();
+
+      expect(second.selection.value, const SesoriProfileSelection(bridgeId: "computer-a", profileId: "a2"));
+    });
+
+    test("opens the oldest profile when the remembered one is gone", () async {
+      final service = createService();
+      await switchTo(bridgeId: "computer-a");
+      await service.select(profileId: "a2");
+
+      sesoriByBridge["computer-a"] = _sesori(profileIds: ["a1"]);
+      await service.refresh();
+
+      expect(service.selection.value, const SesoriProfileSelection(bridgeId: "computer-a", profileId: "a1"));
+    });
+
+    test("ignores a profile the computer does not have", () async {
+      final service = createService();
+      await switchTo(bridgeId: "computer-a");
+
+      await service.select(profileId: "b1");
+
+      expect(service.selection.value, const SesoriProfileSelection(bridgeId: "computer-a", profileId: "a1"));
+      expect(persister.values, isEmpty);
+    });
+  });
+
+  group("connection changes", () {
+    test("keeps the state while reconnecting to the same computer", () async {
+      final service = createService();
+      await switchTo(bridgeId: "computer-a");
+      final selections = <SesoriProfileSelection?>[];
+      final subscription = service.selection.skip(1).listen(selections.add);
+      addTearDown(subscription.cancel);
+
+      status.add(_reconnecting(bridgeId: "computer-a"));
+      await pumpEventQueue();
+      status.add(_connected(bridgeId: "computer-a"));
+      await pumpEventQueue();
+
+      expect(service.computer.value, isA<SesoriComputerReady>());
+      expect(selections, isEmpty);
+    });
+
+    test("forgets the computer on disconnect", () async {
+      final service = createService();
+      await switchTo(bridgeId: "computer-a");
+
+      status.add(const ConnectionStatus.disconnected());
+      await pumpEventQueue();
+
+      expect(service.computer.value, const SesoriComputerState.pending());
+      expect(service.selection.value, isNull);
+    });
+
+    test("drops an older answer that a reconnect to the same computer superseded", () async {
+      final older = Completer<ApiResponse<SesoriState>>();
+      when(() => repository.loadState()).thenAnswer((_) => older.future);
+      final service = createService();
+      status.add(_connected(bridgeId: "computer-a"));
+      await pumpEventQueue();
+
+      final newer = _sesori(profileIds: ["a1", "a2", "a3"]);
+      when(() => repository.loadState()).thenAnswer((_) async => ApiResponse.success(newer));
+      await switchTo(bridgeId: "computer-a");
+      older.complete(ApiResponse.success(_sesoriA));
+      await pumpEventQueue();
+
+      expect(service.computer.value, isA<SesoriComputerReady>().having((ready) => ready.sesori, "sesori", newer));
+    });
+
+    test("keeps a profile chosen this run while its write is still landing", () async {
+      final service = createService();
+      await switchTo(bridgeId: "computer-a");
+      persister.writeGate = Completer<void>();
+      unawaited(service.select(profileId: "a2"));
+
+      await switchTo(bridgeId: "computer-b");
+      await switchTo(bridgeId: "computer-a");
+
+      expect(service.selection.value, const SesoriProfileSelection(bridgeId: "computer-a", profileId: "a2"));
+      persister.writeGate?.complete();
+    });
+
+    test("drops a slow answer from a computer the app switched away from", () async {
+      final answer = Completer<ApiResponse<SesoriState>>();
+      when(() => repository.loadState()).thenAnswer((_) => answer.future);
+      final service = createService();
+      status.add(_connected(bridgeId: "computer-a"));
+      await pumpEventQueue();
+
+      status.add(_reconnecting(bridgeId: "computer-b"));
+      answer.complete(ApiResponse.success(_sesoriA));
+      await pumpEventQueue();
+
+      expect(service.computer.value, const SesoriComputerState.pending());
+      expect(service.selection.value, isNull);
+    });
+  });
+
+  group("load failures", () {
+    test("reports a failed first load and recovers on refresh", () async {
+      when(() => repository.loadState()).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+      final service = createService();
+      status.add(_connected(bridgeId: "computer-a"));
+      await pumpEventQueue();
+      expect(service.computer.value, const SesoriComputerState.loadFailed(bridgeId: "computer-a"));
+
+      when(() => repository.loadState()).thenAnswer((_) async => ApiResponse.success(_sesoriA));
+      await service.refresh();
+
+      expect(service.selection.value, const SesoriProfileSelection(bridgeId: "computer-a", profileId: "a1"));
+    });
+
+    test("keeps the loaded Sesori when a reload fails", () async {
+      final service = createService();
+      await switchTo(bridgeId: "computer-a");
+
+      when(() => repository.loadState()).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+      await service.refresh();
+
+      expect(service.computer.value, isA<SesoriComputerReady>());
+    });
+  });
+
+  group("setUp", () {
+    test("opens the new profile when setup succeeds", () async {
+      sesoriByBridge["computer-a"] = _sesori(profileIds: []);
+      final service = createService();
+      await switchTo(bridgeId: "computer-a");
+      when(
+        () => repository.setUp(profileName: "Main", pluginId: "claude-code"),
+      ).thenAnswer((_) async => ApiResponse.success(_sesori(profileIds: ["main"])));
+
+      final response = await service.setUp(profileName: "Main", pluginId: "claude-code");
+
+      expect(response, isA<SuccessResponse<SesoriState>>());
+      expect(service.selection.value, const SesoriProfileSelection(bridgeId: "computer-a", profileId: "main"));
+    });
+
+    test("returns a refusal and keeps the first run", () async {
+      sesoriByBridge["computer-a"] = _sesori(profileIds: []);
+      final service = createService();
+      await switchTo(bridgeId: "computer-a");
+      final refusal = ApiResponse<SesoriState>.error(ApiError.nonSuccessCode(errorCode: 409, rawErrorString: null));
+      when(() => repository.setUp(profileName: "Main", pluginId: "claude-code")).thenAnswer((_) async => refusal);
+
+      final response = await service.setUp(profileName: "Main", pluginId: "claude-code");
+
+      expect(response, refusal);
+      expect(service.computer.value, isA<SesoriComputerNotSetUp>());
+    });
+  });
+}

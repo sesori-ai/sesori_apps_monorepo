@@ -19,6 +19,7 @@ import "sesori_setup_service.dart";
 import "session_creation_service.dart";
 import "session_notice_service.dart";
 import "session_options_service.dart";
+import "work_list_service.dart";
 
 /// Why [SesoriAgentService] refused a call.
 enum SesoriAgentRefusal() {
@@ -86,6 +87,7 @@ class SesoriAgentService({
   required final ProjectMutationService _projects,
   required final SessionNoticeService _notices,
   required final SesoriMessageService _messages,
+  required final WorkListService _work,
   required final Clock _clock,
 }) {
   static const int maxNameLength = 40;
@@ -208,7 +210,8 @@ class SesoriAgentService({
   ];
 
   /// Resumes the paused agent [agentId] of the caller's profile and delivers
-  /// the messages that waited for it.
+  /// the messages that waited for it and the changes to its work list made
+  /// while it was paused.
   Future<SesoriAgent> resumeAgent({required SesoriToolCaller caller, required String agentId}) async {
     final orchestrator = await _orchestrator(caller: caller);
     final agent = await _agents.agentById(agentId: agentId);
@@ -218,6 +221,7 @@ class SesoriAgentService({
     if (agent.pause == null) throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.notPaused);
     await _agents.setPause(agentId: agent.id, pause: null);
     unawaited(_messages.resumePending(agentId: agent.id));
+    unawaited(_work.resumePending(agentId: agent.id));
     return agent;
   }
 

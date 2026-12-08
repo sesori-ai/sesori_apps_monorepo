@@ -1,0 +1,169 @@
+import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolDefinition;
+
+const Map<String, Object?> _agentId = {
+  "type": "string",
+  "description": "Sesori only: the agent whose list to use. Leave it out for your own list.",
+};
+const Map<String, Object?> _itemId = {"type": "string"};
+const Map<String, Object?> _subtaskId = {"type": "string"};
+
+/// The tools Sesori's orchestrator and its agents keep their work lists with.
+enum WorkTool({
+  required final String wireName,
+  required final String description,
+
+  /// Advertised as MCP's `readOnlyHint`.
+  required final bool readOnly,
+
+  /// The JSON Schema of the tool's arguments, as MCP's `inputSchema`.
+  required final Map<String, Object?> inputSchema,
+}) {
+  listWork(
+    wireName: "list_work",
+    readOnly: true,
+    description:
+        "List the open items on your work list, or on one of your agents' lists (Sesori only), with their ids and "
+        "subtask progress. include_completed also lists the newest 50 completed items.",
+    inputSchema: {
+      "type": "object",
+      "properties": {
+        "agent_id": _agentId,
+        "include_completed": {"type": "boolean", "description": "Defaults to false."},
+      },
+      "additionalProperties": false,
+    },
+  ),
+  getWorkItem(
+    wireName: "get_work_item",
+    readOnly: true,
+    description: "Read one work item in full: its summary, details, subtasks and completion.",
+    inputSchema: {
+      "type": "object",
+      "properties": {"agent_id": _agentId, "item_id": _itemId},
+      "required": ["item_id"],
+      "additionalProperties": false,
+    },
+  ),
+  addWorkItem(
+    wireName: "add_work_item",
+    readOnly: false,
+    description:
+        "Add an item to your work list, or to one of your agents' lists (Sesori only; the agent is told). The work "
+        "list is your own record of what you are doing and what is next; it is not the user's To-dos.",
+    inputSchema: {
+      "type": "object",
+      "properties": {
+        "agent_id": _agentId,
+        "name": {"type": "string", "description": "A short title, up to 200 characters."},
+        "summary": {"type": "string", "description": "What done looks like, up to 2,000 characters."},
+        "details": {"type": "string", "description": "Anything else worth keeping, up to 16,000 characters."},
+        "subtasks": {
+          "type": "array",
+          "items": {"type": "string"},
+          "description": "Steps, in order, each up to 500 characters.",
+        },
+      },
+      "required": ["name"],
+      "additionalProperties": false,
+    },
+  ),
+  updateWorkItem(
+    wireName: "update_work_item",
+    readOnly: false,
+    description: "Change a work item's name, summary or details. Left-out fields keep their value.",
+    inputSchema: {
+      "type": "object",
+      "properties": {
+        "agent_id": _agentId,
+        "item_id": _itemId,
+        "name": {"type": "string"},
+        "summary": {"type": "string"},
+        "details": {"type": "string"},
+      },
+      "required": ["item_id"],
+      "additionalProperties": false,
+    },
+  ),
+  completeWorkItem(
+    wireName: "complete_work_item",
+    readOnly: false,
+    description: "Mark a work item done, with an optional note on the outcome.",
+    inputSchema: {
+      "type": "object",
+      "properties": {
+        "agent_id": _agentId,
+        "item_id": _itemId,
+        "note": {"type": "string", "description": "Up to 4,000 characters."},
+      },
+      "required": ["item_id"],
+      "additionalProperties": false,
+    },
+  ),
+  deleteWorkItem(
+    wireName: "delete_work_item",
+    readOnly: false,
+    description: "Remove a work item that is no longer wanted. Complete finished work instead.",
+    inputSchema: {
+      "type": "object",
+      "properties": {"agent_id": _agentId, "item_id": _itemId},
+      "required": ["item_id"],
+      "additionalProperties": false,
+    },
+  ),
+  addSubtask(
+    wireName: "add_subtask",
+    readOnly: false,
+    description: "Add a subtask at the end of a work item's subtasks.",
+    inputSchema: {
+      "type": "object",
+      "properties": {
+        "agent_id": _agentId,
+        "item_id": _itemId,
+        "text": {"type": "string", "description": "Up to 500 characters."},
+      },
+      "required": ["item_id", "text"],
+      "additionalProperties": false,
+    },
+  ),
+  updateSubtask(
+    wireName: "update_subtask",
+    readOnly: false,
+    description: "Reword a subtask of a work item.",
+    inputSchema: {
+      "type": "object",
+      "properties": {
+        "agent_id": _agentId,
+        "item_id": _itemId,
+        "subtask_id": _subtaskId,
+        "text": {"type": "string", "description": "Up to 500 characters."},
+      },
+      "required": ["item_id", "subtask_id", "text"],
+      "additionalProperties": false,
+    },
+  ),
+  completeSubtask(
+    wireName: "complete_subtask",
+    readOnly: false,
+    description: "Mark a subtask of a work item done.",
+    inputSchema: {
+      "type": "object",
+      "properties": {"agent_id": _agentId, "item_id": _itemId, "subtask_id": _subtaskId},
+      "required": ["item_id", "subtask_id"],
+      "additionalProperties": false,
+    },
+  ),
+  deleteSubtask(
+    wireName: "delete_subtask",
+    readOnly: false,
+    description: "Remove a subtask from a work item.",
+    inputSchema: {
+      "type": "object",
+      "properties": {"agent_id": _agentId, "item_id": _itemId, "subtask_id": _subtaskId},
+      "required": ["item_id", "subtask_id"],
+      "additionalProperties": false,
+    },
+  );
+
+  SesoriToolDefinition get definition =>
+      SesoriToolDefinition(name: wireName, description: description, readOnly: readOnly, inputSchema: inputSchema);
+}

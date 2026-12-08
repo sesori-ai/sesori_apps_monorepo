@@ -5,7 +5,6 @@ import "package:clock/clock.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
-import "package:sesori_bridge/src/repositories/models/session_notice.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_message_repository.dart";
 import "package:sesori_bridge/src/routing/get_agent_messages_handler.dart";
@@ -16,6 +15,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 import "package:test/test.dart";
 
+import "../../helpers/scripted_session_notices.dart";
 import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/test_database.dart";
 import "../routing/routing_test_helpers.dart";
@@ -24,7 +24,7 @@ void main() {
   late AppDatabase db;
   late SesoriAgentRepository agents;
   late SesoriMessageRepository repository;
-  late _Notices notices;
+  late ScriptedSessionNotices notices;
   late SesoriMessageService service;
   late MessageToolGroup group;
   late SesoriAgent seo;
@@ -94,7 +94,7 @@ void main() {
       dao: SesoriToolRecordDao(database: db),
       clock: ticking,
     );
-    notices = _Notices();
+    notices = ScriptedSessionNotices();
     service = SesoriMessageService(agents: agents, messages: repository, notices: notices);
     group = MessageToolGroup(messages: service);
 
@@ -245,19 +245,19 @@ void main() {
   });
 
   test("a dropped delivery stays unsent for the next delivery and for startup", () async {
-    notices.mode = _Mode.drop;
+    notices.mode = ScriptedNoticeMode.drop;
     await messageSeo("First.");
     expect(notices.sent, isEmpty);
     expect((await conversationOf(agentId: seo.id)).single.sentAt, isNull);
 
-    notices.mode = _Mode.send;
+    notices.mode = ScriptedNoticeMode.send;
     await messageSeo("Second.");
     expect(notices.sent.single.notice.summary, "First.\n\n---\n\nSecond.");
 
-    notices.mode = _Mode.drop;
+    notices.mode = ScriptedNoticeMode.drop;
     final reply = await call(tool: "message_sesori", sessionId: "seo", arguments: {"text": "On it."});
     expect(reply, isA<SesoriToolSuccess>());
-    notices.mode = _Mode.send;
+    notices.mode = ScriptedNoticeMode.send;
     await service.resumePending(agentId: null);
 
     expect(notices.sent.last.sessionId, "orchestrator-a");
@@ -267,9 +267,9 @@ void main() {
   });
 
   test("a crash between the send and its record sends that message at most once more", () async {
-    notices.mode = _Mode.crashAfterSend;
+    notices.mode = ScriptedNoticeMode.crashAfterSend;
     await messageSeo("First.");
-    notices.mode = _Mode.send;
+    notices.mode = ScriptedNoticeMode.send;
 
     await service.resumePending(agentId: null);
     await service.resumePending(agentId: null);
@@ -308,57 +308,4 @@ void main() {
       expect(response.status, 404);
     }
   });
-}
-
-enum _Mode() {
-  send,
-
-  /// The send fails, so its onSent never runs.
-  drop,
-
-  /// The send succeeds, then the bridge stops before onSent.
-  crashAfterSend,
-}
-
-/// Builds each notice on the spot and ends it as [mode] says.
-class _Notices() implements SessionNoticeService {
-  final List<({String sessionId, SessionNotice notice, SessionNoticeTiming timing})> sent = [];
-  final List<SessionNoticeOutcome> outcomes = [];
-  _Mode mode = _Mode.send;
-
-  @override
-  Future<SessionNoticeOutcome> deliver({
-    required String sessionId,
-    required SessionNoticeTiming timing,
-    required FutureOr<SessionNotice?> Function() build,
-    required Future<void> Function()? onSent,
-  }) async {
-    final outcome = await _deliver(sessionId: sessionId, timing: timing, build: build, onSent: onSent);
-    outcomes.add(outcome);
-    return outcome;
-  }
-
-  Future<SessionNoticeOutcome> _deliver({
-    required String sessionId,
-    required SessionNoticeTiming timing,
-    required FutureOr<SessionNotice?> Function() build,
-    required Future<void> Function()? onSent,
-  }) async {
-    final notice = await build();
-    if (notice == null) return SessionNoticeOutcome.nothingToSend;
-    switch (mode) {
-      case _Mode.drop:
-        return SessionNoticeOutcome.dropped;
-      case _Mode.crashAfterSend:
-        sent.add((sessionId: sessionId, notice: notice, timing: timing));
-        return SessionNoticeOutcome.sent;
-      case _Mode.send:
-        sent.add((sessionId: sessionId, notice: notice, timing: timing));
-        await onSent?.call();
-        return SessionNoticeOutcome.sent;
-    }
-  }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
