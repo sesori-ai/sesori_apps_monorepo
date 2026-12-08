@@ -1,3 +1,5 @@
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
+    show parseSesoriToolDetail, withSesoriToolDetail;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
@@ -181,7 +183,7 @@ extension PluginMessagePartMapping on PluginMessagePart {
         tool: tool ?? "",
         state: state.toShared(retainSummary: false),
         sesoriTool: sesoriTool,
-        sesoriDetail: null,
+        sesoriDetail: sesoriTool == null ? null : _sesoriToolDetailOf(output: state.output),
       ),
     PluginMessagePartSubtask(
       :final id,
@@ -279,4 +281,33 @@ extension PluginQueuedPromptMapping on PluginQueuedPrompt {
 extension PluginQueuedPromptsMapping on Iterable<PluginQueuedPrompt> {
   List<QueuedSessionPrompt> toSharedQueuedPrompts() =>
       map((prompt) => prompt.toSharedQueuedPrompt()).toList(growable: false);
+}
+
+extension SesoriToolDetailResultMapper on SesoriToolDetail {
+  /// The result [text] of a Sesori tool, with this detail on the line
+  /// [PluginMessagePartMapping.toShared] reads back into
+  /// [MessagePartTool.sesoriDetail].
+  String appendedTo({required String text}) {
+    final json = toJson();
+    return switch (json.remove("kind")) {
+      final String kind => withSesoriToolDetail(text: text, detail: (kind: kind, payload: json)),
+      final kind => throw StateError("A Sesori tool detail wrote its kind as $kind"),
+    };
+  }
+}
+
+/// The only place a Sesori tool's detail line becomes a [SesoriToolDetail].
+/// It is read from the plugin's own output, before the shared part drops it.
+/// A detail this bridge cannot read shows as the tool call alone.
+SesoriToolDetail? _sesoriToolDetailOf({required String? output}) {
+  if (output == null) return null;
+  final parsed = parseSesoriToolDetail(output: output);
+  if (parsed == null) return null;
+  final (:kind, :payload) = parsed.detail;
+  try {
+    return SesoriToolDetail.fromJson({...payload, "kind": kind});
+  } on Object catch (error, stackTrace) {
+    Log.w("Showing a Sesori tool call of kind $kind without its detail", error, stackTrace);
+    return null;
+  }
 }

@@ -110,7 +110,7 @@ extension PluginMessageWithPartsMapper on PluginMessageWithParts {
         ),
         (final message, _) => message.toSharedMessage(sessionId: sessionId),
       },
-      parts: [for (final part in visibleParts) part.toShared(sessionId: sessionId).withoutSesoriFrames()],
+      parts: [for (final part in visibleParts) part.toShared(sessionId: sessionId).withoutNoticeFrame()],
     );
   }
 }
@@ -158,18 +158,6 @@ extension SesoriNoticeFrameMapper on SesoriNotice {
   }
 }
 
-extension SesoriToolDetailResultMapper on SesoriToolDetail {
-  /// The result [text] of a Sesori tool, with this detail on the line
-  /// [MessagePartSesoriFrames.withoutSesoriFrames] reads back from the part.
-  String appendedTo({required String text}) {
-    final json = toJson();
-    return switch (json.remove("kind")) {
-      final String kind => withSesoriToolDetail(text: text, detail: (kind: kind, payload: json)),
-      final kind => throw StateError("A Sesori tool detail wrote its kind as $kind"),
-    };
-  }
-}
-
 extension PluginMessagePartSystemContext on PluginMessagePart {
   /// This part without the bridge's notes, or `null` when the notes were
   /// all it held. Live parts carry no role, so history and the live path strip
@@ -184,46 +172,23 @@ extension PluginMessagePartSystemContext on PluginMessagePart {
   }
 }
 
-extension MessagePartSesoriFrames on MessagePart {
-  /// This part as the user sees it. A Sesori notice shows as its summary only,
-  /// with what the notice refers to: the page it settles, so the line can
-  /// reopen it, or the side chat it merged, so the summary can show folded. A
-  /// call to one of Sesori's own tools shows its result without the detail
-  /// line, which becomes [MessagePartTool.sesoriDetail]. Text-based for the
-  /// same reason as [PluginMessagePartSystemContext.withoutSystemContext].
-  MessagePart withoutSesoriFrames() {
+extension MessagePartNoticeFrame on MessagePart {
+  /// This part with only its summary when it is a Sesori notice, which shows
+  /// to the user as that text, and with what the notice refers to: the page it
+  /// settles, so the line can reopen it, or the side chat it merged, so the
+  /// summary can show folded. Text-based for the same reason as
+  /// [PluginMessagePartSystemContext.withoutSystemContext].
+  MessagePart withoutNoticeFrame() {
     final part = this;
-    if (part case MessagePartText(:final text)) {
-      final notice = parseSessionNotice(text: text);
-      if (notice == null) return part;
-      final reference = notice.reference;
-      return part.copyWith(
-        text: notice.summary,
-        noticePageRequestId: reference is SessionNoticePage ? reference.requestId : null,
-        mergedSideChatExchanges: reference is SessionNoticeSideChatMerge ? reference.exchangeCount : null,
-      );
-    }
-    if (part case MessagePartTool(sesoriTool: _?, state: ToolStateFull(output: final output?) && final state)) {
-      final parsed = parseSesoriToolDetail(output: output);
-      if (parsed == null) return part;
-      return part.copyWith(
-        state: state.copyWith(output: parsed.text),
-        sesoriDetail: _sesoriToolDetailOf(frame: parsed.detail),
-      );
-    }
-    return part;
-  }
-}
-
-/// The only place a Sesori tool's detail line becomes a [SesoriToolDetail]. A
-/// kind this bridge does not know, or a payload that does not fit its kind,
-/// shows as the tool call alone.
-SesoriToolDetail _sesoriToolDetailOf({required SessionNoticeFrame frame}) {
-  try {
-    return SesoriToolDetail.fromJson({...frame.payload, "kind": frame.kind});
-  } on Object catch (error, stackTrace) {
-    Log.w("Showing a Sesori tool call of kind ${frame.kind} without its detail", error, stackTrace);
-    return const SesoriToolDetail.unknown();
+    if (part is! MessagePartText) return part;
+    final notice = parseSessionNotice(text: part.text);
+    if (notice == null) return part;
+    final reference = notice.reference;
+    return part.copyWith(
+      text: notice.summary,
+      noticePageRequestId: reference is SessionNoticePage ? reference.requestId : null,
+      mergedSideChatExchanges: reference is SessionNoticeSideChatMerge ? reference.exchangeCount : null,
+    );
   }
 }
 

@@ -228,7 +228,9 @@ class BridgeEventMapper({
   /// runes, or the original part if no truncation is needed.
   /// Uses rune-based truncation to avoid splitting UTF-16 surrogate pairs.
   PluginMessagePart _truncateToolOutput(PluginMessagePart part) {
-    if (part case PluginMessagePartTool(:final state)) {
+    // A Sesori tool keeps its whole result: its detail line comes last, and the
+    // shared part drops a non-shell tool's output once the detail is read.
+    if (part case PluginMessagePartTool(:final state, sesoriTool: null)) {
       final output = state.output;
       if (output != null && output.length > maxToolOutputLength) {
         return part.copyWith(

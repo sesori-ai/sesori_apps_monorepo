@@ -1,7 +1,7 @@
 import "package:sesori_shared/sesori_shared.dart" show SesoriToolDetail;
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 
-import "../../../../repositories/mappers/plugin_message_mapper.dart";
+import "../../../../repositories/mappers/plugin_to_shared_mapping.dart";
 
 import "../../../../repositories/models/sesori_tool_group_ids.dart";
 import "../../../../services/sesori_message_service.dart";
