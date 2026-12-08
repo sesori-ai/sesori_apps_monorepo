@@ -20,6 +20,22 @@ const Map<String, Object?> _itemDetails = {
   "type": "string",
   "description": "The item's details, up to 16,000 characters.",
 };
+const Map<String, Object?> _script = {
+  "type": "string",
+  "description":
+      "Instead of a schedule: a shell command line run every every_minutes minutes in the owner's folder, with a "
+      "60-second limit. Each time it exits 0 and prints something, the duty fires with what it printed (its first "
+      "4 KB, or its last lines when it prints over 16 KB) after the item's details; otherwise nothing happens, so print only what is new. It can keep what it "
+      "has seen in the folder the environment variable SESORI_DUTY_STATE_DIR names; SESORI_DUTY_ID holds the "
+      "duty's id. Three failed runs in a row tell Sesori once. Only a session set to approve everything can set "
+      "it, and it runs only while its owner's session approves everything. Up to 16,000 characters.",
+};
+const Map<String, Object?> _everyMinutes = {
+  "type": "integer",
+  "minimum": 1,
+  "maximum": 10080,
+  "description": "How often script runs, in minutes, up to a week. Required with script.",
+};
 const Map<String, Object?> _itemSubtasks = {
   "type": "array",
   "items": {"type": "string"},
@@ -42,7 +58,8 @@ enum DutyTool({
     wireName: "list_duties",
     readOnly: true,
     description:
-        "List duties with their ids, owners, schedules and next fire: every duty of your profile for Sesori, the "
+        "List duties with their ids, owners, schedules or scripts and next fire: every duty of your profile for "
+        "Sesori, the "
         "duties you own for an agent.",
     inputSchema: {"type": "object", "properties": {}, "additionalProperties": false},
   ),
@@ -51,15 +68,18 @@ enum DutyTool({
     readOnly: false,
     description:
         "Sesori only. Create a duty: recurring work that, each time it is due, adds one item to its owner's work "
-        "list and tells the owner after its turn. The user sees duties in their Calendar.",
+        "list and tells the owner after its turn. It is due on a schedule, or when its script reports something "
+        "new. The user sees duties in their Calendar.",
     inputSchema: {
       "type": "object",
       "properties": {
         "name": {"type": "string", "description": "The duty's name, up to 200 characters."},
         "label": _label,
         "owner": {"type": "string", "description": "$_ownerDescription Defaults to yourself."},
-        "schedule": {...scheduleSchema, "description": scheduleDescription},
-        "time_zone": {"type": "string", "description": timeZoneDescription},
+        "schedule": {...scheduleSchema, "description": "$scheduleDescription Give schedule or script."},
+        "time_zone": {"type": "string", "description": "$timeZoneDescription Required with schedule."},
+        "script": _script,
+        "every_minutes": _everyMinutes,
         "item_name": {
           "type": "string",
           "description": "The name of the item each fire adds, up to 200 characters. Defaults to the duty's name.",
@@ -68,7 +88,7 @@ enum DutyTool({
         "item_details": _itemDetails,
         "item_subtasks": _itemSubtasks,
       },
-      "required": ["name", "schedule", "time_zone"],
+      "required": ["name"],
       "additionalProperties": false,
     },
   ),
@@ -77,8 +97,9 @@ enum DutyTool({
     readOnly: false,
     description:
         "Change a duty; leave out what stays. Sesori changes any duty of its profile and alone changes its owner; "
-        "an agent changes the duties it owns. A new schedule or time zone, or turning it back on, counts its next "
-        "fire from now.",
+        "an agent changes the duties it owns. A new schedule, time zone, script or interval, or turning it back on, "
+        "counts its next fire from now. To turn a scheduled duty into a script duty, give script and "
+        "every_minutes, and the other way round schedule and time_zone.",
     inputSchema: {
       "type": "object",
       "properties": {
@@ -88,6 +109,8 @@ enum DutyTool({
         "owner": _owner,
         "schedule": {...scheduleSchema, "description": "Same as create_duty."},
         "time_zone": {"type": "string"},
+        "script": {"type": "string", "description": "Same as create_duty."},
+        "every_minutes": _everyMinutes,
         "item_name": {"type": "string"},
         "item_summary": _itemSummary,
         "item_details": _itemDetails,

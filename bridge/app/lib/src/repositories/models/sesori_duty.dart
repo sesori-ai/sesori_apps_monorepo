@@ -27,12 +27,17 @@ final class const SesoriDuty({
   required final DateTime updatedAt,
 });
 
-/// When a duty fires.
-@Freezed(unionKey: "kind", fromJson: true, toJson: true, copyWith: false)
+/// When a duty fires. Rows saved while `scheduled` was the only kind carry no
+/// `kind`, hence the fallback.
+@Freezed(unionKey: "kind", fallbackUnion: "scheduled", fromJson: true, toJson: true, copyWith: false)
 sealed class DutyCadence with _$DutyCadence {
   /// On [schedule], whose wall-clock times are in [timeZone], as a scheduled
   /// task's.
   const factory scheduled({required TaskSchedule schedule, required String timeZone}) = DutyCadenceScheduled;
+
+  /// Whenever the shell command [script], run every [everyMinutes] minutes,
+  /// exits 0 and prints something; what it prints is the fire's details.
+  const factory script({required String script, required int everyMinutes}) = DutyCadenceScript;
 
   factory fromJson(Map<String, dynamic> json) => _$DutyCadenceFromJson(json);
 }
@@ -78,11 +83,24 @@ final class const DutyEdit({
   required final String? name,
   required final String? label,
   required final DutyOwner? owner,
-  required final TaskSchedule? schedule,
-  required final String? timeZone,
+  required final DutyCadenceEdit? cadence,
   required final String? itemName,
   required final String? itemSummary,
   required final String? itemDetails,
   required final List<String>? itemSubtasks,
   required final bool? enabled,
 });
+
+/// How an edit changes a duty's cadence; a null field keeps its value. A
+/// duty turned from one kind to the other needs every field of the new kind.
+sealed class const DutyCadenceEdit();
+
+final class const DutyCadenceEditScheduled({
+  required final TaskSchedule? schedule,
+  required final String? timeZone,
+}) extends DutyCadenceEdit;
+
+final class const DutyCadenceEditScript({
+  required final String? script,
+  required final int? everyMinutes,
+}) extends DutyCadenceEdit;

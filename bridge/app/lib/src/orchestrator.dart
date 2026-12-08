@@ -90,6 +90,7 @@ import "repositories/bridge_settings_repository.dart";
 import "repositories/catalog_import_repository.dart";
 import "repositories/chat_history_repository.dart";
 import "repositories/duty_repository.dart";
+import "repositories/duty_state_repository.dart";
 import "repositories/external_action_repository.dart";
 import "repositories/filesystem_repository.dart";
 import "repositories/form_repository.dart";
@@ -271,6 +272,7 @@ import "services/chat_history_service.dart";
 import "services/check_in_service.dart";
 import "services/deleted_session_storage_cleanup_service.dart";
 import "services/desktop_update_restart_service.dart";
+import "services/duty_script_service.dart";
 import "services/duty_service.dart";
 import "services/inbox_answer_notice_builder.dart";
 import "services/inbox_service.dart";
@@ -1113,11 +1115,25 @@ class Orchestrator({
       workList: workListService,
       notices: sessionNoticeService,
       learning: learningService,
+      autoApproval: permissionAutoApprovalService,
       calculator: scheduledTaskOccurrenceCalculator,
       commands: scheduledCommandService,
       clock: clock,
     );
-    final scheduledTaskTimer = ScheduledTaskTimerListener(service: scheduledTaskRunService, duties: dutyService);
+    final dutyScriptService = DutyScriptService(
+      duties: dutyService,
+      agents: _sesoriAgents,
+      sessions: sessionRepository,
+      states: DutyStateRepository(files: const FilesystemApi(), directoryOf: sesoriDutyStateDirectory),
+      commands: scheduledCommandService,
+      notices: sessionNoticeService,
+      autoApproval: permissionAutoApprovalService,
+    );
+    final scheduledTaskTimer = ScheduledTaskTimerListener(
+      service: scheduledTaskRunService,
+      duties: dutyService,
+      scripts: dutyScriptService,
+    );
     final inboxService = InboxService(
       agents: _sesoriAgents,
       profiles: _sesoriProfiles,
@@ -1407,6 +1423,7 @@ class Orchestrator({
       scheduledTaskService: scheduledTaskService,
       scheduledTaskRunService: scheduledTaskRunService,
       dutyService: dutyService,
+      dutyScriptService: dutyScriptService,
       pullRequestWatchesChanged: pullRequestWatchService.watchesChanged,
       scheduledTaskTimer: scheduledTaskTimer,
       scheduledTaskFailurePushListener: scheduledTaskFailurePushListener,
@@ -1570,6 +1587,7 @@ class OrchestratorSession._({
   required final ScheduledTaskService _scheduledTaskService,
   required final ScheduledTaskRunService _scheduledTaskRunService,
   required final DutyService _dutyService,
+  required final DutyScriptService _dutyScriptService,
   required Stream<Set<String>> pullRequestWatchesChanged,
   required final ScheduledTaskTimerListener _scheduledTaskTimer,
   required final ScheduledTaskFailurePushListener _scheduledTaskFailurePushListener,
@@ -2116,6 +2134,7 @@ class OrchestratorSession._({
       attempt(_scheduledTaskService.dispose),
       attempt(_scheduledTaskRunService.dispose),
       attempt(_dutyService.dispose),
+      attempt(_dutyScriptService.dispose),
       // Kills running commands so shutdown does not wait out their timeout.
       attempt(_scheduledCommandService.dispose),
       attempt(_agentApprovalRepository.dispose),
