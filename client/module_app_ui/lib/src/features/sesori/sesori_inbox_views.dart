@@ -559,7 +559,7 @@ class _CantDoSheetState() extends State<_CantDoSheet> {
                 hierarchy: PregoButtonsSolidHierarchy.secondary,
                 size: PregoButtonsSolidSize.lg,
                 fullWidth: true,
-                onPressed: () => Navigator.of(context).pop(),
+                onPressed: _sending ? null : () => Navigator.of(context).pop(),
               ),
               primary: PregoButtonsSolid(
                 key: const Key("sesori-cant-do-send"),
