@@ -7,7 +7,8 @@ read the computer's scheduled tasks, their runs and a run's transcript, propose 
 their phone, send the user a page of questions, set wake-ups for their own session, and have the bridge watch a
 GitHub pull request ([pull request monitor](pull-request-monitor.md)), through the same bridge services the app uses.
 The tools come in groups the user can turn off one by one: `tasks`, `pages`, `wake_ups` and `pr_monitor`. The
-`agents` group has no switch and reaches only Sesori's own sessions, its orchestrator and its long-lived agents.
+`agents`, `messages`, `work` and `inbox` groups have no switch and reach only Sesori's own sessions, its orchestrator
+and its long-lived agents.
 The server is streamable HTTP on `127.0.0.1` with an ephemeral port, JSON responses only, and a per-launch bearer token
 that names the calling session. The `agent-tools` master switch (default on, "Sesori tools" in the app) decides
 whether launches get a token at all.
