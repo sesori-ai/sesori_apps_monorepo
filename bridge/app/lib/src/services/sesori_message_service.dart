@@ -4,6 +4,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolCaller;
 
+import "../repositories/mappers/sesori_message_mapper.dart";
 import "../repositories/models/sesori_agent.dart";
 import "../repositories/models/sesori_message.dart";
 import "../repositories/models/session_notice.dart";
@@ -100,7 +101,11 @@ class SesoriMessageService({
       }
       await Future.wait(deliveries);
     } on Object catch (error, stackTrace) {
-      Log.w("Could not resume the waiting Sesori messages${agentId == null ? "" : " of agent $agentId"}", error, stackTrace);
+      Log.w(
+        "Could not resume the waiting Sesori messages${agentId == null ? "" : " of agent $agentId"}",
+        error,
+        stackTrace,
+      );
     }
   }
 
@@ -111,14 +116,7 @@ class SesoriMessageService({
     if (agent == null || agent.role != SesoriAgentRole.agent) return null;
     return SesoriAgentMessageList(
       messages: [
-        for (final message in await _messages.messagesOf(agentSessionId: agent.sessionId))
-          SesoriAgentMessage(
-            id: message.id,
-            direction: message.direction,
-            text: message.text,
-            createdAt: message.createdAt.millisecondsSinceEpoch,
-            sentAt: message.sentAt?.millisecondsSinceEpoch,
-          ),
+        for (final message in await _messages.messagesOf(agentSessionId: agent.sessionId)) message.toAgentMessage(),
       ],
     );
   }
