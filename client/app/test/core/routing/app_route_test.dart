@@ -67,6 +67,48 @@ void main() {
     }
   });
 
+  group("unmatched locations", () {
+    GoRouter buildRouter({required String initialLocation}) {
+      late final GoRouter router;
+      router = GoRouter(
+        initialLocation: initialLocation,
+        redirect: (context, state) => redirectUnmatchedColdStart(state: state, router: router),
+        onException: (context, state, router) => logUnmatchedRoute(uri: state.uri),
+        routes: [
+          GoRoute(path: AppRouteDef.splash.path, builder: (_, _) => const Text("splash")),
+          GoRoute(path: AppRouteDef.home.path, builder: (_, _) => const Text("home")),
+        ],
+      );
+      addTearDown(router.dispose);
+      return router;
+    }
+
+    testWidgets("a cold start from an unmatched deep link starts at splash, not an error page", (tester) async {
+      final router = buildRouter(initialLocation: "/link/private-path?token=private-token");
+
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      expect(find.text("Page Not Found"), findsNothing);
+      await tester.pumpAndSettle();
+
+      expect(find.text("Page Not Found"), findsNothing);
+      expect(find.text("splash"), findsOneWidget);
+      expect(router.routerDelegate.currentConfiguration.uri.path, AppRouteDef.splash.path);
+    });
+
+    testWidgets("an unmatched link while a route is shown keeps that route", (tester) async {
+      final router = buildRouter(initialLocation: AppRouteDef.home.path);
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      await tester.pumpAndSettle();
+
+      router.go("/link/private-path?token=private-token");
+      await tester.pumpAndSettle();
+
+      expect(find.text("Page Not Found"), findsNothing);
+      expect(find.text("home"), findsOneWidget);
+      expect(router.routerDelegate.currentConfiguration.uri.path, AppRouteDef.home.path);
+    });
+  });
+
   group("AppRoute.buildPath", () {
     test("returns raw path for parameterless routes", () {
       expect(const AppRoute.splash().buildPath(), "/splash");
