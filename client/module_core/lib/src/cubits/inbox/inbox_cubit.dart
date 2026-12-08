@@ -186,9 +186,13 @@ class InboxCubit({
     };
     if (profileId == _profileId) return;
     _profileId = profileId;
-    // Sesori's home shows no lists without an open profile.
-    if (profileId == null) return;
     emit(const InboxState.loading());
+    // Without an open profile there is nothing to list, and a load still on
+    // its way belongs to the profile that closed.
+    if (profileId == null) {
+      _loads++;
+      return;
+    }
     unawaited(_load());
   }
 

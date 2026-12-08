@@ -74,6 +74,32 @@ void main() {
     verifyNever(() => repository.openPage(pageId: "page"));
   });
 
+  test("shows the page as opening froze it, with questions added just before", () async {
+    const frozen = PendingPage(
+      id: "page",
+      sessionId: "orchestrator",
+      displaySessionId: null,
+      title: "Ship it, and when?",
+      intro: null,
+      sections: [],
+    );
+    final loads = [
+      _entry(openedAt: null, state: const SesoriInboxPageState.pending()),
+      const SesoriInboxPage(
+        page: frozen,
+        priority: SesoriInboxPriority.normal,
+        forAgent: null,
+        createdAt: 1,
+        openedAt: 2,
+        state: SesoriInboxPageState.pending(),
+      ),
+    ];
+    when(() => repository.loadInbox(profileId: "main")).thenAnswer(
+      (_) async => ApiResponse.success(SesoriInbox(pages: [loads.removeAt(0)], todos: const [])),
+    );
+    expect(await source.lookup(), const PageLookupResponse.pending(page: frozen));
+  });
+
   test("shows an answered page with its answers, and a page no longer listed as missing", () async {
     const answers = [
       PageAnswer(

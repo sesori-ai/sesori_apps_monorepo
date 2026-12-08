@@ -24,24 +24,34 @@ class InboxQuestionPageSource({
 
   @override
   Future<PageLookupResponse> lookup() async {
+    final entry = await _entry();
+    if (entry case SesoriInboxPage(state: SesoriInboxPagePending(), openedAt: null)) {
+      if (await _repository.openPage(pageId: pageId) case ErrorResponse(:final error)) throw error;
+      // Opening freezes the page, so load it again: an agent may have added
+      // questions since the load above.
+      return _respond(entry: await _entry());
+    }
+    return _respond(entry: entry);
+  }
+
+  Future<SesoriInboxPage?> _entry() async {
     final inbox = switch (await _repository.loadInbox(profileId: profileId)) {
       SuccessResponse(:final data) => data,
       ErrorResponse(:final error) => throw error,
     };
-    final entry = inbox.pages.where((page) => page.page.id == pageId).firstOrNull;
-    if (entry == null) return const PageLookupMissing();
-    switch (entry.state) {
-      case SesoriInboxPagePending():
-        if (entry.openedAt == null) {
-          if (await _repository.openPage(pageId: pageId) case ErrorResponse(:final error)) throw error;
-        }
-        return PageLookupPending(page: entry.page);
-      case SesoriInboxPageAnswered(:final answers, :final note):
-        return PageLookupAnswered(page: entry.page, answers: answers, note: note);
-      case SesoriInboxPageUnknown():
-        return const PageLookupUnknown();
-    }
+    return inbox.pages.where((page) => page.page.id == pageId).firstOrNull;
   }
+
+  PageLookupResponse _respond({required SesoriInboxPage? entry}) => switch (entry) {
+    null => const PageLookupMissing(),
+    SesoriInboxPage(state: SesoriInboxPagePending(), :final page) => PageLookupPending(page: page),
+    SesoriInboxPage(state: SesoriInboxPageAnswered(:final answers, :final note), :final page) => PageLookupAnswered(
+      page: page,
+      answers: answers,
+      note: note,
+    ),
+    SesoriInboxPage(state: SesoriInboxPageUnknown()) => const PageLookupUnknown(),
+  };
 
   @override
   Future<PageSubmitResult> submit({required PendingPage page, required PageDraft draft}) async {
