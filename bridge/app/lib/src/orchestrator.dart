@@ -1056,7 +1056,7 @@ class Orchestrator({
         dao: SesoriTodoDao(database: _database),
         clock: clock,
       ),
-      composer: pageDraftComposer,
+      pageDrafts: pageDraftService,
       validator: const PageSubmissionValidator(),
     );
     final inboxPushListener = InboxPushListener(
