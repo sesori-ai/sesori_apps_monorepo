@@ -25,6 +25,8 @@ import "tables/scheduled_task_runs_table.dart";
 import "tables/scheduled_tasks_table.dart";
 import "tables/sesori_agents_table.dart";
 import "tables/sesori_profiles_table.dart";
+import "tables/sesori_question_pages_table.dart";
+import "tables/sesori_todos_table.dart";
 import "tables/sesori_tool_records_table.dart";
 import "tables/sesori_tool_session_records_table.dart";
 import "tables/session_continuation_table.dart";
@@ -61,6 +63,8 @@ part "database.g.dart";
     SesoriToolRecordsTable,
     SesoriProfilesTable,
     SesoriAgentsTable,
+    SesoriQuestionPagesTable,
+    SesoriTodosTable,
   ],
   daos: [ProjectsDao, SessionDao, CatalogHydrationsDao],
 )
@@ -68,7 +72,7 @@ class AppDatabase(super.e) extends _$AppDatabase {
   static const _readPoolSize = 4;
 
   @override
-  int get schemaVersion => 36;
+  int get schemaVersion => 37;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -452,6 +456,13 @@ class AppDatabase(super.e) extends _$AppDatabase {
         await m.createTable(schema.sesoriAgents);
         await m.createIndex(schema.idxSesoriAgentsSession);
         await m.createIndex(schema.idxSesoriAgentsOneOrchestrator);
+      },
+      from36To37: (m, schema) async {
+        // Nobody filed a question page or To-do before v37, so both tables start empty.
+        await m.createTable(schema.sesoriQuestionPages);
+        await m.createIndex(schema.idxSesoriQuestionPagesProfileStatus);
+        await m.createTable(schema.sesoriTodos);
+        await m.createIndex(schema.idxSesoriTodosProfileStatus);
       },
     ),
     beforeOpen: (details) async {

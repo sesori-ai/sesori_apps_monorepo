@@ -49,18 +49,24 @@ class SesoriProfileRepository._({
 
   /// Every profile, archived ones included, oldest first.
   Future<List<SesoriProfile>> listProfiles() async {
-    return [
-      for (final row in await _dao.listProfiles())
-        SesoriProfile(
-          id: row.id,
-          name: row.name,
-          orchestratorPluginId: row.orchestratorPluginId,
-          createdAt: DateTime.fromMillisecondsSinceEpoch(row.createdAt, isUtc: true),
-          archivedAt: switch (row.archivedAt) {
-            final archivedAt? => DateTime.fromMillisecondsSinceEpoch(archivedAt, isUtc: true),
-            null => null,
-          },
-        ),
-    ];
+    return [for (final row in await _dao.listProfiles()) _fromRow(row: row)];
+  }
+
+  Future<SesoriProfile?> profileById({required String id}) async {
+    final row = await _dao.getProfile(id: id);
+    return row == null ? null : _fromRow(row: row);
+  }
+
+  static SesoriProfile _fromRow({required SesoriProfileDto row}) {
+    return SesoriProfile(
+      id: row.id,
+      name: row.name,
+      orchestratorPluginId: row.orchestratorPluginId,
+      createdAt: DateTime.fromMillisecondsSinceEpoch(row.createdAt, isUtc: true),
+      archivedAt: switch (row.archivedAt) {
+        final archivedAt? => DateTime.fromMillisecondsSinceEpoch(archivedAt, isUtc: true),
+        null => null,
+      },
+    );
   }
 }

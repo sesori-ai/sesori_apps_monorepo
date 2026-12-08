@@ -250,6 +250,8 @@ import "services/desktop_update_restart_service.dart";
 import "services/interrupted_turn_service.dart";
 import "services/mcp_authentication_service.dart";
 import "services/mcp_service.dart";
+import "services/page_draft_composer.dart";
+import "services/page_submission_validator.dart";
 import "services/pending_interaction_service.dart";
 import "services/permission_auto_approval_service.dart";
 import "services/plugin_lifecycle_service.dart";
@@ -945,12 +947,16 @@ class Orchestrator({
       notices: sessionNoticeService,
     );
     final agentPageRepository = AgentPageRepository(dao: AgentPagesDao(database: _database));
-    final agentPageService = AgentPageService(
-      pages: agentPageRepository,
-      sessions: sessionRepository,
+    final pageDraftComposer = PageDraftComposer(
       filesystem: filesystemRepository,
       images: pageImageRepository,
       imageReader: const AttachmentThumbnailBuilder(),
+    );
+    final agentPageService = AgentPageService(
+      pages: agentPageRepository,
+      sessions: sessionRepository,
+      composer: pageDraftComposer,
+      validator: const PageSubmissionValidator(),
       archive: archivedSessionValidator,
       notices: sessionNoticeService,
       noticeBuilder: const AgentPageAnswerNoticeBuilder(),

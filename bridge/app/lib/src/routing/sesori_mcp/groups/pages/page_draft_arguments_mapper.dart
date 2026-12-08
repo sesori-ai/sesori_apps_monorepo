@@ -1,0 +1,121 @@
+import "package:sesori_shared/sesori_shared.dart" show maxTranscriptImageBytes;
+import "package:sesori_tool_interface/sesori_tool_interface.dart"
+    show InvalidToolArguments, optionalToolText, requiredToolText;
+
+import "../../../../services/page_draft_composer.dart";
+import "../../models/sesori_mcp_tool_arguments.dart";
+
+/// Page tool arguments as [PageDraftComposer] takes them, and its problems
+/// as tool results, for every tool that takes a page.
+class const PageDraftArgumentsMapper() {
+  static const int _mebibyte = 1024 * 1024;
+
+  /// Where each nested page argument sits, keyed by the class checked
+  /// decoding reports: Freezed's generated `_<Model>` for each model, so a
+  /// renamed model fails to compile here instead of losing its place.
+  static final Map<String, String> nestedPlaces = {
+    "_$PageSectionArgument": "sections[].",
+    "_$PageQuestionArgument": "sections[].questions[].",
+    "_$PageOptionArgument": "sections[].questions[].options[].",
+    "_$PageImageArgument": "images[].",
+  };
+
+  /// Strict-schema providers fill fields they leave out with "", so an empty
+  /// optional text reads as absent, an empty required one as missing, and an
+  /// image with neither a path nor a caption as no image.
+  PageDraft draft({required String title, required String? intro, required List<PageSectionArgument> sections}) {
+    return PageDraft(
+      title: requiredToolText(value: title, field: "title"),
+      intro: optionalToolText(value: intro),
+      sections: this.sections(sections: sections),
+    );
+  }
+
+  List<PageSectionDraft> sections({required List<PageSectionArgument> sections}) {
+    return [
+      for (final (sectionIndex, section) in sections.indexed)
+        PageSectionDraft(
+          heading: optionalToolText(value: section.heading),
+          body: optionalToolText(value: section.body),
+          images: _pageImages(images: section.images ?? const [], field: "sections[$sectionIndex].images"),
+          questions: [
+            for (final (questionIndex, question) in (section.questions ?? const <PageQuestionArgument>[]).indexed)
+              _pageQuestion(question: question, field: "sections[$sectionIndex].questions[$questionIndex]"),
+          ],
+        ),
+    ];
+  }
+
+  String problemText({required PageDraftProblem problem}) {
+    return switch (problem) {
+      PageOverLimit(limit: PageLimit.titleLength) =>
+        "title is longer than ${PageDraftComposer.maxTitleLength} characters.",
+      PageOverLimit(limit: PageLimit.images) => "The page has more than ${PageDraftComposer.maxImages} images.",
+      PageOverLimit(limit: PageLimit.questions) =>
+        "The page has more than ${PageDraftComposer.maxQuestions} questions.",
+      PageOverLimit(limit: PageLimit.imageBytes) =>
+        "The page's images are over ${PageDraftComposer.maxPageImageBytes ~/ _mebibyte} MiB together.",
+      PageTooManyOptions(:final questionId) =>
+        "Question $questionId has more than ${PageDraftComposer.maxOptions} options.",
+      PageDuplicateQuestionId(:final questionId) => "Two questions have the id $questionId.",
+      PageDuplicateOptionId(:final questionId, :final optionId) =>
+        "Question $questionId has two options with the id $optionId.",
+      PageImageRejected(:final path, :final problem) => switch (problem) {
+        PageImageProblem.notAbsolute => "Image path $path is not absolute.",
+        PageImageProblem.missing => "No file at image path $path.",
+        PageImageProblem.denied => "The bridge may not read image path $path.",
+        PageImageProblem.tooLarge => "The image at $path is over ${maxTranscriptImageBytes ~/ _mebibyte} MiB.",
+        PageImageProblem.notImage => "The file at $path is not a png, jpg, gif or webp image.",
+      },
+    };
+  }
+
+  PageQuestionDraft _pageQuestion({required PageQuestionArgument question, required String field}) {
+    final options = [
+      for (final (index, option) in (question.options ?? const <PageOptionArgument>[]).indexed)
+        PageOptionDraft(
+          id: requiredToolText(value: option.id, field: "$field.options[$index].id"),
+          label: requiredToolText(value: option.label, field: "$field.options[$index].label"),
+          description: optionalToolText(value: option.description),
+          image: switch (option.image) {
+            final image? => _pageImage(image: image, field: "$field.options[$index].image"),
+            null => null,
+          },
+          recommended: option.recommended,
+        ),
+    ];
+    return PageQuestionDraft(
+      id: requiredToolText(value: question.id, field: "$field.id"),
+      title: requiredToolText(value: question.title, field: "$field.title"),
+      body: optionalToolText(value: question.body),
+      images: _pageImages(images: question.images ?? const [], field: "$field.images"),
+      kind: switch (question.kind) {
+        PageQuestionKindArgument.single || PageQuestionKindArgument.multiple when options.isEmpty =>
+          throw InvalidToolArguments(reason: "$field.options is required when its kind is ${question.kind.name}."),
+        PageQuestionKindArgument.single => PageSingleChoiceDraft(options: options),
+        PageQuestionKindArgument.multiple => PageMultipleChoiceDraft(options: options),
+        PageQuestionKindArgument.text when options.isEmpty => const PageTextDraft(),
+        PageQuestionKindArgument.text => throw InvalidToolArguments(
+          reason: "$field.options are only for single and multiple questions.",
+        ),
+      },
+      isRequired: question.required,
+    );
+  }
+
+  List<PageImageDraft> _pageImages({required List<PageImageArgument> images, required String field}) => [
+    for (final (index, image) in images.indexed) ?_pageImage(image: image, field: "$field[$index]"),
+  ];
+
+  /// [image] as the composer takes it, or null for an image with an empty
+  /// path and no caption, which is how strict-schema providers fill in one
+  /// they leave out.
+  PageImageDraft? _pageImage({required PageImageArgument image, required String field}) {
+    final caption = optionalToolText(value: image.caption);
+    if (caption == null && image.path.trim().isEmpty) return null;
+    return PageImageDraft(
+      path: requiredToolText(value: image.path, field: "$field.path"),
+      caption: caption,
+    );
+  }
+}
