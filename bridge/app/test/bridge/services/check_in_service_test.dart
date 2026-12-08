@@ -140,11 +140,7 @@ void main() {
 
     await passAt(DateTime(2026, 12, 8, 10));
     expect(checkedIn(), unorderedEquals(["sesori-a", "sesori-b"]));
-    // Asking without counting leaves the last turn of the day.
-    expect(await service.mayWake(sessionId: seo.sessionId), isTrue);
-    expect(await service.mayWake(sessionId: billing.sessionId), isTrue);
     expect(await service.allowProactive(sessionId: seo.sessionId), isTrue);
-    expect(await service.mayWake(sessionId: billing.sessionId), isFalse);
     expect(await service.allowProactive(sessionId: billing.sessionId), isFalse);
 
     await passAt(DateTime(2026, 12, 8, 23));

@@ -157,9 +157,8 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   agents and their lists, and the waiting pages and To-dos, act, and report briefly, naming the next check-in time
   moved past quiet hours. Agents get no timer check-ins.
 - An agent's own wake-up waits while the agent is paused, during quiet hours, less than a cadence after its last
-  allowed wake-up, or when the cap is used; it stays due and fires once allowed. The same rules are asked again right
-  before the send, which is when the wake-up counts: one held then (its agent paused, or the turn it waited on ran into
-  quiet hours) is not sent, a one-shot staying due and a repeating one skipping that time. Timer check-ins and agent wake-ups
+  allowed wake-up, or when the cap is used; it stays due, runs no command, and fires once allowed. An allowed one
+  counts when it comes due, before its command runs or it waits on a turn. Timer check-ins and agent wake-ups
   share one cap for the whole computer, counted per local day. Orchestrator wake-ups, duties, scripts, messages and
   answers neither wait nor count. A check-in that waited into quiet hours or past the cap is not sent.
 - The `inbox` tools are the orchestrator's only; an agent or any other session is refused, and `for_agent` must name

@@ -69,24 +69,18 @@ class CheckInService({
   }
 
   /// Whether the agent whose session is [sessionId] may wake now, for a
-  /// wake-up it set, without counting it. It may not while the agent is
-  /// paused, during quiet hours, less than a cadence after it last woke, or
-  /// once the cap is used up. Wake-ups of any other session, Sesori's
-  /// orchestrators included, are not limited here.
-  Future<bool> mayWake({required String sessionId}) => _wake(sessionId: sessionId, count: false);
-
-  /// Like [mayWake], asked right before the wake-up is sent, and counts it
-  /// toward the daily cap when it may.
-  Future<bool> allowProactive({required String sessionId}) => _wake(sessionId: sessionId, count: true);
-
-  Future<bool> _wake({required String sessionId, required bool count}) async {
+  /// wake-up it set. A wake-up that may counts toward the daily cap at once,
+  /// before its command runs or its turn waits; one that may not stays due:
+  /// the agent is paused, it is quiet hours, the agent woke less than a
+  /// cadence ago, or the cap is used up. Wake-ups of any other session,
+  /// Sesori's orchestrators included, are not limited here.
+  Future<bool> allowProactive({required String sessionId}) async {
     if (_agents.roleOfSession(sessionId: sessionId) != SesoriAgentRole.agent) return true;
     if ((await _agents.agentForSession(sessionId: sessionId))?.pause != null) return false;
     final now = _clock.now();
     final settings = _settings.currentSettings.checkIns;
     final last = _lastWakeUpAt[sessionId];
     if (last != null && now.difference(last) < Duration(minutes: settings.cadenceMinutes)) return false;
-    if (!count) return !_isQuiet(now: now, settings: settings) && _capLeft(now: now, settings: settings) > 0;
     if (!_take(now: now, settings: settings)) return false;
     _lastWakeUpAt[sessionId] = now;
     return true;

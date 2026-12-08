@@ -6,24 +6,14 @@ import "package:sesori_bridge/src/services/check_in_service.dart";
 import "scripted_session_notices.dart";
 import "sesori_roster_test_support.dart";
 
-/// Check-ins that let every wake-up through, or hold the sessions in [held],
-/// or those in [heldAtSend] only when asked right before the send.
-class FakeCheckIns({final Set<String> held = const {}, final Set<String> heldAtSend = const {}})
-    implements CheckInService {
+/// Check-ins that let every wake-up through, or hold the sessions in [held].
+class FakeCheckIns({final Set<String> held = const {}}) implements CheckInService {
   final List<String> asked = [];
-  final List<String> counted = [];
-
-  @override
-  Future<bool> mayWake({required String sessionId}) async {
-    asked.add(sessionId);
-    return !held.contains(sessionId);
-  }
 
   @override
   Future<bool> allowProactive({required String sessionId}) async {
-    if (held.contains(sessionId) || heldAtSend.contains(sessionId)) return false;
-    counted.add(sessionId);
-    return true;
+    asked.add(sessionId);
+    return !held.contains(sessionId);
   }
 
   @override
