@@ -16,6 +16,7 @@ _GhPullRequestDto _$GhPullRequestDtoFromJson(Map json) => _GhPullRequestDto(
     unknownValue: GhMergeableStateDto.unknown,
   ),
   headRefOid: json['headRefOid'] as String,
+  baseRefName: json['baseRefName'] as String,
   commits: GhCommitConnectionDto.fromJson(
     Map<String, dynamic>.from(json['commits'] as Map),
   ),

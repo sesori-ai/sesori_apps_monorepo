@@ -369,7 +369,7 @@ const String _pullRequestQuery =
 query(\$owner: String!, \$repo: String!, \$number: Int!) {
   repository(owner: \$owner, name: \$repo) {
     pullRequest(number: \$number) {
-      title url state mergeable headRefOid
+      title url state mergeable headRefOid baseRefName
       commits(last: 1) { nodes { commit { statusCheckRollup {
         contexts(first: 100) {
           pageInfo { hasNextPage endCursor }

@@ -60,6 +60,9 @@ sealed class PullRequestSnapshot with _$PullRequestSnapshot {
     required PullRequestMergeable mergeable,
     required String headSha,
 
+    /// The branch the PR merges into; a retarget withdraws the ready label.
+    required String baseBranch,
+
     /// Empty when the head commit has no CI at all.
     required List<PullRequestCheck> checks,
 

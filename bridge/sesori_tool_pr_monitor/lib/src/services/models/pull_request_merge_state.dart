@@ -19,6 +19,10 @@ sealed class PullRequestMergeState with _$PullRequestMergeState {
     /// The automatic merge attempt, for the next report only.
     required PullRequestMergeAttempt? mergeAttempt,
 
+    /// The base branch the PR was ready for, when a retarget withdrew the
+    /// ready label; for the next report only.
+    required String? retargetedFrom,
+
     /// Where the ready label's failed merge stands, or null when its merge
     /// has not failed. Until the label changes or a retry merges it, the PR
     /// waits for someone rather than for auto-merge.
@@ -37,6 +41,7 @@ sealed class PullRequestMergeState with _$PullRequestMergeState {
     retry: null,
     reportedRetry: null,
     mergeAttempt: null,
+    retargetedFrom: null,
     failedMerge: null,
     resetPending: false,
     restoreAfterReport: false,
