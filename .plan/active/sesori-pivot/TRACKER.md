@@ -1,0 +1,41 @@
+# Sesori pivot — Tracker
+
+Status values: `pending`, `in-progress`, `done`, `blocked`. Step details live in
+[PLAN.md](PLAN.md); 1.x leftovers for the later removal plan live in
+[CLEANUP.md](CLEANUP.md).
+
+| Step | Scope | Status |
+|---|---|---|
+| 1 | Raise the plan | in-progress |
+| 2 | Profiles, roster and the notice wire | pending |
+| 3 | Setup and the always-on grant | pending |
+| 4 | Guards and orchestrator recovery | pending |
+| 5 | Agent roster tools and instructions storage | pending |
+| 6 | Messaging outbox | pending |
+| 7 | Work lists | pending |
+| 8 | Duties and Calendar data | pending |
+| 9 | Pre-pivot tasks join Main | pending |
+| 10 | Duties triggered by a script | pending |
+| 11 | Inbox storage, tools, routes and push | pending |
+| 12 | Combined answers to Sesori | pending |
+| 13 | Check-ins | pending |
+| 14 | Spotting Sesori tool calls | pending |
+| 15 | Skills | pending |
+| 16 | More than one profile | pending |
+| 17 | Client foundation and version gate | pending |
+| 18 | Phone shell, tabs and first run | pending |
+| 19 | Profile switcher | pending |
+| 20 | Chat cards and folded agent talk | pending |
+| 21 | Questions and To-dos | pending |
+| 22 | Agents, the agent page and Calendar | pending |
+| 23 | Desktop D1 shell | pending |
+| 24 | Settings | pending |
+| 25 | Remove sessions and New session | pending |
+| 26 | Remove projects | pending |
+| 27 | Remove scheduled tasks | pending |
+| 28 | Remove fork and send-to-session | pending |
+| 29 | Remove search and prompts | pending |
+| 30 | Remove the PR screen and archived sessions | pending |
+| 31 | Remove desktop leftovers | pending |
+| 32 | Regression docs | pending |
+| 33 | Run the matrix and retire the plan | pending |
