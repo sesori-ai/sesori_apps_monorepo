@@ -8,7 +8,6 @@ import "package:theme_prego/module_prego.dart";
 import "../../../extensions/build_context_x.dart";
 import "../../../widgets/markdown_styles.dart";
 import "../file_preview/file_reference_code_syntax.dart";
-import "../session_detail_markdown_link_handler.dart";
 import "../widgets/request_option_tile.dart";
 import "question_page_image.dart";
 
@@ -26,13 +25,28 @@ enum QuestionPageIssue() {
   refused,
 }
 
+/// How links in a page's Markdown open: through the session for an agent's
+/// page, or only to the web for a page Sesori filed. The page's route
+/// provides it.
+class const QuestionPageLinks({super.key, required final MarkdownTapLinkCallback onTapLink, required super.child})
+    extends InheritedWidget {
+  static MarkdownTapLinkCallback of(BuildContext context) {
+    final links = context.getInheritedWidgetOfExactType<QuestionPageLinks>();
+    return (links ?? (throw StateError("QuestionPageLinks was not found in the widget tree"))).onTapLink;
+  }
+
+  @override
+  bool updateShouldNotify(QuestionPageLinks oldWidget) => false;
+}
+
 /// Agent-written Markdown in the chat's styles. Images in it render nothing,
 /// so the page never loads from the network; the agent shows images through
 /// the page's own image fields. Links open only when tapped.
 class const QuestionPageMarkdown({super.key, required final String data}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final onTapLink = buildSessionDetailMarkdownLinkTapHandler(context: context);
+    // ignore: no_slop_linter/prefer_required_named_parameters, callback signature is defined by MarkdownBody.onTapLink
+    void onTapLink(String text, String? href, String title) => QuestionPageLinks.of(context)(text, href, title);
     return MarkdownBody(
       data: data,
       selectable: false,

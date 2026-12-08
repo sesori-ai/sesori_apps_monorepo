@@ -223,6 +223,8 @@ import 'package:sesori_dart_core/src/routing/computer_switch_dispatcher.dart'
     as _i433;
 import 'package:sesori_dart_core/src/routing/notification_open_dispatcher.dart'
     as _i516;
+import 'package:sesori_dart_core/src/services/agent_question_page_source.dart'
+    as _i169;
 import 'package:sesori_dart_core/src/services/analytics_crawl_gate_service.dart'
     as _i317;
 import 'package:sesori_dart_core/src/services/attribution_service.dart'
@@ -245,6 +247,8 @@ import 'package:sesori_dart_core/src/services/foreground_notification_dispatcher
     as _i101;
 import 'package:sesori_dart_core/src/services/founder_call_service.dart'
     as _i1013;
+import 'package:sesori_dart_core/src/services/inbox_question_page_source.dart'
+    as _i954;
 import 'package:sesori_dart_core/src/services/installation_analytics_service.dart'
     as _i285;
 import 'package:sesori_dart_core/src/services/mcp_authentication_service.dart'
@@ -888,6 +892,14 @@ extension GetItInjectableX on _i174.GetIt {
       ),
       dispose: (i) => i.dispose(),
     );
+    gh.factoryParam<_i169.AgentQuestionPageSource, String, String>(
+      (requestId, sessionId) => _i169.AgentQuestionPageSource(
+        service: gh<_i578.PendingPageService>(),
+        connectionService: gh<_i369.ConnectionService>(),
+        requestId: requestId,
+        sessionId: sessionId,
+      ),
+    );
     gh.lazySingleton<_i102.BridgeSettingsRepository>(
       () => _i102.BridgeSettingsRepository(
         bridgeSettingsApi: gh<_i415.BridgeSettingsApi>(),
@@ -1081,6 +1093,13 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i72.MessageComposerRestoreService(
         images: gh<_i531.MessageImageRepository>(),
         filePreviews: gh<_i704.FilePreviewRepository>(),
+      ),
+    );
+    gh.factoryParam<_i954.InboxQuestionPageSource, String, String>(
+      (profileId, pageId) => _i954.InboxQuestionPageSource(
+        repository: gh<_i771.InboxRepository>(),
+        profileId: profileId,
+        pageId: pageId,
       ),
     );
     gh.lazySingleton<_i516.NotificationOpenDispatcher>(

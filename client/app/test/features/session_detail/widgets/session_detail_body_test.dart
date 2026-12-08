@@ -3252,6 +3252,8 @@ void main() {
     when(() => cubit.questionStream).thenAnswer((_) => questions.stream);
     final pageCubit = _MockPendingPageCubit();
     whenListen(pageCubit, const Stream<PendingPageState>.empty(), initialState: const PageLoading());
+    when(() => pageCubit.canDismiss).thenReturn(true);
+    when(() => pageCubit.requiresAnswers).thenReturn(true);
     final opened = <(String, String)>[];
 
     await tester.pumpWidget(

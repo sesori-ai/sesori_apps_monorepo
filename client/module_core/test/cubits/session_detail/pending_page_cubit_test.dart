@@ -57,12 +57,15 @@ void main() {
 
   PendingPageCubit create() {
     final cubit = PendingPageCubit(
-      service: PendingPageService(repository: repository, productAnalyticsService: analytics),
+      source: AgentQuestionPageSource(
+        service: PendingPageService(repository: repository, productAnalyticsService: analytics),
+        connectionService: connection,
+        requestId: page.id,
+        sessionId: "root",
+      ),
       drafts: drafts,
       filePreviews: previews,
       connectionService: connection,
-      requestId: page.id,
-      sessionId: "root",
     );
     addTearDown(cubit.close);
     return cubit;
@@ -170,12 +173,15 @@ void main() {
     });
     PendingPageCubit open({required String requestId}) {
       final cubit = PendingPageCubit(
-        service: PendingPageService(repository: repository, productAnalyticsService: analytics),
+        source: AgentQuestionPageSource(
+          service: PendingPageService(repository: repository, productAnalyticsService: analytics),
+          connectionService: connection,
+          requestId: requestId,
+          sessionId: "root",
+        ),
         drafts: drafts,
         filePreviews: previews,
         connectionService: connection,
-        requestId: requestId,
-        sessionId: "root",
       );
       addTearDown(cubit.close);
       return cubit;

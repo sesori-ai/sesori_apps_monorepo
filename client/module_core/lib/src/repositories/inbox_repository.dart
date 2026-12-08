@@ -25,6 +25,24 @@ class InboxRepository({required final InboxApi _api, required final ConnectionSe
   /// [profileId]'s question pages and To-dos.
   Future<ApiResponse<SesoriInbox>> loadInbox({required String profileId}) => _api.getInbox(profileId: profileId);
 
+  /// Stops Sesori adding questions to page [pageId], which the user opened.
+  Future<ApiResponse<SuccessEmptyResponse>> openPage({required String pageId}) =>
+      _api.openPage(request: OpenInboxPageRequest(pageId: pageId));
+
+  /// The user's answers to page [pageId]; some may be missing.
+  Future<ApiResponse<PageSubmitResult>> submitPage({
+    required String pageId,
+    required List<PageAnswer> answers,
+    required String? note,
+  }) => _api.submitPage(
+    request: SubmitInboxPageRequest(pageId: pageId, answers: answers, note: note),
+  );
+
+  Future<ApiResponse<TodoSettleResult>> settleTodo({required String todoId, required SesoriTodoOutcome outcome}) =>
+      _api.settleTodo(
+        request: SettleTodoRequest(todoId: todoId, outcome: outcome),
+      );
+
   /// How many of [profileId]'s question pages and To-dos wait for the user.
   Future<ApiResponse<InboxCounts>> loadCounts({required String profileId}) async {
     return switch (await loadInbox(profileId: profileId)) {
