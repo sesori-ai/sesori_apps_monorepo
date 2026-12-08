@@ -1,5 +1,8 @@
+import "package:bloc_test/bloc_test.dart";
+import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
+import "package:mocktail/mocktail.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -11,6 +14,48 @@ Widget _app({required Widget child}) => MaterialApp(
   supportedLocales: AppLocalizations.supportedLocales,
   home: Scaffold(body: child),
 );
+
+class _MockProjectListCubit() extends MockCubit<ProjectListState> implements ProjectListCubit;
+
+class _MockConnectionOverlayCubit() extends MockCubit<ConnectionOverlayState> implements ConnectionOverlayCubit;
+
+class _MockBridgeIdentityCubit() extends MockCubit<BridgeIdentityState> implements BridgeIdentityCubit;
+
+class _MockComputerSwitcherCubit() extends MockCubit<ComputerSwitcherState> implements ComputerSwitcherCubit;
+
+class _MockDesktopRestartOfferCubit() extends MockCubit<DesktopRestartOfferState> implements DesktopRestartOfferCubit;
+
+/// The header with the cubits its computer and Settings buttons read, the
+/// computer still being looked up.
+Widget _header() {
+  final projects = _MockProjectListCubit();
+  when(() => projects.state).thenReturn(const ProjectListState.loading());
+  final overlay = _MockConnectionOverlayCubit();
+  when(() => overlay.state).thenReturn(const ConnectionOverlayState.hidden(connected: true));
+  final identity = _MockBridgeIdentityCubit();
+  when(() => identity.state).thenReturn(const BridgeIdentityState.pending());
+  final switcher = _MockComputerSwitcherCubit();
+  when(() => switcher.state).thenReturn(const ComputerSwitcherState(computers: [], targetId: null, localId: null));
+  final restartOffer = _MockDesktopRestartOfferCubit();
+  when(() => restartOffer.state).thenReturn(const DesktopRestartOfferState.hidden());
+  return MultiBlocProvider(
+    providers: [
+      BlocProvider<ProjectListCubit>.value(value: projects),
+      BlocProvider<ConnectionOverlayCubit>.value(value: overlay),
+      BlocProvider<BridgeIdentityCubit>.value(value: identity),
+      BlocProvider<ComputerSwitcherCubit>.value(value: switcher),
+      BlocProvider<DesktopRestartOfferCubit>.value(value: restartOffer),
+    ],
+    child: SesoriHomeHeader(
+      profileName: "Main",
+      onAgents: () {},
+      onCalendar: () {},
+      onSwitchComputer: ({required bridgeId, required source}) {},
+      onManageComputers: ({required context}) {},
+      onSettings: () {},
+    ),
+  );
+}
 
 const _codex = SesoriEligibleHarness(pluginId: "codex", name: "Codex", available: true);
 const _claude = SesoriEligibleHarness(pluginId: "claude", name: "Claude Code", available: true);
@@ -26,19 +71,24 @@ void main() {
     );
 
     testWidgets("shows a badge for waiting items without moving the labels", (tester) async {
-      await tester.pumpWidget(bar(counts: null));
-      final labelsBefore = [
-        for (final label in ["Chat", "Questions", "To-dos"]) tester.getRect(find.text(label)),
+      // The glass bar paints its tabs in more than one layer, so every copy of
+      // each label and icon is measured.
+      List<Rect> layout() => [
+        for (final finder in [
+          for (final label in ["Chat", "Questions", "To-dos"]) find.text(label),
+          for (final tab in SesoriTab.values) find.byKey(Key("sesori-tab-${tab.name}")),
+        ])
+          for (final element in finder.evaluate()) tester.getRect(find.byElementPredicate((e) => e == element)),
       ];
+      await tester.pumpWidget(bar(counts: null));
+      final before = layout();
 
       await tester.pumpWidget(bar(counts: const InboxCounts(profileId: "main", questions: 3, todos: 120)));
       await tester.pumpAndSettle();
 
-      expect(find.text("3"), findsOneWidget);
-      expect(find.text("99+"), findsOneWidget);
-      expect([
-        for (final label in ["Chat", "Questions", "To-dos"]) tester.getRect(find.text(label)),
-      ], labelsBefore);
+      expect(find.text("3"), findsWidgets);
+      expect(find.text("99+"), findsWidgets);
+      expect(layout(), before);
       expect(find.bySemanticsLabel("Questions, 3 waiting"), findsOneWidget);
     });
 
@@ -71,17 +121,23 @@ void main() {
     });
   });
 
+  testWidgets("the header holds the pages, then the computer and Settings, as on the session list", (tester) async {
+    await tester.pumpWidget(_app(child: _header()));
+
+    final order = [
+      for (final key in ["sesori-header-agents", "sesori-header-calendar", "home-computer", "sesori-header-settings"])
+        tester.getCenter(find.byKey(Key(key))).dx,
+    ];
+    expect(order, [...order]..sort());
+  });
+
   testWidgets("header actions sit at the right edge, clear of only the platform's side inset", (tester) async {
     tester.view.physicalSize = const Size(1206, 2622);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     Future<double> settingsRightGap({required double rightInset}) async {
       tester.view.padding = FakeViewPadding(right: rightInset * 3);
-      await tester.pumpWidget(
-        _app(
-          child: SesoriHomeHeader(profileName: "Main", onAgents: () {}, onCalendar: () {}, onSettings: () {}),
-        ),
-      );
+      await tester.pumpWidget(_app(child: _header()));
       return 402 - tester.getRect(find.byKey(const Key("sesori-header-settings"))).right;
     }
 

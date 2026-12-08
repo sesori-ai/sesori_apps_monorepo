@@ -69,3 +69,8 @@ Each entry: what it is, where it lives, and why it is still needed.
   25 replaces the 1.x home.
 - `SessionDetailScreen`'s `auditView` and the 1.x routes it serves stay beside
   `SesoriChatSession`, which reuses the same body for Sesori's chat.
+- `HomeComputerButton` and `homeComputerSubtitle`
+  (`client/module_app_ui/lib/src/widgets/home_computer_button.dart`) serve
+  both the 1.x home and Sesori's home header. They read `ProjectListCubit`
+  for the computer's status, so they stay when step 25 removes the 1.x home,
+  moving to whatever then reports the computer's status.

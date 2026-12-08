@@ -17,7 +17,13 @@ import "../../core/routing/app_router.dart";
 ///
 /// [chatBuilder] builds the chat with a profile's orchestrator session; the
 /// router passes the session screen in, so this feature does not import it.
-class const SesoriHomeScreen({super.key, required final SesoriChatBuilder chatBuilder}) extends StatelessWidget {
+/// It passes in the session list's computer actions the same way.
+class const SesoriHomeScreen({
+  super.key,
+  required final SesoriChatBuilder chatBuilder,
+  required final ComputerSwitchCallback onSwitchComputer,
+  required final HomeAction onManageComputers,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
@@ -26,14 +32,22 @@ class const SesoriHomeScreen({super.key, required final SesoriChatBuilder chatBu
         inboxRepository: getIt<InboxRepository>(),
         connectionService: getIt<ConnectionService>(),
       ),
-      child: _SesoriHomeView(chatBuilder: chatBuilder),
+      child: _SesoriHomeView(
+        chatBuilder: chatBuilder,
+        onSwitchComputer: onSwitchComputer,
+        onManageComputers: onManageComputers,
+      ),
     );
   }
 }
 
 typedef SesoriChatBuilder = Widget Function({required String projectId, required String sessionId});
 
-class const _SesoriHomeView({required final SesoriChatBuilder chatBuilder}) extends StatelessWidget {
+class const _SesoriHomeView({
+  required final SesoriChatBuilder chatBuilder,
+  required final ComputerSwitchCallback onSwitchComputer,
+  required final HomeAction onManageComputers,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
@@ -101,6 +115,8 @@ class const _SesoriHomeView({required final SesoriChatBuilder chatBuilder}) exte
         profile: profile,
         counts: counts,
         chatBuilder: chatBuilder,
+        onSwitchComputer: onSwitchComputer,
+        onManageComputers: onManageComputers,
       ),
     };
     final reducedMotion = context.isReducedMotion;
@@ -160,6 +176,8 @@ class const _SesoriChatShell({
   required final SesoriProfileSummary profile,
   required final InboxCounts? counts,
   required final SesoriChatBuilder chatBuilder,
+  required final ComputerSwitchCallback onSwitchComputer,
+  required final HomeAction onManageComputers,
 }) extends StatefulWidget {
   @override
   State<_SesoriChatShell> createState() => _SesoriChatShellState();
@@ -175,11 +193,11 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
     final counts = widget.counts;
     final orchestrator = profile.orchestrator;
     final media = MediaQuery.of(context);
-    // The tabs run under the tab bar, so they treat it as part of the bottom
-    // safe area. The keyboard covers the bar; like the system's own safe area,
-    // the padding shrinks as the keyboard grows, so the composer rises
-    // smoothly instead of dropping by the bar's height first.
-    final barViewPadding = media.viewPadding.bottom + SesoriTabBar.height;
+    // The tabs run under the floating tab bar, so they treat it as their
+    // bottom safe area. The keyboard covers the bar; like the system's own
+    // safe area, the padding shrinks as the keyboard grows, so the composer
+    // rises smoothly instead of dropping by the bar's height first.
+    final barViewPadding = math.max(media.viewPadding.bottom, SesoriTabBar.extentOf(media: media));
     final tabsMedia = media.copyWith(
       padding: media.padding.copyWith(bottom: math.max(0, barViewPadding - media.viewInsets.bottom)),
       viewPadding: media.viewPadding.copyWith(bottom: barViewPadding),
@@ -190,6 +208,8 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
           profileName: profile.name,
           onAgents: () => unawaited(context.pushRoute(const AppRoute.sesoriAgents())),
           onCalendar: () => unawaited(context.pushRoute(const AppRoute.sesoriCalendar())),
+          onSwitchComputer: widget.onSwitchComputer,
+          onManageComputers: widget.onManageComputers,
           onSettings: () => unawaited(context.pushRoute(const AppRoute.settings())),
         ),
         const _AnimatedBanner(),
