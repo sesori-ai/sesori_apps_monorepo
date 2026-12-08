@@ -27,6 +27,8 @@ void main() {
 
   test("caps a long first line at 200 characters", () => expect(summaryOf("x" * 300), "${"x" * 200}…"));
 
+  test("never splits an emoji at the cap", () => expect(summaryOf("${"x" * 199}😀😀"), "${"x" * 199}😀…"));
+
   test("has nothing for a missing or blank command", () {
     expect(summaryOf(null), isNull);
     expect(summaryOf(" \n "), isNull);
