@@ -5,6 +5,7 @@ import "../api/desktop_instance_storage.dart";
 import "../foundation/bridge_process_desired_state.dart";
 import "../foundation/desktop_attention_preference.dart";
 import "../foundation/desktop_automatic_updates.dart";
+import "../foundation/desktop_side_panel_layout.dart";
 import "../foundation/desktop_sidebar_layout.dart";
 import "../foundation/desktop_text_size.dart";
 import "../foundation/platform/window_host.dart";
@@ -33,6 +34,11 @@ class DesktopInstanceRepository._create({
 
   Future<void> writeSidebarLayout({required DesktopSidebarLayout layout}) =>
       _storage.writeSidebarLayout(layout: layout);
+
+  Future<DesktopSidePanelLayout> readSidePanelLayout() => _storage.readSidePanelLayout();
+
+  Future<void> writeSidePanelLayout({required DesktopSidePanelLayout layout}) =>
+      _storage.writeSidePanelLayout(layout: layout);
 
   Future<DesktopTextSize> readTextSize() => _storage.readTextSize();
 

@@ -31,6 +31,9 @@ class const DesktopSidebar({
   required final WindowHost? windowHost,
   required final String? selectedSessionId,
   required final SidebarSessionOpenedCallback onOpenSession,
+
+  /// Opens Sesori's chat, the app's home.
+  required final VoidCallback onOpenSesori,
   required final VoidCallback onStartNewSession,
   required final VoidCallback onOpenSearch,
   required final VoidCallback onOpenArchived,
@@ -43,6 +46,9 @@ class const DesktopSidebar({
   required final VoidCallback onOpenBridgeSettings,
   required final VoidCallback onOpenSettings,
 }) extends StatelessWidget {
+  /// The product's name, which is not translated.
+  static const String _sesoriName = "Sesori";
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<ProjectListCubit>().state;
@@ -66,6 +72,14 @@ class const DesktopSidebar({
         child: Column(
           children: [
             _TopStrip(windowHost: windowHost),
+            _SidebarButton(
+              key: const Key("desktop-sidebar-sesori"),
+              label: _sesoriName,
+              icon: const Icon(TablerLight.message_chatbot, size: _navIconSize),
+              status: null,
+              shortcut: null,
+              onPressed: onOpenSesori,
+            ),
             // A quiet row, not a filled button: with no projects it offers to add one.
             _SidebarButton(
               key: const Key("desktop-sidebar-new-session"),

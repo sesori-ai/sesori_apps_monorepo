@@ -32,7 +32,7 @@ void configureDesktopDependencies({required GoRouter router, required Future<voi
       router: router,
       routerReady: routerReady,
       popupNavigatorKeys: [router.routerDelegate.navigatorKey],
-      home: const AppRoute.home(),
+      home: const AppRoute.sesori(),
     ),
   );
   getIt.registerSingleton<AnalyticsRuntimeCapability>(

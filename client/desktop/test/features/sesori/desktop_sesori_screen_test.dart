@@ -1,0 +1,213 @@
+import "dart:async";
+
+import "package:bloc_test/bloc_test.dart";
+import "package:flutter/gestures.dart";
+import "package:flutter_bloc/flutter_bloc.dart";
+import "package:flutter_test/flutter_test.dart";
+import "package:material_ui/material_ui.dart";
+import "package:mocktail/mocktail.dart";
+import "package:sesori_app_ui/sesori_app_ui.dart";
+import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_desktop/core/widgets/desktop_connection_pill_slot.dart";
+import "package:sesori_desktop/features/sesori/desktop_sesori_screen.dart";
+import "package:sesori_desktop/features/sesori/desktop_sesori_side_panel.dart";
+import "package:sesori_desktop_core/sesori_desktop_core.dart";
+import "package:sesori_shared/sesori_shared.dart";
+import "package:theme_prego/module_prego.dart";
+
+void main() {
+  late _Repository repository;
+  late _MockSesoriHomeCubit home;
+  late _MockProfileSwitcherCubit switcher;
+  late _MockInboxCubit inbox;
+  late DesktopTrailingPanelCover cover;
+
+  const profile = SesoriProfileSummary(
+    id: "main",
+    name: "Main",
+    openCount: 0,
+    orchestrator: SesoriOrchestratorSummary(projectId: "project-1", sessionId: "orchestrator"),
+  );
+
+  setUpAll(() => registerFallbackValue(const DesktopSidePanelLayout()));
+
+  setUp(() {
+    repository = _Repository();
+    when(repository.readSidePanelLayout).thenAnswer((_) async => const DesktopSidePanelLayout(width: 400));
+    when(() => repository.writeSidePanelLayout(layout: any(named: "layout"))).thenAnswer((_) async {});
+    home = _MockSesoriHomeCubit();
+    whenListen(
+      home,
+      const Stream<SesoriHomeState>.empty(),
+      initialState: const SesoriHomeState.chat(
+        profile: profile,
+        counts: InboxCounts(profileId: "main", questions: 2, todos: 1),
+      ),
+    );
+    switcher = _MockProfileSwitcherCubit();
+    whenListen(
+      switcher,
+      const Stream<ProfileSwitcherState>.empty(),
+      initialState: const ProfileSwitcherState.ready(profiles: [profile], openProfileId: "main"),
+    );
+    inbox = _MockInboxCubit();
+    whenListen(inbox, const Stream<InboxState>.empty(), initialState: const InboxState.loadFailed());
+    // Not disposed: the page releases it as the test tears the tree down.
+    cover = DesktopTrailingPanelCover();
+  });
+
+  Future<void> pumpPage(WidgetTester tester, {double width = 1200}) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = Size(width, 800);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final calendar = _MockCalendarCubit();
+    whenListen(calendar, const Stream<CalendarState>.empty(), initialState: const CalendarState.loadFailed());
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildPregoThemeData(brightness: Brightness.light),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: MultiBlocProvider(
+          providers: [
+            RepositoryProvider.value(value: cover),
+            BlocProvider(create: (_) => DesktopSidePanelCubit(repository: repository)),
+            BlocProvider<SesoriHomeCubit>.value(value: home),
+            BlocProvider<ProfileSwitcherCubit>.value(value: switcher),
+            BlocProvider<InboxCubit>.value(value: inbox),
+          ],
+          child: DesktopSesoriView(
+            chatBuilder: ({required projectId, required sessionId}) =>
+                const SizedBox.expand(key: Key("orchestrator-chat")),
+            onOpenSessions: () {},
+            onOpenHarnessSettings: () async {},
+            onNewProfile: () {},
+            createPendingPageCubit: ({required profileId, required pageId}) => throw UnimplementedError(),
+            panelContent: DesktopSesoriPanelContent(
+              createAgentsCubit: () => throw UnimplementedError(),
+              createAgentCubit: ({required agentId}) => throw UnimplementedError(),
+              createCalendarCubit: () => calendar,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  final chat = find.byKey(const Key("orchestrator-chat"));
+  final panel = find.byKey(const Key("desktop-sesori-panel"));
+  final resize = find.byKey(const Key("desktop-sesori-panel-resize"));
+  final toggle = find.byKey(const Key("desktop-sesori-panel-toggle"));
+  double chatWidth(WidgetTester tester) => tester.getSize(chat).width;
+
+  testWidgets("restores the panel's width, hidden state and tab beside the chat", (tester) async {
+    when(repository.readSidePanelLayout).thenAnswer(
+      (_) async => const DesktopSidePanelLayout(width: 420, tab: DesktopSidePanelTab.todos),
+    );
+    await pumpPage(tester);
+    expect(tester.getSize(panel).width, 420);
+    expect(chatWidth(tester), 1200 - 420);
+    expect(find.byType(SesoriTodosView).hitTestable(), findsOneWidget);
+    expect(find.byType(SesoriQuestionsView).hitTestable(), findsNothing);
+    // The connection pill keeps clear of the panel.
+    expect(cover.coverage.value, (width: 420.0, shown: 1.0));
+
+    when(repository.readSidePanelLayout).thenAnswer((_) async => const DesktopSidePanelLayout(hidden: true));
+    await tester.pumpWidget(const SizedBox());
+    await pumpPage(tester);
+    expect(panel.hitTestable(), findsNothing);
+    expect(chatWidth(tester), 1200);
+  });
+
+  testWidgets("dragging the edge resizes as the pointer moves and saves once on release", (tester) async {
+    await pumpPage(tester);
+    final gesture = await tester.startGesture(tester.getCenter(resize), kind: PointerDeviceKind.mouse);
+    await gesture.moveBy(const Offset(-30, 0));
+    await tester.pump();
+    await gesture.moveBy(const Offset(-30, 0));
+    await tester.pump();
+    expect(tester.getSize(panel).width, 460);
+    expect(chatWidth(tester), 1200 - 460);
+    verifyNever(() => repository.writeSidePanelLayout(layout: any(named: "layout")));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    verify(() => repository.writeSidePanelLayout(layout: const DesktopSidePanelLayout(width: 460))).called(1);
+  });
+
+  testWidgets("a drag far past the minimum hides the panel; the toggle restores the width it began from", (
+    tester,
+  ) async {
+    await pumpPage(tester);
+    final gesture = await tester.startGesture(tester.getCenter(resize), kind: PointerDeviceKind.mouse);
+    await gesture.moveBy(const Offset(200, 0));
+    await tester.pump();
+    // Squeezed to the minimum on the way, it slides out from there.
+    expect(tester.getSize(panel).width, DesktopSidePanelCubit.minWidth);
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(panel.hitTestable(), findsNothing);
+    expect(chatWidth(tester), 1200);
+    verify(
+      () => repository.writeSidePanelLayout(layout: const DesktopSidePanelLayout(width: 400, hidden: true)),
+    ).called(1);
+    expect(find.byKey(const Key("desktop-sesori-panel-waiting")), findsOneWidget);
+
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(panel).width, 400);
+    expect(chatWidth(tester), 800);
+  });
+
+  testWidgets("the toggle slides the panel away while the chat widens with it, and saves", (tester) async {
+    await pumpPage(tester);
+    await tester.tap(toggle);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 90));
+    // Mid-slide, the chat has taken part of the panel's room.
+    expect(chatWidth(tester), inExclusiveRange(800, 1200));
+    expect(tester.getTopLeft(panel).dx, inExclusiveRange(800, 1200));
+    await tester.pumpAndSettle();
+    expect(chatWidth(tester), 1200);
+    verify(
+      () => repository.writeSidePanelLayout(layout: const DesktopSidePanelLayout(width: 400, hidden: true)),
+    ).called(1);
+  });
+
+  testWidgets("picking a tab shows it and saves it", (tester) async {
+    await pumpPage(tester);
+    expect(find.byType(SesoriQuestionsView), findsOneWidget);
+    await tester.tap(find.byKey(const Key("desktop-sesori-tab-calendar")));
+    await tester.pumpAndSettle();
+    expect(find.byType(SesoriCalendarView).hitTestable(), findsOneWidget);
+    verify(
+      () => repository.writeSidePanelLayout(
+        layout: const DesktopSidePanelLayout(width: 400, tab: DesktopSidePanelTab.calendar),
+      ),
+    ).called(1);
+  });
+
+  testWidgets("a page too narrow for the chat and the panel hides it without changing the saved choice", (
+    tester,
+  ) async {
+    await pumpPage(tester, width: 600);
+    expect(panel.hitTestable(), findsNothing);
+    expect(chatWidth(tester), 600);
+    expect(tester.widget<IconButton>(toggle).onPressed, isNull);
+    verifyNever(() => repository.writeSidePanelLayout(layout: any(named: "layout")));
+
+    tester.view.physicalSize = const Size(1200, 800);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(panel).width, 400);
+  });
+}
+
+class _Repository() extends Mock implements DesktopInstanceRepository;
+
+class _MockSesoriHomeCubit() extends MockCubit<SesoriHomeState> implements SesoriHomeCubit;
+
+class _MockProfileSwitcherCubit() extends MockCubit<ProfileSwitcherState> implements ProfileSwitcherCubit;
+
+class _MockInboxCubit() extends MockCubit<InboxState> implements InboxCubit;
+
+class _MockCalendarCubit() extends MockCubit<CalendarState> implements CalendarCubit;

@@ -9,11 +9,14 @@ import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_dart_core/testing.dart";
 import "package:sesori_desktop/core/di/injection.dart";
 import "package:sesori_desktop/core/widgets/desktop_cockpit_shell.dart";
+import "package:sesori_desktop_core/sesori_desktop_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 class _MockProjectInventoryService() extends Mock implements ProjectInventoryService;
 
 class _MockSessionWindowService() extends Mock implements SessionWindowService;
+
+class _MockDesktopInstanceRepository() extends Mock implements DesktopInstanceRepository;
 
 void main() {
   setUpAll(registerCoreFallbackValues);
@@ -70,6 +73,10 @@ void main() {
       return inventory;
     });
     getIt.registerSingleton<SseEventTracker>(activity);
+    // The cockpit reads Sesori's side panel layout as it opens.
+    final instance = _MockDesktopInstanceRepository();
+    when(instance.readSidePanelLayout).thenAnswer((_) async => const DesktopSidePanelLayout());
+    getIt.registerSingleton<DesktopInstanceRepository>(instance);
     getIt.registerSingleton<SessionUnseenTracker>(unseen);
     getIt.registerLazySingleton<SessionSendTracker>(SessionSendTracker.new);
     getIt.registerFactoryParam<SessionWindowService, AllSessionsMode, ProjectInventoryService>((mode, project) {
@@ -97,6 +104,7 @@ void main() {
       await getIt.unregister<SessionListRefreshService>();
       await getIt.unregister<SessionWindowService>();
       await getIt.unregister<SseEventTracker>();
+      await getIt.unregister<DesktopInstanceRepository>();
       await getIt.unregister<SessionUnseenTracker>();
       await getIt.unregister<SessionSendTracker>();
       await getIt.unregister<SessionCleanupService>();

@@ -220,6 +220,24 @@ abstract class AppLocalizations {
   /// **'Toggle sidebar'**
   String get desktopToggleSidebar;
 
+  /// Tooltip of the button that hides the panel of Questions, To-dos, Calendar and Agents beside Sesori's chat on desktop.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide side panel'**
+  String get desktopSesoriPanelHide;
+
+  /// Tooltip of the button that shows the panel of Questions, To-dos, Calendar and Agents beside Sesori's chat on desktop.
+  ///
+  /// In en, this message translates to:
+  /// **'Show side panel'**
+  String get desktopSesoriPanelShow;
+
+  /// Tooltip on the edge of the panel beside Sesori's chat on desktop.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag to resize, click to hide'**
+  String get desktopSesoriPanelResize;
+
   /// Desktop command palette command that leaves a pushed page.
   ///
   /// In en, this message translates to:

@@ -11,6 +11,7 @@ import "../../features/auth_gate/auth_gate.dart";
 import "../../features/home/desktop_home_pane.dart";
 import "../../features/new_session/desktop_new_session_screen.dart";
 import "../../features/scheduled_tasks/desktop_scheduled_task_editor_screen.dart";
+import "../../features/sesori/desktop_sesori_screen.dart";
 import "../../features/sessions/desktop_session_detail_screen.dart";
 import "../../features/settings/desktop_settings_modal.dart";
 import "../di/injection.dart";
@@ -80,6 +81,7 @@ List<RouteBase> buildDesktopRoutes() => <RouteBase>[
                 fromLaunch: false,
               ),
             ),
+            onOpenSesori: () => _goRoute(context: context, route: const AppRoute.sesori()),
             onNewSession: ({required context, required project, required displayName}) => _pushRoute(
               context: context,
               route: AppRoute.newSession(
@@ -119,7 +121,51 @@ List<RouteBase> buildDesktopRoutes() => <RouteBase>[
     routes: <RouteBase>[
       GoRoute(
         path: AppRouteDef.splash.path,
-        redirect: (_, _) => const AppRoute.home().buildPath(),
+        redirect: (_, _) => const AppRoute.sesori().buildPath(),
+      ),
+      GoRoute(
+        path: AppRouteDef.sesori.path,
+        builder: (BuildContext context, GoRouterState state) => DesktopSesoriScreen(
+          chatBuilder: ({required projectId, required sessionId}) => DesktopSessionDetailScreen(
+            projectId: projectId,
+            projectName: null,
+            sessionId: sessionId,
+            sessionTitle: null,
+            readOnly: false,
+            // Sesori's chat is no subtask and no fork.
+            onOpenParentSession: ({required parentSessionId}) {},
+            onReturnToSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) {},
+            onOpenSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) =>
+                _pushRoute(
+                  context: context,
+                  route: AppRoute.sessionDetail(
+                    projectId: projectId,
+                    projectName: null,
+                    sessionId: sessionId,
+                    sessionTitle: sessionTitle,
+                    readOnly: readOnly,
+                    fromLaunch: false,
+                  ),
+                ),
+            onOpenHarnessSettings: () => _openHarnessSettings(context: context),
+            onOpenBridgeSettings: () => _openSettings(context: context, initialTab: DesktopSettingsTab.bridge),
+            sessionActions: _desktopSessionActions,
+            // Sesori's chat is the home itself, so there is nowhere to leave to.
+            onMarkedUnread: () {},
+            expectedDetailRoute: AppRouteDef.sesori,
+            hasToolbar: false,
+          ),
+          onOpenSessions: () => _goRoute(context: context, route: const AppRoute.home()),
+          onOpenHarnessSettings: () => showDesktopHarnessSettings(context: context, onLogoutCompleted: _goDesktopHome),
+          onNewProfile: () => _pushRoute(context: context, route: const AppRoute.sesoriNewProfile()),
+        ),
+      ),
+      GoRoute(
+        path: AppRouteDef.sesoriNewProfile.path,
+        builder: (BuildContext context, GoRouterState state) => DesktopSesoriNewProfileScreen(
+          onBack: () => _popRouteOrGo(context: context, fallback: const AppRoute.sesori()),
+          onOpenHarnessSettings: () => showDesktopHarnessSettings(context: context, onLogoutCompleted: _goDesktopHome),
+        ),
       ),
       GoRoute(
         path: AppRouteDef.home.path,
@@ -338,6 +384,8 @@ List<RouteBase> buildDesktopRoutes() => <RouteBase>[
             onOpenBridgeSettings: () => _openSettings(context: context, initialTab: DesktopSettingsTab.bridge),
             sessionActions: _desktopSessionActions,
             onMarkedUnread: () => _goRoute(context: context, route: const AppRoute.home()),
+            expectedDetailRoute: AppRouteDef.sessionDetail,
+            hasToolbar: true,
             onOpenSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) =>
                 _pushRoute(
                   context: context,
@@ -468,7 +516,7 @@ SessionSearchCubit _createSendSessionSearch({
 
 void _goDesktopHome() {
   // ignore: no_slop_linter/avoid_raw_go_router, desktop router's typed route boundary
-  desktopRouter.go(const AppRoute.home().buildPath());
+  desktopRouter.go(const AppRoute.sesori().buildPath());
 }
 
 void _goRoute({required BuildContext context, required AppRoute route}) {

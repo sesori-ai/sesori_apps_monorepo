@@ -247,6 +247,7 @@ void main() {
                 selectedProjectId: "project-1",
                 selectedSessionId: null,
                 onOpenSession: _openSession,
+                onOpenSesori: _noOp,
                 onNewSession: _newSession,
                 sessionActions: _sessionActions,
                 onManageComputers: _noOp,
@@ -458,6 +459,7 @@ void main() {
           selectedProjectId: "project-1",
           selectedSessionId: null,
           onOpenSession: _openSession,
+          onOpenSesori: _noOp,
           onNewSession: _newSession,
           sessionActions: _sessionActions,
           onManageComputers: _noOp,
@@ -538,6 +540,7 @@ void main() {
           selectedSessionId: null,
           onOpenSession: ({required context, required project, required displayName, required session}) =>
               opened.add((project.id, displayName, session.id)),
+          onOpenSesori: _noOp,
           onNewSession: _newSession,
           sessionActions: _sessionActions,
           onManageComputers: _noOp,
@@ -596,6 +599,7 @@ void main() {
           selectedProjectId: null,
           selectedSessionId: null,
           onOpenSession: _openSession,
+          onOpenSesori: _noOp,
           onNewSession: _newSession,
           sessionActions: _sessionActions,
           onManageComputers: _noOp,
@@ -708,6 +712,7 @@ void main() {
           selectedProjectId: null,
           selectedSessionId: null,
           onOpenSession: _openSession,
+          onOpenSesori: _noOp,
           onNewSession: _newSession,
           sessionActions: _sessionActions,
           onManageComputers: _noOp,
@@ -826,6 +831,7 @@ void main() {
           selectedProjectId: "project-1",
           selectedSessionId: null,
           onOpenSession: _openSession,
+          onOpenSesori: _noOp,
           onNewSession: _newSession,
           sessionActions: _sessionActions,
           onManageComputers: _noOp,
@@ -910,11 +916,11 @@ void main() {
       await tester.pumpWidget(app(state: running));
       expect(tester.getRect(panel), const Rect.fromLTRB(0, 0, 288, 600));
       // The first control starts below the lights, which end 33 pt from the window's top.
-      expect(tester.getTopLeft(find.byKey(const Key("desktop-sidebar-new-session"))).dy, 44);
+      expect(tester.getTopLeft(find.byKey(const Key("desktop-sidebar-sesori"))).dy, 44);
       // The toggle and the product's name share the lights' line.
       const lightsLine = DesktopSidebarRestoreInset.titleLineCentre;
       expect(tester.getCenter(find.byKey(const Key("desktop-sidebar-toggle"))).dy, lightsLine);
-      expect(tester.getCenter(find.text("Sesori")).dy, lightsLine);
+      expect(tester.getCenter(find.text("Sesori").last).dy, lightsLine);
 
       Future<void> drag({required Offset from}) async {
         final gesture = await tester.startGesture(from, kind: PointerDeviceKind.mouse);
@@ -1220,8 +1226,9 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(app(state: running));
-    // The sidebar's top carries the product's name, beside its toggle.
-    expect(find.text("Sesori"), findsOneWidget);
+    // The sidebar's top carries the product's name, beside its toggle, and
+    // Sesori's row heads the rows below it.
+    expect(find.text("Sesori"), findsNWidgets(2));
     final newSession = find.byKey(const Key("desktop-sidebar-new-session"));
     expect(find.descendant(of: newSession, matching: find.text("New session")), findsOneWidget);
     expect(find.text("New project"), findsNothing);
@@ -1269,6 +1276,7 @@ void main() {
           selectedProjectId: selectedProjectId,
           selectedSessionId: null,
           onOpenSession: _openSession,
+          onOpenSesori: _noOp,
           onNewSession: ({required context, required project, required displayName}) =>
               started.add((project.id, displayName)),
           sessionActions: _sessionActions,
@@ -1736,6 +1744,7 @@ void main() {
             selectedSessionId: null,
             onOpenSession: ({required context, required project, required displayName, required session}) =>
                 opened.add(session.id),
+            onOpenSesori: _noOp,
             onNewSession: _newSession,
             sessionActions: _sessionActions,
             onManageComputers: _noOp,

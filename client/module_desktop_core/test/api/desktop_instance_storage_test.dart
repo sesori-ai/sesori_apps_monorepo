@@ -68,6 +68,18 @@ void main() {
     await expectLater(storage.readSidebarLayout(), throwsFormatException);
   });
 
+  test("side panel layout round-trips and an unknown tab opens Questions", () async {
+    expect(await storage.readSidePanelLayout(), const DesktopSidePanelLayout());
+    const layout = DesktopSidePanelLayout(width: 410, hidden: true, tab: DesktopSidePanelTab.agents);
+    await storage.writeSidePanelLayout(layout: layout);
+    expect(await storage.readSidePanelLayout(), layout);
+    expect(File(path.join(root.path, "desktop-instance", "side-panel-layout")).existsSync(), isTrue);
+    expect(
+      DesktopSidePanelLayout.fromJson(const {"width": 410, "tab": "later"}),
+      const DesktopSidePanelLayout(width: 410),
+    );
+  });
+
   test("missing window bounds have no restored value", () async {
     expect(await storage.readWindowBounds(), isNull);
   });

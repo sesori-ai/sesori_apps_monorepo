@@ -170,7 +170,7 @@ void main() {
     addTearDown(router.dispose);
     await tester.pumpWidget(MaterialApp.router(routerConfig: router));
     await tester.pumpAndSettle();
-    expect(router.state.uri.path, AppRouteDef.home.path);
+    expect(router.state.uri.path, AppRouteDef.sesori.path);
     final dispatcher = GoRouterRouteDispatcher(
       router: router,
       routerReady: Future<void>.value(),

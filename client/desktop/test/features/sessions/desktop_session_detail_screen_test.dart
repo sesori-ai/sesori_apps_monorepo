@@ -304,6 +304,7 @@ void main() {
               sessionTitle: "Desktop session",
               sessionActions: _actions,
               onMarkedUnread: () {},
+              hasToolbar: true,
               readOnly: false,
               onOpenParentSession: ({required parentSessionId}) {},
               onOpenSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) {},
@@ -434,6 +435,7 @@ void main() {
                 sessionTitle: "Desktop session",
                 sessionActions: _actions,
                 onMarkedUnread: () {},
+                hasToolbar: true,
                 readOnly: false,
                 onOpenParentSession: ({required parentSessionId}) {},
                 onOpenSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) =>
@@ -562,6 +564,7 @@ void main() {
             openTaskRuns: _openNoTaskRuns,
           ),
           onMarkedUnread: () => leftPage++,
+          hasToolbar: true,
           readOnly: readOnly,
           onOpenParentSession: ({required parentSessionId}) => openedParents.add(parentSessionId),
           onOpenSession: ({

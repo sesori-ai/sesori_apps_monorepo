@@ -41,6 +41,13 @@ class const DesktopSessionDetailScreen({
   /// Leaves the session once it is marked unread, so viewing it cannot mark
   /// it seen again.
   required final VoidCallback onMarkedUnread,
+
+  /// The route that shows the session, such as Sesori's home for its chat.
+  required final AppRouteDef expectedDetailRoute,
+
+  /// False where the page around the session has its own toolbar, such as
+  /// Sesori's home around its chat.
+  required final bool hasToolbar,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -67,7 +74,7 @@ class const DesktopSessionDetailScreen({
             routeSource: getIt<RouteSource>(),
             lifecycleSource: getIt<LifecycleSource>(),
             productAnalyticsService: getIt<ProductAnalyticsService>(),
-            expectedDetailRoute: AppRouteDef.sessionDetail,
+            expectedDetailRoute: expectedDetailRoute,
             child: DesktopSessionDetailView(
               projectId: projectId,
               sessionId: sessionId,
@@ -81,6 +88,7 @@ class const DesktopSessionDetailScreen({
               onOpenBridgeSettings: onOpenBridgeSettings,
               sessionActions: sessionActions,
               onMarkedUnread: onMarkedUnread,
+              hasToolbar: hasToolbar,
               messageImageRepository: getIt.get<MessageImageRepository>,
               imageSaver: getIt.get<ImageSaver>,
               imageClipboard: getIt.get<ImageClipboard>,
@@ -155,6 +163,9 @@ class const DesktopSessionDetailView({
   /// Leaves the session once it is marked unread, so viewing it cannot mark
   /// it seen again.
   required final VoidCallback onMarkedUnread,
+
+  /// False where the page around the session has its own toolbar.
+  required final bool hasToolbar,
   required final SessionDetailCapabilityProvider<MessageImageRepository> messageImageRepository,
   required final SessionDetailCapabilityProvider<ImageSaver> imageSaver,
   required final SessionDetailCapabilityProvider<ImageClipboard> imageClipboard,
@@ -221,7 +232,7 @@ class const DesktopSessionDetailView({
                     transcript: desktopTranscriptWidth,
                     composer: desktopComposerWidth,
                   ),
-                  headerBuilder: _buildToolbar,
+                  headerBuilder: hasToolbar ? _buildToolbar : _noToolbar,
                 ),
                 menuEntriesBuilder: null,
               ),
@@ -241,6 +252,14 @@ class const DesktopSessionDetailView({
     );
     onMarkedUnread();
   }
+
+  static Widget _noToolbar({
+    required BuildContext context,
+    required String title,
+    required bool isBusy,
+    required Session? session,
+    required void Function({required Offset origin})? onShowPrompts,
+  }) => const SizedBox.shrink();
 
   Widget _buildToolbar({
     required BuildContext context,
