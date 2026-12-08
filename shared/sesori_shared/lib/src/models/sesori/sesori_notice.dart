@@ -29,14 +29,19 @@ sealed class SesoriNotice with _$SesoriNotice {
     required SesoriMessageDirection direction,
   }) = SesoriNoticeAgentMessage;
 
-  /// Sesori's orchestrator changed the work list of its agent [agentName]
-  /// ([agentId]): [items], in the order they changed. The summary line says
-  /// what changed.
+  /// Sesori's orchestrator, or a duty while the agent was paused, changed the
+  /// work list of its agent [agentName] ([agentId]): [items], in the order
+  /// they changed. The summary line says what changed.
   const factory workChanged({
     required String agentId,
     required String agentName,
     required List<SesoriWorkItemRef> items,
   }) = SesoriNoticeWorkChanged;
+
+  /// The duty [dutyName] fired and added the work item [itemName], with
+  /// [subtaskCount] subtasks, to the list of the session it went to.
+  const factory dutyFired({required String dutyName, required String itemName, required int subtaskCount}) =
+      SesoriNoticeDutyFired;
 
   /// Sesori lost its conversation and starts a new one on the harness
   /// [harnessName], plugin [pluginId], keeping its profile.

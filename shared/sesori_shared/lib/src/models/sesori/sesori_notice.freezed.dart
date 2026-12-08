@@ -28,6 +28,10 @@ SesoriNotice _$SesoriNoticeFromJson(
           return SesoriNoticeWorkChanged.fromJson(
             json
           );
+                case 'dutyFired':
+          return SesoriNoticeDutyFired.fromJson(
+            json
+          );
                 case 'sesoriRestarted':
           return SesoriNoticeSesoriRestarted.fromJson(
             json
@@ -321,6 +325,85 @@ agentId: null == agentId ? _self.agentId : agentId // ignore: cast_nullable_to_n
 as String,agentName: null == agentName ? _self.agentName : agentName // ignore: cast_nullable_to_non_nullable
 as String,items: null == items ? _self._items : items // ignore: cast_nullable_to_non_nullable
 as List<SesoriWorkItemRef>,
+  ));
+}
+
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class SesoriNoticeDutyFired implements SesoriNotice {
+  const SesoriNoticeDutyFired({required this.dutyName, required this.itemName, required this.subtaskCount,  String? $type}): $type = $type ?? 'dutyFired';
+  factory SesoriNoticeDutyFired.fromJson(Map<String, dynamic> json) => _$SesoriNoticeDutyFiredFromJson(json);
+
+ final  String dutyName;
+ final  String itemName;
+ final  int subtaskCount;
+
+@JsonKey(name: 'kind')
+final String $type;
+
+
+/// Create a copy of SesoriNotice
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriNoticeDutyFiredCopyWith<SesoriNoticeDutyFired> get copyWith => _$SesoriNoticeDutyFiredCopyWithImpl<SesoriNoticeDutyFired>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriNoticeDutyFiredToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriNoticeDutyFired&&(identical(other.dutyName, dutyName) || other.dutyName == dutyName)&&(identical(other.itemName, itemName) || other.itemName == itemName)&&(identical(other.subtaskCount, subtaskCount) || other.subtaskCount == subtaskCount));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,dutyName,itemName,subtaskCount);
+}
+
+@override
+String toString() {
+    return 'SesoriNotice.dutyFired(dutyName: $dutyName, itemName: $itemName, subtaskCount: $subtaskCount)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriNoticeDutyFiredCopyWith<$Res> implements $SesoriNoticeCopyWith<$Res> {
+  factory $SesoriNoticeDutyFiredCopyWith(SesoriNoticeDutyFired value, $Res Function(SesoriNoticeDutyFired) _then) = _$SesoriNoticeDutyFiredCopyWithImpl;
+@useResult
+$Res call({
+ String dutyName, String itemName, int subtaskCount
+});
+
+
+
+
+}
+/// @nodoc
+class _$SesoriNoticeDutyFiredCopyWithImpl<$Res>
+    implements $SesoriNoticeDutyFiredCopyWith<$Res> {
+  _$SesoriNoticeDutyFiredCopyWithImpl(this._self, this._then);
+
+  final SesoriNoticeDutyFired _self;
+  final $Res Function(SesoriNoticeDutyFired) _then;
+
+/// Create a copy of SesoriNotice
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? dutyName = null,Object? itemName = null,Object? subtaskCount = null,}) {
+  return _then(SesoriNoticeDutyFired(
+dutyName: null == dutyName ? _self.dutyName : dutyName // ignore: cast_nullable_to_non_nullable
+as String,itemName: null == itemName ? _self.itemName : itemName // ignore: cast_nullable_to_non_nullable
+as String,subtaskCount: null == subtaskCount ? _self.subtaskCount : subtaskCount // ignore: cast_nullable_to_non_nullable
+as int,
   ));
 }
 

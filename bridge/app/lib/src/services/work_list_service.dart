@@ -55,7 +55,8 @@ class const WorkListRefusedException({required final WorkListRefusal reason}) im
 /// can, or arrives after the turn. A notice carries every change the agent
 /// has not been told about and forgets them only after the send, so telling
 /// is at least once. A paused agent is told nothing until it is resumed, and
-/// then hears every change made while it was paused in one notice.
+/// then hears every change made while it was paused in one notice, with the
+/// items its duties added meanwhile.
 class WorkListService({
   required final SesoriAgentRepository _agents,
   required final WorkListRepository _work,
@@ -121,6 +122,19 @@ class WorkListService({
         details: _optional(text: draft.details, max: maxDetailsLength, refusal: WorkListRefusal.detailsTooLong),
         subtasks: [for (final text in draft.subtasks) _subtaskText(text: text)],
       ),
+      now: _now(),
+    );
+  }
+
+  /// Stores that the duty [dutyName] added [item] to the list of [agent],
+  /// which is paused and so was not told; the notice that follows its resume
+  /// says so with Sesori's changes.
+  Future<void> holdDutyAddition({required SesoriAgent agent, required WorkItem item, required String dutyName}) {
+    return _work.addChange(
+      sessionId: agent.sessionId,
+      itemId: item.id,
+      itemName: item.name,
+      text: "duty “$dutyName” added “${item.name}”",
       now: _now(),
     );
   }
@@ -436,7 +450,8 @@ class WorkListService({
         for (final change in changes) "- ${change.text}",
       ].join("\n"),
       guidance:
-          "Sesori, your orchestrator, made the changes above to your work list (items: ${items.keys.join(", ")}). "
+          "Sesori, your orchestrator, or one of your duties made the changes above to your work list "
+          "(items: ${items.keys.join(", ")}). "
           "Read an item with get_work_item when you need its details; you need not confirm the change.",
       reference: null,
       detail: SesoriNotice.workChanged(agentId: agent.id, agentName: agent.name, items: [...items.values]),
