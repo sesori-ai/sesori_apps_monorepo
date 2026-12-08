@@ -181,6 +181,7 @@ extension PluginMessagePartMapping on PluginMessagePart {
         tool: tool ?? "",
         state: state.toShared(retainSummary: false),
         sesoriTool: sesoriTool,
+        sesoriDetail: null,
       ),
     PluginMessagePartSubtask(
       :final id,

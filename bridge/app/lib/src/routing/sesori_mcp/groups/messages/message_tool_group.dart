@@ -1,4 +1,7 @@
+import "package:sesori_shared/sesori_shared.dart" show SesoriToolDetail;
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
+
+import "../../../../repositories/mappers/plugin_message_mapper.dart";
 
 import "../../../../repositories/models/sesori_tool_group_ids.dart";
 import "../../../../services/sesori_message_service.dart";
@@ -8,6 +11,9 @@ import "message_tool.dart";
 /// Messages between a profile's orchestrator and its agents.
 class MessageToolGroup({required final SesoriMessageService _messages}) implements SesoriToolGroup {
   static const SesoriToolArgumentParser _arguments = SesoriToolArgumentParser(nestedPlaces: {}, kindFields: {});
+
+  /// How much of a message to an agent its result repeats for the app's line.
+  static const _previewLength = 280;
 
   @override
   SesoriToolGroupId get id => SesoriToolGroupIds.messages;
@@ -59,16 +65,21 @@ class MessageToolGroup({required final SesoriMessageService _messages}) implemen
     switch (MessageTool.values.firstWhere((candidate) => candidate.wireName == tool)) {
       case MessageTool.messageAgent:
         final args = _arguments.parse(json: arguments, fromJson: MessageAgentArguments.fromJson);
-        final agent = await _messages.messageAgent(
-          caller: caller,
-          agentId: args.agentId,
-          text: requiredToolText(value: args.text, field: "text"),
+        final text = requiredToolText(value: args.text, field: "text");
+        final agent = await _messages.messageAgent(caller: caller, agentId: args.agentId, text: text);
+        final detail = SesoriToolDetail.messageAgent(
+          agentId: agent.id,
+          agentName: agent.name,
+          preview: String.fromCharCodes(text.runes.take(_previewLength)),
         );
-        if (agent.pause case final pause?) {
-          return "${agent.name} is paused (${pause.reason}), so your message waits until you resume it with "
-              "resume_agent.";
-        }
-        return "Your message to ${agent.name} is on its way.";
+        return detail.appendedTo(
+          text: switch (agent.pause) {
+            final pause? =>
+              "${agent.name} is paused (${pause.reason}), so your message waits until you resume it with "
+                  "resume_agent.",
+            null => "Your message to ${agent.name} is on its way.",
+          },
+        );
       case MessageTool.messageSesori:
         final args = _arguments.parse(json: arguments, fromJson: MessageSesoriArguments.fromJson);
         await _messages.messageSesori(

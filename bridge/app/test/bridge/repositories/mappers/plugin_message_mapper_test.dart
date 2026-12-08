@@ -1,6 +1,6 @@
 import "package:sesori_bridge/src/repositories/mappers/plugin_message_mapper.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
-    show SessionNoticeFrame, SessionNoticePage, SessionNoticeSideChatMerge, buildSessionNotice;
+    show SessionNoticeFrame, SessionNoticePage, SessionNoticeSideChatMerge, buildSessionNotice, withSesoriToolDetail;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
@@ -387,6 +387,48 @@ void main() {
 
         expect(message, isA<MessageAssistant>().having((row) => row.notice, "notice", const SesoriNotice.unknown()));
       });
+    });
+  });
+
+  group("MessagePartSesoriFrames.withoutSesoriFrames()", () {
+    MessagePart toolPart({required String? sesoriTool, required String output}) => MessagePart.tool(
+      id: "t1",
+      sessionID: "s1",
+      messageID: "m1",
+      tool: "mcp__sesori_bridge__share_skill",
+      state: ToolState(status: ToolStatus.completed, title: null, shellCommand: null, output: output, error: null),
+      sesoriTool: sesoriTool,
+      sesoriDetail: null,
+    );
+    const detail = SesoriToolDetail.shareSkill(skillId: "deploy", name: "Deploy");
+    final output = detail.appendedTo(text: "Shared “Deploy”.");
+
+    test("reads a Sesori tool's detail and shows its result without the line", () {
+      final part = toolPart(sesoriTool: "share_skill", output: output).withoutSesoriFrames();
+
+      expect(part, isA<MessagePartTool>().having((tool) => tool.sesoriDetail, "sesoriDetail", detail));
+      expect(
+        (part as MessagePartTool).state,
+        isA<ToolStateFull>().having((s) => s.output, "output", "Shared “Deploy”."),
+      );
+    });
+
+    test("leaves another tool's output alone, even when it quotes a detail line", () {
+      final part = toolPart(sesoriTool: null, output: output);
+
+      expect(part.withoutSesoriFrames(), part);
+    });
+
+    test("shows a kind this bridge does not know as unknown", () {
+      final part = toolPart(
+        sesoriTool: "share_skill",
+        output: withSesoriToolDetail(text: "Done", detail: (kind: "fromANewerBridge", payload: {"anything": 1})),
+      ).withoutSesoriFrames();
+
+      expect(
+        part,
+        isA<MessagePartTool>().having((tool) => tool.sesoriDetail, "sesoriDetail", const SesoriToolDetail.unknown()),
+      );
     });
   });
 }

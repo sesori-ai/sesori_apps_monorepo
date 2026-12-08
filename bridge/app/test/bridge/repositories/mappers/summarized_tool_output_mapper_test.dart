@@ -91,5 +91,12 @@ MessageWithParts _message({required List<MessagePart> parts}) => MessageWithPart
   parts: parts,
 );
 
-MessagePart _tool({required ToolState state}) =>
-    MessagePart.tool(id: "p1", sessionID: "ses_a", messageID: "m1", tool: "bash", state: state, sesoriTool: null);
+MessagePart _tool({required ToolState state}) => MessagePart.tool(
+  id: "p1",
+  sessionID: "ses_a",
+  messageID: "m1",
+  tool: "bash",
+  state: state,
+  sesoriTool: null,
+  sesoriDetail: null,
+);

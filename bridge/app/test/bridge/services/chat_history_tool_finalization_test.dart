@@ -173,6 +173,7 @@ void main() {
             ],
           ),
           sesoriTool: null,
+          sesoriDetail: null,
         ),
       );
 
@@ -462,6 +463,7 @@ MessagePart _toolPart({
   tool: "Edit",
   state: ToolState(status: status, title: shellCommand, shellCommand: shellCommand, output: output, error: null),
   sesoriTool: null,
+  sesoriDetail: null,
 );
 
 MessagePart _subtaskPart({required String id, required String messageId, required ToolStatus? status}) =>

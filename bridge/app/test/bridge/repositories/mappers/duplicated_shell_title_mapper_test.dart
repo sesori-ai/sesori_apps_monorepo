@@ -59,4 +59,5 @@ MessagePart _tool({required String title, required String? shellCommand}) => Mes
     error: null,
   ),
   sesoriTool: null,
+  sesoriDetail: null,
 );

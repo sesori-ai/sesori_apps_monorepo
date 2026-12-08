@@ -4,10 +4,12 @@ import "package:sesori_shared/sesori_shared.dart"
         SesoriSkillAudienceAgents,
         SesoriSkillAudienceEveryone,
         SesoriSkillAudienceSesori,
-        SesoriSkillAudienceUnknown;
+        SesoriSkillAudienceUnknown,
+        SesoriToolDetail;
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 
 import "../../../../repositories/learning_repository.dart";
+import "../../../../repositories/mappers/plugin_message_mapper.dart";
 import "../../../../repositories/models/sesori_tool_group_ids.dart";
 import "../../../../services/learning_service.dart";
 import "../../models/learning_tool_arguments.dart";
@@ -102,7 +104,9 @@ class LearningToolGroup({required final LearningService _learning}) implements S
       case LearningTool.shareSkill:
         final args = _arguments.parse(json: arguments, fromJson: SkillIdArguments.fromJson);
         final skill = await _learning.shareSkill(caller: caller, skillId: args.skillId);
-        return "Shared “${skill.name}” with everyone in your profile. The user can undo it.";
+        return SesoriToolDetail.shareSkill(skillId: skill.id, name: skill.name).appendedTo(
+          text: "Shared “${skill.name}” with everyone in your profile. The user can undo it.",
+        );
     }
   }
 

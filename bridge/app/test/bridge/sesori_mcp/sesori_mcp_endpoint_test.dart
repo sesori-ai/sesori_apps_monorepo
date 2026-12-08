@@ -348,6 +348,7 @@ void main() {
               error: null,
             ),
             sesoriTool: null,
+            sesoriDetail: null,
           ),
         );
       }

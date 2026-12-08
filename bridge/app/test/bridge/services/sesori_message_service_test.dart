@@ -11,6 +11,7 @@ import "package:sesori_bridge/src/routing/get_agent_messages_handler.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/messages/message_tool_group.dart";
 import "package:sesori_bridge/src/services/sesori_message_service.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show parseSesoriToolDetail;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 import "package:test/test.dart";
@@ -131,7 +132,11 @@ void main() {
   });
 
   test("message_agent steers one notice into the agent's session and marks it sent", () async {
-    expect(await messageSeo("Audit the pricing page."), "Your message to SEO is on its way.");
+    final result = parseSesoriToolDetail(output: await messageSeo("Audit the pricing page."));
+    expect(result?.text, "Your message to SEO is on its way.");
+    // The app shows the call as a line of the talk, so it names the agent.
+    expect(result?.detail.kind, "messageAgent");
+    expect(result?.detail.payload, {"agentId": seo.id, "agentName": "SEO", "preview": "Audit the pricing page."});
 
     final delivery = notices.sent.single;
     expect(delivery.sessionId, "seo");
@@ -229,7 +234,7 @@ void main() {
     );
 
     expect(
-      await messageSeo("First."),
+      parseSesoriToolDetail(output: await messageSeo("First."))?.text,
       "SEO is paused (Blocked on review), so your message waits until you resume it with resume_agent.",
     );
     await messageSeo("Second.");
