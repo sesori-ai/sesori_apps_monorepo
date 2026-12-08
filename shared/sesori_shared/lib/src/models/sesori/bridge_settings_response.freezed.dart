@@ -26,7 +26,9 @@ mixin _$BridgeSettingsResponse {
 /// setting out.
 @JsonKey(unknownEnumValue: BridgeReleaseTrack.unknown) BridgeReleaseTrack? get releaseTrack;/// Whether the bridge keeps its computer from going to sleep while it runs,
 /// and whether its wake lock actually holds.
-@JsonKey(unknownEnumValue: SleepPreventionStatus.unknown) SleepPreventionStatus? get preventSleep;
+@JsonKey(unknownEnumValue: SleepPreventionStatus.unknown) SleepPreventionStatus? get preventSleep;/// How often Sesori checks in by itself, and the limits on its check-ins
+/// and its agents' wake-ups, for the whole computer.
+ CheckInSettings? get checkIns;
 /// Create a copy of BridgeSettingsResponse
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -40,20 +42,20 @@ $BridgeSettingsResponseCopyWith<BridgeSettingsResponse> get copyWith => _$Bridge
 @override
 bool operator ==(Object other) {
   final _this = this as BridgeSettingsResponse;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is BridgeSettingsResponse&&(identical(other.pullRequestRefresh, _this.pullRequestRefresh) || other.pullRequestRefresh == _this.pullRequestRefresh)&&(identical(other.yolo, _this.yolo) || other.yolo == _this.yolo)&&(identical(other.warmUpPluginsOnSessionOpen, _this.warmUpPluginsOnSessionOpen) || other.warmUpPluginsOnSessionOpen == _this.warmUpPluginsOnSessionOpen)&&(identical(other.agentToolsEnabled, _this.agentToolsEnabled) || other.agentToolsEnabled == _this.agentToolsEnabled)&&const DeepCollectionEquality().equals(other.toolGroups, _this.toolGroups)&&(identical(other.releaseTrack, _this.releaseTrack) || other.releaseTrack == _this.releaseTrack)&&(identical(other.preventSleep, _this.preventSleep) || other.preventSleep == _this.preventSleep));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is BridgeSettingsResponse&&(identical(other.pullRequestRefresh, _this.pullRequestRefresh) || other.pullRequestRefresh == _this.pullRequestRefresh)&&(identical(other.yolo, _this.yolo) || other.yolo == _this.yolo)&&(identical(other.warmUpPluginsOnSessionOpen, _this.warmUpPluginsOnSessionOpen) || other.warmUpPluginsOnSessionOpen == _this.warmUpPluginsOnSessionOpen)&&(identical(other.agentToolsEnabled, _this.agentToolsEnabled) || other.agentToolsEnabled == _this.agentToolsEnabled)&&const DeepCollectionEquality().equals(other.toolGroups, _this.toolGroups)&&(identical(other.releaseTrack, _this.releaseTrack) || other.releaseTrack == _this.releaseTrack)&&(identical(other.preventSleep, _this.preventSleep) || other.preventSleep == _this.preventSleep)&&(identical(other.checkIns, _this.checkIns) || other.checkIns == _this.checkIns));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as BridgeSettingsResponse;
-  return Object.hash(runtimeType,_this.pullRequestRefresh,_this.yolo,_this.warmUpPluginsOnSessionOpen,_this.agentToolsEnabled,const DeepCollectionEquality().hash(_this.toolGroups),_this.releaseTrack,_this.preventSleep);
+  return Object.hash(runtimeType,_this.pullRequestRefresh,_this.yolo,_this.warmUpPluginsOnSessionOpen,_this.agentToolsEnabled,const DeepCollectionEquality().hash(_this.toolGroups),_this.releaseTrack,_this.preventSleep,_this.checkIns);
 }
 
 @override
 String toString() {
   final _this = this as BridgeSettingsResponse;
-  return 'BridgeSettingsResponse(pullRequestRefresh: ${_this.pullRequestRefresh}, yolo: ${_this.yolo}, warmUpPluginsOnSessionOpen: ${_this.warmUpPluginsOnSessionOpen}, agentToolsEnabled: ${_this.agentToolsEnabled}, toolGroups: ${_this.toolGroups}, releaseTrack: ${_this.releaseTrack}, preventSleep: ${_this.preventSleep})';
+  return 'BridgeSettingsResponse(pullRequestRefresh: ${_this.pullRequestRefresh}, yolo: ${_this.yolo}, warmUpPluginsOnSessionOpen: ${_this.warmUpPluginsOnSessionOpen}, agentToolsEnabled: ${_this.agentToolsEnabled}, toolGroups: ${_this.toolGroups}, releaseTrack: ${_this.releaseTrack}, preventSleep: ${_this.preventSleep}, checkIns: ${_this.checkIns})';
 }
 
 
@@ -64,11 +66,11 @@ abstract mixin class $BridgeSettingsResponseCopyWith<$Res>  {
   factory $BridgeSettingsResponseCopyWith(BridgeSettingsResponse value, $Res Function(BridgeSettingsResponse) _then) = _$BridgeSettingsResponseCopyWithImpl;
 @useResult
 $Res call({
- PullRequestRefreshSettingsResponse? pullRequestRefresh, YoloSettingsResponse yolo, bool? warmUpPluginsOnSessionOpen, bool? agentToolsEnabled, List<BridgeToolGroupSetting> toolGroups,@JsonKey(unknownEnumValue: BridgeReleaseTrack.unknown) BridgeReleaseTrack? releaseTrack,@JsonKey(unknownEnumValue: SleepPreventionStatus.unknown) SleepPreventionStatus? preventSleep
+ PullRequestRefreshSettingsResponse? pullRequestRefresh, YoloSettingsResponse yolo, bool? warmUpPluginsOnSessionOpen, bool? agentToolsEnabled, List<BridgeToolGroupSetting> toolGroups,@JsonKey(unknownEnumValue: BridgeReleaseTrack.unknown) BridgeReleaseTrack? releaseTrack,@JsonKey(unknownEnumValue: SleepPreventionStatus.unknown) SleepPreventionStatus? preventSleep, CheckInSettings? checkIns
 });
 
 
-$PullRequestRefreshSettingsResponseCopyWith<$Res>? get pullRequestRefresh;$YoloSettingsResponseCopyWith<$Res> get yolo;
+$PullRequestRefreshSettingsResponseCopyWith<$Res>? get pullRequestRefresh;$YoloSettingsResponseCopyWith<$Res> get yolo;$CheckInSettingsCopyWith<$Res>? get checkIns;
 
 }
 /// @nodoc
@@ -81,7 +83,7 @@ class _$BridgeSettingsResponseCopyWithImpl<$Res>
 
 /// Create a copy of BridgeSettingsResponse
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? pullRequestRefresh = freezed,Object? yolo = null,Object? warmUpPluginsOnSessionOpen = freezed,Object? agentToolsEnabled = freezed,Object? toolGroups = null,Object? releaseTrack = freezed,Object? preventSleep = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? pullRequestRefresh = freezed,Object? yolo = null,Object? warmUpPluginsOnSessionOpen = freezed,Object? agentToolsEnabled = freezed,Object? toolGroups = null,Object? releaseTrack = freezed,Object? preventSleep = freezed,Object? checkIns = freezed,}) {
   return _then(BridgeSettingsResponse(
 pullRequestRefresh: freezed == pullRequestRefresh ? _self.pullRequestRefresh : pullRequestRefresh // ignore: cast_nullable_to_non_nullable
 as PullRequestRefreshSettingsResponse?,yolo: null == yolo ? _self.yolo : yolo // ignore: cast_nullable_to_non_nullable
@@ -90,7 +92,8 @@ as bool?,agentToolsEnabled: freezed == agentToolsEnabled ? _self.agentToolsEnabl
 as bool?,toolGroups: null == toolGroups ? _self.toolGroups : toolGroups // ignore: cast_nullable_to_non_nullable
 as List<BridgeToolGroupSetting>,releaseTrack: freezed == releaseTrack ? _self.releaseTrack : releaseTrack // ignore: cast_nullable_to_non_nullable
 as BridgeReleaseTrack?,preventSleep: freezed == preventSleep ? _self.preventSleep : preventSleep // ignore: cast_nullable_to_non_nullable
-as SleepPreventionStatus?,
+as SleepPreventionStatus?,checkIns: freezed == checkIns ? _self.checkIns : checkIns // ignore: cast_nullable_to_non_nullable
+as CheckInSettings?,
   ));
 }
 /// Create a copy of BridgeSettingsResponse
@@ -114,6 +117,18 @@ $YoloSettingsResponseCopyWith<$Res> get yolo {
   return $YoloSettingsResponseCopyWith<$Res>(_self.yolo, (value) {
     return _then(_self.copyWith(yolo: value));
   });
+}/// Create a copy of BridgeSettingsResponse
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$CheckInSettingsCopyWith<$Res>? get checkIns {
+    if (_self.checkIns == null) {
+    return null;
+  }
+
+  return $CheckInSettingsCopyWith<$Res>(_self.checkIns!, (value) {
+    return _then(_self.copyWith(checkIns: value));
+  });
 }
 }
 
@@ -123,7 +138,7 @@ $YoloSettingsResponseCopyWith<$Res> get yolo {
 @JsonSerializable()
 
 class _BridgeSettingsResponse implements BridgeSettingsResponse {
-  const _BridgeSettingsResponse({required this.pullRequestRefresh, required this.yolo, required this.warmUpPluginsOnSessionOpen, required this.agentToolsEnabled,  List<BridgeToolGroupSetting> toolGroups = const <BridgeToolGroupSetting>[], @JsonKey(unknownEnumValue: BridgeReleaseTrack.unknown) required this.releaseTrack, @JsonKey(unknownEnumValue: SleepPreventionStatus.unknown) required this.preventSleep}): _toolGroups = toolGroups;
+  const _BridgeSettingsResponse({required this.pullRequestRefresh, required this.yolo, required this.warmUpPluginsOnSessionOpen, required this.agentToolsEnabled,  List<BridgeToolGroupSetting> toolGroups = const <BridgeToolGroupSetting>[], @JsonKey(unknownEnumValue: BridgeReleaseTrack.unknown) required this.releaseTrack, @JsonKey(unknownEnumValue: SleepPreventionStatus.unknown) required this.preventSleep, required this.checkIns}): _toolGroups = toolGroups;
   factory _BridgeSettingsResponse.fromJson(Map<String, dynamic> json) => _$BridgeSettingsResponseFromJson(json);
 
 @override final  PullRequestRefreshSettingsResponse? pullRequestRefresh;
@@ -151,6 +166,9 @@ class _BridgeSettingsResponse implements BridgeSettingsResponse {
 /// Whether the bridge keeps its computer from going to sleep while it runs,
 /// and whether its wake lock actually holds.
 @override@JsonKey(unknownEnumValue: SleepPreventionStatus.unknown) final  SleepPreventionStatus? preventSleep;
+/// How often Sesori checks in by itself, and the limits on its check-ins
+/// and its agents' wake-ups, for the whole computer.
+@override final  CheckInSettings? checkIns;
 
 /// Create a copy of BridgeSettingsResponse
 /// with the given fields replaced by the non-null parameter values.
@@ -165,18 +183,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _BridgeSettingsResponse&&(identical(other.pullRequestRefresh, pullRequestRefresh) || other.pullRequestRefresh == pullRequestRefresh)&&(identical(other.yolo, yolo) || other.yolo == yolo)&&(identical(other.warmUpPluginsOnSessionOpen, warmUpPluginsOnSessionOpen) || other.warmUpPluginsOnSessionOpen == warmUpPluginsOnSessionOpen)&&(identical(other.agentToolsEnabled, agentToolsEnabled) || other.agentToolsEnabled == agentToolsEnabled)&&const DeepCollectionEquality().equals(other.toolGroups, _toolGroups)&&(identical(other.releaseTrack, releaseTrack) || other.releaseTrack == releaseTrack)&&(identical(other.preventSleep, preventSleep) || other.preventSleep == preventSleep));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _BridgeSettingsResponse&&(identical(other.pullRequestRefresh, pullRequestRefresh) || other.pullRequestRefresh == pullRequestRefresh)&&(identical(other.yolo, yolo) || other.yolo == yolo)&&(identical(other.warmUpPluginsOnSessionOpen, warmUpPluginsOnSessionOpen) || other.warmUpPluginsOnSessionOpen == warmUpPluginsOnSessionOpen)&&(identical(other.agentToolsEnabled, agentToolsEnabled) || other.agentToolsEnabled == agentToolsEnabled)&&const DeepCollectionEquality().equals(other.toolGroups, _toolGroups)&&(identical(other.releaseTrack, releaseTrack) || other.releaseTrack == releaseTrack)&&(identical(other.preventSleep, preventSleep) || other.preventSleep == preventSleep)&&(identical(other.checkIns, checkIns) || other.checkIns == checkIns));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,pullRequestRefresh,yolo,warmUpPluginsOnSessionOpen,agentToolsEnabled,const DeepCollectionEquality().hash(_toolGroups),releaseTrack,preventSleep);
+    return Object.hash(runtimeType,pullRequestRefresh,yolo,warmUpPluginsOnSessionOpen,agentToolsEnabled,const DeepCollectionEquality().hash(_toolGroups),releaseTrack,preventSleep,checkIns);
 }
 
 @override
 String toString() {
-    return 'BridgeSettingsResponse(pullRequestRefresh: $pullRequestRefresh, yolo: $yolo, warmUpPluginsOnSessionOpen: $warmUpPluginsOnSessionOpen, agentToolsEnabled: $agentToolsEnabled, toolGroups: $toolGroups, releaseTrack: $releaseTrack, preventSleep: $preventSleep)';
+    return 'BridgeSettingsResponse(pullRequestRefresh: $pullRequestRefresh, yolo: $yolo, warmUpPluginsOnSessionOpen: $warmUpPluginsOnSessionOpen, agentToolsEnabled: $agentToolsEnabled, toolGroups: $toolGroups, releaseTrack: $releaseTrack, preventSleep: $preventSleep, checkIns: $checkIns)';
 }
 
 
@@ -187,11 +205,11 @@ abstract mixin class _$BridgeSettingsResponseCopyWith<$Res> implements $BridgeSe
   factory _$BridgeSettingsResponseCopyWith(_BridgeSettingsResponse value, $Res Function(_BridgeSettingsResponse) _then) = __$BridgeSettingsResponseCopyWithImpl;
 @override @useResult
 $Res call({
- PullRequestRefreshSettingsResponse? pullRequestRefresh, YoloSettingsResponse yolo, bool? warmUpPluginsOnSessionOpen, bool? agentToolsEnabled, List<BridgeToolGroupSetting> toolGroups,@JsonKey(unknownEnumValue: BridgeReleaseTrack.unknown) BridgeReleaseTrack? releaseTrack,@JsonKey(unknownEnumValue: SleepPreventionStatus.unknown) SleepPreventionStatus? preventSleep
+ PullRequestRefreshSettingsResponse? pullRequestRefresh, YoloSettingsResponse yolo, bool? warmUpPluginsOnSessionOpen, bool? agentToolsEnabled, List<BridgeToolGroupSetting> toolGroups,@JsonKey(unknownEnumValue: BridgeReleaseTrack.unknown) BridgeReleaseTrack? releaseTrack,@JsonKey(unknownEnumValue: SleepPreventionStatus.unknown) SleepPreventionStatus? preventSleep, CheckInSettings? checkIns
 });
 
 
-@override $PullRequestRefreshSettingsResponseCopyWith<$Res>? get pullRequestRefresh;@override $YoloSettingsResponseCopyWith<$Res> get yolo;
+@override $PullRequestRefreshSettingsResponseCopyWith<$Res>? get pullRequestRefresh;@override $YoloSettingsResponseCopyWith<$Res> get yolo;@override $CheckInSettingsCopyWith<$Res>? get checkIns;
 
 }
 /// @nodoc
@@ -204,7 +222,7 @@ class __$BridgeSettingsResponseCopyWithImpl<$Res>
 
 /// Create a copy of BridgeSettingsResponse
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? pullRequestRefresh = freezed,Object? yolo = null,Object? warmUpPluginsOnSessionOpen = freezed,Object? agentToolsEnabled = freezed,Object? toolGroups = null,Object? releaseTrack = freezed,Object? preventSleep = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? pullRequestRefresh = freezed,Object? yolo = null,Object? warmUpPluginsOnSessionOpen = freezed,Object? agentToolsEnabled = freezed,Object? toolGroups = null,Object? releaseTrack = freezed,Object? preventSleep = freezed,Object? checkIns = freezed,}) {
   return _then(_BridgeSettingsResponse(
 pullRequestRefresh: freezed == pullRequestRefresh ? _self.pullRequestRefresh : pullRequestRefresh // ignore: cast_nullable_to_non_nullable
 as PullRequestRefreshSettingsResponse?,yolo: null == yolo ? _self.yolo : yolo // ignore: cast_nullable_to_non_nullable
@@ -213,7 +231,8 @@ as bool?,agentToolsEnabled: freezed == agentToolsEnabled ? _self.agentToolsEnabl
 as bool?,toolGroups: null == toolGroups ? _self._toolGroups : toolGroups // ignore: cast_nullable_to_non_nullable
 as List<BridgeToolGroupSetting>,releaseTrack: freezed == releaseTrack ? _self.releaseTrack : releaseTrack // ignore: cast_nullable_to_non_nullable
 as BridgeReleaseTrack?,preventSleep: freezed == preventSleep ? _self.preventSleep : preventSleep // ignore: cast_nullable_to_non_nullable
-as SleepPreventionStatus?,
+as SleepPreventionStatus?,checkIns: freezed == checkIns ? _self.checkIns : checkIns // ignore: cast_nullable_to_non_nullable
+as CheckInSettings?,
   ));
 }
 
@@ -237,6 +256,18 @@ $YoloSettingsResponseCopyWith<$Res> get yolo {
   
   return $YoloSettingsResponseCopyWith<$Res>(_self.yolo, (value) {
     return _then(_self.copyWith(yolo: value));
+  });
+}/// Create a copy of BridgeSettingsResponse
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$CheckInSettingsCopyWith<$Res>? get checkIns {
+    if (_self.checkIns == null) {
+    return null;
+  }
+
+  return $CheckInSettingsCopyWith<$Res>(_self.checkIns!, (value) {
+    return _then(_self.copyWith(checkIns: value));
   });
 }
 }

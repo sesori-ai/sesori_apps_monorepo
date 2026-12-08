@@ -81,6 +81,7 @@ void main() {
     when(repository.load).thenAnswer(
       (_) async => const BridgeSettingsLoadSupported(
         response: BridgeSettingsResponse(
+          checkIns: null,
           pullRequestRefresh: PullRequestRefreshSettingsResponse(intervalSeconds: 60),
           yolo: YoloSettingsResponse(enabled: false, supportsSessionOverride: true),
           warmUpPluginsOnSessionOpen: true,
@@ -122,6 +123,7 @@ const _connected = ConnectionStatus.connected(config: _config, health: _health);
 BridgeSettingsLoadSupported _loaded({required bool yoloEnabled}) {
   return BridgeSettingsLoadSupported(
     response: BridgeSettingsResponse(
+      checkIns: null,
       pullRequestRefresh: const PullRequestRefreshSettingsResponse(intervalSeconds: 60),
       yolo: YoloSettingsResponse(enabled: yoloEnabled),
       warmUpPluginsOnSessionOpen: true,

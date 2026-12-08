@@ -2,6 +2,7 @@ import "package:freezed_annotation/freezed_annotation.dart";
 
 import "../../converters/strict_int_json_converter.dart";
 import "bridge_release_track.dart";
+import "check_in_settings.dart";
 
 part "bridge_setting_update.freezed.dart";
 part "bridge_setting_update.g.dart";
@@ -45,6 +46,11 @@ sealed class BridgeSettingUpdate with _$BridgeSettingUpdate {
   /// sleep. The bridge applies a change right away.
   @FreezedUnionValue("preventSleep")
   const factory preventSleep({required bool enabled}) = PreventSleepSettingUpdate;
+
+  /// Replaces the check-in settings of the whole computer. A bridge refuses
+  /// settings that are not [CheckInSettings.isValid].
+  @FreezedUnionValue("checkIns")
+  const factory checkIns({required CheckInSettings settings}) = CheckInsSettingUpdate;
 
   const factory unknown() = UnknownBridgeSettingUpdate;
 

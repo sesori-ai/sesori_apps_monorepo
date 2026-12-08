@@ -43,6 +43,7 @@ void main() {
     when(service.load).thenAnswer(
       (_) async => const BridgeSettingsLoadSupported(
         response: BridgeSettingsResponse(
+          checkIns: null,
           pullRequestRefresh: PullRequestRefreshSettingsResponse(intervalSeconds: 30),
           yolo: YoloSettingsResponse(enabled: false),
           warmUpPluginsOnSessionOpen: null,
@@ -620,6 +621,7 @@ BridgeSettingsLoadSupported _loadResult({
 }) {
   return BridgeSettingsLoadSupported(
     response: BridgeSettingsResponse(
+      checkIns: null,
       pullRequestRefresh: const PullRequestRefreshSettingsResponse(intervalSeconds: 30),
       yolo: YoloSettingsResponse(enabled: yoloEnabled),
       warmUpPluginsOnSessionOpen: true,

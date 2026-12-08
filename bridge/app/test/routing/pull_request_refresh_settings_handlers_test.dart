@@ -15,6 +15,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
 import "../bridge/routing/routing_test_helpers.dart";
+import "../helpers/check_in_test_support.dart";
 import "../helpers/in_memory_bridge_settings_api.dart";
 import "../helpers/sleep_prevention_test_support.dart";
 
@@ -68,6 +69,7 @@ void main() {
         pluginWarmupSettingsService: pluginWarmupSettingsService,
         toolGroupSettingsService: toolGroupSettingsService,
         releaseTrackSettingsService: releaseTrackSettingsService,
+        checkInService: settingsOnlyCheckIns(settings: repository),
         sleepPreventionService: createTestSleepPreventionService(
           bridgeSettingsRepository: null,
           wakeLockRepository: null,
@@ -93,6 +95,7 @@ void main() {
             pluginWarmupSettingsService: pluginWarmupSettingsService,
             toolGroupSettingsService: toolGroupSettingsService,
             releaseTrackSettingsService: releaseTrackSettingsService,
+            checkInService: settingsOnlyCheckIns(settings: repository),
             sleepPreventionService: createTestSleepPreventionService(
               bridgeSettingsRepository: null,
               wakeLockRepository: null,
@@ -126,6 +129,7 @@ void main() {
             pluginWarmupSettingsService: pluginWarmupSettingsService,
             toolGroupSettingsService: toolGroupSettingsService,
             releaseTrackSettingsService: releaseTrackSettingsService,
+            checkInService: settingsOnlyCheckIns(settings: repository),
             sleepPreventionService: createTestSleepPreventionService(
               bridgeSettingsRepository: null,
               wakeLockRepository: null,
@@ -160,6 +164,7 @@ void main() {
             pluginWarmupSettingsService: pluginWarmupSettingsService,
             toolGroupSettingsService: toolGroupSettingsService,
             releaseTrackSettingsService: releaseTrackSettingsService,
+            checkInService: settingsOnlyCheckIns(settings: repository),
             sleepPreventionService: createTestSleepPreventionService(
               bridgeSettingsRepository: null,
               wakeLockRepository: null,
@@ -187,6 +192,7 @@ void main() {
             pluginWarmupSettingsService: pluginWarmupSettingsService,
             toolGroupSettingsService: toolGroupSettingsService,
             releaseTrackSettingsService: releaseTrackSettingsService,
+            checkInService: settingsOnlyCheckIns(settings: repository),
             sleepPreventionService: createTestSleepPreventionService(
               bridgeSettingsRepository: null,
               wakeLockRepository: null,

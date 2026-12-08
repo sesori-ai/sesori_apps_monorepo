@@ -32,6 +32,10 @@ SesoriNotice _$SesoriNoticeFromJson(
           return SesoriNoticeDutyFired.fromJson(
             json
           );
+                case 'skillLearned':
+          return SesoriNoticeSkillLearned.fromJson(
+            json
+          );
                 case 'reassignDuties':
           return SesoriNoticeReassignDuties.fromJson(
             json
@@ -46,6 +50,10 @@ SesoriNotice _$SesoriNoticeFromJson(
           );
                 case 'questionGuidance':
           return SesoriNoticeQuestionGuidance.fromJson(
+            json
+          );
+                case 'checkIn':
+          return SesoriNoticeCheckIn.fromJson(
             json
           );
                 case 'pagesAnswered':
@@ -425,6 +433,87 @@ as int,
 /// @nodoc
 @JsonSerializable()
 
+class SesoriNoticeSkillLearned implements SesoriNotice {
+  const SesoriNoticeSkillLearned({required this.skillId, required this.name, required this.agentId, required this.agentName,  String? $type}): $type = $type ?? 'skillLearned';
+  factory SesoriNoticeSkillLearned.fromJson(Map<String, dynamic> json) => _$SesoriNoticeSkillLearnedFromJson(json);
+
+ final  String skillId;
+ final  String name;
+ final  String agentId;
+ final  String agentName;
+
+@JsonKey(name: 'kind')
+final String $type;
+
+
+/// Create a copy of SesoriNotice
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriNoticeSkillLearnedCopyWith<SesoriNoticeSkillLearned> get copyWith => _$SesoriNoticeSkillLearnedCopyWithImpl<SesoriNoticeSkillLearned>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriNoticeSkillLearnedToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriNoticeSkillLearned&&(identical(other.skillId, skillId) || other.skillId == skillId)&&(identical(other.name, name) || other.name == name)&&(identical(other.agentId, agentId) || other.agentId == agentId)&&(identical(other.agentName, agentName) || other.agentName == agentName));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,skillId,name,agentId,agentName);
+}
+
+@override
+String toString() {
+    return 'SesoriNotice.skillLearned(skillId: $skillId, name: $name, agentId: $agentId, agentName: $agentName)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriNoticeSkillLearnedCopyWith<$Res> implements $SesoriNoticeCopyWith<$Res> {
+  factory $SesoriNoticeSkillLearnedCopyWith(SesoriNoticeSkillLearned value, $Res Function(SesoriNoticeSkillLearned) _then) = _$SesoriNoticeSkillLearnedCopyWithImpl;
+@useResult
+$Res call({
+ String skillId, String name, String agentId, String agentName
+});
+
+
+
+
+}
+/// @nodoc
+class _$SesoriNoticeSkillLearnedCopyWithImpl<$Res>
+    implements $SesoriNoticeSkillLearnedCopyWith<$Res> {
+  _$SesoriNoticeSkillLearnedCopyWithImpl(this._self, this._then);
+
+  final SesoriNoticeSkillLearned _self;
+  final $Res Function(SesoriNoticeSkillLearned) _then;
+
+/// Create a copy of SesoriNotice
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? skillId = null,Object? name = null,Object? agentId = null,Object? agentName = null,}) {
+  return _then(SesoriNoticeSkillLearned(
+skillId: null == skillId ? _self.skillId : skillId // ignore: cast_nullable_to_non_nullable
+as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as String,agentId: null == agentId ? _self.agentId : agentId // ignore: cast_nullable_to_non_nullable
+as String,agentName: null == agentName ? _self.agentName : agentName // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
 class SesoriNoticeReassignDuties implements SesoriNotice {
   const SesoriNoticeReassignDuties({required  List<String> dutyIds,  String? $type}): _dutyIds = dutyIds,$type = $type ?? 'reassignDuties';
   factory SesoriNoticeReassignDuties.fromJson(Map<String, dynamic> json) => _$SesoriNoticeReassignDutiesFromJson(json);
@@ -694,6 +783,45 @@ int get hashCode => runtimeType.hashCode;
 @override
 String toString() {
     return 'SesoriNotice.questionGuidance()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class SesoriNoticeCheckIn implements SesoriNotice {
+  const SesoriNoticeCheckIn({ String? $type}): $type = $type ?? 'checkIn';
+  factory SesoriNoticeCheckIn.fromJson(Map<String, dynamic> json) => _$SesoriNoticeCheckInFromJson(json);
+
+
+
+@JsonKey(name: 'kind')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriNoticeCheckInToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriNoticeCheckIn);
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'SesoriNotice.checkIn()';
 }
 
 
