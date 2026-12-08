@@ -197,6 +197,7 @@ void main() {
       AppRouteDef.home: "/sessions",
       AppRouteDef.sesori: "/sesori",
       AppRouteDef.sesoriAgents: "/sesori/agents",
+      AppRouteDef.sesoriAgent: "/sesori/agents/a1",
       AppRouteDef.sesoriCalendar: "/sesori/calendar",
       AppRouteDef.sesoriNewProfile: "/sesori/new-profile",
       AppRouteDef.settings: "/settings",

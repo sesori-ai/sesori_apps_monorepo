@@ -32,6 +32,19 @@ void main() {
       expect(uri.queryParameters.containsKey("readOnly"), isFalse);
     });
 
+    test("an agent page round-trips an encoded identity and its name", () {
+      const route = AppRoute.sesoriAgent(agentId: "agent/1 ?", name: "A & B");
+      final uri = Uri.parse(route.buildPath());
+      expect(uri.pathSegments.take(2), ["sesori", "agents"]);
+      final decoded = AppRoute.fromDef(
+        def: route.def,
+        pathParams: {agentIdPathParam: uri.pathSegments[2]},
+        queryParams: uri.queryParameters,
+      );
+      expect(decoded, isA<AppRouteSesoriAgent>().having((r) => r.agentId, "agentId", "agent/1 ?"));
+      expect(decoded.buildPath(), route.buildPath());
+    });
+
     test("Default input round-trips a parameterless settings route with a pinned screen name", () {
       const route = AppRoute.settingsDefaultInput();
       expect(route.buildPath(), "/settings/default-input");

@@ -378,7 +378,8 @@ class SessionDetailCubit(
         _window.renameTitles
             .where((rename) => rename.sessionId == _sessionId)
             .listen((rename) => _onRenamed(title: rename.title)),
-      );
+      )
+      ..add(_composerDraftRepository.appended.where((sessionId) => sessionId == _sessionId).listen(_onDraftAppended));
     unawaited(_pluginManagementService.refresh());
     unawaited(_loadMessages(isReload: false));
   }
@@ -3873,6 +3874,35 @@ class SessionDetailCubit(
       restoredPrefix: held.restoredPrefix,
       attachments: held.attachments,
       stagedCommand: held.command,
+    );
+  }
+
+  /// Shows the saved draft another page added to, keeping what the composer
+  /// holds besides its text: the returned prompts' marker and attachments the
+  /// composer has not taken in yet.
+  void _onDraftAppended(String _) {
+    final draft = _composerDraftRepository.readForSession(sessionId: _sessionId);
+    // An edit holds the composer; the added text comes back when it ends.
+    if (_edit case final edit?) {
+      final held = edit.held;
+      _override = edit.withHeld(
+        held: (
+          draft: draft,
+          restoredPrefix: held.restoredPrefix,
+          attachments: held.attachments,
+          command: held.command,
+        ),
+      );
+      return;
+    }
+    _fillComposer(
+      draft: draft,
+      restoredPrefix: _restoredDraftPrefix,
+      attachments: _restoredAttachments.isEmpty ? _composerAttachments : _restoredAttachments,
+      stagedCommand: switch (state) {
+        SessionDetailLoaded(:final stagedCommand) => stagedCommand,
+        _ => null,
+      },
     );
   }
 

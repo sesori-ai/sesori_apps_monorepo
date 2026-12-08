@@ -9250,17 +9250,287 @@ abstract class AppLocalizations {
   /// **'Calendar'**
   String get sesoriCalendar;
 
-  /// No description provided for @sesoriAgentsPlaceholder.
+  /// Agents page when its first load fails.
   ///
   /// In en, this message translates to:
-  /// **'The agents Sesori runs for you will show here.'**
-  String get sesoriAgentsPlaceholder;
+  /// **'Couldn\'t load the agents.'**
+  String get sesoriAgentsLoadFailed;
 
-  /// No description provided for @sesoriCalendarPlaceholder.
+  /// Note under the agents list.
   ///
   /// In en, this message translates to:
-  /// **'What Sesori and its agents have planned will show here.'**
-  String get sesoriCalendarPlaceholder;
+  /// **'Sesori creates, retires and assigns agents. Ask it in the chat.'**
+  String get sesoriAgentsFooter;
+
+  /// Role shown on Sesori's own row in the agents list.
+  ///
+  /// In en, this message translates to:
+  /// **'Orchestrator'**
+  String get sesoriOrchestrator;
+
+  /// State of an agent, or of Sesori, that is not working.
+  ///
+  /// In en, this message translates to:
+  /// **'idle'**
+  String get sesoriAgentIdle;
+
+  /// State of an agent, or of Sesori, in the middle of a turn.
+  ///
+  /// In en, this message translates to:
+  /// **'working'**
+  String get sesoriAgentWorking;
+
+  /// How many sub-tasks a working agent runs.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 sub-task} other{{count} sub-tasks}}'**
+  String sesoriAgentSubTasks(int count);
+
+  /// State of a paused agent with the reason the bridge gave.
+  ///
+  /// In en, this message translates to:
+  /// **'paused · {reason}'**
+  String sesoriAgentPaused(String reason);
+
+  /// State of Sesori while its chat restarts.
+  ///
+  /// In en, this message translates to:
+  /// **'restarting'**
+  String get sesoriAgentRestarting;
+
+  /// When an agent's next scheduled duty fires, on its row.
+  ///
+  /// In en, this message translates to:
+  /// **'next: {when}'**
+  String sesoriAgentNextFire(String when);
+
+  /// Agent page tab: what the agent and Sesori said to each other.
+  ///
+  /// In en, this message translates to:
+  /// **'Talk'**
+  String get sesoriAgentTabTalk;
+
+  /// Agent page tab: the agent's work list and recurring duties.
+  ///
+  /// In en, this message translates to:
+  /// **'Work'**
+  String get sesoriAgentTabWork;
+
+  /// Agent page tab: the agent's instructions and skills.
+  ///
+  /// In en, this message translates to:
+  /// **'Skills'**
+  String get sesoriAgentTabSkills;
+
+  /// Agent page when its first load fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load this agent.'**
+  String get sesoriAgentLoadFailed;
+
+  /// Agent page for an agent the profile no longer has.
+  ///
+  /// In en, this message translates to:
+  /// **'This agent is gone.'**
+  String get sesoriAgentMissing;
+
+  /// Body under sesoriAgentMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori may have retired it.'**
+  String get sesoriAgentMissingBody;
+
+  /// Talk tab with no messages.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} and Sesori haven\'t talked yet.'**
+  String sesoriAgentTalkEmpty(String name);
+
+  /// Note under a message that waits for its recipient, such as a paused agent.
+  ///
+  /// In en, this message translates to:
+  /// **'Not delivered yet'**
+  String get sesoriAgentMessageWaiting;
+
+  /// Agent page button that starts a question to Sesori about the agent in Sesori's chat.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask Sesori about {name}'**
+  String sesoriAskAbout(String name);
+
+  /// What the Ask Sesori button adds to Sesori's composer; the user finishes and sends it. Keep the trailing space.
+  ///
+  /// In en, this message translates to:
+  /// **'About {name}: '**
+  String sesoriAskAboutDraft(String name);
+
+  /// Heading over an agent's open work items.
+  ///
+  /// In en, this message translates to:
+  /// **'Open · {count}'**
+  String sesoriWorkOpen(int count);
+
+  /// Heading over the duties that add work to an agent's list.
+  ///
+  /// In en, this message translates to:
+  /// **'Recurring'**
+  String get sesoriWorkRecurring;
+
+  /// Heading that folds or unfolds an agent's completed work items.
+  ///
+  /// In en, this message translates to:
+  /// **'Done · {count}'**
+  String sesoriWorkDone(int count);
+
+  /// Unfolds an agent's completed work items.
+  ///
+  /// In en, this message translates to:
+  /// **'Show'**
+  String get sesoriWorkShowDone;
+
+  /// Folds an agent's completed work items away.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide'**
+  String get sesoriWorkHideDone;
+
+  /// Work tab with no items and no duties.
+  ///
+  /// In en, this message translates to:
+  /// **'No work yet.'**
+  String get sesoriWorkEmpty;
+
+  /// Progress of a work item's steps.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} of {total} done'**
+  String sesoriWorkSubtasksDone(int done, int total);
+
+  /// Cadence of a duty that runs a script and wakes its agent only when the script says so.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes, plural, =1{Checks every minute} other{Checks every {minutes} min}}'**
+  String sesoriDutyChecksEvery(int minutes);
+
+  /// When a recurring duty fires next.
+  ///
+  /// In en, this message translates to:
+  /// **'next {when}'**
+  String sesoriDutyNext(String when);
+
+  /// A recurring duty that is turned off.
+  ///
+  /// In en, this message translates to:
+  /// **'off'**
+  String get sesoriDutyOff;
+
+  /// Heading over an agent's instructions on its Skills tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Instructions'**
+  String get sesoriSkillsInstructions;
+
+  /// Heading over an agent's own skills.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}\'s own'**
+  String sesoriSkillsOwn(String name);
+
+  /// Heading over the skills every agent of the profile loads.
+  ///
+  /// In en, this message translates to:
+  /// **'From everyone'**
+  String get sesoriSkillsShared;
+
+  /// Skills tab with no instructions and no skills.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} has no skills yet.'**
+  String sesoriSkillsEmpty(String name);
+
+  /// When the agent wrote one of its own skills.
+  ///
+  /// In en, this message translates to:
+  /// **'learned {date}'**
+  String sesoriSkillLearned(String date);
+
+  /// An own skill that other agents load too.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{shared with 1 other agent} other{shared with {count} other agents}}'**
+  String sesoriSkillSharedWith(int count);
+
+  /// Calendar chip that shows every label.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get sesoriCalendarAll;
+
+  /// Calendar heading for today.
+  ///
+  /// In en, this message translates to:
+  /// **'Today · {day}'**
+  String sesoriCalendarToday(String day);
+
+  /// Calendar heading for tomorrow.
+  ///
+  /// In en, this message translates to:
+  /// **'Tomorrow · {day}'**
+  String sesoriCalendarTomorrow(String day);
+
+  /// Calendar with no fires.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is planned for the next two weeks.'**
+  String get sesoriCalendarEmpty;
+
+  /// Calendar heading over duties that run a script on a short interval instead of at set times.
+  ///
+  /// In en, this message translates to:
+  /// **'Checks'**
+  String get sesoriCalendarChecks;
+
+  /// Note under the calendar.
+  ///
+  /// In en, this message translates to:
+  /// **'Agents create, move and label these. Ask Sesori in the chat to change them.'**
+  String get sesoriCalendarFooter;
+
+  /// Calendar when its first load fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the calendar.'**
+  String get sesoriCalendarLoadFailed;
+
+  /// Short cadence of a duty that fires once.
+  ///
+  /// In en, this message translates to:
+  /// **'once'**
+  String get sesoriCadenceOnce;
+
+  /// Short cadence of a daily duty.
+  ///
+  /// In en, this message translates to:
+  /// **'daily'**
+  String get sesoriCadenceDaily;
+
+  /// Short cadence of a duty that fires on weekdays.
+  ///
+  /// In en, this message translates to:
+  /// **'weekdays'**
+  String get sesoriCadenceWeekdays;
+
+  /// Short cadence of a weekly duty.
+  ///
+  /// In en, this message translates to:
+  /// **'weekly'**
+  String get sesoriCadenceWeekly;
+
+  /// Short cadence of a duty that fires every few hours.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours, plural, =1{hourly} other{every {hours} h}}'**
+  String sesoriCadenceEveryHours(int hours);
 
   /// Pill beside the Questions or To-dos heading: how many items still wait for the user.
   ///

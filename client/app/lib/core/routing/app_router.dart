@@ -15,9 +15,9 @@ import "../../features/home/onboarding/bridge_onboarding.dart";
 import "../../features/login/login_screen.dart";
 import "../../features/new_session/new_session_screen.dart";
 import "../../features/scheduled_tasks/scheduled_tasks_screen.dart";
+import "../../features/sesori/sesori_agents_screen.dart";
 import "../../features/sesori/sesori_home_screen.dart";
 import "../../features/sesori/sesori_new_profile_screen.dart";
-import "../../features/sesori/sesori_placeholder_screen.dart";
 import "../../features/session_detail/session_detail_screen.dart";
 import "../../features/session_list/archived_sessions_artwork.dart";
 import "../../features/settings/computers_screen.dart";
@@ -126,8 +126,9 @@ extension on AppRoute {
         onSwitchComputer: switchComputer,
         onManageComputers: manageComputers,
       ),
-      AppRouteSesoriAgents() => const SesoriPlaceholderScreen(page: SesoriPlaceholder.agents),
-      AppRouteSesoriCalendar() => const SesoriPlaceholderScreen(page: SesoriPlaceholder.calendar),
+      AppRouteSesoriAgents() => const SesoriAgentsScreen(),
+      AppRouteSesoriAgent(:final agentId, :final name) => SesoriAgentScreen(agentId: agentId, name: name),
+      AppRouteSesoriCalendar() => const SesoriCalendarScreen(),
       AppRouteSesoriNewProfile() => const SesoriNewProfileScreen(),
       AppRouteSettings() => const SettingsScreen(),
       AppRouteSettingsDefaultInput() => const DefaultInputSettingsScreen(),
@@ -500,6 +501,12 @@ List<RouteBase> _buildSignedInRoutes({required GlobalKey<NavigatorState> session
         GoRoute(
           path: _sesoriAgentsRouteSegment,
           builder: (context, state) => AppRouteDef.sesoriAgents._buildScreen(context: context, state: state),
+          routes: [
+            GoRoute(
+              path: ":$agentIdPathParam",
+              builder: (context, state) => AppRouteDef.sesoriAgent._buildScreen(context: context, state: state),
+            ),
+          ],
         ),
         GoRoute(
           path: _sesoriCalendarRouteSegment,
