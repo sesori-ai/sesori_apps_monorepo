@@ -13,6 +13,7 @@ import "../repositories/models/session_wake_up.dart";
 import "../repositories/models/stored_session.dart";
 import "../repositories/session_repository.dart";
 import "../repositories/session_wake_up_repository.dart";
+import "check_in_service.dart";
 import "permission_auto_approval_service.dart";
 import "scheduled_command_service.dart";
 import "scheduled_task_occurrence_calculator.dart";
@@ -41,6 +42,9 @@ import "wake_up_command_description_builder.dart";
 /// next time before either. Logs carry ids, never labels, prompts or
 /// commands.
 ///
+/// A wake-up of one of Sesori's agents is a proactive turn: it waits, still
+/// due, until [CheckInService.allowProactive] lets it through.
+///
 /// Every change to a session's wake-ups is announced on
 /// [SessionMutationDispatcher.armingUpdated], so the app's marks follow it.
 class SessionWakeUpService({
@@ -54,6 +58,7 @@ class SessionWakeUpService({
   required final WakeUpCommandDescriptionBuilder _commandDescriptions,
   required final ScheduledCommandService _commands,
   required final SessionMutationDispatcher _mutations,
+  required final CheckInService _checkIns,
 
   /// The IANA name of the bridge computer's zone, or null when it cannot be
   /// told. Read at each request, so a changed zone applies to the next one.
@@ -201,11 +206,16 @@ class SessionWakeUpService({
 
   /// Fires every wake-up whose time has come. A repeating one first moves to
   /// its first time after now, so missed times never pile up; one whose
-  /// previous occurrence is still being delivered skips this one.
+  /// previous occurrence is still being delivered skips this one. A Sesori
+  /// agent's wake-up that check-ins hold stays due for a later pass.
   Future<void> runDue() async {
     final now = _clock.now().toUtc();
     for (final wakeUp in await _wakeUps.due(now: now)) {
       try {
+        if (!_inFlight.contains(wakeUp.id) && !await _checkIns.allowProactive(sessionId: wakeUp.sessionId)) {
+          Log.v("Held wake-up ${wakeUp.id}: its agent may not wake now");
+          continue;
+        }
         final next = _nextAfter(wakeUp: wakeUp, now: now);
         // Before any command runs, so a restart during it never runs it
         // again for this time.

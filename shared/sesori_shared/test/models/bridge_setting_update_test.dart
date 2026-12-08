@@ -101,6 +101,28 @@ void main() {
       expect(BridgeSettingUpdate.fromJson(update.toJson()), update);
     });
 
+    test("check-ins variant round trips, with no quiet hours left out", () {
+      const update = BridgeSettingUpdate.checkIns(
+        settings: CheckInSettings(cadenceMinutes: 60, quietHours: null, dailyCheckInCap: 0),
+      );
+
+      expect(update.toJson(), {
+        "type": "checkIns",
+        "settings": {"cadenceMinutes": 60, "dailyCheckInCap": 0},
+      });
+      expect(BridgeSettingUpdate.fromJson(update.toJson()), update);
+    });
+
+    test("check-ins settings reject a fractional cadence", () {
+      expect(
+        () => BridgeSettingUpdate.fromJson(const {
+          "type": "checkIns",
+          "settings": {"cadenceMinutes": 60.5, "dailyCheckInCap": 3},
+        }),
+        throwsFormatException,
+      );
+    });
+
     test("unknown setting types degrade to an explicit variant", () {
       expect(
         BridgeSettingUpdate.fromJson(const {"type": "futureSetting", "enabled": true}),

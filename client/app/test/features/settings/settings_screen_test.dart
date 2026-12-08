@@ -236,6 +236,7 @@ void main() {
     when(bridgeSettingsService.load).thenAnswer(
       (_) async => const BridgeSettingsLoadSupported(
         response: BridgeSettingsResponse(
+          checkIns: null,
           pullRequestRefresh: PullRequestRefreshSettingsResponse(intervalSeconds: 30),
           yolo: YoloSettingsResponse(enabled: false),
           warmUpPluginsOnSessionOpen: true,
@@ -555,6 +556,7 @@ void main() {
     when(bridgeSettingsService.load).thenAnswer(
       (_) async => const BridgeSettingsLoadSupported(
         response: BridgeSettingsResponse(
+          checkIns: null,
           pullRequestRefresh: null,
           yolo: YoloSettingsResponse(enabled: false),
           warmUpPluginsOnSessionOpen: true,
@@ -591,6 +593,7 @@ void main() {
     when(bridgeSettingsService.load).thenAnswer(
       (_) async => const BridgeSettingsLoadSupported(
         response: BridgeSettingsResponse(
+          checkIns: null,
           pullRequestRefresh: null,
           yolo: YoloSettingsResponse(enabled: false),
           warmUpPluginsOnSessionOpen: true,
@@ -621,6 +624,7 @@ void main() {
     when(bridgeSettingsService.load).thenAnswer(
       (_) async => const BridgeSettingsLoadSupported(
         response: BridgeSettingsResponse(
+          checkIns: null,
           pullRequestRefresh: null,
           yolo: YoloSettingsResponse(enabled: false),
           warmUpPluginsOnSessionOpen: true,
@@ -662,6 +666,7 @@ void main() {
       if (loads == 3) await retriedLoad.future;
       return BridgeSettingsLoadSupported(
         response: BridgeSettingsResponse(
+          checkIns: null,
           pullRequestRefresh: null,
           yolo: const YoloSettingsResponse(enabled: false),
           warmUpPluginsOnSessionOpen: true,
@@ -697,6 +702,7 @@ void main() {
       when(bridgeSettingsService.load).thenAnswer(
         (_) async => BridgeSettingsLoadSupported(
           response: BridgeSettingsResponse(
+            checkIns: null,
             pullRequestRefresh: const PullRequestRefreshSettingsResponse(intervalSeconds: 30),
             yolo: const YoloSettingsResponse(enabled: false),
             warmUpPluginsOnSessionOpen: true,
@@ -828,6 +834,7 @@ void main() {
     when(bridgeSettingsService.load).thenAnswer(
       (_) async => const BridgeSettingsLoadSupported(
         response: BridgeSettingsResponse(
+          checkIns: null,
           pullRequestRefresh: PullRequestRefreshSettingsResponse(intervalSeconds: 30),
           yolo: YoloSettingsResponse(enabled: false),
           warmUpPluginsOnSessionOpen: null,
@@ -852,6 +859,7 @@ void main() {
       loads++;
       return BridgeSettingsLoadSupported(
         response: BridgeSettingsResponse(
+          checkIns: null,
           pullRequestRefresh: const PullRequestRefreshSettingsResponse(intervalSeconds: 30),
           yolo: YoloSettingsResponse(enabled: loads > 1),
           warmUpPluginsOnSessionOpen: true,
@@ -882,6 +890,7 @@ void main() {
       if (loads == 2) return BridgeSettingsLoadFailure(error: ApiError.generic());
       return BridgeSettingsLoadSupported(
         response: BridgeSettingsResponse(
+          checkIns: null,
           pullRequestRefresh: const PullRequestRefreshSettingsResponse(intervalSeconds: 30),
           yolo: YoloSettingsResponse(enabled: loads > 1),
           warmUpPluginsOnSessionOpen: true,
@@ -982,6 +991,7 @@ void main() {
           ? BridgeSettingsLoadFailure(error: ApiError.generic())
           : const BridgeSettingsLoadSupported(
               response: BridgeSettingsResponse(
+                checkIns: null,
                 pullRequestRefresh: PullRequestRefreshSettingsResponse(intervalSeconds: 30),
                 yolo: YoloSettingsResponse(enabled: false),
                 warmUpPluginsOnSessionOpen: true,

@@ -37,6 +37,11 @@ _BridgeSettingsResponse _$BridgeSettingsResponseFromJson(Map json) =>
         json['preventSleep'],
         unknownValue: SleepPreventionStatus.unknown,
       ),
+      checkIns: json['checkIns'] == null
+          ? null
+          : CheckInSettings.fromJson(
+              Map<String, dynamic>.from(json['checkIns'] as Map),
+            ),
     );
 
 Map<String, dynamic> _$BridgeSettingsResponseToJson(
@@ -49,6 +54,7 @@ Map<String, dynamic> _$BridgeSettingsResponseToJson(
   'toolGroups': instance.toolGroups.map((e) => e.toJson()).toList(),
   'releaseTrack': ?_$BridgeReleaseTrackEnumMap[instance.releaseTrack],
   'preventSleep': ?_$SleepPreventionStatusEnumMap[instance.preventSleep],
+  'checkIns': ?instance.checkIns?.toJson(),
 };
 
 const _$BridgeReleaseTrackEnumMap = {

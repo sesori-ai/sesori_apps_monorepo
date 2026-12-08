@@ -5,6 +5,7 @@ import 'package:sesori_bridge/src/api/bridge_settings_api.dart';
 import 'package:sesori_bridge/src/repositories/bridge_settings.dart';
 import 'package:sesori_bridge/src/repositories/bridge_settings_repository.dart';
 import 'package:sesori_bridge/src/updater/foundation/release_track.dart';
+import 'package:sesori_shared/sesori_shared.dart' show CheckInSettings;
 import 'package:test/test.dart';
 
 void main() {
@@ -73,6 +74,52 @@ void main() {
 
         expect(settings.pullRequestRefreshIntervalSeconds, defaultPullRequestRefreshIntervalSeconds);
         expect((jsonDecode(api.writtenConfig) as Map<String, dynamic>)['pullRequestRefreshIntervalSeconds'], 30);
+      }
+    });
+
+    test('reads check-in settings, a block without quiet hours meaning none', () async {
+      final api = FakeBridgeSettingsApi(
+        readResult: jsonEncode({
+          'pullRequestRefreshIntervalSeconds': 30,
+          'warmUpPluginsOnSessionOpen': true,
+          'checkIns': {'cadenceMinutes': 60, 'dailyCheckInCap': 0},
+        }),
+      );
+      final repository = BridgeSettingsRepository(defaultEditorApi: null, api: api);
+
+      final settings = await repository.loadSettings();
+
+      expect(settings.checkIns, const CheckInSettings(cadenceMinutes: 60, quietHours: null, dailyCheckInCap: 0));
+      expect(api.writeCount, 0);
+    });
+
+    test('repairs malformed or out-of-range check-in settings to the defaults', () async {
+      for (final rawValue in <Object?>[
+        'often',
+        {'cadenceMinutes': 5, 'dailyCheckInCap': 3},
+        {
+          'cadenceMinutes': 60,
+          'dailyCheckInCap': 3,
+          'quietHours': {'startMinute': 60, 'endMinute': 60},
+        },
+        {'cadenceMinutes': 60},
+      ]) {
+        final api = FakeBridgeSettingsApi(
+          readResult: jsonEncode({
+            'pullRequestRefreshIntervalSeconds': 30,
+            'warmUpPluginsOnSessionOpen': true,
+            'checkIns': rawValue,
+          }),
+        );
+        final repository = BridgeSettingsRepository(defaultEditorApi: null, api: api);
+
+        final settings = await repository.loadSettings();
+
+        expect(settings.checkIns, CheckInSettings.defaults, reason: '$rawValue');
+        expect(
+          (jsonDecode(api.writtenConfig) as Map<String, dynamic>)['checkIns'],
+          CheckInSettings.defaults.toJson(),
+        );
       }
     });
 
@@ -231,6 +278,24 @@ void main() {
       await repository.dispose();
     });
 
+    test('never writes check-in settings out of bounds', () async {
+      final api = FakeBridgeSettingsApi(readResult: '{}');
+      final repository = BridgeSettingsRepository(defaultEditorApi: null, api: api);
+      await repository.loadSettings();
+      final writes = api.writeCount;
+
+      await expectLater(
+        repository.updateCheckIns(
+          checkIns: const CheckInSettings(cadenceMinutes: 1, quietHours: null, dailyCheckInCap: 5),
+        ),
+        throwsA(isA<CheckInSettingsFormatException>()),
+      );
+
+      expect(api.writeCount, writes);
+      expect(repository.currentSettings.checkIns, CheckInSettings.defaults);
+      await repository.dispose();
+    });
+
     test('manual file edits have no live effect but load in a new repository', () async {
       final api = FakeBridgeSettingsApi(readResult: '{"pullRequestRefreshIntervalSeconds":30}');
       final repository = BridgeSettingsRepository(defaultEditorApi: null, api: api);
@@ -307,7 +372,7 @@ void main() {
 }
 
 const _defaultJson =
-    '{\n  "sleepPrevention": "always",\n  "yolo": false,\n  "releaseTrack": "stable",\n  "pullRequestRefreshIntervalSeconds": 30,\n  "warmUpPluginsOnSessionOpen": true,\n  "agentTools": true\n}';
+    '{\n  "sleepPrevention": "always",\n  "yolo": false,\n  "releaseTrack": "stable",\n  "pullRequestRefreshIntervalSeconds": 30,\n  "warmUpPluginsOnSessionOpen": true,\n  "agentTools": true,\n  "checkIns": {\n    "cadenceMinutes": 120,\n    "quietHours": {\n      "startMinute": 1200,\n      "endMinute": 480\n    },\n    "dailyCheckInCap": 24\n  }\n}';
 
 class FakeBridgeSettingsApi({
   required var String? readResult,
