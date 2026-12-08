@@ -32,6 +32,10 @@ SesoriNotice _$SesoriNoticeFromJson(
           return SesoriNoticeDutyFired.fromJson(
             json
           );
+                case 'reassignDuties':
+          return SesoriNoticeReassignDuties.fromJson(
+            json
+          );
                 case 'sesoriRestarted':
           return SesoriNoticeSesoriRestarted.fromJson(
             json
@@ -412,6 +416,87 @@ dutyName: null == dutyName ? _self.dutyName : dutyName // ignore: cast_nullable_
 as String,itemName: null == itemName ? _self.itemName : itemName // ignore: cast_nullable_to_non_nullable
 as String,subtaskCount: null == subtaskCount ? _self.subtaskCount : subtaskCount // ignore: cast_nullable_to_non_nullable
 as int,
+  ));
+}
+
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class SesoriNoticeReassignDuties implements SesoriNotice {
+  const SesoriNoticeReassignDuties({required  List<String> dutyIds,  String? $type}): _dutyIds = dutyIds,$type = $type ?? 'reassignDuties';
+  factory SesoriNoticeReassignDuties.fromJson(Map<String, dynamic> json) => _$SesoriNoticeReassignDutiesFromJson(json);
+
+ final  List<String> _dutyIds;
+ List<String> get dutyIds {
+  if (_dutyIds is EqualUnmodifiableListView) return _dutyIds;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_dutyIds);
+}
+
+
+@JsonKey(name: 'kind')
+final String $type;
+
+
+/// Create a copy of SesoriNotice
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriNoticeReassignDutiesCopyWith<SesoriNoticeReassignDuties> get copyWith => _$SesoriNoticeReassignDutiesCopyWithImpl<SesoriNoticeReassignDuties>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriNoticeReassignDutiesToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriNoticeReassignDuties&&const DeepCollectionEquality().equals(other.dutyIds, _dutyIds));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_dutyIds));
+}
+
+@override
+String toString() {
+    return 'SesoriNotice.reassignDuties(dutyIds: $dutyIds)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriNoticeReassignDutiesCopyWith<$Res> implements $SesoriNoticeCopyWith<$Res> {
+  factory $SesoriNoticeReassignDutiesCopyWith(SesoriNoticeReassignDuties value, $Res Function(SesoriNoticeReassignDuties) _then) = _$SesoriNoticeReassignDutiesCopyWithImpl;
+@useResult
+$Res call({
+ List<String> dutyIds
+});
+
+
+
+
+}
+/// @nodoc
+class _$SesoriNoticeReassignDutiesCopyWithImpl<$Res>
+    implements $SesoriNoticeReassignDutiesCopyWith<$Res> {
+  _$SesoriNoticeReassignDutiesCopyWithImpl(this._self, this._then);
+
+  final SesoriNoticeReassignDuties _self;
+  final $Res Function(SesoriNoticeReassignDuties) _then;
+
+/// Create a copy of SesoriNotice
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? dutyIds = null,}) {
+  return _then(SesoriNoticeReassignDuties(
+dutyIds: null == dutyIds ? _self._dutyIds : dutyIds // ignore: cast_nullable_to_non_nullable
+as List<String>,
   ));
 }
 

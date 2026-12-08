@@ -89,6 +89,18 @@ Map<String, dynamic> _$SesoriNoticeDutyFiredToJson(
   'kind': instance.$type,
 };
 
+SesoriNoticeReassignDuties _$SesoriNoticeReassignDutiesFromJson(Map json) =>
+    SesoriNoticeReassignDuties(
+      dutyIds: (json['dutyIds'] as List<dynamic>)
+          .map((e) => e as String)
+          .toList(),
+      $type: json['kind'] as String?,
+    );
+
+Map<String, dynamic> _$SesoriNoticeReassignDutiesToJson(
+  SesoriNoticeReassignDuties instance,
+) => <String, dynamic>{'dutyIds': instance.dutyIds, 'kind': instance.$type};
+
 SesoriNoticeSesoriRestarted _$SesoriNoticeSesoriRestartedFromJson(Map json) =>
     SesoriNoticeSesoriRestarted(
       pluginId: json['pluginId'] as String,

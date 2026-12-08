@@ -270,6 +270,7 @@ import "services/duty_service.dart";
 import "services/inbox_answer_notice_builder.dart";
 import "services/inbox_service.dart";
 import "services/interrupted_turn_service.dart";
+import "services/legacy_task_adoption_service.dart";
 import "services/mcp_authentication_service.dart";
 import "services/mcp_service.dart";
 import "services/page_answer_text_builder.dart";
@@ -1053,6 +1054,17 @@ class Orchestrator({
       configDescriptions: const PullRequestConfigDescriptionBuilder(),
       clock: clock,
     );
+    final dutyRepository = DutyRepository(dao: SesoriDutyDao(database: _database));
+    final legacyTaskAdoptionService = LegacyTaskAdoptionService(
+      duties: dutyRepository,
+      tasks: scheduledTaskRepository,
+      taskService: scheduledTaskService,
+      projects: projectRepository,
+      agents: _sesoriAgents,
+      sessions: sessionRepository,
+      notices: sessionNoticeService,
+      clock: clock,
+    );
     final sesoriSetupService = SesoriSetupService(
       profiles: _sesoriProfiles,
       agents: _sesoriAgents,
@@ -1060,6 +1072,7 @@ class Orchestrator({
       sessionCreation: sessionCreationService,
       notices: sessionNoticeService,
       plugins: _pluginLifecycleService,
+      legacyTasks: legacyTaskAdoptionService,
     );
     final sesoriMessageService = SesoriMessageService(
       agents: _sesoriAgents,
@@ -1074,10 +1087,11 @@ class Orchestrator({
     );
     final dutyService = DutyService(
       agents: _sesoriAgents,
-      duties: DutyRepository(dao: SesoriDutyDao(database: _database)),
+      duties: dutyRepository,
       workList: workListService,
       notices: sessionNoticeService,
       calculator: scheduledTaskOccurrenceCalculator,
+      commands: scheduledCommandService,
       clock: clock,
     );
     final scheduledTaskTimer = ScheduledTaskTimerListener(service: scheduledTaskRunService, duties: dutyService);
@@ -1339,6 +1353,7 @@ class Orchestrator({
       interruptedTurnListener: interruptedTurnListener,
       sesoriMessageService: sesoriMessageService,
       workListService: workListService,
+      legacyTaskAdoptionService: legacyTaskAdoptionService,
       agentQuestionGuardListener: agentQuestionGuardListener,
       sesoriSetupService: sesoriSetupService,
       chatHistoryService: chatHistoryService,
@@ -1369,6 +1384,7 @@ class Orchestrator({
       mcpAuthenticationService: mcpAuthenticationService,
       scheduledTaskService: scheduledTaskService,
       scheduledTaskRunService: scheduledTaskRunService,
+      dutyService: dutyService,
       pullRequestWatchesChanged: pullRequestWatchService.watchesChanged,
       scheduledTaskTimer: scheduledTaskTimer,
       scheduledTaskFailurePushListener: scheduledTaskFailurePushListener,
@@ -1501,6 +1517,7 @@ class OrchestratorSession._({
   required final InterruptedTurnListener _interruptedTurnListener,
   required final SesoriMessageService _sesoriMessageService,
   required final WorkListService _workListService,
+  required final LegacyTaskAdoptionService _legacyTaskAdoptionService,
   required final AgentQuestionGuardListener _agentQuestionGuardListener,
   required final SesoriSetupService _sesoriSetupService,
   required final ChatHistoryService _chatHistoryService,
@@ -1530,6 +1547,7 @@ class OrchestratorSession._({
   required final McpAuthenticationService _mcpAuthenticationService,
   required final ScheduledTaskService _scheduledTaskService,
   required final ScheduledTaskRunService _scheduledTaskRunService,
+  required final DutyService _dutyService,
   required Stream<Set<String>> pullRequestWatchesChanged,
   required final ScheduledTaskTimerListener _scheduledTaskTimer,
   required final ScheduledTaskFailurePushListener _scheduledTaskFailurePushListener,
@@ -1781,8 +1799,9 @@ class OrchestratorSession._({
   }
 
   /// Repairs a profile whose orchestrator is missing, then delivers every
-  /// message, work-list change and inbox answer that waited across the
-  /// restart, so a recovered orchestrator gets what was sent to it.
+  /// message, work-list change, inbox answer and reassignment request that
+  /// waited across the restart, so a recovered orchestrator gets what was
+  /// sent to it.
   Future<void> _recoverSesori() async {
     try {
       await _sesoriSetupService.ensureOrchestrators();
@@ -1793,6 +1812,7 @@ class OrchestratorSession._({
       _sesoriMessageService.resumePending(agentId: null),
       _workListService.resumePending(agentId: null),
       _inboxService.resumePending(),
+      _legacyTaskAdoptionService.resumePending(),
     ]);
   }
 
@@ -2073,6 +2093,7 @@ class OrchestratorSession._({
       attempt(_projectGlossaryPopulationService.dispose),
       attempt(_scheduledTaskService.dispose),
       attempt(_scheduledTaskRunService.dispose),
+      attempt(_dutyService.dispose),
       // Kills running commands so shutdown does not wait out their timeout.
       attempt(_scheduledCommandService.dispose),
       attempt(_agentApprovalRepository.dispose),

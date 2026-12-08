@@ -17,6 +17,11 @@ Each entry: what it is, where it lives, and why it is still needed.
 - `ScheduledTaskTimerListener`'s 1.x task pass (`ScheduledTaskRunService.runDue`):
   duties share the timer, so only that pass goes with the scheduled tasks; the
   timer and `ScheduledTaskOccurrenceCalculator` stay for duties.
+- Adopting pre-pivot tasks (`LegacyTaskAdoptionService`, its `resumePending()` call in `_recoverSesori()`, the
+  `reassignDuties` notice, `sesori_duties.needsReassignment`, `ScheduledTaskService.announceTurnedOff`, and
+  `WorkTemplate.command`, which only adopted duties carry): setup turns every 1.x task that still has runs left into
+  a duty, so this goes once no computer still sets Sesori up with 1.x tasks left. Tasks a v1.16 app creates after setup stay 1.x tasks run by `ScheduledTaskRunService` and are never adopted;
+  a v1.16 app can also resume an adopted task, which then runs as a task beside its duty.
 - `send_page` and marker pages (`interactionKind: page`) in `agent_pages`:
   non-pivot sessions still ask through them.
 - `marksOfSessions`: still marks 1.x scheduled-task sessions.
@@ -75,3 +80,8 @@ Each entry: what it is, where it lives, and why it is still needed.
 - `BridgeSettingsResponse.checkIns` is nullable only because 1.x bridges omit
   it. Once no client reads `/settings` from a pre-2.0 bridge, make it required
   and drop the `checkIns: null` arguments in the client settings tests.
+- `HomeComputerButton` and `homeComputerSubtitle`
+  (`client/module_app_ui/lib/src/widgets/home_computer_button.dart`) serve
+  both the 1.x home and Sesori's home header. They read `ProjectListCubit`
+  for the computer's status, so they stay when step 25 removes the 1.x home,
+  moving to whatever then reports the computer's status.

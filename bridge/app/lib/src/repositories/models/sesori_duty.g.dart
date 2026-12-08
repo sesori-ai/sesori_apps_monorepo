@@ -28,6 +28,9 @@ _WorkTemplate _$WorkTemplateFromJson(Map json) => _WorkTemplate(
   subtasks: (json['subtasks'] as List<dynamic>)
       .map((e) => e as String)
       .toList(),
+  command: json['command'] == null
+      ? null
+      : WorkCommand.fromJson(Map<String, dynamic>.from(json['command'] as Map)),
 );
 
 Map<String, dynamic> _$WorkTemplateToJson(_WorkTemplate instance) =>
@@ -36,4 +39,16 @@ Map<String, dynamic> _$WorkTemplateToJson(_WorkTemplate instance) =>
       'summary': ?instance.summary,
       'details': ?instance.details,
       'subtasks': instance.subtasks,
+      'command': ?instance.command?.toJson(),
+    };
+
+_WorkCommand _$WorkCommandFromJson(Map json) => _WorkCommand(
+  command: json['command'] as String,
+  workingDirectory: json['workingDirectory'] as String,
+);
+
+Map<String, dynamic> _$WorkCommandToJson(_WorkCommand instance) =>
+    <String, dynamic>{
+      'command': instance.command,
+      'workingDirectory': instance.workingDirectory,
     };
