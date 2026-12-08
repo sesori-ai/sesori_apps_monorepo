@@ -777,6 +777,19 @@ void main() {
       expect(h.host.sent.last.guidance, contains("- Ready: YES"));
     });
 
+    test("a retarget to another base withdraws the ready label instead of merging, and says why", () async {
+      await h.watch(sessionId: "s1", autoMerge: true);
+      h.actions.mergeOutcome = const PullRequestMergeRejected(reason: "Required review is missing", cause: null);
+      await settle(snapshot: passing);
+      expect(h.actions.calls, ["add label", "merge head-1"]);
+      h.actions.mergeOutcome = const PullRequestMerged(labelError: null);
+
+      h.snapshots.enqueue(ready.copyWith(baseBranch: "release"));
+      await h.poll();
+      expect(h.actions.calls, ["add label", "merge head-1", "remove label"]);
+      expect(h.host.sent.last.guidance, contains('retargeted from "main" to "release"'));
+    });
+
     test("a failed label change reports at once, retries each poll, and reports again once it works", () async {
       await h.watch(sessionId: "s1");
       h.actions.labelFailure = const GhCliCommandFailedException(exitCode: 1, httpStatus: 403, detail: "forbidden");

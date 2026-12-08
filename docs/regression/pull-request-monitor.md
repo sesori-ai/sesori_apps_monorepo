@@ -83,7 +83,8 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
 - Readiness: a PR is eligible when it is open, its CI has no checks or all of them passed, it is mergeable, and every
   review thread and the PR's comments and review summaries since the last reply are answered with `[Sesori reply]`.
   An eligible PR gets `agent-ready` (created with its colour when the repository lacks it) only as a quiet report goes
-  out. A push, a new conflict, a new failure or new feedback withdraws a present label at once with an urgent report;
+  out. A push, a retarget to another base branch, a new conflict, a new failure or new feedback withdraws a present
+  label at once with an urgent report, which names the old and new base for a retarget;
   a resolution-only change or an approval does not. A failed label change reports at once, is retried each poll, and
   reports again once it works. A merged or closed PR is never labelled. `mark_pr_ready` and `unmark_pr_ready` on a PR
   nobody watches change only the label; an unmarked PR that still qualifies is labelled again after its next quiet
@@ -261,7 +262,7 @@ Use only scratch repositories and fixture text.
   when it should be urgent; running-CI progress produces reports.
 - A PR is polled twice a minute, or a disabled group still polls, lists its tools or shows watches in the app.
 - A failed delivery advances the baseline, or a prefixed reply shows as new feedback.
-- A merge is not pinned to the head, carries a body, is retried on an unchanged PR, or an unknown outcome is retried
+- A merge is not pinned to the head, goes into a base the PR was retargeted to after readiness, carries a body, is retried on an unchanged PR, or an unknown outcome is retried
   without reconciling.
 - An agent turns auto-merge on for a PR where the default is off without the calling session's Allow outside Approve
   everything, or an Allow applies to a later watch of the PR.
@@ -284,9 +285,10 @@ Use only scratch repositories and fixture text.
 - PR comments and each review thread's comments are read from the latest 100, and review requests from the first 50;
   older ones are not seen, as in the plugin this ports.
 - Readiness retries and the last merge attempt live in memory. After a restart they start empty, so the first poll
-  cannot withdraw a ready label for what changed while the bridge was off, at most one extra idle reminder goes out,
+  cannot withdraw a ready label for what changed while the bridge was off (a push or a retarget), at most one extra idle reminder goes out,
   and a PR whose auto-merge had failed shows as Merges automatically again; only a change that withdraws its label
   (a push, new feedback) leads to another merge.
+- A merge checks the base against the last poll, not GitHub at merge time; a retarget since that poll is not seen.
 - An Allow card for an agent's per-PR auto-merge still applies when that watch's auto-merge went on and back off while
   the card was open.
 - On harnesses that load the skill per process (Codex's app-server until its next thread start, resume or fork; Oh

@@ -159,6 +159,7 @@ class PullRequestWatchService({
             autoMergeEnabled: _autoMerge(runtime: runtime),
             readinessFailure: runtime.merge.retry,
             mergeAttempt: null,
+            retargetedFrom: null,
             opening: PullRequestReportOpening.watchStarted,
           ),
           autoMerge: _autoMerge(runtime: runtime),
@@ -778,8 +779,9 @@ class PullRequestWatchService({
     }
     final current = await _prepareReport(runtime: runtime, snapshot: snapshot);
     // A readiness failure or merge result is news even with the PR unchanged.
-    final PullRequestMergeState(:retry, :reportedRetry, :mergeAttempt) = runtime.merge;
-    final readinessNews = mergeAttempt != null || (retry != null && !retry.sameFailureAs(other: reportedRetry));
+    final PullRequestMergeState(:retry, :reportedRetry, :mergeAttempt, :retargetedFrom) = runtime.merge;
+    final readinessNews =
+        mergeAttempt != null || retargetedFrom != null || (retry != null && !retry.sameFailureAs(other: reportedRetry));
     // A watch whose previous report still waits gets this activity in its
     // next one, so the PR stays due until every watch has had it.
     var waiting = false;
@@ -808,7 +810,7 @@ class PullRequestWatchService({
     required PullRequestSnapshot snapshot,
     required int? forcedHoldMinutes,
   }) {
-    final mergeAttempt = runtime.merge.mergeAttempt;
+    final PullRequestMergeState(:mergeAttempt, :retargetedFrom) = runtime.merge;
     _deliver(
       runtime: runtime,
       watch: watch,
@@ -822,7 +824,11 @@ class PullRequestWatchService({
         final merge = runtime.merge;
         runtime
           ..dirty = true
-          ..merge = merge.copyWith(mergeAttempt: merge.mergeAttempt ?? mergeAttempt, reportedRetry: null);
+          ..merge = merge.copyWith(
+            mergeAttempt: merge.mergeAttempt ?? mergeAttempt,
+            retargetedFrom: merge.retargetedFrom ?? retargetedFrom,
+            reportedRetry: null,
+          );
       },
     );
   }
@@ -1077,6 +1083,7 @@ class PullRequestWatchService({
     autoMergeEnabled: _autoMerge(runtime: runtime),
     readinessFailure: runtime.merge.retry,
     mergeAttempt: runtime.merge.mergeAttempt,
+    retargetedFrom: runtime.merge.retargetedFrom,
     opening: watch.resumed ? PullRequestReportOpening.resumed : PullRequestReportOpening.ongoing,
   );
 

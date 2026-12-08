@@ -90,6 +90,9 @@ class PullRequestMergeService({
           next: next,
           lastDefiniteMergeable: lastDefiniteMergeable,
         )) {
+      // Readiness was granted for the old base; the head pin alone would
+      // merge into whatever base the PR now targets.
+      if (previous.baseBranch != next.baseBranch) current = current.copyWith(retargetedFrom: previous.baseBranch);
       if (!observedReady) {
         return _step(
           snapshot: next,
@@ -154,7 +157,12 @@ class PullRequestMergeService({
         _readiness.assess(snapshot: snapshot).eligible;
     return _step(
       snapshot: snapshot,
-      state: state.copyWith(reportedRetry: state.retry, mergeAttempt: null, restoreAfterReport: false),
+      state: state.copyWith(
+        reportedRetry: state.retry,
+        mergeAttempt: null,
+        retargetedFrom: null,
+        restoreAfterReport: false,
+      ),
       need: restore ? PullRequestReportNeed.afterQuiet : PullRequestReportNeed.none,
     );
   }

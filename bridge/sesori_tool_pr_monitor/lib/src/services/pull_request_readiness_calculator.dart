@@ -111,7 +111,8 @@ class const PullRequestReadinessCalculator({required final PullRequestActivityCa
 
   /// A present ready label accepts the snapshot it was applied at. Only later
   /// negative activity withdraws it, so a manual mark overrides any current
-  /// state without being undone on the next poll. Resolution, approvals,
+  /// state without being undone on the next poll. A new head or base branch
+  /// withdraws it too. Resolution, approvals,
   /// transient UNKNOWN, merge and close never withdraw it.
   bool hasReadinessInvalidation({
     required PullRequestSnapshot previous,
@@ -120,6 +121,7 @@ class const PullRequestReadinessCalculator({required final PullRequestActivityCa
   }) {
     if (next.state != PullRequestState.open) return false;
     return previous.headSha != next.headSha ||
+        previous.baseBranch != next.baseBranch ||
         _activity.hasNewMergeConflict(lastDefiniteMergeable: lastDefiniteMergeable, next: next) ||
         (ciIsReady(snapshot: previous) && !ciIsReady(snapshot: next)) ||
         _activity.hasNewCiFailure(previous: previous, next: next) ||

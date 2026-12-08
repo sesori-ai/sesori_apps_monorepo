@@ -14,6 +14,7 @@ String report({required PullRequestSnapshot snapshot, required PullRequestSnapsh
   autoMergeEnabled: false,
   readinessFailure: null,
   mergeAttempt: null,
+  retargetedFrom: null,
   opening: PullRequestReportOpening.ongoing,
 );
 
@@ -211,6 +212,7 @@ void main() {
           autoMergeEnabled: false,
           readinessFailure: null,
           mergeAttempt: null,
+          retargetedFrom: null,
           opening: PullRequestReportOpening.ongoing,
         )
         .split("\n")[1];
@@ -307,6 +309,7 @@ void main() {
       autoMergeEnabled: true,
       readinessFailure: PullRequestReadinessRetry(ready: true, baseline: emptySnapshot, cause: Exception("boom")),
       mergeAttempt: const PullRequestMergeAttempt(headSha: "abc", outcome: PullRequestMerged(labelError: null)),
+      retargetedFrom: null,
       opening: PullRequestReportOpening.ongoing,
     );
 

@@ -80,6 +80,7 @@ sealed class GhPullRequestDto with _$GhPullRequestDto {
     required GhPullRequestStateDto state,
     @JsonKey(unknownEnumValue: GhMergeableStateDto.unknown) required GhMergeableStateDto mergeable,
     required String headRefOid,
+    required String baseRefName,
     required GhCommitConnectionDto commits,
     required GhReviewRequestConnectionDto reviewRequests,
     required GhReviewConnectionDto latestReviews,
