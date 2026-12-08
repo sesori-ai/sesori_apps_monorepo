@@ -106,6 +106,25 @@ void main() {
       expect(SesoriNotice.fromJson(json), notice);
     });
 
+    test("round-trips a skillLearned notice", () {
+      const notice = SesoriNotice.skillLearned(
+        skillId: "check-search-console",
+        name: "Check Search Console",
+        agentId: "agent-1",
+        agentName: "SEO",
+      );
+      final json = jsonDecode(jsonEncode(notice)) as Map<String, dynamic>;
+
+      expect(json, {
+        "kind": "skillLearned",
+        "skillId": "check-search-console",
+        "name": "Check Search Console",
+        "agentId": "agent-1",
+        "agentName": "SEO",
+      });
+      expect(SesoriNotice.fromJson(json), notice);
+    });
+
     test("round-trips a reassignDuties notice", () {
       const notice = SesoriNotice.reassignDuties(dutyIds: ["duty-a", "duty-b"]);
       final json = jsonDecode(jsonEncode(notice)) as Map<String, dynamic>;

@@ -21,6 +21,7 @@ import "package:sesori_bridge/src/repositories/todo_repository.dart";
 import "package:sesori_bridge/src/repositories/work_list_repository.dart";
 import "package:sesori_bridge/src/routing/get_agents_handler.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/agents/agent_tool_group.dart";
+import "package:sesori_bridge/src/services/learning_service.dart";
 import "package:sesori_bridge/src/services/legacy_task_adoption_service.dart";
 import "package:sesori_bridge/src/services/project_mutation_service.dart";
 import "package:sesori_bridge/src/services/sesori_agent_service.dart";
@@ -137,7 +138,7 @@ void main() {
     );
     service = SesoriAgentService(
       agents: agents,
-      learning: learning,
+      learning: LearningService(agents: agents, learning: learning, notices: notices, clock: clock),
       setup: SesoriSetupService(
         profiles: profiles,
         agents: agents,
@@ -251,7 +252,7 @@ void main() {
     expect(
       await succeeded(tool: "get_brief", sessionId: agent.sessionId),
       "You are SEO (site), one of Sesori's long-lived agents. Sesori, the user's orchestrator, gives you your work."
-      "\n\nYour instructions:\n\nKeep the landing pages ranking.",
+      "\n\nYour instructions:\n\nKeep the landing pages ranking.\n\nYou have no skills yet.",
     );
     expect(
       await succeeded(tool: "list_agents", sessionId: "orchestrator-a"),
@@ -448,14 +449,17 @@ void main() {
   test("get_brief gives the orchestrator its instructions once it has some", () async {
     final orchestrator = await agents.agentForSession(sessionId: "orchestrator-a") ?? fail("no orchestrator");
 
-    expect(await succeeded(tool: "get_brief", sessionId: "orchestrator-a"), endsWith("You have no instructions yet."));
+    expect(
+      await succeeded(tool: "get_brief", sessionId: "orchestrator-a"),
+      endsWith("You have no instructions yet.\n\nYou have no skills yet."),
+    );
 
     await learning.writeInstructions(member: orchestrator, text: "Report every morning.");
     expect(
       await succeeded(tool: "get_brief", sessionId: "orchestrator-a"),
       allOf(
         startsWith("You are Sesori, the user's orchestrator"),
-        endsWith("Your instructions:\n\nReport every morning."),
+        endsWith("Your instructions:\n\nReport every morning.\n\nYou have no skills yet."),
       ),
     );
   });

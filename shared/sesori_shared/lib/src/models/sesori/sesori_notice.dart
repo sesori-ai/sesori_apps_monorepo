@@ -43,6 +43,15 @@ sealed class SesoriNotice with _$SesoriNotice {
   const factory dutyFired({required String dutyName, required String itemName, required int subtaskCount}) =
       SesoriNoticeDutyFired;
 
+  /// The agent [agentName] ([agentId]) learned the new skill [name]
+  /// ([skillId]), which only it loads. Sent to the profile's orchestrator.
+  const factory skillLearned({
+    required String skillId,
+    required String name,
+    required String agentId,
+    required String agentName,
+  }) = SesoriNoticeSkillLearned;
+
   /// The duties [dutyIds], adopted from the scheduled tasks the computer ran
   /// before Sesori was set up, were handed to Sesori to give each an owner.
   const factory reassignDuties({required List<String> dutyIds}) = SesoriNoticeReassignDuties;
