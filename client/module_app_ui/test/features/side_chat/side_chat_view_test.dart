@@ -1,5 +1,6 @@
 import "dart:async";
 
+import "package:flutter/gestures.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
@@ -368,4 +369,52 @@ void main() {
       await expectSteadyTrackpadOverscroll(tester: tester, target: find.byType(PregoCopyIconButton).last);
     },
   );
+
+  group("the thread's text", () {
+    const question = "What does the retry do?";
+    const reply = "It backs off twice.";
+
+    /// The question's bubble, beside the header's title that names it.
+    Finder questionBubble() => find.text(question).last;
+
+    PregoReadableSelectionAreaState threadArea(WidgetTester tester) => tester.state(
+      find.ancestor(of: find.byType(CustomScrollView), matching: find.byType(PregoReadableSelectionArea)),
+    );
+
+    testWidgets("dragged with a mouse runs from a question into its answer", (tester) async {
+      // An archived session opens straight on its newest chat.
+      await pumpView(tester, isArchived: true);
+
+      final drag = await tester.startGesture(
+        tester.getTopLeft(questionBubble()) + const Offset(1, 5),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pump();
+      await drag.moveTo(tester.getCenter(find.text(reply)));
+      await tester.pump();
+      await drag.moveTo(tester.getTopRight(find.text(reply)) + const Offset(-1, 5));
+      await tester.pump();
+      await drag.up();
+      await tester.pumpAndSettle();
+
+      // Without the footnote, the notice or the actions around them.
+      expect(threadArea(tester).selectedText, "$question\n$reply");
+      // Painted as one run through the gap between them, as in the transcript.
+      expect(
+        find.ancestor(of: find.text(reply), matching: find.byType(PregoNestedSelectionHighlight)),
+        findsOneWidget,
+      );
+    }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+    testWidgets("a long press selects a word of an answer", (tester) async {
+      await pumpView(tester, isArchived: true);
+
+      final press = await tester.startGesture(tester.getTopLeft(find.text(reply)) + const Offset(4, 5));
+      await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+      await press.up();
+      await tester.pumpAndSettle();
+
+      expect(threadArea(tester).selectedText, "It");
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+  });
 }
