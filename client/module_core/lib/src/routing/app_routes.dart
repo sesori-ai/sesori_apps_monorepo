@@ -44,6 +44,7 @@ enum AppRouteDef(final String path) {
   sesori("/sesori"),
   sesoriAgents("/sesori/agents"),
   sesoriCalendar("/sesori/calendar"),
+  sesoriNewProfile("/sesori/new-profile"),
   settings("/settings"),
   settingsNotifications("/settings/notifications"),
   settingsDefaultInput("/settings/default-input"),
@@ -94,6 +95,7 @@ sealed class const AppRoute() {
   const factory sesori() = AppRouteSesori;
   const factory sesoriAgents() = AppRouteSesoriAgents;
   const factory sesoriCalendar() = AppRouteSesoriCalendar;
+  const factory sesoriNewProfile() = AppRouteSesoriNewProfile;
   const factory settings() = AppRouteSettings;
   const factory settingsNotifications() = AppRouteSettingsNotifications;
   const factory settingsDefaultInput() = AppRouteSettingsDefaultInput;
@@ -146,6 +148,7 @@ sealed class const AppRoute() {
       AppRouteDef.sesori => const AppRoute.sesori(),
       AppRouteDef.sesoriAgents => const AppRoute.sesoriAgents(),
       AppRouteDef.sesoriCalendar => const AppRoute.sesoriCalendar(),
+      AppRouteDef.sesoriNewProfile => const AppRoute.sesoriNewProfile(),
       AppRouteDef.settings => const AppRoute.settings(),
       AppRouteDef.settingsNotifications => const AppRoute.settingsNotifications(),
       AppRouteDef.settingsDefaultInput => const AppRoute.settingsDefaultInput(),
@@ -220,6 +223,15 @@ class const AppRouteSesoriAgents() extends AppRoute {
 class const AppRouteSesoriCalendar() extends AppRoute {
   @override
   AppRouteDef get def => AppRouteDef.sesoriCalendar;
+
+  @override
+  String buildPath() => def.path;
+}
+
+/// A new Sesori profile's own first run, from the profile sheet.
+class const AppRouteSesoriNewProfile() extends AppRoute {
+  @override
+  AppRouteDef get def => AppRouteDef.sesoriNewProfile;
 
   @override
   String buildPath() => def.path;
