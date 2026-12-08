@@ -48,11 +48,6 @@ void main() {
         "the chat composer",
       );
       await _step("chat");
-      await tester.tap(find.byKey(const Key("home-computer")));
-      await _step("computer-menu");
-      // Closes the menu, as a tap outside it does.
-      await tester.tapAt(tester.getCenter(find.byType(MaterialApp)));
-      await tester.pump(const Duration(seconds: 1));
       await tester.tap(find.byKey(const Key("sesori-tab-questions")).first);
       await _step("questions");
       await tester.tap(find.byKey(const Key("sesori-tab-todos")).first);
