@@ -36,6 +36,15 @@ class const SesoriHomeScreen({
             connectionService: getIt<ConnectionService>(),
           ),
         ),
+        // Lives with the home, so the profile sheet opens on the counts sent
+        // while it was closed.
+        BlocProvider(
+          create: (_) => ProfileSwitcherCubit(
+            profileService: getIt<SesoriProfileService>(),
+            inboxRepository: getIt<InboxRepository>(),
+            connectionService: getIt<ConnectionService>(),
+          ),
+        ),
         BlocProvider(
           create: (_) => InboxCubit(
             profileService: getIt<SesoriProfileService>(),
@@ -262,6 +271,16 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
       children: [
         SesoriHomeHeader(
           profileName: profile.name,
+          othersWaiting: context.select<ProfileSwitcherCubit, bool>((cubit) => cubit.state.othersWaiting),
+          onProfiles: () => unawaited(
+            showSesoriProfileSheet(
+              context: context,
+              cubit: context.read<ProfileSwitcherCubit>(),
+              onNewProfile: () {
+                if (context.mounted) unawaited(context.pushRoute(const AppRoute.sesoriNewProfile()));
+              },
+            ),
+          ),
           onAgents: () => unawaited(context.pushRoute(const AppRoute.sesoriAgents())),
           onCalendar: () => unawaited(context.pushRoute(const AppRoute.sesoriCalendar())),
           onSwitchComputer: widget.onSwitchComputer,
@@ -282,24 +301,55 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
                         isSelected: _tab == SesoriTab.chat,
                         child: SessionDetailRouteVisibility(
                           isVisible: _tab == SesoriTab.chat,
-                          child: orchestrator == null
-                              ? SesoriStatusView(
-                                  leading: const PregoActivityIndicator(color: null),
-                                  title: loc.sesoriRestartingTitle,
-                                  body: loc.sesoriRestartingBody,
-                                  actions: const [],
-                                )
-                              : KeyedSubtree(
-                                  key: ValueKey(orchestrator.sessionId),
-                                  child: SesoriChatActions(
-                                    openAnsweredPages: _openAnswered,
-                                    undoSkillShare: context.read<SesoriHomeCubit>().undoSkillShare,
-                                    child: widget.chatBuilder(
-                                      projectId: orchestrator.projectId,
-                                      sessionId: orchestrator.sessionId,
+                          // A profile switch cross-fades to the other chat
+                          // rather than cutting to it.
+                          child: AnimatedSwitcher(
+                            duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 220),
+                            switchInCurve: Curves.easeOut,
+                            switchOutCurve: Curves.easeIn,
+                            layoutBuilder: (current, previous) =>
+                                Stack(fit: StackFit.expand, children: [...previous, ?current]),
+                            // The chat fading out takes no taps, says nothing
+                            // to screen readers and no longer counts as seen.
+                            transitionBuilder: (child, animation) => FadeTransition(
+                              opacity: animation,
+                              child: AnimatedBuilder(
+                                animation: animation,
+                                builder: (context, _) {
+                                  final leaving = animation.status == AnimationStatus.reverse;
+                                  return IgnorePointer(
+                                    ignoring: leaving,
+                                    child: ExcludeSemantics(
+                                      excluding: leaving,
+                                      child: SessionDetailRouteVisibility(
+                                        isVisible: !leaving && _tab == SesoriTab.chat,
+                                        child: child,
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                            child: orchestrator == null
+                                ? SesoriStatusView(
+                                    key: ValueKey("restarting-${profile.id}"),
+                                    leading: const PregoActivityIndicator(color: null),
+                                    title: loc.sesoriRestartingTitle,
+                                    body: loc.sesoriRestartingBody,
+                                    actions: const [],
+                                  )
+                                : KeyedSubtree(
+                                    key: ValueKey(orchestrator.sessionId),
+                                    child: SesoriChatActions(
+                                      openAnsweredPages: _openAnswered,
+                                      undoSkillShare: context.read<SesoriHomeCubit>().undoSkillShare,
+                                      child: widget.chatBuilder(
+                                        projectId: orchestrator.projectId,
+                                        sessionId: orchestrator.sessionId,
+                                      ),
                                     ),
                                   ),
-                                ),
+                          ),
                         ),
                       ),
                       _TabPage(

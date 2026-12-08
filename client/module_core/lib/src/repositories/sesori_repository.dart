@@ -33,4 +33,12 @@ class SesoriRepository({required final SesoriApi _api}) {
       }(),
     };
   }
+
+  /// Adds the empty profile [profileName] to a computer where Sesori is set
+  /// up, with its own orchestrator on the harness [pluginId], and answers with
+  /// it.
+  Future<ApiResponse<SesoriProfileSummary>> addProfile({required String profileName, required String pluginId}) =>
+      _api.addProfile(
+        request: SesoriSetupRequest(profileName: profileName, pluginId: pluginId),
+      );
 }

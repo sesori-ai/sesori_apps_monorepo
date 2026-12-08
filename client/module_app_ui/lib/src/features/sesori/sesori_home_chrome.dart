@@ -17,11 +17,14 @@ enum SesoriTab() {
   todos,
 }
 
-/// The header above every tab of Sesori's home: the open profile, the pages
-/// beside the chat, and, as on the session list, the computer and Settings.
+/// The header above every tab of Sesori's home: the open profile, which
+/// opens the profile sheet, the pages beside the chat, and, as on the session
+/// list, the computer and Settings.
 class const SesoriHomeHeader({
   super.key,
   required final String profileName,
+  required final bool othersWaiting,
+  required final VoidCallback onProfiles,
   required final VoidCallback onAgents,
   required final VoidCallback onCalendar,
   required final ComputerSwitchCallback onSwitchComputer,
@@ -42,12 +45,7 @@ class const SesoriHomeHeader({
             spacing: PregoSpacing.sm,
             children: [
               Expanded(
-                child: Text(
-                  loc.sesoriHomeTitle(profileName),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: prego.textTheme.textLg.bold.copyWith(color: prego.colors.textPrimary),
-                ),
+                child: _ProfileTitle(profileName: profileName, othersWaiting: othersWaiting, onPressed: onProfiles),
               ),
               PregoButtonsIconGlass(
                 key: const Key("sesori-header-agents"),
@@ -68,6 +66,82 @@ class const SesoriHomeHeader({
                 onPressed: onSettings,
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Sesori · `profile` ▾", cross-fading to the next profile's name on a
+/// switch. A dot on the ▾ says another profile has something waiting.
+class const _ProfileTitle({
+  required final String profileName,
+  required final bool othersWaiting,
+  required final VoidCallback onPressed,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final prego = context.prego;
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: Semantics(
+        button: true,
+        hint: othersWaiting ? context.loc.sesoriProfilesOthersWaiting : context.loc.sesoriProfilesSwitchHint,
+        child: InkWell(
+          key: const Key("sesori-header-profiles"),
+          borderRadius: BorderRadius.circular(PregoRadius.md),
+          onTap: onPressed,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: PregoSpacing.xs),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: PregoSpacing.xs,
+              children: [
+                Flexible(
+                  child: AnimatedSwitcher(
+                    duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 220),
+                    layoutBuilder: (current, previous) => Stack(
+                      alignment: AlignmentDirectional.centerStart,
+                      children: [...previous, ?current],
+                    ),
+                    child: Text(
+                      context.loc.sesoriHomeTitle(profileName),
+                      key: ValueKey(profileName),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: prego.textTheme.textLg.bold.copyWith(color: prego.colors.textPrimary),
+                    ),
+                  ),
+                ),
+                // The dot floats over the ▾, so it never moves the title.
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Icon(TablerRegular.chevron_down, size: PregoIconSize.sm, color: prego.colors.textTertiary),
+                    PositionedDirectional(
+                      top: -2,
+                      end: -4,
+                      child: AnimatedScale(
+                        key: const Key("sesori-header-others-waiting"),
+                        scale: othersWaiting ? 1 : 0,
+                        duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200),
+                        curve: Curves.easeOutBack,
+                        child: Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: prego.colors.textPrimary,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: prego.colors.bgSurface1, width: 1.5),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -173,7 +247,7 @@ class const _TabIcon({super.key, required final IconData icon, required final in
               opacity: animation,
               child: ScaleTransition(scale: animation, child: child),
             ),
-            child: count > 0 ? _Badge(key: ValueKey(count), count: count) : const SizedBox.shrink(),
+            child: count > 0 ? SesoriCountBadge(key: ValueKey(count), count: count) : const SizedBox.shrink(),
           ),
         ),
       ],
@@ -181,7 +255,8 @@ class const _TabIcon({super.key, required final IconData icon, required final in
   }
 }
 
-class const _Badge({super.key, required final int count}) extends StatelessWidget {
+/// How many items wait, as a small dark pill.
+class const SesoriCountBadge({super.key, required final int count}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final prego = context.prego;

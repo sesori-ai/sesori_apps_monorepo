@@ -27,4 +27,14 @@ class SesoriApi({required final RelayHttpApiClient _client}) {
     body: null,
     queryParameters: {"profile": profileId},
   );
+
+  /// Starts the new profile's orchestrator as setup does, so it waits as
+  /// long.
+  Future<ApiResponse<SesoriProfileSummary>> addProfile({required SesoriSetupRequest request}) =>
+      _client.postWithTimeout(
+        "/sesori/profiles",
+        fromJson: SesoriProfileSummary.fromJson,
+        body: request,
+        timeout: _setUpTimeout,
+      );
 }

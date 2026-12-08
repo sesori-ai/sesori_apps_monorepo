@@ -354,6 +354,7 @@ void main() {
           AppRouteDef.sesori.path,
           AppRouteDef.sesoriAgents.path,
           AppRouteDef.sesoriCalendar.path,
+          AppRouteDef.sesoriNewProfile.path,
           AppRouteDef.archivedSessions.path,
           AppRouteDef.archivedSessionDetail.path,
           AppRouteDef.scheduledTasks.path,

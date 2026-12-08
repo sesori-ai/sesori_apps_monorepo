@@ -9118,6 +9118,96 @@ abstract class AppLocalizations {
   /// **'Sesori · {profile}'**
   String sesoriHomeTitle(String profile);
 
+  /// Screen reader hint of the header title, which opens the profile sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch profile'**
+  String get sesoriProfilesSwitchHint;
+
+  /// Screen reader hint of the header title when another profile has questions or To-dos waiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch profile. Another profile has something waiting'**
+  String get sesoriProfilesOthersWaiting;
+
+  /// No description provided for @sesoriProfilesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Profiles'**
+  String get sesoriProfilesTitle;
+
+  /// Marks the profile shown now in the profile sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get sesoriProfileOpen;
+
+  /// Screen reader label of a profile row whose badge shows how many questions and To-dos wait in it.
+  ///
+  /// In en, this message translates to:
+  /// **'{profile}, {count} waiting'**
+  String sesoriProfileWaiting(String profile, int count);
+
+  /// No description provided for @sesoriNewProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'New profile'**
+  String get sesoriNewProfile;
+
+  /// No description provided for @sesoriNewProfileRowSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A fresh Sesori with no agents, skills or duties'**
+  String get sesoriNewProfileRowSubtitle;
+
+  /// No description provided for @sesoriProfilesFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'Every profile keeps running in the background. The badge counts its questions and To-dos.'**
+  String get sesoriProfilesFooter;
+
+  /// No description provided for @sesoriNewProfileIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'It gets its own Sesori, agents, skills, duties, questions and To-dos. Nothing from your other profiles is shared, so their chats stay clean.'**
+  String get sesoriNewProfileIntro;
+
+  /// No description provided for @sesoriNewProfileNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get sesoriNewProfileNameLabel;
+
+  /// No description provided for @sesoriNewProfileNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Game idea'**
+  String get sesoriNewProfileNameHint;
+
+  /// No description provided for @sesoriNewProfileNameRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Name the profile first.'**
+  String get sesoriNewProfileNameRequired;
+
+  /// No description provided for @sesoriNewProfileHarnesses.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori here thinks with'**
+  String get sesoriNewProfileHarnesses;
+
+  /// No description provided for @sesoriNewProfileFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-ins are shared by every profile. Everything else is separate.'**
+  String get sesoriNewProfileFooter;
+
+  /// Shown when another harness is tapped while Sesori is still starting on one.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori is starting on {harness}. Wait for it to finish first.'**
+  String sesoriHarnessBusy(String harness);
+
   /// No description provided for @sesoriTabChat.
   ///
   /// In en, this message translates to:

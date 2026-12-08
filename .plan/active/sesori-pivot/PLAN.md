@@ -409,7 +409,7 @@ Side chats (`side_chat`) are **kept**.
 - *Verify:* widget tests; simulator run.
 
 **19 ⚙️ Profile switcher (`module_core`, `module_app_ui`, `app`).** *(Profile PR 2)*
-- `ProfileSwitcherCubit` subscribes to `SesoriProfileService` and to `SesoriRepository` (list) and `InboxRepository` (badges).
+- `ProfileSwitcherCubit` subscribes to `SesoriProfileService.computer` (the list and the open profile, which the service already loads) and `InboxRepository` (badges).
 - The header "Sesori · <profile> ▾" opens a sheet with one row per profile and its badge, plus "+ New profile". A new profile gets its own first run: a name, then a harness.
 - Choosing a profile calls `SesoriProfileService.select`, and every pivot cubit reloads.
 - *Verify:* cubit tests; simulator run switching between two fixture profiles.

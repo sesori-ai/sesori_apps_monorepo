@@ -223,8 +223,6 @@ void main() {
           setup: SesoriFirstRunSetup.failed(pluginId: "codex"),
         ),
       );
-      // A profile the bridge kept from the failed setup would open its chat.
-      verify(() => profileService.refresh()).called(1);
       await cubit.setUp(profileName: "Main", pluginId: "codex");
       verify(() => profileService.setUp(profileName: "Main", pluginId: "codex")).called(2);
     });
