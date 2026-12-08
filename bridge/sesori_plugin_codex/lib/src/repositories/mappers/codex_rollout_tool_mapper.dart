@@ -439,7 +439,7 @@ class const CodexRolloutToolMapper({
 
   /// The bare Sesori tool name an app-server `mcpToolCall` item calls, or null.
   String? sesoriToolForMcpItem({required String? server, required String? tool}) =>
-      server == sesoriMcpServerName ? tool : null;
+      server == sesoriMcpServerName && tool != null ? sesoriToolNameAfter(prefix: "", qualifiedName: tool) : null;
 
   String? _codeModeFileChangePatch({required String input}) {
     final invocation = _codeModeFileChangeInvocationPattern.firstMatch(input);

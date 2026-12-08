@@ -5,13 +5,18 @@
 const String sesoriMcpServerName = "sesori_bridge";
 
 /// Sesori's tool names are snake case: lowercase words joined by single
-/// underscores, so the tool part of a harness-qualified name is unambiguous.
+/// underscores.
 final RegExp _sesoriToolNamePattern = RegExp(r"^[a-z][a-z0-9]*(_[a-z0-9]+)*$");
 
 /// The bare Sesori tool name in [qualifiedName], a harness's name for an MCP
 /// tool made of the harness's [prefix] for Sesori's server and the tool's own
 /// name, such as `mcp__sesori_bridge__` and `send_page`. Null when
-/// [qualifiedName] names any other tool.
+/// [qualifiedName] names any other tool. Where the harness puts a single
+/// underscore between server and tool, a tool of a server whose own name starts
+/// with `sesori_bridge_` reads as Sesori's too.
+///
+/// An empty [prefix] checks a bare tool name a harness reports apart from its
+/// server.
 String? sesoriToolNameAfter({required String prefix, required String qualifiedName}) {
   if (!qualifiedName.startsWith(prefix)) return null;
   final name = qualifiedName.substring(prefix.length);
