@@ -617,6 +617,31 @@ void main() {
       expect(h.host.sent.last.guidance, contains("Auto-merge succeeded"));
     });
 
+    test("a refused auto-merge stays to merge across a restart, and new activity tries it again", () async {
+      await h.watch(sessionId: "s1", autoMerge: true);
+      h.actions.mergeOutcome = const PullRequestMergeRejected(reason: "Required review is missing", cause: null);
+      await settle(snapshot: passing);
+
+      h.service = h.build();
+      await h.service.resume();
+      h.snapshots.enqueue(ready);
+      await h.poll();
+      await h.poll(after: const Duration(minutes: 10));
+      expect(h.actions.calls, ["add label", "merge head-1"]);
+      expect(h.storedStatus(sessionId: "s1"), {
+        "kind": "needsYou",
+        "reasons": ["readyWithoutAutoMerge"],
+      });
+
+      h.actions.mergeOutcome = const PullRequestMerged(labelError: null);
+      await settle(
+        snapshot: ready.copyWith(
+          reviews: [PullRequestReview(login: "reviewer", state: PullRequestReviewState.approved, submittedAt: h.now)],
+        ),
+      );
+      expect(h.actions.calls, ["add label", "merge head-1", "merge head-1"]);
+    });
+
     test("a push whose label withdrawal fails never retries a refused auto-merge", () async {
       await h.watch(sessionId: "s1", autoMerge: true);
       h.actions.mergeOutcome = const PullRequestMergeRejected(reason: "Required review is missing", cause: null);
@@ -703,10 +728,15 @@ void main() {
         issueCommentsTotal: 1,
       );
 
+      /// The agent's `mark_pr_ready`, which grants readiness for head-1.
       Future<void> watchHandedOff() async {
         await h.watch(sessionId: "s1");
+        h.snapshots.enqueue(handedOff.copyWith(labels: const []));
+        await h.poll();
+        await h.service.setReady(sessionId: "s1", target: target, ready: true);
         h.snapshots.enqueue(handedOff);
         await h.poll();
+        h.actions.calls.clear();
         expect(h.storedStatus(sessionId: "s1"), {
           "kind": "needsYou",
           "reasons": ["readyWithoutAutoMerge"],
@@ -732,9 +762,11 @@ void main() {
         expect(h.store.sessionRecords["s1"]?.values.single["autoMerge"], isTrue);
       });
 
-      test("on a ready label someone else added removes it instead of merging", () async {
-        await watchHandedOff();
-        h.actions.readyLabelBySelf = false;
+      test("on a ready label the bridge never granted removes it instead of merging", () async {
+        // Someone else's label, or one left from an earlier watch.
+        await h.watch(sessionId: "s1");
+        h.snapshots.enqueue(handedOff);
+        await h.poll();
 
         expect(
           await h.service.setAutoMergeByUser(sessionId: "s1", target: target, enabled: true),
@@ -742,6 +774,30 @@ void main() {
         );
         expect(h.actions.calls, ["remove label"], reason: "only a fresh judgment may merge it");
         expect(h.store.sessionRecords["s1"]?.values.single["autoMerge"], isTrue);
+      });
+
+      test("after a restart merges at once on the grant stored with the watch", () async {
+        await watchHandedOff();
+        h.service = h.build();
+        await h.service.resume();
+        await h.poll();
+        h.snapshots.enqueue(handedOff.copyWith(state: PullRequestState.merged));
+
+        expect(
+          await h.service.setAutoMergeByUser(sessionId: "s1", target: target, enabled: true),
+          isA<PullRequestUserAutoMergeApplied>(),
+        );
+        expect(h.actions.calls, ["merge head-1"]);
+      });
+
+      test("after a restart a grant for another base removes the label instead of merging", () async {
+        await watchHandedOff();
+        h.service = h.build();
+        await h.service.resume();
+        h.snapshots.enqueue(handedOff.copyWith(baseBranch: "release"));
+        await h.poll();
+        expect(h.actions.calls, ["remove label"], reason: "a retarget while the bridge was off");
+        expect(h.host.sent.last.guidance, contains('- Retargeted from "main" to "release"'));
       });
 
       test("on a label whose withdrawal is still retried removes it instead of merging", () async {
@@ -802,21 +858,23 @@ void main() {
       });
     });
 
-    test("after a restart a ready label on a head no report showed is withdrawn at once", () async {
+    test("after a restart a ready label granted for an older head is withdrawn at once", () async {
       await h.watch(sessionId: "s1");
-      await settle(snapshot: ready);
+      await settle(snapshot: passing);
+      expect(h.actions.calls, ["add label"]);
       expect(h.host.sent, hasLength(1));
 
       h.service = h.build();
       await h.service.resume();
+      h.snapshots.enqueue(ready);
       await h.poll();
-      expect(h.actions.calls, isEmpty, reason: "the label is on the head the last report showed");
+      expect(h.actions.calls, ["add label"], reason: "the label is on the head it was granted for");
 
       h.service = h.build();
       await h.service.resume();
       h.snapshots.enqueue(ready.copyWith(headSha: "head-2"));
       await h.poll();
-      expect(h.actions.calls, ["remove label"], reason: "a push while the bridge was off");
+      expect(h.actions.calls, ["add label", "remove label"], reason: "a push while the bridge was off");
       expect(h.host.sent, hasLength(2));
       expect(h.host.sent.last.guidance, contains("- Ready: NO"));
     });

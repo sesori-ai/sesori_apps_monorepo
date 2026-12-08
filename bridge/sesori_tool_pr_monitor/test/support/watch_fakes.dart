@@ -38,14 +38,8 @@ class FakeActions() implements PullRequestActionRepository {
   /// What [removeReadyLabel] answers.
   bool carriesReadyLabel = true;
 
-  /// What [readyLabelAddedBySelf] answers.
-  bool readyLabelBySelf = true;
-
   @override
   Future<String> selfLogin() async => "owner";
-
-  @override
-  Future<bool> readyLabelAddedBySelf({required PullRequestTarget target}) async => readyLabelBySelf;
 
   @override
   Future<void> addReadyLabel({required PullRequestTarget target}) async {

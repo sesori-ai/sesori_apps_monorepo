@@ -20,6 +20,11 @@ _StoredPullRequestWatch _$StoredPullRequestWatchFromJson(Map json) =>
       status: PullRequestWatchStatus.fromJson(
         Map<String, dynamic>.from(json['status'] as Map),
       ),
+      readinessGrant: json['readinessGrant'] == null
+          ? null
+          : PullRequestReadinessGrant.fromJson(
+              Map<String, dynamic>.from(json['readinessGrant'] as Map),
+            ),
     );
 
 Map<String, dynamic> _$StoredPullRequestWatchToJson(
@@ -33,4 +38,5 @@ Map<String, dynamic> _$StoredPullRequestWatchToJson(
   'baseline': instance.baseline.toJson(),
   'lastReportAt': instance.lastReportAt.toIso8601String(),
   'status': instance.status.toJson(),
+  'readinessGrant': ?instance.readinessGrant?.toJson(),
 };

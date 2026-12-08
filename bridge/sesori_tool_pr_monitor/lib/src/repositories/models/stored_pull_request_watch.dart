@@ -2,6 +2,7 @@ import "package:freezed_annotation/freezed_annotation.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "pull_request_baseline.dart";
+import "pull_request_readiness_grant.dart";
 
 part "stored_pull_request_watch.freezed.dart";
 part "stored_pull_request_watch.g.dart";
@@ -26,6 +27,10 @@ sealed class StoredPullRequestWatch with _$StoredPullRequestWatch {
     /// watch stops polling once its last report is sent, and stays as long
     /// as its session.
     required PullRequestWatchStatus status,
+
+    /// The PR's readiness grant as of its last poll; every watch of the PR
+    /// holds the same one.
+    required PullRequestReadinessGrant? readinessGrant,
   }) = _StoredPullRequestWatch;
 
   factory fromJson(Map<String, dynamic> json) => _$StoredPullRequestWatchFromJson(json);
