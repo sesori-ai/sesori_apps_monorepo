@@ -11,7 +11,7 @@ import "package:sesori_bridge/src/repositories/models/todo.dart";
 import "package:sesori_bridge/src/repositories/question_page_repository.dart";
 import "package:sesori_bridge/src/repositories/todo_repository.dart";
 import "package:sesori_bridge/src/services/inbox_service.dart";
-import "package:sesori_bridge/src/services/page_draft_composer.dart";
+import "package:sesori_bridge/src/services/page_draft_service.dart";
 import "package:sesori_bridge/src/services/page_submission_validator.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
@@ -115,7 +115,7 @@ void main() {
         dao: SesoriTodoDao(database: db),
         clock: ticking,
       ),
-      composer: buildTestPageDraftComposer(imagesRoot: imagesRoot.path),
+      pageDrafts: buildTestPageDraftService(imagesRoot: imagesRoot.path),
       validator: const PageSubmissionValidator(),
     );
     addTearDown(service.dispose);

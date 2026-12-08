@@ -4,6 +4,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolCaller;
 
+import "../repositories/mappers/inbox_mapper.dart";
 import "../repositories/models/question_page.dart";
 import "../repositories/models/sesori_agent.dart";
 import "../repositories/models/todo.dart";
@@ -11,7 +12,7 @@ import "../repositories/question_page_repository.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "../repositories/sesori_profile_repository.dart";
 import "../repositories/todo_repository.dart";
-import "page_draft_composer.dart";
+import "page_draft_service.dart";
 import "page_submission_validator.dart";
 
 /// Why [InboxService] refused a call.
@@ -69,10 +70,10 @@ class InboxService({
   required final SesoriProfileRepository _profiles,
   required final QuestionPageRepository _pages,
   required final TodoRepository _todos,
-  required final PageDraftComposer _composer,
+  required final PageDraftService _pageDrafts,
   required final PageSubmissionValidator _validator,
 }) {
-  static const int maxTodoTitleLength = PageDraftComposer.maxTitleLength;
+  static const int maxTodoTitleLength = PageDraftService.maxTitleLength;
   static const int maxTodoDetailsLength = 16000;
 
   /// How many settled items of each kind [inbox] returns.
@@ -97,7 +98,7 @@ class InboxService({
     final orchestrator = await _orchestrator(caller: caller);
     await _requireAgent(orchestrator: orchestrator, agentId: forAgentId);
     final PageComposed composed;
-    switch (await _composer.compose(sessionId: orchestrator.sessionId, draft: draft)) {
+    switch (await _pageDrafts.compose(sessionId: orchestrator.sessionId, draft: draft)) {
       case final PageDraftProblem problem:
         return InboxPageDraftRejected(problem: problem);
       case final PageComposed result:
@@ -115,7 +116,7 @@ class InboxService({
         forAgentId: forAgentId,
       );
     } on Object {
-      await _composer.discard(composed: composed);
+      await _pageDrafts.discard(composed: composed);
       rethrow;
     }
     Log.i("Sesori filed question page ${page.page.id}");
@@ -143,7 +144,7 @@ class InboxService({
     }
     _requireOpenForQuestions(page: page);
     final PageComposed composed;
-    switch (await _composer.composeMore(
+    switch (await _pageDrafts.composeMore(
       sessionId: page.page.sessionId,
       sections: sections,
       existing: page.page.sections,
@@ -157,7 +158,7 @@ class InboxService({
     try {
       extension = await _pages.addSections(id: pageId, sections: composed.sections);
     } on Object {
-      await _composer.discard(composed: composed);
+      await _pageDrafts.discard(composed: composed);
       rethrow;
     }
     final InboxRefusal refusal;
@@ -174,7 +175,7 @@ class InboxService({
         refusal = InboxRefusal.unknownPage;
     }
     // The user opened or answered the page while its images were copied.
-    await _composer.discard(composed: composed);
+    await _pageDrafts.discard(composed: composed);
     throw InboxRefusedException(reason: refusal);
   }
 
@@ -224,44 +225,10 @@ class InboxService({
     };
     return SesoriInbox(
       pages: [
-        for (final page in [...pending, ...answered])
-          SesoriInboxPage(
-            page: page.page,
-            priority: page.priority,
-            forAgent: tag(page.forAgentId),
-            createdAt: page.createdAt.millisecondsSinceEpoch,
-            openedAt: page.openedAt?.millisecondsSinceEpoch,
-            state: switch (page.state) {
-              QuestionPagePending() => const SesoriInboxPageState.pending(),
-              QuestionPageAnswered(:final answers, :final settledAt) => SesoriInboxPageState.answered(
-                answers: answers.answers,
-                note: answers.note,
-                settledAt: settledAt.millisecondsSinceEpoch,
-              ),
-            },
-          ),
+        for (final page in [...pending, ...answered]) page.toInboxPage(forAgent: tag(page.forAgentId)),
       ],
       todos: [
-        for (final todo in [...open, ...settled])
-          SesoriInboxTodo(
-            id: todo.id,
-            title: todo.title,
-            details: todo.details,
-            priority: todo.priority,
-            forAgent: tag(todo.forAgentId),
-            createdAt: todo.createdAt.millisecondsSinceEpoch,
-            state: switch (todo.state) {
-              TodoOpen() => const SesoriInboxTodoState.open(),
-              TodoDone(:final note, :final settledAt) => SesoriInboxTodoState.done(
-                note: note,
-                settledAt: settledAt.millisecondsSinceEpoch,
-              ),
-              TodoCantDo(:final note, :final settledAt) => SesoriInboxTodoState.cantDo(
-                note: note,
-                settledAt: settledAt.millisecondsSinceEpoch,
-              ),
-            },
-          ),
+        for (final todo in [...open, ...settled]) todo.toInboxTodo(forAgent: tag(todo.forAgentId)),
       ],
     );
   }
