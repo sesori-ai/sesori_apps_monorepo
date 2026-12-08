@@ -5,11 +5,12 @@ import "package:flutter_bloc/flutter_bloc.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
-import "package:sesori_shared/sesori_shared.dart" show SesoriProfileSummary;
+import "package:sesori_shared/sesori_shared.dart" show SesoriInboxPage, SesoriProfileSummary;
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../core/di/injection.dart";
+import "../../core/external_link.dart";
 import "../../core/routing/app_router.dart";
 import "sesori_agents_screen.dart";
 
@@ -27,12 +28,23 @@ class const SesoriHomeScreen({
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (_) => SesoriHomeCubit(
-        profileService: getIt<SesoriProfileService>(),
-        inboxRepository: getIt<InboxRepository>(),
-        connectionService: getIt<ConnectionService>(),
-      ),
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(
+          create: (_) => SesoriHomeCubit(
+            profileService: getIt<SesoriProfileService>(),
+            inboxRepository: getIt<InboxRepository>(),
+            connectionService: getIt<ConnectionService>(),
+          ),
+        ),
+        BlocProvider(
+          create: (_) => InboxCubit(
+            profileService: getIt<SesoriProfileService>(),
+            inboxRepository: getIt<InboxRepository>(),
+            connectionService: getIt<ConnectionService>(),
+          ),
+        ),
+      ],
       child: _SesoriHomeView(
         chatBuilder: chatBuilder,
         onSwitchComputer: onSwitchComputer,
@@ -193,6 +205,29 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
     if ((toChat ?? false) && mounted) setState(() => _tab = SesoriTab.chat);
   }
 
+  /// Opens one of the profile's question pages, and loads the lists again
+  /// once it closes, so what the user answered there moves to Answered.
+  void _openPage({required SesoriInboxPage page}) {
+    final inbox = context.read<InboxCubit>();
+    final profileId = widget.profile.id;
+    unawaited(
+      showInboxQuestionPage(
+        context: context,
+        createCubit: () => PendingPageCubit(
+          source: getIt<InboxQuestionPageSource>(param1: profileId, param2: page.page.id),
+          drafts: getIt<PageDraftRepository>(),
+          filePreviews: getIt<FilePreviewRepository>(),
+          connectionService: getIt<ConnectionService>(),
+        ),
+        title: page.page.title,
+        source: page.forAgent?.name,
+        openExternalLink: openExternalLink,
+      ).then((_) {
+        if (!inbox.isClosed) unawaited(inbox.refresh());
+      }),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
@@ -251,21 +286,11 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
                       ),
                       _TabPage(
                         isSelected: _tab == SesoriTab.questions,
-                        child: SesoriStatusView(
-                          leading: null,
-                          title: loc.sesoriQuestionsPlaceholder(counts?.questions ?? 0),
-                          body: loc.sesoriQuestionsComingSoon,
-                          actions: const [],
-                        ),
+                        child: SesoriQuestionsView(onOpenPage: _openPage, openExternalLink: openExternalLink),
                       ),
                       _TabPage(
                         isSelected: _tab == SesoriTab.todos,
-                        child: SesoriStatusView(
-                          leading: null,
-                          title: loc.sesoriTodosPlaceholder(counts?.todos ?? 0),
-                          body: loc.sesoriTodosComingSoon,
-                          actions: const [],
-                        ),
+                        child: const SesoriTodosView(openExternalLink: openExternalLink),
                       ),
                     ],
                   ),
