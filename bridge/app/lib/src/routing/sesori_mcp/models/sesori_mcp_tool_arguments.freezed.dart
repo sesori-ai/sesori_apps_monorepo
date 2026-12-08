@@ -940,4 +940,153 @@ String toString() {
 
 
 
+
+/// @nodoc
+mixin _$CreateAgentArguments {
+
+ String get name; String get role; String get harness; String? get model; String? get folder; String? get label;
+
+
+
+
+
+@override
+String toString() {
+  final _this = this as CreateAgentArguments;
+  return 'CreateAgentArguments(name: ${_this.name}, role: ${_this.role}, harness: ${_this.harness}, model: ${_this.model}, folder: ${_this.folder}, label: ${_this.label})';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+
+@JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+class _CreateAgentArguments implements CreateAgentArguments {
+  const _CreateAgentArguments({required this.name, required this.role, required this.harness, required this.model, required this.folder, required this.label});
+  factory _CreateAgentArguments.fromJson(Map<String, dynamic> json) => _$CreateAgentArgumentsFromJson(json);
+
+@override final  String name;
+@override final  String role;
+@override final  String harness;
+@override final  String? model;
+@override final  String? folder;
+@override final  String? label;
+
+
+
+
+
+
+@override
+String toString() {
+    return 'CreateAgentArguments(name: $name, role: $role, harness: $harness, model: $model, folder: $folder, label: $label)';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+mixin _$AgentIdArguments {
+
+@JsonKey(name: "agent_id") String get agentId;
+
+
+
+
+
+@override
+String toString() {
+  final _this = this as AgentIdArguments;
+  return 'AgentIdArguments(agentId: ${_this.agentId})';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+
+@JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+class _AgentIdArguments implements AgentIdArguments {
+  const _AgentIdArguments({@JsonKey(name: "agent_id") required this.agentId});
+  factory _AgentIdArguments.fromJson(Map<String, dynamic> json) => _$AgentIdArgumentsFromJson(json);
+
+@override@JsonKey(name: "agent_id") final  String agentId;
+
+
+
+
+
+
+@override
+String toString() {
+    return 'AgentIdArguments(agentId: $agentId)';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+mixin _$PauseSelfArguments {
+
+ String get reason;
+
+
+
+
+
+@override
+String toString() {
+  final _this = this as PauseSelfArguments;
+  return 'PauseSelfArguments(reason: ${_this.reason})';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+
+@JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+class _PauseSelfArguments implements PauseSelfArguments {
+  const _PauseSelfArguments({required this.reason});
+  factory _PauseSelfArguments.fromJson(Map<String, dynamic> json) => _$PauseSelfArgumentsFromJson(json);
+
+@override final  String reason;
+
+
+
+
+
+
+@override
+String toString() {
+    return 'PauseSelfArguments(reason: $reason)';
+}
+
+
+}
+
+
+
+
 // dart format on

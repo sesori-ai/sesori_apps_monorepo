@@ -558,6 +558,9 @@ class _PermissionDeniedFilesystemApi() implements FilesystemApi {
   String currentDirectoryPath() => "/";
 
   @override
+  Future<void> renameFile({required String from, required String to}) => throw UnimplementedError();
+
+  @override
   void deleteDirectoryRecursively({required String path}) {}
 
   @override

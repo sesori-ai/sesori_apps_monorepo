@@ -1023,6 +1023,123 @@
       }
     },
     {
+      "name": "get_brief",
+      "description": "Who you are in Sesori and your instructions. Call it when your conversation starts and again after every compaction, because a compaction drops what the brief told you. Sesori and its agents only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "list_harnesses",
+      "description": "List the harnesses an agent can run on: the harness id to pass to create_agent, its name, and whether it can start now. Sesori only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "create_agent",
+      "description": "Start a new long-lived agent in your profile, with one conversation of its own that runs with every action approved. Its role becomes its first instructions, which it reads with get_brief. Sesori only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "A short name, unique in your profile, in up to 40 characters. The user sees it."
+          },
+          "role": {
+            "type": "string",
+            "description": "What the agent is for and how it works, in up to 4 KB. It becomes its instructions."
+          },
+          "harness": {
+            "type": "string",
+            "description": "A harness id from list_harnesses."
+          },
+          "model": {
+            "type": "string",
+            "description": "provider/model as the harness names it. The harness's default when left out."
+          },
+          "folder": {
+            "type": "string",
+            "description": "An absolute path to the folder the agent works in; Sesori lists it as a project. A new empty folder of its own when left out."
+          },
+          "label": {
+            "type": "string",
+            "description": "A short tag the user sees beside the name, in up to 40 characters."
+          }
+        },
+        "required": [
+          "name",
+          "role",
+          "harness"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "list_agents",
+      "description": "List the agents in your profile, oldest first: id, name, label, harness and whether paused. Sesori only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "resume_agent",
+      "description": "Resume an agent in your profile that paused itself. Find ids with list_agents. Sesori only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "agent_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "agent_id"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "pause_self",
+      "description": "Pause yourself until Sesori resumes you, for example when you are blocked or your work is done for now. Agents only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "Why, for Sesori and the user."
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
       "name": "get_guide",
       "description": "Read the how-to for a Sesori tool group before you first use it. Its Sesori skill (sesori-pr-monitor, sesori:pr-monitor or pr-monitor) holds the same text: when that skill is loaded or listed, use it and don't call this tool. Topics: pr_monitor: Use right after you open a GitHub PR, when asked to watch or babysit a PR, and every time a [PR Monitor] message arrives.",
       "inputSchema": {

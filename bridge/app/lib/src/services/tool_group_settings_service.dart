@@ -3,9 +3,11 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToo
 
 import "../repositories/bridge_settings.dart";
 import "../repositories/bridge_settings_repository.dart";
+import "../repositories/models/sesori_tool_group_ids.dart";
 
 /// The master switch and per-group toggles of Sesori's tools, as the
-/// settings routes show them.
+/// settings routes show them. Only the [SesoriToolGroupIds.toggled] groups
+/// have a toggle.
 class ToolGroupSettingsService({
   required final BridgeSettingsRepository _settings,
   required final List<SesoriToolGroup> _groups,
@@ -26,12 +28,13 @@ class ToolGroupSettingsService({
   List<BridgeToolGroupSetting> _describe({required BridgeSettings settings}) {
     return [
       for (final group in _groups)
-        BridgeToolGroupSetting(
-          id: group.id.value,
-          title: group.title,
-          summary: group.summary,
-          enabled: settings.agentToolGroups.isEnabled(id: group.id),
-        ),
+        if (SesoriToolGroupIds.toggled.contains(group.id))
+          BridgeToolGroupSetting(
+            id: group.id.value,
+            title: group.title,
+            summary: group.summary,
+            enabled: settings.agentToolGroups.isEnabled(id: group.id),
+          ),
     ];
   }
 }

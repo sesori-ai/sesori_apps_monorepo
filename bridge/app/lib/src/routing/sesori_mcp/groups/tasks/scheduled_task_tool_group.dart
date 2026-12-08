@@ -1,4 +1,4 @@
-import "package:sesori_shared/sesori_shared.dart" show PromptModel, ScheduledTaskErrorCode, SessionVariant;
+import "package:sesori_shared/sesori_shared.dart" show ScheduledTaskErrorCode, SessionVariant;
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 
 import "../../../../repositories/models/sesori_tool_group_ids.dart";
@@ -117,7 +117,7 @@ class ScheduledTaskToolGroup({
             timeZone: args.timeZone,
             missedRunPolicy: args.missedRunPolicy,
             runMode: args.runMode,
-            model: _model(text: args.model),
+            model: promptModelArgument(text: args.model),
             variant: _variant(id: args.effort),
             approvalMode: args.approvalMode,
             command: optionalToolText(value: args.command),
@@ -137,7 +137,7 @@ class ScheduledTaskToolGroup({
             timeZone: args.timeZone,
             missedRunPolicy: args.missedRunPolicy,
             runMode: args.runMode,
-            model: _model(text: args.model),
+            model: promptModelArgument(text: args.model),
             variant: _variant(id: args.effort),
             approvalMode: args.approvalMode,
             command: switch ((optionalToolText(value: args.command), args.removeCommand)) {
@@ -201,16 +201,6 @@ class ScheduledTaskToolGroup({
       ScheduledTaskErrorCode.previousRunActive ||
       ScheduledTaskErrorCode.unknown => "This bridge cannot save that task.",
     };
-  }
-
-  /// `provider/model`; the model id may itself contain slashes.
-  PromptModel? _model({required String? text}) {
-    if (text == null) return null;
-    final slash = text.indexOf("/");
-    if (slash <= 0 || slash == text.length - 1) {
-      throw const InvalidToolArguments(reason: "model must be provider/model.");
-    }
-    return PromptModel(providerID: text.substring(0, slash), modelID: text.substring(slash + 1));
   }
 
   SessionVariant? _variant({required String? id}) => id == null ? null : SessionVariant(id: id);
