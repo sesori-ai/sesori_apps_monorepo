@@ -365,7 +365,7 @@ The main pane hosts one full-width routed page.
   with tabs Questions and To-dos (named, with their counts) then Calendar and Agents (icons with tooltips) hosts
   the shared Sesori views; a tab is built on first visit and kept, and switching cross-fades. An agent's page opens
   inside the Agents tab, so the chat stays in view, and its Ask Sesori adds "About <name>: " to the visible
-  composer and gives the chat the keyboard. A card for answered pages opens the page, or the Questions tab when
+  composer and puts the caret at its end; the composer also takes the keyboard as the chat opens. A card for answered pages opens the page, or the Questions tab when
   several or none are listed.
 - The panel mirrors the sidebar's edge and motion through the same resize handle and expansion animator: width
   defaults to 360 and clamps to 280–560, a drag saves once on release, clicking the edge hides it, a drag far past

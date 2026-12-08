@@ -363,6 +363,8 @@ class _SesoriChatState() extends State<_SesoriChat> {
                 child: SesoriChatActions(
                   openAnsweredPages: _openAnswered,
                   undoSkillShare: context.read<SesoriHomeCubit>().undoSkillShare,
+                  // The user types next: Ask Sesori leaves the caret in the composer.
+                  composerTakesKeyboard: true,
                   child: widget.chatBuilder(projectId: orchestrator.projectId, sessionId: orchestrator.sessionId),
                 ),
               ),

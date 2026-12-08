@@ -24,7 +24,19 @@ void main() {
     registerFallbackValue(<ComposerAttachment>[]);
   });
 
-  testWidgets("a stop's restoration puts the returned messages into the open composer", (tester) async {
+  /// Pumps a loaded composer holding "half typed", inside [wrap], and returns
+  /// the states to push and the draft the cubit reports.
+  Future<
+    ({
+      StreamController<SessionDetailState> states,
+      SessionDetailLoaded initial,
+      ValueNotifier<ComposerDraft> draft,
+      _MockSessionDetailCubit cubit,
+    })
+  >
+  pumpComposer(WidgetTester tester, {required Widget Function(Widget child) wrap}) async {
+    final draft = ValueNotifier(ComposerDraft.typed(text: "half typed"));
+    addTearDown(draft.dispose);
     final voiceCubit = _MockVoiceInputCubit();
     addTearDown(voiceCubit.close);
     whenListen(voiceCubit, const Stream<VoiceInputState>.empty(), initialState: const VoiceInputState.idle());
@@ -75,8 +87,7 @@ void main() {
     final detailCubit = _MockSessionDetailCubit();
     addTearDown(detailCubit.close);
     whenListen(detailCubit, detailStates.stream, initialState: initial);
-    var draft = ComposerDraft.typed(text: "half typed");
-    when(() => detailCubit.composerDraft).thenAnswer((_) => draft);
+    when(() => detailCubit.composerDraft).thenAnswer((_) => draft.value);
     when(() => detailCubit.saveComposerDraft(draft: any(named: "draft"))).thenReturn(null);
     when(detailCubit.clearComposerDraft).thenReturn(null);
     when(() => detailCubit.restoredAttachments).thenReturn(const []);
@@ -126,14 +137,16 @@ void main() {
               openHarnessSettings: () {},
               openBridgeSettings: () {},
               openSideChat: null,
-              child: Scaffold(
-                body: BlocBuilder<SessionDetailCubit, SessionDetailState>(
-                  builder: (context, state) => Align(
-                    alignment: Alignment.bottomCenter,
-                    child: SessionDetailComposerControls(
-                      projectId: "project-1",
-                      sessionId: "session-1",
-                      source: LoadedSessionComposerSource(state: state is SessionDetailLoaded ? state : initial),
+              child: wrap(
+                Scaffold(
+                  body: BlocBuilder<SessionDetailCubit, SessionDetailState>(
+                    builder: (context, state) => Align(
+                      alignment: Alignment.bottomCenter,
+                      child: SessionDetailComposerControls(
+                        projectId: "project-1",
+                        sessionId: "session-1",
+                        source: LoadedSessionComposerSource(state: state is SessionDetailLoaded ? state : initial),
+                      ),
                     ),
                   ),
                 ),
@@ -144,17 +157,47 @@ void main() {
       ),
     );
     await tester.pump();
+    return (states: detailStates, initial: initial, draft: draft, cubit: detailCubit);
+  }
+
+  testWidgets("a stop's restoration puts the returned messages into the open composer", (tester) async {
+    final composer = await pumpComposer(tester, wrap: (child) => child);
     expect(find.text("half typed"), findsOneWidget);
-    clearInteractions(detailCubit);
+    clearInteractions(composer.cubit);
 
     // The stop folded the queued message ahead of what the composer held.
-    draft = ComposerDraft.typed(text: "steer it\n\nhalf typed");
-    detailStates.add(initial.copyWith(composerRestorations: 1));
+    composer.draft.value = ComposerDraft.typed(text: "steer it\n\nhalf typed");
+    composer.states.add(composer.initial.copyWith(composerRestorations: 1));
     await tester.pump();
     await tester.pump();
 
     expect(find.text("steer it\n\nhalf typed"), findsOneWidget);
-    verify(detailCubit.acknowledgeRestoredAttachments).called(1);
+    verify(composer.cubit.acknowledgeRestoredAttachments).called(1);
+  });
+
+  testWidgets("text landing in a Sesori chat that takes the keyboard focuses the composer at its end", (tester) async {
+    final composer = await pumpComposer(
+      tester,
+      wrap: (child) => SesoriChatActions(
+        openAnsweredPages: ({required pageIds}) {},
+        undoSkillShare: ({required skillId}) async => SkillShareUndo.undone,
+        composerTakesKeyboard: true,
+        child: child,
+      ),
+    );
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+    final field = find.byType(EditableText);
+    expect(tester.widget<EditableText>(field).focusNode.hasFocus, isFalse);
+
+    composer.draft.value = ComposerDraft.typed(text: "half typed About SEO: ");
+    composer.states.add(composer.initial.copyWith(composerRestorations: 1));
+    await tester.pump();
+    await tester.pump();
+
+    final editable = tester.widget<EditableText>(field);
+    expect(editable.focusNode.hasFocus, isTrue);
+    expect(editable.controller.selection, const TextSelection.collapsed(offset: 22));
   });
 }
 

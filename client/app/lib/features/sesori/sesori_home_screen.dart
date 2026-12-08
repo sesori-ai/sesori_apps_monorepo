@@ -349,6 +349,8 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
                                     child: SesoriChatActions(
                                       openAnsweredPages: _openAnswered,
                                       undoSkillShare: context.read<SesoriHomeCubit>().undoSkillShare,
+                                      // Focusing would raise the keyboard over the chat.
+                                      composerTakesKeyboard: false,
                                       child: widget.chatBuilder(
                                         projectId: orchestrator.projectId,
                                         sessionId: orchestrator.sessionId,

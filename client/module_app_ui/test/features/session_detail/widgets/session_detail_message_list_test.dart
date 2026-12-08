@@ -1902,6 +1902,7 @@ void main() {
     }) => SesoriChatActions(
       openAnsweredPages: ({required pageIds}) => opened?.add(pageIds),
       undoSkillShare: undo ?? ({required skillId}) async => SkillShareUndo.undone,
+      composerTakesKeyboard: false,
       child: child,
     );
 

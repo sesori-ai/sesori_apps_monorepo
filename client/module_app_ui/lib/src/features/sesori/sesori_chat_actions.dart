@@ -14,6 +14,12 @@ class const SesoriChatActions({
   /// Takes back Sesori sharing the skill [skillId] with everyone; what came
   /// of it.
   required final Future<SkillShareUndo> Function({required String skillId}) undoSkillShare,
+
+  /// Whether the composer takes the keyboard as the chat opens and whenever
+  /// text lands in it, such as an agent's Ask Sesori, with the caret at its
+  /// end. Desktop does, where the user types next; the phone does not, where
+  /// focusing raises the on-screen keyboard over the chat.
+  required final bool composerTakesKeyboard,
   required super.child,
 }) extends InheritedWidget {
   static SesoriChatActions? maybeOf(BuildContext context) => context.getInheritedWidgetOfExactType<SesoriChatActions>();
