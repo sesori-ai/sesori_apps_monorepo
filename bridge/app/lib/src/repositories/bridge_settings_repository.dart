@@ -171,8 +171,7 @@ class BridgeSettingsRepository({
     );
   }
 
-  /// Replaces the check-in settings; the caller checks they are
-  /// [CheckInSettings.isValid].
+  /// Replaces the check-in settings.
   Future<BridgeSettings> updateCheckIns({required CheckInSettings checkIns}) {
     return mutateSettings(
       mutation: ({required current}) => current.checkIns == checkIns ? current : current.copyWith(checkIns: checkIns),

@@ -86,8 +86,10 @@ class CheckInService({
   }
 
   /// Replaces the check-in settings of the whole computer; they apply from
-  /// the next pass.
-  Future<CheckInSettings> updateSettings({required CheckInSettings settings}) async {
+  /// the next pass. Returns the committed settings, or null when [settings]
+  /// fall outside the bounds and nothing changed.
+  Future<CheckInSettings?> updateSettings({required CheckInSettings settings}) async {
+    if (!settings.isValid) return null;
     return (await _settings.updateCheckIns(checkIns: settings)).checkIns;
   }
 

@@ -231,9 +231,19 @@ void main() {
     final committed = await service.updateSettings(
       settings: const CheckInSettings(cadenceMinutes: 30, quietHours: null, dailyCheckInCap: 5),
     );
-    expect(committed.cadenceMinutes, 30);
+    expect(committed?.cadenceMinutes, 30);
     await passAt(DateTime(2026, 12, 8, 9, 30));
     expect(notices.sent, hasLength(2));
+  });
+
+  test("settings out of bounds are refused and change nothing", () async {
+    await useSettings(cadenceMinutes: 60, quietHours: null);
+
+    final committed = await service.updateSettings(
+      settings: const CheckInSettings(cadenceMinutes: 1, quietHours: null, dailyCheckInCap: 5),
+    );
+    expect(committed, isNull);
+    expect(settings.currentSettings.checkIns.cadenceMinutes, 60);
   });
 }
 

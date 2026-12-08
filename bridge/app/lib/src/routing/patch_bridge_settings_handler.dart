@@ -85,14 +85,15 @@ class PatchBridgeSettingsHandler({
       case PreventSleepSettingUpdate(:final enabled):
         return BridgeSettingUpdate.preventSleep(enabled: await _sleepPreventionService.update(enabled: enabled));
       case CheckInsSettingUpdate(:final settings):
-        if (!settings.isValid) {
+        final committed = await _checkInService.updateSettings(settings: settings);
+        if (committed == null) {
           throw buildJsonErrorResponse(
             request: request,
             status: 400,
             body: const BridgeSettingUpdateRejection.unknown().toJson(),
           );
         }
-        return BridgeSettingUpdate.checkIns(settings: await _checkInService.updateSettings(settings: settings));
+        return BridgeSettingUpdate.checkIns(settings: committed);
       case UnknownBridgeSettingUpdate():
         throw buildJsonErrorResponse(
           request: request,
