@@ -439,7 +439,7 @@ void main() {
       }
     });
 
-    test("maps tool input and completion with one diff signal", () {
+    test("maps tool input and completion", () {
       _startMessage(mapper, messageId: "msg-tool");
       final started = _map(
         mapper,
@@ -504,11 +504,9 @@ void main() {
         PluginToolStatus.pending,
       );
       expect((input.single as BridgeSseMessagePartUpdated).part.state.status, PluginToolStatus.running);
-      expect(completed.whereType<BridgeSseSessionDiff>(), hasLength(1));
       final terminal = completed.whereType<BridgeSseMessagePartUpdated>().single.part;
       expect(terminal.state.status, PluginToolStatus.completed);
       expect(terminal.state.output, "done");
-      expect(duplicate.whereType<BridgeSseSessionDiff>(), isEmpty);
       expect(duplicate.whereType<BridgeSseMessagePartUpdated>().single.part.state, terminal.state);
     });
 
@@ -581,7 +579,6 @@ void main() {
       );
 
       expect(events.whereType<BridgeSseTodoUpdated>(), hasLength(1));
-      expect(events.whereType<BridgeSseSessionDiff>(), isEmpty);
     });
 
     test("maps visible users by wrapper identity and suppresses tool-result-only users", () {

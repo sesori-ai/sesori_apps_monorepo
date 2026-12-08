@@ -23,7 +23,7 @@ void main() {
       source.add((
         pluginId: "plugin-a",
         generation: 1,
-        event: const BridgeSseSessionDiff(sessionID: "first"),
+        event: const BridgeSseSessionCompacted(sessionID: "first"),
         allowDuringStop: false,
         terminalHandoffConsumed: null,
       ));
@@ -37,7 +37,7 @@ void main() {
       await Future<void>.delayed(Duration.zero);
 
       expect(dispatcher.captured.map((source) => source.event.runtimeType), [
-        BridgeSseSessionDiff,
+        BridgeSseSessionCompacted,
         BridgeSseProjectUpdated,
       ]);
       expect(dispatcher.dispatched, hasLength(2));

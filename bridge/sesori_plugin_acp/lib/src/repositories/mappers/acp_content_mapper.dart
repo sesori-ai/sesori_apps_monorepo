@@ -42,7 +42,6 @@ sealed class const AcpToolContentMutation();
 final class const AcpReplaceToolContentMutation({
   required final String? output,
   required final List<AcpMappedImageContentBlock> imageCandidates,
-  required final bool hasDiff,
 }) extends AcpToolContentMutation;
 
 final class const AcpUpdateToolOutputMutation({required final String? output}) extends AcpToolContentMutation;
@@ -146,24 +145,18 @@ final class const AcpContentMapper() {
     final buffer = StringBuffer();
     final imageCandidates = <AcpMappedImageContentBlock>[];
     final toolImagePrefix = _AcpToolImagePrefix();
-    var hasDiff = false;
     for (final item in _mapToolValue(
       content: content,
       warned: warned,
       toolImagePrefix: toolImagePrefix,
     )) {
       switch (item) {
-        case _AcpMappedToolBlock(:final block):
-          switch (block) {
-            case AcpMappedTextContentBlock(:final text):
-              buffer.write(text);
-            case AcpMappedImageContentBlock():
-              imageCandidates.add(block);
-            case AcpMappedUnsupportedContentBlock() || AcpMappedUnknownContentBlock():
-              continue;
-          }
-        case _AcpMappedToolDiff():
-          hasDiff = true;
+        case AcpMappedTextContentBlock(:final text):
+          buffer.write(text);
+        case AcpMappedImageContentBlock():
+          imageCandidates.add(item);
+        case AcpMappedUnsupportedContentBlock() || AcpMappedUnknownContentBlock():
+          continue;
       }
     }
     final contentText = buffer.toString();
@@ -171,7 +164,6 @@ final class const AcpContentMapper() {
     return AcpReplaceToolContentMutation(
       output: _boundedToolOutput(text: text),
       imageCandidates: List.unmodifiable(imageCandidates),
-      hasDiff: hasDiff,
     );
   }
 
@@ -267,7 +259,7 @@ final class const AcpContentMapper() {
     }
   }
 
-  Iterable<_AcpMappedToolItem> _mapToolValue({
+  Iterable<AcpMappedContentBlock> _mapToolValue({
     required Object? content,
     required Set<_AcpContentWarning> warned,
     required _AcpToolImagePrefix toolImagePrefix,
@@ -289,7 +281,7 @@ final class const AcpContentMapper() {
         warned: warned,
         toolImagePrefix: toolImagePrefix,
       )) {
-        yield _AcpMappedToolBlock(block: block);
+        yield block;
       }
       return;
     }
@@ -298,16 +290,14 @@ final class const AcpContentMapper() {
     try {
       dto = AcpToolContentDto.fromJson(content.cast<String, dynamic>());
     } on Object {
-      if (content["type"] == "diff") {
-        yield const _AcpMappedToolDiff();
-        return;
-      }
+      // A file diff is not rendered as tool output.
+      if (content["type"] == "diff") return;
       for (final block in _mapValue(
         content: content,
         warned: warned,
         toolImagePrefix: toolImagePrefix,
       )) {
-        yield _AcpMappedToolBlock(block: block);
+        yield block;
       }
       return;
     }
@@ -319,11 +309,9 @@ final class const AcpContentMapper() {
           warned: warned,
           toolImagePrefix: toolImagePrefix,
         )) {
-          yield _AcpMappedToolBlock(block: block);
+          yield block;
         }
-      case AcpDiffToolContentDto():
-        yield const _AcpMappedToolDiff();
-      case AcpTerminalToolContentDto():
+      case AcpDiffToolContentDto() || AcpTerminalToolContentDto():
         return;
       case AcpUnknownToolContentDto():
         for (final block in _mapValue(
@@ -331,7 +319,7 @@ final class const AcpContentMapper() {
           warned: warned,
           toolImagePrefix: toolImagePrefix,
         )) {
-          yield _AcpMappedToolBlock(block: block);
+          yield block;
         }
     }
   }
@@ -534,9 +522,3 @@ final class _AcpToolImagePrefix() {
     return true;
   }
 }
-
-sealed class const _AcpMappedToolItem();
-
-final class const _AcpMappedToolBlock({required final AcpMappedContentBlock block}) extends _AcpMappedToolItem;
-
-final class const _AcpMappedToolDiff() extends _AcpMappedToolItem;

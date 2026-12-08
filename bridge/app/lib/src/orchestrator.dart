@@ -88,7 +88,6 @@ import "repositories/filesystem_repository.dart";
 import "repositories/form_repository.dart";
 import "repositories/health_repository.dart";
 import "repositories/mappers/agent_page_mapper.dart";
-import "repositories/mappers/git_diff_output_mapper.dart";
 import "repositories/mappers/plugin_message_mapper.dart";
 import "repositories/mappers/session_event_mapper.dart";
 import "repositories/mappers/session_transcript_markdown_builder.dart";
@@ -117,7 +116,6 @@ import "repositories/sesori_mcp_grant_repository.dart";
 import "repositories/sesori_skill_bundle_repository.dart";
 import "repositories/sesori_tool_record_repository.dart";
 import "repositories/session_continuation_repository.dart";
-import "repositories/session_diff_repository.dart";
 import "repositories/session_interruption_repository.dart";
 import "repositories/session_metadata_repository.dart";
 import "repositories/session_options_repository.dart";
@@ -160,8 +158,6 @@ import "routing/get_queued_prompts_handler.dart";
 import "routing/get_scheduled_task_runs_handler.dart";
 import "routing/get_scheduled_tasks_handler.dart";
 import "routing/get_session_attachment_handler.dart";
-import "routing/get_session_diff_summary_handler.dart";
-import "routing/get_session_diffs_handler.dart";
 import "routing/get_session_external_actions_handler.dart";
 import "routing/get_session_forms_handler.dart";
 import "routing/get_session_handler.dart";
@@ -270,7 +266,6 @@ import "services/session_abort_service.dart";
 import "services/session_continuation_service.dart";
 import "services/session_creation_service.dart";
 import "services/session_deletion_service.dart";
-import "services/session_diff_service.dart";
 import "services/session_event_dispatcher.dart";
 import "services/session_event_service.dart";
 import "services/session_fork_service.dart";
@@ -791,14 +786,6 @@ class Orchestrator({
       promptPartDelivery: promptPartDeliveryService,
       sessionDeletionService: sessionDeletionService,
     );
-    final sessionDiffService = SessionDiffService(
-      sessionRepository: sessionRepository,
-      sessionDiffRepository: SessionDiffRepository(
-        gitCliApi: gitCliApi,
-        outputMapper: const GitDiffOutputMapper(),
-      ),
-      filesystemRepository: filesystemRepository,
-    );
     final sessionEventService = SessionEventService(
       sessionViews: sessionViews,
       sessionRepository: sessionRepository,
@@ -1153,10 +1140,6 @@ class Orchestrator({
         StartCatalogImportHandler(service: catalogImportService),
         CancelCatalogImportHandler(service: catalogImportService),
         GetCatalogImportStatusesHandler(service: catalogImportService),
-        GetSessionDiffsHandler(
-          sessionDiffService: sessionDiffService,
-        ),
-        GetSessionDiffSummaryHandler(sessionDiffService: sessionDiffService),
         // Only a Desktop-supervised bridge offers these; others answer 404.
         if (_desktopUpdateRestartService case final desktopUpdateRestartService?) ...[
           GetDesktopUpdateHandler(service: desktopUpdateRestartService),
@@ -2525,7 +2508,6 @@ class OrchestratorSession._({
       SesoriPluginAuthenticationProgress() ||
       SesoriSessionOptionsUpdated() ||
       SesoriSessionDeleted() ||
-      SesoriSessionDiff() ||
       SesoriSessionError() ||
       SesoriSessionCompacted() ||
       SesoriSessionHistoryRefreshed() ||
@@ -2827,7 +2809,6 @@ class OrchestratorSession._({
           SesoriPluginAuthenticationProgress() ||
           SesoriSessionOptionsUpdated() ||
           SesoriSessionUpdated() ||
-          SesoriSessionDiff() ||
           SesoriSessionError() ||
           SesoriSessionCompacted() ||
           SesoriSessionHistoryRefreshed() ||

@@ -130,7 +130,6 @@ class CompletionNotifier({
           SesoriSessionOptionsUpdated() ||
           SesoriSessionCreated() ||
           SesoriSessionUpdated() ||
-          SesoriSessionDiff() ||
           SesoriSessionError() ||
           SesoriSessionCompacted() ||
           SesoriSessionHistoryRefreshed() ||

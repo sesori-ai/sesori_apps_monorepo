@@ -1188,13 +1188,6 @@ class AcpEventMapper({
         _ => mappedStatus ?? PluginToolStatus.pending,
       },
       contentTracker: contentTracker,
-      isFileMutation:
-          (prior?.isFileMutation ?? false) ||
-          _isFileMutation(
-            update: update,
-            contentMutation: contentMutation,
-          ),
-      diffEmitted: prior?.diffEmitted ?? false,
       hasExplicitKind: (prior?.hasExplicitKind ?? false) || hasKind,
       hasExplicitStatus: (prior?.hasExplicitStatus ?? false) || mappedStatus != null,
       time: messageTime,
@@ -1206,12 +1199,6 @@ class AcpEventMapper({
         _toolEnvelope(sessionId: sessionId, messageId: messageId, time: messageTime),
       _toolPartEvent(sessionId: sessionId, messageId: messageId, state: state),
     ];
-    _appendCompletedMutationDiff(
-      events: events,
-      sessionId: sessionId,
-      state: state,
-      mutationAvailable: _reportsDiff(mutation: contentMutation),
-    );
     return events;
   }
 
@@ -1297,13 +1284,6 @@ class AcpEventMapper({
         final previous => mappedStatus ?? previous ?? PluginToolStatus.pending,
       },
       contentTracker: contentTracker,
-      isFileMutation:
-          (prior?.isFileMutation ?? false) ||
-          _isFileMutation(
-            update: update,
-            contentMutation: contentMutation,
-          ),
-      diffEmitted: prior?.diffEmitted ?? false,
       hasExplicitKind: (prior?.hasExplicitKind ?? false) || hasKind,
       hasExplicitStatus: (prior?.hasExplicitStatus ?? false) || mappedStatus != null,
       time: messageTime,
@@ -1323,12 +1303,6 @@ class AcpEventMapper({
     // onto the terminal state; bounded by the [beginTurn] / [forgetSession]
     // clears.
     (_liveTools[sessionId] ??= {})[toolCallId] = state;
-    _appendCompletedMutationDiff(
-      events: events,
-      sessionId: sessionId,
-      state: state,
-      mutationAvailable: _reportsDiff(mutation: contentMutation),
-    );
     return events;
   }
 
@@ -1523,44 +1497,6 @@ class AcpEventMapper({
     );
   }
 
-  /// Whether a `tool_call`/`tool_call_update` payload reports a file mutation:
-  /// a mutating `kind`, or a standard tool `content` entry of `type: "diff"`
-  /// (a spec-compliant agent may report an edit only through the diff content
-  /// shape, with a non-mutating or absent kind).
-  bool _isFileMutation({
-    required Map<String, dynamic> update,
-    required AcpToolContentMutation contentMutation,
-  }) {
-    final kind = update["kind"];
-    if (kind == "edit" || kind == "delete" || kind == "move") return true;
-    return _reportsDiff(mutation: contentMutation);
-  }
-
-  bool _reportsDiff({required AcpToolContentMutation mutation}) {
-    return switch (mutation) {
-      AcpReplaceToolContentMutation(:final hasDiff) => hasDiff,
-      AcpUpdateToolOutputMutation() || AcpUnchangedToolContentMutation() => false,
-    };
-  }
-
-  void _appendCompletedMutationDiff({
-    required List<BridgeSseEvent> events,
-    required String sessionId,
-    required _LiveTool state,
-    required bool mutationAvailable,
-  }) {
-    if (!state.isFileMutation || state.diffEmitted) {
-      return;
-    }
-    if (!_isTerminalToolStatus(state.status) && (!mutationAvailable || state.hasExplicitStatus)) {
-      return;
-    }
-    state.diffEmitted = true;
-    events.add(BridgeSseSessionDiff(sessionID: sessionId));
-  }
-
-  bool _isTerminalToolStatus(PluginToolStatus status) => status.isTerminal;
-
   Map<String, dynamic>? _asMap(Object? value) {
     if (value is Map) return value.cast<String, dynamic>();
     return null;
@@ -1597,8 +1533,6 @@ class _LiveTool({
   required final String? title,
   required final PluginToolStatus status,
   required final AcpToolContentTracker contentTracker,
-  required final bool isFileMutation,
-  required var bool diffEmitted,
   required final bool hasExplicitKind,
   required final bool hasExplicitStatus,
   required final PluginMessageTime? time,

@@ -168,12 +168,6 @@ void main() {
       expect(event.info.title, equals("replacement session"));
     });
 
-    test("maps session.diff without diff payload", () async {
-      final result = mapEvent(const BridgeSseSessionDiff(sessionID: "s1"));
-
-      expect(result, isA<SesoriSessionDiff>().having((event) => event.sessionID, "sessionID", equals("s1")));
-    });
-
     test("maps prompt settlement events", () {
       final result = mapEvent(
         const BridgeSsePromptSettled(sessionID: "s1", promptID: "prompt-1"),

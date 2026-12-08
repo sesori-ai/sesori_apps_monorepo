@@ -94,7 +94,6 @@ class PushSessionStateTracker({required final DateTime Function() _now}) {
           SesoriPluginInstallProgress() ||
           SesoriPluginAuthenticationProgress() ||
           SesoriSessionOptionsUpdated() ||
-          SesoriSessionDiff() ||
           SesoriSessionError() ||
           SesoriSessionCompacted() ||
           SesoriSessionHistoryRefreshed() ||
