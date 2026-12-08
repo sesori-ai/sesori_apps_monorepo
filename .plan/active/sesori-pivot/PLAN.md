@@ -118,8 +118,8 @@ Side chats (`side_chat`) are **kept**.
   | `sesori_todos.forAgentId` | `sesori_agents` | SET NULL |
 
   - Profiles are only archived in phase 1, never deleted, so the profile cascades matter only to later deletion.
-  - A delete reported by the harness (the orchestrator's session-deleted path through `recordSessionDeleted`) skips the step 4 guard and cascades through `sesori_agents.sessionId`. That session's work-list and message records go with it.
-- **Recovering a lost orchestrator.** If a profile loses its orchestrator that way:
+  - A delete reported by the harness does not delete the bridge row (`SessionEventService` drops it), so the roster row stays; recovering from a harness-side delete would need its own design.
+- **Recovering a lost orchestrator.** If a profile has no orchestrator (setup failed after writing it):
   - `GET /sesori` flags the profile as `orchestratorMissing`.
   - The bridge recreates the orchestrator in the same profile with `sesori_profiles.orchestratorPluginId`.
   - Duties, question pages, To-dos, instructions and skills are kept, because they are keyed to the profile. Only the old orchestrator's work list is lost.
@@ -229,16 +229,14 @@ Side chats (`side_chat`) are **kept**.
 - `AgentQuestionGuardListener` subscribes to `SessionEventDispatcher.events`. It matches `NormalizedOtherEvent(event: BridgeSseQuestionAsked(...))` and keys on `displaySessionId ?? sessionID`, as `orchestrator.dart` does.
   - For agent sessions, `SesoriGuardService` rejects the question through `QuestionRepository.rejectQuestion`.
   - It then sends an after-turn `questionGuidance` notice: "ask through `message_sesori`".
-- `OrchestratorRecoveryListener` reacts to the same stream's session-deleted events, and `OrchestratorSession.start()` also triggers it. It calls `SesoriSetupService.ensureOrchestrators()`, which recreates any missing orchestrator for a profile that isn't archived, with the `sesoriRestarted` notice. Failures retry at the next start or the next deletion.
-- **Push.** `CompletionPushListener` gets two injected lookups:
-  - `_sesoriRoleOf`, from `SesoriAgentRepository`;
-  - `_turnStartedByNotice`, from the turn prompt's `PromptStampNotice` stamp.
+- `OrchestratorSession.start()` calls `SesoriSetupService.ensureOrchestrators()`, which starts the profile's harness, rechecks tool support and recreates any missing orchestrator for a profile that isn't archived, with the `sesoriRestarted` notice. Failures retry at the next start. No deletion trigger: no flow deletes a Sesori session's bridge row.
+- **Push.** `CompletionPushListener` gets `isSesoriAgentSession` and `isSesoriOrchestratorSession` predicates mapped from `SesoriAgentRepository`, and reads whether the latest prompt is a stamped Sesori notice from `PushSessionStateTracker`.
 
   Agents never push. The orchestrator pushes only for turns the user started.
 - *Verify:*
   - Archive and delete are refused.
   - A fake question is rejected and followed by guidance.
-  - A delete reported by the harness recreates the orchestrator and keeps duties, pages and To-dos.
+  - A profile left without an orchestrator gets one at the next start and keeps duties, pages and To-dos.
   - Push matrix.
 - *Ledger:* push paths that only serve user-visible sessions.
 
