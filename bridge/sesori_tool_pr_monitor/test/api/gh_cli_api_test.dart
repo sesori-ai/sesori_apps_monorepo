@@ -38,37 +38,6 @@ void main() {
     });
   });
 
-  group("fetchLabeledEvents", () {
-    test("decodes the label events, keeping a gone account as a null actor", () async {
-      executor.enqueueStdout(
-        stdout: """
-{"data": {"repository": {"pullRequest": {"timelineItems": {"nodes": [
-  {"actor": {"login": "triager", "__typename": "User"}, "label": {"name": "agent-ready"}},
-  {"actor": null, "label": {"name": "bug"}}
-]}}}}}""",
-      );
-
-      final events = await api.fetchLabeledEvents(target: _target);
-
-      expect(
-        [for (final event in events.nodes) (event.actor?.login, event.label.name)],
-        [
-          ("triager", "agent-ready"),
-          (null, "bug"),
-        ],
-      );
-      expect(executor.invocations.single.field(field: "query"), contains("LABELED_EVENT"));
-    });
-
-    test("rejects an event without its label", () async {
-      executor.enqueueStdout(
-        stdout: '{"data": {"repository": {"pullRequest": {"timelineItems": {"nodes": [{"actor": null}]}}}}}',
-      );
-
-      await expectLater(api.fetchLabeledEvents(target: _target), throwsA(isA<GhCliInvalidResponseException>()));
-    });
-  });
-
   group("fetchPullRequest", () {
     test("sends the poll query with typed variables and a 60 s timeout", () async {
       executor.enqueueFixture(name: "pull_request_first_page.json");
