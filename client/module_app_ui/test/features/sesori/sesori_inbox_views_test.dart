@@ -213,9 +213,20 @@ void main() {
         ),
       ],
     );
+    final recommended = _page(
+      id: "pick",
+      questions: [
+        _question(
+          id: "pick",
+          kind: const PageQuestionKind.single(
+            options: [PageOption(id: "a", label: "A", description: null, image: null, recommended: true)],
+          ),
+        ),
+      ],
+    );
     when(() => cubit.state).thenReturn(
       InboxState.loaded(
-        waitingPages: [described],
+        waitingPages: [described, recommended],
         answeredPages: const [],
         openTodos: const [],
         quickAnswers: const {},
@@ -229,6 +240,12 @@ void main() {
 
     expect(find.byKey(const Key("sesori-quick-tone-warm")), findsNothing);
     expect(find.byKey(const Key("sesori-answer-tone")), findsOneWidget);
+    expect(
+      find.byKey(const Key("sesori-quick-pick-a")),
+      findsNothing,
+      reason: "the card would hide the recommendation",
+    );
+    expect(find.byKey(const Key("sesori-answer-pick")), findsOneWidget);
   });
 
   testWidgets("a failed one-tap answer says so on its card", (tester) async {

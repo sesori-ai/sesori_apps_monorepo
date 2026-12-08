@@ -373,7 +373,7 @@ class const _QuestionCard({
       PageQuestion(images: [], kind: PageSingleChoice(:final options))
           when options.isNotEmpty &&
               options.length <= _maxQuickOptions &&
-              options.every((option) => option.description == null && option.image == null) =>
+              options.every((option) => option.description == null && option.image == null && !option.recommended) =>
         (question: question, options: options),
       _ => null,
     },
