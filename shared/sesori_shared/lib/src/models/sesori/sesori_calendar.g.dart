@@ -73,6 +73,19 @@ Map<String, dynamic> _$SesoriDutyCadenceScheduledToJson(
   'kind': instance.$type,
 };
 
+SesoriDutyCadenceScript _$SesoriDutyCadenceScriptFromJson(Map json) =>
+    SesoriDutyCadenceScript(
+      everyMinutes: (json['everyMinutes'] as num).toInt(),
+      $type: json['kind'] as String?,
+    );
+
+Map<String, dynamic> _$SesoriDutyCadenceScriptToJson(
+  SesoriDutyCadenceScript instance,
+) => <String, dynamic>{
+  'everyMinutes': instance.everyMinutes,
+  'kind': instance.$type,
+};
+
 SesoriDutyCadenceUnknown _$SesoriDutyCadenceUnknownFromJson(Map json) =>
     SesoriDutyCadenceUnknown($type: json['kind'] as String?);
 

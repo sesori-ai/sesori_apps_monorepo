@@ -99,6 +99,15 @@ String sesoriCommandOutputDirectory() => path.join(_sesoriHomeDirectory(), "comm
 String sesoriProfileLearningDirectory({required String profileId}) =>
     path.join(_sesoriHomeDirectory(), "profiles", profileId, "learning");
 
+/// The folder the script of the duty [dutyId], of the Sesori profile
+/// [profileId], keeps its state in between runs:
+/// `<home>/.sesori/profiles/<profileId>/duties/<dutyId>`.
+///
+/// Beside the profile's learning folder. Throws [StateError] when the home
+/// environment variable is unset.
+String sesoriDutyStateDirectory({required String profileId, required String dutyId}) =>
+    path.join(_sesoriHomeDirectory(), "profiles", profileId, "duties", dutyId);
+
 /// `<home>/.sesori`, the one home folder that holds Sesori's worktrees,
 /// scratch folders, prompt uploads, sent transcripts, page images, command
 /// output and profile files.

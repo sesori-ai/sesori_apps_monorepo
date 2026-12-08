@@ -370,6 +370,10 @@ SesoriDutyCadence _$SesoriDutyCadenceFromJson(
           return SesoriDutyCadenceScheduled.fromJson(
             json
           );
+                case 'script':
+          return SesoriDutyCadenceScript.fromJson(
+            json
+          );
         
           default:
             return SesoriDutyCadenceUnknown.fromJson(
@@ -443,6 +447,47 @@ int get hashCode {
 @override
 String toString() {
     return 'SesoriDutyCadence.scheduled(schedule: $schedule, timeZone: $timeZone)';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class SesoriDutyCadenceScript implements SesoriDutyCadence {
+  const SesoriDutyCadenceScript({required this.everyMinutes,  String? $type}): $type = $type ?? 'script';
+  factory SesoriDutyCadenceScript.fromJson(Map<String, dynamic> json) => _$SesoriDutyCadenceScriptFromJson(json);
+
+ final  int everyMinutes;
+
+@JsonKey(name: 'kind')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriDutyCadenceScriptToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriDutyCadenceScript&&(identical(other.everyMinutes, everyMinutes) || other.everyMinutes == everyMinutes));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,everyMinutes);
+}
+
+@override
+String toString() {
+    return 'SesoriDutyCadence.script(everyMinutes: $everyMinutes)';
 }
 
 

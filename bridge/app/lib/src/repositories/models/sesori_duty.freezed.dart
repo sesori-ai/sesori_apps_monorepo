@@ -15,15 +15,24 @@ T _$identity<T>(T value) => value;
 DutyCadence _$DutyCadenceFromJson(
   Map<String, dynamic> json
 ) {
-    return DutyCadenceScheduled.fromJson(
-      json
-    );
+        switch (json['kind']) {
+                  case 'script':
+          return DutyCadenceScript.fromJson(
+            json
+          );
+        
+          default:
+            return DutyCadenceScheduled.fromJson(
+  json
+);
+        }
+      
 }
 
 /// @nodoc
 mixin _$DutyCadence {
 
- TaskSchedule get schedule; String get timeZone;
+
 
   /// Serializes this DutyCadence to a JSON map.
   Map<String, dynamic> toJson();
@@ -31,21 +40,16 @@ mixin _$DutyCadence {
 
 @override
 bool operator ==(Object other) {
-  final _this = this as DutyCadence;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is DutyCadence&&(identical(other.schedule, _this.schedule) || other.schedule == _this.schedule)&&(identical(other.timeZone, _this.timeZone) || other.timeZone == _this.timeZone));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is DutyCadence);
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode {
-  final _this = this as DutyCadence;
-  return Object.hash(runtimeType,_this.schedule,_this.timeZone);
-}
+int get hashCode => runtimeType.hashCode;
 
 @override
 String toString() {
-  final _this = this as DutyCadence;
-  return 'DutyCadence(schedule: ${_this.schedule}, timeZone: ${_this.timeZone})';
+    return 'DutyCadence()';
 }
 
 
@@ -59,11 +63,15 @@ String toString() {
 @JsonSerializable()
 
 class DutyCadenceScheduled implements DutyCadence {
-  const DutyCadenceScheduled({required this.schedule, required this.timeZone});
+  const DutyCadenceScheduled({required this.schedule, required this.timeZone,  String? $type}): $type = $type ?? 'scheduled';
   factory DutyCadenceScheduled.fromJson(Map<String, dynamic> json) => _$DutyCadenceScheduledFromJson(json);
 
-@override final  TaskSchedule schedule;
-@override final  String timeZone;
+ final  TaskSchedule schedule;
+ final  String timeZone;
+
+@JsonKey(name: 'kind')
+final String $type;
+
 
 
 @override
@@ -85,6 +93,48 @@ int get hashCode {
 @override
 String toString() {
     return 'DutyCadence.scheduled(schedule: $schedule, timeZone: $timeZone)';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class DutyCadenceScript implements DutyCadence {
+  const DutyCadenceScript({required this.script, required this.everyMinutes,  String? $type}): $type = $type ?? 'script';
+  factory DutyCadenceScript.fromJson(Map<String, dynamic> json) => _$DutyCadenceScriptFromJson(json);
+
+ final  String script;
+ final  int everyMinutes;
+
+@JsonKey(name: 'kind')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$DutyCadenceScriptToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is DutyCadenceScript&&(identical(other.script, script) || other.script == script)&&(identical(other.everyMinutes, everyMinutes) || other.everyMinutes == everyMinutes));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,script,everyMinutes);
+}
+
+@override
+String toString() {
+    return 'DutyCadence.script(script: $script, everyMinutes: $everyMinutes)';
 }
 
 

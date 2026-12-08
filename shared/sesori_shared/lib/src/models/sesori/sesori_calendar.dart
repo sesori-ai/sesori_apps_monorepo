@@ -57,6 +57,10 @@ sealed class SesoriDutyCadence with _$SesoriDutyCadence {
   /// On [schedule], whose times are wall-clock times in [timeZone].
   const factory scheduled({required TaskSchedule schedule, required String timeZone}) = SesoriDutyCadenceScheduled;
 
+  /// Whenever a script, run every [everyMinutes] minutes, reports something;
+  /// its fires are not known ahead, so none are listed.
+  const factory script({required int everyMinutes}) = SesoriDutyCadenceScript;
+
   /// A cadence from a newer bridge.
   const factory unknown() = SesoriDutyCadenceUnknown;
 

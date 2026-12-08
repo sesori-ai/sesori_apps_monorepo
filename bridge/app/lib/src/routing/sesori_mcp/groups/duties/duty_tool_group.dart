@@ -86,8 +86,22 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
             final owner? => _owner(value: owner),
             null => const DutyOwnerSesori(),
           },
-          schedule: args.schedule,
-          timeZone: args.timeZone,
+          cadence: switch ((args.schedule, args.timeZone, args.script, args.everyMinutes)) {
+            (final schedule?, final timeZone, null, null) => DutyCadence.scheduled(
+              schedule: schedule,
+              timeZone: requiredToolText(
+                value: timeZone ?? (throw const InvalidToolArguments(reason: "schedule needs time_zone.")),
+                field: "time_zone",
+              ),
+            ),
+            (null, null, final script?, final everyMinutes) => DutyCadence.script(
+              script: script,
+              everyMinutes: everyMinutes ?? (throw const InvalidToolArguments(reason: "script needs every_minutes.")),
+            ),
+            _ => throw const InvalidToolArguments(
+              reason: "Give either schedule with time_zone, or script with every_minutes, not both.",
+            ),
+          },
           template: WorkTemplate(
             name: optionalToolText(value: args.itemName) ?? name,
             summary: optionalToolText(value: args.itemSummary),
@@ -109,8 +123,25 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
               final owner? => _owner(value: owner),
               null => null,
             },
-            schedule: args.schedule,
-            timeZone: optionalToolText(value: args.timeZone),
+            cadence: switch ((
+              schedule: args.schedule,
+              timeZone: optionalToolText(value: args.timeZone),
+              script: args.script,
+              everyMinutes: args.everyMinutes,
+            )) {
+              (schedule: null, timeZone: null, script: null, everyMinutes: null) => null,
+              (:final schedule, :final timeZone, script: null, everyMinutes: null) => DutyCadenceEditScheduled(
+                schedule: schedule,
+                timeZone: timeZone,
+              ),
+              (schedule: null, timeZone: null, :final script, :final everyMinutes) => DutyCadenceEditScript(
+                script: script,
+                everyMinutes: everyMinutes,
+              ),
+              _ => throw const InvalidToolArguments(
+                reason: "Give either schedule and time_zone, or script and every_minutes, not both.",
+              ),
+            },
             itemName: optionalToolText(value: args.itemName),
             itemSummary: optionalToolText(value: args.itemSummary),
             itemDetails: optionalToolText(value: args.itemDetails),
@@ -151,6 +182,8 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
       switch (duty.cadence) {
         DutyCadenceScheduled(:final schedule, :final timeZone) =>
           "  schedule: ${jsonEncode(schedule.toJson())} in $timeZone",
+        DutyCadenceScript(:final script, :final everyMinutes) =>
+          "  runs every $everyMinutes min, firing when it prints something: $script",
       },
       "  ${_next(duty: duty)}",
       "  item: ${template.name}${template.subtasks.isEmpty ? "" : " (${template.subtasks.length} subtasks)"}",
@@ -180,6 +213,14 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
       DutyRefusal.unsupportedSchedule => "This bridge does not know that schedule kind.",
       DutyRefusal.unknownTimeZone => "time_zone is not an IANA time zone this bridge knows.",
       DutyRefusal.onceTimeInPast => "A once schedule's time has already passed.",
+      DutyRefusal.blankScript => "script is empty.",
+      DutyRefusal.scriptTooLong => "script is longer than ${DutyService.maxScriptLength} characters.",
+      DutyRefusal.everyMinutesOutOfRange => "every_minutes takes 1 to 10080 minutes (a week).",
+      DutyRefusal.incompleteCadence =>
+        "To turn a duty from a schedule to a script, give script and every_minutes; to turn it back, give schedule "
+            "and time_zone.",
+      DutyRefusal.scriptNeedsApproveEverything =>
+        "Only a session set to approve everything can write a duty's script, as Sesori runs it without asking.",
     };
   }
 }
