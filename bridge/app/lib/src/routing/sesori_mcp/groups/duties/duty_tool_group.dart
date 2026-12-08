@@ -219,6 +219,8 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
       DutyRefusal.incompleteCadence =>
         "To turn a duty from a schedule to a script, give script and every_minutes; to turn it back, give schedule "
             "and time_zone.",
+      DutyRefusal.scriptNeedsApproveEverything =>
+        "Only a session set to approve everything can write a duty's script, as Sesori runs it without asking.",
     };
   }
 }

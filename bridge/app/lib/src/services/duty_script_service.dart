@@ -12,6 +12,7 @@ import "../repositories/models/session_notice.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "../repositories/session_repository.dart";
 import "duty_service.dart";
+import "permission_auto_approval_service.dart";
 import "scheduled_command_service.dart";
 import "session_notice_service.dart";
 
@@ -27,6 +28,7 @@ class DutyScriptService({
   required final DutyStateRepository _states,
   required final ScheduledCommandService _commands,
   required final SessionNoticeService _notices,
+  required final PermissionAutoApprovalService _autoApproval,
 }) {
   static const Duration timeout = Duration(seconds: 60);
 
@@ -94,6 +96,10 @@ class DutyScriptService({
   Future<ScheduledCommandResult> _runScript({required DueScript due}) async {
     final duty = due.duty;
     try {
+      // Counts as a failed run, so Sesori hears of a script that stopped.
+      if (!await _autoApproval.isYolo(sessionId: due.owner.sessionId)) {
+        return const ScheduledCommandCouldNotStart(error: "its owner's session no longer approves everything");
+      }
       final session =
           await _sessions.getStoredSession(sessionId: due.owner.sessionId) ??
           (throw StateError("the session ${due.owner.sessionId} of ${due.owner.id} is gone"));

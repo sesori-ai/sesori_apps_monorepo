@@ -1104,6 +1104,7 @@ class Orchestrator({
       workList: workListService,
       notices: sessionNoticeService,
       learning: learningService,
+      autoApproval: permissionAutoApprovalService,
       calculator: scheduledTaskOccurrenceCalculator,
       commands: scheduledCommandService,
       clock: clock,
@@ -1115,6 +1116,7 @@ class Orchestrator({
       states: DutyStateRepository(files: const FilesystemApi(), directoryOf: sesoriDutyStateDirectory),
       commands: scheduledCommandService,
       notices: sessionNoticeService,
+      autoApproval: permissionAutoApprovalService,
     );
     final scheduledTaskTimer = ScheduledTaskTimerListener(
       service: scheduledTaskRunService,

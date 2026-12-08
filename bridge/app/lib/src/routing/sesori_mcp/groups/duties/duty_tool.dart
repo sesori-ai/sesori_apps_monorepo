@@ -27,7 +27,8 @@ const Map<String, Object?> _script = {
       "60-second limit. Each time it exits 0 and prints something, the duty fires with what it printed (its first "
       "4 KB, or its last lines when it prints over 16 KB) after the item's details; otherwise nothing happens, so print only what is new. It can keep what it "
       "has seen in the folder the environment variable SESORI_DUTY_STATE_DIR names; SESORI_DUTY_ID holds the "
-      "duty's id. Three failed runs in a row tell Sesori once. Up to 16,000 characters.",
+      "duty's id. Three failed runs in a row tell Sesori once. Only a session set to approve everything can set "
+      "it, and it runs only while its owner's session approves everything. Up to 16,000 characters.",
 };
 const Map<String, Object?> _everyMinutes = {
   "type": "integer",

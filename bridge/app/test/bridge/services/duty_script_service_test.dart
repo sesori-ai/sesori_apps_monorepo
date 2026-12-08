@@ -70,6 +70,7 @@ void main() {
   late DutyScriptService service;
   late SesoriAgent orchestrator;
   late SesoriAgent seo;
+  late FakeAutoApproval autoApproval;
 
   String stateDirectoryOf({required String profileId, required String dutyId}) =>
       p.join(root.path, "state", profileId, dutyId);
@@ -84,6 +85,7 @@ void main() {
         states: states ?? _NamedStates(directoryOf: stateDirectoryOf),
         commands: commands,
         notices: notices,
+        autoApproval: autoApproval,
       );
 
   Future<SesoriDuty> createScript({required String script, required int everyMinutes}) => dutyService.createDuty(
@@ -114,6 +116,7 @@ void main() {
     work = WorkListRepository(dao: SesoriToolRecordDao(database: db));
     duties = DutyRepository(dao: SesoriDutyDao(database: db));
     notices = ScriptedSessionNotices();
+    autoApproval = FakeAutoApproval()..yoloSessionIds.addAll(["orchestrator-a", "seo"]);
     dutyService = DutyService(
       agents: agents,
       duties: duties,
@@ -128,6 +131,7 @@ void main() {
         notices: notices,
         clock: testClock,
       ),
+      autoApproval: autoApproval,
       calculator: const ScheduledTaskOccurrenceCalculator(),
       commands: RecordingScheduledCommands(),
       clock: testClock,
@@ -223,6 +227,36 @@ void main() {
 
     final details = (await work.itemsOf(sessionId: "seo")).single.details ?? fail("no details");
     expect(details, endsWith("Its script printed:\n(It printed more than 16 KB.)"));
+  });
+
+  test("only sessions that approve everything write a script, and its owner's runs it", () async {
+    autoApproval.yoloSessionIds.remove("orchestrator-a");
+    await expectLater(
+      createScript(script: "./watch", everyMinutes: 1),
+      throwsA(
+        isA<DutyRefusedException>().having(
+          (error) => error.reason,
+          "reason",
+          DutyRefusal.scriptNeedsApproveEverything,
+        ),
+      ),
+    );
+    autoApproval.yoloSessionIds.add("orchestrator-a");
+    final duty = await createScript(script: "./watch", everyMinutes: 1);
+
+    autoApproval.yoloSessionIds.remove("seo");
+    for (var minute = 0; minute < DutyScriptService.failuresBeforeNotice; minute++) {
+      await runDueAt(at: now.add(Duration(minutes: minute)));
+    }
+
+    expect(scripts.runs, isEmpty);
+    expect(
+      notices.sent.single.notice.detail,
+      SesoriNotice.dutyScriptFailing(
+        dutyId: duty.id,
+        lastLines: ["Could not start: its owner's session no longer approves everything"],
+      ),
+    );
   });
 
   test("three failed runs in a row tell Sesori once, and again only after a run that went well", () async {

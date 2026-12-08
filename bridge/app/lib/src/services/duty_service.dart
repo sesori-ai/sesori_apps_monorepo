@@ -14,6 +14,7 @@ import "../repositories/models/session_notice.dart";
 import "../repositories/models/work_item.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "learning_service.dart";
+import "permission_auto_approval_service.dart";
 import "scheduled_command_service.dart";
 import "scheduled_task_occurrence_calculator.dart";
 import "session_notice_service.dart";
@@ -62,6 +63,9 @@ enum DutyRefusal() {
   /// An edit turns a duty from a schedule to a script, or back, without all
   /// the new kind's fields.
   incompleteCadence,
+
+  /// A script written by a session that does not approve everything.
+  scriptNeedsApproveEverything,
 }
 
 /// A script duty whose script is to run now for [owner], in its folder.
@@ -91,6 +95,7 @@ class DutyService({
   required final WorkListService _workList,
   required final SessionNoticeService _notices,
   required final LearningService _learning,
+  required final PermissionAutoApprovalService _autoApproval,
   required final ScheduledTaskOccurrenceCalculator _calculator,
   required final ScheduledCommandService _commands,
   required final Clock _clock,
@@ -124,6 +129,7 @@ class DutyService({
     final checkedLabel = _label(text: label);
     final checkedTemplate = _template(template: template);
     final checkedCadence = _checkedCadence(cadence: cadence);
+    if (checkedCadence is DutyCadenceScript) await _checkMayScript(caller: caller);
     final ownerAgentId = await _ownerAgentId(profileId: orchestrator.profileId, owner: owner);
     final now = _now();
     return await _duties.create(
@@ -158,6 +164,7 @@ class DutyService({
       null => null,
     };
     final newLabel = _label(text: edit.label);
+    if (edit.cadence is DutyCadenceEditScript) await _checkMayScript(caller: caller);
     return await _duties.transaction(
       action: () async {
         final current = await _duty(member: member, dutyId: dutyId);
@@ -553,6 +560,14 @@ class DutyService({
           throw const DutyRefusedException(reason: DutyRefusal.unknownAgent);
         }
         return agent.id;
+    }
+  }
+
+  /// The bridge runs a script as its owner's shell would, unasked, so only a
+  /// caller whose session approves everything may write one.
+  Future<void> _checkMayScript({required SesoriToolCaller caller}) async {
+    if (!await _autoApproval.isYolo(sessionId: caller.sessionId)) {
+      throw const DutyRefusedException(reason: DutyRefusal.scriptNeedsApproveEverything);
     }
   }
 

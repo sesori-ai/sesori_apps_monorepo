@@ -145,6 +145,7 @@ void main() {
       workList: workList,
       notices: notices,
       learning: learning,
+      autoApproval: FakeAutoApproval(),
       calculator: const ScheduledTaskOccurrenceCalculator(),
       commands: commands,
       clock: testClock,

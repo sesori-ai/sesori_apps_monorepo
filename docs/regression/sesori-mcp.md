@@ -192,7 +192,10 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   lastLines}` notice (how it ended, then up to 10 last lines of stderr, or stdout when stderr is empty, notice
   brackets softened), and the next comes only after a run that exits 0. The counts restart with the bridge, and a
   shutdown stops a running script without firing or counting it. Script runs are not check-ins and never count
-  against the check-in cap.
+  against the check-in cap. Writing a script (create, or an update that gives `script` or `every_minutes`) needs
+  the caller's session to approve everything, or `create_duty`/`update_duty` refuse it; each run first checks
+  that the owner's session still approves everything, and a run it stops counts as a failure ("Could not start:
+  its owner's session no longer approves everything"), so Sesori hears of it.
 - `GET /calendar?profile=<id>` lists the profile's duties, oldest first and including those turned off, with owner
   (null for Sesori), cadence, the item name, on or off and next fire; and every fire from now until 14 days from now,
   soonest first, as `{dutyId, at}` in UTC milliseconds. A script duty's cadence is `script{everyMinutes}` and it
