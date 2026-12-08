@@ -13,6 +13,7 @@ import "../repositories/models/session_operation.dart";
 import "../repositories/project_catalog_identity_calculator.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "../repositories/session_repository.dart";
+import "learning_service.dart";
 import "project_mutation_service.dart";
 import "sesori_message_service.dart";
 import "sesori_setup_service.dart";
@@ -71,6 +72,9 @@ final class const SesoriBrief({
 
   /// Null while it has none.
   required final String? instructions,
+
+  /// The skills it loads; null while there are none.
+  required final String? skillIndex,
 });
 
 /// The roster of each profile as its orchestrator and agents manage it: the
@@ -78,7 +82,7 @@ final class const SesoriBrief({
 /// and keeps it to its own profile.
 class SesoriAgentService({
   required final SesoriAgentRepository _agents,
-  required final LearningRepository _learning,
+  required final LearningService _learning,
   required final SesoriSetupService _setup,
   required final SessionCreationService _sessionCreation,
   required final SessionRepository _sessions,
@@ -172,7 +176,7 @@ class SesoriAgentService({
     final agent =
         await _agents.agentForSession(sessionId: session.id) ??
         (throw StateError("Session ${session.id} was stored without its agent"));
-    await _learning.writeInstructions(member: agent, text: instructions);
+    await _learning.seedInstructions(member: agent, text: instructions);
     // Before the tool returns, so the orchestrator's first message comes
     // after it.
     await _notices.deliver(
@@ -241,12 +245,13 @@ class SesoriAgentService({
     return pause;
   }
 
-  /// Who the caller is, with its instructions.
+  /// Who the caller is, with its instructions and the skills it loads.
   Future<SesoriBrief> brief({required SesoriToolCaller caller}) async {
     final member = await _member(caller: caller);
     return SesoriBrief(
       member: member,
-      instructions: await _learning.readInstructions(member: member),
+      instructions: await _learning.instructionsOf(member: member),
+      skillIndex: await _learning.skillIndex(member: member),
     );
   }
 

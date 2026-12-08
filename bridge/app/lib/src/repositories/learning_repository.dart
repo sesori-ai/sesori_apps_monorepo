@@ -2,15 +2,22 @@ import "dart:convert";
 import "dart:io" show PathNotFoundException;
 
 import "package:path/path.dart" as p;
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
+import "package:sesori_shared/sesori_shared.dart" show SesoriSkill;
+import "package:yaml/yaml.dart";
 
 import "../api/filesystem_api.dart";
 import "models/sesori_agent.dart";
+import "models/skill_frontmatter.dart";
 
 /// What the orchestrator and agents of each profile learn, kept as files in
-/// the profile's learning folder. For now that is each one's instructions:
-/// `instructions/orchestrator.md` for the profile's orchestrator, so they
-/// outlive the session it runs in, and `instructions/<agentId>.md` for an
-/// agent.
+/// the profile's learning folder:
+///
+/// - each one's instructions: `instructions/orchestrator.md` for the
+///   profile's orchestrator, so they outlive the session it runs in, and
+///   `instructions/<agentId>.md` for an agent;
+/// - the profile's skills, each in `skills/<skillId>/SKILL.md`: YAML
+///   frontmatter ([SkillFrontmatter]), then the skill in Markdown.
 class LearningRepository({
   required final FilesystemApi _files,
 
@@ -21,8 +28,28 @@ class LearningRepository({
   /// The most one instructions file holds, in UTF-8 bytes.
   static const int maxInstructionsBytes = 4096;
 
+  /// The most one skill's text holds, in UTF-8 bytes.
+  static const int maxSkillBytes = 8192;
+
+  /// Room for a skill's frontmatter beside its text, when reading.
+  static const int _maxFrontmatterBytes = 4096;
+
+  static const String _skillFileName = "SKILL.md";
+  static const String _frontmatterFence = "---";
+  static const int _maxSkillIdLength = 48;
+  static final RegExp _skillIdPattern = RegExp(r"^[a-z0-9]+(?:-[a-z0-9]+)*$");
+  static final RegExp _fencePattern = RegExp(r"^---[ \t]*$", multiLine: true);
+
   /// Whether [text] fits in one instructions file.
   static bool instructionsFit({required String text}) => utf8.encode(text).length <= maxInstructionsBytes;
+
+  /// Whether [text] fits in one skill.
+  static bool skillFits({required String text}) => utf8.encode(text).length <= maxSkillBytes;
+
+  /// Whether [value] has the shape of a skill id, so it names a folder
+  /// inside the skills folder and nothing outside it.
+  static bool isSkillId({required String value}) =>
+      value.length <= _maxSkillIdLength && _skillIdPattern.hasMatch(value);
 
   /// [member]'s instructions, or null when it has none yet. A file edited by
   /// hand past the cap reads as its first [maxInstructionsBytes] bytes.
@@ -46,7 +73,128 @@ class LearningRepository({
     if (bytes.length > maxInstructionsBytes) {
       throw ArgumentError.value(bytes.length, "text", "Instructions are over $maxInstructionsBytes bytes");
     }
-    final path = _instructionsPath(member: member);
+    await _replaceFile(
+      path: _instructionsPath(member: member),
+      bytes: bytes,
+    );
+  }
+
+  /// Every skill of [profileId], oldest first. A skill whose file does not
+  /// parse is left out, and logged.
+  Future<List<SesoriSkill>> skillsOfProfile({required String profileId}) async {
+    final List<String> names;
+    try {
+      names = _files.listEntryNames(path: _skillsDirectory(profileId: profileId));
+    } on PathNotFoundException {
+      return [];
+    }
+    final skills = [
+      for (final name in names)
+        if (isSkillId(value: name)) ?await readSkill(profileId: profileId, skillId: name),
+    ];
+    return skills..sort((a, b) {
+      final byAge = a.createdAt.compareTo(b.createdAt);
+      return byAge != 0 ? byAge : a.id.compareTo(b.id);
+    });
+  }
+
+  /// The skill [skillId] of [profileId], or null when there is none or its
+  /// file does not parse, which is logged. A text edited by hand past the
+  /// cap reads cut short.
+  Future<SesoriSkill?> readSkill({required String profileId, required String skillId}) async {
+    if (!isSkillId(value: skillId)) return null;
+    final path = _skillPath(profileId: profileId, skillId: skillId);
+    final List<int> bytes;
+    try {
+      bytes = _files.readFilePrefix(path: path, maxBytes: maxSkillBytes + _maxFrontmatterBytes);
+    } on PathNotFoundException {
+      return null;
+    }
+    try {
+      return _parseSkill(skillId: skillId, content: utf8.decode(bytes, allowMalformed: true));
+    } on Object catch (error, stackTrace) {
+      Log.w("Skipping the skill file $path, which does not parse", error, stackTrace);
+      return null;
+    }
+  }
+
+  /// Stores [skill] in [profileId], replacing the one of its id whole.
+  Future<void> writeSkill({required String profileId, required SesoriSkill skill}) async {
+    if (!isSkillId(value: skill.id)) throw ArgumentError.value(skill.id, "skill.id", "Not a skill id");
+    if (!skillFits(text: skill.text)) {
+      throw ArgumentError.value(skill.text.length, "skill.text", "The skill is over $maxSkillBytes bytes");
+    }
+    final frontmatter = SkillFrontmatter(
+      name: skill.name,
+      description: skill.description,
+      scope: skill.scope,
+      agents: skill.agentIds,
+      learnedBy: skill.learnedByAgentId,
+      createdAt: skill.createdAt,
+    );
+    // JSON is YAML, and quoting every value keeps any name a plain string.
+    final content = [
+      _frontmatterFence,
+      for (final MapEntry(:key, :value) in frontmatter.toJson().entries) "$key: ${jsonEncode(value)}",
+      _frontmatterFence,
+      "",
+      skill.text,
+    ].join("\n");
+    await _replaceFile(
+      path: _skillPath(profileId: profileId, skillId: skill.id),
+      bytes: utf8.encode(content),
+    );
+  }
+
+  /// An id for a new skill of [profileId] named [name], unused in it: [name]
+  /// in lowercase words joined by hyphens, numbered when taken.
+  String newSkillId({required String profileId, required String name}) {
+    final words = name.toLowerCase().split(RegExp("[^a-z0-9]+")).where((word) => word.isNotEmpty);
+    var base = words.isEmpty ? "skill" : words.join("-");
+    // Room for a number after it.
+    if (base.length > _maxSkillIdLength - 4) {
+      base = base.substring(0, _maxSkillIdLength - 4).replaceAll(RegExp(r"-+$"), "");
+    }
+    var id = base;
+    for (
+      var number = 2;
+      _files.directoryExists(
+        path: _skillDirectory(profileId: profileId, skillId: id),
+      );
+      number++
+    ) {
+      id = "$base-$number";
+    }
+    return id;
+  }
+
+  SesoriSkill _parseSkill({required String skillId, required String content}) {
+    final normalized = content.replaceAll("\r\n", "\n");
+    final fences = _fencePattern.allMatches(normalized).take(2).toList();
+    if (fences.length < 2 || fences.first.start != 0) throw const FormatException("No frontmatter");
+    final yaml = loadYaml(normalized.substring(fences.first.end, fences.last.start));
+    if (yaml is! Map) throw const FormatException("The frontmatter is not a map");
+    final frontmatter = SkillFrontmatter.fromJson(Map<String, dynamic>.from(yaml));
+    // The end of the closing fence's line, then the blank line after it.
+    var body = normalized.substring(fences.last.end);
+    for (var i = 0; i < 2 && body.startsWith("\n"); i++) {
+      body = body.substring(1);
+    }
+    return SesoriSkill(
+      id: skillId,
+      name: frontmatter.name,
+      description: frontmatter.description,
+      scope: frontmatter.scope,
+      agentIds: frontmatter.agents,
+      learnedByAgentId: frontmatter.learnedBy,
+      createdAt: frontmatter.createdAt,
+      text: body,
+    );
+  }
+
+  /// Writes [bytes] beside [path], then moves them over it, so an
+  /// interrupted write never leaves a partial file.
+  Future<void> _replaceFile({required String path, required List<int> bytes}) async {
     final temporary = "$path.tmp";
     await _files.createOwnerOnlyDirectory(path: p.dirname(path));
     await _files.writeOwnerOnlyFile(path: temporary, bytes: bytes);
@@ -60,4 +208,12 @@ class LearningRepository({
     };
     return p.join(_directoryOf(profileId: member.profileId), "instructions", "$fileName.md");
   }
+
+  String _skillsDirectory({required String profileId}) => p.join(_directoryOf(profileId: profileId), "skills");
+
+  String _skillDirectory({required String profileId, required String skillId}) =>
+      p.join(_skillsDirectory(profileId: profileId), skillId);
+
+  String _skillPath({required String profileId, required String skillId}) =>
+      p.join(_skillDirectory(profileId: profileId, skillId: skillId), _skillFileName);
 }

@@ -7,7 +7,7 @@ read the computer's scheduled tasks, their runs and a run's transcript, propose 
 their phone, send the user a page of questions, set wake-ups for their own session, and have the bridge watch a
 GitHub pull request ([pull request monitor](pull-request-monitor.md)), through the same bridge services the app uses.
 The tools come in groups the user can turn off one by one: `tasks`, `pages`, `wake_ups` and `pr_monitor`. The
-`agents`, `messages`, `work`, `inbox` and `duties` groups have no switch and reach only Sesori's own sessions, its
+`agents`, `messages`, `work`, `inbox`, `duties` and `learning` groups have no switch and reach only Sesori's own sessions, its
 orchestrator and its long-lived agents.
 The server is streamable HTTP on `127.0.0.1` with an ephemeral port, JSON responses only, and a per-launch bearer token
 that names the calling session. The `agent-tools` master switch (default on, "Sesori tools" in the app) decides
@@ -51,6 +51,11 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
 | `create_duty` | Orchestrator: a duty from `name`, `schedule`, `time_zone` and optional `label`, `owner` (an agent id or `sesori`, the default) and the item's `item_name` (default the duty's name), `item_summary`, `item_details` and `item_subtasks`. Answers with the next fire. |
 | `update_duty` | Orchestrator, or the agent that owns the duty: change any of `create_duty`'s fields and `enabled` by `duty_id`; left-out fields keep their value. Only the orchestrator changes `owner`. |
 | `delete_duty` | Orchestrator: deletes a duty by `duty_id`; items it already added stay. |
+| `update_instructions` | Orchestrator or agent: replaces its own saved instructions with `text` (4 KB at most). |
+| `read_skill` | Orchestrator or agent: one skill it loads, by `skill_id`, as its name, description and text. |
+| `save_skill` | Orchestrator or agent: a new skill from `name`, `description` and `text`, or changes one by `skill_id`. An agent's new skill loads for that agent only and tells the orchestrator; the orchestrator's loads for itself. |
+| `attach_skill` | Orchestrator: adds `agent_ids` of its profile to an agent skill. |
+| `share_skill` | Orchestrator: shares a skill by `skill_id` with everyone in its profile. |
 
 ## Required Behavior
 
@@ -97,6 +102,19 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
 - Instructions live at `<home>/.sesori/profiles/<profile>/learning/instructions/<agent id or orchestrator>.md`,
   owner-only. `get_brief` returns them; the `agents` group's `initialize` instructions and `get_brief`'s description
   both say to call it at the start and after every compaction, since OpenCode gets no `instructions`.
+- Skills live at `<home>/.sesori/profiles/<profile>/learning/skills/<id>/SKILL.md`: YAML frontmatter (name,
+  description, `scope: everyone|sesori|agent`, `agents`, `learnedBy`, `createdAt`) and the text, 8 KB at most. The id
+  is a slug of the name, unique per profile; a file that does not parse is skipped. An `everyone` skill loads for the
+  whole profile, `sesori` for the orchestrator, `agent` for the agents it lists. The orchestrator never reads an agent
+  skill: `get_brief` and each fired duty's notice list the skills the member loads by name, id and description, and
+  the orchestrator's list adds its agents' skill names only. An agent changes only its own agent skills; the
+  orchestrator its own and the shared ones.
+- An agent's new skill sends its orchestrator an after-turn `skillLearned` notice with the skill's id, name and scope
+  and the agent's id and name.
+- `GET /agents/:id/skills` returns the member's instructions, the skills only it loads, then the shared ones (404 for
+  an unknown member). `GET /skills?profile=<id>` lists the profile's skills, oldest first. `POST
+  /skills/:id/unshare?profile=<id>` is the share card's Undo: a shared skill goes back to the agents it lists, or to
+  the orchestrator when it lists none; an unshared one comes back unchanged; 404 for an unknown skill.
 - `pause_self` stores the reason and time and tells the agent to end its turn; a second call keeps the first pause.
   `resume_agent` refuses an agent that is not paused. `GET /agents?profile=<id>` lists one profile's agents with their
   pause (time in UTC milliseconds), and answers 400 without a profile.
@@ -531,6 +549,10 @@ The endpoint and tools are harness-neutral and live in `bridge/app`. Injected: C
   Duties: `DutyToolGroup` (`routing/sesori_mcp/groups/duties/`), `DutyService`, `DutyRepository`,
   `GetCalendarHandler` and `ScheduledTaskTimerListener`, with `duty_service_test.dart`,
   `scheduled_task_timer_listener_test.dart` and `sesori_duties_migration_test.dart`.
+  Learning: `LearningToolGroup` (`routing/sesori_mcp/groups/learning/`), `LearningService`, `LearningRepository`,
+  `GetAgentSkillsHandler`, `GetSkillsHandler` and `UnshareSkillHandler`, with `learning_service_test.dart` (scope and
+  profile filtering, edit rights, attach, share and Undo, the caps, the notice, the index and both routes) and
+  `learning_repository_test.dart` (round trip, a hand-written and a broken file, no path traversal, the 8 KB cap).
 - Plan: [.plan/completed/sesori-mcp/PLAN.md](../../.plan/completed/sesori-mcp/PLAN.md); agents in
   [.plan/active/sesori-pivot/PLAN.md](../../.plan/active/sesori-pivot/PLAN.md).
 

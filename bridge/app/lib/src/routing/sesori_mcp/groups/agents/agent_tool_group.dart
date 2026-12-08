@@ -113,6 +113,7 @@ class AgentToolGroup({required final SesoriAgentService _agents}) implements Ses
       },
       if (member.pause case final pause?) "You are paused (${pause.reason}). Do nothing until Sesori resumes you.",
       if (instructions == null) "You have no instructions yet." else "Your instructions:\n\n$instructions",
+      brief.skillIndex ?? "You have no skills yet.",
     ].join("\n\n");
   }
 

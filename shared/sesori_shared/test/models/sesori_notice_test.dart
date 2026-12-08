@@ -87,6 +87,27 @@ void main() {
       expect(SesoriNotice.fromJson(json), notice);
     });
 
+    test("round-trips a skillLearned notice", () {
+      const notice = SesoriNotice.skillLearned(
+        skillId: "check-search-console",
+        name: "Check Search Console",
+        scope: SesoriSkillScope.agent,
+        agentId: "agent-1",
+        agentName: "SEO",
+      );
+      final json = jsonDecode(jsonEncode(notice)) as Map<String, dynamic>;
+
+      expect(json, {
+        "kind": "skillLearned",
+        "skillId": "check-search-console",
+        "name": "Check Search Console",
+        "scope": "agent",
+        "agentId": "agent-1",
+        "agentName": "SEO",
+      });
+      expect(SesoriNotice.fromJson(json), notice);
+    });
+
     test("decodes a kind from a newer bridge as unknown", () {
       final message = Message.fromJson(sesoriRow(notice: {"kind": "fromANewerBridge", "anything": 1}));
 

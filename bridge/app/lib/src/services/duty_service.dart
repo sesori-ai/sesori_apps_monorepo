@@ -12,6 +12,7 @@ import "../repositories/models/sesori_duty.dart";
 import "../repositories/models/session_notice.dart";
 import "../repositories/models/work_item.dart";
 import "../repositories/sesori_agent_repository.dart";
+import "learning_service.dart";
 import "scheduled_task_occurrence_calculator.dart";
 import "session_notice_service.dart";
 import "work_list_service.dart";
@@ -70,6 +71,7 @@ class DutyService({
   required final DutyRepository _duties,
   required final WorkListService _workList,
   required final SessionNoticeService _notices,
+  required final LearningService _learning,
   required final ScheduledTaskOccurrenceCalculator _calculator,
   required final Clock _clock,
 }) {
@@ -342,14 +344,20 @@ class DutyService({
           await _workList.holdDutyAddition(agent: current, item: item, dutyName: duty.name);
           return null;
         }
-        return _firedNotice(duty: duty, item: item);
+        return _firedNotice(
+          duty: duty,
+          item: item,
+          skillIndex: await _learning.skillIndex(member: current),
+        );
       },
       onSent: null,
     );
     Log.i("Duty ${duty.id} notice to ${owner.id}: ${outcome.name}");
   }
 
-  static SessionNotice _firedNotice({required SesoriDuty duty, required WorkItem item}) {
+  /// [skillIndex] lists the skills the owner loads, so it can read the ones
+  /// the work needs.
+  static SessionNotice _firedNotice({required SesoriDuty duty, required WorkItem item, required String? skillIndex}) {
     final subtasks = switch (item.subtasks.length) {
       0 => "",
       1 => " (1 subtask)",
@@ -360,7 +368,7 @@ class DutyService({
       guidance:
           "Your duty “${duty.name}” (id: ${duty.id}) came due and added the work item “${item.name}” "
           "(id: ${item.id}) to your work list. Read it with get_work_item, do it, and complete it with "
-          "complete_work_item.",
+          "complete_work_item.${skillIndex == null ? "" : "\n\n$skillIndex"}",
       reference: null,
       detail: SesoriNotice.dutyFired(dutyName: duty.name, itemName: item.name, subtaskCount: item.subtasks.length),
     );

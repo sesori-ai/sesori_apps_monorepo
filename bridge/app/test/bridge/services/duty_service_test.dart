@@ -1,11 +1,15 @@
 import "dart:async";
 import "dart:convert";
+import "dart:io";
 
 import "package:clock/clock.dart";
+import "package:path/path.dart" as p;
 import "package:sesori_bridge/src/api/database/daos/sesori_duty_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
+import "package:sesori_bridge/src/api/filesystem_api.dart";
 import "package:sesori_bridge/src/repositories/duty_repository.dart";
+import "package:sesori_bridge/src/repositories/learning_repository.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_duty.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
@@ -13,6 +17,7 @@ import "package:sesori_bridge/src/repositories/work_list_repository.dart";
 import "package:sesori_bridge/src/routing/get_calendar_handler.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/duties/duty_tool_group.dart";
 import "package:sesori_bridge/src/services/duty_service.dart";
+import "package:sesori_bridge/src/services/learning_service.dart";
 import "package:sesori_bridge/src/services/scheduled_task_occurrence_calculator.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_bridge/src/services/work_list_service.dart";
@@ -63,6 +68,7 @@ void main() {
   late DutyRepository duties;
   late ScriptedSessionNotices notices;
   late WorkListService workList;
+  late LearningService learning;
   late DutyService service;
   late SesoriAgent orchestrator;
   late SesoriAgent seo;
@@ -120,11 +126,23 @@ void main() {
     duties = DutyRepository(dao: SesoriDutyDao(database: db));
     notices = ScriptedSessionNotices();
     workList = WorkListService(agents: agents, work: work, notices: notices, clock: testClock);
+    final learningRoot = Directory.systemTemp.createTempSync("duty_service_test_");
+    addTearDown(() => learningRoot.deleteSync(recursive: true));
+    learning = LearningService(
+      agents: agents,
+      learning: LearningRepository(
+        files: const FilesystemApi(),
+        directoryOf: ({required profileId}) => p.join(learningRoot.path, profileId),
+      ),
+      notices: notices,
+      clock: testClock,
+    );
     service = DutyService(
       agents: agents,
       duties: duties,
       workList: workList,
       notices: notices,
+      learning: learning,
       calculator: const ScheduledTaskOccurrenceCalculator(),
       clock: testClock,
     );
@@ -308,6 +326,29 @@ void main() {
     );
   });
 
+  test("a fire's notice lists the skills its owner loads", () async {
+    await createDaily(owner: DutyOwnerAgent(agentId: seo.id));
+    final saved = await learning.saveSkill(
+      caller: _seoCaller,
+      skillId: null,
+      name: "Check Search Console first",
+      description: "Before any ranking report.",
+      text: "Open Search Console, then Bing.",
+    );
+    await pumpEventQueue();
+    notices.sent.clear();
+
+    await runDueAt(at: DateTime.utc(2026, 12, 8, 7, 0, 20));
+
+    expect(
+      notices.sent.single.notice.guidance,
+      endsWith(
+        "Your skills. Read one with read_skill before work it helps with:\n"
+        "- Check Search Console first (id: ${saved.skill.id}): Before any ranking report.",
+      ),
+    );
+  });
+
   test("a fire adds one item and sends one after-turn notice, then waits for the next time", () async {
     final duty = await createDaily(owner: DutyOwnerAgent(agentId: seo.id));
 
@@ -325,6 +366,7 @@ void main() {
     expect(sent.timing, SessionNoticeTiming.afterTurn);
     expect(sent.notice.summary, "Duty “Daily audit” added “Audit pricing” (2 subtasks) to the work list.");
     expect(sent.notice.guidance, contains("(id: ${items.single.id})"));
+    expect(sent.notice.guidance, isNot(contains("skills")), reason: "the owner has no skills");
     expect(
       sent.notice.detail,
       const SesoriNotice.dutyFired(dutyName: "Daily audit", itemName: "Audit pricing", subtaskCount: 2),

@@ -1,6 +1,7 @@
 import "package:freezed_annotation/freezed_annotation.dart";
 
 import "sesori_agent_messages.dart";
+import "sesori_skills.dart";
 import "sesori_work_list.dart";
 
 part "sesori_notice.freezed.dart";
@@ -42,6 +43,16 @@ sealed class SesoriNotice with _$SesoriNotice {
   /// [subtaskCount] subtasks, to the list of the session it went to.
   const factory dutyFired({required String dutyName, required String itemName, required int subtaskCount}) =
       SesoriNoticeDutyFired;
+
+  /// The agent [agentName] ([agentId]) learned the new skill [name]
+  /// ([skillId]), loaded by [scope]. Sent to the profile's orchestrator.
+  const factory skillLearned({
+    required String skillId,
+    required String name,
+    required SesoriSkillScope scope,
+    required String agentId,
+    required String agentName,
+  }) = SesoriNoticeSkillLearned;
 
   /// Sesori lost its conversation and starts a new one on the harness
   /// [harnessName], plugin [pluginId], keeping its profile.

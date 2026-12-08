@@ -20,7 +20,7 @@ Status values: `pending`, `in-progress`, `done`, `blocked`. Step details live in
 | 12 | Combined answers to Sesori | pending |
 | 13 | Check-ins | pending |
 | 14 | Spotting Sesori tool calls | done |
-| 15 | Skills | pending |
+| 15 | Skills | done: skill ids are slugs, unique per profile, so `POST /skills/:id/unshare` and `GET /skills` take `?profile=`; Undo is idempotent and keeps `agents`, so a shared agent skill returns to its agents and a shared Sesori skill to Sesori; `attach_skill` is orchestrator-only (agents cannot see other agents' ids); `save_skill` has no scope, so promotion only goes through `share_skill`; `skillLearned` also carries `agentId` and `agentName` for the card, and only an agent's new skill sends it (the orchestrator's own save shows as its tool call); caps: 8 KB skill text, 80-character name, 300-character description; no built-in Sesori skills yet |
 | 16 | More than one profile | pending |
 | 17 | Client foundation and version gate | done: `SesoriApi` → `SesoriRepository` (`GET /sesori`, setup; the profiles route waits for step 16), `SesoriProfileService` reads the computer and its health together from `ConnectionStatus.connected` rather than `targetBridgeId()` plus `lastHealth`, and gates on the major version so `2.0.0-internal.N` passes; by the owner's decision main moves to 2.0.0 with this step, with app, desktop and bridge bumped together by `tool/sync_versions.dart` (internal tags from main are 2.0.0 from here on) |
 | 18 | Phone shell, tabs and first run | pending |

@@ -28,6 +28,7 @@ import "package:sesori_bridge/src/repositories/session_wake_up_repository.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/agents/agent_tool_group.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/duties/duty_tool_group.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/inbox/inbox_tool_group.dart";
+import "package:sesori_bridge/src/routing/sesori_mcp/groups/learning/learning_tool_group.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/messages/message_tool_group.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/pages/page_tool_group.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/tasks/scheduled_task_tool_group.dart";
@@ -39,6 +40,7 @@ import "package:sesori_bridge/src/server/host/bridge_sesori_tool_host_impl.dart"
 import "package:sesori_bridge/src/server/host/bridge_sesori_tool_store_impl.dart";
 import "package:sesori_bridge/src/services/duty_service.dart";
 import "package:sesori_bridge/src/services/inbox_service.dart";
+import "package:sesori_bridge/src/services/learning_service.dart";
 import "package:sesori_bridge/src/services/scheduled_task_agent_service.dart";
 import "package:sesori_bridge/src/services/scheduled_task_change_description_builder.dart";
 import "package:sesori_bridge/src/services/scheduled_task_occurrence_calculator.dart";
@@ -242,6 +244,7 @@ void main() {
         WorkToolGroup(work: _UnusedWorkListService()),
         InboxToolGroup(inbox: _UnusedInboxService()),
         DutyToolGroup(duties: _UnusedDutyService()),
+        LearningToolGroup(learning: _UnusedLearningService()),
       ],
     );
     // As the Orchestrator wires it.
@@ -483,13 +486,22 @@ void main() {
           "create_duty",
           "update_duty",
           "delete_duty",
+          "update_instructions",
+          "read_skill",
+          "save_skill",
+          "attach_skill",
+          "share_skill",
           "get_guide",
         ],
       );
       for (final tool in tools) {
         final name = (tool as Map<String, dynamic>)["name"] as String;
         final readOnly =
-            name.startsWith("list_") || name.startsWith("get_") || name == "send_page" || name == "pr_watch_status";
+            name.startsWith("list_") ||
+            name.startsWith("get_") ||
+            name.startsWith("read_") ||
+            name == "send_page" ||
+            name == "pr_watch_status";
         expect(tool["annotations"], {"readOnlyHint": readOnly});
         expect(tool["inputSchema"], containsPair("type", "object"));
       }
@@ -2051,6 +2063,11 @@ class _UnusedWorkListService() implements WorkListService {
 }
 
 class _UnusedDutyService() implements DutyService {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _UnusedLearningService() implements LearningService {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
