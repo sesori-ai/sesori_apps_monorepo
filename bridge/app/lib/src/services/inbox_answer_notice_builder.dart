@@ -3,11 +3,11 @@ import "package:sesori_shared/sesori_shared.dart";
 import "../repositories/models/question_page.dart";
 import "../repositories/models/session_notice.dart";
 import "../repositories/models/todo.dart";
-import "page_answer_text.dart";
+import "page_answer_text_builder.dart";
 
 /// What a profile's orchestrator is told once the user answered question
 /// pages or settled To-dos: one notice for everything it has not heard yet.
-class const InboxAnswerNoticeBuilder() {
+class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text}) {
   static const String _intro =
       "The user answered in the inbox. Every answer is for you. An item tagged “for” an agent was filed for that "
       "agent: pass on what it needs with message_agent, because text you only write in your reply reaches no agent.";
@@ -39,15 +39,15 @@ class const InboxAnswerNoticeBuilder() {
         final agentId? => agentNames[agentId],
         null => null,
       };
-      final tag = name == null ? "" : ", for ${noticePlainText(text: name)} (agent id: $agentId)";
-      return "$kind ${noticePlainText(text: title)} (id: $id)$tag";
+      final tag = name == null ? "" : ", for ${_text.plainText(text: name)} (agent id: $agentId)";
+      return "$kind ${_text.plainText(text: title)} (id: $id)$tag";
     }
 
     String todoItem({required Todo todo}) =>
         item(kind: "To-do", title: todo.title, id: todo.id, agentId: todo.forAgentId);
 
     String quotedTitles({required Iterable<String> titles}) =>
-        _listing(items: [for (final title in titles) noticeMarkdownQuoted(text: title)]);
+        _listing(items: [for (final title in titles) _text.markdownQuoted(text: title)]);
     return SessionNotice(
       summary: [
         if (answeredPages.isNotEmpty)
@@ -57,18 +57,18 @@ class const InboxAnswerNoticeBuilder() {
       ].join(" "),
       guidance: [
         _intro,
-        if (answeredPages.isNotEmpty) pageAnswerFormat,
+        if (answeredPages.isNotEmpty) PageAnswerTextBuilder.answerFormat,
         for (final (:page, :answers) in answeredPages) ...[
           "${item(kind: "Question page", title: page.page.title, id: page.page.id, agentId: page.forAgentId)}:",
-          ...pageAnswerLines(page: page.page, answers: answers.answers, note: answers.note),
+          ..._text.answerLines(page: page.page, answers: answers.answers, note: answers.note),
         ],
         for (final (:todo, :note) in done)
           switch (note) {
-            final note? => "${todoItem(todo: todo)}: done; note: ${noticeUserText(text: note)}",
+            final note? => "${todoItem(todo: todo)}: done; note: ${_text.userText(text: note)}",
             null => "${todoItem(todo: todo)}: done",
           },
         for (final (:todo, :note) in cantDo)
-          "${todoItem(todo: todo)}: the user can't do it: ${noticeUserText(text: note)}",
+          "${todoItem(todo: todo)}: the user can't do it: ${_text.userText(text: note)}",
         "Act on the answers, and acknowledge them in one short line.",
       ].join("\n"),
       reference: null,

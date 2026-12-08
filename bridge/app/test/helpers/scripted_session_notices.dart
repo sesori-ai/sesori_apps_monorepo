@@ -21,10 +21,13 @@ class ScriptedSessionNotices() implements SessionNoticeService {
   final List<SessionNoticeOutcome> outcomes = [];
   ScriptedNoticeMode mode = ScriptedNoticeMode.send;
 
-  /// While set, every delivery waits for it to complete before it builds,
-  /// like a busy recipient on a harness that hears notices only once its
-  /// turn ends.
-  Completer<void>? turn;
+  /// The end of the turn each notice waits for, if any; it is built and sent
+  /// once this completes, like a busy recipient on a harness that hears
+  /// notices only once its turn ends.
+  Future<void>? turnEnds;
+
+  /// The notices started and not yet built.
+  int waiting = 0;
 
   Future<void> _lane = Future.value();
 
@@ -35,7 +38,11 @@ class ScriptedSessionNotices() implements SessionNoticeService {
     required FutureOr<SessionNotice?> Function() build,
     required Future<void> Function()? onSent,
   }) async {
-    await turn?.future;
+    if (turnEnds case final ends?) {
+      waiting++;
+      await ends;
+      waiting--;
+    }
     final previous = _lane;
     final done = Completer<void>();
     _lane = done.future;

@@ -1,9 +1,10 @@
 import "package:sesori_bridge/src/services/agent_page_answer_notice_builder.dart";
+import "package:sesori_bridge/src/services/page_answer_text_builder.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show SessionNoticePage;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
-const _builder = AgentPageAnswerNoticeBuilder();
+const _builder = AgentPageAnswerNoticeBuilder(text: PageAnswerTextBuilder());
 
 PendingPage _page({required String? displaySessionId}) => PendingPage(
   id: "sesori-page-1",

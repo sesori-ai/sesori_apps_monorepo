@@ -19,6 +19,7 @@ import "package:sesori_bridge/src/routing/settle_todo_handler.dart";
 import "package:sesori_bridge/src/routing/submit_inbox_page_handler.dart";
 import "package:sesori_bridge/src/services/inbox_answer_notice_builder.dart";
 import "package:sesori_bridge/src/services/inbox_service.dart";
+import "package:sesori_bridge/src/services/page_answer_text_builder.dart";
 import "package:sesori_bridge/src/services/page_draft_service.dart";
 import "package:sesori_bridge/src/services/page_submission_validator.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
@@ -131,7 +132,7 @@ void main() {
       pageDrafts: buildTestPageDraftService(imagesRoot: imagesRoot.path),
       validator: const PageSubmissionValidator(),
       notices: notices,
-      answerNotices: const InboxAnswerNoticeBuilder(),
+      answerNotices: const InboxAnswerNoticeBuilder(text: PageAnswerTextBuilder()),
     );
     addTearDown(service.dispose);
     counts = [];
@@ -476,7 +477,8 @@ void main() {
       );
       final second = await filePage(questions: [_question(id: "q1", isRequired: false)]);
       final todo = await fileTodo(title: "Sign the contract", forAgentId: seo.id);
-      notices.turn = Completer<void>();
+      final turnEnds = Completer<void>();
+      notices.turnEnds = turnEnds.future;
 
       await submit(pageId: first);
       await submit(pageId: second);
@@ -490,7 +492,7 @@ void main() {
       await pumpEventQueue();
       expect(notices.sent, isEmpty);
 
-      notices.turn?.complete();
+      turnEnds.complete();
       await pumpEventQueue();
       final sent = notices.sent.single;
       expect(sent.sessionId, "orchestrator-a");
@@ -515,7 +517,7 @@ void main() {
 
       // Told items are not told again.
       final later = await fileTodo(title: "Renew the domain");
-      notices.turn = null;
+      notices.turnEnds = null;
       await service.settleTodo(
         todoId: later,
         outcome: const TodoOutcomeDone(note: "Paid"),

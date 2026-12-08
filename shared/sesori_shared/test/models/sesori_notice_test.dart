@@ -85,6 +85,19 @@ void main() {
       expect(SesoriNotice.fromJson(notice.toJson()), notice);
     });
 
+    test("round-trips a dutyFired notice", () {
+      const notice = SesoriNotice.dutyFired(dutyName: "Daily audit", itemName: "Audit pricing", subtaskCount: 2);
+      final json = jsonDecode(jsonEncode(notice)) as Map<String, dynamic>;
+
+      expect(json, {
+        "kind": "dutyFired",
+        "dutyName": "Daily audit",
+        "itemName": "Audit pricing",
+        "subtaskCount": 2,
+      });
+      expect(SesoriNotice.fromJson(json), notice);
+    });
+
     test("decodes a kind from a newer bridge as unknown", () {
       final message = Message.fromJson(sesoriRow(notice: {"kind": "fromANewerBridge", "anything": 1}));
 

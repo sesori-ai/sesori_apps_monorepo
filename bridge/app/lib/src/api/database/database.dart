@@ -24,6 +24,7 @@ import "tables/projects_table.dart";
 import "tables/scheduled_task_runs_table.dart";
 import "tables/scheduled_tasks_table.dart";
 import "tables/sesori_agents_table.dart";
+import "tables/sesori_duties_table.dart";
 import "tables/sesori_profiles_table.dart";
 import "tables/sesori_question_pages_table.dart";
 import "tables/sesori_todos_table.dart";
@@ -65,6 +66,7 @@ part "database.g.dart";
     SesoriAgentsTable,
     SesoriQuestionPagesTable,
     SesoriTodosTable,
+    SesoriDutiesTable,
   ],
   daos: [ProjectsDao, SessionDao, CatalogHydrationsDao],
 )
@@ -72,7 +74,7 @@ class AppDatabase(super.e) extends _$AppDatabase {
   static const _readPoolSize = 4;
 
   @override
-  int get schemaVersion => 37;
+  int get schemaVersion => 38;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -463,6 +465,12 @@ class AppDatabase(super.e) extends _$AppDatabase {
         await m.createIndex(schema.idxSesoriQuestionPagesProfileStatus);
         await m.createTable(schema.sesoriTodos);
         await m.createIndex(schema.idxSesoriTodosProfileStatus);
+      },
+      from37To38: (m, schema) async {
+        // Nobody had a duty before v38, so the table starts empty.
+        await m.createTable(schema.sesoriDuties);
+        await m.createIndex(schema.idxSesoriDutiesNextDue);
+        await m.createIndex(schema.idxSesoriDutiesProfile);
       },
     ),
     beforeOpen: (details) async {

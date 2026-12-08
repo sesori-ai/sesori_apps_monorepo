@@ -160,7 +160,7 @@ class SesoriMessageService({
       case SesoriMessageDirection.toAgent:
         recipientSessionId = agent.sessionId;
       case SesoriMessageDirection.toSesori:
-        final orchestrator = await _agents.orchestratorOfProfile(profileId: agent.profileId);
+        final orchestrator = await _agents.orchestratorOf(profileId: agent.profileId);
         if (orchestrator == null) {
           Log.i("Messages from agent ${agent.id} wait: profile ${agent.profileId} has no orchestrator");
           return;

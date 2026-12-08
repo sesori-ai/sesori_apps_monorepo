@@ -2,22 +2,22 @@ import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show Ses
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../repositories/models/session_notice.dart";
-import "page_answer_text.dart";
+import "page_answer_text_builder.dart";
 
 /// What the session that sent a page is told once the user settled it: a
 /// short line for the user and the agent's guidance.
-class const AgentPageAnswerNoticeBuilder() {
+class const AgentPageAnswerNoticeBuilder({required final PageAnswerTextBuilder _text}) {
   /// The user submitted [page] with [answers] and the closing [note]. The
   /// guidance carries every answer in full, one line per question, so the
   /// agent needs nothing else to act on it.
   SessionNotice answered({required PendingPage page, required List<PageAnswer> answers, required String? note}) {
     return SessionNotice(
-      summary: "You answered ${noticeMarkdownQuoted(text: page.title)}.",
+      summary: "You answered ${_text.markdownQuoted(text: page.title)}.",
       guidance: [
         if (page.displaySessionId != null) "Sub-agent session ${page.sessionId} sent this page.",
-        "The user answered the page ${noticePlainText(text: page.title)}.",
-        pageAnswerFormat,
-        ...pageAnswerLines(page: page, answers: answers, note: note),
+        "The user answered the page ${_text.plainText(text: page.title)}.",
+        PageAnswerTextBuilder.answerFormat,
+        ..._text.answerLines(page: page, answers: answers, note: note),
         "Act on the answers, and acknowledge them in one short line.",
       ].join("\n"),
       reference: SessionNoticePage(requestId: page.id),
@@ -28,7 +28,7 @@ class const AgentPageAnswerNoticeBuilder() {
   /// The user closed [page] without answering.
   SessionNotice dismissed({required PendingPage page}) {
     return SessionNotice(
-      summary: "You closed ${noticeMarkdownQuoted(text: page.title)} without answering.",
+      summary: "You closed ${_text.markdownQuoted(text: page.title)} without answering.",
       guidance: [
         if (page.displaySessionId != null) "Sub-agent session ${page.sessionId} sent this page.",
         "The user closed the page without answering it. Don't send it again unless they ask.",
