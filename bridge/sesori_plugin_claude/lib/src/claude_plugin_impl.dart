@@ -39,6 +39,7 @@ final class ClaudePlugin({
   required String launchDirectory,
 }) extends BridgeDerivedProjectsPluginApi
     implements
+        BackgroundCommandStopPluginApi,
         PersistedSessionCleanupApi,
         McpManagementPluginApi,
         McpAuthenticationPluginApi,
@@ -773,6 +774,10 @@ final class ClaudePlugin({
       (await _catalogService.getCatalog(directory: projectId, refresh: false)).providers;
 
   @override
+  Future<void> stopBackgroundCommand({required String sessionId, required String commandId}) =>
+      _sessions.stopBackgroundCommand(sessionId: sessionId, commandId: commandId);
+
+  @override
   List<PluginProjectActivitySummary> getActiveSessionsSummary() {
     final byProject = <String, List<PluginActiveSession>>{};
     for (final entry in _sessions.sessionStatuses.entries) {
@@ -789,11 +794,12 @@ final class ClaudePlugin({
         PluginActiveSession(
           id: entry.key,
           // Busy also covers background sub-agents alone, which report as
-          // children; a background shell is the main agent's own work.
+          // children, and shells left running, which report as commands.
           mainAgentRunning: _sessions.isMainAgentRunning(sessionId: entry.key),
           awaitingInput: awaitingInput,
           isRetrying: entry.value is PluginSessionStatusRetry,
           childSessionIds: _eventDispatcher.busyChildSessionIds(sessionId: entry.key),
+          backgroundCommands: _sessions.backgroundCommands(sessionId: entry.key),
         ),
       );
     }

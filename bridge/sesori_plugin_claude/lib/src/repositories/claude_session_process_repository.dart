@@ -520,6 +520,11 @@ final class ClaudeSessionProcessRepository({
     return process.client.sendControlRequest(subtype: subtype, params: params);
   }
 
+  /// Stops one of the session's tasks (`stop_task`). The CLI answers success
+  /// for a task that is unknown or already ended, and an error when it refuses.
+  Future<void> stopTask({required String sessionId, required String taskId}) =>
+      sendControlRequest(sessionId: sessionId, subtype: "stop_task", params: {"task_id": taskId});
+
   bool answerControlRequest({
     required String sessionId,
     required String requestId,

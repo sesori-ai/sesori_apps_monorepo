@@ -663,6 +663,23 @@ V1 PATH behavior is unchanged (minimum 1.14.0). Managed v1 upgrades migrate the 
 | Option catalog change events | Implemented for `agent.updated`, `command.updated`, `provider.updated` and `model.updated` (empty payloads in 2.2.7): each rereads the options of every project the bridge already holds a catalog for, so the next picker open shows the change. 2.2.7 sends them when a cold location finishes loading and after it notices an edited `opencode.json`, agent or command file; credential changes announce `provider.updated` per its source, which was not probed live. The bridge opens a project and new sessions by the project's real path, because 2.2.7 watches only that path and misses file edits in a location opened through a symlink (for example macOS `/tmp`); the project keeps the path the user opened, and a path that no longer exists is sent unchanged. A session or loaded location keeps the directory OpenCode reports, so a session created through the symlink earlier still reads that location's options until OpenCode reloads it. `skill.updated` refreshes the same way, so an added or edited skill shows up too (verified live on 2.2.7 by adding a project skill). |
 | Shared background server | Implemented. When OpenCode's own `opencode serve --service` is registered, healthy and 2.0.11 or newer, the bridge uses it instead of spawning a private server. When none is running in managed mode without an explicit `--opencode-bin`, the bridge runs `opencode service start` with the selected runtime and uses that service, which keeps running after the bridge stops, as one started by the TUI does. The phone, TUI and desktop then share one server's turns, events, permissions, forms and Stop. When the service stops or moves, the plugin fails after a 5-second debounce and the next request re-attaches, starting the service again if needed. Turn it off with `--opencode-no-shared-service`, an explicit `--opencode-bin`, or OpenCode's `opencode service set disabled true`. When the selected runtime is older than the 2.0.11 floor (including OpenCode 1), or the start fails or times out, the bridge spawns its own server, and a service started later on the same database can resume that server's in-flight turns a second time. OpenCode-specific: no other harness has a shared server, and OpenCode 1 has no service. |
 
+## Background commands
+
+A shell an agent leaves running after its turn ends (Claude's `Bash` with `run_in_background`, for example) is
+listed in the active-session summary as a background command, so the session reads as waiting on that command
+rather than working, and **Stop** on its row ends just that command. Verified 2026-12-08.
+
+| Harness | Listed while running | Stop one |
+| --- | --- | --- |
+| Claude | ✅ From `task_started` (`local_bash`) still running after the turn's result, with the first line of the `Bash` or `Monitor` command and the time the bridge saw it start. A shell mid-turn stays the main agent's work, since the CLI announces foreground shells with the same frame. | ✅ `stop_task`; the shell ends `stopped`, which opens no wake-up turn. |
+| Codex | ⬜ A unified-exec command can outlive `turn/completed`, and the plugin already parses its `commandExecution` start and end; the session goes idle meanwhile. Listing needs the still-open item after the turn and a received-time start. | ⬜ `thread/backgroundTerminals/terminate` (experimental) exists; not wired or verified. |
+| OpenCode v2 | ⬜ Background `shell` runs report `shell.created`, `shell.exited` and `GET /api/shell` with command and start time; none is in the generated surface yet. The session goes idle meanwhile. | ⬜ `DELETE /api/shell/:id`; not wired. |
+| Grok | ⬜ A backgrounded `run_terminal_command` reports no end the plugin parses; the binary carries `x.ai/task_backgrounded` and a `background_tasks` snapshot, unprobed over ACP. | ⬜ `x.ai/task/kill` appears in the binary; unverified. |
+| DeepSeek | ⬜ Background `bash` jobs exist, but the adapter forwards only sub-agent jobs; it would need to report shells. | ⬜ Needs an adapter method over its `jobs.kill`. |
+| Oh My Pi, Cursor, Copilot | 🚫 Background shells exist, but no start or end reaches ACP. OMP keeps the prompt open until the job's follow-up turn ends. | 🚫 No client request. |
+| Hermes, Antigravity | 🚫 No background command lifecycle over ACP. | 🚫 |
+| OpenCode v1, Pi | 🚫 No background shell mode found. | 🚫 |
+
 ## Processes a harness leaves running
 
 When the bridge stops a harness process it started to end with it (bridge shutdown, plugin restart), it signals that

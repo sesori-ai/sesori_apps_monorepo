@@ -376,14 +376,19 @@ defaults and queued client sends coherent.
   and returns to idle only after the last task notification and the wake-up
   turn it triggers settle, so one continuous busy span covers launch →
   background work → wake-up and the completion push fires once. The activity
-  summary agrees: a background shell or workflow is the main agent's own work
-  and keeps `mainAgentRunning` true, so session lists show the session running
-  while the transcript shows Working; background sub-agents alone report as
-  running child sessions with the main agent stopped. A task a sub-agent runs
-  itself (`owned_by_subagent`, such as its own Bash call) keeps the session
-  busy, even after that sub-agent ends, but sets `mainAgentRunning` only once
-  no sub-agent runs, when no running child shows it, and its completion opens
-  no main-agent wake-up turn: the CLI delivers it to the sub-agent. A
+  summary tells the work apart: a background workflow is the main agent's own
+  work and keeps `mainAgentRunning` true, while a shell (`local_bash`, from
+  `Bash` or `Monitor`) still running after the turn's result is listed in
+  `backgroundCommands` with the main agent stopped. Each entry carries the
+  task id, the first line of its command capped at 200 characters (null when
+  no tool call named it), its start time, and `stoppable`. Mid-turn a shell
+  stays main-agent work, since the CLI announces foreground shells with the
+  same frame. Background sub-agents alone report as running child sessions
+  with the main agent stopped. A task a sub-agent runs itself
+  (`owned_by_subagent`, such as its own Bash call) keeps the session busy,
+  even after that sub-agent ends; it is listed as a background command only
+  once no sub-agent runs, and its completion opens no main-agent wake-up turn:
+  the CLI delivers it to the sub-agent. A
   sub-agent's busy or idle status and an API retry's start or recovery each
   republish the summary, so the list's background-task count and Retrying
   label move with the transcript mid-turn. A background sub-agent's permission ask is its own work too:
@@ -399,6 +404,13 @@ defaults and queued client sends coherent.
   matching subtask and are never rendered as user messages, while user text
   that merely discusses the envelope stays visible. Forwarded sub-agent frames
   render in the sub-agent's child session, never as a root turn.
+- `POST /session/background-command/stop` stops one listed command and
+  answers `stopped`, or `refused` with a sentence for the user. Claude sends
+  `stop_task`; the CLI ends the shell with `status: stopped`, which opens no
+  wake-up turn, so the session settles idle once nothing else runs. A command
+  that already ended answers `stopped`. A harness without the capability
+  answers a failure. Failure signal: a stopped command keeps the session busy,
+  or stopping it starts a wake-up turn.
 - When a resumed Claude process closes a background task its transcript left
   running (`task_notification` with `reason: unfinished_at_resume`), the CLI
   ends that notice with a result of its own (`origin.kind:
@@ -1312,9 +1324,10 @@ and require authoritative lifecycle plus plugin settlement before claiming pass.
   user turn.
 - A Claude session reports idle while a background sub-agent still runs, or
   shows a transient idle between the task notification and its wake-up turn;
-  the session list shows a Claude session idle while its transcript shows
-  Working on a background shell, including one a finished sub-agent left
-  running; the list's background-task count or Retrying label lags the
+  a shell still running after the turn's result, including one a finished
+  sub-agent left running, is missing from `backgroundCommands` or keeps
+  `mainAgentRunning` true; a foreground shell mid-turn is listed as a
+  background command; the list's background-task count or Retrying label lags the
   transcript until the turn ends; a
   `<task-notification>` envelope renders as a user bubble, or a prompt that
   quotes the envelope disappears; sub-agent text appears in the root transcript.

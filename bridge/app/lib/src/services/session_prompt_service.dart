@@ -485,7 +485,7 @@ class SessionPromptService({
     required String? agent,
     required PromptModel? model,
   }) async {
-    if (await _sessionRepository.isSessionRunning(sessionId: sessionId)) {
+    if (await _sessionRepository.sessionHasWork(sessionId: sessionId)) {
       throw const SessionBranchRefusedException(
         code: SessionBranchErrorCode.sessionBusy,
         message: null,

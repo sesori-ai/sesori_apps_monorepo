@@ -2013,52 +2013,88 @@ void main() {
       await subscription.cancel();
     });
 
-    test("keeps the main agent running in the summary while a turn ends on a background shell", () async {
+    test("reports a shell that outlives the turn as a background command, not main-agent work", () async {
+      await harness.createSession();
+      final process = harness.processes.single;
+      await waitForFrame(process, "user");
+
+      process.emit(
+        _assistantToolUse(
+          id: "toolu-shell",
+          name: "Bash",
+          input: {"command": "caffeinate -dimsu -t 7100\necho done", "run_in_background": true},
+        ),
+      );
+      process.emit(_shellTaskStarted(taskId: "shell-task-1", toolUseId: "toolu-shell"));
+      await pump();
+
+      // Mid-turn the CLI announces foreground shells with the same frame, so a
+      // shell is the main agent's work until the turn ends.
+      final midTurn = harness.plugin.getActiveSessionsSummary().single.activeSessions.single;
+      expect(midTurn.mainAgentRunning, isTrue);
+      expect(midTurn.backgroundCommands, isEmpty);
+
+      final events = <BridgeSseEvent>[];
+      final subscription = harness.plugin.events.listen(events.add);
+      process.emit(_result());
+      await pump();
+
+      // The session stays busy, so the completion push still waits for the
+      // command; the summary names the command instead of a working agent.
+      expect(events.whereType<BridgeSseProjectUpdated>(), isNotEmpty);
+      expect((await harness.plugin.getSessionStatuses())[testSessionId], isA<PluginSessionStatusBusy>());
+      final session = harness.plugin.getActiveSessionsSummary().single.activeSessions.single;
+      expect(session.mainAgentRunning, isFalse);
+      expect(session.childSessionIds, isEmpty);
+      expect(session.backgroundCommands, hasLength(1));
+      final command = session.backgroundCommands.single;
+      expect(command.id, "shell-task-1");
+      expect(command.command, "caffeinate -dimsu -t 7100 \u2026");
+      expect(command.startedAt, isNotNull);
+      expect(command.stoppable, isTrue);
+
+      events.clear();
+      process.emit({
+        "type": "system",
+        "subtype": "task_notification",
+        "session_id": testSessionId,
+        "task_id": "shell-task-1",
+        "tool_use_id": "toolu-shell",
+        "status": "stopped",
+        "summary": "stopped",
+      });
+      await pump();
+
+      expect(events.whereType<BridgeSseSessionIdle>(), isNotEmpty);
+      expect(harness.plugin.getActiveSessionsSummary(), isEmpty);
+      await subscription.cancel();
+    });
+
+    test("keeps a workflow that outlives the turn as main-agent work", () async {
       await harness.createSession();
       final process = harness.processes.single;
       await waitForFrame(process, "user");
 
       process.emit({
-        "type": "system",
-        "subtype": "task_started",
-        "session_id": testSessionId,
-        "task_id": "shell-task-1",
-        "tool_use_id": "toolu-shell",
-        "description": "Build",
-        "task_type": "local_bash",
+        ..._shellTaskStarted(taskId: "workflow-1", toolUseId: "toolu-workflow"),
+        "task_type": "local_workflow",
       });
-      await pump();
-      final events = <BridgeSseEvent>[];
-      final subscription = harness.plugin.events.listen(events.add);
-      process.emit({"type": "result", "subtype": "success", "session_id": testSessionId, "is_error": false});
+      process.emit(_result());
       await pump();
 
-      // The session status stays busy, so the summary must say running too:
-      // a background shell is no child session the client could count. The
-      // turn's end still republishes it, since sub-agents it launched would
-      // now count as running children.
-      expect(events.whereType<BridgeSseProjectUpdated>(), isNotEmpty);
-      expect((await harness.plugin.getSessionStatuses())[testSessionId], isA<PluginSessionStatusBusy>());
       final session = harness.plugin.getActiveSessionsSummary().single.activeSessions.single;
       expect(session.mainAgentRunning, isTrue);
-      expect(session.childSessionIds, isEmpty);
-      await subscription.cancel();
+      expect(session.backgroundCommands, isEmpty);
     });
 
-    test("keeps the main agent running in the summary while a sub-agent's shell outlives that sub-agent", () async {
+    test("reports a sub-agent's shell as a background command once that sub-agent finishes", () async {
       await harness.createSession();
       final process = harness.processes.single;
       await waitForFrame(process, "user");
       _launchAgent(process);
       process.emit(_result());
       process.emit({
-        "type": "system",
-        "subtype": "task_started",
-        "session_id": testSessionId,
-        "task_id": "sub-agent-shell",
-        "tool_use_id": "toolu-sub-agent-bash",
-        "description": "Run the build",
-        "task_type": "local_bash",
+        ..._shellTaskStarted(taskId: "sub-agent-shell", toolUseId: "toolu-sub-agent-bash"),
         "owned_by_subagent": true,
         "is_backgrounded": true,
         "parent_task_id": "abc123",
@@ -2069,10 +2105,10 @@ void main() {
       final whileAgentRuns = harness.plugin.getActiveSessionsSummary().single.activeSessions.single;
       expect(whileAgentRuns.mainAgentRunning, isFalse);
       expect(whileAgentRuns.childSessionIds, ["agent-abc123"]);
+      expect(whileAgentRuns.backgroundCommands, isEmpty);
 
       // The sub-agent finishes, the wake-up turn it opens ends, and its shell
-      // still runs: the session stays busy, and with no running child left the
-      // summary must count the shell as the main agent's work.
+      // still runs: the session stays busy on a background command.
       process.emit(_agentTaskFrame(subtype: "task_notification", toolUseId: "toolu-agent"));
       process.emit(_result());
       await pump();
@@ -2080,7 +2116,63 @@ void main() {
       expect((await harness.plugin.getSessionStatuses())[testSessionId], isA<PluginSessionStatusBusy>());
       final afterAgent = harness.plugin.getActiveSessionsSummary().single.activeSessions.single;
       expect(afterAgent.childSessionIds, isEmpty);
-      expect(afterAgent.mainAgentRunning, isTrue);
+      expect(afterAgent.mainAgentRunning, isFalse);
+      expect(afterAgent.backgroundCommands.map((command) => command.id), ["sub-agent-shell"]);
+      // No tool call for the shell reached the stream, so its text is unknown.
+      expect(afterAgent.backgroundCommands.single.command, isNull);
+    });
+
+    test("stops a background command with stop_task", () async {
+      await harness.createSession();
+      final process = harness.processes.single;
+      await waitForFrame(process, "user");
+      process.emit(_shellTaskStarted(taskId: "shell-task-1", toolUseId: "toolu-shell"));
+      process.emit(_result());
+      await pump();
+
+      final stop = harness.plugin.stopBackgroundCommand(sessionId: testSessionId, commandId: "shell-task-1");
+      final request = await _waitForControl(process, "stop_task");
+      expect(_request(request)["task_id"], "shell-task-1");
+      process.emitControlResponse(requestId: request.field<String>("request_id"), payload: const {});
+      await stop;
+    });
+
+    test("turns a refused stop_task into a refusal with a reason", () async {
+      await harness.createSession();
+      final process = harness.processes.single;
+      await waitForFrame(process, "user");
+      process.emit(_shellTaskStarted(taskId: "shell-task-1", toolUseId: "toolu-shell"));
+      process.emit(_result());
+      await pump();
+
+      final stop = harness.plugin.stopBackgroundCommand(sessionId: testSessionId, commandId: "shell-task-1");
+      final request = await _waitForControl(process, "stop_task");
+      process.emitControlError(
+        requestId: request.field<String>("request_id"),
+        error: "Task shell-task-1 is not running",
+      );
+
+      await expectLater(
+        stop,
+        throwsA(
+          isA<PluginRefusalException>().having(
+            (error) => error.userFacingReason,
+            "userFacingReason",
+            "Claude Code refused to stop this command.",
+          ),
+        ),
+      );
+    });
+
+    test("treats stopping a command that already ended as done", () async {
+      await harness.createSession();
+      final process = harness.processes.single;
+      await waitForFrame(process, "user");
+
+      await harness.plugin.stopBackgroundCommand(sessionId: testSessionId, commandId: "gone");
+
+      final subtypes = process.written.where((frame) => frame["type"] == "control_request").map(_request);
+      expect(subtypes.map((request) => request["subtype"]), isNot(contains("stop_task")));
     });
 
     test("republishes the summary when a sub-agent starts running mid-turn", () async {
@@ -2567,6 +2659,16 @@ Map<String, Object?> _agentTaskFrame({required String subtype, required String t
   "task_type": "local_agent",
   "status": "completed",
   "summary": "done",
+};
+
+Map<String, Object?> _shellTaskStarted({required String taskId, required String toolUseId}) => {
+  "type": "system",
+  "subtype": "task_started",
+  "session_id": testSessionId,
+  "task_id": taskId,
+  "tool_use_id": toolUseId,
+  "description": "Keep the machine awake",
+  "task_type": "local_bash",
 };
 
 Map<String, Object?> _assistantToolUse({required String id, required String name, required Object input}) => {

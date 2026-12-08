@@ -123,6 +123,7 @@ export "src/models/sesori/set_session_auto_continuation_request.dart";
 export "src/models/sesori/set_session_pinned_request.dart";
 export "src/models/sesori/side_chat.dart";
 export "src/models/sesori/sleep_prevention_status.dart";
+export "src/models/sesori/stop_background_command_request.dart";
 export "src/models/sesori/success_empty_response.dart";
 export "src/models/sesori/update_session_archive_request.dart";
 export "src/models/sesori/yolo_settings.dart";

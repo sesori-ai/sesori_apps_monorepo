@@ -1,3 +1,4 @@
+export "src/background_command_stop_plugin_api.dart";
 export "src/bridge_plugin.dart";
 export "src/bridge_sse_event.dart";
 export "src/buffered_stream.dart";
