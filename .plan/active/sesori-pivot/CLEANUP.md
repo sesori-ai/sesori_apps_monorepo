@@ -85,3 +85,8 @@ Each entry: what it is, where it lives, and why it is still needed.
   both the 1.x home and Sesori's home header. They read `ProjectListCubit`
   for the computer's status, so they stay when step 25 removes the 1.x home,
   moving to whatever then reports the computer's status.
+- `AgentQuestionPageSource` and `DismissibleQuestionPageSource`
+  (`client/module_core/lib/src/services/`) feed an agent's 1.x session page
+  (`send_page`) to the shared question page. They go with session pages,
+  together with `PendingPageCubit`'s dismiss, its required-answer gate
+  (`requiresAnswers`) and `showQuestionPage`; `InboxQuestionPageSource` stays.
