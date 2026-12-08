@@ -32,7 +32,7 @@ plugins {
 
     // Kotlin Version
     // https://plugins.gradle.org/plugin/org.jetbrains.kotlin.android
-    id("org.jetbrains.kotlin.android") version "2.4.21" apply false
+    id("org.jetbrains.kotlin.android") version "2.5.0" apply false
 }
 
 include(":app")
