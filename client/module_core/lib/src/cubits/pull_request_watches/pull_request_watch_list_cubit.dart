@@ -9,6 +9,7 @@ import "../../capabilities/server_connection/connection_service.dart";
 import "../../capabilities/server_connection/models/connection_status.dart";
 import "../../capabilities/server_connection/target_bridge_change_tracker.dart";
 import "../../logging/logging.dart";
+import "../../repositories/models/pull_request_watch_auto_merge_result.dart";
 import "../../repositories/models/pull_request_watch_list_result.dart";
 import "../../repositories/pull_request_watch_repository.dart";
 import "../../repositories/session_repository.dart";
@@ -114,30 +115,28 @@ class PullRequestWatchListCubit({
     final pending = (enabled: enabled, request: ++_autoMergeRequests);
     _pendingAutoMerge[key] = pending;
     _emitLoaded();
-    final response = await _sessionRepository.setPullRequestWatchAutoMerge(
+    final result = await _sessionRepository.setPullRequestWatchAutoMerge(
       sessionId: key.sessionId,
       repository: key.repository,
       number: key.number,
       enabled: enabled,
     );
-    final PullRequestAutoMergeChange change = switch (response) {
-      SuccessResponse() => const PullRequestAutoMergeChanged(),
-      ErrorResponse(:final error) => switch (SessionRepository.pullRequestWatchMergeError(error: error)) {
-        PullRequestWatchMergeErrorResponse(:final reason, :final detail) => PullRequestAutoMergeNotMerged(
-          reason: reason,
-          detail: detail,
-        ),
-        null => const PullRequestAutoMergeChangeFailed(),
-      },
+    final PullRequestAutoMergeChange change = switch (result) {
+      PullRequestWatchAutoMergeUpdated() => const PullRequestAutoMergeChanged(),
+      PullRequestWatchAutoMergeNotMerged(:final reason, :final detail) => PullRequestAutoMergeNotMerged(
+        reason: reason,
+        detail: detail,
+      ),
+      PullRequestWatchAutoMergeFailure() => const PullRequestAutoMergeChangeFailed(),
     };
     if (isClosed) return change;
-    if (response case ErrorResponse(:final error)) {
+    if (result case PullRequestWatchAutoMergeFailure(:final error)) {
       logw("Failed to turn auto-merge ${enabled ? "on" : "off"} for ${key.repository}#${key.number}", error);
     }
     // A newer tap owns the mark until its own answer settles it.
     if (_pendingAutoMerge[key] != pending) return change;
     _pendingAutoMerge.remove(key);
-    if (response case SuccessResponse(:final data)) {
+    if (result case PullRequestWatchAutoMergeUpdated(session: final data)) {
       final updated = data.pullRequestWatches.where(
         (watch) => watch.repository == key.repository && watch.number == key.number,
       );

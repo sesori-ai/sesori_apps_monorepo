@@ -295,6 +295,7 @@ export "src/repositories/models/installed_app_build.dart";
 export "src/repositories/models/mcp_action_response.dart";
 export "src/repositories/models/mcp_authentication_response.dart";
 export "src/repositories/models/plugin_management_result.dart";
+export "src/repositories/models/pull_request_watch_auto_merge_result.dart";
 export "src/repositories/models/pull_request_watch_list_result.dart";
 export "src/repositories/models/scheduled_task_editability.dart";
 export "src/repositories/models/scheduled_task_result.dart";

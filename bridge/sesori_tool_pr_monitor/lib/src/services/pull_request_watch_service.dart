@@ -478,28 +478,28 @@ class PullRequestWatchService({
       operation: () async {
         final watch = runtime.watches[sessionId];
         if (watch == null || watch.stored.autoMerge) return const PullRequestUserAutoMergeApplied();
-        final snapshot = await _currentSnapshot(runtime: runtime);
-        final mergesNow =
-            !_autoMerge(runtime: runtime) &&
-            snapshot.state == PullRequestState.open &&
-            _readiness.hasReadyLabel(snapshot: snapshot);
-        final failure = mergesNow
-            ? switch ((await _merges.merge(target: target, snapshot: snapshot)).outcome) {
-                PullRequestMerged() => null,
-                PullRequestMergeRejected(:final reason) => PullRequestUserAutoMergeNotMerged(
-                  reason: PullRequestMergeFailureReason.refused,
-                  detail: reason,
-                ),
-                PullRequestMergeHeadChanged() => const PullRequestUserAutoMergeNotMerged(
-                  reason: PullRequestMergeFailureReason.headMoved,
-                  detail: null,
-                ),
-                PullRequestMergeOutcomeUnknown() => const PullRequestUserAutoMergeNotMerged(
-                  reason: PullRequestMergeFailureReason.unconfirmed,
-                  detail: null,
-                ),
-              }
-            : null;
+        final approval = await _merges.approveByUser(
+          target: target,
+          snapshot: await _currentSnapshot(runtime: runtime),
+          autoMerge: _autoMerge(runtime: runtime),
+          state: runtime.merge,
+        );
+        _applyStep(runtime: runtime, step: approval.step);
+        final failure = switch (approval.attempt?.outcome) {
+          null || PullRequestMerged() => null,
+          PullRequestMergeRejected(:final reason) => PullRequestUserAutoMergeNotMerged(
+            reason: PullRequestMergeFailureReason.refused,
+            detail: reason,
+          ),
+          PullRequestMergeHeadChanged() => const PullRequestUserAutoMergeNotMerged(
+            reason: PullRequestMergeFailureReason.headMoved,
+            detail: null,
+          ),
+          PullRequestMergeOutcomeUnknown() => const PullRequestUserAutoMergeNotMerged(
+            reason: PullRequestMergeFailureReason.unconfirmed,
+            detail: null,
+          ),
+        };
         if (failure == null &&
             await _saveIfCurrent(
               runtime: runtime,
@@ -508,7 +508,7 @@ class PullRequestWatchService({
             )) {
           _announce(sessionIds: {sessionId});
         }
-        if (mergesNow) await _poll(runtime: runtime);
+        if (approval.attempt != null) await _poll(runtime: runtime);
         return failure ?? const PullRequestUserAutoMergeApplied();
       },
     );

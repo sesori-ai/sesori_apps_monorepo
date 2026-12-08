@@ -1,5 +1,4 @@
 import "dart:async";
-import "dart:convert";
 
 import "package:fake_async/fake_async.dart";
 import "package:mocktail/mocktail.dart";
@@ -134,7 +133,7 @@ void main() {
       answerList([item]);
       final cubit = create();
       await pumpEventQueue();
-      final answer = Completer<ApiResponse<Session>>();
+      final answer = Completer<PullRequestWatchAutoMergeResult>();
       when(
         () => sessions.setPullRequestWatchAutoMerge(
           sessionId: "session-1",
@@ -149,8 +148,8 @@ void main() {
       expect(watchesOf(cubit).single.watch.autoMerge, isTrue);
 
       answer.complete(
-        ApiResponse.success(
-          testSession(id: "session-1").copyWith(
+        PullRequestWatchAutoMergeUpdated(
+          session: testSession(id: "session-1").copyWith(
             pullRequestWatches: [item.watch.copyWith(autoMerge: true, status: const PullRequestWatchStatus.ready())],
           ),
         ),
@@ -159,21 +158,21 @@ void main() {
       expect(watchesOf(cubit).single.watch.status, isA<PullRequestWatchStatusReady>());
     });
 
-    void answerAutoMerge({required ApiError error}) => when(
+    void answerAutoMerge({required PullRequestWatchAutoMergeResult result}) => when(
       () => sessions.setPullRequestWatchAutoMerge(
         sessionId: any(named: "sessionId"),
         repository: any(named: "repository"),
         number: any(named: "number"),
         enabled: any(named: "enabled"),
       ),
-    ).thenAnswer((_) async => ApiResponse.error(error));
+    ).thenAnswer((_) async => result);
 
     test("a failure goes back and says so", () async {
       final item = _item(number: 1);
       answerList([item]);
       final cubit = create();
       await pumpEventQueue();
-      answerAutoMerge(error: ApiError.generic());
+      answerAutoMerge(result: PullRequestWatchAutoMergeFailure(error: ApiError.generic()));
 
       expect(await cubit.setAutoMerge(item: item, enabled: true), isA<PullRequestAutoMergeChangeFailed>());
       expect(watchesOf(cubit).single.watch.autoMerge, isFalse);
@@ -185,14 +184,9 @@ void main() {
       final cubit = create();
       await pumpEventQueue();
       answerAutoMerge(
-        error: ApiError.nonSuccessCode(
-          errorCode: 409,
-          rawErrorString: jsonEncode(
-            const PullRequestWatchMergeErrorResponse(
-              reason: PullRequestMergeFailureReason.refused,
-              detail: "Required review is missing",
-            ).toJson(),
-          ),
+        result: const PullRequestWatchAutoMergeNotMerged(
+          reason: PullRequestMergeFailureReason.refused,
+          detail: "Required review is missing",
         ),
       );
 

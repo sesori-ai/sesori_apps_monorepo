@@ -1,5 +1,4 @@
 import "dart:async";
-import "dart:convert";
 
 import "package:bloc_test/bloc_test.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
@@ -316,16 +315,9 @@ void main() {
         enabled: any(named: "enabled"),
       ),
     ).thenAnswer(
-      (_) async => ApiResponse.error(
-        ApiError.nonSuccessCode(
-          errorCode: 409,
-          rawErrorString: jsonEncode(
-            const PullRequestWatchMergeErrorResponse(
-              reason: PullRequestMergeFailureReason.refused,
-              detail: "At least 1 approving review is required.",
-            ).toJson(),
-          ),
-        ),
+      (_) async => const PullRequestWatchAutoMergeNotMerged(
+        reason: PullRequestMergeFailureReason.refused,
+        detail: "At least 1 approving review is required.",
       ),
     );
     await pump(
@@ -373,8 +365,8 @@ void main() {
         enabled: any(named: "enabled"),
       ),
     ).thenAnswer(
-      (_) async => ApiResponse.success(
-        testSession(id: "session-1").copyWith(
+      (_) async => PullRequestWatchAutoMergeUpdated(
+        session: testSession(id: "session-1").copyWith(
           pullRequestWatches: [
             _item(number: 1, title: "Add search", status: _ciFailing, autoMerge: true).watch,
           ],

@@ -13,7 +13,8 @@ import "pull_request_readiness_calculator.dart";
 /// ones, so the caller's per-PR queue is the only owner.
 ///
 /// Only a label this service adds triggers a merge, so a label a human adds
-/// is observed but never merges.
+/// is observed but never merges on its own; the user's own auto-merge switch
+/// ([approveByUser]) is the one approval that merges any ready label.
 class PullRequestMergeService({
   required final PullRequestActionRepository _actions,
   required final PullRequestReadinessCalculator _readiness,
@@ -152,7 +153,7 @@ class PullRequestMergeService({
       return (
         step: _step(snapshot: changed, state: next),
         change: PullRequestMarkedReady(
-          mergeAttempt: autoMerge ? await merge(target: target, snapshot: changed) : null,
+          mergeAttempt: autoMerge ? await _merge(target: target, snapshot: changed) : null,
         ),
       );
     }
@@ -189,6 +190,28 @@ class PullRequestMergeService({
       state: _cleared(
         state: state,
       ).copyWith(resetPending: _readiness.assess(snapshot: changed).eligible, restoreAfterReport: false),
+    );
+  }
+
+  /// The user turning auto-merge on from the app is their merge approval for
+  /// an open PR that carries the ready label, whoever added it, while
+  /// [autoMerge] is still off for it: the one merge at [snapshot]'s head, as
+  /// `mark_pr_ready` makes. [attempt] is null when the PR does not qualify.
+  Future<({PullRequestMergeStep step, PullRequestMergeAttempt? attempt})> approveByUser({
+    required PullRequestTarget target,
+    required PullRequestSnapshot snapshot,
+    required bool autoMerge,
+    required PullRequestMergeState state,
+  }) async {
+    if (autoMerge || snapshot.state != PullRequestState.open || !_readiness.hasReadyLabel(snapshot: snapshot)) {
+      return (step: _step(snapshot: snapshot, state: state), attempt: null);
+    }
+    return (
+      step: _step(
+        snapshot: snapshot,
+        state: _cleared(state: state).copyWith(mergeAttempt: null, resetPending: false, restoreAfterReport: false),
+      ),
+      attempt: await _merge(target: target, snapshot: snapshot),
     );
   }
 
@@ -242,14 +265,14 @@ class PullRequestMergeService({
     return _step(
       snapshot: changed,
       state: next.copyWith(
-        mergeAttempt: await merge(target: target, snapshot: changed),
+        mergeAttempt: await _merge(target: target, snapshot: changed),
       ),
     );
   }
 
   /// The one squash merge a ready label from this service, or the user's own
   /// auto-merge switch on a ready PR, allows, at [snapshot]'s head and title.
-  Future<PullRequestMergeAttempt> merge({
+  Future<PullRequestMergeAttempt> _merge({
     required PullRequestTarget target,
     required PullRequestSnapshot snapshot,
   }) async {
