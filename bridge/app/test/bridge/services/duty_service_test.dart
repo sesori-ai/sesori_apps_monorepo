@@ -159,6 +159,8 @@ void main() {
 
   test("the orchestrator creates, lists, edits and deletes duties; an agent lists and edits only its own", () async {
     final seoDuty = await createDaily(owner: DutyOwnerAgent(agentId: seo.id));
+    // A later creation time, so the list order is the creation order.
+    now = now.add(const Duration(milliseconds: 1));
     final ownDuty = await service.createDuty(
       caller: _sesori,
       name: "  Weekly review ",
