@@ -353,7 +353,9 @@ void main() {
       await settle(tester);
     }
 
-    testWidgets("a merged chat closes the side chat and says so, sent once however often tapped", (tester) async {
+    testWidgets("a merged chat closes the side chat and says so, busy and sent once however often tapped", (
+      tester,
+    ) async {
       listChats(supportsMerge: true);
       final merged = Completer<ApiResponse<SuccessEmptyResponse>>();
       when(
@@ -366,8 +368,20 @@ void main() {
       await pumpView(tester, onClose: () => closes++);
       await openEarlierChat(tester);
 
+      PregoButtonsIconGlass mergeButton() => tester.widget(
+        find.descendant(of: find.byKey(SideChatView.mergeButtonKey), matching: find.byType(PregoButtonsIconGlass)),
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(SideChatView.mergeButtonKey),
+          matching: find.byWidgetPredicate((widget) => widget is Tooltip && widget.message == "Merge into chat"),
+        ),
+        findsOneWidget,
+      );
       await tester.tap(find.byKey(SideChatView.mergeButtonKey));
-      await tester.tap(find.byKey(SideChatView.mergeButtonKey));
+      await tester.pump();
+      expect(mergeButton().onPressed, isNull, reason: "Merge looks disabled while the request is on its way");
+      await tester.tap(find.byKey(SideChatView.mergeButtonKey), warnIfMissed: false);
       merged.complete(ApiResponse.success(const SuccessEmptyResponse()));
       await tester.pump();
 

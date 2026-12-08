@@ -78,8 +78,8 @@ class _SideChatViewState() extends State<SideChatView> {
   /// Each shown turn's key, by its index, to bring an answered turn into view.
   final Map<int, GlobalKey> _turnKeys = {};
 
-  /// Whether a merge request is in flight, so a second tap can't send it
-  /// twice.
+  /// Whether a merge request is in flight: Merge looks disabled meanwhile,
+  /// and a second tap can't send it twice.
   bool _merging = false;
 
   @override
@@ -113,12 +113,12 @@ class _SideChatViewState() extends State<SideChatView> {
   /// chat, since what it said now lives in the main chat.
   Future<void> _merge() async {
     if (_merging) return;
-    _merging = true;
+    setState(() => _merging = true);
     final loc = context.loc;
     final alerts = PregoPopupAlertPresenter.of(context);
     final outcome = await context.read<SideChatCubit>().merge();
-    _merging = false;
     if (!mounted) return;
+    setState(() => _merging = false);
     final (title, variant) = switch (outcome) {
       SideChatMergeOutcome.merged => (loc.sideChatMerged, PregoPopupAlertsNotificationsVariant.success),
       SideChatMergeOutcome.bridgeUpdateRequired => (
@@ -340,7 +340,7 @@ class _SideChatViewState() extends State<SideChatView> {
                       label: loc.sideChatMerge,
                       count: null,
                       waiting: waiting,
-                      onPressed: () => unawaited(_merge()),
+                      onPressed: _merging ? null : () => unawaited(_merge()),
                       onPressedWhileWaiting: _sayWaitForAnswer,
                     ),
                   ),
@@ -512,21 +512,22 @@ class const _HeaderSlot({required final bool visible, required final double gap,
   }
 }
 
-/// A glass header button that looks disabled while a question waits, and then
-/// says why instead of acting.
+/// A glass header button, icon-only with its [label] as a tooltip. It looks
+/// disabled while a question waits, and then says why instead of acting, and
+/// while [onPressed] is null, as a request it started is on its way.
 class const _HeaderButton({
   super.key,
   required final IconData icon,
   required final String label,
   required final int? count,
   required final bool waiting,
-  required final VoidCallback onPressed,
+  required final VoidCallback? onPressed,
   required final VoidCallback onPressedWhileWaiting,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final count = this.count;
-    return PregoButtonsIconGlass(
+    final button = PregoButtonsIconGlass(
       icon: icon,
       size: PregoButtonsIconGlassSize.md,
       semanticLabel: count == null ? label : "$label, $count",
@@ -541,6 +542,8 @@ class const _HeaderButton({
             ),
       onPressed: waiting ? onPressedWhileWaiting : onPressed,
     );
+    // The button already carries the label for screen readers.
+    return Tooltip(message: label, excludeFromSemantics: true, child: button);
   }
 }
 
