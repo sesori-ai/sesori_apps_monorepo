@@ -225,6 +225,20 @@ void main() {
         async.flushMicrotasks();
 
         expect(harness.dispatcher.dispatchedRootSessionIds, equals(["session-a", "sesori"]));
+
+        // A notice steered into the user's turn does not take its push away.
+        harness.prompt(sessionId: "sesori", byNotice: false);
+        harness.prompt(sessionId: "sesori", byNotice: true);
+        harness.emitCompletion(rootSessionId: "sesori");
+        async.elapse(const Duration(seconds: 31));
+        async.flushMicrotasks();
+        // The next turn, started by a notice alone, is Sesori's own again.
+        harness.prompt(sessionId: "sesori", byNotice: true);
+        harness.emitCompletion(rootSessionId: "sesori");
+        async.elapse(const Duration(seconds: 31));
+        async.flushMicrotasks();
+
+        expect(harness.dispatcher.dispatchedRootSessionIds, equals(["session-a", "sesori", "sesori"]));
       });
     });
 

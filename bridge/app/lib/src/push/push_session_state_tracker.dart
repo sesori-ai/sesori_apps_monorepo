@@ -46,21 +46,17 @@ class PushSessionStateTracker({required final DateTime Function() _now}) {
           sessionId: info.sessionID,
           updatedAt: now,
         );
+        final isNewMessage = !(_sessions[info.sessionID]?.messageIds.contains(info.id) ?? false);
         _trackMessageForSession(
           sessionId: info.sessionID,
           messageId: info.id,
           touchedAt: now,
         );
         final sessionState = _stateForSession(sessionId: info.sessionID, touchedAt: now);
-        // A notice Sesori sends shows as a Sesori row in place of its prompt.
-        switch (info) {
-          case MessageUser():
-            sessionState.latestPromptIsNotice = false;
-          case MessageAssistant(sender: MessageSender.sesori):
-            sessionState.latestPromptIsNotice = true;
-          case MessageAssistant() || MessageError():
-            break;
-        }
+        // A notice Sesori sends shows as a Sesori row, not a user message, so
+        // only the user's own prompts count, whether they start a turn or
+        // steer one a notice started.
+        if (info is MessageUser && isNewMessage) sessionState.userPromptedSinceCompletion = true;
       case SesoriMessageRemoved(:final messageID):
         final sessionId = _untrackMessage(messageId: messageID);
         if (sessionId != null) {
@@ -148,10 +144,14 @@ class PushSessionStateTracker({required final DateTime Function() _now}) {
     return _sessions[sessionId]?.projectId;
   }
 
-  /// Whether the latest prompt [sessionId] got was a notice Sesori sent
-  /// rather than the user's own.
-  bool latestPromptIsNotice({required String sessionId}) {
-    return _sessions[sessionId]?.latestPromptIsNotice ?? false;
+  /// Whether the user prompted [sessionId] since its last completion, and
+  /// starts counting afresh for the next one.
+  bool takeUserPromptedSinceCompletion({required String sessionId}) {
+    final sessionState = _sessions[sessionId];
+    if (sessionState == null) return false;
+    final prompted = sessionState.userPromptedSinceCompletion;
+    sessionState.userPromptedSinceCompletion = false;
+    return prompted;
   }
 
   String? getLatestAssistantText({required String sessionId}) {
@@ -461,7 +461,7 @@ final class _PushTrackedSessionState() {
   final Set<String> childIds = <String>{};
   final Set<String> messageIds = <String>{};
   String? latestAssistantText;
-  bool latestPromptIsNotice = false;
+  bool userPromptedSinceCompletion = false;
   final Set<String> pendingQuestionIds = <String>{};
   final Set<String> pendingPermissionRequestIds = <String>{};
   DateTime? lastTouchedAt;

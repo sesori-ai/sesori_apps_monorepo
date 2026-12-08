@@ -244,7 +244,7 @@ entirely along with its transcript and its dedicated worktree.
   route-local `GoRouterState`.
 
 - Sesori's own sessions (its orchestrator and its agents) cannot be archived or
-  deleted: the archive and delete routes refuse them with a 403 whose message
+  deleted: current archive and delete requests (`deleteBranch: false`) refuse them with a 403 whose message
   says the session belongs to Sesori, before any cleanup runs. The session, its
   worktree and its row stay.
 

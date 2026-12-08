@@ -124,7 +124,6 @@ Side chats (`side_chat`) are **kept**.
   - The bridge recreates the orchestrator in the same profile with `sesori_profiles.orchestratorPluginId`.
   - Duties, question pages, To-dos, instructions and skills are kept, because they are keyed to the profile. Only the old orchestrator's work list is lost.
   - The user sees a "Sesori restarted" line, from the `sesoriRestarted` notice on the new brief.
-  - An agent lost the same way disappears. Its duties go to the orchestrator through SET NULL.
 - **Permissions and tool grants.**
   - Sesori and every agent run with the YOLO override.
   - Grants use mechanism (b), described under step 3: the bridge always mints a token once any profile exists, then narrows the groups for each bound caller in `tools/list` and `tools/call`.
@@ -236,7 +235,7 @@ Side chats (`side_chat`) are **kept**.
 - *Verify:*
   - Archive and delete are refused.
   - A fake question is rejected and followed by guidance.
-  - A profile left without an orchestrator gets one at the next start and keeps duties, pages and To-dos.
+  - A profile left without an orchestrator gets one at the next start when its harness is available and still supports Sesori, and keeps duties, pages and To-dos.
   - Push matrix.
 - *Ledger:* push paths that only serve user-visible sessions.
 

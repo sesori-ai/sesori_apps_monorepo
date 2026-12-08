@@ -81,8 +81,8 @@ class CompletionPushListener({
             Log.d("[push] no completion push for Sesori agent $rootSessionId");
             return;
           }
-          if (_isSesoriOrchestratorSession(sessionId: rootSessionId) &&
-              _tracker.latestPromptIsNotice(sessionId: rootSessionId)) {
+          final userPrompted = _tracker.takeUserPromptedSinceCompletion(sessionId: rootSessionId);
+          if (_isSesoriOrchestratorSession(sessionId: rootSessionId) && !userPrompted) {
             Log.d("[push] no completion push for Sesori's own turn in $rootSessionId");
             return;
           }

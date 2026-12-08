@@ -26,7 +26,7 @@ class SesoriGuardService({
     try {
       await _questions.rejectQuestion(questionId: questionId, sessionId: ownerSessionId);
     } on Object catch (error, stackTrace) {
-      // The question stays pending, so the guidance below still explains it.
+      // The question stays pending; the guidance below does not claim otherwise.
       Log.w("Could not refuse question $questionId of agent session $rootSessionId", error, stackTrace);
     }
     await _notices.deliver(
@@ -34,8 +34,8 @@ class SesoriGuardService({
       notice: const SessionNotice(
         summary: "Agents ask the user through Sesori",
         guidance:
-            "Your question was refused: you never ask the user directly. Send what you need to Sesori with "
-            "message_sesori, and Sesori asks the user for you.",
+            "You never ask the user directly, so the user will not answer that question. Send what you need to "
+            "Sesori with message_sesori, and Sesori asks the user for you.",
         reference: null,
         detail: SesoriNotice.questionGuidance(),
       ),
