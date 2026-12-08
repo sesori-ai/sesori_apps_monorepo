@@ -175,6 +175,16 @@ void main() {
       expect(text, endsWith("a…"));
       expect(text.length, lessThanOrEqualTo(SideChatMergeService.rawExchangesMaxLength + 100));
     });
+
+    test("cut a newest question that alone is too long", () {
+      final text = SideChatMergeService.rawExchanges(
+        exchanges: [PluginSideExchange(question: "q" * 9000, answer: "a")],
+      );
+
+      expect(text, startsWith("**Q:** qqq"));
+      expect(text, endsWith("q…"));
+      expect(text.length, SideChatMergeService.rawExchangesMaxLength);
+    });
   });
 
   group("rejects before answering", () {
