@@ -12,6 +12,7 @@ MessagePartText _$MessagePartTextFromJson(Map json) => MessagePartText(
   messageID: json['messageID'] as String,
   text: json['text'] as String? ?? "",
   noticePageRequestId: json['noticePageRequestId'] as String?,
+  mergedSideChatExchanges: (json['mergedSideChatExchanges'] as num?)?.toInt(),
   $type: json['type'] as String?,
 );
 
@@ -22,6 +23,7 @@ Map<String, dynamic> _$MessagePartTextToJson(MessagePartText instance) =>
       'messageID': instance.messageID,
       'text': instance.text,
       'noticePageRequestId': ?instance.noticePageRequestId,
+      'mergedSideChatExchanges': ?instance.mergedSideChatExchanges,
       'type': instance.$type,
     };
 

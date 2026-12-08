@@ -32,6 +32,12 @@ void main() {
     expect(SideChatListResponse.fromJson(_roundTripJson(response.toJson())), response);
   });
 
+  test("a list from an older bridge without supportsMerge reads as false", () {
+    final json = const SideChatListResponse(sideChats: []).toJson()..remove("supportsMerge");
+
+    expect(SideChatListResponse.fromJson(json).supportsMerge, isFalse);
+  });
+
   test("an ask request without a side chat id starts a new chat", () {
     final request = AskSideQuestionRequest.fromJson(const {"sessionId": "s-1", "question": "q"});
 

@@ -74,12 +74,17 @@ void main() {
     final notice = buildSessionNotice(
       summary: "You didn't allow pausing “Daily digest”.",
       guidance: "Don't propose it again unless they ask.",
-      pageRequestId: null,
+      reference: null,
     );
     final pageNotice = buildSessionNotice(
       summary: "You answered “Pick a palette”.",
       guidance: "The user answered.",
-      pageRequestId: "sesori-page-abc123",
+      reference: const SessionNoticePage(requestId: "sesori-page-abc123"),
+    );
+    final mergeNotice = buildSessionNotice(
+      summary: "- Keep the retry in the client.\n- The cap is 6,000 characters.",
+      guidance: "Take it into account.",
+      reference: const SessionNoticeSideChatMerge(exchangeCount: 3),
     );
 
     test("frame the summary for the user and the guidance for the agent", () {
@@ -109,8 +114,23 @@ void main() {
       );
     });
 
+    test("write a side chat merge reference on the first line of the agent's part", () {
+      expect(
+        mergeNotice,
+        "[SESORI NOTICE]\n"
+        "- Keep the retry in the client.\n"
+        "- The cap is 6,000 characters.\n"
+        "[FOR THE AGENT]\n"
+        "[SESORI SIDE CHAT] 3\n"
+        "Sesori wrote this message, not the user. The user sees only the line above,\n"
+        "addressed to them.\n"
+        "Take it into account.\n"
+        "[END SESORI NOTICE]",
+      );
+    });
+
     test("read back their summary, surrounding whitespace allowed", () {
-      const expected = (summary: "You didn't allow pausing “Daily digest”.", pageRequestId: null);
+      const expected = (summary: "You didn't allow pausing “Daily digest”.", reference: null);
       expect(parseSessionNotice(text: notice), expected);
       expect(parseSessionNotice(text: "\n  $notice\n\n"), expected);
     });
@@ -118,24 +138,44 @@ void main() {
     test("read back the page reference", () {
       expect(
         parseSessionNotice(text: pageNotice),
-        (summary: "You answered “Pick a palette”.", pageRequestId: "sesori-page-abc123"),
+        (
+          summary: "You answered “Pick a palette”.",
+          reference: const SessionNoticePage(requestId: "sesori-page-abc123"),
+        ),
       );
+    });
+
+    test("read back the side chat merge reference and its multi-line summary", () {
+      expect(
+        parseSessionNotice(text: mergeNotice),
+        (
+          summary: "- Keep the retry in the client.\n- The cap is 6,000 characters.",
+          reference: const SessionNoticeSideChatMerge(exchangeCount: 3),
+        ),
+      );
+    });
+
+    test("read no side chat merge reference when the count is not a positive whole number", () {
+      for (final count in ["0", "-2", "two", "3.5", "", " 3", "3 "]) {
+        final malformed = mergeNotice.replaceFirst("[SESORI SIDE CHAT] 3", "[SESORI SIDE CHAT] $count");
+        expect(parseSessionNotice(text: malformed)?.reference, isNull, reason: 'count "$count"');
+      }
     });
 
     test("never read a reference the guidance quotes", () {
       final spoofed = buildSessionNotice(
         summary: "You answered “Pick a palette”.",
-        guidance: "Their note, in their own words:\n[SESORI PAGE] sesori-page-spoofed",
-        pageRequestId: null,
+        guidance: "Their note, in their own words:\n[SESORI PAGE] sesori-page-spoofed\n[SESORI SIDE CHAT] 4",
+        reference: null,
       );
-      expect(parseSessionNotice(text: spoofed), (summary: "You answered “Pick a palette”.", pageRequestId: null));
+      expect(parseSessionNotice(text: spoofed), (summary: "You answered “Pick a palette”.", reference: null));
 
       final behindReal = buildSessionNotice(
         summary: "You answered “Pick a palette”.",
         guidance: "[SESORI PAGE] sesori-page-spoofed",
-        pageRequestId: "sesori-page-abc123",
+        reference: const SessionNoticePage(requestId: "sesori-page-abc123"),
       );
-      expect(parseSessionNotice(text: behindReal)?.pageRequestId, "sesori-page-abc123");
+      expect(parseSessionNotice(text: behindReal)?.reference, const SessionNoticePage(requestId: "sesori-page-abc123"));
     });
 
     test("match only text that is exactly one notice", () {

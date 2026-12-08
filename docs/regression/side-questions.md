@@ -17,6 +17,12 @@ Code and Codex answer natively; see the Side questions section of
 [HARNESS_CAPABILITIES.md](../HARNESS_CAPABILITIES.md) for the seams, versions
 and every other harness. Bridge logs never contain question or answer text.
 
+`POST /session/side-chats/merge` sends a side chat into its session (Merge into
+chat). It answers once it has validated the request. The bridge then asks the
+harness one more side question for a short summary of what matters for the
+main chat now, and delivers it as a Sesori notice. A newer bridge lists side
+chats with `supportsMerge: true`.
+
 Clients read `PluginListResponse.supportsSideQuestions` and the harness's
 declaration into a `SideQuestionAvailability`: `available`,
 `bridgeUpdateRequired`, `harnessUnsupported` or `unresolved`.
@@ -39,6 +45,16 @@ declaration into a `SideQuestionAvailability`: `available`,
 - Closing the client while an ask waits does not cancel it: the answer is
   still stored. Claude Code's ask ends with a cancel after Sesori's 3-minute
   wait.
+- A merge validates like an ask (unknown, archived or sub-agent session, or a
+  chat with no exchanges, fails), answers, then works on without the client.
+  The summary ask stores no exchange. A refusal or error falls back to the raw
+  exchanges, oldest first, dropping the oldest and then cutting the newest
+  short to fit 6,000 characters.
+  The notice is delivered with `derived` timing: it joins a running turn on a
+  harness that steers, otherwise it waits for the turn to end; a scheduled
+  run's session always gets it after the turn. Logs carry ids, counts and the
+  path taken, never question, answer or summary text. A side chat is not marked
+  merged and can be merged again.
 - Side chats list newest first, each titled by its first question. An
   archived session keeps its side chats readable and refuses a new ask.
   Deleting a session deletes its side chats.
@@ -133,8 +149,8 @@ declaration into a `SideQuestionAvailability`: `available`,
 | Level | Additional coverage |
 | --- | --- |
 | L1 Smoke | Not included. |
-| L2 Routine | Automated: bridge route, repository and migration tests (`side_question_handlers_test`, `side_chat_repository_test`, `side_chat_exchanges_migration_test`) cover the routes, refusals, storage, history order, archived read-only and delete cascade; Claude Code (`claude_stream_client_test`, `claude_side_answer_mapper_test`, `claude_session_process_repository_test` for the running-reply echo) and Codex (`codex_side_questions_test`, `codex_side_question_prompt_builder_test`) plugin tests against fakes; client `side_chat_cubit_test`, `session_detail_side_question_test`, `side_chat_view_test`, `prego_detent_sheet_test`, `side_chat_keyboard_hold_test`, `command_picker_test` and `desktop_session_detail_screen_test`; one `side_question_asked` per ask with bounded parameters. |
-| L3 Release | Live Claude Code and Codex: ask while the main turn streams and check it finishes normally; a follow-up uses the history; an ask after a cold resume answers; the `.jsonl` and the rollout are unchanged, a long Codex side chat arrives whole on 0.172.0 and later and is trimmed to 4,000 bytes on an older PATH Codex. On a headless iOS simulator, against Claude Code and Codex: both entries (button, and "/btw " with ✕ back keeping the text, and the picker row); sheet heights and drag; ask during streaming and follow up; reopen an earlier chat; close while waiting and reopen to see the answer; no main-transcript jump; the tap reason on an unsupported harness and on an older bridge. On macOS: the panel slides in without the transcript moving, stops above the composer with Send clickable and follows a growing draft, answers a question and a follow-up, and closes on Escape and on a session switch. |
+| L2 Routine | Automated: bridge route, repository and migration tests (`side_question_handlers_test`, `side_chat_repository_test`, `side_chat_exchanges_migration_test`) cover the routes, refusals, storage, history order, archived read-only and delete cascade; `side_chat_merge_service_test` and `merge_side_chat_handler_test` cover a merge's validation, summary, fallback, size cap and derived delivery, and `system_context_test` covers the notice's side-chat reference; Claude Code (`claude_stream_client_test`, `claude_side_answer_mapper_test`, `claude_session_process_repository_test` for the running-reply echo) and Codex (`codex_side_questions_test`, `codex_side_question_prompt_builder_test`) plugin tests against fakes; client `side_chat_cubit_test`, `session_detail_side_question_test`, `side_chat_view_test`, `prego_detent_sheet_test`, `side_chat_keyboard_hold_test`, `command_picker_test` and `desktop_session_detail_screen_test`; one `side_question_asked` per ask with bounded parameters. |
+| L3 Release | Live Claude Code and Codex: ask while the main turn streams and check it finishes normally; a follow-up uses the history; an ask after a cold resume answers; the `.jsonl` and the rollout are unchanged, a long Codex side chat arrives whole on 0.172.0 and later and is trimmed to 4,000 bytes on an older PATH Codex. On a headless iOS simulator, against Claude Code and Codex: both entries (button, and "/btw " with ✕ back keeping the text, and the picker row); sheet heights and drag; ask during streaming and follow up; reopen an earlier chat; close while waiting and reopen to see the answer; no main-transcript jump; the tap reason on an unsupported harness and on an older bridge. Live Claude Code and Codex: merge a side chat while the main turn streams and between turns; the summary arrives once, reflects where the main chat stands, and the main turn is not cut off. On macOS: the panel slides in without the transcript moving, stops above the composer with Send clickable and follows a growing draft, answers a question and a follow-up, and closes on Escape and on a session switch. |
 | L4 Extended | Very long questions and answers, the largest text size, a reopened chat with many exchanges, and an ask on a session with no turn yet. |
 | L5 Full | No additional coverage. |
 
@@ -166,6 +182,9 @@ bridge first.
   composer text is lost when leaving the mode.
 - A refused or failed ask is stored, or loses the typed question.
 - A Claude Code side answer shows the main turn's reply word for word.
+- A merge never reaches the session, reaches it twice from one tap, cuts off
+  the running turn on a harness that steers, or puts question, answer or
+  summary text in the bridge log.
 - Side-chat question or answer text cannot be selected, or selecting it
   blocks a link tap, a scroll or the sheet's drag.
 - An archived session accepts a new ask, or a deleted session leaves side

@@ -1,5 +1,6 @@
 import "package:sesori_bridge/src/repositories/mappers/plugin_message_mapper.dart";
-import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show buildSessionNotice;
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
+    show SessionNoticePage, SessionNoticeSideChatMerge, buildSessionNotice;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
@@ -261,7 +262,7 @@ void main() {
   });
 
   group("PluginMessageWithPartsMapper.toSharedMessageWithParts()", () {
-    final notice = buildSessionNotice(summary: "Fixture summary", guidance: "Fixture guidance", pageRequestId: null);
+    final notice = buildSessionNotice(summary: "Fixture summary", guidance: "Fixture guidance", reference: null);
     PluginMessageWithParts userTurn({required List<String> texts}) => PluginMessageWithParts(
       info: const PluginMessage.user(
         promptId: null,
@@ -299,7 +300,7 @@ void main() {
       final pageNotice = buildSessionNotice(
         summary: "You answered “Palette”.",
         guidance: "Fixture guidance",
-        pageRequestId: "sesori-page-1",
+        reference: const SessionNoticePage(requestId: "sesori-page-1"),
       );
       expect(
         userTurn(texts: [pageNotice]).toSharedMessageWithParts(sessionId: "s1").parts,
@@ -310,6 +311,26 @@ void main() {
             messageID: "m1",
             text: "You answered “Palette”.",
             noticePageRequestId: "sesori-page-1",
+          ),
+        ],
+      );
+    });
+
+    test("replays a side chat merge notice with its exchange count", () {
+      final mergeNotice = buildSessionNotice(
+        summary: "- Fixture point one\n- Fixture point two",
+        guidance: "Fixture guidance",
+        reference: const SessionNoticeSideChatMerge(exchangeCount: 4),
+      );
+      expect(
+        userTurn(texts: [mergeNotice]).toSharedMessageWithParts(sessionId: "s1").parts,
+        const [
+          MessagePart.text(
+            id: "p0",
+            sessionID: "s1",
+            messageID: "m1",
+            text: "- Fixture point one\n- Fixture point two",
+            mergedSideChatExchanges: 4,
           ),
         ],
       );

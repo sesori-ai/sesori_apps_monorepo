@@ -1,3 +1,4 @@
+import "package:meta/meta.dart" show immutable;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show sesoriMcpServerName;
 
 const _marker = "[SYSTEM CONTEXT — IMPORTANT]";
@@ -94,29 +95,70 @@ const _noticeStart = "[SESORI NOTICE]\n";
 const _noticeAgentPart = "\n[FOR THE AGENT]\n";
 const _noticeEnd = "\n[END SESORI NOTICE]";
 const _noticePageReference = "[SESORI PAGE] ";
+const _noticeSideChatMergeReference = "[SESORI SIDE CHAT] ";
 final _pageRequestIdPattern = RegExp(r"^\S+$");
+final _exchangeCountPattern = RegExp(r"^[0-9]+$");
+
+/// What a session notice refers to, written on the first line of the agent's
+/// part by [buildSessionNotice] and read back by [parseSessionNotice].
+@immutable
+sealed class const SessionNoticeReference();
+
+/// The notice settles the page [requestId].
+final class const SessionNoticePage({required final String requestId}) extends SessionNoticeReference {
+  @override
+  bool operator ==(Object other) => other is SessionNoticePage && other.requestId == requestId;
+
+  @override
+  int get hashCode => requestId.hashCode;
+
+  @override
+  String toString() => "SessionNoticePage(requestId: $requestId)";
+}
+
+/// The notice carries a side chat of [exchangeCount] exchanges that the user
+/// merged into the session.
+final class const SessionNoticeSideChatMerge({required final int exchangeCount}) extends SessionNoticeReference {
+  @override
+  bool operator ==(Object other) => other is SessionNoticeSideChatMerge && other.exchangeCount == exchangeCount;
+
+  @override
+  int get hashCode => exchangeCount.hashCode;
+
+  @override
+  String toString() => "SessionNoticeSideChatMerge(exchangeCount: $exchangeCount)";
+}
 
 /// A message Sesori sends into a session on its own behalf: [summary] is the
 /// line the user sees, addressed to them, and [guidance] tells the agent what
-/// to do about it. [pageRequestId] names the page the notice settles, on the
-/// first line of the agent's part. [parseSessionNotice] reads the [summary]
-/// and the page back wherever the message surfaces.
-String buildSessionNotice({required String summary, required String guidance, required String? pageRequestId}) {
+/// to do about it. [reference] names what the notice refers to, on the first
+/// line of the agent's part. [parseSessionNotice] reads the [summary] and the
+/// reference back wherever the message surfaces.
+String buildSessionNotice({
+  required String summary,
+  required String guidance,
+  required SessionNoticeReference? reference,
+}) {
+  final referenceLine = switch (reference) {
+    null => "",
+    SessionNoticePage(:final requestId) => "$_noticePageReference$requestId\n",
+    SessionNoticeSideChatMerge(:final exchangeCount) => "$_noticeSideChatMergeReference$exchangeCount\n",
+  };
   return "$_noticeStart$summary$_noticeAgentPart"
-      "${pageRequestId == null ? "" : "$_noticePageReference$pageRequestId\n"}"
+      "$referenceLine"
       "Sesori wrote this message, not the user. The user sees only the line above,\n"
       "addressed to them.\n"
       "$guidance$_noticeEnd";
 }
 
-/// The summary and page reference of the notice [buildSessionNotice] wrote,
-/// when [text] is exactly one notice apart from surrounding whitespace,
-/// otherwise null.
+/// The summary and reference of the notice [buildSessionNotice] wrote, when
+/// [text] is exactly one notice apart from surrounding whitespace, otherwise
+/// null.
 ///
 /// The reference counts only on the first line of the agent's part, where
 /// [buildSessionNotice] writes it: the guidance can quote the user's own
 /// words, so a reference line anywhere else is never one.
-({String summary, String? pageRequestId})? parseSessionNotice({required String text}) {
+({String summary, SessionNoticeReference? reference})? parseSessionNotice({required String text}) {
   final notice = text.trim();
   if (!notice.startsWith(_noticeStart) || !notice.endsWith(_noticeEnd)) return null;
   // Another frame inside means several messages were joined into one.
@@ -125,12 +167,21 @@ String buildSessionNotice({required String summary, required String guidance, re
   final agentPartIndex = notice.indexOf(_noticeAgentPart, _noticeStart.length);
   if (!isOneNotice || agentPartIndex < 0) return null;
   final agentPart = notice.substring(agentPartIndex + _noticeAgentPart.length);
-  final firstLine = agentPart.split("\n").first;
-  final reference = firstLine.startsWith(_noticePageReference)
-      ? firstLine.substring(_noticePageReference.length)
-      : null;
   return (
     summary: notice.substring(_noticeStart.length, agentPartIndex),
-    pageRequestId: reference != null && _pageRequestIdPattern.hasMatch(reference) ? reference : null,
+    reference: _parseReference(line: agentPart.split("\n").first),
   );
+}
+
+SessionNoticeReference? _parseReference({required String line}) {
+  if (line.startsWith(_noticePageReference)) {
+    final requestId = line.substring(_noticePageReference.length);
+    return _pageRequestIdPattern.hasMatch(requestId) ? SessionNoticePage(requestId: requestId) : null;
+  }
+  if (line.startsWith(_noticeSideChatMergeReference)) {
+    final count = line.substring(_noticeSideChatMergeReference.length);
+    final exchangeCount = _exchangeCountPattern.hasMatch(count) ? int.tryParse(count) : null;
+    return exchangeCount != null && exchangeCount > 0 ? SessionNoticeSideChatMerge(exchangeCount: exchangeCount) : null;
+  }
+  return null;
 }
