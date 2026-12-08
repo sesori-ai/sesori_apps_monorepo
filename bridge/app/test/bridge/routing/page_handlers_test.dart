@@ -5,6 +5,7 @@ import "package:sesori_bridge/src/repositories/agent_page_repository.dart";
 import "package:sesori_bridge/src/repositories/models/agent_page.dart";
 import "package:sesori_bridge/src/routing/lookup_page_handler.dart";
 import "package:sesori_bridge/src/routing/submit_page_handler.dart";
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show SessionNoticePage;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
@@ -199,7 +200,7 @@ void main() {
       final [delivered] = notices.delivered;
       expect(delivered.sessionId, "ses-1");
       expect(delivered.notice.summary, "You answered “Design pass”.");
-      expect(delivered.notice.pageRequestId, page.id);
+      expect(delivered.notice.reference, SessionNoticePage(requestId: page.id));
     });
 
     test("the first submit wins; later ones are already settled and tell nobody", () async {

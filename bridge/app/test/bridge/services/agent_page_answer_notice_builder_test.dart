@@ -1,4 +1,5 @@
 import "package:sesori_bridge/src/services/agent_page_answer_notice_builder.dart";
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show SessionNoticePage;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
@@ -86,7 +87,7 @@ void main() {
       );
 
       expect(notice.summary, r"You answered “Design \*pass\*”.");
-      expect(notice.pageRequestId, "sesori-page-1");
+      expect(notice.reference, const SessionNoticePage(requestId: "sesori-page-1"));
       expect(
         notice.guidance,
         "The user answered the page “Design *pass*”.\n"
@@ -115,7 +116,7 @@ void main() {
       final notice = _builder.dismissed(page: _page(displaySessionId: null));
 
       expect(notice.summary, r"You closed “Design \*pass\*” without answering.");
-      expect(notice.pageRequestId, "sesori-page-1");
+      expect(notice.reference, const SessionNoticePage(requestId: "sesori-page-1"));
     });
   });
 }

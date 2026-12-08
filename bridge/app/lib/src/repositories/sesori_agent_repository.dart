@@ -57,7 +57,7 @@ class SesoriAgentRepository._({
       sessionId: sessionId,
       pluginId: pluginId,
       pause: null,
-      createdAt: _clock.now(),
+      createdAt: DateTime.fromMillisecondsSinceEpoch(_clock.now().millisecondsSinceEpoch, isUtc: true),
     );
     await _dao.insertAgent(
       row: SesoriAgentDto(

@@ -40,9 +40,29 @@ sealed class SideChat with _$SideChat {
 sealed class SideChatListResponse with _$SideChatListResponse {
   const factory({
     required List<SideChat> sideChats,
+
+    /// Whether the bridge has `POST /session/side-chats/merge`, which sends a
+    /// side chat into its session.
+    // COMPATIBILITY 2026-12-08 (v1.17.0): Older bridges omit this capability because they have no merge route.
+    // Remove @Default and require the field once all supported production bridges send it.
+    @Default(false) bool supportsMerge,
   }) = _SideChatListResponse;
 
   factory fromJson(Map<String, dynamic> json) => _$SideChatListResponseFromJson(json);
+}
+
+/// Request body for `POST /session/side-chats/merge`: sends a summary of the
+/// side chat [sideChatId] into its session [sessionId] as a Sesori notice.
+/// The bridge answers with `SuccessEmptyResponse` once it has taken the merge
+/// on, and summarizes and delivers it on its own afterwards.
+@Freezed(fromJson: true, toJson: true)
+sealed class MergeSideChatRequest with _$MergeSideChatRequest {
+  const factory({
+    required String sessionId,
+    required String sideChatId,
+  }) = _MergeSideChatRequest;
+
+  factory fromJson(Map<String, dynamic> json) => _$MergeSideChatRequestFromJson(json);
 }
 
 /// Request body for `POST /session/side-question`. A null [sideChatId] starts

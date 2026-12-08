@@ -23,7 +23,7 @@ class SideChatRepository({required final SideChatDao _dao}) {
     final sideChats = [
       for (final MapEntry(key: id, value: exchanges) in exchangesByChat.entries) SideChat(id: id, exchanges: exchanges),
     ]..sort((a, b) => b.exchanges.last.answeredAt.compareTo(a.exchanges.last.answeredAt));
-    return SideChatListResponse(sideChats: sideChats);
+    return SideChatListResponse(sideChats: sideChats, supportsMerge: true);
   }
 
   /// The earlier exchanges of [sideChatId], oldest first, as plugin history;

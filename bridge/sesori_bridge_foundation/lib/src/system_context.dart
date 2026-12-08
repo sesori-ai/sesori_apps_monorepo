@@ -1,5 +1,6 @@
 import "dart:convert";
 
+import "package:meta/meta.dart" show immutable;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show sesoriMcpServerName;
 
 const _marker = "[SYSTEM CONTEXT — IMPORTANT]";
@@ -96,29 +97,66 @@ const _noticeStart = "[SESORI NOTICE]\n";
 const _noticeAgentPart = "\n[FOR THE AGENT]\n";
 const _noticeEnd = "\n[END SESORI NOTICE]";
 const _noticePageReference = "[SESORI PAGE] ";
-const _noticeFrameReference = "[SESORI NOTICE KIND] ";
+const _noticeSideChatMergeReference = "[SESORI SIDE CHAT] ";
 final _pageRequestIdPattern = RegExp(r"^\S+$");
-final _noticeFramePattern = RegExp(r"^(\S+) (\{.*\})$");
+final _exchangeCountPattern = RegExp(r"^[0-9]+$");
+const _noticeFrameReference = "[SESORI NOTICE KIND] ";
+final _noticeFramePattern = RegExp(r"^(\S+) (\{.*\})$", dotAll: true);
 
 /// What a notice is about, for apps that show it as more than its summary
 /// line: a [kind] and the JSON object [payload] that kind needs to display.
 /// Bridge code that knows the kinds decodes it; this layer only carries it.
 typedef SessionNoticeFrame = ({String kind, Map<String, Object?> payload});
 
+/// What a session notice refers to, written on the first line of the agent's
+/// part by [buildSessionNotice] and read back by [parseSessionNotice].
+@immutable
+sealed class const SessionNoticeReference();
+
+/// The notice settles the page [requestId].
+final class const SessionNoticePage({required final String requestId}) extends SessionNoticeReference {
+  @override
+  bool operator ==(Object other) => other is SessionNoticePage && other.requestId == requestId;
+
+  @override
+  int get hashCode => requestId.hashCode;
+
+  @override
+  String toString() => "SessionNoticePage(requestId: $requestId)";
+}
+
+/// The notice carries a side chat of [exchangeCount] exchanges that the user
+/// merged into the session.
+final class const SessionNoticeSideChatMerge({required final int exchangeCount}) extends SessionNoticeReference {
+  @override
+  bool operator ==(Object other) => other is SessionNoticeSideChatMerge && other.exchangeCount == exchangeCount;
+
+  @override
+  int get hashCode => exchangeCount.hashCode;
+
+  @override
+  String toString() => "SessionNoticeSideChatMerge(exchangeCount: $exchangeCount)";
+}
+
 /// A message Sesori sends into a session on its own behalf: [summary] is the
 /// line the user sees, addressed to them, and [guidance] tells the agent what
-/// to do about it. [pageRequestId] names the page the notice settles, on the
-/// first line of the agent's part, and [frame] says what the notice is about,
-/// on the line after it. [parseSessionNotice] reads the [summary], the page
-/// and the frame back wherever the message surfaces.
+/// to do about it. [reference] names what the notice refers to, on the first
+/// line of the agent's part, and [frame] says what the notice is about, on the
+/// line after it. [parseSessionNotice] reads the [summary], the reference and
+/// the frame back wherever the message surfaces.
 String buildSessionNotice({
   required String summary,
   required String guidance,
-  required String? pageRequestId,
+  required SessionNoticeReference? reference,
   required SessionNoticeFrame? frame,
 }) {
+  final referenceLine = switch (reference) {
+    null => "",
+    SessionNoticePage(:final requestId) => "$_noticePageReference$requestId\n",
+    SessionNoticeSideChatMerge(:final exchangeCount) => "$_noticeSideChatMergeReference$exchangeCount\n",
+  };
   return "$_noticeStart$summary$_noticeAgentPart"
-      "${pageRequestId == null ? "" : "$_noticePageReference$pageRequestId\n"}"
+      "$referenceLine"
       // JSON escapes line breaks, so the frame always stays on one line.
       "${frame == null ? "" : "$_noticeFrameReference${frame.kind} ${jsonEncode(frame.payload)}\n"}"
       "Sesori wrote this message, not the user. The user sees only the line above,\n"
@@ -126,14 +164,16 @@ String buildSessionNotice({
       "$guidance$_noticeEnd";
 }
 
-/// The summary, page reference and frame of the notice [buildSessionNotice]
-/// wrote, when [text] is exactly one notice apart from surrounding
-/// whitespace, otherwise null.
+/// The summary, reference and frame of the notice [buildSessionNotice] wrote,
+/// when [text] is exactly one notice apart from surrounding whitespace,
+/// otherwise null.
 ///
 /// The reference and the frame count only on the lines where
 /// [buildSessionNotice] writes them, ahead of its fixed wording: the guidance
 /// can quote the user's own words, so a line anywhere else is never one.
-({String summary, String? pageRequestId, SessionNoticeFrame? frame})? parseSessionNotice({required String text}) {
+({String summary, SessionNoticeReference? reference, SessionNoticeFrame? frame})? parseSessionNotice({
+  required String text,
+}) {
   final notice = text.trim();
   if (!notice.startsWith(_noticeStart) || !notice.endsWith(_noticeEnd)) return null;
   // Another frame inside means several messages were joined into one.
@@ -142,17 +182,29 @@ String buildSessionNotice({
   final agentPartIndex = notice.indexOf(_noticeAgentPart, _noticeStart.length);
   if (!isOneNotice || agentPartIndex < 0) return null;
   final agentLines = notice.substring(agentPartIndex + _noticeAgentPart.length).split("\n");
-  final reference = agentLines.first.startsWith(_noticePageReference)
-      ? agentLines.first.substring(_noticePageReference.length)
-      : null;
-  final frameLine = agentLines.elementAtOrNull(reference == null ? 0 : 1);
+  final hasReferenceLine =
+      agentLines.first.startsWith(_noticePageReference) || agentLines.first.startsWith(_noticeSideChatMergeReference);
+  final frameLine = agentLines.elementAtOrNull(hasReferenceLine ? 1 : 0);
   return (
     summary: notice.substring(_noticeStart.length, agentPartIndex),
-    pageRequestId: reference != null && _pageRequestIdPattern.hasMatch(reference) ? reference : null,
+    reference: _parseReference(line: agentLines.first),
     frame: frameLine != null && frameLine.startsWith(_noticeFrameReference)
         ? _parseNoticeFrame(line: frameLine.substring(_noticeFrameReference.length))
         : null,
   );
+}
+
+SessionNoticeReference? _parseReference({required String line}) {
+  if (line.startsWith(_noticePageReference)) {
+    final requestId = line.substring(_noticePageReference.length);
+    return _pageRequestIdPattern.hasMatch(requestId) ? SessionNoticePage(requestId: requestId) : null;
+  }
+  if (line.startsWith(_noticeSideChatMergeReference)) {
+    final count = line.substring(_noticeSideChatMergeReference.length);
+    final exchangeCount = _exchangeCountPattern.hasMatch(count) ? int.tryParse(count) : null;
+    return exchangeCount != null && exchangeCount > 0 ? SessionNoticeSideChatMerge(exchangeCount: exchangeCount) : null;
+  }
+  return null;
 }
 
 /// The frame on [line], or null when it is not one [buildSessionNotice] could

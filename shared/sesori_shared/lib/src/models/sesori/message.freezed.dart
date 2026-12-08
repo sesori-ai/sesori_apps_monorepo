@@ -275,8 +275,9 @@ class MessageAssistant extends Message {
 @JsonKey(unknownEnumValue: MessageSender.unknown) final  MessageSender sender;
 @override final  MessageTime? time;
 /// What a message Sesori sent is about; null for every other message and
-/// for a Sesori message that is only its summary line. Clients that
-/// predate it ignore the key.
+/// for a Sesori message whose notice carried no detail. A detail this
+/// build cannot read decodes as [SesoriNotice.unknown], which also shows
+/// as only the summary line. Clients that predate it ignore the key.
  final  SesoriNotice? notice;
 
 @JsonKey(name: 'role')

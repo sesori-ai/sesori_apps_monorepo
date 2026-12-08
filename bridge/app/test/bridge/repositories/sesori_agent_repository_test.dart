@@ -18,7 +18,9 @@ void main() {
   late SesoriAgentRepository agents;
   late String mainId;
   late String workId;
-  final now = DateTime.utc(2026, 12, 8, 9);
+  // A local time with microseconds, which the database keeps as UTC milliseconds.
+  final now = DateTime(2026, 12, 8, 9, 0, 0, 123, 456);
+  final stored = DateTime.fromMillisecondsSinceEpoch(now.millisecondsSinceEpoch, isUtc: true);
 
   Future<SesoriAgentRepository> load() => SesoriAgentRepository.load(
     dao: SesoriAgentDao(database: db),
@@ -98,7 +100,7 @@ void main() {
     expect(found?.profileId, workId);
     expect((found?.name, found?.label, found?.pluginId), ("Reviewer", "PRs", "codex"));
     expect(found?.pause, isNull);
-    expect(found?.createdAt, now);
+    expect((added.createdAt, found?.createdAt), (stored, stored));
     expect(await agents.agentForSession(sessionId: "s3"), isNull);
 
     await db.customStatement(
@@ -106,7 +108,7 @@ void main() {
       [now.millisecondsSinceEpoch, "Waiting on CI", added.id],
     );
     final paused = await agents.agentForSession(sessionId: "s2");
-    expect((paused?.pause?.pausedAt, paused?.pause?.reason), (now, "Waiting on CI"));
+    expect((paused?.pause?.pausedAt, paused?.pause?.reason), (stored, "Waiting on CI"));
   });
 
   test("a profile has at most one orchestrator, and each session at most one member", () async {
