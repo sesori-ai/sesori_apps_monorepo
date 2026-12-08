@@ -14,6 +14,9 @@ Each entry: what it is, where it lives, and why it is still needed.
   prompt index: v1.16 session list and composer features.
 - The `tasks` Sesori tool group and `ScheduledTaskAgentService`: non-pivot
   sessions and v1.16 apps still create and run 1.x scheduled tasks.
+- `ScheduledTaskTimerListener`'s 1.x task pass (`ScheduledTaskRunService.runDue`):
+  duties share the timer, so only that pass goes with the scheduled tasks; the
+  timer and `ScheduledTaskOccurrenceCalculator` stay for duties.
 - `send_page` and marker pages (`interactionKind: page`) in `agent_pages`:
   non-pivot sessions still ask through them.
 - `marksOfSessions`: still marks 1.x scheduled-task sessions.

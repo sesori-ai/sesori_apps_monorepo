@@ -1,0 +1,75 @@
+import "package:freezed_annotation/freezed_annotation.dart";
+import "package:sesori_shared/sesori_shared.dart" show TaskSchedule;
+
+part "sesori_duty.freezed.dart";
+part "sesori_duty.g.dart";
+
+/// A reminder of a Sesori profile: each fire adds a work item made from
+/// [template] to its owner's list.
+final class const SesoriDuty({
+  required final String id,
+  required final String profileId,
+
+  /// The agent that owns the duty, or null when the profile's orchestrator
+  /// does. The list a fire adds to is the owner's at the time it fires.
+  required final String? ownerAgentId,
+  required final String name,
+  required final String? label,
+  required final DutyCadence cadence,
+  required final WorkTemplate template,
+  required final bool enabled,
+
+  /// When the duty fires next; null while disabled, or once a one-off duty
+  /// has fired.
+  required final DateTime? nextDueAt,
+  required final bool needsReassignment,
+  required final DateTime createdAt,
+  required final DateTime updatedAt,
+});
+
+/// When a duty fires.
+@Freezed(unionKey: "kind", fromJson: true, toJson: true, copyWith: false)
+sealed class DutyCadence with _$DutyCadence {
+  /// On [schedule], whose wall-clock times are in [timeZone], as a scheduled
+  /// task's.
+  const factory scheduled({required TaskSchedule schedule, required String timeZone}) = DutyCadenceScheduled;
+
+  factory fromJson(Map<String, dynamic> json) => _$DutyCadenceFromJson(json);
+}
+
+/// The work item each fire of a duty adds.
+@Freezed(fromJson: true, toJson: true)
+sealed class WorkTemplate with _$WorkTemplate {
+  const factory({
+    required String name,
+    required String? summary,
+    required String? details,
+    required List<String> subtasks,
+  }) = _WorkTemplate;
+
+  factory fromJson(Map<String, dynamic> json) => _$WorkTemplateFromJson(json);
+}
+
+/// Who a duty is given to: Sesori, the profile's orchestrator, or one of its
+/// agents.
+sealed class const DutyOwner();
+
+/// Sesori itself, whichever session is the profile's orchestrator when the
+/// duty fires; stored as a null owner.
+final class const DutyOwnerSesori() extends DutyOwner;
+
+final class const DutyOwnerAgent({required final String agentId}) extends DutyOwner;
+
+/// What an edit of a duty changes; a null field keeps its value.
+final class const DutyEdit({
+  required final String? name,
+  required final String? label,
+  required final DutyOwner? owner,
+  required final TaskSchedule? schedule,
+  required final String? timeZone,
+  required final String? itemName,
+  required final String? itemSummary,
+  required final String? itemDetails,
+  required final List<String>? itemSubtasks,
+  required final bool? enabled,
+});

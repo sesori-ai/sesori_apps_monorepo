@@ -29,6 +29,18 @@ enum ScheduledTaskDueAction() {
   recordMissed,
 }
 
+/// What is wrong with a schedule, if anything.
+enum TaskScheduleProblem() {
+  /// A date or time that does not exist, or a weekly schedule with no day.
+  invalid,
+
+  /// An every-hours schedule outside 1 to 12 hours.
+  hoursOutOfRange,
+
+  /// A schedule kind this bridge does not know.
+  unsupported,
+}
+
 /// Owns when tasks run: the instants a schedule falls on in the task's zone,
 /// and what to do with a task found due.
 ///
@@ -62,6 +74,37 @@ class const ScheduledTaskOccurrenceCalculator() {
       return false;
     }
   }
+
+  /// What is wrong with [schedule], or null when it can be saved.
+  TaskScheduleProblem? scheduleProblem({required TaskSchedule schedule}) {
+    if (schedule is TaskScheduleUnknown) return TaskScheduleProblem.unsupported;
+    if (schedule case TaskScheduleEveryHours(:final hours) when hours < 1 || hours > 12) {
+      return TaskScheduleProblem.hoursOutOfRange;
+    }
+    final valid = switch (schedule) {
+      TaskScheduleOnce(:final at) => _isValidLocalDateTime(local: at),
+      TaskScheduleDaily(:final time) || TaskScheduleWeekdays(:final time) => _isValidTime(time: time),
+      TaskScheduleWeekly(:final days, :final time) => days.isNotEmpty && _isValidTime(time: time),
+      TaskScheduleEveryHours(:final start) => _isValidLocalDateTime(local: start),
+      TaskScheduleUnknown() => false,
+    };
+    return valid ? null : TaskScheduleProblem.invalid;
+  }
+
+  static bool _isValidTime({required TaskTimeOfDay time}) => _isValidClock(hour: time.hour, minute: time.minute);
+
+  static bool _isValidLocalDateTime({required TaskLocalDateTime local}) {
+    // Years outside 1–9999 are not a real schedule, and DateTime rejects the
+    // far ones outright.
+    if (local.year < 1 || local.year > 9999) return false;
+    if (local.month < 1 || local.month > 12 || local.day < 1) return false;
+    // Day 0 of the next month is this month's last day.
+    final daysInMonth = DateTime.utc(local.year, local.month + 1, 0).day;
+    return local.day <= daysInMonth && _isValidClock(hour: local.hour, minute: local.minute);
+  }
+
+  static bool _isValidClock({required int hour, required int minute}) =>
+      hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59;
 
   /// When a task saved, edited or resumed at [now] falls due.
   ///

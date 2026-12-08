@@ -22,6 +22,7 @@ import "api/database/daos/accepted_prompts_dao.dart";
 import "api/database/daos/agent_pages_dao.dart";
 import "api/database/daos/new_session_defaults_dao.dart";
 import "api/database/daos/scheduled_task_dao.dart";
+import "api/database/daos/sesori_duty_dao.dart";
 import "api/database/daos/sesori_question_page_dao.dart";
 import "api/database/daos/sesori_todo_dao.dart";
 import "api/database/daos/sesori_tool_record_dao.dart";
@@ -88,6 +89,7 @@ import "repositories/attachment_thumbnail_builder.dart";
 import "repositories/bridge_settings_repository.dart";
 import "repositories/catalog_import_repository.dart";
 import "repositories/chat_history_repository.dart";
+import "repositories/duty_repository.dart";
 import "repositories/external_action_repository.dart";
 import "repositories/filesystem_repository.dart";
 import "repositories/form_repository.dart";
@@ -262,6 +264,7 @@ import "services/chat_history_service.dart";
 import "services/check_in_service.dart";
 import "services/deleted_session_storage_cleanup_service.dart";
 import "services/desktop_update_restart_service.dart";
+import "services/duty_service.dart";
 import "services/inbox_service.dart";
 import "services/interrupted_turn_service.dart";
 import "services/mcp_authentication_service.dart";
@@ -901,7 +904,6 @@ class Orchestrator({
       commands: scheduledCommandService,
       clock: clock,
     );
-    final scheduledTaskTimer = ScheduledTaskTimerListener(service: scheduledTaskRunService);
     final scheduledTaskFailurePushListener = ScheduledTaskFailurePushListener(
       source: scheduledTaskRunService.failures.map(
         (failure) => (taskId: failure.taskId, taskName: failure.taskName, reason: failure.reason),
@@ -1066,6 +1068,15 @@ class Orchestrator({
       notices: sessionNoticeService,
       clock: clock,
     );
+    final dutyService = DutyService(
+      agents: _sesoriAgents,
+      duties: DutyRepository(dao: SesoriDutyDao(database: _database)),
+      workList: workListService,
+      notices: sessionNoticeService,
+      calculator: scheduledTaskOccurrenceCalculator,
+      clock: clock,
+    );
+    final scheduledTaskTimer = ScheduledTaskTimerListener(service: scheduledTaskRunService, duties: dutyService);
     final inboxService = InboxService(
       agents: _sesoriAgents,
       profiles: _sesoriProfiles,

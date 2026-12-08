@@ -50,8 +50,8 @@ sealed class WorkCompletion with _$WorkCompletion {
   factory fromJson(Map<String, dynamic> json) => _$WorkCompletionFromJson(json);
 }
 
-/// A change the orchestrator made to one of its agents' work lists that the
-/// agent has not been told about yet.
+/// A change the orchestrator, or a duty while the agent was paused, made to
+/// one of its agents' work lists that the agent has not been told about yet.
 @Freezed(fromJson: true, toJson: true)
 sealed class WorkChange with _$WorkChange {
   const factory({
