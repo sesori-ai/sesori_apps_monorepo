@@ -936,6 +936,7 @@ MessageWithParts _assistantMessage({required String id, required String text}) =
     modelID: null,
     providerID: null,
     time: null,
+    notice: null,
   ),
   parts: [MessagePart.text(id: "$id-text", sessionID: _source, messageID: id, text: text)],
 );

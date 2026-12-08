@@ -263,7 +263,7 @@ $MessageHandoffCopyWith<$Res>? get handoff {
 @JsonSerializable()
 
 class MessageAssistant extends Message {
-  const MessageAssistant({required this.id, required this.sessionID, required this.agent, required this.modelID, required this.providerID, @JsonKey(unknownEnumValue: MessageSender.unknown) this.sender = MessageSender.agent, required this.time,  String? $type}): $type = $type ?? 'assistant',super._();
+  const MessageAssistant({required this.id, required this.sessionID, required this.agent, required this.modelID, required this.providerID, @JsonKey(unknownEnumValue: MessageSender.unknown) this.sender = MessageSender.agent, required this.time, required this.notice,  String? $type}): $type = $type ?? 'assistant',super._();
   factory MessageAssistant.fromJson(Map<String, dynamic> json) => _$MessageAssistantFromJson(json);
 
 @override final  String id;
@@ -274,6 +274,11 @@ class MessageAssistant extends Message {
 /// Whether this envelope was authored by the agent or by session automation.
 @JsonKey(unknownEnumValue: MessageSender.unknown) final  MessageSender sender;
 @override final  MessageTime? time;
+/// What a message Sesori sent is about; null for every other message and
+/// for a Sesori message whose notice carried no detail. A detail this
+/// build cannot read decodes as [SesoriNotice.unknown], which also shows
+/// as only the summary line. Clients that predate it ignore the key.
+ final  SesoriNotice? notice;
 
 @JsonKey(name: 'role')
 final String $type;
@@ -292,18 +297,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is MessageAssistant&&(identical(other.id, id) || other.id == id)&&(identical(other.sessionID, sessionID) || other.sessionID == sessionID)&&(identical(other.agent, agent) || other.agent == agent)&&(identical(other.modelID, modelID) || other.modelID == modelID)&&(identical(other.providerID, providerID) || other.providerID == providerID)&&(identical(other.sender, sender) || other.sender == sender)&&(identical(other.time, time) || other.time == time));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is MessageAssistant&&(identical(other.id, id) || other.id == id)&&(identical(other.sessionID, sessionID) || other.sessionID == sessionID)&&(identical(other.agent, agent) || other.agent == agent)&&(identical(other.modelID, modelID) || other.modelID == modelID)&&(identical(other.providerID, providerID) || other.providerID == providerID)&&(identical(other.sender, sender) || other.sender == sender)&&(identical(other.time, time) || other.time == time)&&(identical(other.notice, notice) || other.notice == notice));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,sessionID,agent,modelID,providerID,sender,time);
+    return Object.hash(runtimeType,id,sessionID,agent,modelID,providerID,sender,time,notice);
 }
 
 @override
 String toString() {
-    return 'Message.assistant(id: $id, sessionID: $sessionID, agent: $agent, modelID: $modelID, providerID: $providerID, sender: $sender, time: $time)';
+    return 'Message.assistant(id: $id, sessionID: $sessionID, agent: $agent, modelID: $modelID, providerID: $providerID, sender: $sender, time: $time, notice: $notice)';
 }
 
 
@@ -314,11 +319,11 @@ abstract mixin class $MessageAssistantCopyWith<$Res> implements $MessageCopyWith
   factory $MessageAssistantCopyWith(MessageAssistant value, $Res Function(MessageAssistant) _then) = _$MessageAssistantCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String sessionID, String? agent, String? modelID, String? providerID,@JsonKey(unknownEnumValue: MessageSender.unknown) MessageSender sender, MessageTime? time
+ String id, String sessionID, String? agent, String? modelID, String? providerID,@JsonKey(unknownEnumValue: MessageSender.unknown) MessageSender sender, MessageTime? time, SesoriNotice? notice
 });
 
 
-@override $MessageTimeCopyWith<$Res>? get time;
+@override $MessageTimeCopyWith<$Res>? get time;$SesoriNoticeCopyWith<$Res>? get notice;
 
 }
 /// @nodoc
@@ -331,7 +336,7 @@ class _$MessageAssistantCopyWithImpl<$Res>
 
 /// Create a copy of Message
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? sessionID = null,Object? agent = freezed,Object? modelID = freezed,Object? providerID = freezed,Object? sender = null,Object? time = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? sessionID = null,Object? agent = freezed,Object? modelID = freezed,Object? providerID = freezed,Object? sender = null,Object? time = freezed,Object? notice = freezed,}) {
   return _then(MessageAssistant(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,sessionID: null == sessionID ? _self.sessionID : sessionID // ignore: cast_nullable_to_non_nullable
@@ -340,7 +345,8 @@ as String?,modelID: freezed == modelID ? _self.modelID : modelID // ignore: cast
 as String?,providerID: freezed == providerID ? _self.providerID : providerID // ignore: cast_nullable_to_non_nullable
 as String?,sender: null == sender ? _self.sender : sender // ignore: cast_nullable_to_non_nullable
 as MessageSender,time: freezed == time ? _self.time : time // ignore: cast_nullable_to_non_nullable
-as MessageTime?,
+as MessageTime?,notice: freezed == notice ? _self.notice : notice // ignore: cast_nullable_to_non_nullable
+as SesoriNotice?,
   ));
 }
 
@@ -355,6 +361,18 @@ $MessageTimeCopyWith<$Res>? get time {
 
   return $MessageTimeCopyWith<$Res>(_self.time!, (value) {
     return _then(_self.copyWith(time: value));
+  });
+}/// Create a copy of Message
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$SesoriNoticeCopyWith<$Res>? get notice {
+    if (_self.notice == null) {
+    return null;
+  }
+
+  return $SesoriNoticeCopyWith<$Res>(_self.notice!, (value) {
+    return _then(_self.copyWith(notice: value));
   });
 }
 }

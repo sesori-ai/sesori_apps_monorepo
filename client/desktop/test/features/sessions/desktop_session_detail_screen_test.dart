@@ -144,6 +144,7 @@ const _message = MessageWithParts(
     modelID: null,
     providerID: null,
     time: null,
+    notice: null,
   ),
   parts: [
     MessagePart.text(

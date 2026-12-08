@@ -24,6 +24,7 @@ MessageWithParts _agent({required String id, required List<MessagePart> parts, i
     providerID: null,
     sender: MessageSender.agent,
     time: at == null ? null : MessageTime(created: at, completed: null),
+    notice: null,
   ),
   parts: parts,
 );
@@ -288,6 +289,7 @@ void main() {
               providerID: null,
               sender: MessageSender.system,
               time: MessageTime(created: 6000, completed: null),
+              notice: null,
             ),
             parts: [MessagePart.text(id: "auto-text", sessionID: "s", messageID: "auto", text: "Reminder")],
           ),
@@ -327,6 +329,7 @@ void main() {
               providerID: null,
               sender: MessageSender.sesori,
               time: MessageTime(created: 9000, completed: null),
+              notice: null,
             ),
             parts: [MessagePart.text(id: "notice-text", sessionID: "s", messageID: "notice", text: "Allowed")],
           ),

@@ -447,6 +447,7 @@ void main() {
         modelID: null,
         providerID: null,
         time: null,
+        notice: null,
       );
       const event = SesoriSseEvent.messageUpdated(info: message);
       final json = event.toJson();
@@ -473,6 +474,7 @@ void main() {
         modelID: null,
         providerID: null,
         time: MessageTime(created: 1718400000000, completed: 1718400005000),
+        notice: null,
       );
       const event = SesoriSseEvent.messageUpdated(info: message);
 

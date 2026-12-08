@@ -704,8 +704,8 @@ class SessionRepository({
           return message.copyWith(invocation: invocation);
         case PromptStampHandoff(:final handoff):
           return message.copyWith(handoff: handoff);
-        case PromptStampNotice():
-          return sesoriNoticeRow(id: message.id, sessionId: sessionID, time: message.time);
+        case PromptStampNotice(:final detail):
+          return sesoriNoticeRow(id: message.id, sessionId: sessionID, time: message.time, notice: detail);
         case PromptStampCommand() || null:
           break;
       }

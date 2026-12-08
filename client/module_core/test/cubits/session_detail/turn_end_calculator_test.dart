@@ -18,6 +18,7 @@ MessageWithParts _reply({required String id}) => MessageWithParts(
     providerID: null,
     sender: MessageSender.agent,
     time: null,
+    notice: null,
   ),
   parts: [MessagePart.text(id: "$id-text", sessionID: "s", messageID: id, text: "Working on it.")],
 );

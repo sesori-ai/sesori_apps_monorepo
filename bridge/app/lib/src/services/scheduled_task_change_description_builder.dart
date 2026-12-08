@@ -137,6 +137,7 @@ class const ScheduledTaskChangeDescriptionBuilder() {
         "Reply in one short line.",
       ].join(" "),
       reference: null,
+      detail: null,
     );
   }
 

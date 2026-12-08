@@ -23,6 +23,7 @@ void main() {
           providerID: null,
           sender: MessageSender.agent,
           time: null,
+          notice: null,
         ),
       );
       await history.service.capturePart(

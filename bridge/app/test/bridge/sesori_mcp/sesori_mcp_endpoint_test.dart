@@ -291,6 +291,7 @@ void main() {
                 modelID: null,
                 providerID: null,
                 time: null,
+                notice: null,
               ),
       );
       await history.service.capturePart(
@@ -628,6 +629,7 @@ void main() {
               providerID: null,
               time: null,
               sender: sender,
+              notice: null,
             ),
           },
         );

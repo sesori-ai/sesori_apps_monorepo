@@ -212,7 +212,7 @@ void main() {
           model: null,
           command: null,
           commandSource: null,
-          mark: const PromptStampNotice(),
+          mark: const PromptStampNotice(detail: null),
         );
 
         expect(plugin.lastSendPromptOrigin, PluginPromptOrigin.sesori);

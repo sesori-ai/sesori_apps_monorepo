@@ -14,5 +14,5 @@ sealed class const BridgePromptMark() implements PromptStamp;
 final class const PromptStampHandoff({required final MessageHandoff handoff}) implements BridgePromptMark;
 
 /// The prompt is a Sesori notice: its echo shows as a Sesori row with only
-/// the notice's summary.
-final class const PromptStampNotice() implements BridgePromptMark;
+/// the notice's summary, and with [detail] when the notice carried one.
+final class const PromptStampNotice({required final SesoriNotice? detail}) implements BridgePromptMark;

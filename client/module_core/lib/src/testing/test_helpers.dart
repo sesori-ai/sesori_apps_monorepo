@@ -883,6 +883,7 @@ MessageWithParts testMessageWithParts({String? id = _noString}) {
       providerID: null,
       sender: MessageSender.agent,
       time: null,
+      notice: null,
     ),
     parts: [
       MessagePart.text(

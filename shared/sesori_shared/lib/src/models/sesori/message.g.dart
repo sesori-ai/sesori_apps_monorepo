@@ -55,6 +55,9 @@ MessageAssistant _$MessageAssistantFromJson(Map json) => MessageAssistant(
   time: json['time'] == null
       ? null
       : MessageTime.fromJson(Map<String, dynamic>.from(json['time'] as Map)),
+  notice: json['notice'] == null
+      ? null
+      : SesoriNotice.fromJson(Map<String, dynamic>.from(json['notice'] as Map)),
   $type: json['role'] as String?,
 );
 
@@ -67,6 +70,7 @@ Map<String, dynamic> _$MessageAssistantToJson(MessageAssistant instance) =>
       'providerID': ?instance.providerID,
       'sender': _$MessageSenderEnumMap[instance.sender]!,
       'time': ?instance.time?.toJson(),
+      'notice': ?instance.notice?.toJson(),
       'role': instance.$type,
     };
 

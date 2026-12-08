@@ -5,6 +5,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
     show BridgeSseSessionIdle, Log, PluginBusyPromptHandling;
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../repositories/mappers/plugin_message_mapper.dart" show SesoriNoticeFrameMapper;
 import "../repositories/models/normalized_bridge_event.dart";
 import "../repositories/models/session_notice.dart";
 import "../repositories/models/session_operation.dart";
@@ -21,7 +22,7 @@ import "session_prompt_service.dart";
 /// there ended, or a wake-up its agent set.
 ///
 /// The notice is a bridge prompt marked [PromptStampNotice], so it shows as a
-/// Sesori row with only its summary. It never stops the agent's work or cuts
+/// Sesori row with its summary, plus its detail when it carries one. It never stops the agent's work or cuts
 /// across input the user has not given; [SessionNoticeTiming] says whether it
 /// may join a running turn. Nothing is kept across a bridge restart. Logs
 /// carry the session id and the reason, never the notice text.
@@ -118,6 +119,7 @@ class const SessionNoticeService({
       summary: notice.summary,
       guidance: notice.guidance,
       reference: notice.reference,
+      frame: notice.detail?.toFrame(),
     );
     await _prompts.sendWithDefaults(
       sessionId: sessionId,
@@ -132,7 +134,7 @@ class const SessionNoticeService({
         model: settings.model,
         command: null,
         commandSource: null,
-        mark: const PromptStampNotice(),
+        mark: PromptStampNotice(detail: notice.detail),
         runContext: null,
       ),
     );

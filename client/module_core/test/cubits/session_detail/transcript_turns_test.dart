@@ -26,6 +26,7 @@ MessageWithParts _agent({
     providerID: null,
     sender: sender,
     time: null,
+    notice: null,
   ),
   parts: parts,
 );

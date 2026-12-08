@@ -559,7 +559,7 @@ void main() {
       );
     });
 
-    test("a notice's live echo becomes a Sesori row and never lists as queued", () async {
+    test("a notice's live echo becomes a Sesori row with its detail and never lists as queued", () async {
       final db = createTestDatabase();
       addTearDown(db.close);
       final repository = singlePluginSessionRepository(
@@ -592,7 +592,9 @@ void main() {
         fastMode: false,
         agent: null,
         model: null,
-        mark: const PromptStampNotice(),
+        mark: const PromptStampNotice(
+          detail: SesoriNotice.harnessSet(pluginId: "fixture-plugin", harnessName: "Fixture"),
+        ),
       );
       Message echo({required String promptId}) => Message.user(
         id: "m-$promptId",
@@ -614,6 +616,7 @@ void main() {
           providerID: null,
           sender: MessageSender.sesori,
           time: MessageTime(created: 1234, completed: null),
+          notice: SesoriNotice.harnessSet(pluginId: "fixture-plugin", harnessName: "Fixture"),
         ),
       );
       expect(repository.stampLiveMessage(message: echo(promptId: "typed")), echo(promptId: "typed"));

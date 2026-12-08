@@ -113,6 +113,7 @@ void main() {
         providerID: null,
         sender: sender,
         time: completed == null ? null : MessageTime(created: completed - 1000, completed: completed),
+        notice: null,
       ),
       parts: const [],
     );

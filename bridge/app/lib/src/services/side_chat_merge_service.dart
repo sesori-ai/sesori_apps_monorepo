@@ -96,6 +96,7 @@ class SideChatMergeService({
           summary: merged.text,
           guidance: guidance,
           reference: SessionNoticeSideChatMerge(exchangeCount: exchanges.length),
+          detail: null,
         ),
         timing: SessionNoticeTiming.derived,
         claim: null,

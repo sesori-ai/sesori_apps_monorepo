@@ -2,6 +2,7 @@ import "package:freezed_annotation/freezed_annotation.dart";
 
 import "command_invocation.dart";
 import "message_handoff.dart";
+import "sesori_notice.dart";
 
 part "message.freezed.dart";
 
@@ -92,6 +93,12 @@ sealed class const Message._() with _$Message {
     // @Default.
     @JsonKey(unknownEnumValue: MessageSender.unknown) @Default(MessageSender.agent) MessageSender sender,
     required MessageTime? time,
+
+    /// What a message Sesori sent is about; null for every other message and
+    /// for a Sesori message whose notice carried no detail. A detail this
+    /// build cannot read decodes as [SesoriNotice.unknown], which also shows
+    /// as only the summary line. Clients that predate it ignore the key.
+    required SesoriNotice? notice,
   }) = MessageAssistant;
 
   const factory error({

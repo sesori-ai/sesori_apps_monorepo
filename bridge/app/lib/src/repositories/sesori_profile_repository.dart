@@ -1,0 +1,66 @@
+import "dart:math";
+
+import "package:clock/clock.dart";
+
+import "../api/database/daos/sesori_profile_dao.dart";
+import "../api/database/database.dart";
+import "models/sesori_profile.dart";
+import "random_hex_id.dart";
+
+/// The Sesori profiles on this computer. [hasProfiles] answers synchronously,
+/// for minting tool grants, from a snapshot [load] reads once and
+/// [createProfile] keeps current.
+class SesoriProfileRepository._({
+  required final SesoriProfileDao _dao,
+  required final Clock _clock,
+  required bool hasProfiles,
+}) {
+  static final Random _secureRandom = Random.secure();
+
+  bool _hasProfiles = hasProfiles;
+
+  static Future<SesoriProfileRepository> load({required SesoriProfileDao dao, required Clock clock}) async {
+    return SesoriProfileRepository._(dao: dao, clock: clock, hasProfiles: await dao.hasProfiles());
+  }
+
+  /// Whether any profile exists, archived ones included.
+  bool get hasProfiles => _hasProfiles;
+
+  Future<SesoriProfile> createProfile({required String name, required String orchestratorPluginId}) async {
+    final profile = SesoriProfile(
+      id: generateRandomHexId(secureRandom: _secureRandom, prefix: "profile-", byteLength: 8),
+      name: name,
+      orchestratorPluginId: orchestratorPluginId,
+      createdAt: DateTime.fromMillisecondsSinceEpoch(_clock.now().millisecondsSinceEpoch, isUtc: true),
+      archivedAt: null,
+    );
+    await _dao.insertProfile(
+      row: SesoriProfileDto(
+        id: profile.id,
+        name: name,
+        orchestratorPluginId: orchestratorPluginId,
+        createdAt: profile.createdAt.millisecondsSinceEpoch,
+        archivedAt: null,
+      ),
+    );
+    _hasProfiles = true;
+    return profile;
+  }
+
+  /// Every profile, archived ones included, oldest first.
+  Future<List<SesoriProfile>> listProfiles() async {
+    return [
+      for (final row in await _dao.listProfiles())
+        SesoriProfile(
+          id: row.id,
+          name: row.name,
+          orchestratorPluginId: row.orchestratorPluginId,
+          createdAt: DateTime.fromMillisecondsSinceEpoch(row.createdAt, isUtc: true),
+          archivedAt: switch (row.archivedAt) {
+            final archivedAt? => DateTime.fromMillisecondsSinceEpoch(archivedAt, isUtc: true),
+            null => null,
+          },
+        ),
+    ];
+  }
+}

@@ -35,6 +35,7 @@ extension PluginMessageMapper on PluginMessage {
         providerID: providerID,
         sender: sender.toShared(),
         time: time.toShared(),
+        notice: null,
       ),
     PluginMessageError(
       :final id,
@@ -90,12 +91,23 @@ extension PluginMessageWithPartsMapper on PluginMessageWithParts {
       for (final part in parts)
         if (part is! PluginMessagePartUnknown) ?part.withoutSystemContext(),
     ];
+    final notice = switch (visibleParts.whereType<PluginMessagePartText>().toList(growable: false)) {
+      [final text] => parseSessionNotice(text: text.text),
+      _ => null,
+    };
     return MessageWithParts(
-      info: switch ((info, visibleParts.whereType<PluginMessagePartText>().toList(growable: false))) {
+      info: switch ((info, notice)) {
         // The notice the bridge sent shows as the Sesori row its live echo
         // became, as no harness records the bridge's stamp.
-        (PluginMessageUser(:final id, :final time), [final text]) when parseSessionNotice(text: text.text) != null =>
-          sesoriNoticeRow(id: id, sessionId: sessionId, time: time.toShared()),
+        (PluginMessageUser(:final id, :final time), final notice?) => sesoriNoticeRow(
+          id: id,
+          sessionId: sessionId,
+          time: time.toShared(),
+          notice: switch (notice.frame) {
+            final frame? => _sesoriNoticeOf(frame: frame),
+            null => null,
+          },
+        ),
         (final message, _) => message.toSharedMessage(sessionId: sessionId),
       },
       parts: [for (final part in visibleParts) part.toShared(sessionId: sessionId).withoutNoticeFrame()],
@@ -104,17 +116,47 @@ extension PluginMessageWithPartsMapper on PluginMessageWithParts {
 }
 
 /// The row a Sesori notice prompt shows as: Sesori's own message, live and on
-/// reload alike.
-Message sesoriNoticeRow({required String id, required String sessionId, required MessageTime? time}) =>
-    Message.assistant(
-      id: id,
-      sessionID: sessionId,
-      agent: null,
-      modelID: null,
-      providerID: null,
-      sender: MessageSender.sesori,
-      time: time,
-    );
+/// reload alike, with what the notice is about when it said.
+Message sesoriNoticeRow({
+  required String id,
+  required String sessionId,
+  required MessageTime? time,
+  required SesoriNotice? notice,
+}) => Message.assistant(
+  id: id,
+  sessionID: sessionId,
+  agent: null,
+  modelID: null,
+  providerID: null,
+  sender: MessageSender.sesori,
+  time: time,
+  notice: notice,
+);
+
+/// The only place a notice's frame becomes a [SesoriNotice]. A kind this
+/// bridge does not know, or a payload that does not fit its kind, shows as
+/// the summary line alone.
+SesoriNotice _sesoriNoticeOf({required SessionNoticeFrame frame}) {
+  try {
+    return SesoriNotice.fromJson({...frame.payload, "kind": frame.kind});
+  } on Object catch (error, stackTrace) {
+    Log.w("Showing a Sesori notice of kind ${frame.kind} without its details", error, stackTrace);
+    return const SesoriNotice.unknown();
+  }
+}
+
+extension SesoriNoticeFrameMapper on SesoriNotice {
+  /// This notice as the frame [buildSessionNotice] writes, which
+  /// [PluginMessageWithPartsMapper.toSharedMessageWithParts] reads back on
+  /// reload.
+  SessionNoticeFrame toFrame() {
+    final json = toJson();
+    return switch (json.remove("kind")) {
+      final String kind => (kind: kind, payload: json),
+      final kind => throw StateError("A Sesori notice wrote its kind as $kind"),
+    };
+  }
+}
 
 extension PluginMessagePartSystemContext on PluginMessagePart {
   /// This part without the bridge's notes, or `null` when the notes were

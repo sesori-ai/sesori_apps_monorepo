@@ -161,8 +161,8 @@ class MessagePartText extends MessagePart {
 /// The agent page a Sesori notice answers, so the line can reopen it.
  final  String? noticePageRequestId;
 /// How many side-chat exchanges a Sesori notice merged into the session,
-/// whose [text] is then the summary that was sent; null for any other
-/// text.
+/// whose [text] is then what was sent: the summary or, when summarizing
+/// failed, the raw exchanges; null for any other text.
  final  int? mergedSideChatExchanges;
 
 @JsonKey(name: 'type')

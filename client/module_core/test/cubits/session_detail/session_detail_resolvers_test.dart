@@ -73,6 +73,7 @@ MessageWithParts _assistant({
       providerID: modelID == null ? null : "anthropic",
       sender: sender,
       time: null,
+      notice: null,
     ),
     parts: const [],
   );

@@ -1,0 +1,29 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+
+part of 'sesori_notice.dart';
+
+// **************************************************************************
+// JsonSerializableGenerator
+// **************************************************************************
+
+SesoriNoticeHarnessSet _$SesoriNoticeHarnessSetFromJson(Map json) =>
+    SesoriNoticeHarnessSet(
+      pluginId: json['pluginId'] as String,
+      harnessName: json['harnessName'] as String,
+      $type: json['kind'] as String?,
+    );
+
+Map<String, dynamic> _$SesoriNoticeHarnessSetToJson(
+  SesoriNoticeHarnessSet instance,
+) => <String, dynamic>{
+  'pluginId': instance.pluginId,
+  'harnessName': instance.harnessName,
+  'kind': instance.$type,
+};
+
+SesoriNoticeUnknown _$SesoriNoticeUnknownFromJson(Map json) =>
+    SesoriNoticeUnknown($type: json['kind'] as String?);
+
+Map<String, dynamic> _$SesoriNoticeUnknownToJson(
+  SesoriNoticeUnknown instance,
+) => <String, dynamic>{'kind': instance.$type};

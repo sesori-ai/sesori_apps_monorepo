@@ -27,6 +27,7 @@ class const AgentPageAnswerNoticeBuilder() {
         "Act on the answers, and acknowledge them in one short line.",
       ].join("\n"),
       reference: SessionNoticePage(requestId: page.id),
+      detail: null,
     );
   }
 
@@ -40,6 +41,7 @@ class const AgentPageAnswerNoticeBuilder() {
         "Reply in one short line.",
       ].join(" "),
       reference: SessionNoticePage(requestId: page.id),
+      detail: null,
     );
   }
 

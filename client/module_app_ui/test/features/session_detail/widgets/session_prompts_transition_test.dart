@@ -162,7 +162,15 @@ void main() {
               agent: null,
               time: null,
             )
-          : Message.assistant(id: id, sessionID: "session-1", agent: null, modelID: null, providerID: null, time: null),
+          : Message.assistant(
+              id: id,
+              sessionID: "session-1",
+              agent: null,
+              modelID: null,
+              providerID: null,
+              time: null,
+              notice: null,
+            ),
       parts: [MessagePart.text(id: "$id-part", sessionID: "session-1", messageID: id, text: text)],
     );
     final turns = [
