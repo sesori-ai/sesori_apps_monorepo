@@ -1009,7 +1009,7 @@ jobs:
       DOTNET_NOLOGO: '1'
       PUB_CACHE: ${{ github.workspace }}/../desktop-qualification-pub-cache
       # Base filesystem indexes are pinned for both native CPUs. apt/dnf repositories remain rolling.
-      UBUNTU_IMAGE: docker.io/library/ubuntu@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b
+      UBUNTU_IMAGE: docker.io/library/ubuntu@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391
       DEBIAN_IMAGE: docker.io/library/debian@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2
     defaults:
       run:
