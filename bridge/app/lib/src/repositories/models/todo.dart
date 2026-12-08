@@ -11,8 +11,8 @@ final class const Todo({
   required final String details,
   required final SesoriInboxPriority priority,
 
-  /// The agent the To-do is for, as a display tag. Null for none, or once
-  /// the agent is gone.
+  /// The id of the agent the To-do is for. Null for none, or once the
+  /// agent is gone.
   required final String? forAgentId,
   required final DateTime createdAt,
   required final TodoState state,

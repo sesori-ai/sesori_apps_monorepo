@@ -51,7 +51,13 @@ class PageDraftService({
     if (_limitProblem(sections: sections, existing: existing) case final problem?) return problem;
 
     final images = <String, _ReadImage>{};
+    // The limit counts the whole page, so the stored copies are read again to size them.
     var pageBytes = 0;
+    for (final stored in _storedImagesOf(sections: existing)) {
+      if (_filesystem.readImageFile(absolutePath: stored.path) case ImageFileContent(:final bytes)) {
+        pageBytes += bytes.length;
+      }
+    }
     for (final image in _imagesOf(sections: sections)) {
       if (images.containsKey(image.path)) continue;
       switch (await _readImage(path: image.path)) {
@@ -118,8 +124,7 @@ class PageDraftService({
 
   PageDraftProblem? _limitProblem({required List<PageSectionDraft> sections, required List<PageSection> existing}) {
     final existingQuestions = [for (final section in existing) ...section.questions];
-    final existingImageCount = existing.fold(0, (count, section) => count + _imageCountOf(section: section));
-    if (existingImageCount + _imagesOf(sections: sections).length > maxImages) {
+    if (_storedImagesOf(sections: existing).length + _imagesOf(sections: sections).length > maxImages) {
       return const PageOverLimit(limit: PageLimit.images);
     }
     final questions = [for (final section in sections) ...section.questions];
@@ -162,18 +167,22 @@ class PageDraftService({
     ];
   }
 
-  /// How many images [section] of a stored page shows.
-  int _imageCountOf({required PageSection section}) {
-    var count = section.images.length;
-    for (final question in section.questions) {
-      count += question.images.length;
-      final options = switch (question.kind) {
-        PageSingleChoice(:final options) || PageMultipleChoice(:final options) => options,
-        PageTextInput() || PageQuestionKindUnknown() => const <PageOption>[],
-      };
-      count += options.where((option) => option.image != null).length;
-    }
-    return count;
+  /// Every image the stored [sections] show.
+  List<PageImage> _storedImagesOf({required List<PageSection> sections}) {
+    return [
+      for (final section in sections) ...[
+        ...section.images,
+        for (final question in section.questions) ...[
+          ...question.images,
+          ...switch (question.kind) {
+            PageSingleChoice(:final options) || PageMultipleChoice(:final options) => [
+              for (final option in options) ?option.image,
+            ],
+            PageTextInput() || PageQuestionKindUnknown() => const <PageImage>[],
+          },
+        ],
+      ],
+    ];
   }
 
   /// The image at [path] with its size, or why it cannot be shown. Its
