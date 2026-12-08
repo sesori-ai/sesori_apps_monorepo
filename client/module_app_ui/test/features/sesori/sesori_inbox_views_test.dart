@@ -92,6 +92,8 @@ const _dns = SesoriInboxTodo(
   state: SesoriInboxTodoState.open(),
 );
 
+Future<bool> _noLinks({required Uri url, required UrlLaunchMode mode}) async => true;
+
 void main() {
   late _MockInboxCubit cubit;
 
@@ -135,7 +137,10 @@ void main() {
 
   testWidgets("Questions offers one-tap answers for a single choice and opens the rest", (tester) async {
     final opened = <String>[];
-    await pump(tester, child: SesoriQuestionsView(onOpenPage: ({required page}) => opened.add(page.page.id)));
+    await pump(
+      tester,
+      child: SesoriQuestionsView(onOpenPage: ({required page}) => opened.add(page.page.id), openExternalLink: _noLinks),
+    );
 
     expect(find.text("2 open"), findsOneWidget);
     expect(find.textContaining("from Billing"), findsNWidgets(2));
@@ -153,6 +158,45 @@ void main() {
       findsOneWidget,
       reason: "the question beside its answers",
     );
+  });
+
+  testWidgets("a link in a quick-answer question opens on the web", (tester) async {
+    final linked = _page(
+      id: "linked",
+      questions: [
+        PageQuestion(
+          id: "ok",
+          title: "Ship it?",
+          body: "See [the draft](https://example.com/draft).",
+          images: const [],
+          kind: PageQuestionKind.single(options: [_option(id: "Yes")]),
+          isRequired: true,
+        ),
+      ],
+    );
+    when(() => cubit.state).thenReturn(
+      InboxState.loaded(
+        waitingPages: [linked],
+        answeredPages: const [],
+        openTodos: const [],
+        quickAnswers: const {},
+        todoOutcomes: const {},
+      ),
+    );
+    final opened = <Uri>[];
+    await pump(
+      tester,
+      child: SesoriQuestionsView(
+        onOpenPage: ({required page}) {},
+        openExternalLink: ({required url, required mode}) async {
+          opened.add(url);
+          return true;
+        },
+      ),
+    );
+
+    await tester.tap(find.textContaining("the draft", findRichText: true));
+    expect(opened, [Uri.parse("https://example.com/draft")]);
   });
 
   testWidgets("a page with more to read than its card shows opens instead of answering in one tap", (tester) async {
@@ -178,7 +222,10 @@ void main() {
         todoOutcomes: const {},
       ),
     );
-    await pump(tester, child: SesoriQuestionsView(onOpenPage: ({required page}) {}));
+    await pump(
+      tester,
+      child: SesoriQuestionsView(onOpenPage: ({required page}) {}, openExternalLink: _noLinks),
+    );
 
     expect(find.byKey(const Key("sesori-quick-tone-warm")), findsNothing);
     expect(find.byKey(const Key("sesori-answer-tone")), findsOneWidget);
@@ -194,14 +241,17 @@ void main() {
         todoOutcomes: const {},
       ),
     );
-    await pump(tester, child: SesoriQuestionsView(onOpenPage: ({required page}) {}));
+    await pump(
+      tester,
+      child: SesoriQuestionsView(onOpenPage: ({required page}) {}, openExternalLink: _noLinks),
+    );
 
     expect(find.text("Couldn't reach your computer. Try again."), findsOneWidget);
   });
 
   testWidgets("Can't do asks why before it sends, and closes once sent", (tester) async {
     when(() => cubit.cantDo(todoId: "dns", note: "No access")).thenAnswer((_) async => true);
-    await pump(tester, child: SesoriTodosView(openExternalLink: ({required url, required mode}) async => true));
+    await pump(tester, child: const SesoriTodosView(openExternalLink: _noLinks));
     expect(
       find.text("Add a DNS record: blog CNAME", findRichText: true),
       findsOneWidget,

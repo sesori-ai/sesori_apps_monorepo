@@ -1,7 +1,6 @@
 import "dart:async";
 
 import "package:flutter_bloc/flutter_bloc.dart";
-import "package:flutter_markdown_plus/flutter_markdown_plus.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -22,19 +21,25 @@ const _maxQuickOptions = 3;
 
 /// The Questions tab: what agents wait on the user to answer, most urgent
 /// first, then what the user answered lately.
-class const SesoriQuestionsView({super.key, required final void Function({required SesoriInboxPage page}) onOpenPage})
-    extends StatelessWidget {
+class const SesoriQuestionsView({
+  super.key,
+  required final void Function({required SesoriInboxPage page}) onOpenPage,
+  required final ExternalLinkOpener openExternalLink,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<InboxCubit>().state;
-    return _InboxTab(
-      title: context.loc.sesoriTabQuestions,
-      openCount: switch (state) {
-        InboxLoaded(:final waitingPages) => waitingPages.length,
-        InboxLoading() || InboxLoadFailed() => null,
-      },
-      state: state,
-      loaded: (loaded) => _QuestionList(loaded: loaded, onOpenPage: onOpenPage),
+    return QuestionPageLinks(
+      onTapLink: buildMarkdownLinkTapHandler(openExternalLink: openExternalLink),
+      child: _InboxTab(
+        title: context.loc.sesoriTabQuestions,
+        openCount: switch (state) {
+          InboxLoaded(:final waitingPages) => waitingPages.length,
+          InboxLoading() || InboxLoadFailed() => null,
+        },
+        state: state,
+        loaded: (loaded) => _QuestionList(loaded: loaded, onOpenPage: onOpenPage),
+      ),
     );
   }
 }
@@ -440,7 +445,10 @@ class const _TodoCard({required final SesoriInboxTodo todo, required final Inbox
       key: Key("sesori-todo-${todo.id}"),
       priority: todo.priority,
       meta: agent == null ? null : loc.sesoriTodoFor(agent.name),
-      title: _MarkdownTitle(data: todo.title),
+      title: QuestionPageMarkdown(
+        data: todo.title,
+        textStyle: _titleStyle(prego: context.prego),
+      ),
       details: todo.details,
       actions: [
         PregoButtonsSolid(
@@ -584,18 +592,6 @@ class _CantDoSheetState() extends State<_CantDoSheet> {
 TextStyle _titleStyle({required PregoDesignSystem prego}) =>
     prego.textTheme.textMd.regular.copyWith(color: prego.colors.textPrimary);
 
-/// An agent-written title, with its code spans, bold and links rendered
-/// rather than shown as Markdown.
-class const _MarkdownTitle({required final String data}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) => MarkdownBody(
-    data: data,
-    onTapLink: QuestionPageLinks.of(context),
-    imageBuilder: (_, _, _) => const SizedBox.shrink(),
-    styleSheet: buildChatMessageMarkdownStyleSheet(prego: context.prego).copyWith(p: _titleStyle(prego: context.prego)),
-  );
-}
-
 /// One waiting item: its priority and [meta] line, [title], Markdown
 /// [details], then [actions]. An urgent one stands out with a heavier edge.
 class const _InboxCard({
@@ -653,7 +649,7 @@ class const _InboxCard({
               title,
               if (details != null && details.trim().isNotEmpty) ...[
                 const SizedBox(height: PregoSpacing.xs),
-                QuestionPageMarkdown(data: details),
+                QuestionPageMarkdown(data: details, textStyle: null),
               ],
               const SizedBox(height: PregoSpacing.lg),
               Wrap(spacing: PregoSpacing.md, runSpacing: PregoSpacing.md, children: actions),

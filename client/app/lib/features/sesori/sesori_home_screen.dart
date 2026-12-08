@@ -279,7 +279,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
                       ),
                       _TabPage(
                         isSelected: _tab == SesoriTab.questions,
-                        child: SesoriQuestionsView(onOpenPage: _openPage),
+                        child: SesoriQuestionsView(onOpenPage: _openPage, openExternalLink: openExternalLink),
                       ),
                       _TabPage(
                         isSelected: _tab == SesoriTab.todos,
