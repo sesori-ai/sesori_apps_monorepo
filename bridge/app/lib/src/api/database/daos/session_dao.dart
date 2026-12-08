@@ -41,7 +41,10 @@ typedef SessionPageWord = ({String word, List<String> projectIds});
 typedef SessionPageRows = ({
   List<SessionDto> rows,
   SessionPageKey? nextKey,
-  ({int all, int allFolded, int running, int unread}) counts,
+  ({int all, int running, int unread}) counts,
+
+  /// The scope's unpinned runs of the requested recurring tasks.
+  List<({String sessionId, String taskId, int createdAt, bool interrupted})> recurringRuns,
 });
 
 typedef SessionProjectPathRow = ({
@@ -595,10 +598,8 @@ class SessionDao(super.attachedDatabase) extends DatabaseAccessor<AppDatabase> w
   /// archived pages ignore it. The
   /// scope is the mode's roots in [projectIds] matching every one of [words];
   /// the [filter] narrows only the page, not the counts.
-  ///
-  /// The folded count lists each of [recurringTaskIds]' unpinned runs as one
-  /// row, its newest run's, except an older run in [keptIds] or with an
-  /// unacknowledged interruption, which keeps a row of its own.
+  /// The recurring runs are the scope's unpinned runs of [recurringTaskIds],
+  /// each with whether an unacknowledged interruption cut it off.
   Future<SessionPageRows> getSessionPage({
     required SessionPageMode mode,
     required bool pinnedFirst,
@@ -607,7 +608,6 @@ class SessionDao(super.attachedDatabase) extends DatabaseAccessor<AppDatabase> w
     required SessionPageFilter filter,
     required Set<String> runningIds,
     required Set<String> recurringTaskIds,
-    required Set<String> keptIds,
     required SessionPageKey? after,
     required int limit,
   }) {
@@ -646,14 +646,15 @@ class SessionDao(super.attachedDatabase) extends DatabaseAccessor<AppDatabase> w
                 ..addColumns([all, runningCount, unreadCount])
                 ..where(scope))
               .getSingle();
-      final allCount = counts.read(all) ?? 0;
       final pageCounts = (
-        all: allCount,
-        allFolded: allCount - await _foldedRunCount(scope: scope, recurringTaskIds: recurringTaskIds, keptIds: keptIds),
+        all: counts.read(all) ?? 0,
         running: counts.read(runningCount) ?? 0,
         unread: counts.read(unreadCount) ?? 0,
       );
-      if (limit == 0) return (rows: const <SessionDto>[], nextKey: null, counts: pageCounts);
+      final recurringRuns = await _recurringRuns(scope: scope, recurringTaskIds: recurringTaskIds);
+      if (limit == 0) {
+        return (rows: const <SessionDto>[], nextKey: null, counts: pageCounts, recurringRuns: recurringRuns);
+      }
 
       var where = switch (filter) {
         SessionPageFilter.all => scope,
@@ -696,41 +697,35 @@ class SessionDao(super.attachedDatabase) extends DatabaseAccessor<AppDatabase> w
               sessionId: page.last.sessionId,
             )
           : null;
-      return (rows: page, nextKey: nextKey, counts: pageCounts);
+      return (rows: page, nextKey: nextKey, counts: pageCounts, recurringRuns: recurringRuns);
     });
   }
 
-  /// How many of [scope]'s rows fold into a newer run of the same recurring
-  /// task, as described on [getSessionPage].
-  Future<int> _foldedRunCount({
+  Future<List<({String sessionId, String taskId, int createdAt, bool interrupted})>> _recurringRuns({
     required Expression<bool> scope,
     required Set<String> recurringTaskIds,
-    required Set<String> keptIds,
   }) async {
     final table = sessionTable;
     final interruptions = sessionInterruptionsTable;
-    final kept =
-        table.sessionId.isIn(keptIds) |
-        table.sessionId.isInQuery(
-          selectOnly(interruptions)
-            ..addColumns([interruptions.sessionId])
-            ..where(interruptions.acknowledged.equals(false)),
-        );
-    final runs =
+    final interrupted = table.sessionId.isInQuery(
+      selectOnly(interruptions)
+        ..addColumns([interruptions.sessionId])
+        ..where(interruptions.acknowledged.equals(false)),
+    );
+    final rows =
         await (selectOnly(table)
-              ..addColumns([table.scheduledTaskId, kept])
-              ..where(scope & table.pinOrder.isNull() & table.scheduledTaskId.isIn(recurringTaskIds))
-              ..orderBy([OrderingTerm.desc(table.createdAt)]))
+              ..addColumns([table.sessionId, table.scheduledTaskId, table.createdAt, interrupted])
+              ..where(scope & table.pinOrder.isNull() & table.scheduledTaskId.isIn(recurringTaskIds)))
             .get();
-    final listedTaskIds = <String>{};
-    var folded = 0;
-    for (final run in runs) {
-      // The newest run of each task is its row.
-      if (run.read(table.scheduledTaskId) case final taskId? when !listedTaskIds.add(taskId)) {
-        if (!(run.read(kept) ?? false)) folded++;
-      }
-    }
-    return folded;
+    return [
+      for (final row in rows)
+        if ((row.read(table.sessionId), row.read(table.scheduledTaskId), row.read(table.createdAt)) case (
+          final sessionId?,
+          final taskId?,
+          final createdAt?,
+        ))
+          (sessionId: sessionId, taskId: taskId, createdAt: createdAt, interrupted: row.read(interrupted) ?? false),
+    ];
   }
 
   /// SQL form of the time SessionCatalogMapper sends as `time.updated`: the

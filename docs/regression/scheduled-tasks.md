@@ -125,14 +125,17 @@ them or can't start. Same-session tasks can compact their session between runs (
   the task's row, except a run that works, waits on a question or permission, or was cut off by a bridge stop; it keeps
   its own row and closes with the list's row transition once it settles. A search or the Running or Unread chip lists
   every matching run unfolded. Same-session and one-off tasks are unaffected.
-- The All chip counts a recurring task once, as its rows show: the bridge folds every run in scope the same way,
-  keeping an older run's own count while it is pinned, works, waits on the user or has an unacknowledged
-  interruption. A search's All count and the Running and Unread chips still count every run. An older bridge sends no
-  folded count, and the app shows its per-session count; an older app ignores the folded count.
+- The All chip counts a recurring task once, as its rows show: the bridge folds every run in scope the same way, keeping
+  an older run's own count while it is pinned, works, waits on the user or has an unacknowledged interruption. The
+  bridge and the apps share this rule (`TaskRunFoldCalculator`). A search's All count and the Running and Unread chips
+  still count every run. An older bridge sends no folded count, and the app shows its per-session count; an older app
+  ignores the folded count.
 - Archiving a recurring task's row (menu or swipe) archives the runs folded into it too, under the row's one Undo
-  window, so the task leaves the list until its next run. A run with its own row (pinned, working, waiting, cut off)
-  stays. Each run removes its own worktree, and a refused or failed run reports as a single archive does. Past runs
-  stay on the task page and in Archived, which folds them the same way.
+  window, so the task leaves the list until its next run. It archives the folded runs the list has loaded; with the
+  bridge keeping at most 5 finished runs per task, that is normally all of them, but a run beyond the loaded pages stays
+  and takes the row over once loaded. A run with its own row (pinned, working, waiting, cut off) stays. Each run removes
+  its own worktree, and a refused or failed run reports as a single archive does. Past runs stay on the task page and in
+  Archived, which folds them the same way.
 - A recurring task's run session offers **Past runs** in its menu (long press, right click, and the session page's
   menu); it opens the task page, whose Runs list every run. One-off runs and plain sessions don't offer it.
 - A run's "turn completed" push is suppressed until the user sends their own prompt (or edit, or handoff) into that

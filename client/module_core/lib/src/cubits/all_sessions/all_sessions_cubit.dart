@@ -34,6 +34,7 @@ class AllSessionsCubit({
   required final SessionSendTracker _sessionSendTracker,
 }) extends Cubit<AllSessionsState> {
   static const SessionScheduledMarkCalculator _scheduledMarks = SessionScheduledMarkCalculator();
+  static const TaskRunFoldCalculator _taskRunFolds = TaskRunFoldCalculator();
 
   final CompositeSubscription _subscriptions = CompositeSubscription();
   Set<String> _hiddenSessionIds = const {};
@@ -229,35 +230,36 @@ class AllSessionsCubit({
   /// keeps its own row, so the fold never hides a run that needs the user; a
   /// pinned run never stands for its task.
   static List<AllSessionsRow> _foldTaskRuns({required List<AllSessionsRow> rows}) {
-    String? foldedTaskId({required AllSessionsRow row}) => switch (row.session.scheduledTask) {
-      SessionScheduledTaskMark(:final taskId, kind: ScheduledTaskKind.recurring) when !row.session.pinned => taskId,
-      _ => null,
-    };
-    int created({required AllSessionsRow row}) => row.session.time?.created ?? 0;
-    final newest = <String, AllSessionsRow>{};
-    for (final row in rows) {
-      if (foldedTaskId(row: row) case final taskId?) {
-        final current = newest[taskId];
-        if (current == null || created(row: row) > created(row: current)) newest[taskId] = row;
-      }
-    }
-    bool keepsRow({required AllSessionsRow row}) => row.isRunning || row.isAwaitingInput || row.isInterrupted;
-    final folded = <String, List<Session>>{};
-    for (final row in rows) {
-      if (foldedTaskId(row: row) case final taskId? when !identical(newest[taskId], row) && !keepsRow(row: row)) {
-        (folded[taskId] ??= []).add(row.session);
-      }
-    }
+    final folds = _taskRunFolds.fold(
+      runs: [
+        for (final row in rows)
+          if (row.session.scheduledTask
+              case SessionScheduledTaskMark(
+                :final taskId,
+                kind: ScheduledTaskKind.recurring,
+              )
+              when !row.session.pinned)
+            (
+              sessionId: row.session.id,
+              taskId: taskId,
+              createdAt: row.session.time?.created ?? 0,
+              keepsRow: row.isRunning || row.isAwaitingInput || row.isInterrupted,
+            ),
+      ],
+    );
+    final foldedRunIds = {for (final fold in folds.values) ...fold.foldedIds};
+    final sessions = {for (final row in rows) row.session.id: row.session};
     return [
       for (final row in rows)
-        ?switch (foldedTaskId(row: row)) {
-          null => row,
-          final taskId when identical(newest[taskId], row) => row.copyWith(
-            taskFold: AllSessionsTaskFold(taskId: taskId, foldedRuns: List.unmodifiable(folded[taskId] ?? const [])),
-          ),
-          _ when keepsRow(row: row) => row,
-          _ => null,
-        },
+        if (folds[row.session.id] case (:final taskId, :final foldedIds))
+          row.copyWith(
+            taskFold: AllSessionsTaskFold(
+              taskId: taskId,
+              foldedRuns: List.unmodifiable([for (final id in foldedIds) ?sessions[id]]),
+            ),
+          )
+        else if (!foldedRunIds.contains(row.session.id))
+          row,
     ];
   }
 

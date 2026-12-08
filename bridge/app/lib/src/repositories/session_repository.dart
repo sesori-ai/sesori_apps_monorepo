@@ -65,6 +65,7 @@ import "package:sesori_shared/sesori_shared.dart"
         SessionStatusRetry,
         SessionVariant,
         SideQuestionRefusal,
+        TaskRunFoldCalculator,
         matchTexts,
         projectOwnName,
         searchWords;
@@ -150,6 +151,7 @@ class SessionRepository({
   static const SessionCatalogMapper _sessionCatalogMapper = SessionCatalogMapper();
   static const ProjectCatalogMapper _projectCatalogMapper = ProjectCatalogMapper();
   static const ActiveSessionRunningCalculator _runningCalculator = ActiveSessionRunningCalculator();
+  static const TaskRunFoldCalculator _taskRunFoldCalculator = TaskRunFoldCalculator();
   static const SessionPinOrderCalculator _pinOrderCalculator = SessionPinOrderCalculator();
 
   final Map<String, Set<String>> _tombstonedBackendSessionIds = <String, Set<String>>{};
@@ -286,14 +288,23 @@ class SessionRepository({
       filter: filter,
       runningIds: runningIds,
       recurringTaskIds: recurringTaskIds,
-      // A run the user still has to answer keeps its own row, as one that works.
-      keptIds: {
-        ...runningIds,
-        for (final active in activeSessions)
-          if (active.awaitingInput) active.id,
-      },
       after: cursor == null ? null : (pinOrder: cursor.pinOrder, sortAt: cursor.sortAt, sessionId: cursor.sessionId),
       limit: limit,
+    );
+    final awaitingIds = {
+      for (final active in activeSessions)
+        if (active.awaitingInput) active.id,
+    };
+    final folds = _taskRunFoldCalculator.fold(
+      runs: [
+        for (final run in page.recurringRuns)
+          (
+            sessionId: run.sessionId,
+            taskId: run.taskId,
+            createdAt: run.createdAt,
+            keepsRow: run.interrupted || runningIds.contains(run.sessionId) || awaitingIds.contains(run.sessionId),
+          ),
+      ],
     );
     return (
       items: _mapCatalogSessions(rows: page.rows),
@@ -307,7 +318,7 @@ class SessionRepository({
       },
       counts: SessionPageCounts(
         all: page.counts.all,
-        allFolded: page.counts.allFolded,
+        allFolded: page.counts.all - folds.values.expand((fold) => fold.foldedIds).length,
         running: page.counts.running,
         unread: page.counts.unread,
       ),
