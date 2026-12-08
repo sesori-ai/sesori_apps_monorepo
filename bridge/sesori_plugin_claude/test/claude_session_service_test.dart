@@ -267,6 +267,23 @@ void main() {
       expect(harness.repository.isResident(sessionId: testSessionId), isFalse);
     });
 
+    test("a turn that ends while a stop waits for it goes idle once", () async {
+      unawaited(harness.enqueue("first"));
+      final process = await harness.firstProcess;
+      await waitForFrame(process, "user");
+
+      final abort = harness.service.abort(sessionId: testSessionId, subAgents: PluginAbortSubAgentPolicy.stop);
+      final interrupt = await _waitForControlSubtype(process, "interrupt");
+      process.emitControlResponse(requestId: interrupt.field<String>("request_id"), payload: const {});
+      await pump();
+      process.emit(_result());
+      await abort;
+      await harness.waitForIdle();
+      await pump();
+
+      expect(harness.events.whereType<BridgeSseSessionIdle>(), hasLength(1));
+    });
+
     test("holds a prompt accepted during abort for a fresh process", () async {
       unawaited(harness.enqueue("first"));
       final first = await harness.firstProcess;
@@ -911,6 +928,101 @@ void main() {
       harness.clock.elapse();
       await pump();
       expect(harness.repository.isResident(sessionId: testSessionId), isFalse);
+    });
+
+    test("a shell left running ends its turn idle and keeps the process until its wake-up turn settles", () async {
+      unawaited(harness.enqueue("first"));
+      final process = await harness.firstProcess;
+      await waitForFrame(process, "user");
+      process.emit(_shellStartedFrame());
+      process.emit(_result());
+      await pump();
+
+      // The reply is done, but a plugin stop or the idle reap would kill the shell.
+      expect(await _status(harness), isA<PluginSessionStatusIdle>());
+      expect(harness.events.whereType<BridgeSseSessionIdle>(), hasLength(1));
+      expect(
+        harness.service.getSessionReadiness(sessionId: testSessionId, sessionExists: true),
+        PluginSessionReadiness.idle,
+      );
+      expect(harness.service.currentWorkState, PluginWorkState.busy);
+      harness.clock.elapse();
+      await pump();
+      expect(harness.repository.isResident(sessionId: testSessionId), isTrue);
+
+      // The shell's exit wakes the agent into a turn of its own.
+      process.emit(_shellNotificationFrame(status: "completed"));
+      await pump();
+      expect(await _status(harness), isA<PluginSessionStatusBusy>());
+      process.emit(_assistantTextFrame(text: "The server exited."));
+      process.emit(_result());
+      await harness.waitForIdle();
+
+      expect(harness.events.whereType<BridgeSseSessionIdle>(), hasLength(2));
+      harness.clock.elapse();
+      await pump();
+      expect(harness.repository.isResident(sessionId: testSessionId), isFalse);
+    });
+
+    test("a shell stopped after its turn ended does not end that turn again", () async {
+      unawaited(harness.enqueue("first"));
+      final process = await harness.firstProcess;
+      await waitForFrame(process, "user");
+      process.emit(_shellStartedFrame());
+      process.emit(_result());
+      await pump();
+
+      process.emit(_shellNotificationFrame(status: "stopped"));
+      await harness.waitForIdle();
+
+      expect(await _status(harness), isA<PluginSessionStatusIdle>());
+      expect(harness.events.whereType<BridgeSseSessionIdle>(), hasLength(1));
+      harness.clock.elapse();
+      await pump();
+      expect(harness.repository.isResident(sessionId: testSessionId), isFalse);
+    });
+
+    test("a prompt sent while only a shell runs dispatches at once as a new turn", () async {
+      unawaited(harness.enqueue("first"));
+      final process = await harness.firstProcess;
+      await waitForFrame(process, "user");
+      process.emit(_shellStartedFrame());
+      process.emit(_result());
+      await pump();
+      final dispatches = <ClaudeTurnDispatched>[];
+      final subscription = harness.service.dispatches.listen(dispatches.add);
+
+      unawaited(harness.enqueue("second"));
+      await _waitForUserFrames(process, 2);
+
+      expect(dispatches.single.isSteering, isFalse);
+      expect(await _status(harness), isA<PluginSessionStatusBusy>());
+      process.emit(_replayOf(_userFrames(process).last, uuid: "replay-second"));
+      process.emit(_result());
+      await pump();
+
+      expect(await _status(harness), isA<PluginSessionStatusIdle>());
+      expect(harness.events.whereType<BridgeSseSessionIdle>(), hasLength(2));
+      expect(harness.repository.isResident(sessionId: testSessionId), isTrue);
+      await subscription.cancel();
+    });
+
+    test("abort stops a shell left running after its turn", () async {
+      unawaited(harness.enqueue("first"));
+      final process = await harness.firstProcess;
+      await waitForFrame(process, "user");
+      process.emit(_shellStartedFrame());
+      process.emit(_result());
+      await pump();
+
+      final abort = harness.service.abort(sessionId: testSessionId, subAgents: PluginAbortSubAgentPolicy.stop);
+      final interrupt = await _waitForControlSubtype(process, "interrupt");
+      process.emitControlResponse(requestId: interrupt.field<String>("request_id"), payload: const {});
+      await abort;
+      await harness.waitForIdle();
+
+      expect(harness.repository.isResident(sessionId: testSessionId), isFalse);
+      expect(harness.events.whereType<BridgeSseSessionIdle>(), hasLength(1));
     });
 
     test("a sub-agent's own shell task does not report the main agent running", () async {
@@ -1906,6 +2018,26 @@ Map<String, Object?> _taskNotificationFrame() => {
   "tool_use_id": "toolu-agent",
   "status": "completed",
   "summary": "hi",
+};
+
+Map<String, Object?> _shellStartedFrame() => {
+  "type": "system",
+  "subtype": "task_started",
+  "session_id": testSessionId,
+  "task_id": "shell-task-1",
+  "tool_use_id": "toolu-shell",
+  "description": "Run the dev server",
+  "task_type": "local_bash",
+};
+
+Map<String, Object?> _shellNotificationFrame({required String status}) => {
+  "type": "system",
+  "subtype": "task_notification",
+  "session_id": testSessionId,
+  "task_id": "shell-task-1",
+  "tool_use_id": "toolu-shell",
+  "status": status,
+  "summary": "Background command $status",
 };
 
 /// The frames Claude Code 2.1.337 sends when a resumed process closes a

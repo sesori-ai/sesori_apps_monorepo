@@ -4066,7 +4066,9 @@ void main() {
         startedAt: tester.binding.clock.now().millisecondsSinceEpoch - 185000,
         stoppable: true,
       );
+      // The bridge counts the turn done, so the session goes idle meanwhile.
       harness
+        ..setBusy(false)
         ..setMainAgentRunning(false)
         ..setBackgroundCommands(commands: [command], stopping: const {});
       await tester.pump();
@@ -4093,6 +4095,7 @@ void main() {
 
       // The wake-up turn the command's end opens works as usual.
       harness
+        ..setBusy(true)
         ..setMainAgentRunning(true)
         ..setBackgroundCommands(commands: const [], stopping: const {});
       await tester.pump();

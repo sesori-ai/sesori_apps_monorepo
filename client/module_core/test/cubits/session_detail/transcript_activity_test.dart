@@ -641,6 +641,20 @@ void main() {
         );
       });
 
+      test("show while the session is idle, since the bridge counts their turn done", () {
+        expect(
+          _activity(messages: answered, isBusy: false, backgroundCommands: const [early]),
+          isA<TranscriptActivityBackgroundCommands>().having((a) => a.sinceMs, "sinceMs", 5000),
+        );
+      });
+
+      test("hide while the idle main agent waits on the user", () {
+        expect(
+          _activity(messages: answered, isBusy: false, mainAgentRunning: true, backgroundCommands: const [early]),
+          isA<TranscriptActivityIdle>(),
+        );
+      });
+
       test("give way to the main agent's wake-up turn", () {
         expect(
           _activity(messages: answered, isBusy: true, mainAgentRunning: true, backgroundCommands: const [early]),
@@ -657,6 +671,18 @@ void main() {
             pendingPrompts: const [(promptId: "p2", acceptedAt: 12000)],
           ),
           isA<TranscriptActivityWorking>().having((a) => a.sinceMs, "sinceMs", 12000),
+        );
+      });
+
+      test("hide for a prompt sent while the session is idle", () {
+        expect(
+          _activity(
+            messages: answered,
+            isBusy: false,
+            backgroundCommands: const [early],
+            pendingPrompts: const [(promptId: "p2", acceptedAt: 12000)],
+          ),
+          isA<TranscriptActivityIdle>(),
         );
       });
     });

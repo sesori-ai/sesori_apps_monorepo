@@ -84,8 +84,9 @@ final class _SessionTurnState() {
 
   /// Background tasks (sub-agents, shells, workflows) the resident process is
   /// running, by task id. They live only inside that process, so while any is
-  /// present the session is busy and the idle reap must not tear it down. The
-  /// type is kept for the scoped-stop rejection count.
+  /// present the idle reap must not tear it down; every one but a shell also
+  /// keeps the session busy. The type is kept for that and for the
+  /// scoped-stop rejection count.
   final Map<String, ClaudeTaskType> runningTaskIds = {};
 
   /// The [runningTaskIds] a sub-agent runs, such as its own shells: they keep
@@ -100,8 +101,16 @@ final class _SessionTurnState() {
   /// tool-use id: `task_started` names the call but not its command.
   final Map<String, String> commandsByToolUseId = {};
 
-  /// Whether the CLI is doing anything the bridge must keep the process for.
-  bool get hasWork => pending > 0 || selfStartedTurn != null || runningTaskIds.isNotEmpty;
+  /// Whether a turn is in progress: a queued or self-started turn, or a
+  /// sub-agent or workflow still running. A shell left running once the turn
+  /// ended does not count: the reply is done, and the shell's exit wakes the
+  /// agent into a turn of its own. Mid-turn every shell is the turn's anyway.
+  bool get isBusy =>
+      pending > 0 || selfStartedTurn != null || runningTaskIds.values.any((type) => type != ClaudeTaskType.command);
+
+  /// Whether the CLI is doing anything the bridge must keep the process for:
+  /// a turn, or a task of any kind, shells included, since they die with it.
+  bool get keepsProcess => isBusy || runningTaskIds.isNotEmpty;
 
   void forgetTask({required String taskId}) {
     runningTaskIds.remove(taskId);
@@ -161,7 +170,7 @@ final class ClaudeSessionService({
     for (final entry in _turns.entries)
       entry.key:
           _retryStatuses[entry.key] ??
-          (entry.value.hasWork ? const PluginSessionStatus.busy() : const PluginSessionStatus.idle()),
+          (entry.value.isBusy ? const PluginSessionStatus.busy() : const PluginSessionStatus.idle()),
   });
 
   /// Whether the main agent itself works: a queued or self-started turn, or a
@@ -257,7 +266,7 @@ final class ClaudeSessionService({
       return PluginSessionReadiness.busy;
     }
     if ((state?.queue.isNotEmpty ?? false) || state?.wakeupAt != null) return PluginSessionReadiness.queued;
-    if (state?.hasWork ?? false) return PluginSessionReadiness.busy;
+    if (state?.isBusy ?? false) return PluginSessionReadiness.busy;
     if (state != null || (!_processes.isResident(sessionId: sessionId) && sessionExists)) {
       return PluginSessionReadiness.idle;
     }
@@ -462,8 +471,8 @@ final class ClaudeSessionService({
     }
     final state = _turns.putIfAbsent(sessionId, _SessionTurnState.new);
     // The bridge rewinds only idle sessions; a wakeup or task that started
-    // since must not be torn down under the user.
-    if (state.hasWork || state.aborting != null) {
+    // since, or a shell left running, must not be torn down under the user.
+    if (state.keepsProcess || state.aborting != null) {
       throw const PluginOperationException(operation: operation, statusCode: 409, message: "session is busy");
     }
     final entry = _QueuedPrompt(
@@ -807,7 +816,7 @@ final class ClaudeSessionService({
       }
       return await _processes.sendSideQuestion(sessionId: sessionId, question: question, history: history);
     } finally {
-      if (identical(_turns[sessionId], state) && !state.hasWork && _processes.isResident(sessionId: sessionId)) {
+      if (identical(_turns[sessionId], state) && !state.keepsProcess && _processes.isResident(sessionId: sessionId)) {
         _scheduleIdleReap(sessionId: sessionId, state: state);
       }
     }
@@ -882,7 +891,9 @@ final class ClaudeSessionService({
         mainAgentOnlySupported: false,
       );
     }
-    if (!state.hasWork) {
+    // A shell left running after the turn is stopped too, as when an archive
+    // stops a session with nothing else running.
+    if (!state.keepsProcess) {
       _approvals.cancelForSession(sessionId: sessionId);
       return const PluginAbortAccepted(workKept: false, subAgentsHandled: false);
     }
@@ -933,10 +944,13 @@ final class ClaudeSessionService({
         // allowing that transport backlog to enter the next user turn.
         await _processes.teardown(sessionId: sessionId);
       }
+      // Read after the interrupt: a turn that settled while it waited has
+      // already sent its idle.
+      final wasBusy = state.isBusy;
       state.forgetAllTasks();
       if (identical(_turns[sessionId], state)) {
         _completeSelfStartedTurn(state: state);
-        _settleIdle(sessionId: sessionId, state: state);
+        _settleIdle(sessionId: sessionId, state: state, wasBusy: wasBusy);
       }
       return const PluginAbortAccepted(workKept: false, subAgentsHandled: false);
     } finally {
@@ -949,7 +963,7 @@ final class ClaudeSessionService({
     return () async {
       final activeSessionIds = <String>{
         for (final entry in _turns.entries)
-          if (entry.value.hasWork) entry.key,
+          if (entry.value.keepsProcess) entry.key,
       };
       if (activeSessionIds.isEmpty) return const <String>{};
       await Future.wait([
@@ -1019,30 +1033,35 @@ final class ClaudeSessionService({
     if (state.pending > 0) state.pending--;
     if (!identical(_turns[sessionId], state)) return;
     if (outcome is ClaudeTurnFailed) _emit(BridgeSseSessionError(sessionID: sessionId));
-    _settleIdle(sessionId: sessionId, state: state);
+    _settleIdle(sessionId: sessionId, state: state, wasBusy: true);
   }
 
-  /// Publishes idle and arms the reap once nothing keeps the process busy —
-  /// no queued turn, no self-started turn, no running task.
-  void _settleIdle({required String sessionId, required _SessionTurnState state}) {
-    if (state.hasWork) {
+  /// Settles the session once a turn or task ended: publishes idle when no
+  /// turn is left in progress, and arms the reap once nothing keeps the
+  /// process either. Idle goes out only when [wasBusy], so a shell that ends
+  /// after its turn already settled does not end that turn a second time.
+  void _settleIdle({required String sessionId, required _SessionTurnState state, required bool wasBusy}) {
+    if (state.isBusy) {
       // Background work remains, so the session stays busy, but the summary
       // may have changed: the main agent may have stopped, and sub-agents the
       // ended turn launched now count as running children.
       _emit(const BridgeSseProjectUpdated());
       return;
     }
-    _emit(BridgeSseSessionIdle(sessionID: sessionId));
+    // The summary goes out first: it lists the shells the ended turn left
+    // running, so a client turns the working row into their row instead of
+    // dropping it and bringing theirs back a moment later.
     _emit(const BridgeSseProjectUpdated());
+    if (wasBusy) _emit(BridgeSseSessionIdle(sessionID: sessionId));
     _syncWorkState();
-    _scheduleIdleReap(sessionId: sessionId, state: state);
+    if (!state.keepsProcess) _scheduleIdleReap(sessionId: sessionId, state: state);
   }
 
   void _handleIdleTimeoutChange(Duration? _) {
     if (_disposed) return;
     for (final entry in _turns.entries) {
       final state = entry.value;
-      if (state.hasWork ||
+      if (state.keepsProcess ||
           state.aborting != null ||
           !_processes.isResident(sessionId: entry.key) ||
           _teardownsBySession.containsKey(entry.key)) {
@@ -1059,7 +1078,10 @@ final class ClaudeSessionService({
     unawaited(() async {
       while (true) {
         await _clock.delay(duration: idleTimeout);
-        if (_disposed || !identical(_turns[sessionId], state) || state.hasWork || state.idleGeneration != generation) {
+        if (_disposed ||
+            !identical(_turns[sessionId], state) ||
+            state.keepsProcess ||
+            state.idleGeneration != generation) {
           return;
         }
         final wakeupAt = state.wakeupAt;
@@ -1087,8 +1109,10 @@ final class ClaudeSessionService({
     }());
   }
 
+  /// Busy while any process holds work a plugin stop would kill, a shell left
+  /// running included.
   void _syncWorkState() =>
-      _workState.set(_turns.values.any((state) => state.hasWork) ? PluginWorkState.busy : PluginWorkState.idle);
+      _workState.set(_turns.values.any((state) => state.keepsProcess) ? PluginWorkState.busy : PluginWorkState.idle);
 
   void _emit(BridgeSseEvent event) {
     if (!_events.isClosed) _events.add(event);
@@ -1133,11 +1157,12 @@ final class ClaudeSessionService({
           // and `--resume` does not rearm or restart them.
           state.wakeupAt = null;
           final hadWork = state.selfStartedTurn != null || state.runningTaskIds.isNotEmpty;
+          final wasBusy = state.isBusy;
           state.forgetAllTasks();
           _completeSelfStartedTurn(state: state);
           // Only work this exit ended may settle idle: the reap's own teardown
           // exits an already-idle session and must not rearm the reap.
-          if (hadWork) _settleIdle(sessionId: event.sessionId, state: state);
+          if (hadWork) _settleIdle(sessionId: event.sessionId, state: state, wasBusy: wasBusy);
         }
         _approvals.cancelForSession(sessionId: event.sessionId);
     }
@@ -1163,10 +1188,11 @@ final class ClaudeSessionService({
           state.commandLaunches[taskId] = _CommandLaunch(command: command, startedAt: _clock.now());
         }
       case ClaudeTaskNotificationMessage(taskId: final taskId?):
+        final wasBusy = state.isBusy;
         state.forgetTask(taskId: taskId);
         // A stopped task opens no wake-up turn; if it was the last work, the
         // session is idle now rather than at some later turn.
-        _settleIdle(sessionId: sessionId, state: state);
+        _settleIdle(sessionId: sessionId, state: state, wasBusy: wasBusy);
       case ClaudeAssistantMessage():
         // Main- and sub-agent calls alike: a sub-agent's shell can outlive it.
         for (final toolUse in const ClaudeContentMapper().toolUses(content: message.message["content"])) {
@@ -1179,6 +1205,7 @@ final class ClaudeSessionService({
         // task has not started by the turn's end never runs as a task.
         state.commandsByToolUseId.clear();
       case ClaudeUserMessage(parentToolUseId: null):
+        final wasBusy = state.isBusy;
         switch (message.toolUseResult) {
           case ClaudeToolUseResultAsyncLaunched(:final agentId):
             state.runningTaskIds.putIfAbsent(agentId, () => ClaudeTaskType.subAgent);
@@ -1190,7 +1217,7 @@ final class ClaudeSessionService({
         for (final notification in message.taskNotifications) {
           state.forgetTask(taskId: notification.taskId);
         }
-        if (message.taskNotifications.isNotEmpty) _settleIdle(sessionId: sessionId, state: state);
+        if (message.taskNotifications.isNotEmpty) _settleIdle(sessionId: sessionId, state: state, wasBusy: wasBusy);
       case ClaudeInitMessage() ||
           ClaudeCompactBoundaryMessage() ||
           ClaudeStatusMessage() ||
@@ -1344,7 +1371,7 @@ final class ClaudeSessionService({
 
   void _endSelfStartedTurn({required String sessionId, required _SessionTurnState state}) {
     _completeSelfStartedTurn(state: state);
-    _settleIdle(sessionId: sessionId, state: state);
+    _settleIdle(sessionId: sessionId, state: state, wasBusy: true);
   }
 
   void _completeSelfStartedTurn({required _SessionTurnState state}) {
