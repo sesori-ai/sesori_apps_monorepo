@@ -186,6 +186,14 @@ sealed class SessionDetailState with _$SessionDetailState {
     /// harnesses hold it busy while only sub-agents work.
     @Default(false) bool mainAgentRunning,
 
+    /// Commands the agent left running after its turn ended, as last known by
+    /// `SseEventTracker`.
+    @Default([]) List<ActiveSessionBackgroundCommand> backgroundCommands,
+
+    /// The [backgroundCommands] a stop was sent for. An id leaves when its
+    /// stop fails or the command leaves [backgroundCommands].
+    @Default({}) Set<String> stoppingBackgroundCommandIds,
+
     /// Whether a change to the session's approval mode awaits the bridge.
     @Default(false) bool isUpdatingApproval,
 

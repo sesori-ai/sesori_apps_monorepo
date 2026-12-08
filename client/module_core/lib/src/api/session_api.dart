@@ -349,6 +349,19 @@ class SessionApi({required final RelayHttpApiClient _client}) {
     );
   }
 
+  /// Stops one background command of a root session. A command that already
+  /// ended answers stopped.
+  Future<ApiResponse<StopBackgroundCommandResponse>> stopBackgroundCommand({
+    required String sessionId,
+    required String commandId,
+  }) {
+    return _client.post(
+      "/session/background-command/stop",
+      fromJson: StopBackgroundCommandResponse.fromJson,
+      body: StopBackgroundCommandRequest(sessionId: sessionId, commandId: commandId),
+    );
+  }
+
   /// Stops watching one of a root session's pull requests. The bridge
   /// answers with the session, also when the watch was already gone.
   Future<ApiResponse<Session>> stopPullRequestWatch({

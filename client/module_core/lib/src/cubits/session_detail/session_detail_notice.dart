@@ -31,6 +31,12 @@ final class const SessionDetailAutoContinuationAlreadySubmitted() extends Sessio
 /// The bridge did not confirm a wake-up's cancel, so it may still fire.
 final class const SessionDetailWakeUpCancelFailed() extends SessionDetailNotice;
 
+/// A background command's stop failed, so the command may still run.
+/// [reason] is the harness's refusal, safe to show, or null when the stop
+/// failed on the way.
+final class const SessionDetailBackgroundCommandStopFailed({required final String? reason})
+    extends SessionDetailNotice;
+
 /// The bridge did not acknowledge a change to the session's approval mode.
 final class const SessionDetailApprovalUpdateFailed() extends SessionDetailNotice;
 

@@ -1,4 +1,5 @@
 import "package:freezed_annotation/freezed_annotation.dart";
+import "package:sesori_shared/sesori_shared.dart";
 
 import "session_sending.dart";
 
@@ -13,7 +14,12 @@ sealed class SessionActivityInfo with _$SessionActivityInfo {
   const factory({
     @Default(false) bool mainAgentRunning,
     @Default(false) bool awaitingInput,
+
+    /// Running child sessions plus [backgroundCommands].
     @Default(0) int backgroundTaskCount,
+
+    /// Commands the session's agent left running after its turn ended.
+    @Default([]) List<ActiveSessionBackgroundCommand> backgroundCommands,
     @Default(false) bool isRetrying,
 
     /// The shared [ActiveSessionRunningCalculator] rule, applied once where
