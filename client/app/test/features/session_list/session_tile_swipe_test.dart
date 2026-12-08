@@ -52,6 +52,7 @@ void main() {
           openTaskRuns: _openNoTaskRuns,
         ),
         session: session,
+        taskFold: null,
       ),
     );
     await tester.pumpAndSettle();

@@ -89,7 +89,12 @@ void _sendToAnother({
     switch (result) {
       case SendToSessionSent() when choice.archiveAfterSending:
         // A pinned source was asked about before the send, so this doesn't ask.
-        archives.archive(session: source, deleteWorktree: source.hasWorktree, callerOffersUndo: true);
+        archives.archive(
+          session: source,
+          deleteWorktree: source.hasWorktree,
+          callerOffersUndo: true,
+          alongside: const [],
+        );
         presenter.show(
           title: loc.sendSessionSentArchived(targetName, sourceName),
           variant: PregoPopupAlertsNotificationsVariant.success,

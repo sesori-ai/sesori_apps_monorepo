@@ -231,7 +231,8 @@ class SessionRepository({
   /// [projectId] when it is visible, with the counts behind each chip. Every
   /// word of [query] must occur in a session's title or its project's own
   /// name; Running sessions come from the plugins' live activity. With
-  /// [pinnedFirst], an active page lists pinned sessions first.
+  /// [pinnedFirst], an active page lists pinned sessions first. The folded
+  /// count lists each of [recurringTaskIds]' runs as one row, as the app does.
   Future<SessionPage> getSessionPage({
     required SessionPageMode mode,
     required bool pinnedFirst,
@@ -240,12 +241,15 @@ class SessionRepository({
     required SessionPageFilter filter,
     required SessionPageCursor? cursor,
     required int limit,
+    required Set<String> recurringTaskIds,
   }) async {
     // Activity first: it can hydrate an active root into a project it adds.
+    final activeSessions = [
+      for (final summary in await getProjectActivitySummaries()) ...summary.activeSessions,
+    ];
     final runningIds = {
-      for (final summary in await getProjectActivitySummaries())
-        for (final active in summary.activeSessions)
-          if (_runningCalculator.isRunning(session: active)) active.id,
+      for (final active in activeSessions)
+        if (_runningCalculator.isRunning(session: active)) active.id,
     };
     final projects = [
       for (final row in await _projectsDao.getCatalogProjects())
@@ -281,6 +285,13 @@ class SessionRepository({
       ],
       filter: filter,
       runningIds: runningIds,
+      recurringTaskIds: recurringTaskIds,
+      // A run the user still has to answer keeps its own row, as one that works.
+      keptIds: {
+        ...runningIds,
+        for (final active in activeSessions)
+          if (active.awaitingInput) active.id,
+      },
       after: cursor == null ? null : (pinOrder: cursor.pinOrder, sortAt: cursor.sortAt, sessionId: cursor.sessionId),
       limit: limit,
     );
@@ -294,7 +305,12 @@ class SessionRepository({
         ),
         null => null,
       },
-      counts: SessionPageCounts(all: page.counts.all, running: page.counts.running, unread: page.counts.unread),
+      counts: SessionPageCounts(
+        all: page.counts.all,
+        allFolded: page.counts.allFolded,
+        running: page.counts.running,
+        unread: page.counts.unread,
+      ),
     );
   }
 

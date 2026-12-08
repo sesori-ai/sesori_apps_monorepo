@@ -869,7 +869,7 @@ void main() {
       const page = SessionPageResponse(
         items: [],
         nextCursor: null,
-        counts: SessionPageCounts(all: 0, running: 0, unread: 0),
+        counts: SessionPageCounts(all: 0, allFolded: null, running: 0, unread: 0),
       );
 
       final result = await pageFor(response: ApiResponse.success(page));

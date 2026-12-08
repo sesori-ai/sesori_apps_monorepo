@@ -18,7 +18,7 @@ void main() {
   SessionWindowLoaded loaded(List<Session> sessions, {String? nextCursor, bool awaitingAnswer = false}) =>
       SessionWindowLoaded(
         sessions: sessions,
-        counts: SessionPageCounts(all: sessions.length, running: 0, unread: 0),
+        counts: SessionPageCounts(all: sessions.length, allFolded: null, running: 0, unread: 0),
         nextCursor: nextCursor,
         loadMore: SessionWindowLoadMore.idle,
         awaitingAnswer: awaitingAnswer,

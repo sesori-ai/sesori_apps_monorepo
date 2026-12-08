@@ -35,7 +35,7 @@ void main() {
 
   test("Undo inside the window sends nothing and brings the row back", () {
     fakeAsync((async) {
-      cubit.archive(session: first, deleteWorktree: true, callerOffersUndo: false);
+      cubit.archive(session: first, deleteWorktree: true, callerOffersUndo: false, alongside: const []);
       expect(cubit.state.hiddenIds, {"first"});
 
       cubit.undo(sessionId: "first");
@@ -56,7 +56,7 @@ void main() {
     fakeAsync((async) {
       stubArchive(sessionId: "first", answer: () async => ApiResponse.success(first));
 
-      cubit.archive(session: first, deleteWorktree: false, callerOffersUndo: false);
+      cubit.archive(session: first, deleteWorktree: false, callerOffersUndo: false, alongside: const []);
       async.elapse(PendingSessionArchiveCubit.undoWindow);
 
       verify(() => repository.archiveSession(sessionId: "first", deleteWorktree: false, force: false)).called(1);
@@ -66,13 +66,29 @@ void main() {
     });
   });
 
+  test("sessions archived alongside hide with the window and commit with it", () {
+    fakeAsync((async) {
+      final worktreeRun = testSession(id: "second").copyWith(hasWorktree: true);
+      stubArchive(sessionId: "first", answer: () async => ApiResponse.success(first));
+      stubArchive(sessionId: "second", answer: () async => ApiResponse.success(worktreeRun));
+
+      cubit.archive(session: first, deleteWorktree: false, callerOffersUndo: false, alongside: [worktreeRun]);
+      expect(cubit.state.hiddenIds, {"first", "second"});
+      async.elapse(PendingSessionArchiveCubit.undoWindow);
+
+      verify(() => repository.archiveSession(sessionId: "first", deleteWorktree: false, force: false)).called(1);
+      verify(() => repository.archiveSession(sessionId: "second", deleteWorktree: true, force: false)).called(1);
+      expect(cubit.state.hiddenIds, {"first", "second"});
+    });
+  });
+
   test("a late Undo for an archive already committed leaves the next window open", () {
     fakeAsync((async) {
       stubArchive(sessionId: "first", answer: () async => ApiResponse.success(first));
 
       cubit
-        ..archive(session: first, deleteWorktree: true, callerOffersUndo: true)
-        ..archive(session: second, deleteWorktree: true, callerOffersUndo: false)
+        ..archive(session: first, deleteWorktree: true, callerOffersUndo: true, alongside: const [])
+        ..archive(session: second, deleteWorktree: true, callerOffersUndo: false, alongside: const [])
         ..undo(sessionId: "first");
       async.flushMicrotasks();
 
@@ -89,8 +105,8 @@ void main() {
       stubArchive(sessionId: "first", answer: () => firstReply.future);
 
       cubit
-        ..archive(session: first, deleteWorktree: true, callerOffersUndo: false)
-        ..archive(session: second, deleteWorktree: true, callerOffersUndo: false);
+        ..archive(session: first, deleteWorktree: true, callerOffersUndo: false, alongside: const [])
+        ..archive(session: second, deleteWorktree: true, callerOffersUndo: false, alongside: const []);
       async.flushMicrotasks();
       verify(() => repository.archiveSession(sessionId: "first", deleteWorktree: true, force: false)).called(1);
       expect(cubit.state.hiddenIds, {"first", "second"});
@@ -132,7 +148,7 @@ void main() {
         () => repository.archiveSession(sessionId: "first", deleteWorktree: false, force: false),
       ).thenAnswer((_) async => ApiResponse.success(first));
 
-      cubit.archive(session: first, deleteWorktree: true, callerOffersUndo: false);
+      cubit.archive(session: first, deleteWorktree: true, callerOffersUndo: false, alongside: const []);
       async.elapse(PendingSessionArchiveCubit.undoWindow);
 
       verify(() => repository.archiveSession(sessionId: "first", deleteWorktree: false, force: false)).called(1);
@@ -148,7 +164,7 @@ void main() {
         () => repository.archiveSession(sessionId: "first", deleteWorktree: true, force: false),
       ).thenThrow(refusal(const [shared.CleanupIssue.sharedWorktree(), shared.CleanupIssue.unstagedChanges()]));
 
-      cubit.archive(session: first, deleteWorktree: true, callerOffersUndo: false);
+      cubit.archive(session: first, deleteWorktree: true, callerOffersUndo: false, alongside: const []);
       async.elapse(PendingSessionArchiveCubit.undoWindow);
 
       verifyNever(() => repository.archiveSession(sessionId: "first", deleteWorktree: false, force: false));
@@ -177,9 +193,9 @@ void main() {
       stubArchive(sessionId: "first", answer: () async => ApiResponse.error(ApiError.generic()));
       stubArchive(sessionId: "second", answer: () async => throw StateError("connection lost"));
 
-      cubit.archive(session: first, deleteWorktree: true, callerOffersUndo: false);
+      cubit.archive(session: first, deleteWorktree: true, callerOffersUndo: false, alongside: const []);
       async.elapse(PendingSessionArchiveCubit.undoWindow);
-      cubit.archive(session: second, deleteWorktree: true, callerOffersUndo: false);
+      cubit.archive(session: second, deleteWorktree: true, callerOffersUndo: false, alongside: const []);
       async.elapse(PendingSessionArchiveCubit.undoWindow);
 
       expect(outcomes, [isA<PendingSessionArchiveFailed>(), isA<PendingSessionArchiveFailed>()]);
@@ -189,7 +205,7 @@ void main() {
 
   test("closing inside the window sends nothing", () {
     fakeAsync((async) {
-      cubit.archive(session: first, deleteWorktree: true, callerOffersUndo: false);
+      cubit.archive(session: first, deleteWorktree: true, callerOffersUndo: false, alongside: const []);
       unawaited(cubit.close());
       async.elapse(PendingSessionArchiveCubit.undoWindow * 2);
 

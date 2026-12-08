@@ -170,7 +170,7 @@ class AllSessionsCubit({
               // the source is idle, so it wins over the bridge's.
               sending: sending[session.id] ?? activity[project.id]?[session.id]?.sending,
               scheduledMark: _scheduledMarks.mark(session: session),
-              recurringTaskId: null,
+              taskFold: null,
             ),
     ];
     // A query or a chip looks for sessions, so it lists every matching run.
@@ -186,7 +186,8 @@ class AllSessionsCubit({
           : List.unmodifiable(shownRows),
       counts: switch (window) {
         SessionWindowLoaded(:final counts) => SessionListChipCounts(
-          all: counts.all,
+          // A query lists every matching run; otherwise a recurring task counts once.
+          all: searched ? counts.all : counts.allFolded ?? counts.all,
           running: counts.running,
           unread: counts.unread,
         ),
@@ -240,12 +241,21 @@ class AllSessionsCubit({
         if (current == null || created(row: row) > created(row: current)) newest[taskId] = row;
       }
     }
+    bool keepsRow({required AllSessionsRow row}) => row.isRunning || row.isAwaitingInput || row.isInterrupted;
+    final folded = <String, List<Session>>{};
+    for (final row in rows) {
+      if (foldedTaskId(row: row) case final taskId? when !identical(newest[taskId], row) && !keepsRow(row: row)) {
+        (folded[taskId] ??= []).add(row.session);
+      }
+    }
     return [
       for (final row in rows)
         ?switch (foldedTaskId(row: row)) {
           null => row,
-          final taskId when identical(newest[taskId], row) => row.copyWith(recurringTaskId: taskId),
-          _ when row.isRunning || row.isAwaitingInput || row.isInterrupted => row,
+          final taskId when identical(newest[taskId], row) => row.copyWith(
+            taskFold: AllSessionsTaskFold(taskId: taskId, foldedRuns: List.unmodifiable(folded[taskId] ?? const [])),
+          ),
+          _ when keepsRow(row: row) => row,
           _ => null,
         },
     ];

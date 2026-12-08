@@ -73,6 +73,15 @@ sealed class SessionPageResponse with _$SessionPageResponse {
 sealed class SessionPageCounts with _$SessionPageCounts {
   const factory({
     required int all,
+
+    /// How many rows [all] makes once each recurring task's runs fold into
+    /// its newest run's row, as the app lists them without a query: an older
+    /// run still counts on its own while it is pinned, works, waits for the
+    /// user or was cut off.
+    // COMPATIBILITY 2026-12-08 (v1.16.0): bridges before folded counts omit
+    // this field, and the app counts [all] instead. Make it required and
+    // non-null once no supported bridge predates folded counts.
+    required int? allFolded,
     required int running,
     required int unread,
   }) = _SessionPageCounts;

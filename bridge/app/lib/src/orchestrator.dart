@@ -1073,7 +1073,11 @@ class Orchestrator({
         SearchSessionPromptsHandler(chatHistoryService: chatHistoryService),
         GetSessionToolOutputHandler(chatHistoryService: chatHistoryService),
         GetSessionsHandler(sessionViews: sessionViews, sessionRepository: sessionRepository),
-        GetSessionPageHandler(sessionViews: sessionViews, sessionRepository: sessionRepository),
+        GetSessionPageHandler(
+          sessionViews: sessionViews,
+          sessionRepository: sessionRepository,
+          scheduledTasks: scheduledTaskRepository,
+        ),
         CreateSessionHandler(sessionCreationService: sessionCreationService, sessionViews: sessionViews),
         RenameSessionHandler(sessionMutationDispatcher: sessionMutationDispatcher, sessionViews: sessionViews),
         SetSessionAutoContinuationHandler(service: sessionContinuationService),

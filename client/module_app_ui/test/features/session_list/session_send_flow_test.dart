@@ -103,6 +103,7 @@ void main() {
                                           isRunning: false,
                                           canFork: false,
                                           readEntry: const SessionReadMenuNone(),
+                                          archivesAlongside: const [],
                                           surfaceEntries: const [],
                                         )
                                         .whereType<PregoMenuItem>()

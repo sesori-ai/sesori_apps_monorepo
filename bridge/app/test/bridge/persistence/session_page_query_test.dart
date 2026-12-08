@@ -1,6 +1,7 @@
 import "package:drift/drift.dart" show Value;
 import "package:sesori_bridge/src/api/database/daos/session_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
+import "package:sesori_bridge/src/api/database/tables/scheduled_tasks_table.dart";
 import "package:sesori_bridge/src/repositories/mappers/session_catalog_mapper.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -34,6 +35,8 @@ void main() {
     String? title,
     String? catalogTitle,
     int? pinOrder,
+    int createdAt = 1,
+    String? taskId,
   }) {
     return db
         .into(db.sessionTable)
@@ -46,7 +49,7 @@ void main() {
             directory: "/$projectId",
             isDedicated: false,
             archivedAt: Value(archivedAt),
-            createdAt: 1,
+            createdAt: createdAt,
             updatedAt: updatedAt,
             projectionUpdatedAt: 1,
             lastActivityAt: Value(activityAt),
@@ -56,6 +59,7 @@ void main() {
             title: Value(title),
             catalogTitle: Value(catalogTitle),
             pinOrder: Value(pinOrder),
+            scheduledTaskId: Value(taskId),
           ),
         );
   }
@@ -67,6 +71,8 @@ void main() {
     List<SessionPageWord> words = const [],
     SessionPageFilter filter = SessionPageFilter.all,
     Set<String> runningIds = const {},
+    Set<String> recurringTaskIds = const {},
+    Set<String> keptIds = const {},
     SessionPageKey? after,
     int limit = 100,
   }) => db.sessionDao.getSessionPage(
@@ -76,6 +82,8 @@ void main() {
     words: words,
     filter: filter,
     runningIds: runningIds,
+    recurringTaskIds: recurringTaskIds,
+    keptIds: keptIds,
     after: after,
     limit: limit,
   );
@@ -177,7 +185,7 @@ void main() {
 
     final unread = await page(filter: SessionPageFilter.unread);
     expect(ids(rows: unread).toSet(), expected);
-    expect(unread.counts, (all: 64, running: 0, unread: expected.length));
+    expect(unread.counts, (all: 64, allFolded: 64, running: 0, unread: expected.length));
   });
 
   test("keyset pages continue after their cursor across inserts", () async {
@@ -221,7 +229,7 @@ void main() {
     await insert(id: "two", projectId: "p2");
 
     expect(ids(rows: await page(projectIds: ["p2"])), ["two"]);
-    expect((await page(projectIds: [])).counts, (all: 0, running: 0, unread: 0));
+    expect((await page(projectIds: [])).counts, (all: 0, allFolded: 0, running: 0, unread: 0));
   });
 
   test("every word matches the displayed title or a matching project, literally", () async {
@@ -298,7 +306,54 @@ void main() {
 
     final running = await page(filter: SessionPageFilter.running, runningIds: {"b", "c", "elsewhere"});
     expect(ids(rows: running), ["b", "c"]);
-    expect(running.counts, (all: 3, running: 2, unread: 1));
+    expect(running.counts, (all: 3, allFolded: 3, running: 2, unread: 1));
+  });
+
+  test("the folded count lists each recurring task once, except older runs that keep a row", () async {
+    for (final taskId in ["daily", "other"]) {
+      await db
+          .into(db.scheduledTasksTable)
+          .insert(
+            ScheduledTasksTableCompanion.insert(
+              id: taskId,
+              name: taskId,
+              promptJson: "[]",
+              projectId: "p1",
+              pluginId: "claude",
+              fastMode: false,
+              dedicatedWorktree: false,
+              scheduleJson: "{}",
+              timeZone: "UTC",
+              missedRunPolicy: TaskMissedRunPolicy.runWhenBack,
+              runMode: ScheduledTaskRunModeKind.newSession,
+              autoCompact: false,
+              approvalMode: TaskApprovalMode.ask,
+              enabled: true,
+              createdAt: 1,
+              updatedAt: 1,
+            ),
+          );
+    }
+    await insert(id: "newest", createdAt: 9, taskId: "daily");
+    await insert(id: "settled", createdAt: 8, taskId: "daily");
+    await insert(id: "working", createdAt: 7, taskId: "daily");
+    await insert(id: "cut-off", createdAt: 6, taskId: "daily");
+    await insert(id: "pinned", createdAt: 5, taskId: "daily", pinOrder: 1);
+    await insert(id: "also-settled", createdAt: 4, taskId: "daily");
+    await insert(id: "not-recurring", createdAt: 3, taskId: "other");
+    await insert(id: "not-recurring-older", createdAt: 2, taskId: "other");
+    await insert(id: "plain");
+    await db
+        .into(db.sessionInterruptionsTable)
+        .insert(
+          SessionInterruptionsTableCompanion.insert(sessionId: "cut-off", afterMessageId: "m1", acknowledged: false),
+        );
+
+    final rows = await page(recurringTaskIds: {"daily"}, keptIds: {"working"});
+
+    expect(rows.counts.all, 9);
+    // "settled" and "also-settled" fold into "newest".
+    expect(rows.counts.allFolded, 7);
   });
 
   test("a limit of 0 reads the counts only", () async {

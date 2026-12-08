@@ -60,7 +60,7 @@ void main() {
   }) => AllSessionsRow(
     sending: null,
     scheduledMark: const SessionScheduledMark.none(),
-    recurringTaskId: null,
+    taskFold: null,
     session: testSession(
       id: title,
       title: title,
@@ -112,7 +112,7 @@ void main() {
       (_) => BehaviorSubject.seeded(
         const SessionWindowLoaded(
           sessions: [],
-          counts: SessionPageCounts(all: 0, running: 0, unread: 0),
+          counts: SessionPageCounts(all: 0, allFolded: null, running: 0, unread: 0),
           nextCursor: null,
           loadMore: SessionWindowLoadMore.idle,
           awaitingAnswer: false,
@@ -450,7 +450,7 @@ void main() {
           AllSessionsRow(
             sending: null,
             scheduledMark: const SessionScheduledMark.none(),
-            recurringTaskId: null,
+            taskFold: null,
             session: testSession(
               id: "answer",
               title: "Answer the question",
@@ -512,7 +512,7 @@ void main() {
     final jot = AllSessionsRow(
       sending: null,
       scheduledMark: const SessionScheduledMark.none(),
-      recurringTaskId: null,
+      taskFold: null,
       session: testSession(id: "jot", title: "Jot down ideas", updatedAt: now.millisecondsSinceEpoch),
       project: scratch,
       isRunning: false,
@@ -635,7 +635,9 @@ void main() {
       tester,
     ) async {
       AllSessionsRow taskRow({required String title}) =>
-          row(title: title, updatedAt: now, archivedAt: null, isRunning: false).copyWith(recurringTaskId: "daily");
+          row(title: title, updatedAt: now, archivedAt: null, isRunning: false).copyWith(
+            taskFold: const AllSessionsTaskFold(taskId: "daily", foldedRuns: []),
+          );
       AllSessionsState listing({required List<AllSessionsRow> rows}) => state(
         query: "",
         failure: null,
@@ -2454,7 +2456,7 @@ void main() {
         final renamedRow = AllSessionsRow(
           sending: null,
           scheduledMark: const SessionScheduledMark.none(),
-          recurringTaskId: null,
+          taskFold: null,
           // A pin keeps the session's time; a rename makes it the newest.
           session: pinned
               ? testSession(
@@ -2518,7 +2520,7 @@ void main() {
       return AllSessionsRow(
         sending: null,
         scheduledMark: const SessionScheduledMark.none(),
-        recurringTaskId: null,
+        taskFold: null,
         session: listed.session.copyWith(pinOrder: 1),
         project: project,
         isRunning: isRunning,
@@ -2606,7 +2608,7 @@ void main() {
       return AllSessionsRow(
         sending: null,
         scheduledMark: const SessionScheduledMark.none(),
-        recurringTaskId: null,
+        taskFold: null,
         session: listed.session.copyWith(pinOrder: pinOrder),
         project: project,
         isRunning: false,

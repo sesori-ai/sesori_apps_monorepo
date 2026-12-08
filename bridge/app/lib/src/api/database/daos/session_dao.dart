@@ -4,6 +4,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "../database.dart";
 import "../tables/deleted_sessions_table.dart";
 import "../tables/projects_table.dart";
+import "../tables/session_interruptions_table.dart";
 import "../tables/session_table.dart";
 
 part "session_dao.g.dart";
@@ -40,7 +41,7 @@ typedef SessionPageWord = ({String word, List<String> projectIds});
 typedef SessionPageRows = ({
   List<SessionDto> rows,
   SessionPageKey? nextKey,
-  ({int all, int running, int unread}) counts,
+  ({int all, int allFolded, int running, int unread}) counts,
 });
 
 typedef SessionProjectPathRow = ({
@@ -51,7 +52,7 @@ typedef SessionProjectPathRow = ({
   String directory,
 });
 
-@DriftAccessor(tables: [SessionTable, ProjectsTable, DeletedSessionsTable])
+@DriftAccessor(tables: [SessionTable, ProjectsTable, DeletedSessionsTable, SessionInterruptionsTable])
 class SessionDao(super.attachedDatabase) extends DatabaseAccessor<AppDatabase> with _$SessionDaoMixin {
   static const _ownerIdentity = "local";
   static const _writeBatchSize = 500;
@@ -594,6 +595,10 @@ class SessionDao(super.attachedDatabase) extends DatabaseAccessor<AppDatabase> w
   /// archived pages ignore it. The
   /// scope is the mode's roots in [projectIds] matching every one of [words];
   /// the [filter] narrows only the page, not the counts.
+  ///
+  /// The folded count lists each of [recurringTaskIds]' unpinned runs as one
+  /// row, its newest run's, except an older run in [keptIds] or with an
+  /// unacknowledged interruption, which keeps a row of its own.
   Future<SessionPageRows> getSessionPage({
     required SessionPageMode mode,
     required bool pinnedFirst,
@@ -601,6 +606,8 @@ class SessionDao(super.attachedDatabase) extends DatabaseAccessor<AppDatabase> w
     required List<SessionPageWord> words,
     required SessionPageFilter filter,
     required Set<String> runningIds,
+    required Set<String> recurringTaskIds,
+    required Set<String> keptIds,
     required SessionPageKey? after,
     required int limit,
   }) {
@@ -639,8 +646,10 @@ class SessionDao(super.attachedDatabase) extends DatabaseAccessor<AppDatabase> w
                 ..addColumns([all, runningCount, unreadCount])
                 ..where(scope))
               .getSingle();
+      final allCount = counts.read(all) ?? 0;
       final pageCounts = (
-        all: counts.read(all) ?? 0,
+        all: allCount,
+        allFolded: allCount - await _foldedRunCount(scope: scope, recurringTaskIds: recurringTaskIds, keptIds: keptIds),
         running: counts.read(runningCount) ?? 0,
         unread: counts.read(unreadCount) ?? 0,
       );
@@ -689,6 +698,39 @@ class SessionDao(super.attachedDatabase) extends DatabaseAccessor<AppDatabase> w
           : null;
       return (rows: page, nextKey: nextKey, counts: pageCounts);
     });
+  }
+
+  /// How many of [scope]'s rows fold into a newer run of the same recurring
+  /// task, as described on [getSessionPage].
+  Future<int> _foldedRunCount({
+    required Expression<bool> scope,
+    required Set<String> recurringTaskIds,
+    required Set<String> keptIds,
+  }) async {
+    final table = sessionTable;
+    final interruptions = sessionInterruptionsTable;
+    final kept =
+        table.sessionId.isIn(keptIds) |
+        table.sessionId.isInQuery(
+          selectOnly(interruptions)
+            ..addColumns([interruptions.sessionId])
+            ..where(interruptions.acknowledged.equals(false)),
+        );
+    final runs =
+        await (selectOnly(table)
+              ..addColumns([table.scheduledTaskId, kept])
+              ..where(scope & table.pinOrder.isNull() & table.scheduledTaskId.isIn(recurringTaskIds))
+              ..orderBy([OrderingTerm.desc(table.createdAt)]))
+            .get();
+    final listedTaskIds = <String>{};
+    var folded = 0;
+    for (final run in runs) {
+      // The newest run of each task is its row.
+      if (run.read(table.scheduledTaskId) case final taskId? when !listedTaskIds.add(taskId)) {
+        if (!(run.read(kept) ?? false)) folded++;
+      }
+    }
+    return folded;
   }
 
   /// SQL form of the time SessionCatalogMapper sends as `time.updated`: the
