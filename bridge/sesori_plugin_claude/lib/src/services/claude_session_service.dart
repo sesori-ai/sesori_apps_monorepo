@@ -897,7 +897,6 @@ final class ClaudeSessionService({
       _approvals.cancelForSession(sessionId: sessionId);
       return const PluginAbortAccepted(workKept: false, subAgentsHandled: false);
     }
-    final wasBusy = state.isBusy;
     // The CLI's only stop primitive, `interrupt`, also stops background agents
     // (observed on 2.1.257), so sub-agents can be kept only when no main turn
     // needs interrupting; a `keep` during a live main turn is refused so the
@@ -945,6 +944,9 @@ final class ClaudeSessionService({
         // allowing that transport backlog to enter the next user turn.
         await _processes.teardown(sessionId: sessionId);
       }
+      // Read after the interrupt: a turn that settled while it waited has
+      // already sent its idle.
+      final wasBusy = state.isBusy;
       state.forgetAllTasks();
       if (identical(_turns[sessionId], state)) {
         _completeSelfStartedTurn(state: state);

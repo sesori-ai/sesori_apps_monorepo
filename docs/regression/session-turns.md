@@ -393,9 +393,10 @@ defaults and queued client sends coherent.
   stays main-agent work, since the CLI announces foreground shells with the
   same frame. Background sub-agents alone report as running child sessions
   with the main agent stopped. A task a sub-agent runs itself
-  (`owned_by_subagent`, such as its own Bash call) keeps the session busy,
-  even after that sub-agent ends; it is listed as a background command only
-  once no sub-agent runs, and its completion opens no main-agent wake-up turn:
+  (`owned_by_subagent`, such as its own Bash call) is that sub-agent's work
+  while any sub-agent runs. A shell it leaves running is listed as a
+  background command only once no sub-agent runs, and then leaves the session
+  idle like any other shell. Its completion opens no main-agent wake-up turn:
   the CLI delivers it to the sub-agent. A
   sub-agent's busy or idle status and an API retry's start or recovery each
   republish the summary, so the list's background-task count and Retrying
@@ -417,7 +418,7 @@ defaults and queued client sends coherent.
   `stop_task`; the CLI ends the shell with `status: stopped`, which opens no
   wake-up turn and, after the turn already ended, no second idle. A command
   that already ended answers `stopped`. A harness without the capability
-  answers a failure. Failure signal: a stopped command stays listed, starts a
+  answers `refused` with a sentence saying it cannot stop the command. Failure signal: a stopped command stays listed, starts a
   wake-up turn, or sends a second completion push.
 - When a resumed Claude process closes a background task its transcript left
   running (`task_notification` with `reason: unfinished_at_resume`), the CLI

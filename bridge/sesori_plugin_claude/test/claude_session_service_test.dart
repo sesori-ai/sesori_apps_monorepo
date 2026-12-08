@@ -267,6 +267,23 @@ void main() {
       expect(harness.repository.isResident(sessionId: testSessionId), isFalse);
     });
 
+    test("a turn that ends while a stop waits for it goes idle once", () async {
+      unawaited(harness.enqueue("first"));
+      final process = await harness.firstProcess;
+      await waitForFrame(process, "user");
+
+      final abort = harness.service.abort(sessionId: testSessionId, subAgents: PluginAbortSubAgentPolicy.stop);
+      final interrupt = await _waitForControlSubtype(process, "interrupt");
+      process.emitControlResponse(requestId: interrupt.field<String>("request_id"), payload: const {});
+      await pump();
+      process.emit(_result());
+      await abort;
+      await harness.waitForIdle();
+      await pump();
+
+      expect(harness.events.whereType<BridgeSseSessionIdle>(), hasLength(1));
+    });
+
     test("holds a prompt accepted during abort for a fresh process", () async {
       unawaited(harness.enqueue("first"));
       final first = await harness.firstProcess;

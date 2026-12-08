@@ -667,8 +667,8 @@ V1 PATH behavior is unchanged (minimum 1.14.0). Managed v1 upgrades migrate the 
 
 A shell an agent leaves running after its turn ends (Claude's `Bash` with `run_in_background`, for example) is
 listed in the active-session summary as a background command, so the session reads as waiting on that command
-rather than working, and **Stop** on its row ends just that command. The session is idle meanwhile on every harness:
-the reply is done, so the composer shows Send and the completion push has fired. Verified 2026-12-08 on Claude Code
+rather than working, and **Stop** on its row ends just that command. On every harness that lists them, the session is idle
+meanwhile: the reply is done, so the composer shows Send and the completion push has fired. Verified 2026-12-08 on Claude Code
 2.1.335.
 
 | Harness | Listed while running | Stop one |

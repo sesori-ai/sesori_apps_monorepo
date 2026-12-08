@@ -8,8 +8,9 @@ part "active_session.g.dart";
 ///
 /// A session is considered active when either the main agent or any of its
 /// direct child tasks are running, or a command it left running in the
-/// background still runs. Only direct descendants are tracked — deeper
-/// nesting is ignored.
+/// background still runs. Such a command alone does not make the session
+/// Running, though an archive still stops it. Only direct descendants are
+/// tracked — deeper nesting is ignored.
 @Freezed(fromJson: true, toJson: true)
 sealed class ActiveSession with _$ActiveSession {
   const factory({
