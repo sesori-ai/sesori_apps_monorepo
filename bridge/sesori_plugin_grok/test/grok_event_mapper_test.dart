@@ -321,6 +321,47 @@ void main() {
       );
       final part = events.whereType<BridgeSseMessagePartUpdated>().single.part;
       expect(part, isA<PluginMessagePartTool>());
+      expect((part as PluginMessagePartTool).sesoriTool, isNull);
+    });
+
+    test("a use_tool call to a Sesori MCP tool is marked", () {
+      final events = mapper.map(
+        const AcpNotification(
+          method: "session/update",
+          params: {
+            "sessionId": _root,
+            "update": {
+              "sessionUpdate": "tool_call",
+              "toolCallId": "call-sesori",
+              "title": "use_tool",
+              "rawInput": {"tool_name": "sesori_bridge__send_page", "arguments": <String, dynamic>{}},
+              "_meta": {
+                "x.ai/tool": {"name": "use_tool", "kind": "other"},
+              },
+            },
+          },
+        ),
+      );
+      final part = events.whereType<BridgeSseMessagePartUpdated>().single.part;
+      expect((part as PluginMessagePartTool).sesoriTool, "send_page");
+    });
+
+    test("only a use_tool call to a Sesori MCP tool is Sesori's", () {
+      for (final (toolName, metaName, expected) in [
+        ("sesori_bridge__message_agent", "use_tool", "message_agent"),
+        ("github__search", "use_tool", null),
+        ("sesori_bridge__send_page", "run_terminal_command", null),
+      ]) {
+        final update = {
+          "sessionUpdate": "tool_call_update",
+          "toolCallId": "call",
+          "rawInput": {"tool_name": toolName},
+          "_meta": {
+            "x.ai/tool": {"name": metaName, "kind": "other"},
+          },
+        };
+        expect(mapper.sesoriToolForToolUpdate(update: update), expected, reason: "$metaName $toolName");
+      }
     });
   });
 

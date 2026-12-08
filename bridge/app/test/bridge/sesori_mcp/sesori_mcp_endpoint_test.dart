@@ -318,6 +318,7 @@ void main() {
               output: "a.txt",
               error: null,
             ),
+            sesoriTool: null,
           ),
         );
       }

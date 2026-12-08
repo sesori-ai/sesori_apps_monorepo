@@ -253,6 +253,7 @@ void main() {
             sessionUpdateNormalizer: null,
             shellCommandResolver: null,
             toolNameResolver: null,
+            sesoriToolResolver: null,
             sessionId: "replay-root",
             agentId: CursorPlugin.pluginId,
             initialUserMessage: null,

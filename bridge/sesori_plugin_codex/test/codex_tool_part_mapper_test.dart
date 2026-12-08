@@ -20,6 +20,7 @@ void main() {
           output: "hello",
           time: null,
           attachments: const [],
+          sesoriTool: null,
         ),
       ) as PluginMessagePartTool;
 
@@ -48,6 +49,7 @@ void main() {
           output: null,
           time: null,
           attachments: const [],
+          sesoriTool: null,
         ),
       ) as PluginMessagePartTool;
 

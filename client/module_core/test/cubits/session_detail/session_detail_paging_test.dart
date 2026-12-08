@@ -560,6 +560,7 @@ void main() {
           shellCommand: "make",
           attachments: [],
         ),
+        sesoriTool: null,
       );
       sessionEvents.add(const SesoriMessagePartUpdated(part: running));
       await pumpEventQueue();
@@ -580,6 +581,7 @@ void main() {
               shellCommand: "make",
               attachments: [],
             ),
+            sesoriTool: null,
           ),
         ),
       );

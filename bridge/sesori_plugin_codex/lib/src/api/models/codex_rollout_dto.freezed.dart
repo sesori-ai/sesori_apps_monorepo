@@ -3265,12 +3265,16 @@ $CodexRolloutItemMetadataDtoCopyWith<$Res>? get metadata {
 @JsonSerializable(createToJson: false)
 
 class CodexRolloutFunctionCallDto implements CodexRolloutResponseItemDto {
-  const CodexRolloutFunctionCallDto({required this.id, @JsonKey(name: "call_id") required this.callId, required this.name, required this.arguments, @JsonKey(name: "internal_chat_message_metadata_passthrough") required this.metadata,  String? $type}): $type = $type ?? 'function_call';
+  const CodexRolloutFunctionCallDto({required this.id, @JsonKey(name: "call_id") required this.callId, required this.name, required this.namespace, required this.arguments, @JsonKey(name: "internal_chat_message_metadata_passthrough") required this.metadata,  String? $type}): $type = $type ?? 'function_call';
   factory CodexRolloutFunctionCallDto.fromJson(Map<String, dynamic> json) => _$CodexRolloutFunctionCallDtoFromJson(json);
 
  final  String? id;
 @JsonKey(name: "call_id") final  String callId;
  final  String name;
+/// The namespace [name] lives in, such as `mcp__<server>` for an MCP
+/// tool. Older Codex versions wrote the flat `mcp__<server>__<tool>` as
+/// [name] and no namespace.
+ final  String? namespace;
  final  String arguments;
 @JsonKey(name: "internal_chat_message_metadata_passthrough") final  CodexRolloutItemMetadataDto? metadata;
 
@@ -3288,18 +3292,18 @@ $CodexRolloutFunctionCallDtoCopyWith<CodexRolloutFunctionCallDto> get copyWith =
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is CodexRolloutFunctionCallDto&&(identical(other.id, id) || other.id == id)&&(identical(other.callId, callId) || other.callId == callId)&&(identical(other.name, name) || other.name == name)&&(identical(other.arguments, arguments) || other.arguments == arguments)&&(identical(other.metadata, metadata) || other.metadata == metadata));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is CodexRolloutFunctionCallDto&&(identical(other.id, id) || other.id == id)&&(identical(other.callId, callId) || other.callId == callId)&&(identical(other.name, name) || other.name == name)&&(identical(other.namespace, namespace) || other.namespace == namespace)&&(identical(other.arguments, arguments) || other.arguments == arguments)&&(identical(other.metadata, metadata) || other.metadata == metadata));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,callId,name,arguments,metadata);
+    return Object.hash(runtimeType,id,callId,name,namespace,arguments,metadata);
 }
 
 @override
 String toString() {
-    return 'CodexRolloutResponseItemDto.functionCall(id: $id, callId: $callId, name: $name, arguments: $arguments, metadata: $metadata)';
+    return 'CodexRolloutResponseItemDto.functionCall(id: $id, callId: $callId, name: $name, namespace: $namespace, arguments: $arguments, metadata: $metadata)';
 }
 
 
@@ -3310,7 +3314,7 @@ abstract mixin class $CodexRolloutFunctionCallDtoCopyWith<$Res> implements $Code
   factory $CodexRolloutFunctionCallDtoCopyWith(CodexRolloutFunctionCallDto value, $Res Function(CodexRolloutFunctionCallDto) _then) = _$CodexRolloutFunctionCallDtoCopyWithImpl;
 @useResult
 $Res call({
- String? id,@JsonKey(name: "call_id") String callId, String name, String arguments,@JsonKey(name: "internal_chat_message_metadata_passthrough") CodexRolloutItemMetadataDto? metadata
+ String? id,@JsonKey(name: "call_id") String callId, String name, String? namespace, String arguments,@JsonKey(name: "internal_chat_message_metadata_passthrough") CodexRolloutItemMetadataDto? metadata
 });
 
 
@@ -3327,12 +3331,13 @@ class _$CodexRolloutFunctionCallDtoCopyWithImpl<$Res>
 
 /// Create a copy of CodexRolloutResponseItemDto
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? id = freezed,Object? callId = null,Object? name = null,Object? arguments = null,Object? metadata = freezed,}) {
+@pragma('vm:prefer-inline') $Res call({Object? id = freezed,Object? callId = null,Object? name = null,Object? namespace = freezed,Object? arguments = null,Object? metadata = freezed,}) {
   return _then(CodexRolloutFunctionCallDto(
 id: freezed == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String?,callId: null == callId ? _self.callId : callId // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
-as String,arguments: null == arguments ? _self.arguments : arguments // ignore: cast_nullable_to_non_nullable
+as String,namespace: freezed == namespace ? _self.namespace : namespace // ignore: cast_nullable_to_non_nullable
+as String?,arguments: null == arguments ? _self.arguments : arguments // ignore: cast_nullable_to_non_nullable
 as String,metadata: freezed == metadata ? _self.metadata : metadata // ignore: cast_nullable_to_non_nullable
 as CodexRolloutItemMetadataDto?,
   ));

@@ -537,6 +537,33 @@ void main() {
       }
     });
 
+    test("marks only calls to Sesori's MCP tools", () {
+      final messages = mapper.map(
+        sessionId: sessionId,
+        entries: [
+          _message(
+            id: "assistant",
+            parentId: null,
+            message: const PiAgentMessageDto.assistant(
+              content: [
+                PiContentDto.toolCall(id: "tool-1", name: "mcp__sesori_bridge__send_page", arguments: null),
+                PiContentDto.toolCall(id: "tool-2", name: "read", arguments: null),
+              ],
+              provider: null,
+              model: null,
+              stopReason: PiAssistantStopReason.stop,
+              errorMessage: null,
+              timestamp: 2,
+            ),
+          ),
+        ],
+        leafId: "assistant",
+      );
+
+      final tools = messages.single.parts.where((part) => part.type == PluginMessagePartType.tool);
+      expect(tools.map((part) => part.sesoriTool), ["send_page", null]);
+    });
+
     test("cold-decodes hidden context and preserves unmarked external user text", () {
       const codec = PiPersistedUserTextCodec();
       final messages = mapper.map(

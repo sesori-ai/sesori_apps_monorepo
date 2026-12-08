@@ -131,6 +131,8 @@ class const MessagePartMapper() {
       messageID: raw.messageID,
       tool: raw.tool,
       state: _mapToolState(tool: raw.tool, state: raw.state),
+      // OpenCode 1 never gets Sesori's tools.
+      sesoriTool: null,
     ),
     SubtaskPart() => PluginMessagePart.subtask(
       id: raw.id,

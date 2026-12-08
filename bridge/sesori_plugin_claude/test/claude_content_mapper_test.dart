@@ -147,6 +147,19 @@ void main() {
       expect(parts, everyElement(predicate<PluginMessagePart>((part) => part.messageID == "message-1")));
     });
 
+    test("marks only Sesori's own MCP tools", () {
+      final parts = mapper.mapParts(
+        sessionId: "session-1",
+        messageId: "message-1",
+        content: [
+          for (final name in ["mcp__sesori_bridge__send_page", "mcp__github__send_page", "Read"])
+            {"type": "tool_use", "id": name, "name": name, "input": const <String, Object?>{}},
+        ],
+      );
+
+      expect(parts.map((part) => part.sesoriTool), ["send_page", null, null]);
+    });
+
     test("retains only explicit Bash commands as shell command data", () {
       final parts = mapper.mapParts(
         sessionId: "session-1",

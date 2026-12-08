@@ -26,6 +26,7 @@ class DeepSeekHistoryRepository({
       sessionUpdateNormalizer: eventMapper.normalizeSessionUpdate,
       shellCommandResolver: eventMapper.shellCommandForToolUpdate,
       toolNameResolver: eventMapper.toolNameForToolUpdate,
+      sesoriToolResolver: eventMapper.sesoriToolForToolUpdate,
       sessionId: sessionId,
       agentId: pluginId,
       initialUserMessage: null,

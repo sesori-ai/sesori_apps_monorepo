@@ -1,7 +1,13 @@
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 import "acp_event_mapper.dart"
-    show AcpEventMapper, AcpHaltNotice, AcpSessionUpdateNormalizer, AcpShellCommandResolver, AcpToolNameResolver;
+    show
+        AcpEventMapper,
+        AcpHaltNotice,
+        AcpSesoriToolResolver,
+        AcpSessionUpdateNormalizer,
+        AcpShellCommandResolver,
+        AcpToolNameResolver;
 import "acp_protocol.dart" show AcpMethods;
 import "acp_stdio_client.dart" show AcpNotification;
 import "repositories/mappers/acp_content_mapper.dart";
@@ -58,6 +64,9 @@ class AcpReplayCollector({
 
   /// The live mapper's tool-name hook. Null keeps the standard ACP name.
   required final AcpToolNameResolver? toolNameResolver,
+
+  /// The live mapper's Sesori-tool hook. Null marks no tool as Sesori's.
+  required final AcpSesoriToolResolver? sesoriToolResolver,
 
   /// Overrides a replayed user's ACP message id with backend authority.
   required final AcpReplayUserMessageIdOverride? messageIdOverride,
@@ -140,6 +149,7 @@ class AcpReplayCollector({
               tool: toolNameResolver?.call(update: update) ?? _contentMapper.toolName(update: update),
               title: _toolTitle(update),
               shellCommand: shellCommandResolver?.call(update: update),
+              sesoriTool: sesoriToolResolver?.call(update: update),
               status: mappedStatus ?? PluginToolStatus.pending,
               contentTracker: contentTracker,
               hasExplicitKind: hasKind,
@@ -154,6 +164,7 @@ class AcpReplayCollector({
           }
           draft.title ??= _toolTitle(update);
           draft.shellCommand ??= shellCommandResolver?.call(update: update);
+          draft.sesoriTool ??= sesoriToolResolver?.call(update: update);
           if (!draft.hasExplicitStatus && mappedStatus != null) {
             draft.status = mappedStatus;
           }
@@ -187,6 +198,7 @@ class AcpReplayCollector({
               tool: toolNameResolver?.call(update: update) ?? _contentMapper.toolName(update: update),
               title: _toolTitle(update),
               shellCommand: shellCommandResolver?.call(update: update),
+              sesoriTool: sesoriToolResolver?.call(update: update),
               status: mappedStatus ?? PluginToolStatus.pending,
               contentTracker: contentTracker,
               hasExplicitKind: hasKind,
@@ -213,6 +225,7 @@ class AcpReplayCollector({
         }
         if (update.containsKey("title")) draft.title = _toolTitle(update);
         draft.shellCommand = shellCommandResolver?.call(update: update) ?? draft.shellCommand;
+        draft.sesoriTool = sesoriToolResolver?.call(update: update) ?? draft.sesoriTool;
         draft.contentTracker.apply(mutation: contentMutation);
     }
   }
@@ -580,6 +593,7 @@ class AcpReplayCollector({
         error: tool.status == PluginToolStatus.error ? content.output : null,
         attachments: content.attachments,
       ),
+      sesoriTool: tool.sesoriTool,
     );
     return materializationToolPartReplacement?.call(toolCallId: toolId, toolPart: toolPart) ?? toolPart;
   }
@@ -760,6 +774,7 @@ final class const _PendingAssistantContent({
 
 class _ToolDraft({
   required var String? shellCommand,
+  required var String? sesoriTool,
   required var String tool,
   required var String? title,
   required var PluginToolStatus status,

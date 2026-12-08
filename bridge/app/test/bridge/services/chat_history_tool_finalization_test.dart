@@ -172,6 +172,7 @@ void main() {
               MessageAttachment.inlineImage(mime: "image/png", base64: base64Encode(imageBytes), filename: "a.png"),
             ],
           ),
+          sesoriTool: null,
         ),
       );
 
@@ -460,6 +461,7 @@ MessagePart _toolPart({
   messageID: messageId,
   tool: "Edit",
   state: ToolState(status: status, title: shellCommand, shellCommand: shellCommand, output: output, error: null),
+  sesoriTool: null,
 );
 
 MessagePart _subtaskPart({required String id, required String messageId, required ToolStatus? status}) =>

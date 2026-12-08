@@ -15,6 +15,7 @@ import "../../models/claude_compact_metadata.dart";
 import "../../models/claude_message_origin_kind.dart";
 import "../../models/claude_task_notification.dart";
 import "../claude_backend_catalog_repository.dart";
+import "claude_sesori_tool_mapper.dart";
 import "claude_shell_command_mapper.dart";
 import "claude_task_status_mapping.dart";
 import "claude_tool_title_mapper.dart";
@@ -281,6 +282,7 @@ final class const ClaudeContentMapper() {
         error: status == PluginToolStatus.error ? notification.summary : null,
         attachments: const [],
       ),
+      sesoriTool: null,
     );
   }
 
@@ -608,6 +610,7 @@ final class const ClaudeContentMapper() {
           error: null,
           attachments: const [],
         ),
+        sesoriTool: ClaudeSesoriToolMapper.map(name: name),
       ),
       ClaudeMappedToolResultContentBlock(:final toolUseId, :final output, :final isError, :final attachments) =>
         PluginMessagePart.tool(
@@ -623,6 +626,7 @@ final class const ClaudeContentMapper() {
             error: isError ? output : null,
             attachments: attachments,
           ),
+          sesoriTool: null,
         ),
       ClaudeMappedImageContentBlock(:final attachment) => PluginMessagePart.file(
         id: fallbackId,

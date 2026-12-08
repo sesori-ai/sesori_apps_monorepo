@@ -61,6 +61,7 @@ MessagePart _tool({required ToolStatus status}) => MessagePart.tool(
   messageID: "a",
   tool: "read",
   state: ToolState(status: status, title: null, shellCommand: null, output: null, error: null),
+  sesoriTool: null,
 );
 
 /// The activity over [messages], with the inputs the message list passes.

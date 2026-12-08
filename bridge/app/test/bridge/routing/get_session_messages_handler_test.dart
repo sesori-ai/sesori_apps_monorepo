@@ -178,6 +178,7 @@ void main() {
                 error: null,
                 attachments: [],
               ),
+              sesoriTool: null,
             ),
           ],
         ),

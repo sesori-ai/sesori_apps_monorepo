@@ -183,6 +183,7 @@ class CodexToolLifecycleTracker({
           turnId: turnId,
           chronologySegment: thread.chronologySegment,
           isRolloutCall: false,
+          sesoriTool: null,
         ),
       );
       tool.turnId ??= turnId;
@@ -340,6 +341,7 @@ class CodexToolLifecycleTracker({
           turnId: null,
           chronologySegment: thread.chronologySegment,
           isRolloutCall: false,
+          sesoriTool: null,
         ),
       );
       tool.time ??= time;
@@ -388,6 +390,7 @@ class CodexToolLifecycleTracker({
           turnId: effectiveTurnId,
           chronologySegment: thread.chronologySegment,
           isRolloutCall: true,
+          sesoriTool: call.sesoriTool,
         ),
       );
       tool.time ??= time;
@@ -522,6 +525,7 @@ class CodexToolLifecycleTracker({
         turnId: null,
         chronologySegment: thread.chronologySegment,
         isRolloutCall: false,
+        sesoriTool: null,
       ),
     );
     tool.time ??= time;
@@ -755,6 +759,7 @@ class _TrackedTool({
   required var String? turnId,
   required final int chronologySegment,
   required final bool isRolloutCall,
+  required final String? sesoriTool,
 }) {
   PluginToolStatus status = PluginToolStatus.running;
   String? shellCommand;
@@ -775,5 +780,6 @@ class _TrackedTool({
     output: rolloutOutput ?? appServerOutput,
     time: time,
     attachments: attachments,
+    sesoriTool: sesoriTool,
   );
 }

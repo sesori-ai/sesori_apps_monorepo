@@ -47,6 +47,7 @@ SequencedMessage _runningTool({required int seq}) => (
           output: null,
           error: null,
         ),
+        sesoriTool: null,
       ),
     ],
   ),

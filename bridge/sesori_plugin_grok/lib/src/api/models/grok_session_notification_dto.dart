@@ -1,5 +1,6 @@
 import "package:freezed_annotation/freezed_annotation.dart";
-import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
+    show Log, sesoriMcpServerName, sesoriToolNameAfter;
 
 import "../../models/grok_subagent_status.dart";
 
@@ -29,6 +30,18 @@ abstract final class GrokSessionProtocol() {
   static bool isCompactCommand({required String? text}) =>
       text != null && (text == _compactCommand || text.startsWith("$_compactCommand "));
   static const String spawnSubagentToolName = "spawn_subagent";
+
+  /// Grok runs MCP tools through its `use_tool` tool, whose input names the
+  /// tool as `<server>__<tool>`.
+  static const String useToolName = "use_tool";
+  static const String _sesoriToolPrefix = "${sesoriMcpServerName}__";
+
+  /// The bare Sesori tool name a `use_tool` input's [toolName] runs, or null.
+  /// Sesori's tool names are snake case without a double underscore, so a
+  /// tool of another server whose name only starts with `sesori_bridge` never
+  /// matches.
+  static String? sesoriToolOfUseTool({required String toolName}) =>
+      sesoriToolNameAfter(prefix: _sesoriToolPrefix, qualifiedName: toolName);
   static const String defaultSubagentType = "general-purpose";
   static const String autonomousTurnPromptPrefix = "subagent-completed-";
 

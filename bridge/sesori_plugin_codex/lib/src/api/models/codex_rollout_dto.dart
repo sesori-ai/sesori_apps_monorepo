@@ -339,6 +339,11 @@ sealed class CodexRolloutResponseItemDto with _$CodexRolloutResponseItemDto {
     required String? id,
     @JsonKey(name: "call_id") required String callId,
     required String name,
+
+    /// The namespace [name] lives in, such as `mcp__<server>` for an MCP
+    /// tool. Older Codex versions wrote the flat `mcp__<server>__<tool>` as
+    /// [name] and no namespace.
+    required String? namespace,
     required String arguments,
     @JsonKey(name: "internal_chat_message_metadata_passthrough") required CodexRolloutItemMetadataDto? metadata,
   }) = CodexRolloutFunctionCallDto;

@@ -1531,6 +1531,7 @@ void main() {
           MessageAttachment.metadata(mime: "image/png", filename: "screenshot.png"),
         ],
       ),
+      sesoriTool: null,
     );
     if (part is! MessagePartTool) fail("MessagePart.tool returned a non-tool variant");
 
@@ -1570,6 +1571,7 @@ void main() {
         error: null,
         attachments: [],
       ),
+      sesoriTool: null,
     );
     if (part is! MessagePartTool) fail("MessagePart.tool returned a non-tool variant");
 
