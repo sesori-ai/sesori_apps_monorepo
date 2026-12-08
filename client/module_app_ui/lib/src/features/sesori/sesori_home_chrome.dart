@@ -144,6 +144,8 @@ class const _TabItem({
       selected: isSelected,
       label: count > 0 ? context.loc.sesoriTabWaiting(label, count) : label,
       excludeSemantics: true,
+      // The excluded gesture's tap, so screen readers can switch tabs.
+      onTap: onTap,
       child: GestureDetector(
         key: Key("sesori-tab-${tab.name}"),
         behavior: HitTestBehavior.opaque,

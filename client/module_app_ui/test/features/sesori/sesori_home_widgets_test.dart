@@ -54,6 +54,21 @@ void main() {
 
       expect(tapped, SesoriTab.todos);
     });
+
+    testWidgets("lets screen readers switch tabs", (tester) async {
+      final semantics = tester.ensureSemantics();
+      SesoriTab? tapped;
+      await tester.pumpWidget(
+        _app(
+          child: SesoriTabBar(selected: SesoriTab.chat, counts: null, onSelect: (tab) => tapped = tab),
+        ),
+      );
+
+      tester.semantics.tap(find.semantics.byLabel("Questions"));
+
+      expect(tapped, SesoriTab.questions);
+      semantics.dispose();
+    });
   });
 
   testWidgets("header actions sit at the right edge, clear of only the platform's side inset", (tester) async {
@@ -82,6 +97,7 @@ void main() {
         setup: setup,
         onUse: ({required pluginId}) => onUse(pluginId),
         onOpenHarnessSettings: () {},
+        onOpenSessions: () {},
       ),
     );
 
@@ -120,6 +136,26 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text("Couldn't start Sesori on Codex. Try again or pick another."), findsOneWidget);
+    });
+
+    testWidgets("with no AI to pick, leads to harness setup or the session list", (tester) async {
+      final taps = <String>[];
+      await tester.pumpWidget(
+        _app(
+          child: SesoriFirstRunView(
+            harnesses: const [],
+            setup: const SesoriFirstRunSetup.idle(),
+            onUse: ({required pluginId}) {},
+            onOpenHarnessSettings: () => taps.add("settings"),
+            onOpenSessions: () => taps.add("sessions"),
+          ),
+        ),
+      );
+
+      await tester.tap(find.byKey(const Key("sesori-first-run-set-up-ai")));
+      await tester.tap(find.byKey(const Key("sesori-first-run-open-sessions")));
+
+      expect(taps, ["settings", "sessions"]);
     });
   });
 }

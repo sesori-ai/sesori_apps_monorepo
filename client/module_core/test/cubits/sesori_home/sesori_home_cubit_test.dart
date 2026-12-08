@@ -223,13 +223,65 @@ void main() {
           setup: SesoriFirstRunSetup.failed(pluginId: "codex"),
         ),
       );
+      // A profile the bridge kept from the failed setup would open its chat.
+      verify(() => profileService.refresh()).called(1);
       await cubit.setUp(profileName: "Main", pluginId: "codex");
       verify(() => profileService.setUp(profileName: "Main", pluginId: "codex")).called(2);
     });
+
+    test("a failure from a pick the screen no longer shows leaves the new pick alone", () async {
+      final firstAnswer = Completer<ApiResponse<SesoriState>>();
+      when(
+        () => profileService.setUp(profileName: "Main", pluginId: "codex"),
+      ).thenAnswer((_) => firstAnswer.future);
+      when(
+        () => profileService.setUp(profileName: "Main", pluginId: "claude"),
+      ).thenAnswer((_) => Completer<ApiResponse<SesoriState>>().future);
+      computer.add(_notSetUp);
+      final cubit = createCubit();
+      final firstPick = cubit.setUp(profileName: "Main", pluginId: "codex");
+      // A reconnect resets the screen, and the user picks again.
+      computer
+        ..add(const SesoriComputerState.pending())
+        ..add(_notSetUp);
+      await pumpEventQueue();
+      unawaited(cubit.setUp(profileName: "Main", pluginId: "claude"));
+
+      firstAnswer.complete(ApiResponse.error(ApiError.generic()));
+      await firstPick;
+
+      expect(
+        cubit.state,
+        const SesoriHomeState.firstRun(
+          eligibleHarnesses: [_harness],
+          setup: SesoriFirstRunSetup.settingUp(pluginId: "claude"),
+        ),
+      );
+    });
   });
 
-  test("retry loads Sesori again", () async {
-    await createCubit().retry();
+  test("keeps a count change that lands while the counts load", () async {
+    final load = Completer<ApiResponse<InboxCounts>>();
+    when(() => inboxRepository.loadCounts(profileId: "main")).thenAnswer((_) => load.future);
+    computer.add(_ready(profile: _main));
+    final cubit = createCubit();
+
+    countChanges.add(const InboxCounts(profileId: "main", questions: 7, todos: 7));
+    await pumpEventQueue();
+    load.complete(ApiResponse.success(const InboxCounts(profileId: "main", questions: 1, todos: 1)));
+    await pumpEventQueue();
+
+    expect(
+      cubit.state,
+      const SesoriHomeState.chat(
+        profile: _main,
+        counts: InboxCounts(profileId: "main", questions: 7, todos: 7),
+      ),
+    );
+  });
+
+  test("refresh loads Sesori again", () async {
+    await createCubit().refresh();
 
     verify(() => profileService.refresh()).called(1);
   });

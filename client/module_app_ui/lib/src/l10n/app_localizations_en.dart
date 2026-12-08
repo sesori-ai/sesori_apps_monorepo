@@ -5336,7 +5336,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get sesoriFirstRunNone => 'No AI on this computer can run Sesori yet. Set one up in Settings.';
+  String get sesoriFirstRunNone => 'No AI on this computer can run Sesori yet.';
+
+  @override
+  String get sesoriFirstRunSetUpAi => 'Set up an AI';
 
   @override
   String get sesoriFirstRunFooter => 'You can change this later in Settings › Sesori\'s AI.';

@@ -17,7 +17,10 @@ class const SesoriStatusView({
     final leading = this.leading;
     return SafeArea(
       child: Center(
+        // Tabs keep several of these mounted at once; none may take the
+        // route's primary scroll controller.
         child: SingleChildScrollView(
+          primary: false,
           padding: const EdgeInsets.all(PregoSpacing.x2l),
           child: Column(
             mainAxisSize: MainAxisSize.min,

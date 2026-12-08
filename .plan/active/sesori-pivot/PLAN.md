@@ -120,7 +120,7 @@ Side chats (`side_chat`) are **kept**.
   - Profiles are only archived in phase 1, never deleted, so the profile cascades matter only to later deletion.
   - A delete reported by the harness does not delete the bridge row (`SessionEventService` drops it), so the roster row stays; recovering from a harness-side delete would need its own design.
 - **Recovering a lost orchestrator.** If a profile has no orchestrator (setup failed after writing it):
-  - `GET /sesori` flags the profile as `orchestratorMissing`.
+  - `GET /sesori` reports the profile's `orchestrator` as null.
   - The bridge recreates the orchestrator in the same profile with `sesori_profiles.orchestratorPluginId`.
   - Duties, question pages, To-dos, instructions and skills are kept, because they are keyed to the profile. Only the old orchestrator's work list is lost.
   - The user sees a "Sesori restarted" line, from the `sesoriRestarted` notice on the new brief.
@@ -209,7 +209,7 @@ Side chats (`side_chat`) are **kept**.
   - writes the profile row first, so `mint` sees a profile;
   - creates the orchestrator's project-less session with YOLO;
   - sends the opening brief carrying `harnessSet`, which shows as "Sesori now runs on X".
-- `GET /sesori` returns `SesoriState{profiles[{id, name, openCount, orchestratorMissing}], eligibleHarnesses[{pluginId, name, available}]}`. Eligible harnesses come from `injectsSesoriTools`.
+- `GET /sesori` returns `SesoriState{profiles[{id, name, openCount, orchestrator{projectId, sessionId}?}], eligibleHarnesses[{pluginId, name, available}]}`. Eligible harnesses come from `injectsSesoriTools`.
 - `POST /sesori/setup`.
 - **Grant, mechanism (b).** These changes are app-only, so the plugin interface and plugins are out of scope.
   - `BridgeSesoriMcpAccessImpl.mint()` mints `toggles ∪ (hasProfiles ? pivotGroups : ∅)`. It still returns null only when that set is empty.
@@ -405,7 +405,7 @@ Side chats (`side_chat`) are **kept**.
 - `InboxApi` → `InboxRepository` is introduced here for the counts:
   - It consumes the `SesoriInboxCounts` SSE event from `ConnectionService.events`.
   - `SesoriHomeCubit` reads the tab counts from it.
-- A profile flagged `orchestratorMissing` shows "Sesori is restarting…".
+- A profile whose `orchestrator` is null shows "Sesori is restarting…".
 - *Verify:* widget tests; simulator run.
 
 **19 ⚙️ Profile switcher (`module_core`, `module_app_ui`, `app`).** *(Profile PR 2)*

@@ -35,8 +35,9 @@ class SesoriHomeCubit({
     unawaited(_loadCounts());
   }
 
-  /// Loads Sesori again after a failed load.
-  Future<void> retry() => _profileService.refresh();
+  /// Loads Sesori's state on the computer again, such as after a failed load
+  /// or once harness settings close.
+  Future<void> refresh() => _profileService.refresh();
 
   /// Sets Sesori up on the harness [pluginId], with its first profile named
   /// [profileName]. The chat opens once the computer reports Sesori set up; a
@@ -50,7 +51,14 @@ class SesoriHomeCubit({
     if (response case ErrorResponse(:final error)) {
       logw("Could not set Sesori up on $pluginId", error);
       final now = state;
-      if (now is SesoriHomeFirstRun) emit(now.copyWith(setup: SesoriFirstRunSetup.failed(pluginId: pluginId)));
+      // Only the attempt still shown as setting up fails; a reconnect may
+      // have reset the screen since.
+      if (now is SesoriHomeFirstRun && now.setup == SesoriFirstRunSetup.settingUp(pluginId: pluginId)) {
+        emit(now.copyWith(setup: SesoriFirstRunSetup.failed(pluginId: pluginId)));
+      }
+      // The bridge keeps a profile it created before a later step failed;
+      // reloading opens its chat instead of offering a setup it would refuse.
+      await _profileService.refresh();
     }
   }
 
@@ -70,9 +78,12 @@ class SesoriHomeCubit({
     final current = state;
     if (current is! SesoriHomeChat) return;
     final profileId = current.profile.id;
+    final countsBefore = current.counts;
     switch (await _inboxRepository.loadCounts(profileId: profileId)) {
       case SuccessResponse(:final data):
-        _applyCounts(data);
+        // A count change that landed while this loaded is newer than it.
+        final now = state;
+        if (now is SesoriHomeChat && now.counts == countsBefore) _applyCounts(data);
       case ErrorResponse(:final error):
         // The tabs show no counts until the next change or connect.
         logw("Could not load the inbox counts of Sesori profile $profileId", error);

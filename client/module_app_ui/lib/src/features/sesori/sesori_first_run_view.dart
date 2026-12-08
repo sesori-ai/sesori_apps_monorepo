@@ -8,12 +8,14 @@ import "../../extensions/build_context_x.dart";
 
 /// Sesori's first run on a computer: pick the harness its orchestrator runs
 /// on. A harness that is not set up links to its settings instead.
+/// [onOpenSessions] leads to the session list for those not setting up yet.
 class const SesoriFirstRunView({
   super.key,
   required final List<SesoriEligibleHarness> harnesses,
   required final SesoriFirstRunSetup setup,
   required final void Function({required String pluginId}) onUse,
   required final VoidCallback onOpenHarnessSettings,
+  required final VoidCallback onOpenSessions,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -42,12 +44,23 @@ class const SesoriFirstRunView({
             style: prego.textTheme.textXs.medium.copyWith(color: prego.colors.textTertiary),
           ),
           const SizedBox(height: PregoSpacing.sm),
-          if (harnesses.isEmpty)
+          if (harnesses.isEmpty) ...[
             Text(
               loc.sesoriFirstRunNone,
               style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary),
-            )
-          else
+            ),
+            const SizedBox(height: PregoSpacing.md),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: PregoButtonsSolid(
+                key: const Key("sesori-first-run-set-up-ai"),
+                label: loc.sesoriFirstRunSetUpAi,
+                hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
+                size: PregoButtonsSolidSize.md,
+                onPressed: onOpenHarnessSettings,
+              ),
+            ),
+          ] else
             DecoratedBox(
               decoration: BoxDecoration(
                 color: prego.colors.bgSurface1,
@@ -87,6 +100,17 @@ class const SesoriFirstRunView({
           Text(
             loc.sesoriFirstRunFooter,
             style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textTertiary),
+          ),
+          const SizedBox(height: PregoSpacing.md),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: PregoButtonsSolid(
+              key: const Key("sesori-first-run-open-sessions"),
+              label: loc.sesoriOpenSessions,
+              hierarchy: PregoButtonsSolidHierarchy.link,
+              size: PregoButtonsSolidSize.md,
+              onPressed: onOpenSessions,
+            ),
           ),
         ],
       ),

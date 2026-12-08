@@ -9139,8 +9139,14 @@ abstract class AppLocalizations {
   /// No description provided for @sesoriFirstRunNone.
   ///
   /// In en, this message translates to:
-  /// **'No AI on this computer can run Sesori yet. Set one up in Settings.'**
+  /// **'No AI on this computer can run Sesori yet.'**
   String get sesoriFirstRunNone;
+
+  /// No description provided for @sesoriFirstRunSetUpAi.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up an AI'**
+  String get sesoriFirstRunSetUpAi;
 
   /// No description provided for @sesoriFirstRunFooter.
   ///

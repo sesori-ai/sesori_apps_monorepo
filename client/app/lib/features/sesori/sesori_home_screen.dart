@@ -40,12 +40,13 @@ class const _SesoriHomeView({required final SesoriChatBuilder chatBuilder}) exte
     final state = context.watch<SesoriHomeCubit>().state;
     // The classic session list, which also connects a first computer, until
     // Sesori's home covers both.
+    void onOpenSessions() => unawaited(context.pushRoute(const AppRoute.home()));
     final openSessions = PregoButtonsSolid(
       key: const Key("sesori-open-sessions"),
       label: loc.sesoriOpenSessions,
       hierarchy: PregoButtonsSolidHierarchy.link,
       size: PregoButtonsSolidSize.md,
-      onPressed: () => unawaited(context.pushRoute(const AppRoute.home())),
+      onPressed: onOpenSessions,
     );
     final Widget body = switch (state) {
       SesoriHomeLoading() => SesoriStatusView(
@@ -80,7 +81,7 @@ class const _SesoriHomeView({required final SesoriChatBuilder chatBuilder}) exte
             label: loc.sesoriRetry,
             hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
             size: PregoButtonsSolidSize.md,
-            onPressed: () => unawaited(context.read<SesoriHomeCubit>().retry()),
+            onPressed: () => unawaited(context.read<SesoriHomeCubit>().refresh()),
           ),
           openSessions,
         ],
@@ -92,9 +93,8 @@ class const _SesoriHomeView({required final SesoriChatBuilder chatBuilder}) exte
         onUse: ({required pluginId}) => unawaited(
           context.read<SesoriHomeCubit>().setUp(profileName: loc.sesoriDefaultProfileName, pluginId: pluginId),
         ),
-        onOpenHarnessSettings: () => unawaited(
-          context.pushRoute(const AppRoute.settingsHarnesses(presentation: HarnessSettingsPresentation.modal)),
-        ),
+        onOpenHarnessSettings: () => unawaited(_openHarnessSettings(context: context)),
+        onOpenSessions: onOpenSessions,
       ),
       SesoriHomeChat(:final profile, :final counts) => _SesoriChatShell(
         key: const ValueKey("chat"),
@@ -131,6 +131,14 @@ class const _SesoriHomeView({required final SesoriChatBuilder chatBuilder}) exte
       ),
     );
   }
+}
+
+/// Opens harness settings, then loads Sesori again: a harness set up there
+/// becomes one Sesori can use.
+Future<void> _openHarnessSettings({required BuildContext context}) async {
+  final cubit = context.read<SesoriHomeCubit>();
+  await context.pushRoute(const AppRoute.settingsHarnesses(presentation: HarnessSettingsPresentation.modal));
+  if (!cubit.isClosed) await cubit.refresh();
 }
 
 /// The connection banner, growing in and out rather than pushing the page
