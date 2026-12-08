@@ -44,7 +44,9 @@ class LearningRepository({
   static const String _skillFileName = "SKILL.md";
   static const String _frontmatterFence = "---";
   static const int _maxSkillIdLength = 48;
-  static final RegExp _skillIdPattern = RegExp(r"^[a-z0-9]+(?:-[a-z0-9]+)*$");
+
+  /// Skill ids and profile ids alike: names a folder, never a path.
+  static final RegExp _folderNamePattern = RegExp(r"^[a-z0-9]+(?:-[a-z0-9]+)*$");
   static final RegExp _fencePattern = RegExp(r"^---[ \t]*$", multiLine: true);
 
   /// Whether [text] fits in one instructions file.
@@ -56,7 +58,7 @@ class LearningRepository({
   /// Whether [value] has the shape of a skill id, so it names a folder
   /// inside the skills folder and nothing outside it.
   static bool isSkillId({required String value}) =>
-      value.length <= _maxSkillIdLength && _skillIdPattern.hasMatch(value);
+      value.length <= _maxSkillIdLength && _folderNamePattern.hasMatch(value);
 
   /// [member]'s instructions, or null when it has none yet. A file edited by
   /// hand past the cap reads as its first [maxInstructionsBytes] bytes.
@@ -89,6 +91,7 @@ class LearningRepository({
   /// Every skill of [profileId], oldest first. A skill whose file does not
   /// parse is left out, and logged.
   Future<List<SesoriSkill>> skillsOfProfile({required String profileId}) async {
+    if (!_folderNamePattern.hasMatch(profileId)) return [];
     final List<String> names;
     try {
       names = _files.listEntryNames(path: _skillsDirectory(profileId: profileId));
@@ -106,21 +109,18 @@ class LearningRepository({
   }
 
   /// The skill [skillId] of [profileId], or null when there is none or its
-  /// file does not parse, which is logged. A text edited by hand past the
-  /// cap reads cut short.
+  /// file cannot be read or does not parse, which is logged. A text edited
+  /// by hand past the cap reads cut short.
   Future<SesoriSkill?> readSkill({required String profileId, required String skillId}) async {
-    if (!isSkillId(value: skillId)) return null;
+    if (!isSkillId(value: skillId) || !_folderNamePattern.hasMatch(profileId)) return null;
     final path = _skillPath(profileId: profileId, skillId: skillId);
-    final List<int> bytes;
     try {
-      bytes = _files.readFilePrefix(path: path, maxBytes: maxSkillBytes + _maxFrontmatterBytes);
+      final bytes = _files.readFilePrefix(path: path, maxBytes: maxSkillBytes + _maxFrontmatterBytes);
+      return _parseSkill(skillId: skillId, content: utf8.decode(bytes, allowMalformed: true));
     } on PathNotFoundException {
       return null;
-    }
-    try {
-      return _parseSkill(skillId: skillId, content: utf8.decode(bytes, allowMalformed: true));
     } on Object catch (error, stackTrace) {
-      Log.w("Skipping the skill file $path, which does not parse", error, stackTrace);
+      Log.w("Skipping the skill file $path, which cannot be read or does not parse", error, stackTrace);
       return null;
     }
   }
@@ -128,12 +128,18 @@ class LearningRepository({
   /// Stores [skill] in [profileId], replacing the one of its id whole.
   Future<void> writeSkill({required String profileId, required SesoriSkill skill}) async {
     if (!isSkillId(value: skill.id)) throw ArgumentError.value(skill.id, "skill.id", "Not a skill id");
-    if (!skillFits(text: skill.text)) {
-      throw ArgumentError.value(skill.text.length, "skill.text", "The skill is over $maxSkillBytes bytes");
+    final textBytes = utf8.encode(skill.text).length;
+    if (textBytes > maxSkillBytes) {
+      throw ArgumentError.value(textBytes, "skill.text", "The skill is over $maxSkillBytes bytes");
     }
     final (scope, agents) = switch (skill.audience) {
       SesoriSkillAudienceEveryone(:final returnToAgentIds) => (SkillScope.everyone, returnToAgentIds),
       SesoriSkillAudienceSesori() => (SkillScope.sesori, const <String>[]),
+      SesoriSkillAudienceAgents(:final agentIds) when agentIds.isEmpty => throw ArgumentError.value(
+        agentIds,
+        "skill.audience",
+        "An agent skill needs an agent",
+      ),
       SesoriSkillAudienceAgents(:final agentIds) => (SkillScope.agent, agentIds),
       SesoriSkillAudienceUnknown() => throw ArgumentError.value(skill.audience, "skill.audience", "Not storable"),
     };
@@ -207,8 +213,20 @@ class LearningRepository({
       },
       learnedByAgentId: frontmatter.learnedBy,
       createdAt: frontmatter.createdAt,
-      text: body,
+      text: _cut(text: body),
     );
+  }
+
+  /// [text] cut to its first [maxSkillBytes] bytes, at a character boundary.
+  static String _cut({required String text}) {
+    final bytes = utf8.encode(text);
+    if (bytes.length <= maxSkillBytes) return text;
+    var end = maxSkillBytes;
+    // A UTF-8 continuation byte starts with the bits 10.
+    while (bytes[end] & 0xC0 == 0x80) {
+      end--;
+    }
+    return utf8.decode(bytes.sublist(0, end));
   }
 
   /// Writes [bytes] beside [path], then moves them over it, so an
@@ -228,7 +246,10 @@ class LearningRepository({
     return p.join(_directoryOf(profileId: member.profileId), "instructions", "$fileName.md");
   }
 
-  String _skillsDirectory({required String profileId}) => p.join(_directoryOf(profileId: profileId), "skills");
+  String _skillsDirectory({required String profileId}) {
+    if (!_folderNamePattern.hasMatch(profileId)) throw ArgumentError.value(profileId, "profileId", "Not a profile id");
+    return p.join(_directoryOf(profileId: profileId), "skills");
+  }
 
   String _skillDirectory({required String profileId, required String skillId}) =>
       p.join(_skillsDirectory(profileId: profileId), skillId);

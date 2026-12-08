@@ -156,10 +156,36 @@ void main() {
 
       expect(await learning.readSkill(profileId: "profile-1", skillId: ".."), isNull);
       expect(await learning.readSkill(profileId: "profile-1", skillId: "../x"), isNull);
+      expect(await learning.readSkill(profileId: "..", skillId: "skills"), isNull);
+      expect(await learning.skillsOfProfile(profileId: "../profile-1"), isEmpty);
       await expectLater(
         learning.writeSkill(
           profileId: "profile-1",
           skill: skill(id: "../x"),
+        ),
+        throwsArgumentError,
+      );
+      await expectLater(
+        learning.writeSkill(
+          profileId: "../profile-2",
+          skill: skill(id: "x"),
+        ),
+        throwsArgumentError,
+      );
+    });
+
+    test("skips a SKILL.md it cannot read and refuses an agent skill without agents", () async {
+      Directory(p.join(root.path, "profile-1", "skills", "folder", "SKILL.md")).createSync(recursive: true);
+      await learning.writeSkill(
+        profileId: "profile-1",
+        skill: skill(id: "written"),
+      );
+
+      expect([for (final skill in await learning.skillsOfProfile(profileId: "profile-1")) skill.id], ["written"]);
+      await expectLater(
+        learning.writeSkill(
+          profileId: "profile-1",
+          skill: skill(id: "lonely").copyWith(audience: const SesoriSkillAudience.agents(agentIds: [])),
         ),
         throwsArgumentError,
       );
@@ -179,6 +205,14 @@ void main() {
         throwsArgumentError,
       );
       expect((await learning.readSkill(profileId: "profile-1", skillId: "full"))?.text, "a" * 8192);
+    });
+
+    test("reads a text edited by hand past 8 KB cut at a character", () async {
+      File(p.join(root.path, "profile-1", "skills", "long", "SKILL.md"))
+        ..createSync(recursive: true)
+        ..writeAsStringSync("---\nname: x\ndescription: x\nscope: everyone\ncreatedAt: 1\n---\n\na${"é" * 5000}");
+
+      expect((await learning.readSkill(profileId: "profile-1", skillId: "long"))?.text, "a${"é" * 4095}");
     });
 
     test("names a new skill after its name, numbered when taken", () async {

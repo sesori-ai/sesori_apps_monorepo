@@ -73,7 +73,8 @@ final class const SesoriBrief({
   /// Null while it has none.
   required final String? instructions,
 
-  /// The skills it loads; null while there are none.
+  /// The skills it loads, and for an orchestrator its agents' skill names;
+  /// null while there are none.
   required final String? skillIndex,
 });
 

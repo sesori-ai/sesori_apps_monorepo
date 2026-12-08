@@ -281,8 +281,19 @@ class LearningService({
 
   /// The skills [member] loads, by id, name and description, for its brief
   /// and duty notices; for an orchestrator also each agent's skill names, so
-  /// it can route work. Null when there are none.
+  /// it can route work. Null when there are none, or when the skills cannot
+  /// be listed, which is logged: the index helps, so it never stops a brief
+  /// or notice.
   Future<String?> skillIndex({required SesoriAgent member}) async {
+    try {
+      return await _skillIndex(member: member);
+    } on Object catch (error, stackTrace) {
+      Log.w("Leaving out the skill index of ${member.id}", error, stackTrace);
+      return null;
+    }
+  }
+
+  Future<String?> _skillIndex({required SesoriAgent member}) async {
     final skills = await _learning.skillsOfProfile(profileId: member.profileId);
     final loaded = [
       for (final skill in skills)
