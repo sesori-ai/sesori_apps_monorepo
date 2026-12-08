@@ -12,6 +12,9 @@ class _RecordingRouteDispatcher() implements RouteDispatcher {
   final List<RouteStack> replacedStacks = <RouteStack>[];
 
   @override
+  String get homePath => "/shell-home";
+
+  @override
   void dismissPopups() {}
 
   @override
@@ -55,7 +58,7 @@ void main() {
     open(location: null, keepIfAlreadyShown: true);
 
     expect(routeDispatcher.replacedStacks.single.paths, [
-      const AppRoute.home().buildPath(),
+      "/shell-home",
       const AppRoute.sessionDetail(
         projectId: "project-1",
         projectName: null,
@@ -105,7 +108,7 @@ void main() {
       open(location: "/sessions/project-1/session-1", keepIfAlreadyShown: true, request: taskRequest);
 
       expect(routeDispatcher.replacedStacks.single.paths, [
-        const AppRoute.home().buildPath(),
+        "/shell-home",
         const AppRoute.scheduledTasks().buildPath(),
         const AppRoute.scheduledTaskDetail(taskId: "stk_1").buildPath(),
       ]);

@@ -56,6 +56,25 @@ void main() {
     });
   });
 
+  testWidgets("header actions sit at the right edge, clear of only the platform's side inset", (tester) async {
+    tester.view.physicalSize = const Size(1206, 2622);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    Future<double> settingsRightGap({required double rightInset}) async {
+      tester.view.padding = FakeViewPadding(right: rightInset * 3);
+      await tester.pumpWidget(
+        _app(
+          child: SesoriHomeHeader(profileName: "Main", onAgents: () {}, onCalendar: () {}, onSettings: () {}),
+        ),
+      );
+      return 402 - tester.getRect(find.byKey(const Key("sesori-header-settings"))).right;
+    }
+
+    final gap = await settingsRightGap(rightInset: 0);
+    expect(gap, PregoSpacing.lg);
+    expect(await settingsRightGap(rightInset: 84), gap + 84);
+  });
+
   group("SesoriFirstRunView", () {
     Widget view({required SesoriFirstRunSetup setup, required void Function(String) onUse}) => _app(
       child: SesoriFirstRunView(

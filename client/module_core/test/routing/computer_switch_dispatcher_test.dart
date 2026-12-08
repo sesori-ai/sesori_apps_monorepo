@@ -8,6 +8,9 @@ class _RecordingRouteDispatcher({required final List<String> _calls}) implements
   final List<RouteStack> stacks = [];
 
   @override
+  String get homePath => "/shell-home";
+
+  @override
   void dismissPopups() {}
 
   @override
@@ -18,7 +21,7 @@ class _RecordingRouteDispatcher({required final List<String> _calls}) implements
 }
 
 void main() {
-  test("a switch returns to the Projects root, then selects the computer", () async {
+  test("a switch returns to the shell's home, then selects the computer", () async {
     final calls = <String>[];
     final selectedComputer = _MockSelectedComputerService();
     final routes = _RecordingRouteDispatcher(calls: calls);
@@ -32,6 +35,6 @@ void main() {
     ).switchTo(bridgeId: "br_b", source: ComputerSwitchSource.menu);
 
     expect(calls, ["navigate", "select"]);
-    expect(routes.stacks.single.paths, [const AppRoute.home().buildPath()]);
+    expect(routes.stacks.single.paths, ["/shell-home"]);
   });
 }

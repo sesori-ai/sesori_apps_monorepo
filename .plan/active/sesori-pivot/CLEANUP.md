@@ -60,10 +60,12 @@ Each entry: what it is, where it lives, and why it is still needed.
   reaches the connect-a-computer onboarding, which still lives on the 1.x home,
   and how a pre-2.0 bridge stays usable. It goes when step 25 replaces the 1.x
   home and the onboarding moves to Sesori's home.
-- `ComputerSwitchDispatcher` and the notification stacks
-  (`notification_session_route.dart`) still land on the 1.x home
-  (`AppRoute.home()`), which the desktop shares; on the phone a computer switch
-  therefore leaves Sesori's home until the next launch. They move to Sesori's
-  home with the 1.x screens' removal (steps 25 and 31).
+- The phone's "nothing below" fallbacks still go to the 1.x home
+  (`AppRoute.home()`): closing the harness or archive flow, a deleted
+  session's route, notification settings, the Scheduled pages and session
+  detail's back button when opened with no page beneath. Computer switches
+  and notification opens already start from the shell's home
+  (`RouteDispatcher.homePath`). The fallbacks move to Sesori's home when step
+  25 replaces the 1.x home.
 - `SessionDetailScreen`'s `auditView` and the 1.x routes it serves stay beside
   `SesoriChatSession`, which reuses the same body for Sesori's chat.
