@@ -35,7 +35,7 @@ class SesoriTodoDao({required AppDatabase database}) extends DatabaseAccessor<Ap
   }
 
   /// [profileId]'s settled To-dos whose orchestrator has not been told,
-  /// settled first first.
+  /// oldest settlement first.
   Future<List<SesoriTodoDto>> listUnnotified({required String profileId}) {
     return (select(sesoriTodosTable)
           ..where((row) => row.profileId.equals(profileId) & _unnotified(row: row))

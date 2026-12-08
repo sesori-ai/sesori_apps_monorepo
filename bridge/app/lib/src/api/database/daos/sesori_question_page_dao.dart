@@ -42,7 +42,7 @@ class SesoriQuestionPageDao({required AppDatabase database})
   }
 
   /// [profileId]'s answered pages whose orchestrator has not been told,
-  /// answered first first.
+  /// oldest answer first.
   Future<List<SesoriQuestionPageDto>> listUnnotified({required String profileId}) {
     return (select(sesoriQuestionPagesTable)
           ..where((row) => row.profileId.equals(profileId) & _unnotified(row: row))

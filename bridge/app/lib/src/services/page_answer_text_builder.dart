@@ -45,6 +45,7 @@ class const PageAnswerTextBuilder() {
         options: options,
         optionId: optionId,
       ),
+      (PageMultipleChoice(), PageChoicesAnswer(optionIds: [])) => "none chosen",
       (PageMultipleChoice(:final options), PageChoicesAnswer(:final optionIds)) => [
         for (final optionId in optionIds) _option(options: options, optionId: optionId),
       ].join(", "),

@@ -113,6 +113,22 @@ void main() {
       expect(notice.guidance, startsWith("Sub-agent session ses-child sent this page.\n"));
     });
 
+    test("a multiple-choice answer with no option chosen says so", () {
+      final notice = _builder.answered(
+        page: _page(displaySessionId: null),
+        answers: const [
+          PageAnswer(
+            questionId: "screens",
+            value: PageAnswerValue.choices(optionIds: []),
+            note: null,
+          ),
+        ],
+        note: null,
+      );
+
+      expect(notice.guidance, contains("- screens “Screens”: none chosen\n"));
+    });
+
     test("a dismissal notice carries the page reference", () {
       final notice = _builder.dismissed(page: _page(displaySessionId: null));
 
