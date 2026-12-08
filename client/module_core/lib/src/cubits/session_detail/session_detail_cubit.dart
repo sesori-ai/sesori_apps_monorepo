@@ -2208,16 +2208,21 @@ class SessionDetailCubit(
     }
   }
 
-  /// Stops every stoppable background command shown. Each stays stopping
-  /// until the bridge stops listing it; a refusal or failure puts its Stop
-  /// back, and one notice says why, however many failed.
-  Future<void> stopBackgroundCommands() async {
+  /// Stops the background commands [commandIds] the reader's row shows,
+  /// which a detached transcript may have frozen, so only those still listed
+  /// and stoppable are stopped. Each stays stopping until the bridge stops
+  /// listing it; a refusal or failure puts its Stop back, and one notice says
+  /// why, however many failed.
+  Future<void> stopBackgroundCommands({required List<String> commandIds}) async {
     if (isClosed) return;
     final current = state;
     if (current is! SessionDetailLoaded) return;
     final ids = [
       for (final command in current.backgroundCommands)
-        if (command.stoppable && !current.stoppingBackgroundCommandIds.contains(command.id)) command.id,
+        if (commandIds.contains(command.id) &&
+            command.stoppable &&
+            !current.stoppingBackgroundCommandIds.contains(command.id))
+          command.id,
     ];
     if (ids.isEmpty) return;
     emit(current.copyWith(stoppingBackgroundCommandIds: {...current.stoppingBackgroundCommandIds, ...ids}));
@@ -2233,7 +2238,7 @@ class SessionDetailCubit(
       );
     }
     final reason = failures.map((failure) => failure?.reason).nonNulls.firstOrNull;
-    _noticeStream.add(SessionDetailBackgroundCommandStopFailed(reason: reason));
+    _noticeStream.add(SessionDetailBackgroundCommandStopFailed(count: failedIds.length, reason: reason));
   }
 
   /// Null once the bridge stopped the command; else the harness's refusal,

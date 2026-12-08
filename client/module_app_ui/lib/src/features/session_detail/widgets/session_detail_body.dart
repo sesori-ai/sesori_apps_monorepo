@@ -515,9 +515,9 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
         PregoPopupAlertsNotificationsVariant.error,
         const Duration(seconds: 5),
       ),
-      SessionDetailBackgroundCommandStopFailed(:final reason) => (
-        context.loc.sessionBackgroundCommandStopFailed,
-        reason ?? context.loc.sessionBackgroundCommandStopFailedBody,
+      SessionDetailBackgroundCommandStopFailed(:final count, :final reason) => (
+        context.loc.sessionBackgroundCommandStopFailed(count),
+        reason ?? context.loc.sessionBackgroundCommandStopFailedBody(count),
         PregoPopupAlertsNotificationsVariant.error,
         const Duration(seconds: 6),
       ),

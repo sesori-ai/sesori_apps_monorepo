@@ -8,7 +8,8 @@ part "session_activity_info.freezed.dart";
 /// Describes the activity state of a single root session.
 ///
 /// Used by the session list to show whether the main agent is running and
-/// how many background (child) tasks are active.
+/// how many background tasks are active: running child sessions and
+/// background commands.
 @Freezed()
 sealed class SessionActivityInfo with _$SessionActivityInfo {
   const factory({
