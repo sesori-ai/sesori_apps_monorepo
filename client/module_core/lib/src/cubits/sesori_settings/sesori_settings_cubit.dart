@@ -4,6 +4,8 @@ import "package:bloc/bloc.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../../capabilities/server_connection/connection_service.dart";
+import "../../capabilities/server_connection/models/connection_status.dart";
 import "../../logging/logging.dart";
 import "../../repositories/models/bridge_settings_result.dart";
 import "../../services/bridge_settings_service.dart";
@@ -16,21 +18,22 @@ import "sesori_settings_state.dart";
 /// check-ins of the whole computer, and the profile's agents and skills.
 ///
 /// The check-ins load when a computer's profile opens, the agents and skills
-/// whenever another profile opens, and both again on [refresh] or when a
-/// reconnect follows a failed load. The check-ins also follow every save,
-/// so a Settings page under the one edited shows the edit on return. An
-/// edit shows at once and saves once the edits settle, so turning a time
-/// wheel saves once.
+/// whenever another profile opens, and both again on [refresh] or a
+/// reconnect. The check-ins also follow every save, so a Settings page under
+/// the one edited shows the edit on return. An edit shows at once and saves
+/// once the edits settle, so turning a time wheel saves once.
 class SesoriSettingsCubit({
   required final SesoriProfileService _profileService,
   required final BridgeSettingsService _bridgeSettings,
   required final SesoriAgentsService _agentsService,
+  required final ConnectionService _connectionService,
 }) extends Cubit<SesoriSettingsState> {
   /// How long the check-ins wait after an edit before they save.
   static const Duration checkInsSaveDelay = Duration(milliseconds: 600);
 
   late final StreamSubscription<SesoriComputerState> _computerSubscription;
   late final StreamSubscription<CheckInSettings> _savedCheckInsSubscription;
+  late final StreamSubscription<ConnectionStatus> _statusSubscription;
 
   /// The computer and profile shown, or null while no profile is open.
   String? _bridgeId;
@@ -46,6 +49,12 @@ class SesoriSettingsCubit({
   CheckInSettings? _unsavedCheckIns;
   Timer? _saveTimer;
 
+  /// Bumped by every edit. An edit settles once its own save returns, so
+  /// what the bridge confirms meanwhile does not replace a newer edit.
+  int _edits = 0;
+  int _settledEdit = 0;
+  bool get _editing => _settledEdit != _edits;
+
   /// Bumped by every load, so only the newest one lands.
   int _checkInLoads = 0;
   int _agentLoads = 0;
@@ -55,6 +64,11 @@ class SesoriSettingsCubit({
     _onComputer(_profileService.computer.value);
     _computerSubscription = _profileService.computer.skip(1).listen(_onComputer);
     _savedCheckInsSubscription = _bridgeSettings.savedCheckIns.listen(_onSavedCheckIns);
+    // Changes made while the app was away are not replayed.
+    _statusSubscription = _connectionService.status
+        .skip(1)
+        .where((status) => status is ConnectionConnected)
+        .listen((_) => unawaited(refresh()));
   }
 
   /// Loads the check-ins, agents and skills again.
@@ -70,8 +84,9 @@ class SesoriSettingsCubit({
     // The app offers only valid cadences and caps, so only quiet hours that
     // start when they end are refused.
     final valid = settings.isValid;
+    final edit = ++_edits;
     _unsavedCheckIns = valid ? settings : null;
-    if (valid) _saveTimer = Timer(checkInsSaveDelay, () => unawaited(_saveCheckIns()));
+    if (valid) _saveTimer = Timer(checkInsSaveDelay, () => unawaited(_saveCheckIns(edit: edit)));
     _checkIns = SesoriCheckIns.loaded(
       settings: settings,
       problem: valid ? null : SesoriCheckInsProblem.emptyWindow,
@@ -97,21 +112,20 @@ class SesoriSettingsCubit({
     }
     if (otherComputer) {
       // An edit belongs to the computer it was made on.
-      _saveTimer?.cancel();
-      _unsavedCheckIns = null;
+      _forgetEdits();
       _savedCheckIns = null;
       _checkIns = const SesoriCheckIns.loading();
+      unawaited(_loadCheckIns());
     }
-    if (otherProfile) _agents = const SesoriSettingsAgents.loading();
-    // A reload after a reconnect retries what failed to load.
-    if (otherComputer || _checkIns is SesoriCheckInsLoadFailed) unawaited(_loadCheckIns());
-    if (otherProfile || _agents is SesoriSettingsAgentsLoadFailed) unawaited(_loadAgents());
+    if (otherProfile) {
+      _agents = const SesoriSettingsAgents.loading();
+      unawaited(_loadAgents());
+    }
     _emitOpen();
   }
 
   void _closeProfile() {
-    _saveTimer?.cancel();
-    _unsavedCheckIns = null;
+    _forgetEdits();
     _savedCheckIns = null;
     _checkIns = const SesoriCheckIns.loading();
     _agents = const SesoriSettingsAgents.loading();
@@ -121,15 +135,18 @@ class SesoriSettingsCubit({
     if (!isClosed) emit(const SesoriSettingsState.closed());
   }
 
+  /// Drops the edits not saved yet and ignores the saves still on their way.
+  void _forgetEdits() {
+    _saveTimer?.cancel();
+    _unsavedCheckIns = null;
+    _settledEdit = ++_edits;
+  }
+
   /// Shows check-ins the bridge confirmed, unless an edit is on screen.
   void _onSavedCheckIns(CheckInSettings settings) {
     if (_profile == null) return;
     _savedCheckIns = settings;
-    final editing = switch (_checkIns) {
-      SesoriCheckInsLoaded(problem: SesoriCheckInsProblem.emptyWindow) => true,
-      SesoriCheckInsLoaded() || SesoriCheckInsLoading() || SesoriCheckInsLoadFailed() => _saveTimer?.isActive ?? false,
-    };
-    if (editing) return;
+    if (_editing) return;
     _checkIns = SesoriCheckIns.loaded(settings: settings, problem: null);
     _emitOpen();
   }
@@ -154,14 +171,16 @@ class SesoriSettingsCubit({
   }
 
   /// A committed save shows through [_onSavedCheckIns].
-  Future<void> _saveCheckIns() async {
+  Future<void> _saveCheckIns({required int edit}) async {
     final settings = _unsavedCheckIns;
     if (settings == null) return;
     _unsavedCheckIns = null;
     final result = await _bridgeSettings.updateCheckIns(settings: settings);
-    // A newer edit is on screen and saves on its own.
-    if (isClosed || (_saveTimer?.isActive ?? false)) return;
+    // A newer edit is on screen and settles with its own save.
+    if (isClosed || edit != _edits) return;
+    _settledEdit = edit;
     switch (result) {
+      // The edit on screen is what the bridge holds now.
       case CheckInsSettingsMutationCommitted():
         break;
       case CheckInsSettingsMutationUncertain():
@@ -215,6 +234,7 @@ class SesoriSettingsCubit({
     if (unsaved != null) unawaited(_saveOnClose(settings: unsaved));
     await _computerSubscription.cancel();
     await _savedCheckInsSubscription.cancel();
+    await _statusSubscription.cancel();
     await super.close();
   }
 

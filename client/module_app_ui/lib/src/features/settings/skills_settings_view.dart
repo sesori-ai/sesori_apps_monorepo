@@ -14,7 +14,11 @@ const double _contentTopPadding = 10.0;
 
 /// What the open profile's Sesori and agents learned, by who loads it:
 /// everyone, Sesori only, or each agent.
-class const SkillsSettingsView({super.key, required final SettingsPageChrome chrome}) extends StatelessWidget {
+class const SkillsSettingsView({
+  super.key,
+  required final SettingsPageChrome chrome,
+  required final void Function({required SesoriAgentSummary agent}) onOpenAgent,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
@@ -39,7 +43,10 @@ class const SkillsSettingsView({super.key, required final SettingsPageChrome chr
               SesoriSettingsOpen(agents: SesoriSettingsAgentsLoadFailed()) => PregoGroupedRows(
                 children: [SesoriSettingsFailedRow(title: loc.settingsCheckInsAgentsLoadFailed)],
               ),
-              SesoriSettingsOpen(agents: SesoriSettingsAgentsLoaded(:final skills)) => _SkillGroups(loaded: skills),
+              SesoriSettingsOpen(agents: SesoriSettingsAgentsLoaded(:final skills)) => _SkillGroups(
+                loaded: skills,
+                onOpenAgent: onOpenAgent,
+              ),
             },
           ),
         ),
@@ -48,7 +55,10 @@ class const SkillsSettingsView({super.key, required final SettingsPageChrome chr
   }
 }
 
-class const _SkillGroups({required final SesoriProfileSkills loaded}) extends StatelessWidget {
+class const _SkillGroups({
+  required final SesoriProfileSkills loaded,
+  required final void Function({required SesoriAgentSummary agent}) onOpenAgent,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
@@ -88,6 +98,8 @@ class const _SkillGroups({required final SesoriProfileSkills loaded}) extends St
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
+                  trailing: const Icon(TablerRegular.chevron_right),
+                  onTap: () => onOpenAgent(agent: agent),
                 ),
             ],
           ),
@@ -121,10 +133,10 @@ class const _SkillRows({required final List<SesoriSkill> skills, required final 
             icon: TablerRegular.school,
             title: Text(skill.name, maxLines: 1, overflow: TextOverflow.ellipsis),
             subtitle: Text(
-              switch (names[skill.learnedByAgentId]) {
-                final agent? => loc.settingsSkillsLearnedByAgent(agent, _day(context: context, skill: skill)),
-                // Sesori's own, or an agent since removed.
-                null => loc.settingsSkillsLearnedBySesori(_day(context: context, skill: skill)),
+              switch ((skill.learnedByAgentId, names[skill.learnedByAgentId])) {
+                (null, _) => loc.settingsSkillsLearnedBySesori(_day(context: context, skill: skill)),
+                (_, final agent?) => loc.settingsSkillsLearnedByAgent(agent, _day(context: context, skill: skill)),
+                (_, null) => loc.settingsSkillsLearnedByRemovedAgent(_day(context: context, skill: skill)),
               },
               maxLines: 1,
               overflow: TextOverflow.ellipsis,

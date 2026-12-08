@@ -42,7 +42,7 @@ SesoriSkill _skill({required String name, required String? learnedBy}) => Sesori
 
 final _console = _skill(name: "Search Console", learnedBy: "seo");
 final _updates = _skill(name: "Weekly updates", learnedBy: null);
-final _handOff = _skill(name: "Handing out work", learnedBy: null);
+final _handOff = _skill(name: "Handing out work", learnedBy: "gone");
 
 SesoriSettingsState _open({required SesoriCheckIns checkIns}) => SesoriSettingsState.open(
   profileName: "Main",
@@ -102,7 +102,10 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  final checkInsView = CheckInsSettingsView(chrome: SettingsPageOwnBar(title: "Check-ins", connectionBanner: null));
+  final checkInsView = CheckInsSettingsView(
+    chrome: SettingsPageOwnBar(title: "Check-ins", connectionBanner: null),
+    onOpenAgent: ({required agent}) {},
+  );
 
   testWidgets("the Sesori section names the harness and the check-in rhythm, and opens its pages", (tester) async {
     var openedCheckIns = 0;
@@ -185,21 +188,29 @@ void main() {
     verify(() => cubit.refresh()).called(1);
   });
 
-  testWidgets("skills group by who loads them, each with who learned it", (tester) async {
+  testWidgets("skills group by who loads them, each with who learned it, and open the agent", (tester) async {
+    final opened = <String>[];
     await pump(
       tester: tester,
       state: _open(checkIns: const SesoriCheckIns.loading()),
-      child: SkillsSettingsView(chrome: SettingsPageOwnBar(title: "Skills", connectionBanner: null)),
+      child: SkillsSettingsView(
+        chrome: SettingsPageOwnBar(title: "Skills", connectionBanner: null),
+        onOpenAgent: ({required agent}) => opened.add(agent.id),
+      ),
     );
 
     expect(find.text("Everyone · Sesori and all agents"), findsOneWidget);
     expect(find.text("Sesori only"), findsOneWidget);
     expect(find.text("Weekly updates"), findsOneWidget);
     expect(find.textContaining("Learned by SEO · "), findsOneWidget);
-    expect(find.textContaining("Learned by Sesori · "), findsNWidgets(2));
+    expect(find.textContaining("Learned by Sesori · "), findsOneWidget);
+    expect(find.textContaining("Learned by a removed agent · "), findsOneWidget);
     expect(find.text("SEO · 1 skill"), findsOneWidget);
     expect(find.textContaining("Newest: Search Console · "), findsOneWidget);
     // An agent with no skills gets no row.
     expect(find.byKey(const ValueKey("skills-agent-support")), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey("skills-agent-seo")));
+    expect(opened, ["seo"]);
   });
 }

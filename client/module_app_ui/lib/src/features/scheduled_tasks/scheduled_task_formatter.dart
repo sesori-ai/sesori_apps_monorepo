@@ -1,3 +1,5 @@
+import "dart:ui" as ui;
+
 import "package:intl/intl.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/module_prego.dart";
@@ -8,7 +10,12 @@ import "../../l10n/app_localizations.dart";
 /// run outcomes. Times read in the task zone's wall clock from the bridge's
 /// UTC-plus-offset pairs, so the app needs no time-zone database.
 class ScheduledTaskFormatter({required final AppLocalizations loc, required final DateTime Function() now}) {
-  late final DateFormat _time = DateFormat.jm(loc.localeName);
+  // The device clock style (24-hour or not), as the rest of the app shows times:
+  // Apple's pattern, else the platform locale, which carries the region there.
+  late final DateFormat _time = DateFormat(
+    PregoSystemDatePatterns.patterns["jm"] ?? "jm",
+    ui.PlatformDispatcher.instance.locale.toString(),
+  );
   late final DateFormat _date = DateFormat.MMMd(loc.localeName);
   late final DateFormat _dateWithYear = DateFormat.yMMMd(loc.localeName);
   late final DateFormat _weekday = DateFormat.E(loc.localeName);
@@ -36,6 +43,30 @@ class ScheduledTaskFormatter({required final AppLocalizations loc, required fina
       final task? => _inZone(task: task, text: text, deviceTimeZone: deviceTimeZone),
       null => text,
     };
+    return _describe(schedule: schedule, inZone: inZone);
+  }
+
+  /// A duty's [schedule] in [timeZone], naming the zone when the duty's next
+  /// fire, [nextDueAt], does not land on the schedule's time of day on this
+  /// device's clock. A duty with no next fire reads without its zone.
+  String dutySchedule({required TaskSchedule schedule, required String timeZone, required int? nextDueAt}) {
+    final next = nextDueAt == null ? null : DateTime.fromMillisecondsSinceEpoch(nextDueAt);
+    final (hour, minute) = switch (schedule) {
+      TaskScheduleOnce(:final at) => (at.hour, at.minute),
+      TaskScheduleDaily(:final time) || TaskScheduleWeekdays(:final time) || TaskScheduleWeekly(:final time) => (
+        time.hour,
+        time.minute,
+      ),
+      TaskScheduleEveryHours() || TaskScheduleUnknown() => (null, null),
+    };
+    final isDeviceClock = next == null || hour == null || (next.hour == hour && next.minute == minute);
+    return _describe(
+      schedule: schedule,
+      inZone: (text) => isDeviceClock ? text : loc.scheduledTaskInZone(text, _cityOf(timeZone: timeZone)),
+    );
+  }
+
+  String _describe({required TaskSchedule schedule, required String Function(String text) inZone}) {
     return switch (schedule) {
       TaskScheduleOnce(:final at) => inZone(localDateTime(at: at)),
       TaskScheduleDaily(:final time) => loc.scheduledTaskDaily(inZone(timeOfDay(time: time))),
@@ -197,6 +228,7 @@ class ScheduledTaskFormatter({required final AppLocalizations loc, required fina
 
   /// The city of an IANA zone name: "Europe/Bucharest" reads "Bucharest",
   /// "America/New_York" reads "New York".
-  static String _zoneName({required ScheduledTask task}) =>
-      task.definition.timeZone.split("/").last.replaceAll("_", " ");
+  static String _zoneName({required ScheduledTask task}) => _cityOf(timeZone: task.definition.timeZone);
+
+  static String _cityOf({required String timeZone}) => timeZone.split("/").last.replaceAll("_", " ");
 }

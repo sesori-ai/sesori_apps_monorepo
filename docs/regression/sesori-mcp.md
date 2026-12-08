@@ -219,10 +219,12 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   names the harness from the profile summary's `pluginId`, read-only. Check-ins edits the global `checkIns` setting:
   Every steps through 15 min to 24 hours, Only between turns the quiet hours on (the defaults) or off, From and Until
   are the ends of the quiet hours turned inside out, and Daily limit steps through 0 (Off) to 96. Edits show at once,
-  save 600 ms after the last one or when the page closes, and a failed save puts the saved settings back with a note;
-  a From equal to Until is not saved. It also lists each agent as running or paused by itself, with its reason. Skills
-  lists `GET /skills?profile=` by audience (everyone, Sesori only, each agent with its count and newest), newest first,
-  each with who learned it and when. A 1.x bridge, which sends no `checkIns`, shows the check-ins as failed to load.
+  save 600 ms after the last one or when the page closes, and a save that fails while the page is open puts the saved
+  settings back with a note (one that fails after it closed is only logged); a From equal to Until is not saved. A
+  save's answer never replaces a newer edit. It also lists each agent as running or paused by itself, with its reason.
+  Skills lists `GET /skills?profile=` by audience (everyone, Sesori only, each agent with its count and newest), newest
+  first, each with who learned it and when ("a removed agent" when its agent is gone). Agent rows on both pages open the
+  agent's page. Both pages reload after a reconnect. A 1.x bridge, which sends no `checkIns`, shows the check-ins as failed to load.
 - The `inbox` tools are the orchestrator's only; an agent or any other session is refused, and `for_agent` must name
   an agent of the caller's profile. Question pages and To-dos live in `sesori_question_pages` and `sesori_todos`,
   keyed to the profile, never on a session's question flow, so the orchestrator stays promptable while items wait.

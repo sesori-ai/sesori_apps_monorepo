@@ -22,7 +22,11 @@ const List<int> _dailyCapSteps = [0, 6, 12, 24, 48, 96];
 
 /// How often Sesori checks in by itself, for the whole computer, and whether
 /// each agent of the open profile runs or paused itself.
-class const CheckInsSettingsView({super.key, required final SettingsPageChrome chrome}) extends StatelessWidget {
+class const CheckInsSettingsView({
+  super.key,
+  required final SettingsPageChrome chrome,
+  required final void Function({required SesoriAgentSummary agent}) onOpenAgent,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
@@ -68,7 +72,7 @@ class const CheckInsSettingsView({super.key, required final SettingsPageChrome c
                   const SizedBox(height: PregoSpacing.xl),
                   SettingsSection(
                     title: loc.settingsCheckInsAgents,
-                    child: _AgentRows(agents: agents),
+                    child: _AgentRows(agents: agents, onOpenAgent: onOpenAgent),
                   ),
                   const SizedBox(height: PregoSpacing.md),
                   Text(
@@ -238,7 +242,10 @@ class const _TimeRow({
 }
 
 /// Each agent, and whether it runs or paused itself.
-class const _AgentRows({required final SesoriSettingsAgents agents}) extends StatelessWidget {
+class const _AgentRows({
+  required final SesoriSettingsAgents agents,
+  required final void Function({required SesoriAgentSummary agent}) onOpenAgent,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
@@ -263,6 +270,8 @@ class const _AgentRows({required final SesoriSettingsAgents agents}) extends Sta
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
+              trailing: const Icon(TablerRegular.chevron_right),
+              onTap: () => onOpenAgent(agent: agent),
             ),
         ],
       },

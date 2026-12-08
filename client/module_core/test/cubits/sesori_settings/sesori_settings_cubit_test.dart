@@ -49,6 +49,8 @@ void main() {
   late BridgeSettingsService bridgeSettings;
   late MockAgentsRepository agentsRepository;
   late BehaviorSubject<SesoriComputerState> computer;
+  late BehaviorSubject<ConnectionStatus> status;
+  late MockConnectionService connectionService;
 
   SesoriSettingsCubit createCubit() {
     final cubit = SesoriSettingsCubit(
@@ -58,6 +60,7 @@ void main() {
         agentsRepository: agentsRepository,
         calendarRepository: MockCalendarRepository(),
       ),
+      connectionService: connectionService,
     );
     addTearDown(cubit.close);
     return cubit;
@@ -68,9 +71,9 @@ void main() {
   setUp(() {
     profileService = MockSesoriProfileService();
     settingsRepository = _MockBridgeSettingsRepository();
-    final connectionService = MockConnectionService();
-    when(() => connectionService.status)
-        .thenAnswer((_) => BehaviorSubject<ConnectionStatus>.seeded(const ConnectionStatus.disconnected()));
+    connectionService = MockConnectionService();
+    status = BehaviorSubject.seeded(const ConnectionStatus.disconnected());
+    when(() => connectionService.status).thenAnswer((_) => status);
     bridgeSettings = BridgeSettingsService(repository: settingsRepository, connectionService: connectionService);
     addTearDown(bridgeSettings.onDispose);
     agentsRepository = MockAgentsRepository();
@@ -108,7 +111,10 @@ void main() {
     );
   });
 
-  tearDown(() => computer.close());
+  tearDown(() async {
+    await computer.close();
+    await status.close();
+  });
 
   test("shows the open profile's harness at once, then its check-ins, agents and skills", () async {
     final cubit = createCubit();
@@ -150,24 +156,39 @@ void main() {
     verify(() => agentsRepository.listAgents(profileId: "work")).called(1);
   });
 
-  test("retries a failed load when the profile is published again after a reconnect", () async {
+  test("loads again after a reconnect, which retries what failed", () async {
     when(() => settingsRepository.load()).thenAnswer(
       (_) async => BridgeSettingsLoadFailure(error: ApiError.generic()),
+    );
+    when(() => agentsRepository.listAgents(profileId: any(named: "profileId"))).thenAnswer(
+      (_) async => ApiResponse.error(ApiError.generic()),
     );
     final cubit = createCubit();
     await pumpEventQueue();
     expect((cubit.state as SesoriSettingsOpen).checkIns, const SesoriCheckIns.loadFailed());
+    expect((cubit.state as SesoriSettingsOpen).agents, const SesoriSettingsAgents.loadFailed());
 
     when(() => settingsRepository.load()).thenAnswer((_) async => _settingsWith(checkIns: _hourly));
-    computer.add(readyComputer(profile: mainProfile.copyWith(openCount: 1)));
+    when(() => agentsRepository.listAgents(profileId: any(named: "profileId"))).thenAnswer(
+      (_) async => ApiResponse.success([_seo]),
+    );
+    // The profile snapshot stays the same across the reconnect.
+    status.add(
+      const ConnectionStatus.connected(
+        config: ServerConnectionConfig(relayHost: "relay.test", authToken: "token", bridgeId: "computer-a"),
+        health: HealthResponse(
+          healthy: true,
+          version: "2.0.0",
+          filesystemAccessDegraded: false,
+          bridgeKind: BridgeKind.cli,
+        ),
+      ),
+    );
     await pumpEventQueue();
 
-    expect(
-      (cubit.state as SesoriSettingsOpen).checkIns,
-      const SesoriCheckIns.loaded(settings: _hourly, problem: null),
-    );
-    // The agents had loaded, so they are not asked for again.
-    verify(() => agentsRepository.listAgents(profileId: "main")).called(1);
+    final state = cubit.state as SesoriSettingsOpen;
+    expect(state.checkIns, const SesoriCheckIns.loaded(settings: _hourly, problem: null));
+    expect((state.agents as SesoriSettingsAgentsLoaded).skills.agents, [_seo]);
   });
 
   test("shows an edit at once and saves only the last of quick edits", () {
@@ -192,6 +213,40 @@ void main() {
       async.elapse(SesoriSettingsCubit.checkInsSaveDelay);
       verify(() => settingsRepository.updateCheckIns(settings: _hourly)).called(1);
       verifyNever(() => settingsRepository.updateCheckIns(settings: any(named: "settings")));
+    });
+  });
+
+  test("an older save's answer does not replace a newer edit", () {
+    fakeAsync((async) {
+      final saves = <Completer<CheckInsSettingsMutationResult>>[];
+      when(() => settingsRepository.updateCheckIns(settings: any(named: "settings"))).thenAnswer((_) {
+        saves.add(Completer());
+        return saves.last.future;
+      });
+      final cubit = createCubit();
+      async.flushMicrotasks();
+      final slower = CheckInSettings.defaults.copyWith(cadenceMinutes: 240);
+
+      cubit.editCheckIns(settings: slower);
+      async.elapse(SesoriSettingsCubit.checkInsSaveDelay);
+      cubit.editCheckIns(settings: _hourly);
+      async.elapse(SesoriSettingsCubit.checkInsSaveDelay);
+      expect(saves, hasLength(2));
+
+      saves.first.complete(CheckInsSettingsMutationCommitted(settings: slower));
+      async.flushMicrotasks();
+      expect(
+        (cubit.state as SesoriSettingsOpen).checkIns,
+        const SesoriCheckIns.loaded(settings: _hourly, problem: null),
+      );
+
+      saves.last.complete(CheckInsSettingsMutationFailure(error: ApiError.generic()));
+      async.flushMicrotasks();
+      // The failed newer edit falls back to what the bridge confirmed last.
+      expect(
+        (cubit.state as SesoriSettingsOpen).checkIns,
+        SesoriCheckIns.loaded(settings: slower, problem: SesoriCheckInsProblem.saveFailed),
+      );
     });
   });
 

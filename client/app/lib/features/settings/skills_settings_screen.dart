@@ -1,9 +1,12 @@
+import "dart:async";
+
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 
 import "../../core/di/injection.dart";
+import "../sesori/sesori_agents_screen.dart";
 
 /// Mobile-shell composition for the shared skills view.
 class const SkillsSettingsScreen({super.key}) extends StatelessWidget {
@@ -13,6 +16,7 @@ class const SkillsSettingsScreen({super.key}) extends StatelessWidget {
       profileService: getIt<SesoriProfileService>(),
       bridgeSettings: getIt<BridgeSettingsService>(),
       agentsService: getIt<SesoriAgentsService>(),
+      connectionService: getIt<ConnectionService>(),
     ),
     child: Builder(
       builder: (context) => SkillsSettingsView(
@@ -20,6 +24,7 @@ class const SkillsSettingsScreen({super.key}) extends StatelessWidget {
           title: context.loc.settingsSkillsTitle,
           connectionBanner: ConnectionBanner.maybeFor(context),
         ),
+        onOpenAgent: ({required agent}) => unawaited(openSesoriAgentAwayFromChat(context: context, agent: agent)),
       ),
     ),
   );

@@ -14,6 +14,15 @@ void main() {
   final deviceOffset = DateTime.fromMillisecondsSinceEpoch(at).timeZoneOffset.inMinutes;
   final paused = scheduledTaskFixture(id: "paused", enabled: false);
 
+  test("a duty names its zone only when its next fire is off the schedule's time on this device", () {
+    const daily = TaskSchedule.daily(time: TaskTimeOfDay(hour: 9, minute: 0));
+    String text({required int? nextDueAt}) =>
+        formatter.dutySchedule(schedule: daily, timeZone: "America/New_York", nextDueAt: nextDueAt);
+    expect(text(nextDueAt: at), "Every day at 9:00\u202FAM");
+    expect(text(nextDueAt: DateTime(2026, 11, 14, 16).millisecondsSinceEpoch), "Every day at 9:00\u202FAM (New York)");
+    expect(text(nextDueAt: null), "Every day at 9:00\u202FAM");
+  });
+
   test("a paused task that ran in this device's zone names no zone", () {
     final task = paused.copyWith(
       lastRun: ScheduledTaskRun(

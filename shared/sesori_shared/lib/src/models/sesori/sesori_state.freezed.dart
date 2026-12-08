@@ -179,7 +179,7 @@ as List<SesoriEligibleHarness>,
 mixin _$SesoriProfileSummary {
 
  String get id; String get name;/// The harness Sesori runs on in this profile, kept while its
-/// orchestrator is missing, since the bridge restarts it there.
+/// orchestrator is missing.
  String get pluginId;/// How many of the profile's questions and To-dos wait for the user.
  int get openCount;/// The session the profile's chat shows, or null while the profile has no
 /// orchestrator: setup failed after storing it, and the bridge starts a
@@ -276,7 +276,7 @@ class _SesoriProfileSummary implements SesoriProfileSummary {
 @override final  String id;
 @override final  String name;
 /// The harness Sesori runs on in this profile, kept while its
-/// orchestrator is missing, since the bridge restarts it there.
+/// orchestrator is missing.
 @override final  String pluginId;
 /// How many of the profile's questions and To-dos wait for the user.
 @override final  int openCount;
