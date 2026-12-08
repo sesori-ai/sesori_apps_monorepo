@@ -286,6 +286,7 @@ Widget sessionRowApp({
     AllSessionsRow(
       sending: null,
       scheduledMark: const SessionScheduledMark.none(),
+      recurringTaskId: null,
       session: session,
       project: project,
       isRunning: false,

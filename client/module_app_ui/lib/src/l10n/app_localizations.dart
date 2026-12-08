@@ -3964,6 +3964,12 @@ abstract class AppLocalizations {
   /// **'Archive'**
   String get sessionListArchive;
 
+  /// Session menu entry on a recurring task's run that opens the task page listing all its runs.
+  ///
+  /// In en, this message translates to:
+  /// **'Past runs'**
+  String get sessionListPastRuns;
+
   /// No description provided for @sessionListMarkRead.
   ///
   /// In en, this message translates to:

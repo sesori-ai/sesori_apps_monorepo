@@ -2273,6 +2273,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionListArchive => 'Archive';
 
   @override
+  String get sessionListPastRuns => 'Past runs';
+
+  @override
   String get sessionListMarkRead => 'Mark as read';
 
   @override
