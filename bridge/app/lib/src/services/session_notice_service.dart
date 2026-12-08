@@ -25,7 +25,9 @@ import "session_prompt_service.dart";
 /// The notice is a bridge prompt marked [PromptStampNotice], so it shows as a
 /// Sesori row with its summary, plus its detail when it carries one. It never stops the agent's work or cuts
 /// across input the user has not given; [SessionNoticeTiming] says whether it
-/// may join a running turn. Nothing is kept across a bridge restart. Logs
+/// may join a running turn. This service keeps nothing across a bridge restart;
+/// an outbox that must survive one, such as the agent messages, stores its
+/// items itself and delivers them again at startup. Logs
 /// carry the session id and the reason, never the notice text.
 class const SessionNoticeService({
   required final SessionRepository _sessions,
@@ -43,7 +45,7 @@ class const SessionNoticeService({
   /// else reaches the session between it and the send; a null notice sends
   /// nothing ([SessionNoticeOutcome.nothingToSend]). [onSent], when given,
   /// runs on the lane once the send succeeded, to record what it carried. A
-  /// crash between the two sends that notice again, so an outbox that builds
+  /// crash between the send and [onSent] sends that notice again, so an outbox that builds
   /// from what is unrecorded delivers at least once.
   Future<SessionNoticeOutcome> deliver({
     required String sessionId,

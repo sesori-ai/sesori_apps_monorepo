@@ -300,7 +300,8 @@ comes from each plugin's declared `busyPromptHandling`.
 |---|---|
 | Claude Code, Codex, OpenCode, Pi, Oh My Pi | ✅ Steered into the running turn. |
 | Grok, GitHub Copilot | ⬜ After the turn ends, because a prompt there would stop the turn. |
-| Hermes, Antigravity, Cursor, DeepSeek | Not applicable: they get no Sesori server. |
+| Hermes | ⬜ Waits on Hermes getting the server (above); it would then hear messages after the turn. |
+| Antigravity, Cursor, DeepSeek | Not applicable: they get no Sesori server. |
 
 Tool-group guides: a group with a long how-to (today the PR monitor) gives
 agents two ways to read it. Every harness that gets the server can call

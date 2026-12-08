@@ -1,5 +1,6 @@
 import "dart:async";
 
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show containsSessionNoticeMarker;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolCaller;
@@ -26,6 +27,10 @@ enum SesoriMessageRefusal() {
   /// The caller's profile has no agent of that id.
   unknownAgent,
   textTooLong,
+
+  /// The text holds a marker that frames a notice, which could hide part of
+  /// it from the user.
+  noticeMarker,
 }
 
 class const SesoriMessageRefusedException({required final SesoriMessageRefusal reason}) implements Exception {
@@ -129,6 +134,9 @@ class SesoriMessageService({
     final trimmed = text.trim();
     if (trimmed.length > maxTextLength) {
       throw const SesoriMessageRefusedException(reason: SesoriMessageRefusal.textTooLong);
+    }
+    if (containsSessionNoticeMarker(text: trimmed)) {
+      throw const SesoriMessageRefusedException(reason: SesoriMessageRefusal.noticeMarker);
     }
     await _messages.add(agentSessionId: agent.sessionId, direction: direction, text: trimmed);
     // The notice may wait for the recipient's turn to end; the caller's

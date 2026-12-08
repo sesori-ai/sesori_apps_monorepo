@@ -86,6 +86,8 @@ class MessageToolGroup({required final SesoriMessageService _messages}) implemen
       SesoriMessageRefusal.agentOnly => "Only an agent can message Sesori.",
       SesoriMessageRefusal.unknownAgent => "Your profile has no agent of that id. Find ids with list_agents.",
       SesoriMessageRefusal.textTooLong => "text is longer than ${SesoriMessageService.maxTextLength} characters.",
+      SesoriMessageRefusal.noticeMarker =>
+        "text cannot contain [SESORI NOTICE], [FOR THE AGENT] or [END SESORI NOTICE]; reword it without them.",
     };
   }
 }
