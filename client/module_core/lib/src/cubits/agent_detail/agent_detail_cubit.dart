@@ -6,11 +6,11 @@ import "package:sesori_auth/sesori_auth.dart";
 import "../../capabilities/server_connection/connection_service.dart";
 import "../../capabilities/server_connection/models/connection_status.dart";
 import "../../logging/logging.dart";
-import "../../repositories/agents_repository.dart";
-import "../../repositories/calendar_repository.dart";
 import "../../services/models/sesori_agent_activity.dart";
+import "../../services/models/sesori_agent_loads.dart";
 import "../../services/models/sesori_computer_state.dart";
 import "../../services/models/session_activity_info.dart";
+import "../../services/sesori_agents_service.dart";
 import "../../services/sesori_profile_service.dart";
 import "../../services/sse_event_tracker.dart";
 import "agent_detail_state.dart";
@@ -21,8 +21,7 @@ import "agent_detail_state.dart";
 class AgentDetailCubit({
   required final String _agentId,
   required final SesoriProfileService _profileService,
-  required final AgentsRepository _agentsRepository,
-  required final CalendarRepository _calendarRepository,
+  required final SesoriAgentsService _agentsService,
   required final SseEventTracker _sseEventTracker,
   required final ConnectionService _connectionService,
 }) extends Cubit<AgentDetailState> {
@@ -81,27 +80,14 @@ class AgentDetailCubit({
     final profileId = _profileId;
     if (profileId == null) return;
     final load = ++_loads;
-    final (agents, messages, work, skills, calendar) = await (
-      _agentsRepository.listAgents(profileId: profileId),
-      _agentsRepository.loadMessages(agentId: _agentId),
-      _agentsRepository.loadWork(agentId: _agentId),
-      _agentsRepository.loadSkills(agentId: _agentId),
-      _calendarRepository.loadCalendar(profileId: profileId),
-    ).wait;
+    final page = await _agentsService.loadAgentPage(profileId: profileId, agentId: _agentId);
     if (isClosed || load != _loads) return;
-    switch ((agents, messages, work, skills, calendar)) {
-      case (
-        SuccessResponse(data: final agents),
-        SuccessResponse(data: final messages),
-        SuccessResponse(data: final work),
-        SuccessResponse(data: final skills),
-        SuccessResponse(data: final calendar),
+    switch (page) {
+      case SuccessResponse(data: SesoriAgentPageMissing()):
+        emit(const AgentDetailState.missing());
+      case SuccessResponse(
+        data: SesoriAgentPageFound(:final agent, :final messages, :final work, :final recurring, :final skills),
       ):
-        final agent = agents.where((agent) => agent.id == _agentId).firstOrNull;
-        if (agent == null) {
-          emit(const AgentDetailState.missing());
-          return;
-        }
         emit(
           AgentDetailState.loaded(
             agent: agent,
@@ -115,19 +101,12 @@ class AgentDetailCubit({
               for (final item in work)
                 if (item.completion != null) item,
             ],
-            recurring: [
-              for (final duty in calendar.duties)
-                if (duty.ownerAgentId == _agentId) duty,
-            ],
+            recurring: recurring,
             skills: skills,
           ),
         );
-      case _:
-        final errors = [
-          for (final response in [agents, messages, work, skills, calendar])
-            if (response case ErrorResponse(:final error)) error,
-        ];
-        logw("Could not load Sesori's agent $_agentId", errors.first);
+      case ErrorResponse(:final error):
+        logw("Could not load Sesori's agent $_agentId", error);
         if (state is! AgentDetailLoaded) emit(const AgentDetailState.loadFailed());
     }
   }

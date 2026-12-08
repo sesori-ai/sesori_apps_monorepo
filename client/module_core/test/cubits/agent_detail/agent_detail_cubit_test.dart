@@ -47,8 +47,7 @@ void main() {
     final cubit = AgentDetailCubit(
       agentId: "seo",
       profileService: profileService,
-      agentsRepository: agentsRepository,
-      calendarRepository: calendarRepository,
+      agentsService: SesoriAgentsService(agentsRepository: agentsRepository, calendarRepository: calendarRepository),
       sseEventTracker: sseEventTracker,
       connectionService: connectionService,
     );
@@ -133,6 +132,8 @@ void main() {
     final cubit = createCubit();
     await pumpEventQueue();
 
+    // The agent's own routes answer 404 once it is gone.
+    when(() => agentsRepository.loadWork(agentId: "seo")).thenAnswer((_) async => ApiResponse.error(GenericError()));
     computer.add(readyComputer(profile: workProfile));
     await pumpEventQueue();
 

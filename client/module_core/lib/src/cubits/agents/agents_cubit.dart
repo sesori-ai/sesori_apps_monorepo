@@ -7,11 +7,11 @@ import "package:sesori_shared/sesori_shared.dart";
 import "../../capabilities/server_connection/connection_service.dart";
 import "../../capabilities/server_connection/models/connection_status.dart";
 import "../../logging/logging.dart";
-import "../../repositories/agents_repository.dart";
-import "../../repositories/calendar_repository.dart";
 import "../../services/models/sesori_agent_activity.dart";
+import "../../services/models/sesori_agent_loads.dart";
 import "../../services/models/sesori_computer_state.dart";
 import "../../services/models/session_activity_info.dart";
+import "../../services/sesori_agents_service.dart";
 import "../../services/sesori_profile_service.dart";
 import "../../services/sse_event_tracker.dart";
 import "agents_state.dart";
@@ -22,8 +22,7 @@ import "agents_state.dart";
 /// session live.
 class AgentsCubit({
   required final SesoriProfileService _profileService,
-  required final AgentsRepository _agentsRepository,
-  required final CalendarRepository _calendarRepository,
+  required final SesoriAgentsService _agentsService,
   required final SseEventTracker _sseEventTracker,
   required final ConnectionService _connectionService,
 }) extends Cubit<AgentsState> {
@@ -34,11 +33,8 @@ class AgentsCubit({
   /// The profile shown, or null while the computer has no open profile.
   SesoriProfileSummary? _profile;
 
-  /// The profile's agents, once loaded.
-  List<SesoriAgentSummary>? _agents;
-
-  /// When each agent's next scheduled duty fires, by agent id.
-  Map<String, int> _nextDueAt = const {};
+  /// The profile's agents and their next fires, once loaded.
+  SesoriAgentRoster? _roster;
 
   /// Bumped by every load, so only the newest one lands.
   int _loads = 0;
@@ -71,8 +67,7 @@ class AgentsCubit({
       _emitLoaded();
       return;
     }
-    _agents = null;
-    _nextDueAt = const {};
+    _roster = null;
     emit(const AgentsState.loading());
     // Without an open profile there is nothing to list, and a load still on
     // its way belongs to the profile that closed.
@@ -87,21 +82,11 @@ class AgentsCubit({
     final profileId = _profile?.id;
     if (profileId == null) return;
     final load = ++_loads;
-    final (agents, calendar) = await (
-      _agentsRepository.listAgents(profileId: profileId),
-      _calendarRepository.loadCalendar(profileId: profileId),
-    ).wait;
+    final roster = await _agentsService.loadRoster(profileId: profileId);
     if (isClosed || load != _loads) return;
-    switch (calendar) {
+    switch (roster) {
       case SuccessResponse(:final data):
-        _nextDueAt = _nextScheduledFires(calendar: data);
-      // The list still shows; only the next fires are missing.
-      case ErrorResponse(:final error):
-        logw("Could not load the calendar of Sesori profile $profileId for its agents", error);
-    }
-    switch (agents) {
-      case SuccessResponse(:final data):
-        _agents = data;
+        _roster = data;
         _emitLoaded();
       case ErrorResponse(:final error):
         logw("Could not load the agents of Sesori profile $profileId", error);
@@ -110,9 +95,9 @@ class AgentsCubit({
   }
 
   void _emitLoaded() {
-    final agents = _agents;
+    final roster = _roster;
     final profile = _profile;
-    if (isClosed || agents == null || profile == null) return;
+    if (isClosed || roster == null || profile == null) return;
     final activity = _sseEventTracker.currentSessionActivity;
     emit(
       AgentsState.loaded(
@@ -121,11 +106,11 @@ class AgentsCubit({
           null => null,
         },
         agents: [
-          for (final agent in agents)
+          for (final agent in roster.agents)
             AgentsRow(
               agent: agent,
               activity: activity.activityOf(sessionId: agent.sessionId),
-              nextDueAt: _nextDueAt[agent.id],
+              nextDueAt: roster.nextDueAt[agent.id],
             ),
         ],
       ),
@@ -139,18 +124,4 @@ class AgentsCubit({
     await _statusSubscription.cancel();
     await super.close();
   }
-}
-
-/// When each agent's next scheduled duty fires, by agent id. A script duty's
-/// next check is not a time the user plans around, so it is left out.
-Map<String, int> _nextScheduledFires({required SesoriCalendar calendar}) {
-  final next = <String, int>{};
-  for (final duty in calendar.duties) {
-    final owner = duty.ownerAgentId;
-    final dueAt = duty.nextDueAt;
-    if (owner == null || dueAt == null || !duty.enabled || duty.cadence is! SesoriDutyCadenceScheduled) continue;
-    final known = next[owner];
-    if (known == null || dueAt < known) next[owner] = dueAt;
-  }
-  return next;
 }

@@ -46,8 +46,7 @@ void main() {
   CalendarCubit createCubit() {
     final cubit = CalendarCubit(
       profileService: profileService,
-      calendarRepository: calendarRepository,
-      agentsRepository: agentsRepository,
+      agentsService: SesoriAgentsService(agentsRepository: agentsRepository, calendarRepository: calendarRepository),
       connectionService: connectionService,
     );
     addTearDown(cubit.close);

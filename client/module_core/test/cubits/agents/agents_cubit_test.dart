@@ -25,8 +25,7 @@ void main() {
   AgentsCubit createCubit() {
     final cubit = AgentsCubit(
       profileService: profileService,
-      agentsRepository: agentsRepository,
-      calendarRepository: calendarRepository,
+      agentsService: SesoriAgentsService(agentsRepository: agentsRepository, calendarRepository: calendarRepository),
       sseEventTracker: sseEventTracker,
       connectionService: connectionService,
     );

@@ -7,9 +7,9 @@ import "package:sesori_shared/sesori_shared.dart";
 import "../../capabilities/server_connection/connection_service.dart";
 import "../../capabilities/server_connection/models/connection_status.dart";
 import "../../logging/logging.dart";
-import "../../repositories/agents_repository.dart";
-import "../../repositories/calendar_repository.dart";
+import "../../services/models/sesori_agent_loads.dart";
 import "../../services/models/sesori_computer_state.dart";
+import "../../services/sesori_agents_service.dart";
 import "../../services/sesori_profile_service.dart";
 import "calendar_state.dart";
 
@@ -18,8 +18,7 @@ import "calendar_state.dart";
 /// on every connect and when another profile opens.
 class CalendarCubit({
   required final SesoriProfileService _profileService,
-  required final CalendarRepository _calendarRepository,
-  required final AgentsRepository _agentsRepository,
+  required final SesoriAgentsService _agentsService,
   required final ConnectionService _connectionService,
 }) extends Cubit<CalendarState> {
   late final StreamSubscription<SesoriComputerState> _computerSubscription;
@@ -32,7 +31,7 @@ class CalendarCubit({
   int _loads = 0;
 
   /// The calendar and owner names last loaded, which a label change filters.
-  ({SesoriCalendar calendar, Map<String, String> agentNames})? _loaded;
+  SesoriProfileCalendar? _loaded;
   String? _label;
 
   this : super(const CalendarState.loading()) {
@@ -78,16 +77,13 @@ class CalendarCubit({
     final profileId = _profileId;
     if (profileId == null) return;
     final load = ++_loads;
-    final (calendar, agents) = await (
-      _calendarRepository.loadCalendar(profileId: profileId),
-      _agentsRepository.listAgents(profileId: profileId),
-    ).wait;
+    final calendar = await _agentsService.loadCalendar(profileId: profileId);
     if (isClosed || load != _loads) return;
-    switch ((calendar, agents)) {
-      case (SuccessResponse(data: final calendar), SuccessResponse(data: final agents)):
-        _loaded = (calendar: calendar, agentNames: {for (final agent in agents) agent.id: agent.name});
+    switch (calendar) {
+      case SuccessResponse(:final data):
+        _loaded = data;
         _emitLoaded();
-      case (ErrorResponse(:final error), _) || (_, ErrorResponse(:final error)):
+      case ErrorResponse(:final error):
         logw("Could not load the calendar of Sesori profile $profileId", error);
         if (state is! CalendarLoaded) emit(const CalendarState.loadFailed());
     }

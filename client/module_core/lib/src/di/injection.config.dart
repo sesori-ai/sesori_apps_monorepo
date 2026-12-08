@@ -296,6 +296,8 @@ import 'package:sesori_dart_core/src/services/registered_bridges_service.dart'
     as _i699;
 import 'package:sesori_dart_core/src/services/selected_computer_service.dart'
     as _i370;
+import 'package:sesori_dart_core/src/services/sesori_agents_service.dart'
+    as _i588;
 import 'package:sesori_dart_core/src/services/sesori_profile_service.dart'
     as _i831;
 import 'package:sesori_dart_core/src/services/session_abort_service.dart'
@@ -921,6 +923,12 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i102.BridgeSettingsRepository>(
       () => _i102.BridgeSettingsRepository(
         bridgeSettingsApi: gh<_i415.BridgeSettingsApi>(),
+      ),
+    );
+    gh.lazySingleton<_i588.SesoriAgentsService>(
+      () => _i588.SesoriAgentsService(
+        agentsRepository: gh<_i322.AgentsRepository>(),
+        calendarRepository: gh<_i10.CalendarRepository>(),
       ),
     );
     gh.lazySingleton<_i74.NewSessionOptionsService>(

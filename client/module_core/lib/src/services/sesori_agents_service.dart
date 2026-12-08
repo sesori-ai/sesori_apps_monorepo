@@ -1,0 +1,108 @@
+import "package:injectable/injectable.dart";
+import "package:sesori_auth/sesori_auth.dart";
+import "package:sesori_shared/sesori_shared.dart";
+
+import "../logging/logging.dart";
+import "../repositories/agents_repository.dart";
+import "../repositories/calendar_repository.dart";
+import "models/sesori_agent_loads.dart";
+
+/// Joins a profile's agents with its calendar for the agents list, an
+/// agent's page and the calendar.
+@lazySingleton
+class SesoriAgentsService({
+  required final AgentsRepository _agentsRepository,
+  required final CalendarRepository _calendarRepository,
+}) {
+  /// [profileId]'s agents with their next scheduled fires. Without the
+  /// calendar the agents still load, only without next fires.
+  Future<ApiResponse<SesoriAgentRoster>> loadRoster({required String profileId}) async {
+    final (agents, calendar) = await (
+      _agentsRepository.listAgents(profileId: profileId),
+      _calendarRepository.loadCalendar(profileId: profileId),
+    ).wait;
+    var nextDueAt = const <String, int>{};
+    switch (calendar) {
+      case SuccessResponse(:final data):
+        nextDueAt = _nextScheduledFires(calendar: data);
+      case ErrorResponse(:final error):
+        logw("Could not load the calendar of Sesori profile $profileId for its agents", error);
+    }
+    return switch (agents) {
+      SuccessResponse(:final data) => ApiResponse.success(SesoriAgentRoster(agents: data, nextDueAt: nextDueAt)),
+      ErrorResponse(:final error) => ApiResponse.error(error),
+    };
+  }
+
+  /// [agentId]'s page in [profileId]. An agent missing from the roster is
+  /// missing even when its other loads fail, since those answer 404 for it.
+  Future<ApiResponse<SesoriAgentPage>> loadAgentPage({required String profileId, required String agentId}) async {
+    final (agents, messages, work, skills, calendar) = await (
+      _agentsRepository.listAgents(profileId: profileId),
+      _agentsRepository.loadMessages(agentId: agentId),
+      _agentsRepository.loadWork(agentId: agentId),
+      _agentsRepository.loadSkills(agentId: agentId),
+      _calendarRepository.loadCalendar(profileId: profileId),
+    ).wait;
+    if (agents case SuccessResponse(data: final agents) when !agents.any((agent) => agent.id == agentId)) {
+      return ApiResponse.success(const SesoriAgentPage.missing());
+    }
+    return switch ((agents, messages, work, skills, calendar)) {
+      (
+        SuccessResponse(data: final agents),
+        SuccessResponse(data: final messages),
+        SuccessResponse(data: final work),
+        SuccessResponse(data: final skills),
+        SuccessResponse(data: final calendar),
+      ) =>
+        ApiResponse.success(
+          SesoriAgentPage.found(
+            agent: agents.firstWhere((agent) => agent.id == agentId),
+            messages: messages,
+            work: work,
+            recurring: [
+              for (final duty in calendar.duties)
+                if (duty.ownerAgentId == agentId) duty,
+            ],
+            skills: skills,
+          ),
+        ),
+      (ErrorResponse(:final error), _, _, _, _) ||
+      (_, ErrorResponse(:final error), _, _, _) ||
+      (_, _, ErrorResponse(:final error), _, _) ||
+      (_, _, _, ErrorResponse(:final error), _) ||
+      (_, _, _, _, ErrorResponse(:final error)) => ApiResponse.error(error),
+    };
+  }
+
+  /// [profileId]'s calendar with the names of its agents.
+  Future<ApiResponse<SesoriProfileCalendar>> loadCalendar({required String profileId}) async {
+    final (calendar, agents) = await (
+      _calendarRepository.loadCalendar(profileId: profileId),
+      _agentsRepository.listAgents(profileId: profileId),
+    ).wait;
+    return switch ((calendar, agents)) {
+      (SuccessResponse(data: final calendar), SuccessResponse(data: final agents)) => ApiResponse.success(
+        SesoriProfileCalendar(
+          calendar: calendar,
+          agentNames: {for (final agent in agents) agent.id: agent.name},
+        ),
+      ),
+      (ErrorResponse(:final error), _) || (_, ErrorResponse(:final error)) => ApiResponse.error(error),
+    };
+  }
+}
+
+/// When each agent's next scheduled duty fires, by agent id. A script duty's
+/// next check is not a time the user plans around, so it is left out.
+Map<String, int> _nextScheduledFires({required SesoriCalendar calendar}) {
+  final next = <String, int>{};
+  for (final duty in calendar.duties) {
+    final owner = duty.ownerAgentId;
+    final dueAt = duty.nextDueAt;
+    if (owner == null || dueAt == null || !duty.enabled || duty.cadence is! SesoriDutyCadenceScheduled) continue;
+    final known = next[owner];
+    if (known == null || dueAt < known) next[owner] = dueAt;
+  }
+  return next;
+}
