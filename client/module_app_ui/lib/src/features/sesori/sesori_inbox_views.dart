@@ -298,32 +298,31 @@ class const _QuestionCard({
       InboxSendFailed() || null => null,
     };
     final isSending = sending != null;
-    final List<Widget> actions = switch (questions) {
-      [PageQuestion(:final id, kind: PageSingleChoice(:final options))]
-          when options.isNotEmpty && options.length <= _maxQuickOptions =>
-        [
-          for (final option in options)
-            PregoButtonsSolid(
-              key: Key("sesori-quick-${page.page.id}-${option.id}"),
-              label: option.label,
-              hierarchy: PregoButtonsSolidHierarchy.secondary,
-              size: PregoButtonsSolidSize.sm,
-              isLoading: sending == option.id,
-              onPressed: isSending
-                  ? null
-                  : () => unawaited(
-                      context.read<InboxCubit>().quickAnswer(page: page, questionId: id, optionId: option.id),
-                    ),
-            ),
+    final quick = _quickQuestion(page: page.page);
+    final List<Widget> actions = switch (quick) {
+      (question: PageQuestion(:final id), :final options) => [
+        for (final option in options)
           PregoButtonsSolid(
-            key: Key("sesori-reply-${page.page.id}"),
-            label: loc.sesoriQuestionReply,
+            key: Key("sesori-quick-${page.page.id}-${option.id}"),
+            label: option.label,
             hierarchy: PregoButtonsSolidHierarchy.secondary,
             size: PregoButtonsSolidSize.sm,
-            onPressed: isSending ? null : onOpen,
+            isLoading: sending == option.id,
+            onPressed: isSending
+                ? null
+                : () => unawaited(
+                    context.read<InboxCubit>().quickAnswer(page: page, questionId: id, optionId: option.id),
+                  ),
           ),
-        ],
-      _ => [
+        PregoButtonsSolid(
+          key: Key("sesori-reply-${page.page.id}"),
+          label: loc.sesoriQuestionReply,
+          hierarchy: PregoButtonsSolidHierarchy.secondary,
+          size: PregoButtonsSolidSize.sm,
+          onPressed: isSending ? null : onOpen,
+        ),
+      ],
+      null => [
         PregoButtonsSolid(
           key: Key("sesori-answer-${page.page.id}"),
           label: loc.sesoriQuestionAnswer,
@@ -338,13 +337,42 @@ class const _QuestionCard({
       priority: page.priority,
       meta: meta,
       title: page.page.title,
-      details: null,
+      // A one-tap answer is only as informed as the card, so the card shows
+      // the question itself.
+      details: switch (quick) {
+        (:final question, options: _) => switch ([
+          if (question.title != page.page.title) question.title,
+          ?question.body,
+        ]) {
+          [] => null,
+          final parts => parts.join("\n\n"),
+        },
+        null => null,
+      },
       actions: actions,
       failed: send is InboxSendFailed<String>,
       onTap: isSending ? null : onOpen,
     );
   }
 }
+
+/// The page's one short single-choice question, when the card can show all of
+/// the page there is to read and so offer one-tap answers.
+({PageQuestion question, List<PageOption> options})? _quickQuestion({required PendingPage page}) => switch (page) {
+  PendingPage(
+    intro: null,
+    sections: [PageSection(heading: null, body: null, images: [], questions: [final question])],
+  ) =>
+    switch (question) {
+      PageQuestion(images: [], kind: PageSingleChoice(:final options))
+          when options.isNotEmpty &&
+              options.length <= _maxQuickOptions &&
+              options.every((option) => option.description == null && option.image == null) =>
+        (question: question, options: options),
+      _ => null,
+    },
+  _ => null,
+};
 
 /// The page's questions the app can show.
 List<PageQuestion> _questionsOf({required PendingPage page}) => [

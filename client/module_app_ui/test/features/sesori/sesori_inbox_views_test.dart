@@ -148,6 +148,40 @@ void main() {
     await tester.tap(find.byKey(const Key("sesori-answered-logo")));
     expect(opened, ["compare", "logo"]);
     expect(find.text("Yes"), findsNWidgets(2), reason: "the quick answer, and the answered page's summary");
+    expect(
+      find.textContaining("approve", findRichText: true),
+      findsOneWidget,
+      reason: "the question beside its answers",
+    );
+  });
+
+  testWidgets("a page with more to read than its card shows opens instead of answering in one tap", (tester) async {
+    final described = _page(
+      id: "tone",
+      questions: [
+        _question(
+          id: "tone",
+          kind: const PageQuestionKind.single(
+            options: [
+              PageOption(id: "warm", label: "Warm", description: "Friendly", image: null, recommended: false),
+            ],
+          ),
+        ),
+      ],
+    );
+    when(() => cubit.state).thenReturn(
+      InboxState.loaded(
+        waitingPages: [described],
+        answeredPages: const [],
+        openTodos: const [],
+        quickAnswers: const {},
+        todoOutcomes: const {},
+      ),
+    );
+    await pump(tester, child: SesoriQuestionsView(onOpenPage: ({required page}) {}));
+
+    expect(find.byKey(const Key("sesori-quick-tone-warm")), findsNothing);
+    expect(find.byKey(const Key("sesori-answer-tone")), findsOneWidget);
   });
 
   testWidgets("a failed one-tap answer says so on its card", (tester) async {
