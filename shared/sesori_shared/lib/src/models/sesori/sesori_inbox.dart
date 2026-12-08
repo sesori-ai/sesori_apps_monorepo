@@ -1,0 +1,177 @@
+import "package:freezed_annotation/freezed_annotation.dart";
+
+import "pending_page.dart";
+
+part "sesori_inbox.freezed.dart";
+part "sesori_inbox.g.dart";
+
+/// How soon Sesori wants the user to look at a question page or To-do. Only
+/// urgent items push.
+enum SesoriInboxPriority() {
+  @JsonValue("urgent")
+  urgent,
+  @JsonValue("high")
+  high,
+  @JsonValue("normal")
+  normal,
+  @JsonValue("whenever")
+  whenever,
+  // Forward-compatible fallback for priorities added by newer bridges.
+  @JsonValue("unknown")
+  unknown,
+}
+
+/// `GET /inbox?profile=`: the question pages and To-dos Sesori filed for the
+/// user in one profile. Each list holds the waiting items, oldest first, then
+/// the most recently settled ones, newest first.
+@Freezed(fromJson: true, toJson: true)
+sealed class SesoriInbox with _$SesoriInbox {
+  const factory({
+    required List<SesoriInboxPage> pages,
+    required List<SesoriInboxTodo> todos,
+  }) = _SesoriInbox;
+
+  factory fromJson(Map<String, dynamic> json) => _$SesoriInboxFromJson(json);
+}
+
+/// The agent an item is for, as a display tag. Answers still go to Sesori.
+@Freezed(fromJson: true, toJson: true)
+sealed class SesoriInboxAgentTag with _$SesoriInboxAgentTag {
+  const factory({required String id, required String name}) = _SesoriInboxAgentTag;
+
+  factory fromJson(Map<String, dynamic> json) => _$SesoriInboxAgentTagFromJson(json);
+}
+
+@Freezed(fromJson: true, toJson: true)
+sealed class SesoriInboxPage with _$SesoriInboxPage {
+  const factory({
+    /// The page, shown with the same screen as an agent's page. Its
+    /// `sessionId` is the orchestrator session that filed it.
+    required PendingPage page,
+    @JsonKey(unknownEnumValue: SesoriInboxPriority.unknown) required SesoriInboxPriority priority,
+
+    /// Null when the page is for no agent in particular, or its agent is gone.
+    required SesoriInboxAgentTag? forAgent,
+
+    /// UTC milliseconds.
+    required int createdAt,
+
+    /// When the user first opened it, in UTC milliseconds. From then on Sesori
+    /// can no longer add questions to it.
+    required int? openedAt,
+    required SesoriInboxPageState state,
+  }) = _SesoriInboxPage;
+
+  factory fromJson(Map<String, dynamic> json) => _$SesoriInboxPageFromJson(json);
+}
+
+@Freezed(unionKey: "type", fallbackUnion: "unknown", fromJson: true, toJson: true)
+sealed class SesoriInboxPageState with _$SesoriInboxPageState {
+  const factory unknown() = SesoriInboxPageUnknown;
+  const factory pending() = SesoriInboxPagePending;
+
+  /// Submitted, possibly with only some questions answered.
+  const factory answered({
+    required List<PageAnswer> answers,
+    required String? note,
+
+    /// UTC milliseconds.
+    required int settledAt,
+  }) = SesoriInboxPageAnswered;
+
+  factory fromJson(Map<String, dynamic> json) => _$SesoriInboxPageStateFromJson(json);
+}
+
+@Freezed(fromJson: true, toJson: true)
+sealed class SesoriInboxTodo with _$SesoriInboxTodo {
+  const factory({
+    required String id,
+    required String title,
+
+    /// Markdown.
+    required String details,
+    @JsonKey(unknownEnumValue: SesoriInboxPriority.unknown) required SesoriInboxPriority priority,
+
+    /// Null when the To-do is for no agent in particular, or its agent is gone.
+    required SesoriInboxAgentTag? forAgent,
+
+    /// UTC milliseconds.
+    required int createdAt,
+    required SesoriInboxTodoState state,
+  }) = _SesoriInboxTodo;
+
+  factory fromJson(Map<String, dynamic> json) => _$SesoriInboxTodoFromJson(json);
+}
+
+@Freezed(unionKey: "type", fallbackUnion: "unknown", fromJson: true, toJson: true)
+sealed class SesoriInboxTodoState with _$SesoriInboxTodoState {
+  const factory unknown() = SesoriInboxTodoUnknown;
+  const factory open() = SesoriInboxTodoOpen;
+  const factory done({
+    required String? note,
+
+    /// UTC milliseconds.
+    required int settledAt,
+  }) = SesoriInboxTodoDone;
+
+  /// The user can't do it, and says why.
+  const factory cantDo({
+    required String note,
+
+    /// UTC milliseconds.
+    required int settledAt,
+  }) = SesoriInboxTodoCantDo;
+
+  factory fromJson(Map<String, dynamic> json) => _$SesoriInboxTodoStateFromJson(json);
+}
+
+/// `POST /inbox/page/open`: the user opened a page, so Sesori can no longer
+/// add questions to it.
+@Freezed(fromJson: true, toJson: true)
+sealed class OpenInboxPageRequest with _$OpenInboxPageRequest {
+  const factory({required String pageId}) = _OpenInboxPageRequest;
+
+  factory fromJson(Map<String, dynamic> json) => _$OpenInboxPageRequestFromJson(json);
+}
+
+/// `POST /inbox/page/submit`: the answers of `/page/submit`, for a page in
+/// the inbox. Required questions may be left unanswered. Answered with a
+/// [PageSubmitResult].
+@Freezed(fromJson: true, toJson: true)
+sealed class SubmitInboxPageRequest with _$SubmitInboxPageRequest {
+  const factory({
+    required String pageId,
+    required List<PageAnswer> answers,
+    required String? note,
+  }) = _SubmitInboxPageRequest;
+
+  factory fromJson(Map<String, dynamic> json) => _$SubmitInboxPageRequestFromJson(json);
+}
+
+/// `POST /todo/settle`: the user did a To-do, or can't.
+@Freezed(fromJson: true, toJson: true)
+sealed class SettleTodoRequest with _$SettleTodoRequest {
+  const factory({required String todoId, required SesoriTodoOutcome outcome}) = _SettleTodoRequest;
+
+  factory fromJson(Map<String, dynamic> json) => _$SettleTodoRequestFromJson(json);
+}
+
+@Freezed(unionKey: "type", fallbackUnion: "unknown", fromJson: true, toJson: true)
+sealed class SesoriTodoOutcome with _$SesoriTodoOutcome {
+  const factory unknown() = SesoriTodoOutcomeUnknown;
+  const factory done({required String? note}) = SesoriTodoDone;
+  const factory cantDo({required String note}) = SesoriTodoCantDo;
+
+  factory fromJson(Map<String, dynamic> json) => _$SesoriTodoOutcomeFromJson(json);
+}
+
+@Freezed(unionKey: "type", fallbackUnion: "unknown", fromJson: true, toJson: true)
+sealed class TodoSettleResult with _$TodoSettleResult {
+  const factory unknown() = TodoSettleUnknown;
+  const factory accepted() = TodoSettleAccepted;
+
+  /// Settled already, on this or another surface.
+  const factory alreadySettled() = TodoSettleAlreadySettled;
+
+  factory fromJson(Map<String, dynamic> json) => _$TodoSettleResultFromJson(json);
+}

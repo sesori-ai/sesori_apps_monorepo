@@ -1,0 +1,256 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+
+part of 'sesori_inbox.dart';
+
+// **************************************************************************
+// JsonSerializableGenerator
+// **************************************************************************
+
+_SesoriInbox _$SesoriInboxFromJson(Map json) => _SesoriInbox(
+  pages: (json['pages'] as List<dynamic>)
+      .map((e) => SesoriInboxPage.fromJson(Map<String, dynamic>.from(e as Map)))
+      .toList(),
+  todos: (json['todos'] as List<dynamic>)
+      .map((e) => SesoriInboxTodo.fromJson(Map<String, dynamic>.from(e as Map)))
+      .toList(),
+);
+
+Map<String, dynamic> _$SesoriInboxToJson(_SesoriInbox instance) =>
+    <String, dynamic>{
+      'pages': instance.pages.map((e) => e.toJson()).toList(),
+      'todos': instance.todos.map((e) => e.toJson()).toList(),
+    };
+
+_SesoriInboxAgentTag _$SesoriInboxAgentTagFromJson(Map json) =>
+    _SesoriInboxAgentTag(
+      id: json['id'] as String,
+      name: json['name'] as String,
+    );
+
+Map<String, dynamic> _$SesoriInboxAgentTagToJson(
+  _SesoriInboxAgentTag instance,
+) => <String, dynamic>{'id': instance.id, 'name': instance.name};
+
+_SesoriInboxPage _$SesoriInboxPageFromJson(Map json) => _SesoriInboxPage(
+  page: PendingPage.fromJson(Map<String, dynamic>.from(json['page'] as Map)),
+  priority: $enumDecode(
+    _$SesoriInboxPriorityEnumMap,
+    json['priority'],
+    unknownValue: SesoriInboxPriority.unknown,
+  ),
+  forAgent: json['forAgent'] == null
+      ? null
+      : SesoriInboxAgentTag.fromJson(
+          Map<String, dynamic>.from(json['forAgent'] as Map),
+        ),
+  createdAt: (json['createdAt'] as num).toInt(),
+  openedAt: (json['openedAt'] as num?)?.toInt(),
+  state: SesoriInboxPageState.fromJson(
+    Map<String, dynamic>.from(json['state'] as Map),
+  ),
+);
+
+Map<String, dynamic> _$SesoriInboxPageToJson(_SesoriInboxPage instance) =>
+    <String, dynamic>{
+      'page': instance.page.toJson(),
+      'priority': _$SesoriInboxPriorityEnumMap[instance.priority]!,
+      'forAgent': ?instance.forAgent?.toJson(),
+      'createdAt': instance.createdAt,
+      'openedAt': ?instance.openedAt,
+      'state': instance.state.toJson(),
+    };
+
+const _$SesoriInboxPriorityEnumMap = {
+  SesoriInboxPriority.urgent: 'urgent',
+  SesoriInboxPriority.high: 'high',
+  SesoriInboxPriority.normal: 'normal',
+  SesoriInboxPriority.whenever: 'whenever',
+  SesoriInboxPriority.unknown: 'unknown',
+};
+
+SesoriInboxPageUnknown _$SesoriInboxPageUnknownFromJson(Map json) =>
+    SesoriInboxPageUnknown($type: json['type'] as String?);
+
+Map<String, dynamic> _$SesoriInboxPageUnknownToJson(
+  SesoriInboxPageUnknown instance,
+) => <String, dynamic>{'type': instance.$type};
+
+SesoriInboxPagePending _$SesoriInboxPagePendingFromJson(Map json) =>
+    SesoriInboxPagePending($type: json['type'] as String?);
+
+Map<String, dynamic> _$SesoriInboxPagePendingToJson(
+  SesoriInboxPagePending instance,
+) => <String, dynamic>{'type': instance.$type};
+
+SesoriInboxPageAnswered _$SesoriInboxPageAnsweredFromJson(Map json) =>
+    SesoriInboxPageAnswered(
+      answers: (json['answers'] as List<dynamic>)
+          .map((e) => PageAnswer.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList(),
+      note: json['note'] as String?,
+      settledAt: (json['settledAt'] as num).toInt(),
+      $type: json['type'] as String?,
+    );
+
+Map<String, dynamic> _$SesoriInboxPageAnsweredToJson(
+  SesoriInboxPageAnswered instance,
+) => <String, dynamic>{
+  'answers': instance.answers.map((e) => e.toJson()).toList(),
+  'note': ?instance.note,
+  'settledAt': instance.settledAt,
+  'type': instance.$type,
+};
+
+_SesoriInboxTodo _$SesoriInboxTodoFromJson(Map json) => _SesoriInboxTodo(
+  id: json['id'] as String,
+  title: json['title'] as String,
+  details: json['details'] as String,
+  priority: $enumDecode(
+    _$SesoriInboxPriorityEnumMap,
+    json['priority'],
+    unknownValue: SesoriInboxPriority.unknown,
+  ),
+  forAgent: json['forAgent'] == null
+      ? null
+      : SesoriInboxAgentTag.fromJson(
+          Map<String, dynamic>.from(json['forAgent'] as Map),
+        ),
+  createdAt: (json['createdAt'] as num).toInt(),
+  state: SesoriInboxTodoState.fromJson(
+    Map<String, dynamic>.from(json['state'] as Map),
+  ),
+);
+
+Map<String, dynamic> _$SesoriInboxTodoToJson(_SesoriInboxTodo instance) =>
+    <String, dynamic>{
+      'id': instance.id,
+      'title': instance.title,
+      'details': instance.details,
+      'priority': _$SesoriInboxPriorityEnumMap[instance.priority]!,
+      'forAgent': ?instance.forAgent?.toJson(),
+      'createdAt': instance.createdAt,
+      'state': instance.state.toJson(),
+    };
+
+SesoriInboxTodoUnknown _$SesoriInboxTodoUnknownFromJson(Map json) =>
+    SesoriInboxTodoUnknown($type: json['type'] as String?);
+
+Map<String, dynamic> _$SesoriInboxTodoUnknownToJson(
+  SesoriInboxTodoUnknown instance,
+) => <String, dynamic>{'type': instance.$type};
+
+SesoriInboxTodoOpen _$SesoriInboxTodoOpenFromJson(Map json) =>
+    SesoriInboxTodoOpen($type: json['type'] as String?);
+
+Map<String, dynamic> _$SesoriInboxTodoOpenToJson(
+  SesoriInboxTodoOpen instance,
+) => <String, dynamic>{'type': instance.$type};
+
+SesoriInboxTodoDone _$SesoriInboxTodoDoneFromJson(Map json) =>
+    SesoriInboxTodoDone(
+      note: json['note'] as String?,
+      settledAt: (json['settledAt'] as num).toInt(),
+      $type: json['type'] as String?,
+    );
+
+Map<String, dynamic> _$SesoriInboxTodoDoneToJson(
+  SesoriInboxTodoDone instance,
+) => <String, dynamic>{
+  'note': ?instance.note,
+  'settledAt': instance.settledAt,
+  'type': instance.$type,
+};
+
+SesoriInboxTodoCantDo _$SesoriInboxTodoCantDoFromJson(Map json) =>
+    SesoriInboxTodoCantDo(
+      note: json['note'] as String,
+      settledAt: (json['settledAt'] as num).toInt(),
+      $type: json['type'] as String?,
+    );
+
+Map<String, dynamic> _$SesoriInboxTodoCantDoToJson(
+  SesoriInboxTodoCantDo instance,
+) => <String, dynamic>{
+  'note': instance.note,
+  'settledAt': instance.settledAt,
+  'type': instance.$type,
+};
+
+_OpenInboxPageRequest _$OpenInboxPageRequestFromJson(Map json) =>
+    _OpenInboxPageRequest(pageId: json['pageId'] as String);
+
+Map<String, dynamic> _$OpenInboxPageRequestToJson(
+  _OpenInboxPageRequest instance,
+) => <String, dynamic>{'pageId': instance.pageId};
+
+_SubmitInboxPageRequest _$SubmitInboxPageRequestFromJson(Map json) =>
+    _SubmitInboxPageRequest(
+      pageId: json['pageId'] as String,
+      answers: (json['answers'] as List<dynamic>)
+          .map((e) => PageAnswer.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList(),
+      note: json['note'] as String?,
+    );
+
+Map<String, dynamic> _$SubmitInboxPageRequestToJson(
+  _SubmitInboxPageRequest instance,
+) => <String, dynamic>{
+  'pageId': instance.pageId,
+  'answers': instance.answers.map((e) => e.toJson()).toList(),
+  'note': ?instance.note,
+};
+
+_SettleTodoRequest _$SettleTodoRequestFromJson(Map json) => _SettleTodoRequest(
+  todoId: json['todoId'] as String,
+  outcome: SesoriTodoOutcome.fromJson(
+    Map<String, dynamic>.from(json['outcome'] as Map),
+  ),
+);
+
+Map<String, dynamic> _$SettleTodoRequestToJson(_SettleTodoRequest instance) =>
+    <String, dynamic>{
+      'todoId': instance.todoId,
+      'outcome': instance.outcome.toJson(),
+    };
+
+SesoriTodoOutcomeUnknown _$SesoriTodoOutcomeUnknownFromJson(Map json) =>
+    SesoriTodoOutcomeUnknown($type: json['type'] as String?);
+
+Map<String, dynamic> _$SesoriTodoOutcomeUnknownToJson(
+  SesoriTodoOutcomeUnknown instance,
+) => <String, dynamic>{'type': instance.$type};
+
+SesoriTodoDone _$SesoriTodoDoneFromJson(Map json) => SesoriTodoDone(
+  note: json['note'] as String?,
+  $type: json['type'] as String?,
+);
+
+Map<String, dynamic> _$SesoriTodoDoneToJson(SesoriTodoDone instance) =>
+    <String, dynamic>{'note': ?instance.note, 'type': instance.$type};
+
+SesoriTodoCantDo _$SesoriTodoCantDoFromJson(Map json) => SesoriTodoCantDo(
+  note: json['note'] as String,
+  $type: json['type'] as String?,
+);
+
+Map<String, dynamic> _$SesoriTodoCantDoToJson(SesoriTodoCantDo instance) =>
+    <String, dynamic>{'note': instance.note, 'type': instance.$type};
+
+TodoSettleUnknown _$TodoSettleUnknownFromJson(Map json) =>
+    TodoSettleUnknown($type: json['type'] as String?);
+
+Map<String, dynamic> _$TodoSettleUnknownToJson(TodoSettleUnknown instance) =>
+    <String, dynamic>{'type': instance.$type};
+
+TodoSettleAccepted _$TodoSettleAcceptedFromJson(Map json) =>
+    TodoSettleAccepted($type: json['type'] as String?);
+
+Map<String, dynamic> _$TodoSettleAcceptedToJson(TodoSettleAccepted instance) =>
+    <String, dynamic>{'type': instance.$type};
+
+TodoSettleAlreadySettled _$TodoSettleAlreadySettledFromJson(Map json) =>
+    TodoSettleAlreadySettled($type: json['type'] as String?);
+
+Map<String, dynamic> _$TodoSettleAlreadySettledToJson(
+  TodoSettleAlreadySettled instance,
+) => <String, dynamic>{'type': instance.$type};

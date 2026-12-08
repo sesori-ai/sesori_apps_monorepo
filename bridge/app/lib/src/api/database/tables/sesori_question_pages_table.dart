@@ -1,0 +1,57 @@
+import "package:drift/drift.dart";
+import "package:sesori_shared/sesori_shared.dart";
+
+import "../converters/pending_page_converter.dart";
+import "sesori_agents_table.dart";
+import "sesori_profiles_table.dart";
+
+enum SesoriQuestionPageStatus() {
+  pending,
+  answered,
+}
+
+/// The question pages Sesori filed for the user, per profile. They never
+/// block a session: the user answers them from the inbox whenever they like.
+@DataClassName("SesoriQuestionPageDto")
+@TableIndex(name: "idx_sesori_question_pages_profile_status", columns: {#profileId, #status})
+class SesoriQuestionPagesTable() extends Table {
+  @override
+  String get tableName => "sesori_question_pages";
+
+  TextColumn get id => text()();
+  TextColumn get profileId => text().references(SesoriProfilesTable, #id, onDelete: KeyAction.cascade)();
+  TextColumn get pageJson => text().map(const PendingPageConverter())();
+  TextColumn get priority => textEnum<SesoriInboxPriority>()();
+
+  /// The agent the page is for, as a display tag; the answers go to Sesori.
+  TextColumn get forAgentId => text().nullable().references(SesoriAgentsTable, #id, onDelete: KeyAction.setNull)();
+  TextColumn get status => textEnum<SesoriQuestionPageStatus>()();
+
+  /// The answers, as JSON; set exactly when the page is answered.
+  TextColumn get outcomeJson => text().nullable()();
+
+  /// UTC milliseconds.
+  IntColumn get createdAt => integer()();
+
+  /// When the user first opened the page, in UTC milliseconds. Sesori adds
+  /// questions only before then.
+  IntColumn get openedAt => integer().nullable()();
+
+  /// UTC milliseconds; set exactly when the page is answered.
+  IntColumn get settledAt => integer().nullable()();
+
+  /// When Sesori was told the answers, in UTC milliseconds.
+  IntColumn get notifiedAt => integer().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+
+  @override
+  List<String> get customConstraints => [
+    "CHECK ((status = 'pending') = (outcome_json IS NULL))",
+    "CHECK ((status = 'pending') = (settled_at IS NULL))",
+  ];
+
+  @override
+  bool get withoutRowId => true;
+}
