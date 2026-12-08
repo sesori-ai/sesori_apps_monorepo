@@ -409,12 +409,12 @@ class const _WatchRow({
       PullRequestWatchStage.merged => false,
     };
     // Waiting says it in words, and merging automatically already means it.
-    // On a merged row it says auto-merge was on when the PR merged.
-    final autoMergeMark = switch (stage) {
-      PullRequestWatchStage.toMerge ||
-      PullRequestWatchStage.agentOnIt ||
-      PullRequestWatchStage.merged => watch.autoMerge,
-      PullRequestWatchStage.waiting || PullRequestWatchStage.mergesAutomatically => false,
+    // A merged row is marked only when the bridge's own auto-merge merged it.
+    final String? autoMergeMark = switch ((stage, watch.status)) {
+      (_, PullRequestWatchStatusMerged(autoMerged: true)) => loc.pullRequestWatchAutoMergedMark,
+      (PullRequestWatchStage.toMerge || PullRequestWatchStage.agentOnIt, _) when watch.autoMerge =>
+        loc.pullRequestWatchAutoMergeMark,
+      _ => null,
     };
     final duration = context.isReducedMotion ? Duration.zero : pregoAnimatedListItemDuration;
     final secondary = prego.colors.textSecondary;
@@ -469,17 +469,18 @@ class const _WatchRow({
                   curve: Curves.easeOut,
                   child: AnimatedSwitcher(
                     duration: duration,
-                    child: autoMergeMark
-                        ? Row(
-                            key: const Key("pull-request-watch-auto-merge-mark"),
-                            mainAxisSize: MainAxisSize.min,
-                            spacing: PregoSpacing.xxs,
-                            children: [
-                              Icon(TablerRegular.arrows_join, size: PregoIconSize.sm, color: tertiary),
-                              Text(loc.pullRequestWatchAutoMergeMark, style: TextStyle(color: tertiary)),
-                            ],
-                          )
-                        : const SizedBox.shrink(),
+                    child: switch (autoMergeMark) {
+                      final mark? => Row(
+                        key: const Key("pull-request-watch-auto-merge-mark"),
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: PregoSpacing.xxs,
+                        children: [
+                          Icon(TablerRegular.arrows_join, size: PregoIconSize.sm, color: tertiary),
+                          Text(mark, style: TextStyle(color: tertiary)),
+                        ],
+                      ),
+                      null => const SizedBox.shrink(),
+                    },
                   ),
                 ),
               ],

@@ -4004,6 +4004,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pullRequestWatchAutoMergeMark => 'Auto-merge';
 
   @override
+  String get pullRequestWatchAutoMergedMark => 'Auto-merged';
+
+  @override
   String get pullRequestWatchAutoMergeSwitch => 'Auto-merge';
 
   @override

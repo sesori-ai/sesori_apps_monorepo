@@ -2942,6 +2942,8 @@
   "@pullRequestWatchNeedNewReviewCommentsInList": {"description": "The unanswered review comments reason after another one in the list of reasons after Agent on it."},
   "pullRequestWatchAutoMergeMark": "Auto-merge",
   "@pullRequestWatchAutoMergeMark": {"description": "Quiet mark on a watched pull request the agent is on, which the bridge merges once it is ready."},
+  "pullRequestWatchAutoMergedMark": "Auto-merged",
+  "@pullRequestWatchAutoMergedMark": {"description": "Quiet mark on a merged pull request that the bridge's auto-merge merged, not someone by hand."},
   "pullRequestWatchAutoMergeSwitch": "Auto-merge",
   "@pullRequestWatchAutoMergeSwitch": {"description": "Switch in a watched pull request's detail card: when on, the bridge merges it once it is ready."},
   "pullRequestWatchAutoMergeDescription": "Merge once checks and reviews pass",
