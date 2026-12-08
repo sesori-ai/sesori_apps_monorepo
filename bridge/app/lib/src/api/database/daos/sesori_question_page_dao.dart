@@ -41,6 +41,30 @@ class SesoriQuestionPageDao({required AppDatabase database})
         .get();
   }
 
+  /// [profileId]'s answered pages whose orchestrator has not been told,
+  /// oldest answer first.
+  Future<List<SesoriQuestionPageDto>> listUnnotified({required String profileId}) {
+    return (select(sesoriQuestionPagesTable)
+          ..where((row) => row.profileId.equals(profileId) & _unnotified(row: row))
+          ..orderBy([(row) => OrderingTerm.asc(row.settledAt), (row) => OrderingTerm.asc(row.id)]))
+        .get();
+  }
+
+  /// The profiles with an answered page whose orchestrator has not been told.
+  Future<List<String>> listUnnotifiedProfileIds() async {
+    final query = selectOnly(sesoriQuestionPagesTable, distinct: true)
+      ..addColumns([sesoriQuestionPagesTable.profileId])
+      ..where(_unnotified(row: sesoriQuestionPagesTable));
+    return [for (final row in await query.get()) ?row.read(sesoriQuestionPagesTable.profileId)];
+  }
+
+  /// Stamps the pages [ids] as told to their orchestrator; a page told
+  /// before keeps its first stamp.
+  Future<void> markNotified({required List<String> ids, required int notifiedAt}) async {
+    final statement = update(sesoriQuestionPagesTable)..where((row) => row.id.isIn(ids) & row.notifiedAt.isNull());
+    await statement.write(SesoriQuestionPagesTableCompanion(notifiedAt: Value(notifiedAt)));
+  }
+
   Future<int> countPending({required String profileId}) async {
     final count = sesoriQuestionPagesTable.id.count();
     final query = selectOnly(sesoriQuestionPagesTable)
@@ -88,4 +112,7 @@ class SesoriQuestionPageDao({required AppDatabase database})
     );
     return rows.firstOrNull;
   }
+
+  static Expression<bool> _unnotified({required $SesoriQuestionPagesTableTable row}) =>
+      row.status.equalsValue(SesoriQuestionPageStatus.pending).not() & row.notifiedAt.isNull();
 }
