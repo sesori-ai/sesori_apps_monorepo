@@ -56,9 +56,6 @@ class SesoriHomeCubit({
       if (now is SesoriHomeFirstRun && now.setup == SesoriFirstRunSetup.settingUp(pluginId: pluginId)) {
         emit(now.copyWith(setup: SesoriFirstRunSetup.failed(pluginId: pluginId)));
       }
-      // The bridge keeps a profile it created before a later step failed;
-      // reloading opens its chat instead of offering a setup it would refuse.
-      await _profileService.refresh();
     }
   }
 

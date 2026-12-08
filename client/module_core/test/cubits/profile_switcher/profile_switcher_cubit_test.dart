@@ -3,6 +3,7 @@ import "dart:async";
 import "package:mocktail/mocktail.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
@@ -25,6 +26,11 @@ const _game = SesoriProfileSummary(
 );
 const _sesori = SesoriState(profiles: [_main, _game], eligibleHarnesses: [_harness]);
 
+ConnectionStatus _connected() => const ConnectionStatus.connected(
+  config: ServerConnectionConfig(relayHost: "relay.test", authToken: "token", bridgeId: "computer-a"),
+  health: HealthResponse(healthy: true, version: "2.0.0", filesystemAccessDegraded: false, bridgeKind: BridgeKind.cli),
+);
+
 SesoriComputerState _ready({required SesoriState sesori, required SesoriProfileSummary open}) =>
     SesoriComputerState.ready(bridgeId: "computer-a", sesori: sesori, openProfile: open);
 
@@ -33,9 +39,15 @@ void main() {
   late _MockInboxRepository inboxRepository;
   late BehaviorSubject<SesoriComputerState> computer;
   late StreamController<InboxCounts> countChanges;
+  late MockConnectionService connectionService;
+  late BehaviorSubject<ConnectionStatus> status;
 
   ProfileSwitcherCubit createCubit() {
-    final cubit = ProfileSwitcherCubit(profileService: profileService, inboxRepository: inboxRepository);
+    final cubit = ProfileSwitcherCubit(
+      profileService: profileService,
+      inboxRepository: inboxRepository,
+      connectionService: connectionService,
+    );
     addTearDown(cubit.close);
     return cubit;
   }
@@ -48,11 +60,15 @@ void main() {
     when(() => profileService.computer).thenAnswer((_) => computer.stream);
     when(() => profileService.select(profileId: any(named: "profileId"))).thenAnswer((_) async {});
     when(() => inboxRepository.countChanges).thenAnswer((_) => countChanges.stream);
+    connectionService = MockConnectionService();
+    status = BehaviorSubject.seeded(_connected());
+    when(() => connectionService.status).thenAnswer((_) => status.stream);
   });
 
   tearDown(() async {
     await computer.close();
     await countChanges.close();
+    await status.close();
   });
 
   test("starts from the service's current state", () {
@@ -98,7 +114,7 @@ void main() {
     );
   });
 
-  test("keeps sent counts across a switch and drops them once the list loads again", () async {
+  test("keeps sent counts across a switch and reloads, and drops them on reconnect", () async {
     computer.add(_ready(sesori: _sesori, open: _main));
     final cubit = createCubit();
     countChanges.add(const InboxCounts(profileId: "game", questions: 0, todos: 0));
@@ -106,15 +122,29 @@ void main() {
 
     computer.add(_ready(sesori: _sesori, open: _game));
     await pumpEventQueue();
-    expect(
-      cubit.state,
-      ProfileSwitcherState.ready(profiles: [_main, _game.copyWith(openCount: 0)], openProfileId: "game"),
-    );
+    final sent = ProfileSwitcherState.ready(profiles: [_main, _game.copyWith(openCount: 0)], openProfileId: "game");
+    expect(cubit.state, sent);
 
-    final reloaded = _sesori.copyWith(profiles: [_main, _game.copyWith(openCount: 5)]);
-    computer.add(_ready(sesori: reloaded, open: _game));
+    // A load in this connection may predate the count the bridge sent.
+    computer.add(
+      _ready(
+        sesori: _sesori.copyWith(eligibleHarnesses: []),
+        open: _game,
+      ),
+    );
     await pumpEventQueue();
-    expect(cubit.state, ProfileSwitcherState.ready(profiles: reloaded.profiles, openProfileId: "game"));
+    expect(cubit.state, sent);
+
+    // Counts sent while away are not replayed, so the reload's count wins.
+    status
+      ..add(
+        const ConnectionStatus.reconnecting(
+          config: ServerConnectionConfig(relayHost: "relay.test", authToken: "token", bridgeId: "computer-a"),
+        ),
+      )
+      ..add(_connected());
+    await pumpEventQueue();
+    expect(cubit.state, const ProfileSwitcherState.ready(profiles: [_main, _game], openProfileId: "game"));
   });
 
   test("keeps sent counts when a new profile joins the list", () async {
@@ -141,6 +171,16 @@ void main() {
       cubit.state,
       ProfileSwitcherState.ready(profiles: [_main, _game.copyWith(openCount: 1), added], openProfileId: "added"),
     );
+  });
+
+  test("says when a profile other than the open one has something waiting", () async {
+    computer.add(_ready(sesori: _sesori, open: _main));
+    final cubit = createCubit();
+    expect(cubit.state.othersWaiting, isTrue);
+
+    computer.add(_ready(sesori: _sesori, open: _game));
+    await pumpEventQueue();
+    expect(cubit.state.othersWaiting, isFalse);
   });
 
   test("select opens the profile through the service", () async {

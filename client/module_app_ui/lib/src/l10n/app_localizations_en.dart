@@ -5226,6 +5226,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriProfilesSwitchHint => 'Switch profile';
 
   @override
+  String get sesoriProfilesOthersWaiting => 'Switch profile. Another profile has something waiting';
+
+  @override
   String get sesoriProfilesTitle => 'Profiles';
 
   @override

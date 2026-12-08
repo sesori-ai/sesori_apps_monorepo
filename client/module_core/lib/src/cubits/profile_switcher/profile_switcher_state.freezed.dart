@@ -46,8 +46,8 @@ $ProfileSwitcherStateCopyWith(ProfileSwitcherState _, $Res Function(ProfileSwitc
 /// @nodoc
 
 
-class ProfileSwitcherUnavailable implements ProfileSwitcherState {
-  const ProfileSwitcherUnavailable();
+class ProfileSwitcherUnavailable extends ProfileSwitcherState {
+  const ProfileSwitcherUnavailable(): super._();
   
 
 
@@ -78,8 +78,8 @@ String toString() {
 /// @nodoc
 
 
-class ProfileSwitcherReady implements ProfileSwitcherState {
-  const ProfileSwitcherReady({required  List<SesoriProfileSummary> profiles, required this.openProfileId}): _profiles = profiles;
+class ProfileSwitcherReady extends ProfileSwitcherState {
+  const ProfileSwitcherReady({required  List<SesoriProfileSummary> profiles, required this.openProfileId}): _profiles = profiles,super._();
   
 
  final  List<SesoriProfileSummary> _profiles;

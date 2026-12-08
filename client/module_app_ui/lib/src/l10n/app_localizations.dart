@@ -8968,6 +8968,12 @@ abstract class AppLocalizations {
   /// **'Switch profile'**
   String get sesoriProfilesSwitchHint;
 
+  /// Screen reader hint of the header title when another profile has questions or To-dos waiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch profile. Another profile has something waiting'**
+  String get sesoriProfilesOthersWaiting;
+
   /// No description provided for @sesoriProfilesTitle.
   ///
   /// In en, this message translates to:

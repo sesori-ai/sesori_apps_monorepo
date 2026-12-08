@@ -23,6 +23,7 @@ enum SesoriTab() {
 class const SesoriHomeHeader({
   super.key,
   required final String profileName,
+  required final bool othersWaiting,
   required final VoidCallback onProfiles,
   required final VoidCallback onAgents,
   required final VoidCallback onCalendar,
@@ -44,7 +45,7 @@ class const SesoriHomeHeader({
             spacing: PregoSpacing.sm,
             children: [
               Expanded(
-                child: _ProfileTitle(profileName: profileName, onPressed: onProfiles),
+                child: _ProfileTitle(profileName: profileName, othersWaiting: othersWaiting, onPressed: onProfiles),
               ),
               PregoButtonsIconGlass(
                 key: const Key("sesori-header-agents"),
@@ -73,9 +74,12 @@ class const SesoriHomeHeader({
 }
 
 /// "Sesori · `profile` ▾", cross-fading to the next profile's name on a
-/// switch.
-class const _ProfileTitle({required final String profileName, required final VoidCallback onPressed})
-    extends StatelessWidget {
+/// switch. A dot on the ▾ says another profile has something waiting.
+class const _ProfileTitle({
+  required final String profileName,
+  required final bool othersWaiting,
+  required final VoidCallback onPressed,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final prego = context.prego;
@@ -83,7 +87,7 @@ class const _ProfileTitle({required final String profileName, required final Voi
       alignment: AlignmentDirectional.centerStart,
       child: Semantics(
         button: true,
-        hint: context.loc.sesoriProfilesSwitchHint,
+        hint: othersWaiting ? context.loc.sesoriProfilesOthersWaiting : context.loc.sesoriProfilesSwitchHint,
         child: InkWell(
           key: const Key("sesori-header-profiles"),
           borderRadius: BorderRadius.circular(PregoRadius.md),
@@ -110,7 +114,32 @@ class const _ProfileTitle({required final String profileName, required final Voi
                     ),
                   ),
                 ),
-                Icon(TablerRegular.chevron_down, size: PregoIconSize.sm, color: prego.colors.textTertiary),
+                // The dot floats over the ▾, so it never moves the title.
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Icon(TablerRegular.chevron_down, size: PregoIconSize.sm, color: prego.colors.textTertiary),
+                    PositionedDirectional(
+                      top: -2,
+                      end: -4,
+                      child: AnimatedScale(
+                        key: const Key("sesori-header-others-waiting"),
+                        scale: othersWaiting ? 1 : 0,
+                        duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200),
+                        curve: Curves.easeOutBack,
+                        child: Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: prego.colors.textPrimary,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: prego.colors.bgSurface1, width: 1.5),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),

@@ -164,7 +164,12 @@ class const _HarnessRow({
   Widget build(BuildContext context) {
     final prego = context.prego;
     final loc = context.loc;
-    final settingUp = this.settingUp;
+    // One pick at a time: while a setup runs, the other buttons say so, and
+    // harness settings wait so the finished setup closes the right screen.
+    final explainBusy = switch (settingUp) {
+      null => null,
+      final busy => () => PregoPopupAlertPresenter.of(context).show(title: loc.sesoriHarnessBusy(busy.name)),
+    };
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.lg, vertical: PregoSpacing.md),
       child: Row(
@@ -194,12 +199,8 @@ class const _HarnessRow({
               hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
               size: PregoButtonsSolidSize.sm,
               isLoading: settingUp?.pluginId == harness.pluginId,
-              // One pick at a time: while a setup runs, the others say so. The
-              // loading button takes no taps.
-              onPressed: switch (settingUp) {
-                null => onUse,
-                final busy => () => PregoPopupAlertPresenter.of(context).show(title: loc.sesoriHarnessBusy(busy.name)),
-              },
+              // The loading button takes no taps.
+              onPressed: explainBusy ?? onUse,
             )
           else
             PregoButtonsSolid(
@@ -208,7 +209,7 @@ class const _HarnessRow({
               hierarchy: PregoButtonsSolidHierarchy.link,
               size: PregoButtonsSolidSize.sm,
               trailingIcon: TablerRegular.chevron_right,
-              onPressed: onOpenHarnessSettings,
+              onPressed: explainBusy ?? onOpenHarnessSettings,
             ),
         ],
       ),

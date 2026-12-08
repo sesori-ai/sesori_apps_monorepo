@@ -79,14 +79,21 @@ class SesoriProfileService({
       // still in flight.
       await _apply(bridgeId: bridgeId, sesori: data, generation: ++_generation);
     }
+    if (response is ErrorResponse) {
+      // The bridge keeps a profile it created before a later step failed;
+      // reloading opens its chat instead of offering a setup it would refuse.
+      await refresh();
+    }
     return response;
   }
 
   /// Adds the empty profile [profileName] to the current computer, with its
   /// own orchestrator on the harness [pluginId]. The new profile opens on
-  /// success; a refusal or failure is returned for the caller to show.
+  /// success, and also after a failure that left it stored on the bridge; any
+  /// other refusal or failure is returned for the caller to show.
   Future<ApiResponse<SesoriProfileSummary>> addProfile({required String profileName, required String pluginId}) async {
     final bridgeId = _connectionService.currentStatus.targetBridgeId;
+    final before = _computer.value;
     final response = await _repository.addProfile(profileName: profileName, pluginId: pluginId);
     final current = _computer.value;
     final stillThere = current is SesoriComputerReady && current.bridgeId == bridgeId;
@@ -95,7 +102,8 @@ class SesoriProfileService({
         // A load still in flight predates the new profile, so it is dropped.
         ++_generation;
         _chosenProfileIds[current.bridgeId] = data.id;
-        final profiles = [...current.sesori.profiles, data];
+        // A reload during the wait may already list it, still restarting.
+        final profiles = [...current.sesori.profiles.where((profile) => profile.id != data.id), data];
         _publish(
           state: current.copyWith(
             sesori: current.sesori.copyWith(profiles: profiles),
@@ -105,12 +113,39 @@ class SesoriProfileService({
         await _openProfileStore.write(bridgeId: current.bridgeId, profileId: data.id);
       case SuccessResponse():
         break;
-      case ErrorResponse():
-        // The bridge keeps a profile it stored before a later step failed;
-        // reloading lists it, as Sesori restarting.
+      case ErrorResponse(:final error):
+        // The bridge keeps a profile it stored before a later step failed.
+        // Reloading lists it, as Sesori restarting; opening it keeps a retry
+        // from creating a second one.
         await refresh();
+        final kept = _newProfileNamed(profileName: profileName, previous: before, bridgeId: bridgeId);
+        if (kept != null) {
+          logw("Adding profile on $pluginId failed after the bridge stored it; opening it", error);
+          await select(profileId: kept.id);
+          return ApiResponse.success(kept);
+        }
     }
     return response;
+  }
+
+  /// A profile named [profileName] that the loaded computer [bridgeId] lists
+  /// now but did not list in [previous].
+  SesoriProfileSummary? _newProfileNamed({
+    required String profileName,
+    required SesoriComputerState previous,
+    required String? bridgeId,
+  }) {
+    final now = _computer.value;
+    if (now is! SesoriComputerReady || now.bridgeId != bridgeId) return null;
+    final before = switch (previous) {
+      SesoriComputerReady(:final sesori) when previous.bridgeId == bridgeId => {
+        for (final profile in sesori.profiles) profile.id,
+      },
+      _ => const <String>{},
+    };
+    return now.sesori.profiles
+        .where((profile) => profile.name == profileName && !before.contains(profile.id))
+        .firstOrNull;
   }
 
   Future<void> _onStatus({required ConnectionStatus status}) async {

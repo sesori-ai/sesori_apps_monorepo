@@ -41,6 +41,7 @@ class const SesoriHomeScreen({
           create: (_) => ProfileSwitcherCubit(
             profileService: getIt<SesoriProfileService>(),
             inboxRepository: getIt<InboxRepository>(),
+            connectionService: getIt<ConnectionService>(),
           ),
         ),
       ],
@@ -218,6 +219,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
       children: [
         SesoriHomeHeader(
           profileName: profile.name,
+          othersWaiting: context.select<ProfileSwitcherCubit, bool>((cubit) => cubit.state.othersWaiting),
           onProfiles: () => unawaited(
             showSesoriProfileSheet(
               context: context,

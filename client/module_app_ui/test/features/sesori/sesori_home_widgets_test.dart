@@ -31,7 +31,7 @@ class _MockSesoriNewProfileCubit() extends MockCubit<SesoriNewProfileState> impl
 
 /// The header with the cubits its computer and Settings buttons read, the
 /// computer still being looked up.
-Widget _header({VoidCallback? onProfiles}) {
+Widget _header({VoidCallback? onProfiles, bool othersWaiting = false}) {
   final projects = _MockProjectListCubit();
   when(() => projects.state).thenReturn(const ProjectListState.loading());
   final overlay = _MockConnectionOverlayCubit();
@@ -52,6 +52,7 @@ Widget _header({VoidCallback? onProfiles}) {
     ],
     child: SesoriHomeHeader(
       profileName: "Main",
+      othersWaiting: othersWaiting,
       onProfiles: onProfiles ?? () {},
       onAgents: () {},
       onCalendar: () {},
@@ -146,6 +147,19 @@ void main() {
     expect(opened, 1);
   });
 
+  testWidgets("a dot on the chevron says another profile waits, without moving the title", (tester) async {
+    double dotScale() => tester.widget<AnimatedScale>(find.byKey(const Key("sesori-header-others-waiting"))).scale;
+    await tester.pumpWidget(_app(child: _header()));
+    final title = tester.getRect(find.text("Sesori · Main"));
+    expect(dotScale(), 0);
+
+    await tester.pumpWidget(_app(child: _header(othersWaiting: true)));
+    await tester.pumpAndSettle();
+
+    expect(dotScale(), 1);
+    expect(tester.getRect(find.text("Sesori · Main")), title);
+  });
+
   testWidgets("header actions sit at the right edge, clear of only the platform's side inset", (tester) async {
     tester.view.physicalSize = const Size(1206, 2622);
     tester.view.devicePixelRatio = 3;
@@ -162,12 +176,16 @@ void main() {
   });
 
   group("SesoriFirstRunView", () {
-    Widget view({required SesoriFirstRunSetup setup, required void Function(String) onUse}) => _app(
+    Widget view({
+      required SesoriFirstRunSetup setup,
+      required void Function(String) onUse,
+      VoidCallback? onOpenHarnessSettings,
+    }) => _app(
       child: SesoriFirstRunView(
         harnesses: const [_claude, _codex, _hermes],
         setup: setup,
         onUse: ({required pluginId}) => onUse(pluginId),
-        onOpenHarnessSettings: () {},
+        onOpenHarnessSettings: onOpenHarnessSettings ?? () {},
         onOpenSessions: () {},
       ),
     );
@@ -183,19 +201,23 @@ void main() {
       expect(find.byKey(const Key("sesori-first-run-how-hermes")), findsOneWidget);
     });
 
-    testWidgets("takes no other pick while one sets up, and says why", (tester) async {
+    testWidgets("takes no other pick or settings while one sets up, and says why", (tester) async {
       final picks = <String>[];
+      var settingsOpened = 0;
       await tester.pumpWidget(
         view(
           setup: const SesoriFirstRunSetup.settingUp(pluginId: "codex"),
           onUse: picks.add,
+          onOpenHarnessSettings: () => settingsOpened++,
         ),
       );
 
+      await tester.tap(find.byKey(const Key("sesori-first-run-how-hermes")));
       await tester.tap(find.byKey(const Key("sesori-first-run-use-claude")));
       await tester.pump(const Duration(milliseconds: 300));
 
       expect(picks, isEmpty);
+      expect(settingsOpened, 0);
       expect(find.text("Sesori is starting on Codex. Wait for it to finish first."), findsOneWidget);
       // The popup dismisses itself.
       await tester.pump(PregoPopupAlertPresenter.defaultDuration);

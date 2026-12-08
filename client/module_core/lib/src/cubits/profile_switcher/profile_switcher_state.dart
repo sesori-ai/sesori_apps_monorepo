@@ -6,7 +6,7 @@ part "profile_switcher_state.freezed.dart";
 /// The Sesori profiles the user can switch between on the computer the app
 /// works on.
 @Freezed()
-sealed class ProfileSwitcherState with _$ProfileSwitcherState {
+sealed class const ProfileSwitcherState._() with _$ProfileSwitcherState {
   /// Sesori is not ready on the computer, so there is nothing to switch.
   const factory unavailable() = ProfileSwitcherUnavailable;
 
@@ -15,4 +15,12 @@ sealed class ProfileSwitcherState with _$ProfileSwitcherState {
   /// [openProfileId].
   const factory ready({required List<SesoriProfileSummary> profiles, required String openProfileId}) =
       ProfileSwitcherReady;
+
+  /// Whether a profile other than the open one has something waiting.
+  bool get othersWaiting => switch (this) {
+    ProfileSwitcherReady(:final profiles, :final openProfileId) => profiles.any(
+      (profile) => profile.id != openProfileId && profile.openCount > 0,
+    ),
+    ProfileSwitcherUnavailable() => false,
+  };
 }
