@@ -1,6 +1,6 @@
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolDefinition;
 
-import "../tasks/scheduled_task_tool.dart" show scheduleDescription, scheduleSchema, timeZoneDescription;
+import "../schedule_tool_schema.dart";
 
 /// The `owner` value that gives a duty to Sesori itself.
 const String sesoriOwner = "sesori";

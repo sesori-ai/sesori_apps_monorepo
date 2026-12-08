@@ -7,6 +7,7 @@ import "../../../../repositories/models/sesori_tool_group_ids.dart";
 import "../../../../services/duty_service.dart";
 import "../../../../services/work_list_service.dart";
 import "../../models/duty_tool_arguments.dart";
+import "../schedule_tool_schema.dart";
 import "duty_tool.dart";
 
 /// The duties of a Sesori profile: recurring work the orchestrator gives to
@@ -15,13 +16,7 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
   static const SesoriToolArgumentParser _arguments = SesoriToolArgumentParser(
     nestedPlaces: {},
     kindFields: {
-      "schedule": {
-        "once": ["at"],
-        "daily": ["time"],
-        "weekdays": ["time"],
-        "weekly": ["days", "time"],
-        "everyHours": ["hours", "start"],
-      },
+      "schedule": scheduleKindFields,
     },
   );
 
