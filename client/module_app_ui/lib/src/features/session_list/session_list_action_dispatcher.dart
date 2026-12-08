@@ -162,6 +162,7 @@ class const SessionListActionDispatcher({
             createSearch: createSessionSearch,
             openSession: openSession,
             onSessionArchived: onSessionArchived,
+            alongside: archivesAlongside,
           ),
         ),
       ?forkMenuEntry(context: context, actions: actions, session: session, canFork: canFork),

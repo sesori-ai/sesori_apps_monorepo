@@ -10,24 +10,26 @@ class const TaskRunFoldCalculator() {
   /// Each task's row, keyed by its newest run's session id, with the runs
   /// folded into it in [runs]' order. Ties in creation go to the greater id.
   Map<String, ({String taskId, List<String> foldedIds})> fold({required List<TaskRunFoldInput> runs}) {
-    final newest = <String, TaskRunFoldInput>{};
+    final byTask = <String, List<TaskRunFoldInput>>{};
     for (final run in runs) {
-      final current = newest[run.taskId];
-      if (current == null ||
-          run.createdAt > current.createdAt ||
-          (run.createdAt == current.createdAt && run.sessionId.compareTo(current.sessionId) > 0)) {
-        newest[run.taskId] = run;
-      }
+      (byTask[run.taskId] ??= []).add(run);
     }
-    return {
-      for (final MapEntry(key: taskId, value: head) in newest.entries)
-        head.sessionId: (
-          taskId: taskId,
-          foldedIds: [
-            for (final run in runs)
-              if (run.taskId == taskId && run.sessionId != head.sessionId && !run.keepsRow) run.sessionId,
-          ],
-        ),
-    };
+    final rows = <String, ({String taskId, List<String> foldedIds})>{};
+    for (final MapEntry(key: taskId, value: taskRuns) in byTask.entries) {
+      final head = taskRuns.reduce(_newer);
+      rows[head.sessionId] = (
+        taskId: taskId,
+        foldedIds: [
+          for (final run in taskRuns)
+            if (run.sessionId != head.sessionId && !run.keepsRow) run.sessionId,
+        ],
+      );
+    }
+    return rows;
+  }
+
+  static TaskRunFoldInput _newer(TaskRunFoldInput a, TaskRunFoldInput b) {
+    if (b.createdAt != a.createdAt) return b.createdAt > a.createdAt ? b : a;
+    return b.sessionId.compareTo(a.sessionId) > 0 ? b : a;
   }
 }

@@ -15,7 +15,8 @@ const Duration _sendOutcomeAlertDuration = Duration(seconds: 8);
 /// write its summary, so it is answered with an alert that offers Stop. The
 /// alert presenter and the archive owner are captured first, so the outcome
 /// still shows, and the source is still archived when the user asked, after
-/// the user leaves the page.
+/// the user leaves the page. [alongside] are archived with [source], as for
+/// [SessionListActionDispatcher.sessionMenuEntries]' `archivesAlongside`.
 void _sendToAnother({
   required BuildContext context,
   required SessionActionsCubit actions,
@@ -24,6 +25,7 @@ void _sendToAnother({
   required SessionSearchCubitFactory createSearch,
   required SentSessionOpener openSession,
   required SessionDeletedRouteHandler? onSessionArchived,
+  required List<Session> alongside,
 }) {
   final loc = context.loc;
   final presenter = PregoPopupAlertPresenter.of(context);
@@ -93,7 +95,7 @@ void _sendToAnother({
           session: source,
           deleteWorktree: source.hasWorktree,
           callerOffersUndo: true,
-          alongside: const [],
+          alongside: alongside,
         );
         presenter.show(
           title: loc.sendSessionSentArchived(targetName, sourceName),

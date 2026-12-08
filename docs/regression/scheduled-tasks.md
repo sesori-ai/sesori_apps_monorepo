@@ -131,11 +131,12 @@ them or can't start. Same-session tasks can compact their session between runs (
   still count every run. An older bridge sends no folded count, and the app shows its per-session count; an older app
   ignores the folded count.
 - Archiving a recurring task's row (menu or swipe) archives the runs folded into it too, under the row's one Undo
-  window, so the task leaves the list until its next run. It archives the folded runs the list has loaded; with the
-  bridge keeping at most 5 finished runs per task, that is normally all of them, but a run beyond the loaded pages stays
-  and takes the row over once loaded. A run with its own row (pinned, working, waiting, cut off) stays. Each run removes
-  its own worktree, and a refused or failed run reports as a single archive does. Past runs stay on the task page and in
-  Archived, which folds them the same way.
+  window (send-to-session's archive-after-sending too), so the task leaves the list until its next run. It archives the
+  folded runs the list has loaded; with the bridge's auto-archive normally leaving few finished runs per task unarchived,
+  that is usually all of them, but a run beyond the loaded pages stays and takes the row over once loaded. A run with its
+  own row (pinned, working, waiting, cut off) stays. Each run is archived as a single archive is, with its worktree
+  cleanup and its own failure report, so a refused or failed run comes back as its own row. Past runs stay on the task
+  page and in Archived, which folds them the same way.
 - A recurring task's run session offers **Past runs** in its menu (long press, right click, and the session page's
   menu); it opens the task page, whose Runs list every run. One-off runs and plain sessions don't offer it.
 - A run's "turn completed" push is suppressed until the user sends their own prompt (or edit, or handoff) into that
