@@ -31,7 +31,7 @@ Other surfaces and their files (Phase 0 discovers them generically, so treat thi
 | GitHub Actions | `.github/workflows/*.yml`, `.github/actions/*/action.yml`, `.github/actionlint.yaml` |
 | Docker | `.github/scripts/Dockerfile.*`, `tool/release_scheduler/Dockerfile`, digest-pinned images in workflows |
 | Node | `tool/release_scheduler/package.json` + lockfile; `bridge/app/npm/*` are publish shims whose versions the release sets |
-| Pinned tools in scripts | e.g. `VPK_VERSION` in `.github/scripts/package_desktop_linux.py` |
+| Pinned tools in scripts | e.g. `VPK_VERSION` in `.github/scripts/package_desktop_linux.py`; `ACTIONLINT_VERSION` + `ACTIONLINT_SHA256` in `.github/workflows/workflow-lint.yml` |
 | Desktop CMake | `client/desktop/{linux,windows}/CMakeLists.txt` (Flutter template minimums; usually nothing to change) |
 </project_structure>
 
@@ -233,7 +233,7 @@ Verify every bump locally where possible: the `.github/scripts` unittest suite u
 
 ```bash
 PYTHONPATH=.github/scripts python3 -m unittest discover -s .github/scripts -p 'test_*.py'
-actionlint   # compare against main's output; no new findings
+actionlint   # must report zero findings; the Workflow Lint CI job fails on any
 ```
 </step>
 </phase>
@@ -283,7 +283,7 @@ Rules for a deferred row:
 - Both SwiftPM graphs are re-resolved, with project and workspace pins identical, or deferred because no Xcode was available.
 - Fastlane is current, and both bundles run under CI's Ruby.
 - AGP, Gradle, KGP, google-services and Crashlytics are current and compatible; `flutter build apk --debug` passes; the JDK is an LTS that Gradle runs on.
-- Every action is on its latest release, with third-party actions SHA-pinned. Toolchains and GA runner images are current. actionlint shows no new findings, and the workflow tests pass.
+- Every action is on its latest release, with third-party actions SHA-pinned. Toolchains and GA runner images are current. actionlint reports zero findings, and the workflow tests pass.
 - Every Dockerfile builds. Node packages are current, and the release scheduler passes its typecheck and tests.
 - The PRs are open with the conflict table, and no uncommitted changes remain.
 </success_criteria>
