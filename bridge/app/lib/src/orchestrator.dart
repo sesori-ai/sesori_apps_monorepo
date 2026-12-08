@@ -115,6 +115,7 @@ import "repositories/scheduled_task_repository.dart";
 import "repositories/scratch_repository.dart";
 import "repositories/sesori_agent_repository.dart";
 import "repositories/sesori_mcp_grant_repository.dart";
+import "repositories/sesori_message_repository.dart";
 import "repositories/sesori_profile_repository.dart";
 import "repositories/sesori_skill_bundle_repository.dart";
 import "repositories/sesori_tool_record_repository.dart";
@@ -144,6 +145,7 @@ import "routing/delete_session_handler.dart";
 import "routing/desktop_update_handlers.dart";
 import "routing/filesystem_suggestions_handler.dart";
 import "routing/fork_session_handler.dart";
+import "routing/get_agent_messages_handler.dart";
 import "routing/get_agents_handler.dart";
 import "routing/get_base_branch_handler.dart";
 import "routing/get_bridge_settings_handler.dart";
@@ -212,6 +214,7 @@ import "routing/search_session_prompts_handler.dart";
 import "routing/send_prompt_handler.dart";
 import "routing/send_to_session_handler.dart";
 import "routing/sesori_mcp/groups/agents/agent_tool_group.dart";
+import "routing/sesori_mcp/groups/messages/message_tool_group.dart";
 import "routing/sesori_mcp/groups/pages/page_tool_group.dart";
 import "routing/sesori_mcp/groups/tasks/scheduled_task_tool_group.dart";
 import "routing/sesori_mcp/groups/tasks/scheduled_task_tool_result_formatter.dart";
@@ -271,6 +274,7 @@ import "services/scheduled_task_run_service.dart";
 import "services/scheduled_task_service.dart";
 import "services/sesori_agent_service.dart";
 import "services/sesori_mcp_access_service.dart";
+import "services/sesori_message_service.dart";
 import "services/sesori_setup_service.dart";
 import "services/session_abort_service.dart";
 import "services/session_continuation_service.dart";
@@ -502,10 +506,8 @@ class Orchestrator({
       interruptions: sessionInterruptions,
     );
     final sessionWakeUps = SessionWakeUpRepository(dao: SessionWakeUpDao(database: _database));
-    final sesoriToolRecords = SesoriToolRecordRepository(
-      dao: SesoriToolRecordDao(database: _database),
-      clock: clock,
-    );
+    final sesoriToolRecordDao = SesoriToolRecordDao(database: _database);
+    final sesoriToolRecords = SesoriToolRecordRepository(dao: sesoriToolRecordDao, clock: clock);
     final pullRequestMonitorStore = BridgeSesoriToolStoreImpl(
       groupId: SesoriToolGroupIds.prMonitor,
       records: sesoriToolRecords,
@@ -1013,6 +1015,11 @@ class Orchestrator({
       notices: sessionNoticeService,
       plugins: _pluginLifecycleService,
     );
+    final sesoriMessageService = SesoriMessageService(
+      agents: _sesoriAgents,
+      messages: SesoriMessageRepository(dao: sesoriToolRecordDao, clock: clock),
+      notices: sessionNoticeService,
+    );
     final sesoriAgentService = SesoriAgentService(
       agents: _sesoriAgents,
       learning: LearningRepository(files: const FilesystemApi(), directoryOf: sesoriProfileLearningDirectory),
@@ -1022,6 +1029,8 @@ class Orchestrator({
       options: sessionOptionsService,
       projectIdentity: projectCatalogIdentityCalculator,
       projects: projectMutationService,
+      notices: sessionNoticeService,
+      messages: sesoriMessageService,
       clock: clock,
     );
     final toolGroups = <SesoriToolGroup>[
@@ -1035,6 +1044,7 @@ class Orchestrator({
         configDescriptions: const PullRequestConfigDescriptionBuilder(),
       ),
       AgentToolGroup(agents: sesoriAgentService),
+      MessageToolGroup(messages: sesoriMessageService),
     ];
     // Launches grant groups by SesoriToolGroupIds before these are built.
     assert(
@@ -1182,6 +1192,7 @@ class Orchestrator({
         GetSesoriHandler(setup: sesoriSetupService),
         PostSesoriSetupHandler(setup: sesoriSetupService),
         GetAgentsHandler(agents: sesoriAgentService),
+        GetAgentMessagesHandler(messages: sesoriMessageService),
         GetBaseBranchHandler(projectRepository: projectRepository),
         SetBaseBranchHandler(projectRepository: projectRepository),
         FilesystemSuggestionsHandler(filesystemRepository: filesystemRepository),
@@ -1226,6 +1237,7 @@ class Orchestrator({
       agentPageRepository: agentPageRepository,
       runningTurnListener: runningTurnListener,
       interruptedTurnListener: interruptedTurnListener,
+      sesoriMessageService: sesoriMessageService,
       chatHistoryService: chatHistoryService,
       sessionOptionsCreationRefreshListener: sessionOptionsCreationRefreshListener,
       sessionOptionsChangedRefreshListener: sessionOptionsChangedRefreshListener,
@@ -1382,6 +1394,7 @@ class OrchestratorSession._({
   required final AgentPageRepository _agentPageRepository,
   required final RunningTurnListener _runningTurnListener,
   required final InterruptedTurnListener _interruptedTurnListener,
+  required final SesoriMessageService _sesoriMessageService,
   required final ChatHistoryService _chatHistoryService,
   required final SessionOptionsCreationRefreshListener _sessionOptionsCreationRefreshListener,
   required final SessionOptionsChangedRefreshListener _sessionOptionsChangedRefreshListener,
@@ -1632,6 +1645,8 @@ class OrchestratorSession._({
     // After the mutation listener, so a resolution's announcement reaches
     // clients.
     _interruptedTurnListener.start();
+    // Every outbox delivers what waited across the restart.
+    unawaited(_sesoriMessageService.resumePending(agentId: null));
     final readiness = Completer<OrchestratorSessionStartResult>();
     final lifecycleFuture = Future<void>.microtask(
       () => _runLifecycle(readiness: readiness),

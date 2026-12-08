@@ -35,6 +35,24 @@ void main() {
       expect(Message.fromJson(message.toJson()), message);
     });
 
+    test("round-trips an agentMessage notice", () {
+      const notice = SesoriNotice.agentMessage(
+        messageIds: ["msg-a", "msg-b"],
+        agentId: "agent-1",
+        agentName: "SEO",
+        direction: SesoriMessageDirection.toSesori,
+      );
+
+      expect(notice.toJson(), {
+        "kind": "agentMessage",
+        "messageIds": ["msg-a", "msg-b"],
+        "agentId": "agent-1",
+        "agentName": "SEO",
+        "direction": "toSesori",
+      });
+      expect(SesoriNotice.fromJson(notice.toJson()), notice);
+    });
+
     test("decodes a kind from a newer bridge as unknown", () {
       final message = Message.fromJson(sesoriRow(notice: {"kind": "fromANewerBridge", "anything": 1}));
 

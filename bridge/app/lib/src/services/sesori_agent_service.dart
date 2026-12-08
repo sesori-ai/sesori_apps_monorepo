@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:clock/clock.dart";
 import "package:path/path.dart" as p;
 import "package:sesori_shared/sesori_shared.dart";
@@ -6,13 +8,16 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToo
 import "../repositories/learning_repository.dart";
 import "../repositories/mappers/sesori_agent_mapper.dart";
 import "../repositories/models/sesori_agent.dart";
+import "../repositories/models/session_notice.dart";
 import "../repositories/models/session_operation.dart";
 import "../repositories/project_catalog_identity_calculator.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "../repositories/session_repository.dart";
 import "project_mutation_service.dart";
+import "sesori_message_service.dart";
 import "sesori_setup_service.dart";
 import "session_creation_service.dart";
+import "session_notice_service.dart";
 import "session_options_service.dart";
 
 /// Why [SesoriAgentService] refused a call.
@@ -79,6 +84,8 @@ class SesoriAgentService({
   required final SessionOptionsService _options,
   required final ProjectCatalogIdentityCalculator _projectIdentity,
   required final ProjectMutationService _projects,
+  required final SessionNoticeService _notices,
+  required final SesoriMessageService _messages,
   required final Clock _clock,
 }) {
   static const int maxNameLength = 40;
@@ -92,7 +99,7 @@ class SesoriAgentService({
 
   /// Starts a new agent in the caller's profile: its session on [pluginId] in
   /// YOLO, in the catalog project of [folder] or project-less, with [role]
-  /// as its first instructions.
+  /// as its first instructions, then sends it its opening notice.
   Future<SesoriAgent> createAgent({
     required SesoriToolCaller caller,
     required String name,
@@ -164,6 +171,22 @@ class SesoriAgentService({
         await _agents.agentForSession(sessionId: session.id) ??
         (throw StateError("Session ${session.id} was stored without its agent"));
     await _learning.writeInstructions(member: agent, text: instructions);
+    // Before the tool returns, so the orchestrator's first message comes
+    // after it.
+    await _notices.deliver(
+      sessionId: agent.sessionId,
+      timing: SessionNoticeTiming.afterTurn,
+      build: () => SessionNotice(
+        summary: "Sesori started ${agent.name}",
+        guidance:
+            "You are ${agent.name}, one of Sesori's long-lived agents. Sesori, the user's orchestrator, gives you "
+            "your work with messages and you answer it with message_sesori. Call get_brief now for your "
+            "instructions, then wait for Sesori's first message.",
+        reference: null,
+        detail: null,
+      ),
+      onSent: null,
+    );
     return agent;
   }
 
@@ -184,7 +207,8 @@ class SesoriAgentService({
       if (member.role == SesoriAgentRole.agent) member,
   ];
 
-  /// Resumes the paused agent [agentId] of the caller's profile.
+  /// Resumes the paused agent [agentId] of the caller's profile and delivers
+  /// the messages that waited for it.
   Future<SesoriAgent> resumeAgent({required SesoriToolCaller caller, required String agentId}) async {
     final orchestrator = await _orchestrator(caller: caller);
     final agent = await _agents.agentById(agentId: agentId);
@@ -193,6 +217,7 @@ class SesoriAgentService({
     }
     if (agent.pause == null) throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.notPaused);
     await _agents.setPause(agentId: agent.id, pause: null);
+    unawaited(_messages.resumePending(agentId: agent.id));
     return agent;
   }
 

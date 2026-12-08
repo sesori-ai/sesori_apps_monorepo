@@ -4,17 +4,20 @@ import "dart:io";
 
 import "package:clock/clock.dart";
 import "package:path/path.dart" as p;
+import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/filesystem_api.dart";
 import "package:sesori_bridge/src/repositories/learning_repository.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/project_catalog_identity_calculator.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
+import "package:sesori_bridge/src/repositories/sesori_message_repository.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/routing/get_agents_handler.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/agents/agent_tool_group.dart";
 import "package:sesori_bridge/src/services/project_mutation_service.dart";
 import "package:sesori_bridge/src/services/sesori_agent_service.dart";
+import "package:sesori_bridge/src/services/sesori_message_service.dart";
 import "package:sesori_bridge/src/services/sesori_setup_service.dart";
 import "package:sesori_bridge/src/services/session_creation_service.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
@@ -23,6 +26,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 import "package:test/test.dart";
 
+import "../../helpers/agent_page_test_support.dart";
 import "../../helpers/fake_session_options_service.dart";
 import "../../helpers/plugin_lifecycle_test_support.dart";
 import "../../helpers/plugin_runtime_test_support.dart";
@@ -37,6 +41,8 @@ void main() {
   late LearningRepository learning;
   late _SessionCreation creation;
   late _Projects projects;
+  late RecordingSessionNotices notices;
+  late SesoriMessageService messages;
   late SesoriAgentService service;
   late AgentToolGroup group;
   late String profileA;
@@ -105,6 +111,15 @@ void main() {
     );
     creation = _SessionCreation(db: db);
     projects = _Projects();
+    notices = RecordingSessionNotices();
+    messages = SesoriMessageService(
+      agents: agents,
+      messages: SesoriMessageRepository(
+        dao: SesoriToolRecordDao(database: db),
+        clock: clock,
+      ),
+      notices: notices,
+    );
     service = SesoriAgentService(
       agents: agents,
       learning: learning,
@@ -121,6 +136,8 @@ void main() {
       options: FakeSessionOptionsService()..dynamicOutcome = _offering,
       projectIdentity: ProjectCatalogIdentityCalculator(scratchRoot: "/scratch", pathContext: p.posix),
       projects: projects,
+      notices: notices,
+      messages: messages,
       clock: Clock.fixed(DateTime.utc(2026, 12, 8, 9)),
     );
     group = AgentToolGroup(agents: service);
@@ -200,6 +217,11 @@ void main() {
     expect(model, const PromptModel(providerID: "provider", modelID: "model/large"));
     expect((await db.sessionDao.getSession(sessionId: agent.sessionId))?.approvalOverride, SessionApprovalMode.yolo);
     expect(await learning.readInstructions(member: agent), "Keep the landing pages ranking.");
+    final opening = notices.delivered.single;
+    expect(opening.sessionId, agent.sessionId);
+    expect(opening.timing, SessionNoticeTiming.afterTurn);
+    expect(opening.notice.summary, "Sesori started SEO");
+    expect(opening.notice.guidance, contains("Call get_brief now"));
 
     expect(
       await succeeded(tool: "get_brief", sessionId: agent.sessionId),
@@ -365,12 +387,23 @@ void main() {
       contains("You are paused (Blocked on review)."),
     );
     expect(await succeeded(tool: "list_agents", sessionId: "orchestrator-a"), endsWith("  paused: Blocked on review"));
+    await messages.messageAgent(
+      caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
+      agentId: seo.id,
+      text: "Review is done.",
+    );
+    await pumpEventQueue();
+    // Only the opening notice reached it.
+    expect(notices.delivered, hasLength(1));
 
     expect(
       await succeeded(tool: "resume_agent", sessionId: "orchestrator-a", arguments: {"agent_id": seo.id}),
       "Resumed SEO.",
     );
     expect((await agents.agentById(agentId: seo.id))?.pause, isNull);
+    await pumpEventQueue();
+    expect(notices.delivered.last.sessionId, seo.sessionId);
+    expect(notices.delivered.last.notice.summary, "Review is done.");
     expect(
       await refused(tool: "resume_agent", sessionId: "orchestrator-a", arguments: {"agent_id": seo.id}),
       "That agent is not paused.",

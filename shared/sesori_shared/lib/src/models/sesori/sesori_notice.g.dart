@@ -21,6 +21,35 @@ Map<String, dynamic> _$SesoriNoticeHarnessSetToJson(
   'kind': instance.$type,
 };
 
+SesoriNoticeAgentMessage _$SesoriNoticeAgentMessageFromJson(Map json) =>
+    SesoriNoticeAgentMessage(
+      messageIds: (json['messageIds'] as List<dynamic>)
+          .map((e) => e as String)
+          .toList(),
+      agentId: json['agentId'] as String,
+      agentName: json['agentName'] as String,
+      direction: $enumDecode(
+        _$SesoriMessageDirectionEnumMap,
+        json['direction'],
+      ),
+      $type: json['kind'] as String?,
+    );
+
+Map<String, dynamic> _$SesoriNoticeAgentMessageToJson(
+  SesoriNoticeAgentMessage instance,
+) => <String, dynamic>{
+  'messageIds': instance.messageIds,
+  'agentId': instance.agentId,
+  'agentName': instance.agentName,
+  'direction': _$SesoriMessageDirectionEnumMap[instance.direction]!,
+  'kind': instance.$type,
+};
+
+const _$SesoriMessageDirectionEnumMap = {
+  SesoriMessageDirection.toAgent: 'toAgent',
+  SesoriMessageDirection.toSesori: 'toSesori',
+};
+
 SesoriNoticeUnknown _$SesoriNoticeUnknownFromJson(Map json) =>
     SesoriNoticeUnknown($type: json['kind'] as String?);
 

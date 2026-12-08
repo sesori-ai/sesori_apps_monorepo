@@ -182,9 +182,9 @@ class AgentPageService({
     unawaited(
       _notices.deliver(
         sessionId: settled.displaySessionId ?? settled.sessionId,
-        notice: _noticeBuilder.answered(page: settled, answers: request.answers, note: request.note),
+        build: () => _noticeBuilder.answered(page: settled, answers: request.answers, note: request.note),
         timing: SessionNoticeTiming.derived,
-        claim: null,
+        onSent: null,
       ),
     );
     return const PageSubmitAccepted();
@@ -206,9 +206,9 @@ class AgentPageService({
     unawaited(
       _notices.deliver(
         sessionId: settled.displaySessionId ?? settled.sessionId,
-        notice: _noticeBuilder.dismissed(page: settled),
+        build: () => _noticeBuilder.dismissed(page: settled),
         timing: SessionNoticeTiming.derived,
-        claim: null,
+        onSent: null,
       ),
     );
     return const AgentPageReplyDismissed();

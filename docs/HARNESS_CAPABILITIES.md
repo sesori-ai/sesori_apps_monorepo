@@ -290,6 +290,18 @@ turn and was answered as soon as the text ended, without a new turn. On Grok
 it waited about 50 seconds for the turn to end. Hermes is not verified,
 because it does not get the server yet (above).
 
+Agent messages: the orchestrator and its agents talk through `message_agent`
+and `message_sesori`, with no harness-specific code. A message arrives as a
+notice with the outcome notice's timing, so it reaches a busy recipient
+mid-turn only where the harness steers. Not yet verified live; the timing
+comes from each plugin's declared `busyPromptHandling`.
+
+| Harness | Message reaches a busy recipient |
+|---|---|
+| Claude Code, Codex, OpenCode, Pi, Oh My Pi | ✅ Steered into the running turn. |
+| Grok, GitHub Copilot | ⬜ After the turn ends, because a prompt there would stop the turn. |
+| Hermes, Antigravity, Cursor, DeepSeek | Not applicable: they get no Sesori server. |
+
 Tool-group guides: a group with a long how-to (today the PR monitor) gives
 agents two ways to read it. Every harness that gets the server can call
 `get_guide`. Harnesses that can load extra skills per process also get the

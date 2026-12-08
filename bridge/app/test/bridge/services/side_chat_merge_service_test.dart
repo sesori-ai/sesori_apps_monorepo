@@ -258,10 +258,11 @@ class _Notices() implements SessionNoticeService {
   @override
   Future<SessionNoticeOutcome> deliver({
     required String sessionId,
-    required SessionNotice notice,
     required SessionNoticeTiming timing,
-    required Future<bool> Function()? claim,
+    required FutureOr<SessionNotice?> Function() build,
+    required Future<void> Function()? onSent,
   }) async {
+    final notice = await build() ?? fail("the merge notice was not built");
     final delivery = (sessionId: sessionId, notice: notice, timing: timing);
     delivered.add(delivery);
     next.complete(delivery);

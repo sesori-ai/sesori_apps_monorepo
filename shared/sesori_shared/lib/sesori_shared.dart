@@ -97,6 +97,7 @@ export "src/models/sesori/send_prompt_request.dart";
 export "src/models/sesori/send_to_session_error_response.dart";
 export "src/models/sesori/send_to_session_request.dart";
 export "src/models/sesori/sesori_agent_list.dart";
+export "src/models/sesori/sesori_agent_messages.dart";
 export "src/models/sesori/sesori_notice.dart";
 export "src/models/sesori/sesori_setup_request.dart";
 export "src/models/sesori/sesori_sse_event.dart";

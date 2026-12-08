@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "dart:io";
 
 import "package:sesori_bridge/src/api/database/daos/agent_pages_dao.dart";
@@ -20,20 +22,25 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Bridg
 import "single_plugin_repository_test_support.dart";
 import "test_drive_roots_api.dart";
 
-/// Records the notices instead of prompting sessions. A claim runs as it
-/// would right before the send, and a lost one records nothing.
+/// Records the notices instead of prompting sessions. The build runs as it
+/// would right before the send, and one with nothing records nothing.
 class RecordingSessionNotices() implements SessionNoticeService {
   final List<({String sessionId, SessionNotice notice, SessionNoticeTiming timing})> delivered = [];
 
   @override
   Future<SessionNoticeOutcome> deliver({
     required String sessionId,
-    required SessionNotice notice,
     required SessionNoticeTiming timing,
-    required Future<bool> Function()? claim,
+    required FutureOr<SessionNotice?> Function() build,
+    required Future<void> Function()? onSent,
   }) async {
-    if (claim != null && !await claim()) return SessionNoticeOutcome.claimLost;
+    // A plain notice is recorded before the first await, as callers that
+    // do not await the delivery expect.
+    final built = build();
+    final notice = built is Future<SessionNotice?> ? await built : built;
+    if (notice == null) return SessionNoticeOutcome.nothingToSend;
     delivered.add((sessionId: sessionId, notice: notice, timing: timing));
+    await onSent?.call();
     return SessionNoticeOutcome.sent;
   }
 

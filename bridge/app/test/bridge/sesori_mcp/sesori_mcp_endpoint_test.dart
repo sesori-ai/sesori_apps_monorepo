@@ -26,6 +26,7 @@ import "package:sesori_bridge/src/repositories/sesori_tool_record_repository.dar
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/repositories/session_wake_up_repository.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/agents/agent_tool_group.dart";
+import "package:sesori_bridge/src/routing/sesori_mcp/groups/messages/message_tool_group.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/pages/page_tool_group.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/tasks/scheduled_task_tool_group.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/tasks/scheduled_task_tool_result_formatter.dart";
@@ -40,6 +41,7 @@ import "package:sesori_bridge/src/services/scheduled_task_run_service.dart";
 import "package:sesori_bridge/src/services/scheduled_task_service.dart";
 import "package:sesori_bridge/src/services/sesori_agent_service.dart";
 import "package:sesori_bridge/src/services/sesori_mcp_access_service.dart";
+import "package:sesori_bridge/src/services/sesori_message_service.dart";
 import "package:sesori_bridge/src/services/session_wake_up_description_builder.dart";
 import "package:sesori_bridge/src/services/session_wake_up_service.dart";
 import "package:sesori_bridge/src/services/tool_group_approval_service.dart";
@@ -230,6 +232,7 @@ void main() {
           ),
         ),
         AgentToolGroup(agents: _UnusedSesoriAgentService()),
+        MessageToolGroup(messages: _UnusedSesoriMessageService()),
       ],
     );
     // As the Orchestrator wires it.
@@ -451,6 +454,8 @@ void main() {
           "list_agents",
           "resume_agent",
           "pause_self",
+          "message_agent",
+          "message_sesori",
           "get_guide",
         ],
       );
@@ -2004,6 +2009,11 @@ void main() {
 /// Records the tasks run now instead of starting sessions.
 /// Lists the agent tools; no test here calls one.
 class _UnusedSesoriAgentService() implements SesoriAgentService {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _UnusedSesoriMessageService() implements SesoriMessageService {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

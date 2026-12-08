@@ -18,8 +18,9 @@ import "session_event_dispatcher.dart";
 import "session_operation_dispatcher.dart";
 import "session_prompt_service.dart";
 
-/// Sends Sesori's own messages into a session, once each: how a request shown
-/// there ended, or a wake-up its agent set.
+/// Sends Sesori's own messages into a session: how a request shown there
+/// ended, a wake-up its agent set, or a message between Sesori and its
+/// agents.
 ///
 /// The notice is a bridge prompt marked [PromptStampNotice], so it shows as a
 /// Sesori row with its summary, plus its detail when it carries one. It never stops the agent's work or cuts
@@ -34,18 +35,21 @@ class const SessionNoticeService({
   required final PluginLifecycleService _plugins,
   required final ScheduledTaskRepository _tasks,
 }) {
-  /// Sends [notice] into [sessionId] as soon as [timing] allows, skipping an
-  /// archived or deleted session. Completes once it is sent, skipped or
-  /// dropped; never throws.
+  /// Sends the notice [build] makes into [sessionId] as soon as [timing]
+  /// allows, skipping an archived or deleted session. Completes once it is
+  /// sent, skipped or dropped; never throws.
   ///
-  /// [claim], when given, runs on the session's lane right before the send,
-  /// so nothing else reaches the session between it and the send. A claim
-  /// that returns false sends nothing ([SessionNoticeOutcome.claimLost]).
+  /// [build] runs on the session's lane right before the send, so nothing
+  /// else reaches the session between it and the send; a null notice sends
+  /// nothing ([SessionNoticeOutcome.nothingToSend]). [onSent], when given,
+  /// runs on the lane once the send succeeded, to record what it carried. A
+  /// crash between the two sends that notice again, so an outbox that builds
+  /// from what is unrecorded delivers at least once.
   Future<SessionNoticeOutcome> deliver({
     required String sessionId,
-    required SessionNotice notice,
     required SessionNoticeTiming timing,
-    required Future<bool> Function()? claim,
+    required FutureOr<SessionNotice?> Function() build,
+    required Future<void> Function()? onSent,
   }) async {
     if (await _promptableSession(sessionId: sessionId) == null) {
       Log.i("Skipped a notice for session $sessionId: it is archived or deleted");
@@ -74,7 +78,7 @@ class const SessionNoticeService({
         final attempt = await _operations.dispatch(
           sessionId: sessionId,
           operation: SessionOperation.deliverNotice,
-          body: () => _sendIfReady(sessionId: sessionId, notice: notice, afterTurn: afterTurn, claim: claim),
+          body: () => _sendIfReady(sessionId: sessionId, afterTurn: afterTurn, build: build, onSent: onSent),
         );
         switch (attempt) {
           case _Attempt.sent:
@@ -82,8 +86,8 @@ class const SessionNoticeService({
           case _Attempt.skipped:
             Log.i("Skipped a notice for session $sessionId: it was archived or deleted while it waited");
             return SessionNoticeOutcome.skippedInactive;
-          case _Attempt.claimLost:
-            return SessionNoticeOutcome.claimLost;
+          case _Attempt.nothingToSend:
+            return SessionNoticeOutcome.nothingToSend;
           case _Attempt.waiting:
             await idle.future;
             idle = Completer<void>();
@@ -101,9 +105,9 @@ class const SessionNoticeService({
   /// and the send. A session that turned busy since its idle waits again.
   Future<_Attempt> _sendIfReady({
     required String sessionId,
-    required SessionNotice notice,
     required bool afterTurn,
-    required Future<bool> Function()? claim,
+    required FutureOr<SessionNotice?> Function() build,
+    required Future<void> Function()? onSent,
   }) async {
     final session = await _promptableSession(sessionId: sessionId);
     if (session == null) return _Attempt.skipped;
@@ -114,7 +118,8 @@ class const SessionNoticeService({
       SessionQuietness.awaitingUser => false,
     };
     if (!ready) return _Attempt.waiting;
-    if (claim != null && !await claim()) return _Attempt.claimLost;
+    final notice = await build();
+    if (notice == null) return _Attempt.nothingToSend;
     final text = buildSessionNotice(
       summary: notice.summary,
       guidance: notice.guidance,
@@ -138,6 +143,17 @@ class const SessionNoticeService({
         runContext: null,
       ),
     );
+    if (onSent != null) {
+      try {
+        await onSent();
+      } on Object catch (error, stackTrace) {
+        Log.w(
+          "Sent a notice to session $sessionId but could not record it, so it may be sent again",
+          error,
+          stackTrace,
+        );
+      }
+    }
     return _Attempt.sent;
   }
 
@@ -181,8 +197,8 @@ enum SessionNoticeOutcome() {
   /// The session was archived or deleted, before or while the notice waited.
   skippedInactive,
 
-  /// The delivery's claim failed right before the send, so nothing was sent.
-  claimLost,
+  /// The delivery's build had nothing to send right before the send.
+  nothingToSend,
 
   /// The send failed, or the bridge shut down while the notice waited.
   dropped,
@@ -191,6 +207,6 @@ enum SessionNoticeOutcome() {
 enum _Attempt() {
   sent,
   skipped,
-  claimLost,
+  nothingToSend,
   waiting,
 }

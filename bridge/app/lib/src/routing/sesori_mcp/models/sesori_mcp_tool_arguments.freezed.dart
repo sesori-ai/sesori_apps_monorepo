@@ -1089,4 +1089,101 @@ String toString() {
 
 
 
+
+/// @nodoc
+mixin _$MessageAgentArguments {
+
+@JsonKey(name: "agent_id") String get agentId; String get text;
+
+
+
+
+
+@override
+String toString() {
+  final _this = this as MessageAgentArguments;
+  return 'MessageAgentArguments(agentId: ${_this.agentId}, text: ${_this.text})';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+
+@JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+class _MessageAgentArguments implements MessageAgentArguments {
+  const _MessageAgentArguments({@JsonKey(name: "agent_id") required this.agentId, required this.text});
+  factory _MessageAgentArguments.fromJson(Map<String, dynamic> json) => _$MessageAgentArgumentsFromJson(json);
+
+@override@JsonKey(name: "agent_id") final  String agentId;
+@override final  String text;
+
+
+
+
+
+
+@override
+String toString() {
+    return 'MessageAgentArguments(agentId: $agentId, text: $text)';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+mixin _$MessageSesoriArguments {
+
+ String get text;
+
+
+
+
+
+@override
+String toString() {
+  final _this = this as MessageSesoriArguments;
+  return 'MessageSesoriArguments(text: ${_this.text})';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+
+@JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+class _MessageSesoriArguments implements MessageSesoriArguments {
+  const _MessageSesoriArguments({required this.text});
+  factory _MessageSesoriArguments.fromJson(Map<String, dynamic> json) => _$MessageSesoriArgumentsFromJson(json);
+
+@override final  String text;
+
+
+
+
+
+
+@override
+String toString() {
+    return 'MessageSesoriArguments(text: $text)';
+}
+
+
+}
+
+
+
+
 // dart format on

@@ -275,13 +275,13 @@ class ScheduledTaskAgentService({
     unawaited(
       _notices.deliver(
         sessionId: approval.displaySessionId ?? approval.sessionId,
-        notice: _descriptions.outcome(
+        build: () => _descriptions.outcome(
           change: change,
           outcome: outcome,
           bySubagent: approval.displaySessionId != null,
         ),
         timing: SessionNoticeTiming.derived,
-        claim: null,
+        onSent: null,
       ),
     );
     return AgentApprovalAnswered(outcome: outcome);

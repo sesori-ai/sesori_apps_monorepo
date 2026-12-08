@@ -104,7 +104,7 @@ class SesoriSetupService({
       );
       await _notices.deliver(
         sessionId: session.id,
-        notice: SessionNotice(
+        build: () => SessionNotice(
           summary: "Sesori now runs on ${harness.name}",
           guidance:
               "You are Sesori, the user's orchestrator on this computer. The user talks to you here from the "
@@ -114,7 +114,7 @@ class SesoriSetupService({
           detail: SesoriNotice.harnessSet(pluginId: pluginId, harnessName: harness.name),
         ),
         timing: SessionNoticeTiming.afterTurn,
-        claim: null,
+        onSent: null,
       );
     },
   );

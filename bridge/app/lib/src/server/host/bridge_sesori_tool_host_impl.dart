@@ -50,19 +50,20 @@ class BridgeSesoriToolHostImpl({
     required SesoriToolNoticeTiming timing,
     required Future<bool> Function()? claim,
   }) async {
+    final notice = SessionNotice(summary: summary, guidance: guidance, reference: null, detail: null);
     final outcome = await _notices.deliver(
       sessionId: sessionId,
-      notice: SessionNotice(summary: summary, guidance: guidance, reference: null, detail: null),
       timing: switch (timing) {
         SesoriToolNoticeTiming.derived => SessionNoticeTiming.derived,
         SesoriToolNoticeTiming.afterTurn => SessionNoticeTiming.afterTurn,
       },
-      claim: claim,
+      build: () async => claim == null || await claim() ? notice : null,
+      onSent: null,
     );
     return switch (outcome) {
       SessionNoticeOutcome.sent => SesoriToolNoticeOutcome.sent,
       SessionNoticeOutcome.skippedInactive => SesoriToolNoticeOutcome.skippedInactive,
-      SessionNoticeOutcome.claimLost => SesoriToolNoticeOutcome.claimLost,
+      SessionNoticeOutcome.nothingToSend => SesoriToolNoticeOutcome.claimLost,
       SessionNoticeOutcome.dropped => SesoriToolNoticeOutcome.dropped,
     };
   }
