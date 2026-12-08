@@ -242,7 +242,7 @@ void main() {
           earlierChats: [],
           thread: SideChatThread.newChat(),
           ask: SideQuestionAsk.waiting(question: "from btw"),
-          supportsMerge: false,
+          mergeSupport: SideChatMergeSupport.unknown,
         ),
         reason: "the sheet opens on the question, not a spinner",
       );
@@ -365,7 +365,7 @@ void main() {
           earlierChats: [_olderChat],
           thread: SideChatThread.existing(chat: _newerChat),
           ask: const SideQuestionAsk.idle(),
-          supportsMerge: false,
+          mergeSupport: SideChatMergeSupport.bridgeUpdateRequired,
         ),
       );
       expect(cubit.canAsk, isFalse);
@@ -427,10 +427,31 @@ void main() {
 
     test("keeps whether the bridge can merge from the list", () async {
       listChats(supportsMerge: true);
-      expect((await ready(createCubit())).supportsMerge, isTrue);
+      expect((await ready(createCubit())).mergeSupport, SideChatMergeSupport.supported);
 
       listChats(supportsMerge: false);
-      expect((await ready(createCubit())).supportsMerge, isFalse);
+      expect((await ready(createCubit())).mergeSupport, SideChatMergeSupport.bridgeUpdateRequired);
+    });
+
+    test("a chat answered before the list loads can still be merged", () async {
+      when(
+        () => repository.listSideChats(sessionId: any(named: "sessionId")),
+      ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+      answerAsk(
+        () async => ApiResponse.success(
+          AskSideQuestionResponse.answered(
+            sideChatId: "chat-1",
+            exchange: _exchange(id: "e1", answeredAt: 300),
+          ),
+        ),
+      );
+      answerMerge(ApiResponse.success(const SuccessEmptyResponse()));
+      final cubit = createCubit(initialQuestion: "from btw");
+      await pumpEventQueue();
+
+      expect((cubit.state as SideChatReady).mergeSupport, SideChatMergeSupport.unknown);
+      expect(await cubit.merge(), SideChatMergeOutcome.merged, reason: "the bridge decides when support is unknown");
+      verify(() => repository.mergeSideChat(sessionId: "session-1", sideChatId: "chat-1")).called(1);
     });
 
     test("only a stored chat with exchanges, where asking can, is mergeable", () async {

@@ -372,7 +372,7 @@ void main() {
       await tester.pump();
 
       expect(closes, 1);
-      expect(find.text("Side chat sent to the chat"), findsOneWidget);
+      expect(find.text("Side chat merged into the main chat"), findsOneWidget);
       verify(() => repository.mergeSideChat(sessionId: "session-1", sideChatId: "chat-earlier")).called(1);
       await settle(tester, step: const Duration(seconds: 4));
     });

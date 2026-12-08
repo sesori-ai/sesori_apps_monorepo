@@ -4983,7 +4983,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sideChatMerge => 'Merge into chat';
 
   @override
-  String get sideChatMerged => 'Side chat sent to the chat';
+  String get sideChatMerged => 'Side chat merged into the main chat';
 
   @override
   String get sideChatMergeBridgeUpdateRequired => 'Update Sesori on this computer to merge side chats.';

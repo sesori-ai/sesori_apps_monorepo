@@ -42,7 +42,7 @@ class SideChatCubit({
           earlierChats: const [],
           thread: const SideChatThread.newChat(),
           ask: SideQuestionAsk.waiting(question: question),
-          supportsMerge: false,
+          mergeSupport: SideChatMergeSupport.unknown,
         ),
         _ => const SideChatState.loading(),
       }) {
@@ -58,7 +58,7 @@ class SideChatCubit({
 
   /// Whether the shown chat can be merged into its session: where asking
   /// can, in a stored chat with at least one exchange. It doesn't depend on
-  /// [SideChatReady.supportsMerge], so an older bridge's tap can say why.
+  /// [SideChatReady.mergeSupport], so an older bridge's tap can say why.
   bool get canMerge => canAsk && _mergeableChatId != null;
 
   /// The id of the shown chat when it is stored and has exchanges.
@@ -73,7 +73,11 @@ class SideChatCubit({
     final current = state;
     final sideChatId = _mergeableChatId;
     if (!canAsk || current is! SideChatReady || sideChatId == null) return SideChatMergeOutcome.failed;
-    if (!current.supportsMerge) return SideChatMergeOutcome.bridgeUpdateRequired;
+    // Where the list never loaded, the request itself finds out: a bridge
+    // without the route fails it.
+    if (current.mergeSupport == SideChatMergeSupport.bridgeUpdateRequired) {
+      return SideChatMergeOutcome.bridgeUpdateRequired;
+    }
     final response = await _repository.mergeSideChat(sessionId: _sessionId, sideChatId: sideChatId);
     switch (response) {
       case SuccessResponse():
@@ -83,6 +87,9 @@ class SideChatCubit({
         return SideChatMergeOutcome.failed;
     }
   }
+
+  static SideChatMergeSupport _mergeSupport({required SideChatListResponse listed}) =>
+      listed.supportsMerge ? SideChatMergeSupport.supported : SideChatMergeSupport.bridgeUpdateRequired;
 
   /// Loads the chats again after a failed load.
   Future<void> reload() async {
@@ -194,7 +201,7 @@ class SideChatCubit({
             earlierChats: earlier,
             thread: SideChatThread.existing(chat: newest),
             ask: const SideQuestionAsk.idle(),
-            supportsMerge: data.supportsMerge,
+            mergeSupport: _mergeSupport(listed: data),
           ),
           // A handed-over question is already shown and asked; the list may
           // hold its chat once answered.
@@ -203,13 +210,13 @@ class SideChatCubit({
               for (final chat in chats)
                 if (!_shows(thread: current.thread, chatId: chat.id)) chat,
             ],
-            supportsMerge: data.supportsMerge,
+            mergeSupport: _mergeSupport(listed: data),
           ),
           final chats => SideChatState.ready(
             earlierChats: chats,
             thread: const SideChatThread.newChat(),
             ask: const SideQuestionAsk.idle(),
-            supportsMerge: data.supportsMerge,
+            mergeSupport: _mergeSupport(listed: data),
           ),
         };
         emit(loaded);

@@ -19,10 +19,22 @@ sealed class SideChatState with _$SideChatState {
     required SideChatThread thread,
     required SideQuestionAsk ask,
 
-    /// Whether the bridge can merge a side chat into its session; false
-    /// until the chats have loaded, and from bridges without the route.
-    required bool supportsMerge,
+    /// Whether the bridge can merge a side chat into its session, as the
+    /// side-chat list said; unknown until the list loads.
+    required SideChatMergeSupport mergeSupport,
   }) = SideChatReady;
+}
+
+/// Whether the bridge has the side-chat merge route.
+enum SideChatMergeSupport() {
+  supported,
+
+  /// The bridge is too old to merge side chats.
+  bridgeUpdateRequired,
+
+  /// The side-chat list, which says, has not loaded: a handed-over question
+  /// shows before it, and stays when it fails.
+  unknown,
 }
 
 /// How merging the shown side chat into its session ended.

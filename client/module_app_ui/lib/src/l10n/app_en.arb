@@ -3420,7 +3420,7 @@
   "@sideChatWaitForAnswer": {"description": "Shown when the user taps Send, New, Earlier or Merge in the side chat while a side question is still being answered."},
   "sideChatMerge": "Merge into chat",
   "@sideChatMerge": {"description": "Label of the side-chat sheet's header button that sends a summary of the shown side chat into the session's main chat."},
-  "sideChatMerged": "Side chat sent to the chat",
+  "sideChatMerged": "Side chat merged into the main chat",
   "@sideChatMerged": {"description": "Short confirmation after the side chat was merged into the session's main chat; the side chat closes."},
   "sideChatMergeBridgeUpdateRequired": "Update Sesori on this computer to merge side chats.",
   "@sideChatMergeBridgeUpdateRequired": {"description": "Shown when Merge into chat is tapped on a session whose bridge is too old to merge side chats."},

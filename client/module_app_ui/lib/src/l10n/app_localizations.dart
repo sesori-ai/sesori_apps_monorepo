@@ -8593,7 +8593,7 @@ abstract class AppLocalizations {
   /// Short confirmation after the side chat was merged into the session's main chat; the side chat closes.
   ///
   /// In en, this message translates to:
-  /// **'Side chat sent to the chat'**
+  /// **'Side chat merged into the main chat'**
   String get sideChatMerged;
 
   /// Shown when Merge into chat is tapped on a session whose bridge is too old to merge side chats.
