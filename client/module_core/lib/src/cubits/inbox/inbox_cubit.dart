@@ -1,0 +1,285 @@
+import "dart:async";
+
+import "package:bloc/bloc.dart";
+import "package:sesori_auth/sesori_auth.dart";
+import "package:sesori_shared/sesori_shared.dart";
+
+import "../../capabilities/server_connection/connection_service.dart";
+import "../../capabilities/server_connection/models/connection_status.dart";
+import "../../logging/logging.dart";
+import "../../repositories/inbox_repository.dart";
+import "../../repositories/models/inbox_counts.dart";
+import "../../services/models/sesori_computer_state.dart";
+import "../../services/sesori_profile_service.dart";
+import "inbox_state.dart";
+
+/// The open profile's Questions and To-dos. It loads them again whenever the
+/// bridge says they changed, on every connect, and when another profile
+/// opens. One-tap answers and To-do outcomes are sent from here; full pages
+/// open in their own [QuestionPageSource].
+class InboxCubit({
+  required final SesoriProfileService _profileService,
+  required final InboxRepository _inboxRepository,
+  required final ConnectionService _connectionService,
+}) extends Cubit<InboxState> {
+  late final StreamSubscription<SesoriComputerState> _computerSubscription;
+  late final StreamSubscription<InboxCounts> _countsSubscription;
+  late final StreamSubscription<ConnectionStatus> _statusSubscription;
+
+  /// The profile shown, or null while the computer has no open profile.
+  String? _profileId;
+
+  /// Bumped by every load, so only the newest one lands.
+  int _loads = 0;
+
+  this : super(const InboxState.loading()) {
+    _computerSubscription = _profileService.computer.listen(_onComputer);
+    _countsSubscription = _inboxRepository.countChanges
+        .where((counts) => counts.profileId == _profileId)
+        .listen((_) => unawaited(_load()));
+    // Changes made while the app was away are not replayed.
+    _statusSubscription = _connectionService.status
+        .skip(1)
+        .where((status) => status is ConnectionConnected)
+        .listen((_) => unawaited(_load()));
+  }
+
+  /// Loads the lists again, such as after a failed first load or once a page
+  /// the user opened closes.
+  Future<void> refresh() async {
+    if (state is InboxLoadFailed) emit(const InboxState.loading());
+    await _load();
+  }
+
+  /// Answers [page]'s only question with [optionId] and sends the page.
+  Future<void> quickAnswer({
+    required SesoriInboxPage page,
+    required String questionId,
+    required String optionId,
+  }) async {
+    final pageId = page.page.id;
+    final current = state;
+    if (current is! InboxLoaded || current.quickAnswers[pageId] is InboxSending) return;
+    emit(
+      current.copyWith(
+        quickAnswers: {
+          ...current.quickAnswers,
+          pageId: InboxSending(choice: optionId),
+        },
+      ),
+    );
+    final answers = [
+      PageAnswer(
+        questionId: questionId,
+        value: PageChoiceAnswer(optionId: optionId),
+        note: null,
+      ),
+    ];
+    final response = await _inboxRepository.submitPage(pageId: pageId, answers: answers, note: null);
+    if (isClosed) return;
+    switch (response) {
+      case SuccessResponse(data: PageSubmitAccepted()):
+        _update(
+          change: (loaded) => loaded.copyWith(
+            waitingPages: [
+              for (final waiting in loaded.waitingPages)
+                if (waiting.page.id != pageId) waiting,
+            ],
+            answeredPages: [
+              page.copyWith(
+                state: SesoriInboxPageState.answered(
+                  answers: answers,
+                  note: null,
+                  settledAt: DateTime.now().millisecondsSinceEpoch,
+                ),
+              ),
+              ...loaded.answeredPages,
+            ],
+            quickAnswers: _without(map: loaded.quickAnswers, id: pageId),
+          ),
+        );
+      // Answered on another surface: the next load shows how.
+      case SuccessResponse(data: PageSubmitAlreadySettled()):
+        _update(
+          change: (loaded) => loaded.copyWith(
+            quickAnswers: _without(map: loaded.quickAnswers, id: pageId),
+          ),
+        );
+      case SuccessResponse(data: PageSubmitInvalid() || PageSubmitUnknown()):
+        logw("Sesori's page $pageId refused the one-tap answer: ${response.data}");
+        _fail(pageId: pageId, optionId: optionId);
+      case ErrorResponse(:final error):
+        logw("Could not send the one-tap answer to Sesori's page $pageId", error);
+        _fail(pageId: pageId, optionId: optionId);
+    }
+    unawaited(_load());
+  }
+
+  /// Marks To-do [todoId] done.
+  Future<void> markDone({required String todoId}) async {
+    await _settle(todoId: todoId, outcome: const SesoriTodoOutcome.done(note: null), kind: TodoOutcomeKind.done);
+  }
+
+  /// Tells Sesori the user can't do To-do [todoId], and why. Returns whether
+  /// the bridge took it, or already had an outcome for it.
+  Future<bool> cantDo({required String todoId, required String note}) => _settle(
+    todoId: todoId,
+    outcome: SesoriTodoOutcome.cantDo(note: note),
+    kind: TodoOutcomeKind.cantDo,
+  );
+
+  Future<bool> _settle({
+    required String todoId,
+    required SesoriTodoOutcome outcome,
+    required TodoOutcomeKind kind,
+  }) async {
+    final current = state;
+    if (current is! InboxLoaded || current.todoOutcomes[todoId] is InboxSending) return false;
+    emit(
+      current.copyWith(
+        todoOutcomes: {
+          ...current.todoOutcomes,
+          todoId: InboxSending(choice: kind),
+        },
+      ),
+    );
+    final response = await _inboxRepository.settleTodo(todoId: todoId, outcome: outcome);
+    if (isClosed) return false;
+    final settled = switch (response) {
+      SuccessResponse(data: TodoSettleAccepted() || TodoSettleAlreadySettled()) => true,
+      SuccessResponse(data: TodoSettleUnknown()) => false,
+      ErrorResponse() => false,
+    };
+    if (settled) {
+      _update(
+        change: (loaded) => loaded.copyWith(
+          openTodos: [
+            for (final todo in loaded.openTodos)
+              if (todo.id != todoId) todo,
+          ],
+          todoOutcomes: _without(map: loaded.todoOutcomes, id: todoId),
+        ),
+      );
+    } else {
+      if (response case ErrorResponse(:final error)) {
+        logw("Could not settle Sesori's To-do $todoId", error);
+      } else {
+        logw("Sesori's To-do $todoId was settled with a result this app doesn't know");
+      }
+      _update(
+        change: (loaded) => loaded.copyWith(
+          todoOutcomes: {
+            ...loaded.todoOutcomes,
+            todoId: InboxSendFailed(choice: kind),
+          },
+        ),
+      );
+    }
+    unawaited(_load());
+    return settled;
+  }
+
+  void _onComputer(SesoriComputerState computer) {
+    final profileId = switch (computer) {
+      SesoriComputerReady(:final openProfile) => openProfile.id,
+      _ => null,
+    };
+    if (profileId == _profileId) return;
+    _profileId = profileId;
+    emit(const InboxState.loading());
+    // Without an open profile there is nothing to list, and a load still on
+    // its way belongs to the profile that closed.
+    if (profileId == null) {
+      _loads++;
+      return;
+    }
+    unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    final profileId = _profileId;
+    if (profileId == null) return;
+    final load = ++_loads;
+    final response = await _inboxRepository.loadInbox(profileId: profileId);
+    if (isClosed || load != _loads) return;
+    switch (response) {
+      case SuccessResponse(:final data):
+        emit(_loaded(inbox: data, previous: state));
+      case ErrorResponse(:final error):
+        logw("Could not load the inbox of Sesori profile $profileId", error);
+        if (state is! InboxLoaded) emit(const InboxState.loadFailed());
+    }
+  }
+
+  void _fail({required String pageId, required String optionId}) => _update(
+    change: (loaded) => loaded.copyWith(
+      quickAnswers: {
+        ...loaded.quickAnswers,
+        pageId: InboxSendFailed(choice: optionId),
+      },
+    ),
+  );
+
+  /// Changes the shown lists. A send ends after the bridge answers, so a load
+  /// started before it may still land; the load that follows every send
+  /// brings the lists up to date.
+  void _update({required InboxLoaded Function(InboxLoaded loaded) change}) {
+    if (state case final InboxLoaded loaded) emit(change(loaded));
+  }
+
+  @override
+  Future<void> close() async {
+    await _computerSubscription.cancel();
+    await _countsSubscription.cancel();
+    await _statusSubscription.cancel();
+    await super.close();
+  }
+}
+
+/// [inbox] in the order the lists show, keeping [previous]'s sends for the
+/// items that still wait.
+InboxLoaded _loaded({required SesoriInbox inbox, required InboxState previous}) {
+  final waitingPages = [
+    for (final page in inbox.pages)
+      if (page.state is SesoriInboxPagePending) page,
+  ];
+  final openTodos = [
+    for (final todo in inbox.todos)
+      if (todo.state is SesoriInboxTodoOpen) todo,
+  ];
+  final (quickAnswers, todoOutcomes) = switch (previous) {
+    InboxLoaded(:final quickAnswers, :final todoOutcomes) => (quickAnswers, todoOutcomes),
+    InboxLoading() ||
+    InboxLoadFailed() => (const <String, InboxSend<String>>{}, const <String, InboxSend<TodoOutcomeKind>>{}),
+  };
+  final waitingPageIds = {for (final page in waitingPages) page.page.id};
+  final openTodoIds = {for (final todo in openTodos) todo.id};
+  return InboxLoaded(
+    waitingPages: waitingPages..sort((a, b) => _byUrgency(a: (a.priority, a.createdAt), b: (b.priority, b.createdAt))),
+    answeredPages: [
+      for (final page in inbox.pages)
+        if (page.state is SesoriInboxPageAnswered) page,
+    ],
+    openTodos: openTodos..sort((a, b) => _byUrgency(a: (a.priority, a.createdAt), b: (b.priority, b.createdAt))),
+    quickAnswers: {
+      for (final MapEntry(:key, :value) in quickAnswers.entries)
+        if (waitingPageIds.contains(key)) key: value,
+    },
+    todoOutcomes: {
+      for (final MapEntry(:key, :value) in todoOutcomes.entries)
+        if (openTodoIds.contains(key)) key: value,
+    },
+  );
+}
+
+/// Orders items by priority and creation time: most urgent first, then oldest
+/// first. An unknown priority sorts last.
+int _byUrgency({required (SesoriInboxPriority, int) a, required (SesoriInboxPriority, int) b}) {
+  final byPriority = a.$1.index.compareTo(b.$1.index);
+  return byPriority != 0 ? byPriority : a.$2.compareTo(b.$2);
+}
+
+Map<String, T> _without<T>({required Map<String, T> map, required String id}) => {
+  for (final MapEntry(:key, :value) in map.entries)
+    if (key != id) key: value,
+};

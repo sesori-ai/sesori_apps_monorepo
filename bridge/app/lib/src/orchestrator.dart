@@ -213,6 +213,7 @@ import "routing/post_mcp_authentication_handler.dart";
 import "routing/post_mcp_entry_action_handler.dart";
 import "routing/post_mcp_inventory_handler.dart";
 import "routing/post_plugin_lifecycle_command_handler.dart";
+import "routing/post_sesori_profile_handler.dart";
 import "routing/post_sesori_setup_handler.dart";
 import "routing/post_session_options_handler.dart";
 import "routing/read_file_preview_handler.dart";
@@ -1072,9 +1073,19 @@ class Orchestrator({
       notices: sessionNoticeService,
       clock: clock,
     );
+    final questionPageRepository = QuestionPageRepository(
+      dao: SesoriQuestionPageDao(database: _database),
+      clock: clock,
+    );
+    final todoRepository = TodoRepository(
+      dao: SesoriTodoDao(database: _database),
+      clock: clock,
+    );
     final sesoriSetupService = SesoriSetupService(
       profiles: _sesoriProfiles,
       agents: _sesoriAgents,
+      pages: questionPageRepository,
+      todos: todoRepository,
       sessions: sessionRepository,
       sessionCreation: sessionCreationService,
       notices: sessionNoticeService,
@@ -1126,14 +1137,8 @@ class Orchestrator({
     final inboxService = InboxService(
       agents: _sesoriAgents,
       profiles: _sesoriProfiles,
-      pages: QuestionPageRepository(
-        dao: SesoriQuestionPageDao(database: _database),
-        clock: clock,
-      ),
-      todos: TodoRepository(
-        dao: SesoriTodoDao(database: _database),
-        clock: clock,
-      ),
+      pages: questionPageRepository,
+      todos: todoRepository,
       pageDrafts: pageDraftService,
       validator: const PageSubmissionValidator(),
       notices: sessionNoticeService,
@@ -1327,6 +1332,7 @@ class Orchestrator({
         HideProjectHandler(projectMutationService: projectMutationService),
         GetSesoriHandler(setup: sesoriSetupService),
         PostSesoriSetupHandler(setup: sesoriSetupService),
+        PostSesoriProfileHandler(setup: sesoriSetupService),
         GetAgentsHandler(agents: sesoriAgentService),
         GetAgentMessagesHandler(messages: sesoriMessageService),
         GetAgentWorkHandler(work: workListService),
