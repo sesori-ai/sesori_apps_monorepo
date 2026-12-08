@@ -12,9 +12,18 @@ const mainProfile = SesoriProfileSummary(
   id: "main",
   name: "Main",
   openCount: 0,
+  agentCount: 0,
+  skillCount: 0,
   orchestrator: SesoriOrchestratorSummary(projectId: "scratch", sessionId: "sesori-session"),
 );
-const workProfile = SesoriProfileSummary(id: "work", name: "Work", openCount: 0, orchestrator: null);
+const workProfile = SesoriProfileSummary(
+  id: "work",
+  name: "Work",
+  openCount: 0,
+  agentCount: 0,
+  skillCount: 0,
+  orchestrator: null,
+);
 
 SesoriComputerState readyComputer({required SesoriProfileSummary profile}) => SesoriComputerState.ready(
   bridgeId: "computer-a",

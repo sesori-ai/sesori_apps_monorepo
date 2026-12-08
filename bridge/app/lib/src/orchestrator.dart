@@ -1081,9 +1081,14 @@ class Orchestrator({
       dao: SesoriTodoDao(database: _database),
       clock: clock,
     );
+    final learningRepository = LearningRepository(
+      files: const FilesystemApi(),
+      directoryOf: sesoriProfileLearningDirectory,
+    );
     final sesoriSetupService = SesoriSetupService(
       profiles: _sesoriProfiles,
       agents: _sesoriAgents,
+      learning: learningRepository,
       pages: questionPageRepository,
       todos: todoRepository,
       sessions: sessionRepository,
@@ -1105,7 +1110,7 @@ class Orchestrator({
     );
     final learningService = LearningService(
       agents: _sesoriAgents,
-      learning: LearningRepository(files: const FilesystemApi(), directoryOf: sesoriProfileLearningDirectory),
+      learning: learningRepository,
       notices: sessionNoticeService,
       clock: clock,
     );

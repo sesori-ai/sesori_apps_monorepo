@@ -32,6 +32,8 @@ SesoriProfileSummary _profile({required String id}) => SesoriProfileSummary(
   id: id,
   name: "Profile $id",
   openCount: 0,
+  agentCount: 0,
+  skillCount: 0,
   orchestrator: SesoriOrchestratorSummary(projectId: "scratch", sessionId: "orchestrator-$id"),
 );
 

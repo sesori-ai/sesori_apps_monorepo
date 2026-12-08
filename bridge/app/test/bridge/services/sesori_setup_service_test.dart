@@ -1,9 +1,13 @@
 import "dart:async";
+import "dart:io";
 
 import "package:clock/clock.dart";
+import "package:path/path.dart" as p;
 import "package:sesori_bridge/src/api/database/daos/sesori_question_page_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_todo_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
+import "package:sesori_bridge/src/api/filesystem_api.dart";
+import "package:sesori_bridge/src/repositories/learning_repository.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/session_notice.dart";
 import "package:sesori_bridge/src/repositories/models/todo.dart";
@@ -38,6 +42,7 @@ void main() {
   late SesoriAgentRepository agents;
   late QuestionPageRepository pages;
   late TodoRepository todos;
+  late LearningRepository learning;
   late _SessionCreation creation;
   late _Notices notices;
   late _LegacyTasks legacyTasks;
@@ -67,12 +72,19 @@ void main() {
       dao: SesoriTodoDao(database: db),
       clock: clock,
     );
+    final learningRoot = Directory.systemTemp.createTempSync("sesori_setup_service_test_");
+    addTearDown(() => learningRoot.deleteSync(recursive: true));
+    learning = LearningRepository(
+      files: const FilesystemApi(),
+      directoryOf: ({required profileId}) => p.join(learningRoot.path, profileId),
+    );
     creation = _SessionCreation(db: db, profiles: profiles);
     notices = _Notices();
     legacyTasks = _LegacyTasks(notices: notices);
     service = SesoriSetupService(
       profiles: profiles,
       agents: agents,
+      learning: learning,
       pages: pages,
       todos: todos,
       sessions: sessions,
@@ -336,6 +348,53 @@ void main() {
         forAgentId: null,
       );
       expect(await openCounts(), {"Work": 1, "Home": 1});
+    });
+
+    test("counts each profile's agents, leaving out the orchestrator, and its skills", () async {
+      await service.setUp(profileName: "Work", pluginId: "fake");
+      final home = await service.addProfile(profileName: "Home", pluginId: "fake");
+      final work = await listed("Work");
+      await insertTestSession(
+        db: db,
+        sessionId: "seo",
+        backendSessionId: "backend-seo",
+        pluginId: "fake",
+        projectId: "/scratch",
+        isDedicated: false,
+        createdAt: 1,
+        worktreePath: null,
+        baseBranch: null,
+        baseCommit: null,
+        agent: null,
+        agentModel: null,
+      );
+      await agents.addAgent(
+        profileId: work.id,
+        role: SesoriAgentRole.agent,
+        name: "SEO",
+        label: null,
+        sessionId: "seo",
+        pluginId: "fake",
+      );
+      for (final id in ["check-rankings", "write-titles"]) {
+        await learning.writeSkill(
+          profileId: work.id,
+          skill: SesoriSkill(
+            id: id,
+            name: id,
+            description: "When it helps",
+            audience: const SesoriSkillAudience.sesori(),
+            learnedByAgentId: null,
+            createdAt: 1,
+            text: "Steps",
+          ),
+        );
+      }
+
+      expect(
+        {for (final profile in (await service.state()).profiles) profile.name: (profile.agentCount, profile.skillCount)},
+        {"Work": (1, 2), home.name: (0, 0)},
+      );
     });
 
     test("a profile added after setup checks in, drawing on the one daily cap the first profile uses", () async {
