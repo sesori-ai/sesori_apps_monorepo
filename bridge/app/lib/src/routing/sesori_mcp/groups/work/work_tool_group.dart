@@ -1,0 +1,220 @@
+import "package:sesori_tool_interface/sesori_tool_interface.dart";
+
+import "../../../../repositories/models/sesori_agent.dart";
+import "../../../../repositories/models/sesori_tool_group_ids.dart";
+import "../../../../repositories/models/work_item.dart";
+import "../../../../services/work_list_service.dart";
+import "../../models/work_tool_arguments.dart";
+import "work_tool.dart";
+
+/// The work lists of Sesori's orchestrators and agents: each keeps its own,
+/// and the orchestrator also keeps its agents'.
+class WorkToolGroup({required final WorkListService _work}) implements SesoriToolGroup {
+  static const SesoriToolArgumentParser _arguments = SesoriToolArgumentParser(nestedPlaces: {}, kindFields: {});
+
+  @override
+  SesoriToolGroupId get id => SesoriToolGroupIds.work;
+
+  @override
+  String get title => "Work lists";
+
+  @override
+  String get summary => "Sesori and its agents keep lists of their work.";
+
+  @override
+  String get instructions =>
+      "Sesori and each agent keep a work list: what they are doing and what is next. Keep yours current with the work "
+      "tools; Sesori can also change an agent's list, and the agent is told.";
+
+  @override
+  List<SesoriToolDefinition> get tools => [for (final tool in WorkTool.values) tool.definition];
+
+  /// None: the tool descriptions say enough.
+  @override
+  SesoriToolGuide? get guide => null;
+
+  @override
+  Future<void> start() async {}
+
+  @override
+  Future<void> dispose() async {}
+
+  @override
+  Future<SesoriToolResult> call({
+    required String tool,
+    required SesoriToolCaller caller,
+    required Map<String, Object?> arguments,
+  }) async {
+    try {
+      return SesoriToolSuccess(
+        text: await _call(tool: tool, caller: caller, arguments: arguments),
+      );
+    } on WorkListRefusedException catch (error) {
+      return SesoriToolFailure(text: _refusal(reason: error.reason));
+    }
+  }
+
+  Future<String> _call({
+    required String tool,
+    required SesoriToolCaller caller,
+    required Map<String, Object?> arguments,
+  }) async {
+    switch (WorkTool.values.firstWhere((candidate) => candidate.wireName == tool)) {
+      case WorkTool.listWork:
+        final args = _arguments.parse(json: arguments, fromJson: ListWorkArguments.fromJson);
+        final list = await _work.listWork(
+          caller: caller,
+          agentId: args.agentId,
+          includeCompleted: args.includeCompleted,
+        );
+        final whose = _whose(caller: caller, owner: list.owner);
+        if (list.items.isEmpty) return "Nothing is ${args.includeCompleted ? "on" : "open on"} $whose work list.";
+        return [for (final item in list.items) _itemLine(item: item)].join("\n");
+      case WorkTool.getWorkItem:
+        final args = _arguments.parse(json: arguments, fromJson: WorkItemArguments.fromJson);
+        final read = await _work.getItem(caller: caller, agentId: args.agentId, itemId: args.itemId);
+        return _itemText(item: read.item);
+      case WorkTool.addWorkItem:
+        final args = _arguments.parse(json: arguments, fromJson: AddWorkItemArguments.fromJson);
+        final added = await _work.addItem(
+          caller: caller,
+          agentId: args.agentId,
+          draft: WorkItemDraft(
+            name: requiredToolText(value: args.name, field: "name"),
+            summary: optionalToolText(value: args.summary),
+            details: optionalToolText(value: args.details),
+            subtasks: [
+              for (final text in args.subtasks ?? const <String>[]) requiredToolText(value: text, field: "subtasks"),
+            ],
+          ),
+        );
+        return "Added “${added.item.name}” (id: ${added.item.id}) to ${_whose(caller: caller, owner: added.owner)} "
+            "work list.${_told(caller: caller, owner: added.owner)}";
+      case WorkTool.updateWorkItem:
+        final args = _arguments.parse(json: arguments, fromJson: UpdateWorkItemArguments.fromJson);
+        final updated = await _work.updateItem(
+          caller: caller,
+          agentId: args.agentId,
+          itemId: args.itemId,
+          name: optionalToolText(value: args.name),
+          summary: optionalToolText(value: args.summary),
+          details: optionalToolText(value: args.details),
+        );
+        return "Updated “${updated.item.name}”.${_told(caller: caller, owner: updated.owner)}";
+      case WorkTool.completeWorkItem:
+        final args = _arguments.parse(json: arguments, fromJson: CompleteWorkItemArguments.fromJson);
+        final completed = await _work.completeItem(
+          caller: caller,
+          agentId: args.agentId,
+          itemId: args.itemId,
+          note: optionalToolText(value: args.note),
+        );
+        return "Completed “${completed.item.name}”.${_told(caller: caller, owner: completed.owner)}";
+      case WorkTool.deleteWorkItem:
+        final args = _arguments.parse(json: arguments, fromJson: WorkItemArguments.fromJson);
+        final deleted = await _work.deleteItem(caller: caller, agentId: args.agentId, itemId: args.itemId);
+        return "Removed “${deleted.item.name}”.${_told(caller: caller, owner: deleted.owner)}";
+      case WorkTool.addSubtask:
+        final args = _arguments.parse(json: arguments, fromJson: AddSubtaskArguments.fromJson);
+        final added = await _work.addSubtask(
+          caller: caller,
+          agentId: args.agentId,
+          itemId: args.itemId,
+          text: requiredToolText(value: args.text, field: "text"),
+        );
+        return "Added subtask ${added.subtask.id} to “${added.item.name}”.${_told(caller: caller, owner: added.owner)}";
+      case WorkTool.updateSubtask:
+        final args = _arguments.parse(json: arguments, fromJson: UpdateSubtaskArguments.fromJson);
+        final updated = await _work.updateSubtask(
+          caller: caller,
+          agentId: args.agentId,
+          itemId: args.itemId,
+          subtaskId: args.subtaskId,
+          text: requiredToolText(value: args.text, field: "text"),
+        );
+        return "Updated subtask ${args.subtaskId} of “${updated.item.name}”.${_told(caller: caller, owner: updated.owner)}";
+      case WorkTool.completeSubtask:
+        final args = _arguments.parse(json: arguments, fromJson: SubtaskArguments.fromJson);
+        final completed = await _work.completeSubtask(
+          caller: caller,
+          agentId: args.agentId,
+          itemId: args.itemId,
+          subtaskId: args.subtaskId,
+        );
+        final done = completed.item.subtasks.where((subtask) => subtask.completedAt != null).length;
+        return "Completed subtask ${args.subtaskId} of “${completed.item.name}” ($done of "
+            "${completed.item.subtasks.length} done).${_told(caller: caller, owner: completed.owner)}";
+      case WorkTool.deleteSubtask:
+        final args = _arguments.parse(json: arguments, fromJson: SubtaskArguments.fromJson);
+        final deleted = await _work.deleteSubtask(
+          caller: caller,
+          agentId: args.agentId,
+          itemId: args.itemId,
+          subtaskId: args.subtaskId,
+        );
+        return "Removed subtask ${args.subtaskId} from “${deleted.item.name}”.${_told(caller: caller, owner: deleted.owner)}";
+    }
+  }
+
+  String _whose({required SesoriToolCaller caller, required SesoriAgent owner}) =>
+      owner.sessionId == caller.sessionId ? "your" : "${owner.name}'s";
+
+  /// How the agent hears about Sesori's change to its list; nothing for a
+  /// change to the caller's own list.
+  String _told({required SesoriToolCaller caller, required SesoriAgent owner}) {
+    if (owner.sessionId == caller.sessionId) return "";
+    if (owner.pause case final pause?) {
+      return " ${owner.name} is paused (${pause.reason}) and hears about it once you resume it with resume_agent.";
+    }
+    return " ${owner.name} is told.";
+  }
+
+  String _itemLine({required WorkItem item}) {
+    final done = item.subtasks.where((subtask) => subtask.completedAt != null).length;
+    return [
+      "- ${item.name} (id: ${item.id})",
+      if (item.summary case final summary?) "  summary: $summary",
+      if (item.subtasks.isNotEmpty) "  subtasks: $done of ${item.subtasks.length} done",
+      if (item.completion case final completion?) "  completed: ${completion.completedAt.toIso8601String()}",
+    ].join("\n");
+  }
+
+  String _itemText({required WorkItem item}) {
+    return [
+      "${item.name} (id: ${item.id})",
+      switch (item.completion) {
+        null => "Open, added ${item.createdAt.toIso8601String()}.",
+        final completion => [
+          "Completed ${completion.completedAt.toIso8601String()}.",
+          if (completion.note case final note?) "Note: $note",
+        ].join("\n"),
+      },
+      if (item.summary case final summary?) "Summary: $summary",
+      if (item.details case final details?) "Details:\n$details",
+      if (item.subtasks.isNotEmpty)
+        [
+          "Subtasks:",
+          for (final subtask in item.subtasks)
+            "- [${subtask.completedAt == null ? " " : "x"}] ${subtask.text} (id: ${subtask.id})",
+        ].join("\n"),
+    ].join("\n\n");
+  }
+
+  String _refusal({required WorkListRefusal reason}) {
+    return switch (reason) {
+      WorkListRefusal.notSesori => "Only Sesori and its agents use these tools.",
+      WorkListRefusal.orchestratorOnly => "Only Sesori, the orchestrator, can use another member's work list.",
+      WorkListRefusal.unknownAgent => "Your profile has no agent of that id. Find ids with list_agents.",
+      WorkListRefusal.unknownItem => "That work list has no item of that id. Find ids with list_work.",
+      WorkListRefusal.unknownSubtask => "That item has no subtask of that id. Find ids with get_work_item.",
+      WorkListRefusal.nameTooLong => "name is longer than ${WorkListService.maxNameLength} characters.",
+      WorkListRefusal.summaryTooLong => "summary is longer than ${WorkListService.maxSummaryLength} characters.",
+      WorkListRefusal.detailsTooLong => "details is longer than ${WorkListService.maxDetailsLength} characters.",
+      WorkListRefusal.noteTooLong => "note is longer than ${WorkListService.maxNoteLength} characters.",
+      WorkListRefusal.subtaskTooLong => "A subtask is longer than ${WorkListService.maxSubtaskLength} characters.",
+      WorkListRefusal.noticeMarker =>
+        "A name or subtask cannot contain [SESORI NOTICE], [FOR THE AGENT] or [END SESORI NOTICE]; reword it "
+            "without them.",
+    };
+  }
+}

@@ -9,10 +9,12 @@ import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/filesystem_api.dart";
 import "package:sesori_bridge/src/repositories/learning_repository.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
+import "package:sesori_bridge/src/repositories/models/work_item.dart";
 import "package:sesori_bridge/src/repositories/project_catalog_identity_calculator.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_message_repository.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
+import "package:sesori_bridge/src/repositories/work_list_repository.dart";
 import "package:sesori_bridge/src/routing/get_agents_handler.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/agents/agent_tool_group.dart";
 import "package:sesori_bridge/src/services/project_mutation_service.dart";
@@ -22,6 +24,7 @@ import "package:sesori_bridge/src/services/sesori_setup_service.dart";
 import "package:sesori_bridge/src/services/session_creation_service.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_bridge/src/services/session_options_service.dart";
+import "package:sesori_bridge/src/services/work_list_service.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 import "package:test/test.dart";
@@ -43,6 +46,7 @@ void main() {
   late _Projects projects;
   late RecordingSessionNotices notices;
   late SesoriMessageService messages;
+  late WorkListService work;
   late SesoriAgentService service;
   late AgentToolGroup group;
   late String profileA;
@@ -120,6 +124,12 @@ void main() {
       ),
       notices: notices,
     );
+    work = WorkListService(
+      agents: agents,
+      work: WorkListRepository(dao: SesoriToolRecordDao(database: db)),
+      notices: notices,
+      clock: clock,
+    );
     service = SesoriAgentService(
       agents: agents,
       learning: learning,
@@ -138,6 +148,7 @@ void main() {
       projects: projects,
       notices: notices,
       messages: messages,
+      work: work,
       clock: Clock.fixed(DateTime.utc(2026, 12, 8, 9)),
     );
     group = AgentToolGroup(agents: service);
@@ -392,6 +403,11 @@ void main() {
       agentId: seo.id,
       text: "Review is done.",
     );
+    await work.addItem(
+      caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
+      agentId: seo.id,
+      draft: const WorkItemDraft(name: "Ship the fix", summary: null, details: null, subtasks: []),
+    );
     await pumpEventQueue();
     // Only the opening notice reached it.
     expect(notices.delivered, hasLength(1));
@@ -402,8 +418,13 @@ void main() {
     );
     expect((await agents.agentById(agentId: seo.id))?.pause, isNull);
     await pumpEventQueue();
-    expect(notices.delivered.last.sessionId, seo.sessionId);
-    expect(notices.delivered.last.notice.summary, "Review is done.");
+    expect(
+      [
+        for (final delivery in notices.delivered.skip(1))
+          if (delivery.sessionId == seo.sessionId) delivery.notice.summary,
+      ],
+      unorderedEquals(["Review is done.", "Sesori changed SEO's work list:\n- added “Ship the fix”"]),
+    );
     expect(
       await refused(tool: "resume_agent", sessionId: "orchestrator-a", arguments: {"agent_id": seo.id}),
       "That agent is not paused.",

@@ -12,7 +12,7 @@ Status values: `pending`, `in-progress`, `done`, `blocked`. Step details live in
 | 4 | Guards and orchestrator recovery | done |
 | 5 | Agent roster tools and instructions storage | done |
 | 6 | Messaging outbox | done |
-| 7 | Work lists | pending |
+| 7 | Work lists | done |
 | 8 | Duties and Calendar data | pending |
 | 9 | Pre-pivot tasks join Main | pending |
 | 10 | Duties triggered by a script | pending |
@@ -48,3 +48,10 @@ Status values: `pending`, `in-progress`, `done`, `blocked`. Step details live in
   (the bridge adapter maps it to `build`), so the PR monitor package is
   untouched. Messages to Sesori wait while the profile has no orchestrator;
   step 4's recovery could call `resumePending` once it lands.
+- Step 7: the `work` group also has `delete_work_item` and `delete_subtask`
+  (the plan's CRUD check needs a delete). Sesori's unsent changes to an
+  agent's list are their own records (`work_changes`, beside the items), so a
+  removal can still be told; `resume_agent` sends them as one `workChanged`
+  notice. `GET /agents/:id/work` serves the orchestrator's list too. Step 8:
+  `WorkListService.add` tells no one, so a duty fire while its owner is paused
+  should also store a change for the resume notice.

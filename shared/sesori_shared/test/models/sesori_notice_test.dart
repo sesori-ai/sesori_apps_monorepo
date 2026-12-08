@@ -1,3 +1,5 @@
+import "dart:convert";
+
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
@@ -51,6 +53,25 @@ void main() {
         "direction": "toSesori",
       });
       expect(SesoriNotice.fromJson(notice.toJson()), notice);
+    });
+
+    test("round-trips a workChanged notice", () {
+      const notice = SesoriNotice.workChanged(
+        agentId: "agent-1",
+        agentName: "SEO",
+        items: [SesoriWorkItemRef(id: "work-a", name: "Audit pricing")],
+      );
+      final json = jsonDecode(jsonEncode(notice)) as Map<String, dynamic>;
+
+      expect(json, {
+        "kind": "workChanged",
+        "agentId": "agent-1",
+        "agentName": "SEO",
+        "items": [
+          {"id": "work-a", "name": "Audit pricing"},
+        ],
+      });
+      expect(SesoriNotice.fromJson(json), notice);
     });
 
     test("decodes a kind from a newer bridge as unknown", () {

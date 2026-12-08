@@ -131,6 +131,7 @@ import "repositories/session_unseen_repository.dart";
 import "repositories/session_wake_up_repository.dart";
 import "repositories/side_chat_repository.dart";
 import "repositories/trackers/session_event_tracker.dart";
+import "repositories/work_list_repository.dart";
 import "repositories/worktree_repository.dart";
 import "routing/abort_session_handler.dart";
 import "routing/ask_side_question_handler.dart";
@@ -148,6 +149,7 @@ import "routing/desktop_update_handlers.dart";
 import "routing/filesystem_suggestions_handler.dart";
 import "routing/fork_session_handler.dart";
 import "routing/get_agent_messages_handler.dart";
+import "routing/get_agent_work_handler.dart";
 import "routing/get_agents_handler.dart";
 import "routing/get_base_branch_handler.dart";
 import "routing/get_bridge_settings_handler.dart";
@@ -221,6 +223,7 @@ import "routing/sesori_mcp/groups/pages/page_tool_group.dart";
 import "routing/sesori_mcp/groups/tasks/scheduled_task_tool_group.dart";
 import "routing/sesori_mcp/groups/tasks/scheduled_task_tool_result_formatter.dart";
 import "routing/sesori_mcp/groups/wake_ups/wake_up_tool_group.dart";
+import "routing/sesori_mcp/groups/work/work_tool_group.dart";
 import "routing/sesori_mcp/sesori_mcp_request_dispatcher.dart";
 import "routing/set_base_branch_handler.dart";
 import "routing/set_pull_request_watch_auto_merge_handler.dart";
@@ -304,6 +307,7 @@ import "services/sleep_prevention_service.dart";
 import "services/tool_group_approval_service.dart";
 import "services/tool_group_settings_service.dart";
 import "services/wake_up_command_description_builder.dart";
+import "services/work_list_service.dart";
 import "services/worktree_service.dart";
 import "services/yolo_settings_service.dart";
 import "sse/bridge_event_mapper.dart";
@@ -1028,6 +1032,12 @@ class Orchestrator({
       messages: SesoriMessageRepository(dao: sesoriToolRecordDao, clock: clock),
       notices: sessionNoticeService,
     );
+    final workListService = WorkListService(
+      agents: _sesoriAgents,
+      work: WorkListRepository(dao: sesoriToolRecordDao),
+      notices: sessionNoticeService,
+      clock: clock,
+    );
     final sesoriAgentService = SesoriAgentService(
       agents: _sesoriAgents,
       learning: LearningRepository(files: const FilesystemApi(), directoryOf: sesoriProfileLearningDirectory),
@@ -1039,6 +1049,7 @@ class Orchestrator({
       projects: projectMutationService,
       notices: sessionNoticeService,
       messages: sesoriMessageService,
+      work: workListService,
       clock: clock,
     );
     final toolGroups = <SesoriToolGroup>[
@@ -1053,6 +1064,7 @@ class Orchestrator({
       ),
       AgentToolGroup(agents: sesoriAgentService),
       MessageToolGroup(messages: sesoriMessageService),
+      WorkToolGroup(work: workListService),
     ];
     // Launches grant groups by SesoriToolGroupIds before these are built.
     assert(
@@ -1205,6 +1217,7 @@ class Orchestrator({
         PostSesoriSetupHandler(setup: sesoriSetupService),
         GetAgentsHandler(agents: sesoriAgentService),
         GetAgentMessagesHandler(messages: sesoriMessageService),
+        GetAgentWorkHandler(work: workListService),
         GetBaseBranchHandler(projectRepository: projectRepository),
         SetBaseBranchHandler(projectRepository: projectRepository),
         FilesystemSuggestionsHandler(filesystemRepository: filesystemRepository),
@@ -1250,6 +1263,7 @@ class Orchestrator({
       runningTurnListener: runningTurnListener,
       interruptedTurnListener: interruptedTurnListener,
       sesoriMessageService: sesoriMessageService,
+      workListService: workListService,
       agentQuestionGuardListener: agentQuestionGuardListener,
       sesoriSetupService: sesoriSetupService,
       chatHistoryService: chatHistoryService,
@@ -1409,6 +1423,7 @@ class OrchestratorSession._({
   required final RunningTurnListener _runningTurnListener,
   required final InterruptedTurnListener _interruptedTurnListener,
   required final SesoriMessageService _sesoriMessageService,
+  required final WorkListService _workListService,
   required final AgentQuestionGuardListener _agentQuestionGuardListener,
   required final SesoriSetupService _sesoriSetupService,
   required final ChatHistoryService _chatHistoryService,
@@ -1673,15 +1688,18 @@ class OrchestratorSession._({
   }
 
   /// Repairs a profile whose orchestrator is missing, then delivers every
-  /// message that waited across the restart, so a recovered orchestrator
-  /// gets the messages its agents sent it.
+  /// message and work-list change that waited across the restart, so a
+  /// recovered orchestrator gets the messages its agents sent it.
   Future<void> _recoverSesori() async {
     try {
       await _sesoriSetupService.ensureOrchestrators();
     } on Object catch (error, stackTrace) {
       Log.w("Could not recover Sesori's orchestrators", error, stackTrace);
     }
-    await _sesoriMessageService.resumePending(agentId: null);
+    await Future.wait([
+      _sesoriMessageService.resumePending(agentId: null),
+      _workListService.resumePending(agentId: null),
+    ]);
   }
 
   /// Starts the groups in order, so one that fails to start leaves the

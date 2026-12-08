@@ -24,6 +24,10 @@ SesoriNotice _$SesoriNoticeFromJson(
           return SesoriNoticeAgentMessage.fromJson(
             json
           );
+                case 'workChanged':
+          return SesoriNoticeWorkChanged.fromJson(
+            json
+          );
                 case 'sesoriRestarted':
           return SesoriNoticeSesoriRestarted.fromJson(
             json
@@ -232,6 +236,91 @@ as List<String>,agentId: null == agentId ? _self.agentId : agentId // ignore: ca
 as String,agentName: null == agentName ? _self.agentName : agentName // ignore: cast_nullable_to_non_nullable
 as String,direction: null == direction ? _self.direction : direction // ignore: cast_nullable_to_non_nullable
 as SesoriMessageDirection,
+  ));
+}
+
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class SesoriNoticeWorkChanged implements SesoriNotice {
+  const SesoriNoticeWorkChanged({required this.agentId, required this.agentName, required  List<SesoriWorkItemRef> items,  String? $type}): _items = items,$type = $type ?? 'workChanged';
+  factory SesoriNoticeWorkChanged.fromJson(Map<String, dynamic> json) => _$SesoriNoticeWorkChangedFromJson(json);
+
+ final  String agentId;
+ final  String agentName;
+ final  List<SesoriWorkItemRef> _items;
+ List<SesoriWorkItemRef> get items {
+  if (_items is EqualUnmodifiableListView) return _items;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_items);
+}
+
+
+@JsonKey(name: 'kind')
+final String $type;
+
+
+/// Create a copy of SesoriNotice
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriNoticeWorkChangedCopyWith<SesoriNoticeWorkChanged> get copyWith => _$SesoriNoticeWorkChangedCopyWithImpl<SesoriNoticeWorkChanged>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriNoticeWorkChangedToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriNoticeWorkChanged&&(identical(other.agentId, agentId) || other.agentId == agentId)&&(identical(other.agentName, agentName) || other.agentName == agentName)&&const DeepCollectionEquality().equals(other.items, _items));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,agentId,agentName,const DeepCollectionEquality().hash(_items));
+}
+
+@override
+String toString() {
+    return 'SesoriNotice.workChanged(agentId: $agentId, agentName: $agentName, items: $items)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriNoticeWorkChangedCopyWith<$Res> implements $SesoriNoticeCopyWith<$Res> {
+  factory $SesoriNoticeWorkChangedCopyWith(SesoriNoticeWorkChanged value, $Res Function(SesoriNoticeWorkChanged) _then) = _$SesoriNoticeWorkChangedCopyWithImpl;
+@useResult
+$Res call({
+ String agentId, String agentName, List<SesoriWorkItemRef> items
+});
+
+
+
+
+}
+/// @nodoc
+class _$SesoriNoticeWorkChangedCopyWithImpl<$Res>
+    implements $SesoriNoticeWorkChangedCopyWith<$Res> {
+  _$SesoriNoticeWorkChangedCopyWithImpl(this._self, this._then);
+
+  final SesoriNoticeWorkChanged _self;
+  final $Res Function(SesoriNoticeWorkChanged) _then;
+
+/// Create a copy of SesoriNotice
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? agentId = null,Object? agentName = null,Object? items = null,}) {
+  return _then(SesoriNoticeWorkChanged(
+agentId: null == agentId ? _self.agentId : agentId // ignore: cast_nullable_to_non_nullable
+as String,agentName: null == agentName ? _self.agentName : agentName // ignore: cast_nullable_to_non_nullable
+as String,items: null == items ? _self._items : items // ignore: cast_nullable_to_non_nullable
+as List<SesoriWorkItemRef>,
   ));
 }
 

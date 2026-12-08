@@ -1184,6 +1184,285 @@
       }
     },
     {
+      "name": "list_work",
+      "description": "List the open items on your work list, or on one of your agents' lists (Sesori only), with their ids and subtask progress. include_completed also lists the newest 50 completed items.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "agent_id": {
+            "type": "string",
+            "description": "Sesori only: the agent whose list to use. Leave it out for your own list."
+          },
+          "include_completed": {
+            "type": "boolean",
+            "description": "Defaults to false."
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "get_work_item",
+      "description": "Read one work item in full: its summary, details, subtasks and completion.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "agent_id": {
+            "type": "string",
+            "description": "Sesori only: the agent whose list to use. Leave it out for your own list."
+          },
+          "item_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "add_work_item",
+      "description": "Add an item to your work list, or to one of your agents' lists (Sesori only; the agent is told). The work list is your own record of what you are doing and what is next; it is not the user's To-dos.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "agent_id": {
+            "type": "string",
+            "description": "Sesori only: the agent whose list to use. Leave it out for your own list."
+          },
+          "name": {
+            "type": "string",
+            "description": "A short title, up to 200 characters."
+          },
+          "summary": {
+            "type": "string",
+            "description": "What done looks like, up to 2,000 characters."
+          },
+          "details": {
+            "type": "string",
+            "description": "Anything else worth keeping, up to 16,000 characters."
+          },
+          "subtasks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Steps, in order, each up to 500 characters."
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "update_work_item",
+      "description": "Change a work item's name, summary or details. Left-out fields keep their value.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "agent_id": {
+            "type": "string",
+            "description": "Sesori only: the agent whose list to use. Leave it out for your own list."
+          },
+          "item_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "details": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "complete_work_item",
+      "description": "Mark a work item done, with an optional note on the outcome.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "agent_id": {
+            "type": "string",
+            "description": "Sesori only: the agent whose list to use. Leave it out for your own list."
+          },
+          "item_id": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string",
+            "description": "Up to 4,000 characters."
+          }
+        },
+        "required": [
+          "item_id"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "delete_work_item",
+      "description": "Remove a work item that is no longer wanted. Complete finished work instead.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "agent_id": {
+            "type": "string",
+            "description": "Sesori only: the agent whose list to use. Leave it out for your own list."
+          },
+          "item_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "add_subtask",
+      "description": "Add a subtask at the end of a work item's subtasks.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "agent_id": {
+            "type": "string",
+            "description": "Sesori only: the agent whose list to use. Leave it out for your own list."
+          },
+          "item_id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string",
+            "description": "Up to 500 characters."
+          }
+        },
+        "required": [
+          "item_id",
+          "text"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "update_subtask",
+      "description": "Reword a subtask of a work item.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "agent_id": {
+            "type": "string",
+            "description": "Sesori only: the agent whose list to use. Leave it out for your own list."
+          },
+          "item_id": {
+            "type": "string"
+          },
+          "subtask_id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string",
+            "description": "Up to 500 characters."
+          }
+        },
+        "required": [
+          "item_id",
+          "subtask_id",
+          "text"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "complete_subtask",
+      "description": "Mark a subtask of a work item done.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "agent_id": {
+            "type": "string",
+            "description": "Sesori only: the agent whose list to use. Leave it out for your own list."
+          },
+          "item_id": {
+            "type": "string"
+          },
+          "subtask_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id",
+          "subtask_id"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "delete_subtask",
+      "description": "Remove a subtask from a work item.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "agent_id": {
+            "type": "string",
+            "description": "Sesori only: the agent whose list to use. Leave it out for your own list."
+          },
+          "item_id": {
+            "type": "string"
+          },
+          "subtask_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id",
+          "subtask_id"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
       "name": "get_guide",
       "description": "Read the how-to for a Sesori tool group before you first use it. Its Sesori skill (sesori-pr-monitor, sesori:pr-monitor or pr-monitor) holds the same text: when that skill is loaded or listed, use it and don't call this tool. Topics: pr_monitor: Use right after you open a GitHub PR, when asked to watch or babysit a PR, and every time a [PR Monitor] message arrives.",
       "inputSchema": {

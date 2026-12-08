@@ -1,0 +1,149 @@
+import "dart:convert";
+import "dart:math";
+
+import "package:sesori_shared/sesori_shared.dart" show jsonDecodeMap;
+
+import "../api/database/daos/sesori_tool_record_dao.dart";
+import "../api/database/database.dart";
+import "models/sesori_tool_group_ids.dart";
+import "models/work_item.dart";
+import "random_hex_id.dart";
+
+/// The work list of each orchestrator and agent, kept as records of its
+/// session, so it goes with it, together with the changes the orchestrator
+/// made to an agent's list that the agent has not been told about yet. A list
+/// keeps every open item and its newest [maxCompletedItems] completed ones.
+class WorkListRepository({required final SesoriToolRecordDao _dao}) {
+  static const int maxCompletedItems = 50;
+
+  /// The items' group in `sesori_tool_session_records`: the tools'.
+  static final String _itemsGroupId = SesoriToolGroupIds.work.value;
+
+  /// The waiting changes' group, beside the items.
+  static final String _changesGroupId = "${SesoriToolGroupIds.work.value}_changes";
+
+  static final Random _secureRandom = Random.secure();
+
+  /// Stores [draft] as a new open item on the list of [sessionId].
+  Future<WorkItem> add({required String sessionId, required WorkItemDraft draft, required DateTime now}) async {
+    final item = WorkItem(
+      id: generateRandomHexId(secureRandom: _secureRandom, prefix: "work-", byteLength: 4),
+      name: draft.name,
+      summary: draft.summary,
+      details: draft.details,
+      subtasks: [for (final text in draft.subtasks) newSubtask(text: text)],
+      createdAt: now,
+      updatedAt: now,
+      completion: null,
+    );
+    await _putItem(sessionId: sessionId, item: item);
+    return item;
+  }
+
+  /// A new open subtask for an item to take.
+  WorkSubtask newSubtask({required String text}) => WorkSubtask(
+    id: generateRandomHexId(secureRandom: _secureRandom, prefix: "sub-", byteLength: 4),
+    text: text,
+    completedAt: null,
+  );
+
+  /// Every item on the list of [sessionId], oldest first.
+  Future<List<WorkItem>> itemsOf({required String sessionId}) async {
+    final rows = await _dao.listRecordsOfSession(groupId: _itemsGroupId, sessionId: sessionId);
+    return [for (final row in rows) WorkItem.fromJson(jsonDecodeMap(row.valueJson))]..sort(_oldestFirst);
+  }
+
+  /// The item [itemId] on the list of [sessionId], or null when it has none.
+  Future<WorkItem?> item({required String sessionId, required String itemId}) async {
+    final row = await _dao.getSessionRecord(groupId: _itemsGroupId, sessionId: sessionId, recordKey: itemId);
+    return row == null ? null : WorkItem.fromJson(jsonDecodeMap(row.valueJson));
+  }
+
+  /// Stores [item] on the list of [sessionId] in place of its older self.
+  /// A completed item drops the oldest completed items beyond
+  /// [maxCompletedItems].
+  Future<void> put({required String sessionId, required WorkItem item}) async {
+    await _putItem(sessionId: sessionId, item: item);
+    if (item.completion != null) await _dropOldCompleted(sessionId: sessionId);
+  }
+
+  /// True when the item existed.
+  Future<bool> delete({required String sessionId, required String itemId}) =>
+      _dao.deleteSessionRecord(groupId: _itemsGroupId, sessionId: sessionId, recordKey: itemId);
+
+  /// Records a change to the item [itemId], named [itemName], on the list of
+  /// the agent whose session is [sessionId], for its next notice.
+  Future<void> addChange({
+    required String sessionId,
+    required String itemId,
+    required String itemName,
+    required String text,
+    required DateTime now,
+  }) async {
+    final change = WorkChange(
+      id: generateRandomHexId(secureRandom: _secureRandom, prefix: "change-", byteLength: 8),
+      itemId: itemId,
+      itemName: itemName,
+      text: text,
+      createdAt: now,
+    );
+    await _dao.upsertSessionRecord(
+      row: SesoriToolSessionRecordDto(
+        groupId: _changesGroupId,
+        sessionId: sessionId,
+        recordKey: change.id,
+        valueJson: jsonEncode(change.toJson()),
+        updatedAt: now.millisecondsSinceEpoch,
+      ),
+    );
+  }
+
+  /// The changes to the list of [sessionId] its agent has not been told
+  /// about, oldest first.
+  Future<List<WorkChange>> changesOf({required String sessionId}) async {
+    final rows = await _dao.listRecordsOfSession(groupId: _changesGroupId, sessionId: sessionId);
+    return [for (final row in rows) WorkChange.fromJson(jsonDecodeMap(row.valueJson))]..sort((a, b) {
+      final byTime = a.createdAt.compareTo(b.createdAt);
+      return byTime != 0 ? byTime : a.id.compareTo(b.id);
+    });
+  }
+
+  /// The sessions whose agent has changes it has not been told about.
+  Future<Set<String>> sessionsWithChanges() async => {
+    for (final row in await _dao.listSessionRecords(groupId: _changesGroupId)) row.sessionId,
+  };
+
+  /// Forgets [changes] to the list of [sessionId], once the agent was told.
+  Future<void> removeChanges({required String sessionId, required List<WorkChange> changes}) async {
+    for (final change in changes) {
+      await _dao.deleteSessionRecord(groupId: _changesGroupId, sessionId: sessionId, recordKey: change.id);
+    }
+  }
+
+  Future<void> _dropOldCompleted({required String sessionId}) async {
+    final completed = [
+      for (final item in await itemsOf(sessionId: sessionId))
+        if (item.completion case final completion?) (item: item, completedAt: completion.completedAt),
+    ]..sort((a, b) => b.completedAt.compareTo(a.completedAt));
+    for (final old in completed.skip(maxCompletedItems)) {
+      await delete(sessionId: sessionId, itemId: old.item.id);
+    }
+  }
+
+  Future<void> _putItem({required String sessionId, required WorkItem item}) async {
+    await _dao.upsertSessionRecord(
+      row: SesoriToolSessionRecordDto(
+        groupId: _itemsGroupId,
+        sessionId: sessionId,
+        recordKey: item.id,
+        valueJson: jsonEncode(item.toJson()),
+        updatedAt: item.updatedAt.millisecondsSinceEpoch,
+      ),
+    );
+  }
+
+  static int _oldestFirst(WorkItem a, WorkItem b) {
+    final byTime = a.createdAt.compareTo(b.createdAt);
+    return byTime != 0 ? byTime : a.id.compareTo(b.id);
+  }
+}

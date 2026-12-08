@@ -38,6 +38,10 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
 | `pause_self` | Agent: pauses itself with a `reason` until the orchestrator resumes it. |
 | `message_agent` | Orchestrator: sends one of its profile's agents a message by `agent_id` and `text`. |
 | `message_sesori` | Agent: sends the orchestrator a message with `text`. |
+| `list_work` | Orchestrator or agent: the open items on its own work list, or (orchestrator) on an agent's by `agent_id`, with ids, summaries and subtask progress; `include_completed` adds the completed ones. |
+| `get_work_item` | One work item in full: completion and note, summary, details and subtasks with ids. |
+| `add_work_item`, `update_work_item`, `complete_work_item`, `delete_work_item` | Add an item (`name`, optional `summary`, `details` and `subtasks`), change its name, summary or details, complete it with an optional `note`, or remove it. |
+| `add_subtask`, `update_subtask`, `complete_subtask`, `delete_subtask` | Add a subtask at the end of an item, reword one, complete one, or remove one. |
 
 ## Required Behavior
 
@@ -62,13 +66,13 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   on when it was minted, and `mint()` returns null when none is. `tools/list` and the `initialize` instructions cover
   only those groups, and a call to another group's tool is the same -32602 "Unknown tool" as a name that does not
   exist. A change applies to launches after it. With the `tasks` group off, scheduled runs get no improvement note.
-- Once Sesori is set up, every launch also mints `wake_ups`, `pr_monitor`, `agents` and `messages`, even with
-  `agent-tools` off. A session Sesori runs itself (its orchestrator or one of its agents) gets those four groups and
+- Once Sesori is set up, every launch also mints `wake_ups`, `pr_monitor`, `agents`, `messages` and `work`, even
+  with `agent-tools` off. A session Sesori runs itself (its orchestrator or one of its agents) gets those five groups and
   only those; any
   other session is narrowed to the groups still on at each call once its launch is bound: a group turned off reaches
   it at once, one turned on only at its next launch. Before binding, a launch lists every group it was minted with, so
   a non-pivot session may briefly see the pivot groups, and Sesori's own session the other groups still on; calls to
-  groups outside the narrowed grant are refused. `agents` and `messages` have no switch, so a bound non-pivot session
+  groups outside the narrowed grant are refused. `agents`, `messages` and `work` have no switch, so a bound non-pivot session
   never reaches them; they are not in the settings list, the `toolGroups` wire or `sesori-bridge config tool-group`.
 - Each `agents` tool checks the caller's role on its session row: a session that is neither Sesori's orchestrator nor
   an agent is refused, `list_harnesses`, `create_agent`, `list_agents` and `resume_agent` refuse an agent, and
@@ -102,6 +106,21 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   and the mark may send it once more.
 - `GET /agents/:id/messages` lists one agent's conversation, oldest first, with direction, text, `createdAt` and
   `sentAt` (UTC milliseconds, null while waiting); an unknown id or the orchestrator's answers 404.
+- Every orchestrator and agent keeps a work list, separate from the user's To-dos, in the `work` tool records keyed on
+  its session, so the list goes with the session. A list keeps every open item and its newest 50 completed ones. Each
+  `work` tool works on the caller's own list, or with `agent_id` on another member's: only the orchestrator may name
+  one, and only an agent of its own profile; another profile's agent reads as unknown, and an item or subtask id the
+  list does not have is refused. A name over 200 characters, a summary over 2,000, details over 16,000, a note over
+  4,000 or a subtask over 500 are refused, as is a name or subtask holding a notice marker. Completing a completed item
+  or subtask keeps its first completion.
+- Each change the orchestrator makes to an agent's list is stored for the agent and told in a `workChanged` notice
+  ("Sesori changed <agent>'s work list:" with one line per change) that steers into a busy turn where the harness
+  steers, otherwise after the turn; one notice carries every change not yet told, oldest first, and they are forgotten
+  only after the send, so a dropped notice is picked up by the next one and by the startup pass. A member's changes to
+  its own list tell no one. While an agent is paused its list still changes but it is told nothing: the tool says the
+  agent hears once resumed, and `resume_agent` sends one notice with every change made meanwhile.
+- `GET /agents/:id/work` lists the work list of one agent or orchestrator: open items oldest first, then completed
+  ones most recently completed first, each with subtasks and times in UTC milliseconds; an unknown id answers 404.
 - Every non-archived Sesori profile keeps one orchestrator. Setup writes the profile before it starts the
   orchestrator; when that start fails, the profile reports `orchestratorMissing`. At each start the bridge gives every
   such profile a new orchestrator on its harness, in YOLO, briefed with a `sesoriRestarted` notice; the profile's
@@ -374,6 +393,8 @@ task to its start and compare it with the app's view of the session. Use fixture
 - A tool outside the token's groups is listed or runs, or a group turned off is listed in sessions launched after.
 - An `agents` tool runs for a session Sesori does not run, an agent creates or resumes agents, or an orchestrator
   reaches another profile's agent.
+- An agent changes another member's work list, an orchestrator reaches another profile's list, a change Sesori makes
+  to an agent's list is never told or is told while the agent is paused, or an agent is told about its own change.
 - Another server's tool is marked as Sesori's, or a marked call loses its mark after history load.
 - An outcome notice stops a running turn, lands while a question or permission waits on the user, reaches an
   archived session, shows as the user's own message, or moves the session's last user message time.
@@ -455,6 +476,7 @@ The endpoint and tools are harness-neutral and live in `bridge/app`. Injected: C
 - Agents: `AgentToolGroup` (`routing/sesori_mcp/groups/agents/`), `SesoriAgentService`, `LearningRepository`,
   `SesoriAgentRepository` and `GetAgentsHandler`. Messages: `MessageToolGroup` (`routing/sesori_mcp/groups/messages/`),
   `SesoriMessageService`, `SesoriMessageRepository` and `GetAgentMessagesHandler`, with
-  `sesori_message_service_test.dart`.
+  `sesori_message_service_test.dart`. Work lists: `WorkToolGroup` (`routing/sesori_mcp/groups/work/`),
+  `WorkListService`, `WorkListRepository` and `GetAgentWorkHandler`, with `work_list_service_test.dart`.
 - Plan: [.plan/completed/sesori-mcp/PLAN.md](../../.plan/completed/sesori-mcp/PLAN.md); agents in
   [.plan/active/sesori-pivot/PLAN.md](../../.plan/active/sesori-pivot/PLAN.md).

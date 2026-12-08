@@ -50,6 +50,28 @@ const _$SesoriMessageDirectionEnumMap = {
   SesoriMessageDirection.toSesori: 'toSesori',
 };
 
+SesoriNoticeWorkChanged _$SesoriNoticeWorkChangedFromJson(Map json) =>
+    SesoriNoticeWorkChanged(
+      agentId: json['agentId'] as String,
+      agentName: json['agentName'] as String,
+      items: (json['items'] as List<dynamic>)
+          .map(
+            (e) =>
+                SesoriWorkItemRef.fromJson(Map<String, dynamic>.from(e as Map)),
+          )
+          .toList(),
+      $type: json['kind'] as String?,
+    );
+
+Map<String, dynamic> _$SesoriNoticeWorkChangedToJson(
+  SesoriNoticeWorkChanged instance,
+) => <String, dynamic>{
+  'agentId': instance.agentId,
+  'agentName': instance.agentName,
+  'items': instance.items.map((e) => e.toJson()).toList(),
+  'kind': instance.$type,
+};
+
 SesoriNoticeSesoriRestarted _$SesoriNoticeSesoriRestartedFromJson(Map json) =>
     SesoriNoticeSesoriRestarted(
       pluginId: json['pluginId'] as String,
