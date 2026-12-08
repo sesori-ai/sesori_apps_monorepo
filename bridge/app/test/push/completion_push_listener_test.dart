@@ -353,7 +353,9 @@ _Harness _newHarness({
       if (unattendedTaskRunError case final error?) throw error;
       return unattendedTaskRuns.contains(sessionId);
     },
-    sesoriRoleOf: ({required String sessionId}) => sesoriRoles[sessionId],
+    isSesoriAgentSession: ({required String sessionId}) => sesoriRoles[sessionId] == SesoriAgentRole.agent,
+    isSesoriOrchestratorSession: ({required String sessionId}) =>
+        sesoriRoles[sessionId] == SesoriAgentRole.orchestrator,
   );
   return _Harness(
     tracker: tracker,

@@ -246,10 +246,7 @@ entirely along with its transcript and its dedicated worktree.
 - Sesori's own sessions (its orchestrator and its agents) cannot be archived or
   deleted: the archive and delete routes refuse them with a 403 whose message
   says the session belongs to Sesori, before any cleanup runs. The session, its
-  worktree and its row stay. Should an orchestrator's session still vanish (a
-  harness-reported delete of a session the bridge knew as Sesori's), the bridge
-  forgets that session and gives the profile a new orchestrator, as
-  [Sesori MCP](sesori-mcp.md) describes.
+  worktree and its row stay.
 
 ## Regression Levels
 

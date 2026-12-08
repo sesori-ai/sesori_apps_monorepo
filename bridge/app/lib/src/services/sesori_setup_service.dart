@@ -106,9 +106,9 @@ class SesoriSetupService({
   /// brief. The profile keeps everything keyed to it; only the lost
   /// orchestrator's own conversation and work list are gone.
   ///
-  /// A profile whose harness cannot start a session now, or whose new
-  /// orchestrator fails to start, is logged and tried again at the next
-  /// start or the next deletion of a Sesori session.
+  /// A profile whose harness cannot start a session now or carry Sesori's
+  /// tools, or whose new orchestrator fails to start, is logged and tried
+  /// again at the next start.
   Future<void> ensureOrchestrators() => _lock.use(
     operation: () async {
       final withOrchestrator = await _agents.profileIdsWithOrchestrator();
@@ -121,6 +121,15 @@ class SesoriSetupService({
           continue;
         }
         try {
+          // As in setUp: a dormant harness knows its tool support only once
+          // it runs.
+          await _sessions.ensurePluginRoutable(pluginId: pluginId, operation: SessionOperation.createSession);
+          if (!_sessions.sesoriToolsSupported(pluginId: pluginId)) {
+            Log.w(
+              "Sesori profile ${profile.id} has no orchestrator, and its harness $pluginId cannot carry Sesori's tools",
+            );
+            continue;
+          }
           await _startOrchestrator(
             profileId: profile.id,
             pluginId: pluginId,
@@ -137,14 +146,6 @@ class SesoriSetupService({
       }
     },
   );
-
-  /// After the session [sessionId] was deleted: when it was Sesori's own,
-  /// forgets it and gives its profile a new orchestrator if it was that.
-  Future<void> recoverAfterDeletion({required String sessionId}) async {
-    if (!_agents.isPivotSession(sessionId: sessionId)) return;
-    _agents.forgetSession(sessionId: sessionId);
-    await ensureOrchestrators();
-  }
 
   /// Starts [profileId]'s orchestrator in a new project-less session on
   /// [pluginId], in YOLO, and sends it the opening brief.

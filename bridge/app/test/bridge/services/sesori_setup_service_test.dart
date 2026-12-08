@@ -167,46 +167,32 @@ void main() {
       expect(notice.detail, const SesoriNotice.sesoriRestarted(pluginId: "fake", harnessName: "fake"));
     });
 
-    test("replaces a deleted orchestrator in the same profile and forgets its session", () async {
-      await service.setUp(profileName: "Work", pluginId: "fake");
-      final profileId = (await service.state()).profiles.single.id;
-      // Deleting the session row takes its roster row with it.
-      await db.customStatement("DELETE FROM sessions_table WHERE session_id = ?", ["orchestrator"]);
-      creation.nextSessionId = "orchestrator-2";
+    test("leaves archived profiles and harnesses that cannot start or carry the tools alone", () async {
+      creation.failure = StateError("harness refused");
+      await expectLater(service.setUp(profileName: "Work", pluginId: "fake"), throwsStateError);
+      creation.failure = null;
 
-      await service.recoverAfterDeletion(sessionId: "orchestrator");
-
-      expect(agents.isPivotSession(sessionId: "orchestrator"), isFalse);
-      expect(agents.roleOfSession(sessionId: "orchestrator-2"), SesoriAgentRole.orchestrator);
-      expect((await agents.agentForSession(sessionId: "orchestrator-2"))?.profileId, profileId);
-      expect((await service.state()).profiles.single.orchestratorMissing, isFalse);
-      expect(
-        notices.delivered.map((delivered) => (delivered.sessionId, delivered.notice.detail)),
-        [
-          ("orchestrator", const SesoriNotice.harnessSet(pluginId: "fake", harnessName: "fake")),
-          ("orchestrator-2", const SesoriNotice.sesoriRestarted(pluginId: "fake", harnessName: "fake")),
-        ],
-      );
-    });
-
-    test("leaves other sessions' deletions, archived profiles and unavailable harnesses alone", () async {
-      await service.setUp(profileName: "Work", pluginId: "fake");
-      await service.recoverAfterDeletion(sessionId: "not-sesori");
-      expect(creation.created, 1);
-
-      await db.customStatement("DELETE FROM sessions_table WHERE session_id = ?", ["orchestrator"]);
-      creation.nextSessionId = "orchestrator-2";
       runtime.emitRuntimeState(pluginId: "fake", state: const PluginRuntimeDisabled());
-      await Future<void>.delayed(Duration.zero);
-      await service.recoverAfterDeletion(sessionId: "orchestrator");
-      expect(creation.created, 1);
-      expect((await service.state()).profiles.single.orchestratorMissing, isTrue);
+      await pumpEventQueue();
+      await service.ensureOrchestrators();
+      expect(await agents.profileIdsWithOrchestrator(), isEmpty);
 
       runtime.emitRuntimeState(pluginId: "fake", state: const PluginRuntimeActive());
-      await Future<void>.delayed(Duration.zero);
+      await pumpEventQueue();
+      final gate = Completer<void>();
+      runtime.useGate = gate.future;
+      final recovery = service.ensureOrchestrators();
+      await pumpEventQueue();
+      runtime.sesoriToolsPluginIds.clear();
+      gate.complete();
+      await recovery;
+      expect(await agents.profileIdsWithOrchestrator(), isEmpty);
+
+      runtime.sesoriToolsPluginIds.add("fake");
       await db.customStatement("UPDATE sesori_profiles SET archived_at = 1");
       await service.ensureOrchestrators();
-      expect(creation.created, 1);
+      expect(await agents.profileIdsWithOrchestrator(), isEmpty);
+      expect(notices.delivered, isEmpty);
     });
   });
 
@@ -250,8 +236,6 @@ class _SessionCreation({required final AppDatabase db, required final SesoriProf
     implements SessionCreationService {
   Object? failure;
   bool? sawProfileFirst;
-  String nextSessionId = "orchestrator";
-  int created = 0;
 
   @override
   Future<Session> createSesoriSession({
@@ -260,13 +244,11 @@ class _SessionCreation({required final AppDatabase db, required final SesoriProf
   }) async {
     sawProfileFirst = profiles.hasProfiles;
     if (failure case final failure?) throw failure;
-    created++;
-    final sessionId = nextSessionId;
     await db.transaction(() async {
       await insertTestSession(
         db: db,
-        sessionId: sessionId,
-        backendSessionId: "backend-$sessionId",
+        sessionId: "orchestrator",
+        backendSessionId: "backend-orchestrator",
         pluginId: pluginId,
         projectId: "/scratch",
         isDedicated: false,
@@ -277,13 +259,13 @@ class _SessionCreation({required final AppDatabase db, required final SesoriProf
         agent: null,
         agentModel: null,
       );
-      await register(sessionId: sessionId);
+      await register(sessionId: "orchestrator");
     });
     return Session(
       approvalOverride: null,
       autoContinuation: null,
       branchName: null,
-      id: sessionId,
+      id: "orchestrator",
       pluginId: pluginId,
       projectID: "/scratch",
       directory: "/scratch/orchestrator",

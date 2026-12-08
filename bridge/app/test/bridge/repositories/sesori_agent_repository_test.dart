@@ -85,10 +85,6 @@ void main() {
     expect(reloaded.isPivotSession(sessionId: "s3"), isFalse);
     expect(reloaded.roleOfSession(sessionId: "s1"), SesoriAgentRole.orchestrator);
     expect(reloaded.roleOfSession(sessionId: "s3"), isNull);
-
-    reloaded.forgetSession(sessionId: "s1");
-    expect(reloaded.isPivotSession(sessionId: "s1"), isFalse);
-    expect(reloaded.roleOfSession(sessionId: "s1"), isNull);
   });
 
   test("looks up the role, profile and pause of a session", () async {

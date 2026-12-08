@@ -10,8 +10,8 @@ import "random_hex_id.dart";
 
 /// The orchestrator and agents of every profile. [isPivotSession] and
 /// [roleOfSession] answer synchronously, for tool-grant, guard and push
-/// checks, from the role of each of their sessions that [load] reads once,
-/// [addAgent] adds to and [forgetSession] removes from.
+/// checks, from the role of each of their sessions that [load] reads once
+/// and [addAgent] adds to.
 class SesoriAgentRepository._({
   required final SesoriAgentDao _dao,
   required final Clock _clock,
@@ -37,10 +37,6 @@ class SesoriAgentRepository._({
   /// The role of the orchestrator or agent whose session is [sessionId]; null
   /// for any other session.
   SesoriAgentRole? roleOfSession({required String sessionId}) => _rolesBySession[sessionId];
-
-  /// Drops [sessionId] from the sessions [isPivotSession] knows, once its
-  /// session is deleted: the deletion already removed its row.
-  void forgetSession({required String sessionId}) => _rolesBySession.remove(sessionId);
 
   /// The orchestrator or agent whose session is [sessionId], with its role,
   /// profile and pause; null for any other session.
