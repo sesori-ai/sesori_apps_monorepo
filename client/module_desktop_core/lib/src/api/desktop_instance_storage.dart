@@ -9,6 +9,7 @@ import "package:sesori_shared/sesori_shared.dart" show jsonDecodeMap;
 import "../foundation/bridge_process_desired_state.dart";
 import "../foundation/desktop_attention_preference.dart";
 import "../foundation/desktop_automatic_updates.dart";
+import "../foundation/desktop_side_panel_layout.dart";
 import "../foundation/desktop_sidebar_layout.dart";
 import "../foundation/desktop_text_size.dart";
 import "../foundation/platform/desktop_application_support_directory.dart";
@@ -160,6 +161,19 @@ class DesktopInstanceStorage._create({
 
   Future<void> writeSidebarLayout({required DesktopSidebarLayout layout}) async {
     final file = await _fileNamed(fileName: "sidebar-layout");
+    await file.parent.create(recursive: true);
+    await file.writeAsString(jsonEncode(layout.toJson()), flush: true);
+  }
+
+  Future<DesktopSidePanelLayout> readSidePanelLayout() async {
+    final file = await _fileNamed(fileName: "side-panel-layout");
+    // ignore: avoid_slow_async_io, one startup read must not block the UI isolate
+    if (!await file.exists()) return const DesktopSidePanelLayout();
+    return DesktopSidePanelLayout.fromJson(jsonDecodeMap(await file.readAsString()));
+  }
+
+  Future<void> writeSidePanelLayout({required DesktopSidePanelLayout layout}) async {
+    final file = await _fileNamed(fileName: "side-panel-layout");
     await file.parent.create(recursive: true);
     await file.writeAsString(jsonEncode(layout.toJson()), flush: true);
   }

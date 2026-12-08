@@ -1,0 +1,28 @@
+import "package:freezed_annotation/freezed_annotation.dart";
+
+part "desktop_side_panel_layout.freezed.dart";
+part "desktop_side_panel_layout.g.dart";
+
+/// The tabs of the side panel beside Sesori's chat, in their order.
+enum DesktopSidePanelTab() {
+  questions,
+  todos,
+  calendar,
+  agents,
+}
+
+/// The user's choices for the side panel beside Sesori's chat. A window too
+/// narrow for the panel hides it without changing them.
+@Freezed()
+sealed class DesktopSidePanelLayout with _$DesktopSidePanelLayout {
+  const factory({
+    @Default(360) double width,
+    @Default(false) bool hidden,
+    // A tab a later build stored and this one does not know opens Questions.
+    @JsonKey(unknownEnumValue: DesktopSidePanelTab.questions)
+    @Default(DesktopSidePanelTab.questions)
+    DesktopSidePanelTab tab,
+  }) = _DesktopSidePanelLayout;
+
+  factory fromJson(Map<String, dynamic> json) => _$DesktopSidePanelLayoutFromJson(json);
+}
