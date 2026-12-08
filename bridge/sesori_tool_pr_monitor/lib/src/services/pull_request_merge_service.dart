@@ -116,36 +116,37 @@ class PullRequestMergeService({
 
   /// The first poll after a restart, which has no earlier poll for
   /// [applyPoll] to compare: the stored grant stands in for it. A label still
-  /// on the head and base its grant was for keeps it, and its failed merge.
-  /// One whose head or base moved while the bridge was off (a push or a
-  /// retarget), or that now has a failed check or a conflict, is withdrawn,
-  /// as [applyPoll] does for a change it sees. New feedback has no stored
-  /// baseline here and is not weighed. [activity] is whether the PR changed
-  /// since the watches' last reports.
+  /// on the head and base its grant was for keeps it. One whose head or base
+  /// moved while the bridge was off (a push or a retarget), or that now has a
+  /// failed check or a conflict, is withdrawn, as [applyPoll] does for a
+  /// change it sees. New feedback has no stored baseline here, so a failed
+  /// merge is never retried past a change the bridge missed: with [activity],
+  /// whether the PR changed since the watches' last reports, its label is
+  /// withdrawn for a fresh judgment instead.
   Future<PullRequestMergeStep> applyFirstPoll({
     required PullRequestTarget target,
     required PullRequestSnapshot snapshot,
     required bool activity,
     required PullRequestMergeState state,
   }) async {
-    final current = activity ? _afterActivity(state: state) : state;
-    final grant = current.grant;
-    if (grant == null || snapshot.state != PullRequestState.open) return _step(snapshot: snapshot, state: current);
+    final grant = state.grant;
+    if (grant == null || snapshot.state != PullRequestState.open) return _step(snapshot: snapshot, state: state);
     if (!_readiness.hasReadyLabel(snapshot: snapshot)) {
       return _step(
         snapshot: snapshot,
-        state: _cleared(state: current),
+        state: _cleared(state: state),
       );
     }
     if (grant.headSha == snapshot.headSha &&
         grant.baseBranch == snapshot.baseBranch &&
-        !_readiness.hasFailedCheckOrConflict(snapshot: snapshot)) {
-      return _step(snapshot: snapshot, state: current);
+        !_readiness.hasFailedCheckOrConflict(snapshot: snapshot) &&
+        !(activity && grant.failedMerge != null)) {
+      return _step(snapshot: snapshot, state: state);
     }
     return await _withdraw(
       target: target,
       snapshot: snapshot,
-      state: current.copyWith(
+      state: state.copyWith(
         grant: null,
         retargetedFrom: grant.baseBranch != snapshot.baseBranch ? grant.baseBranch : null,
       ),

@@ -642,6 +642,27 @@ void main() {
       expect(h.actions.calls, ["add label", "merge head-1", "merge head-1"]);
     });
 
+    test("after a restart that missed new feedback a refused auto-merge is not retried", () async {
+      await h.watch(sessionId: "s1", autoMerge: true);
+      h.actions.mergeOutcome = const PullRequestMergeRejected(reason: "Required review is missing", cause: null);
+      await settle(snapshot: passing);
+
+      h.service = h.build();
+      await h.service.resume();
+      h.actions.mergeOutcome = const PullRequestMerged(labelError: null);
+      await settle(
+        snapshot: ready.copyWith(
+          issueComments: [comment(id: "c1", author: "bot", at: "2026-11-25T12:00:30Z")],
+          issueCommentsTotal: 1,
+        ),
+      );
+      expect(h.actions.calls, [
+        "add label",
+        "merge head-1",
+        "remove label",
+      ], reason: "the label waits for a fresh judgment");
+    });
+
     test("after a restart a check that failed meanwhile withdraws the label, even while others run", () async {
       await h.watch(sessionId: "s1", autoMerge: true);
       h.actions.mergeOutcome = const PullRequestMergeRejected(reason: "Required review is missing", cause: null);

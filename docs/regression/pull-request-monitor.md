@@ -296,9 +296,10 @@ Use only scratch repositories and fixture text.
   older ones are not seen, as in the plugin this ports.
 - Readiness retries and the last merge attempt live in memory; only the readiness grant is stored. After a restart
   the first poll withdraws a label whose grant names another head or base (a push or a retarget while the bridge was
-  off) or that now has a failed check or a conflict, and a failed auto-merge stays To merge until new activity
-  retries it. New feedback that arrived while it was off is not weighed: the label and its grant stay, and the user's
-  switch can still merge. At most one extra idle reminder goes out.
+  off) or that now has a failed check or a conflict. A failed auto-merge stays To merge until new activity retries it,
+  but when the PR changed at all while the bridge was off, its label is withdrawn for a fresh judgment instead, so no
+  retry merges past a change the bridge did not see. New feedback that arrived while it was off is otherwise not
+  weighed: a label without a failed merge keeps its grant, and the user's switch can still merge. At most one extra idle reminder goes out.
 - Whether the bridge made a merge is also held in memory: a restart between its merge and the poll that stores it
   stores the merge without the Auto-merged mark.
 - Readiness compares the base with the last poll, while GitHub merges into the PR's current base: a retarget after
