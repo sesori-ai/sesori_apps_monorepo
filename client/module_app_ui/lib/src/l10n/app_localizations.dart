@@ -2869,7 +2869,7 @@ abstract class AppLocalizations {
   /// Replaces the Undo button once the sharing is taken back.
   ///
   /// In en, this message translates to:
-  /// **'Undone: only the agent that learned it uses it.'**
+  /// **'Undone: it no longer applies to every agent.'**
   String get sesoriSkillShareUndone;
 
   /// Shown on the shared-skill card when taking the sharing back failed.
@@ -2881,7 +2881,7 @@ abstract class AppLocalizations {
   /// Shown on the shared-skill card when Undo finds the sharing was already taken back, such as by an earlier Undo.
   ///
   /// In en, this message translates to:
-  /// **'Already undone: only the agent that learned it uses it.'**
+  /// **'Already undone: it no longer applies to every agent.'**
   String get sesoriSkillShareAlreadyUndone;
 
   /// Shown on the shared-skill card when Undo finds the skill was deleted.

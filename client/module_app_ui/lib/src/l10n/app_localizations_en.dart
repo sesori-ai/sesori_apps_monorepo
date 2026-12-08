@@ -1573,13 +1573,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriSkillShareUndo => 'Undo';
 
   @override
-  String get sesoriSkillShareUndone => 'Undone: only the agent that learned it uses it.';
+  String get sesoriSkillShareUndone => 'Undone: it no longer applies to every agent.';
 
   @override
   String get sesoriSkillShareUndoFailed => 'Couldn\'t undo. Try again.';
 
   @override
-  String get sesoriSkillShareAlreadyUndone => 'Already undone: only the agent that learned it uses it.';
+  String get sesoriSkillShareAlreadyUndone => 'Already undone: it no longer applies to every agent.';
 
   @override
   String get sesoriSkillShareGone => 'This skill no longer exists, so there is nothing to undo.';

@@ -403,6 +403,8 @@ void main() {
             .having((line) => line.status, "status", TranscriptStepStatus.running),
       );
       expect(transcript.endsInOpenGroup, isTrue);
+      // The running call is the live step, so no generic Working row joins it.
+      expect(transcript.liveStep?.id, "a2");
     });
 
     test("a user message or another Sesori row ends the talk", () {

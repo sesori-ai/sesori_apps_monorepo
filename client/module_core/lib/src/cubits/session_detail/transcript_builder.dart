@@ -210,6 +210,17 @@ class const TranscriptBuilder() {
               blocks.add(open);
             }
             final status = _toolStatus(status: state.status);
+            // The fold's header is live meanwhile; the jump button names the call.
+            if (status == TranscriptStepStatus.running) {
+              liveStep =
+                  _stepFor(
+                    part: part,
+                    streamingText: streamingText,
+                    children: children,
+                    childStatuses: childStatuses,
+                  ) ??
+                  liveStep;
+            }
             open.lines.add(
               AgentTalkFromSesori(
                 id: part.id,

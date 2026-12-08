@@ -2097,7 +2097,7 @@ void main() {
       await tester.tap(find.byKey(SesoriSkillShareCard.undoKey));
       await tester.pumpAndSettle();
       expect(undone, ["fri", "fri"]);
-      expect(find.text("Undone: only the agent that learned it uses it."), findsOneWidget);
+      expect(find.text("Undone: it no longer applies to every agent."), findsOneWidget);
       expect(find.byKey(SesoriSkillShareCard.undoKey), findsNothing);
 
       // After a reload the card offers Undo again; the bridge answers that it
@@ -2106,7 +2106,7 @@ void main() {
       await showCard();
       await tester.tap(find.byKey(SesoriSkillShareCard.undoKey));
       await tester.pumpAndSettle();
-      expect(find.text("Already undone: only the agent that learned it uses it."), findsOneWidget);
+      expect(find.text("Already undone: it no longer applies to every agent."), findsOneWidget);
       expect(find.byKey(SesoriSkillShareCard.undoKey), findsNothing);
 
       outcome = SkillShareUndo.skillGone;

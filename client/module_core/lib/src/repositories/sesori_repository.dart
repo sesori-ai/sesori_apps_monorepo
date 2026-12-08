@@ -21,7 +21,7 @@ class SesoriRepository({required final SesoriApi _api}) {
   );
 
   /// Undoes Sesori sharing the skill [skillId] of profile [profileId] with
-  /// everyone: only the agent that learned it loads it again.
+  /// everyone: it goes back to the agents it was attached to before.
   Future<SkillShareUndo> unshareSkill({required String profileId, required String skillId}) async {
     return switch (await _api.unshareSkill(profileId: profileId, skillId: skillId)) {
       SuccessResponse() => SkillShareUndo.undone,
