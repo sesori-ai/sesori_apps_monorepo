@@ -84,7 +84,6 @@ Widget _buildApp({
   VoidCallback? onOpenHarnessSettings,
   VoidCallback? onOpenBridgeSettings,
   SessionDetailMenuEntriesBuilder? menuEntriesBuilder,
-  DiffSummaryState diffSummary = const DiffSummaryState.unknown(),
   bool readOnly = false,
   SessionExternalActionCubitFactory? createExternalActionCubit,
   PendingFormCubitFactory? createPendingFormCubit,
@@ -143,7 +142,6 @@ Widget _buildApp({
               readOnly: readOnly,
               banner: null,
               onBack: context.pop,
-              onShowDiffs: () => context.push("/projects/project-1/sessions/session-1/diffs"),
               pageChrome: pageChrome,
               menuEntriesBuilder: menuEntriesBuilder,
               bottomControlsBuilder: ({required context, required projectId, required sessionId, required source}) =>
@@ -156,10 +154,6 @@ Widget _buildApp({
           ),
         ),
       ),
-      GoRoute(
-        path: "/projects/:projectId/sessions/:sessionId/diffs",
-        builder: (context, state) => const Scaffold(body: Text("Diffs")),
-      ),
     ],
   );
 
@@ -169,7 +163,6 @@ Widget _buildApp({
       BlocProvider<ChatInputModeCubit>(
         create: (_) => chatInputModeCubit ?? StubChatInputModeCubit(initialState: chatInputMode),
       ),
-      BlocProvider<DiffSummaryCubit>(create: (_) => StubDiffSummaryCubit(initialState: diffSummary)),
     ],
     child: MaterialApp.router(
       routerConfig: router,
@@ -1809,7 +1802,7 @@ void main() {
     expect(button, findsNothing);
   });
 
-  testWidgets("the bar carries only Prompts and the menu, and the menu holds Changes", (tester) async {
+  testWidgets("the bar carries only Prompts and the menu", (tester) async {
     when(() => cubit.noticeStream).thenAnswer((_) => const Stream.empty());
     await tester.pumpWidget(_buildApp(cubit: cubit));
     await tester.pumpAndSettle();
@@ -1824,14 +1817,8 @@ void main() {
     expect(find.byIcon(TablerRegular.chevron_left), findsOneWidget);
     expect(find.byKey(const Key("session-detail-prompts")), findsOneWidget);
     expect(find.byKey(const Key("session-detail-more")), findsOneWidget);
-    expect(find.byIcon(TablerRegular.git_compare), findsNothing);
     expect(find.byIcon(TablerRegular.x), findsNothing);
     expect(find.byType(PregoActivityIndicator), findsNothing);
-
-    await tester.tap(find.byKey(const Key("session-detail-more")));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key("session-detail-changes")), findsOneWidget);
-    expect(find.text("Changes"), findsOneWidget);
   });
 
   testWidgets("a working session puts no spinner in the bar", (tester) async {
@@ -1847,43 +1834,6 @@ void main() {
 
     expect(
       find.descendant(of: find.byType(PregoTopNavigation), matching: find.byType(PregoActivityIndicator)),
-      findsNothing,
-    );
-  });
-
-  testWidgets("the Changes menu row carries the session's line totals, leaving out a zero side", (tester) async {
-    when(() => cubit.noticeStream).thenAnswer((_) => const Stream.empty());
-    await tester.pumpWidget(
-      _buildApp(cubit: cubit, diffSummary: const DiffSummaryState.counts(additions: 12, deletions: 0)),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key("session-detail-more")));
-    await tester.pumpAndSettle();
-
-    expect(find.text("+12"), findsOneWidget);
-    expect(find.textContaining("−"), findsNothing);
-  });
-
-  testWidgets("the Changes menu row navigates to diffs with the typed route", (tester) async {
-    final notices = StreamController<SessionDetailNotice>.broadcast();
-    addTearDown(notices.close);
-    when(() => cubit.noticeStream).thenAnswer((_) => notices.stream);
-    await tester.pumpWidget(_buildApp(cubit: cubit));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.byKey(const Key("session-detail-more")));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key("session-detail-changes")));
-    await tester.pumpAndSettle();
-
-    expect(find.text("Diffs"), findsOneWidget);
-
-    notices.add(const SessionDetailPromptOptionsUpdated());
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
-
-    expect(
-      find.text("Prompt options changed. Updated settings and retrying your message."),
       findsNothing,
     );
   });
@@ -2339,21 +2289,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(SessionDetailCannotContinueNotice), findsNothing);
-  });
-
-  testWidgets("offers no Changes entry for archived sessions", (tester) async {
-    final state = _loadedState(
-      pendingQuestions: const [],
-      pendingPermissions: const [],
-    ).copyWith(isArchived: true);
-    when(() => cubit.state).thenReturn(state);
-
-    await tester.pumpWidget(_buildApp(cubit: cubit));
-    await tester.pumpAndSettle();
-
-    // An archived page has nothing to offer, so it grows no menu to hold it.
-    expect(find.byKey(const Key("session-detail-more")), findsNothing);
-    expect(find.byIcon(TablerRegular.git_compare), findsNothing);
   });
 
   group("archived from another device", () {
@@ -6792,7 +6727,6 @@ void main() {
             required context,
             required title,
             required isBusy,
-            required onShowDiffs,
             required session,
             required onShowPrompts,
           }) => const SizedBox(height: 56),

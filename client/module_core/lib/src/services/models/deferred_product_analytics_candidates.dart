@@ -18,7 +18,6 @@ final class DeferredProductAnalyticsCandidates {
   final int generation;
   final _DeferredProductAnalyticsCandidate _activation;
   final _DeferredProductAnalyticsCandidate _projectAvailable;
-  final _DeferredProductAnalyticsCandidate _diffAdoption;
   final _DeferredProductAnalyticsCandidate _sessionActivity;
   final _DeferredProductAnalyticsCandidate _founderCallShown;
 
@@ -26,19 +25,16 @@ final class DeferredProductAnalyticsCandidates {
     required this.generation,
     required _DeferredProductAnalyticsCandidate activation,
     required _DeferredProductAnalyticsCandidate projectAvailable,
-    required _DeferredProductAnalyticsCandidate diffAdoption,
     required _DeferredProductAnalyticsCandidate sessionActivity,
     required _DeferredProductAnalyticsCandidate founderCallShown,
   }) : _activation = activation,
        _projectAvailable = projectAvailable,
-       _diffAdoption = diffAdoption,
        _sessionActivity = sessionActivity,
        _founderCallShown = founderCallShown;
 
   const new empty({required this.generation})
     : _activation = const _DeferredProductAnalyticsCandidateEmpty(),
       _projectAvailable = const _DeferredProductAnalyticsCandidateEmpty(),
-      _diffAdoption = const _DeferredProductAnalyticsCandidateEmpty(),
       _sessionActivity = const _DeferredProductAnalyticsCandidateEmpty(),
       _founderCallShown = const _DeferredProductAnalyticsCandidateEmpty();
 
@@ -47,7 +43,6 @@ final class DeferredProductAnalyticsCandidates {
     ProjectInventoryLoadedEvent(inventoryState: AnalyticsInventoryState.nonEmpty) => _retainProject(
       envelope: envelope,
     ),
-    SessionDiffViewedEvent(changeState: AnalyticsChangeState.nonEmpty) => _retainDiff(envelope: envelope),
     SessionActivityViewedEvent(activityState: AnalyticsActivityState.nonEmpty) => _retainActivity(
       envelope: envelope,
     ),
@@ -66,7 +61,6 @@ final class DeferredProductAnalyticsCandidates {
     SessionPermissionAnsweredEvent() ||
     SessionAbortSucceededEvent() ||
     HarnessInstallFinishedEvent() ||
-    SessionDiffViewedEvent(changeState: AnalyticsChangeState.empty) ||
     TranscriptPromptsOpenedEvent() ||
     FeedbackPromptAnsweredEvent() ||
     PrivateFeedbackSentEvent() ||
@@ -102,7 +96,6 @@ final class DeferredProductAnalyticsCandidates {
           generation: generation,
           activation: const _DeferredProductAnalyticsCandidateEmpty(),
           projectAvailable: _projectAvailable,
-          diffAdoption: _diffAdoption,
           sessionActivity: _sessionActivity,
           founderCallShown: _founderCallShown,
         ),
@@ -115,20 +108,6 @@ final class DeferredProductAnalyticsCandidates {
           generation: generation,
           activation: _activation,
           projectAvailable: const _DeferredProductAnalyticsCandidateEmpty(),
-          diffAdoption: _diffAdoption,
-          sessionActivity: _sessionActivity,
-          founderCallShown: _founderCallShown,
-        ),
-      );
-    }
-    if (_diffAdoption case _DeferredProductAnalyticsCandidateRetained(:final envelope)) {
-      return DeferredProductAnalyticsDrainNext(
-        envelope: envelope,
-        remainingCandidates: DeferredProductAnalyticsCandidates._(
-          generation: generation,
-          activation: _activation,
-          projectAvailable: _projectAvailable,
-          diffAdoption: const _DeferredProductAnalyticsCandidateEmpty(),
           sessionActivity: _sessionActivity,
           founderCallShown: _founderCallShown,
         ),
@@ -141,7 +120,6 @@ final class DeferredProductAnalyticsCandidates {
           generation: generation,
           activation: _activation,
           projectAvailable: _projectAvailable,
-          diffAdoption: _diffAdoption,
           sessionActivity: const _DeferredProductAnalyticsCandidateEmpty(),
           founderCallShown: _founderCallShown,
         ),
@@ -154,7 +132,6 @@ final class DeferredProductAnalyticsCandidates {
           generation: generation,
           activation: _activation,
           projectAvailable: _projectAvailable,
-          diffAdoption: _diffAdoption,
           sessionActivity: _sessionActivity,
           founderCallShown: const _DeferredProductAnalyticsCandidateEmpty(),
         ),
@@ -170,7 +147,6 @@ final class DeferredProductAnalyticsCandidates {
         generation: generation,
         activation: retention.candidate,
         projectAvailable: _projectAvailable,
-        diffAdoption: _diffAdoption,
         sessionActivity: _sessionActivity,
         founderCallShown: _founderCallShown,
       ),
@@ -185,22 +161,6 @@ final class DeferredProductAnalyticsCandidates {
         generation: generation,
         activation: _activation,
         projectAvailable: retention.candidate,
-        diffAdoption: _diffAdoption,
-        sessionActivity: _sessionActivity,
-        founderCallShown: _founderCallShown,
-      ),
-      retained: retention.retained,
-    );
-  }
-
-  DeferredProductAnalyticsRetention _retainDiff({required ProductAnalyticsEnvelope envelope}) {
-    final retention = _diffAdoption.retain(envelope: envelope);
-    return DeferredProductAnalyticsRetention(
-      candidates: DeferredProductAnalyticsCandidates._(
-        generation: generation,
-        activation: _activation,
-        projectAvailable: _projectAvailable,
-        diffAdoption: retention.candidate,
         sessionActivity: _sessionActivity,
         founderCallShown: _founderCallShown,
       ),
@@ -215,7 +175,6 @@ final class DeferredProductAnalyticsCandidates {
         generation: generation,
         activation: _activation,
         projectAvailable: _projectAvailable,
-        diffAdoption: _diffAdoption,
         sessionActivity: retention.candidate,
         founderCallShown: _founderCallShown,
       ),
@@ -230,7 +189,6 @@ final class DeferredProductAnalyticsCandidates {
         generation: generation,
         activation: _activation,
         projectAvailable: _projectAvailable,
-        diffAdoption: _diffAdoption,
         sessionActivity: _sessionActivity,
         founderCallShown: retention.candidate,
       ),

@@ -15,7 +15,6 @@ import "package:sesori_mobile/features/home/home_screen.dart";
 import "package:sesori_mobile/features/login/login_screen.dart";
 import "package:sesori_mobile/features/new_session/new_session_screen.dart";
 import "package:sesori_mobile/features/session_detail/session_detail_screen.dart";
-import "package:sesori_mobile/features/session_diffs/session_diffs_screen.dart";
 import "package:sesori_mobile/features/settings/harnesses_settings_screen.dart";
 import "package:sesori_mobile/features/settings/settings_screen.dart";
 import "package:sesori_mobile/features/splash/splash_screen.dart";
@@ -324,7 +323,6 @@ void main() {
     test("nested session route segments compose to AppRouteDef templates", () {
       expect("${AppRouteDef.home.path}/new", AppRouteDef.newSession.path);
       expect("${AppRouteDef.home.path}/:projectId/:sessionId", AppRouteDef.sessionDetail.path);
-      expect("${AppRouteDef.sessionDetail.path}/diffs", AppRouteDef.sessionDiffs.path);
     });
 
     test("keeps live sessions nested and modal flows in signed-in shells", () {
@@ -348,7 +346,6 @@ void main() {
           AppRouteDef.home.path,
           AppRouteDef.newSession.path,
           AppRouteDef.sessionDetail.path,
-          AppRouteDef.sessionDiffs.path,
           AppRouteDef.archivedSessions.path,
           AppRouteDef.archivedSessionDetail.path,
           AppRouteDef.scheduledTasks.path,
@@ -443,23 +440,6 @@ void main() {
       );
     });
 
-    test("diffs route preserves typed route decoding and stable key", () {
-      final diffsRoute = _sessionDiffsRoute();
-
-      final page = (diffsRoute.pageBuilder ?? fail("no page builder"))(
-        _FakeBuildContext(),
-        _FakeGoRouterState(pathParameters: {"projectId": "proj-42", "sessionId": "ses-99"}),
-      );
-      final scope = (page as CustomTransitionPage<void>).child as ImperativePaneRouteScope;
-      final widget = scope.child;
-
-      expect(widget, isA<SessionDiffsScreen>());
-      final screen = widget as SessionDiffsScreen;
-      expect(screen.key, const ValueKey("session-diffs-ses-99"));
-      expect(screen.projectId, "proj-42");
-      expect(screen.sessionId, "ses-99");
-    });
-
     group("nested route tree invariants", () {
       test("registers separate signed-in, live session, archive and harness shell routes", () {
         expect(_collectShellRoutes(routes: buildAppRoutes()), hasLength(4));
@@ -485,10 +465,6 @@ void main() {
         expect(sessionsRoute.routes.whereType<GoRoute>().last.path, ":projectId/:sessionId");
       });
 
-      test("diffs child uses a relative segment under detail", () {
-        expect(_sessionDiffsRoute().path, "diffs");
-      });
-
       test("new-session child is declared before dynamic detail", () {
         final sessionsRoute = _sessionShellRoute().routes.whereType<GoRoute>().single;
         expect(
@@ -509,8 +485,8 @@ void main() {
         ]);
       });
 
-      test("detail route has exactly one nested child", () {
-        expect(_sessionDetailRoute().routes.whereType<GoRoute>(), hasLength(1));
+      test("detail route has no nested child", () {
+        expect(_sessionDetailRoute().routes, isEmpty);
       });
 
       test("composed new-session path remains absolute", () {
@@ -519,13 +495,6 @@ void main() {
         expect(
           _composeRoutePath(parentPath: AppRouteDef.home.path, path: newRoute.path),
           AppRouteDef.newSession.path,
-        );
-      });
-
-      test("composed diffs path remains absolute", () {
-        expect(
-          _composeRoutePath(parentPath: AppRouteDef.sessionDetail.path, path: _sessionDiffsRoute().path),
-          AppRouteDef.sessionDiffs.path,
         );
       });
     });
@@ -593,11 +562,6 @@ GoRoute _sessionDetailRoute() {
 GoRoute _newSessionRoute() {
   final sessionsRoute = _sessionShellRoute().routes.whereType<GoRoute>().single;
   return sessionsRoute.routes.whereType<GoRoute>().singleWhere((route) => route.path == "new");
-}
-
-GoRoute _sessionDiffsRoute() {
-  final detailRoute = _sessionDetailRoute();
-  return detailRoute.routes.whereType<GoRoute>().singleWhere((route) => route.path == "diffs");
 }
 
 class _FakeBuildContext() extends Fake implements BuildContext {

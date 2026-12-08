@@ -30,7 +30,6 @@ class const DesktopSessionDetailScreen({
 
   /// Returns a subtask to the session that started it, from the toolbar breadcrumb.
   required final void Function({required String parentSessionId}) onOpenParentSession,
-  required final VoidCallback onShowDiffs,
   required final SessionDetailSessionOpener onOpenSession,
 
   /// Goes back to a session the reader came from, such as a fork's origin.
@@ -55,15 +54,6 @@ class const DesktopSessionDetailScreen({
             projectId: projectId,
           ),
         ),
-        // Lazy, so only a page whose Changes button shows asks for totals.
-        BlocProvider<DiffSummaryCubit>(
-          create: (_) => DiffSummaryCubit(
-            sessionRepository: getIt<SessionRepository>(),
-            connectionService: getIt<ConnectionService>(),
-            sessionId: sessionId,
-            refreshInterval: const Duration(seconds: 2),
-          ),
-        ),
         // The toolbar's session actions run through the same dispatcher as a
         // row's menu.
         BlocProvider(
@@ -85,7 +75,6 @@ class const DesktopSessionDetailScreen({
               sessionTitle: sessionTitle,
               readOnly: readOnly,
               onOpenParentSession: onOpenParentSession,
-              onShowDiffs: onShowDiffs,
               onOpenSession: onOpenSession,
               onReturnToSession: onReturnToSession,
               onOpenHarnessSettings: onOpenHarnessSettings,
@@ -157,7 +146,6 @@ class const DesktopSessionDetailView({
 
   /// Returns a subtask to the session that started it, from the toolbar breadcrumb.
   required final void Function({required String parentSessionId}) onOpenParentSession,
-  required final VoidCallback onShowDiffs,
   required final SessionDetailSessionOpener onOpenSession,
 
   /// Goes back to a session the reader came from, such as a fork's origin.
@@ -219,7 +207,6 @@ class const DesktopSessionDetailView({
                 banner: null,
                 // The page goes back with Cmd/Ctrl+[, so its toolbar has no Back.
                 onBack: null,
-                onShowDiffs: onShowDiffs,
                 bottomControlsBuilder: ({required context, required projectId, required sessionId, required source}) =>
                     // Voice lives with the composer, so a block that removes it also
                     // closes any recording.
@@ -261,7 +248,6 @@ class const DesktopSessionDetailView({
     required BuildContext context,
     required String title,
     required bool isBusy,
-    required VoidCallback? onShowDiffs,
     required Session? session,
     required void Function({required Offset origin})? onShowPrompts,
   }) {
@@ -300,29 +286,6 @@ class const DesktopSessionDetailView({
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            SessionDetailActionSwitcher(
-              surface: SessionDetailActionSurface.plain,
-              gapAfter: PregoSpacing.md,
-              child: onShowDiffs == null
-                  ? null
-                  : BlocBuilder<DiffSummaryCubit, DiffSummaryState>(
-                      builder: (context, summary) => PregoButtonsSolid(
-                        key: const Key("desktop-session-page-changes"),
-                        label: loc.sessionChangesLabel,
-                        leadingIcon: TablerRegular.git_compare,
-                        // A slot of its own, so the button holds still as counts arrive.
-                        labelTrailing: ConstrainedBox(
-                          constraints: const BoxConstraints(minWidth: 40),
-                          child:
-                              sessionChangesCounts(state: summary, style: context.prego.textTheme.textSm.medium) ??
-                              const SizedBox.shrink(),
-                        ),
-                        hierarchy: PregoButtonsSolidHierarchy.secondary,
-                        size: PregoButtonsSolidSize.sm,
-                        onPressed: onShowDiffs,
-                      ),
-                    ),
-            ),
             // Comes and goes as the agent watches pull requests, mid-session, so
             // it grows its room rather than squeezing the title in one frame.
             AnimatedSize(

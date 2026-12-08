@@ -4,13 +4,9 @@ import "syntax_highlight.dart";
 
 /// Brightness-aware syntax highlighter for whole fenced code blocks.
 ///
-/// Unlike the line-oriented [DiffHighlighter] (which warns against being
-/// called inside an `itemBuilder`), this highlights an entire multi-line
-/// block in a single pass, so it is safe to call from a widget `build`.
-/// Both share their grammar set, theme and render mechanics via
-/// `syntax_highlight.dart`; the classes stay separate because the diff path
-/// has a different (line-by-line, pre-computed) usage contract and its own
-/// brittle init-order test.
+/// It highlights an entire multi-line block in a single pass, so it is safe
+/// to call from a widget `build`. Its grammar set, theme and render mechanics
+/// live in `syntax_highlight.dart`.
 class CodeHighlighter._() {
   /// Common fence aliases mapped to a registered language key.
   static const Map<String, String> _aliases = <String, String>{

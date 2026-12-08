@@ -125,12 +125,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get projectPickerMostSessions => 'Most sessions';
 
   @override
-  String get sessionChangesLabel => 'Changes';
-
-  @override
-  String get desktopSessionBreadcrumb => 'Session';
-
-  @override
   String get desktopSessionParentBreadcrumb => 'Main session';
 
   @override
@@ -3219,31 +3213,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get diffPermissionAlwaysAllow => 'Always approve';
 
   @override
-  String get diffFileChangesTitle => 'File changes';
-
-  @override
-  String diffFilesChangedCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 's',
-      one: '',
-    );
-    return '$count file$_temp0 changed';
-  }
-
-  @override
-  String get diffNoFileChanges => 'No file changes in this session';
-
-  @override
-  String diffErrorPrefix(String message) {
-    return 'Error: $message';
-  }
-
-  @override
-  String get diffRetry => 'Retry';
-
-  @override
   String get newSessionLoadingMessage1 => 'Getting everything ready…';
 
   @override
@@ -3311,15 +3280,6 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
-
-  @override
-  String get diffBinaryFileChanged => 'Binary file changed';
-
-  @override
-  String get diffFileTooLarge => 'File diff too large to display';
-
-  @override
-  String get diffCouldNotReadFile => 'Could not read file';
 
   @override
   String get timestampJustNow => 'just now';

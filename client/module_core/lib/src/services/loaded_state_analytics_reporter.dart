@@ -40,18 +40,6 @@ class LoadedStateAnalyticsReporter({
     eventDescription: "project inventory",
   );
 
-  static LoadedStateAnalyticsReporter sessionDiff({
-    required ProductAnalyticsService productAnalyticsService,
-  }) => LoadedStateAnalyticsReporter(
-    productAnalyticsService: productAnalyticsService,
-    eventForClassification: ({required classification}) => ProductAnalyticsEvent.sessionDiffViewed(
-      changeState: classification == LoadedStateAnalyticsClassification.empty
-          ? AnalyticsChangeState.empty
-          : AnalyticsChangeState.nonEmpty,
-    ),
-    eventDescription: "session diff",
-  );
-
   StreamSubscription<bool>? _activationSubscription;
 
   _LoadedStateAnalyticsGuard _emptyGuard = _LoadedStateAnalyticsGuard.ready;

@@ -1,8 +1,8 @@
 import "package:material_ui/material_ui.dart";
 import "package:theme_prego/module_prego.dart";
 
-/// Diff colours, derived from Prego's status and neutral tokens so both themes
-/// follow the palette.
+/// Colours for a unified diff shown in a markdown fence, derived from Prego's
+/// status and neutral tokens so both themes follow the palette.
 class const DiffTheme._({required final PregoColors colors}) {
   factory of(BuildContext context) => DiffTheme._(colors: context.prego.colors);
 
@@ -29,27 +29,10 @@ class const DiffTheme._({required final PregoColors colors}) {
 
   Color get removedBar => colors.fgErrorPrimary;
 
-  // ── Hunk header ───────────────────────────────────────────────────────
-
-  Color get hunkHeaderBg => colors.bgSecondary;
-
-  Color get hunkHeaderBorder => colors.borderSecondary;
-
-  Color get hunkHeaderText => colors.textTertiary;
-
-  // ── File header ───────────────────────────────────────────────────────
-
-  Color get fileHeaderBg => colors.bgSecondary;
-
-  Color get fileHeaderBorder => colors.borderSecondary;
-
   // ── Text ──────────────────────────────────────────────────────────────
 
-  Color get lineNumberText => colors.textTertiary;
+  /// A hunk header such as `@@ -1,2 +1,2 @@`.
+  Color get hunkHeaderText => colors.textTertiary;
 
   Color get prefixText => colors.textTertiary;
-
-  Color get codeText => colors.textPrimary;
-
-  Color get chevronColor => colors.fgTertiary;
 }

@@ -16,7 +16,6 @@ import "../../features/login/login_screen.dart";
 import "../../features/new_session/new_session_screen.dart";
 import "../../features/scheduled_tasks/scheduled_tasks_screen.dart";
 import "../../features/session_detail/session_detail_screen.dart";
-import "../../features/session_diffs/session_diffs_screen.dart";
 import "../../features/session_list/archived_sessions_artwork.dart";
 import "../../features/settings/computers_screen.dart";
 import "../../features/settings/default_input_settings_screen.dart";
@@ -43,7 +42,6 @@ GlobalKey<NavigatorState> get appSignedInNavigatorKey => _signedInNavigatorKey;
 
 const _newSessionRouteSegment = "new";
 const _sessionDetailRouteSegment = ":$projectIdPathParam/:$sessionIdPathParam";
-const _sessionDiffsRouteSegment = "diffs";
 const _settingsDefaultInputRouteSegment = "default-input";
 const _settingsNotificationsRouteSegment = "notifications";
 const _settingsProfileRouteSegment = "profile";
@@ -151,10 +149,6 @@ extension on AppRoute {
           sessionTitle: sessionTitle,
           readOnly: readOnly,
         ),
-      AppRouteSessionDiffs(:final projectId, :final sessionId) => SessionDiffsScreen(
-        projectId: projectId,
-        sessionId: sessionId,
-      ),
     };
   }
 }
@@ -481,28 +475,6 @@ List<RouteBase> _buildSignedInRoutes({required GlobalKey<NavigatorState> session
                   ),
                 );
               },
-              routes: [
-                GoRoute(
-                  path: _sessionDiffsRouteSegment,
-                  pageBuilder: (context, state) {
-                    final route = AppRouteSessionDiffs.fromParams(
-                      pathParams: state.pathParameters,
-                      queryParams: state.uri.queryParameters,
-                    );
-                    return buildSessionPaneTransitionPage(
-                      context: context,
-                      state: state,
-                      pageKey: state.pageKey,
-                      skipsEntryTransition: false,
-                      child: SessionDiffsScreen(
-                        key: ValueKey("session-diffs-${route.sessionId}"),
-                        projectId: route.projectId,
-                        sessionId: route.sessionId,
-                      ),
-                    );
-                  },
-                ),
-              ],
             ),
           ],
         ),
@@ -742,7 +714,7 @@ ShellRoute buildArchivedSessionsRoute() {
   );
 }
 
-/// Leaves a deleted session's detail/diffs route when that session is still
+/// Leaves a deleted session's detail route when that session is still
 /// the current mobile location. In a narrow list route this is a no-op.
 void closeDeletedSessionRoute({required BuildContext context, required String sessionId}) {
   // Deletion can finish outside a route-local context. Inspect the current

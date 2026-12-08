@@ -31,7 +31,6 @@ void main() {
     required String initialLocation,
     required AppRouteDef currentRouteDef,
     List<Session>? sessions,
-    Map<String, List<FileDiff>> diffsBySession = const {},
     String? scratchProjectId,
   }) async {
     final harness = AdaptiveSessionRouterTestHarness();
@@ -45,7 +44,6 @@ void main() {
         "p1": sessions ?? [adaptiveTestSession(projectId: "p1", id: "session-1", title: "Session One")],
         ?scratchProjectId: const [],
       },
-      diffsBySession: diffsBySession,
       scratchProjectId: scratchProjectId,
     );
     await tester.pumpWidget(harness.buildApp());
@@ -341,23 +339,6 @@ void main() {
       expect(inContent(find.byType(GlassAppBar)), findsOneWidget);
       expect(inContent(find.byType(BackButton)), findsNothing);
       expect(inContent(find.byIcon(TablerRegular.chevron_left)), findsNothing);
-    });
-
-    testWidgets("a page pushed in the pane has one bar with back and an inline title", (tester) async {
-      await pumpShell(
-        tester,
-        size: const Size(1024, 800),
-        initialLocation: "/sessions/p1/session-1/diffs",
-        currentRouteDef: AppRouteDef.sessionDiffs,
-        diffsBySession: {
-          "session-1": [adaptiveTestDiff()],
-        },
-      );
-
-      final bar = inContent(find.byType(GlassAppBar));
-      expect(bar, findsOneWidget);
-      expect(inContent(find.byIcon(TablerRegular.chevron_left)), findsOneWidget);
-      expect(find.descendant(of: bar, matching: find.text("File changes")), findsOneWidget);
     });
 
     testWidgets("opening another session while a pushed new session is sending does not crash", (tester) async {

@@ -94,12 +94,6 @@ void main() {
     expect(routeDispatcher.replacedStacks, hasLength(1));
   });
 
-  test("rebuilds when a pushed screen sits above that session", () {
-    open(location: "/sessions/project-1/session-1/diffs", keepIfAlreadyShown: true);
-
-    expect(routeDispatcher.replacedStacks, hasLength(1));
-  });
-
   group("a task's push", () {
     const taskRequest = NotificationOpenRequest(
       target: NotificationOpenTarget.task(taskId: "stk_1"),

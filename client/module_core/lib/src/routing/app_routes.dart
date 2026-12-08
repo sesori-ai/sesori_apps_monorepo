@@ -57,7 +57,6 @@ enum AppRouteDef(final String path) {
   pullRequests("/pull-requests"),
   newSession("/sessions/new"),
   sessionDetail("/sessions/:$projectIdPathParam/:$sessionIdPathParam"),
-  sessionDiffs("/sessions/:$projectIdPathParam/:$sessionIdPathParam/diffs"),
 }
 
 /// Type-safe route definitions for navigation.
@@ -124,11 +123,6 @@ sealed class const AppRoute() {
     required bool readOnly,
     required bool fromLaunch,
   }) = AppRouteSessionDetail;
-  const factory sessionDiffs({
-    required String projectId,
-    required String? projectName,
-    required String sessionId,
-  }) = AppRouteSessionDiffs;
 
   /// Creates the correct subclass by decoding path/query params for [def].
   ///
@@ -165,10 +159,6 @@ sealed class const AppRoute() {
       AppRouteDef.pullRequests => const AppRoute.pullRequests(),
       AppRouteDef.newSession => AppRouteNewSession.fromParams(queryParams: queryParams),
       AppRouteDef.sessionDetail => AppRouteSessionDetail.fromParams(
-        pathParams: pathParams,
-        queryParams: queryParams,
-      ),
-      AppRouteDef.sessionDiffs => AppRouteSessionDiffs.fromParams(
         pathParams: pathParams,
         queryParams: queryParams,
       ),
@@ -426,40 +416,6 @@ class const AppRouteSessionDetail({
   bool showsEditableLocation({required Uri location}) {
     if (location.path != Uri.parse(buildPath()).path) return false;
     return location.queryParameters[_readOnlyQueryParam] != true.toString();
-  }
-}
-
-class const AppRouteSessionDiffs({
-  required final String projectId,
-  required final String? projectName,
-  required final String sessionId,
-}) extends AppRoute {
-  static const _projectIdPathParam = projectIdPathParam;
-  static const _sessionIdPathParam = sessionIdPathParam;
-  static const _nameQueryParam = projectNameQueryParam;
-
-  /// Decodes from path/query parameter maps (inverse of [buildPath]).
-  factory fromParams({
-    required Map<String, String> pathParams,
-    required Map<String, String> queryParams,
-  }) {
-    return AppRouteSessionDiffs(
-      projectId: pathParams[_projectIdPathParam] ?? (throw ArgumentError("Missing project identity")),
-      projectName: queryParams[_nameQueryParam],
-      sessionId: pathParams[_sessionIdPathParam] ?? (throw ArgumentError("Missing session identity")),
-    );
-  }
-
-  @override
-  AppRouteDef get def => AppRouteDef.sessionDiffs;
-
-  @override
-  String buildPath() {
-    final base = "/sessions/${Uri.encodeComponent(projectId)}/${Uri.encodeComponent(sessionId)}/diffs";
-    final queryParams = <String, String>{
-      _nameQueryParam: ?projectName,
-    };
-    return _appendQuery(path: base, queryParameters: queryParams);
   }
 }
 

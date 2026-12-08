@@ -631,8 +631,8 @@ void main() {
     await service.start();
     expect(
       await service.logEvent(
-        event: const ProductAnalyticsEvent.sessionDiffViewed(
-          changeState: AnalyticsChangeState.nonEmpty,
+        event: const ProductAnalyticsEvent.sessionActivityViewed(
+          activityState: AnalyticsActivityState.nonEmpty,
         ),
         occurredAtUtc: DateTime.utc(2026, 7, 30),
       ),
@@ -671,8 +671,8 @@ void main() {
           harness: AnalyticsHarness.codex,
         ),
         const ProductAnalyticsEvent.analyticsActivationReady(),
-        const ProductAnalyticsEvent.sessionDiffViewed(
-          changeState: AnalyticsChangeState.nonEmpty,
+        const ProductAnalyticsEvent.sessionActivityViewed(
+          activityState: AnalyticsActivityState.nonEmpty,
         ),
       ],
     );

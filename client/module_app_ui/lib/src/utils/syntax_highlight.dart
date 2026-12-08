@@ -18,16 +18,8 @@ import "package:re_highlight/styles/github-dark.dart";
 import "package:re_highlight/styles/github.dart";
 import "package:sesori_dart_core/logging.dart";
 
-/// Shared `re_highlight` foundation for the app's two syntax highlighters: the
-/// whole-block [CodeHighlighter] (chat/markdown code fences) and the
-/// line-oriented [DiffHighlighter] (session diffs).
-///
-/// The two stay as separate classes because their usage contracts differ — the
-/// block path highlights an entire fence lazily in one pass, while the diff
-/// path is pre-initialized eagerly and highlights line-by-line (never inside an
-/// `itemBuilder`, and with a strict init-order test). But the grammar set,
-/// theme and render mechanics are identical, so they live here once and the two
-/// highlighters can never drift apart (e.g. a language added to only one map).
+/// The `re_highlight` grammar set, theme and render mechanics behind
+/// [CodeHighlighter] (chat/markdown code fences).
 
 /// Grammars keyed by the normalized language name each highlighter resolves to.
 final Map<String, Mode> kSyntaxLanguages = <String, Mode>{

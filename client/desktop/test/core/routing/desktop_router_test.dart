@@ -15,7 +15,6 @@ import "package:sesori_desktop/core/widgets/desktop_command_palette.dart";
 import "package:sesori_desktop/features/auth_gate/auth_gate.dart";
 import "package:sesori_desktop/features/home/desktop_home_pane.dart";
 import "package:sesori_desktop/features/new_session/desktop_new_session_screen.dart";
-import "package:sesori_desktop/features/session_diffs/desktop_session_diffs_screen.dart";
 import "package:sesori_desktop/features/sessions/desktop_session_detail_screen.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/module_prego.dart";
@@ -40,10 +39,10 @@ void main() {
     });
   });
 
-  test("desktop registers typed new-session and diff routes", () {
+  test("desktop registers the typed new-session route", () {
     final paths = _routeRegistrations().map((registration) => registration.path);
 
-    expect(paths, containsAll([AppRouteDef.newSession.path, AppRouteDef.sessionDiffs.path]));
+    expect(paths, contains(AppRouteDef.newSession.path));
   });
 
   test("new-session route preserves typed project identity", () {
@@ -61,24 +60,6 @@ void main() {
     expect(screen.projectName, "Sesori");
   });
 
-  test("diff route preserves typed project and session identity", () {
-    final route = _routeWithPath(AppRouteDef.sessionDiffs.path);
-    final widget = (route.builder ?? fail("no builder"))(
-      _FakeBuildContext(),
-      _FakeGoRouterState(
-        pathParameters: {"projectId": "project-1", "sessionId": "session-1"},
-      ),
-    );
-
-    expect(widget, isA<DesktopSessionDiffsScreen>());
-    final screen = widget as DesktopSessionDiffsScreen;
-    expect(screen.sessionId, "session-1");
-    expect(
-      screen.key,
-      const ValueKey((projectId: "project-1", sessionId: "session-1")),
-    );
-  });
-
   test("main-pane routes are siblings and the home is the composer pane", () {
     final shell = buildDesktopRoutes().single as ShellRoute;
     final pages = shell.routes.whereType<GoRoute>().toList();
@@ -90,7 +71,6 @@ void main() {
       AppRouteDef.pullRequests,
       AppRouteDef.newSession,
       AppRouteDef.sessionDetail,
-      AppRouteDef.sessionDiffs,
     ]) {
       final page = pages.singleWhere((page) => page.path == def.path);
       expect(page.routes, isEmpty);
@@ -206,7 +186,7 @@ void main() {
     await dispatcher.flushPendingForTesting();
     await tester.pumpAndSettle();
     expect(router.state.uri.toString(), _detail(readOnly: false).buildPath());
-    final opener = tester.element(find.text("diffs"));
+    final opener = tester.element(find.text("mark unread"));
     showDialog<void>(
       context: opener,
       builder: (_) => const Dialog(child: Text("popup")),
@@ -218,7 +198,7 @@ void main() {
       await dispatcher.flushPendingForTesting();
       await tester.pumpAndSettle();
       expect(find.text("popup"), findsNothing);
-      expect(tester.element(find.text("diffs")), same(opener));
+      expect(tester.element(find.text("mark unread")), same(opener));
       expect(router.canPop(), isTrue);
     }
     const other = AppRoute.sessionDetail(
@@ -473,7 +453,6 @@ class const _RouteRegistration({required final String path, required final GoRou
 class _FakeBuildContext() extends Fake implements BuildContext;
 
 class _FakeGoRouterState({
-  @override final Map<String, String> pathParameters = const {},
   Map<String, String> queryParameters = const {},
 }) extends Fake implements GoRouterState {
   @override
@@ -582,7 +561,6 @@ GoRouter _callbackRouter({required AppRoute initialRoute}) {
                             readOnly: true,
                           ),
                         ),
-                        button(label: "diffs", action: screen.onShowDiffs),
                         button(
                           label: "main session",
                           action: () => screen.onOpenParentSession(parentSessionId: "s"),

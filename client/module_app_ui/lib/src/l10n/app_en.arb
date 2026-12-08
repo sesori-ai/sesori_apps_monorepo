@@ -65,10 +65,6 @@
   "@projectPickerRecent": {"description": "Project picker section heading above the most recently used projects."},
   "projectPickerMostSessions": "Most sessions",
   "@projectPickerMostSessions": {"description": "Project picker section heading above the remaining projects, sorted by how many sessions they have."},
-  "sessionChangesLabel": "Changes",
-  "@sessionChangesLabel": {"description": "Control that opens the session's file changes: the desktop toolbar button and the phone's menu row."},
-  "desktopSessionBreadcrumb": "Session",
-  "@desktopSessionBreadcrumb": {"description": "Desktop file changes toolbar breadcrumb that returns to the session."},
   "desktopSessionParentBreadcrumb": "Main session",
   "@desktopSessionParentBreadcrumb": {"description": "Desktop subtask toolbar breadcrumb that returns to the session that started the subtask."},
   "listSearchNoMatches": "No matches",
@@ -2324,25 +2320,6 @@
   "diffPermissionReject": "Don’t allow",
   "diffPermissionOnce": "Allow",
   "diffPermissionAlwaysAllow": "Always approve",
-  "diffFileChangesTitle": "File changes",
-  "diffFilesChangedCount": "{count} file{count, plural, =1{} other{s}} changed",
-  "@diffFilesChangedCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "diffNoFileChanges": "No file changes in this session",
-  "diffErrorPrefix": "Error: {message}",
-  "@diffErrorPrefix": {
-    "placeholders": {
-      "message": {
-        "type": "String"
-      }
-    }
-  },
-  "diffRetry": "Retry",
   "newSessionLoadingMessage1": "Getting everything ready…",
   "newSessionLoadingMessage2": "Connecting the pieces…",
   "newSessionLoadingMessage3": "Almost ready…",
@@ -2388,9 +2365,6 @@
       "name": {"type": "String"}
     }
   },
-  "diffBinaryFileChanged": "Binary file changed",
-  "diffFileTooLarge": "File diff too large to display",
-  "diffCouldNotReadFile": "Could not read file",
   "timestampJustNow": "just now",
   "timestampMinutesAgo": "{minutes}m ago",
   "@timestampMinutesAgo": {

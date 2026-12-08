@@ -3327,7 +3327,6 @@ void main() {
                 readOnly: false,
                 banner: null,
                 onBack: null,
-                onShowDiffs: null,
                 pageChrome: null,
                 menuEntriesBuilder: null,
                 bottomControlsBuilder: ({required context, required projectId, required sessionId, required source}) =>

@@ -11,7 +11,6 @@ import "../../features/auth_gate/auth_gate.dart";
 import "../../features/home/desktop_home_pane.dart";
 import "../../features/new_session/desktop_new_session_screen.dart";
 import "../../features/scheduled_tasks/desktop_scheduled_task_editor_screen.dart";
-import "../../features/session_diffs/desktop_session_diffs_screen.dart";
 import "../../features/sessions/desktop_session_detail_screen.dart";
 import "../../features/settings/desktop_settings_modal.dart";
 import "../di/injection.dart";
@@ -335,14 +334,6 @@ List<RouteBase> buildDesktopRoutes() => <RouteBase>[
                 _goRoute(context: context, route: origin);
               }
             },
-            onShowDiffs: () => _pushRoute(
-              context: context,
-              route: AppRoute.sessionDiffs(
-                projectId: route.projectId,
-                projectName: route.projectName,
-                sessionId: route.sessionId,
-              ),
-            ),
             onOpenHarnessSettings: () => _openHarnessSettings(context: context),
             onOpenBridgeSettings: () => _openSettings(context: context, initialTab: DesktopSettingsTab.bridge),
             sessionActions: _desktopSessionActions,
@@ -360,17 +351,6 @@ List<RouteBase> buildDesktopRoutes() => <RouteBase>[
                     fromLaunch: false,
                   ),
                 ),
-          );
-        },
-      ),
-      GoRoute(
-        path: AppRouteDef.sessionDiffs.path,
-        builder: (BuildContext context, GoRouterState state) {
-          final route = _decodeSessionDiffsRoute(state: state);
-          return DesktopSessionDiffsScreen(
-            key: ValueKey((projectId: route.projectId, sessionId: route.sessionId)),
-            sessionId: route.sessionId,
-            onBack: () => _goBack(context: context),
           );
         },
       ),
@@ -414,10 +394,6 @@ AppRouteNewSession _decodeNewSessionRoute({required GoRouterState state}) {
 
 AppRouteSessionDetail _decodeSessionDetailRoute({required GoRouterState state}) {
   return AppRouteSessionDetail.fromParams(pathParams: state.pathParameters, queryParams: state.uri.queryParameters);
-}
-
-AppRouteSessionDiffs _decodeSessionDiffsRoute({required GoRouterState state}) {
-  return AppRouteSessionDiffs.fromParams(pathParams: state.pathParameters, queryParams: state.uri.queryParameters);
 }
 
 void _openSettings({required BuildContext context, required DesktopSettingsTab initialTab}) {

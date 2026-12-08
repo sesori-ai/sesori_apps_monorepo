@@ -141,13 +141,6 @@ void main() {
         "harness_install_finished",
         const {"outcome": "failed"},
       ),
-      (
-        const ProductAnalyticsEvent.sessionDiffViewed(
-          changeState: AnalyticsChangeState.nonEmpty,
-        ),
-        "session_diff_viewed",
-        const {"change_state": "non_empty"},
-      ),
       for (final (fileCount, wireValue) in [
         (AnalyticsFileCountBucket.one, "1"),
         (AnalyticsFileCountBucket.twoToFour, "2_4"),

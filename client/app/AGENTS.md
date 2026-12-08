@@ -38,7 +38,7 @@ lib/
 │   ├── routing/      GoRouter routes
 │   ├── widgets/      Connection overlay, modal bottom sheets
 │   └── external_link.dart  Shell-wide entry point for opening outbound links
-├── features/         Shell-owned screens and feature widgets (login, home, new_session, session_detail, session_diffs,
+├── features/         Shell-owned screens and feature widgets (login, home, new_session, session_detail,
 │                     session_list artwork, settings, splash); shared screens live in module_app_ui
 └── main.dart         Entry point
 ```

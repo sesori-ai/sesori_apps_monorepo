@@ -83,7 +83,6 @@ void main() {
     "/settings/harnesses",
     "/archived-sessions",
     "/archived-sessions/p1/audit",
-    "/sessions/p1/parent/diffs",
   ]) {
     testWidgets("$cover suppresses refresh declarations and restores retained detail", (tester) async {
       final harness = await setUpRouter(tester: tester, location: "/sessions/p1/parent");
