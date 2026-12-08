@@ -26,6 +26,7 @@ import "package:sesori_bridge/src/repositories/sesori_tool_record_repository.dar
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/repositories/session_wake_up_repository.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/agents/agent_tool_group.dart";
+import "package:sesori_bridge/src/routing/sesori_mcp/groups/duties/duty_tool_group.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/messages/message_tool_group.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/pages/page_tool_group.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/tasks/scheduled_task_tool_group.dart";
@@ -35,6 +36,7 @@ import "package:sesori_bridge/src/routing/sesori_mcp/groups/work/work_tool_group
 import "package:sesori_bridge/src/routing/sesori_mcp/sesori_mcp_request_dispatcher.dart";
 import "package:sesori_bridge/src/server/host/bridge_sesori_tool_host_impl.dart";
 import "package:sesori_bridge/src/server/host/bridge_sesori_tool_store_impl.dart";
+import "package:sesori_bridge/src/services/duty_service.dart";
 import "package:sesori_bridge/src/services/scheduled_task_agent_service.dart";
 import "package:sesori_bridge/src/services/scheduled_task_change_description_builder.dart";
 import "package:sesori_bridge/src/services/scheduled_task_occurrence_calculator.dart";
@@ -236,6 +238,7 @@ void main() {
         AgentToolGroup(agents: _UnusedSesoriAgentService()),
         MessageToolGroup(messages: _UnusedSesoriMessageService()),
         WorkToolGroup(work: _UnusedWorkListService()),
+        DutyToolGroup(duties: _UnusedDutyService()),
       ],
     );
     // As the Orchestrator wires it.
@@ -469,6 +472,10 @@ void main() {
           "update_subtask",
           "complete_subtask",
           "delete_subtask",
+          "list_duties",
+          "create_duty",
+          "update_duty",
+          "delete_duty",
           "get_guide",
         ],
       );
@@ -2032,6 +2039,11 @@ class _UnusedSesoriMessageService() implements SesoriMessageService {
 }
 
 class _UnusedWorkListService() implements WorkListService {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _UnusedDutyService() implements DutyService {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

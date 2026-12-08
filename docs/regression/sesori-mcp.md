@@ -7,7 +7,8 @@ read the computer's scheduled tasks, their runs and a run's transcript, propose 
 their phone, send the user a page of questions, set wake-ups for their own session, and have the bridge watch a
 GitHub pull request ([pull request monitor](pull-request-monitor.md)), through the same bridge services the app uses.
 The tools come in groups the user can turn off one by one: `tasks`, `pages`, `wake_ups` and `pr_monitor`. The
-`agents` group has no switch and reaches only Sesori's own sessions, its orchestrator and its long-lived agents.
+`agents`, `messages`, `work` and `duties` groups have no switch and reach only Sesori's own sessions, its orchestrator
+and its long-lived agents.
 The server is streamable HTTP on `127.0.0.1` with an ephemeral port, JSON responses only, and a per-launch bearer token
 that names the calling session. The `agent-tools` master switch (default on, "Sesori tools" in the app) decides
 whether launches get a token at all.
@@ -42,6 +43,10 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
 | `get_work_item` | One work item in full: completion and note, summary, details and subtasks with ids. |
 | `add_work_item`, `update_work_item`, `complete_work_item`, `delete_work_item` | Add an item (`name`, optional `summary`, `details` and `subtasks`), change its name, summary or details, complete it with an optional `note`, or remove it. |
 | `add_subtask`, `update_subtask`, `complete_subtask`, `delete_subtask` | Add a subtask at the end of an item, reword one, complete one, or remove one. |
+| `list_duties` | Orchestrator: every duty of its profile; agent: the duties it owns. Each with id, label, owner, schedule and time zone, next fire (or off, or done) and the item it adds. |
+| `create_duty` | Orchestrator: a duty from `name`, `schedule`, `time_zone` and optional `label`, `owner` (an agent id or `sesori`, the default) and the item's `item_name` (default the duty's name), `item_summary`, `item_details` and `item_subtasks`. Answers with the next fire. |
+| `update_duty` | Orchestrator, or the agent that owns the duty: change any of `create_duty`'s fields and `enabled` by `duty_id`; left-out fields keep their value. Only the orchestrator changes `owner`. |
+| `delete_duty` | Orchestrator: deletes a duty by `duty_id`; items it already added stay. |
 
 ## Required Behavior
 
@@ -131,6 +136,10 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   duty fires once; a disabled duty never. While the owner is paused the item still lands but no notice is sent: the
   addition is stored, and `resume_agent` names it in its `workChanged` notice. Changing a duty's schedule, time zone
   or owner moves its next fire from the change; an edit made during a fire keeps the edit.
+- `GET /calendar?profile=<id>` lists the profile's duties, oldest first and including those turned off, with owner
+  (null for Sesori), cadence, the item name, on or off and next fire; and every fire from now until 14 days from now,
+  soonest first, as `{dutyId, at}` in UTC milliseconds. A missing profile answers 400; an unknown one lists nothing.
+  An app reads a cadence kind from a newer bridge as `unknown`.
 - Every non-archived Sesori profile keeps one orchestrator. Setup writes the profile before it starts the
   orchestrator; when that start fails, the profile reports `orchestratorMissing`. At each start the bridge gives every
   such profile a new orchestrator on its harness, in YOLO, briefed with a `sesoriRestarted` notice; the profile's
@@ -407,6 +416,8 @@ task to its start and compare it with the app's view of the session. Use fixture
   to an agent's list is never told or is told while the agent is paused, or an agent is told about its own change.
 - A duty fires twice for one due time, adds no item or more than one, sends a notice to a paused owner or none to a
   running one, stops firing after its owner is deleted, or holds up a 1.x scheduled task due on the same pass.
+- An agent creates, deletes or reassigns a duty, or changes one it does not own; `GET /calendar` lists another
+  profile's duties or a fire the timer would not make.
 - Another server's tool is marked as Sesori's, or a marked call loses its mark after history load.
 - An outcome notice stops a running turn, lands while a question or permission waits on the user, reaches an
   archived session, shows as the user's own message, or moves the session's last user message time.
@@ -490,7 +501,8 @@ The endpoint and tools are harness-neutral and live in `bridge/app`. Injected: C
   `SesoriMessageService`, `SesoriMessageRepository` and `GetAgentMessagesHandler`, with
   `sesori_message_service_test.dart`. Work lists: `WorkToolGroup` (`routing/sesori_mcp/groups/work/`),
   `WorkListService`, `WorkListRepository` and `GetAgentWorkHandler`, with `work_list_service_test.dart`.
-  Duties: `DutyService`, `DutyRepository` and `ScheduledTaskTimerListener`, with `duty_service_test.dart`,
+  Duties: `DutyToolGroup` (`routing/sesori_mcp/groups/duties/`), `DutyService`, `DutyRepository`,
+  `GetCalendarHandler` and `ScheduledTaskTimerListener`, with `duty_service_test.dart`,
   `scheduled_task_timer_listener_test.dart` and `sesori_duties_migration_test.dart`.
 - Plan: [.plan/completed/sesori-mcp/PLAN.md](../../.plan/completed/sesori-mcp/PLAN.md); agents in
   [.plan/active/sesori-pivot/PLAN.md](../../.plan/active/sesori-pivot/PLAN.md).

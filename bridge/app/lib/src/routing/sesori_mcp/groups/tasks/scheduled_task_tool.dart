@@ -83,8 +83,8 @@ enum ScheduledTaskTool({
       "properties": {
         "name": {"type": "string"},
         "prompt": {"type": "string", "description": "The text each run sends."},
-        "schedule": {..._scheduleSchema, "description": _scheduleDescription},
-        "time_zone": {"type": "string", "description": _timeZoneDescription},
+        "schedule": {...scheduleSchema, "description": scheduleDescription},
+        "time_zone": {"type": "string", "description": timeZoneDescription},
         "project_id": {"type": "string", "description": "A project id from list_tasks; this session's by default."},
         "missed_run_policy": {..._missedRunPolicySchema, "description": _missedRunPolicyDescription},
         "run_mode": {..._runModeSchema, "description": _runModeDescription},
@@ -113,7 +113,7 @@ enum ScheduledTaskTool({
           "type": "string",
           "description": "New arguments for a task that runs a command; the command stays.",
         },
-        "schedule": {..._scheduleSchema, "description": _sameAsCreateTask},
+        "schedule": {...scheduleSchema, "description": _sameAsCreateTask},
         "time_zone": {"type": "string", "description": _sameAsCreateTask},
         "missed_run_policy": {..._missedRunPolicySchema, "description": _sameAsCreateTask},
         "run_mode": {..._runModeSchema, "description": _sameAsCreateTask},
@@ -186,7 +186,9 @@ const String _sameAsCreateTask = "Same as create_task.";
 // The setting schemas below leave out their description: create_task adds
 // these texts, and update_task points at them.
 
-const String _scheduleDescription =
+/// The schedule and time zone texts duties share with tasks, so both read
+/// the same.
+const String scheduleDescription =
     'One of {"kind":"once","at":DATE_TIME}, {"kind":"daily","time":TIME}, {"kind":"weekdays","time":TIME} '
     '(Monday to Friday), {"kind":"weekly","days":["monday",...],"time":TIME} or '
     '{"kind":"everyHours","hours":1-12,"start":DATE_TIME}. TIME is {"hour":0-23,"minute":0-59}; DATE_TIME is '
@@ -194,7 +196,7 @@ const String _scheduleDescription =
 
 /// Lists every kind's fields, not just `kind`: a strict-schema provider lets
 /// the model send only listed properties. A kind ignores the others.
-const Map<String, Object?> _scheduleSchema = {
+const Map<String, Object?> scheduleSchema = {
   "type": "object",
   "properties": {
     "kind": {
@@ -238,7 +240,7 @@ const Map<String, Object?> _localDateTimeSchema = {
   "required": ["year", "month", "day", "hour", "minute"],
 };
 
-const String _timeZoneDescription = "An IANA time zone, such as Europe/Bucharest.";
+const String timeZoneDescription = "An IANA time zone, such as Europe/Bucharest.";
 
 const String _missedRunPolicyDescription =
     "When the computer was off at a run's time: run once when back (the default), or wait for the next.";

@@ -1,4 +1,5 @@
 import "dart:async";
+import "dart:convert";
 
 import "package:clock/clock.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_duty_dao.dart";
@@ -9,6 +10,8 @@ import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_duty.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/work_list_repository.dart";
+import "package:sesori_bridge/src/routing/get_calendar_handler.dart";
+import "package:sesori_bridge/src/routing/sesori_mcp/groups/duties/duty_tool_group.dart";
 import "package:sesori_bridge/src/services/duty_service.dart";
 import "package:sesori_bridge/src/services/scheduled_task_occurrence_calculator.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
@@ -21,6 +24,7 @@ import "package:timezone/data/latest_all.dart" as tz_data;
 import "../../helpers/scripted_session_notices.dart";
 import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/test_database.dart";
+import "../routing/routing_test_helpers.dart";
 
 const SesoriToolCaller _sesori = SesoriToolCaller(sessionId: "orchestrator-a");
 const SesoriToolCaller _seoCaller = SesoriToolCaller(sessionId: "seo");
@@ -515,6 +519,145 @@ void main() {
     );
     expect(await duties.advance(duty: seen.duty, dueAt: seen.dueAt, nextDueAt: null), isFalse);
     expect((await duties.get(dutyId: duty.id))?.nextDueAt, dueAt);
+  });
+
+  test("the tools create, list, update and delete a duty; only Sesori reassigns or deletes one", () async {
+    final group = DutyToolGroup(duties: service);
+    Future<SesoriToolResult> call({
+      required SesoriToolCaller caller,
+      required String tool,
+      required Map<String, Object?> arguments,
+    }) => group.call(tool: tool, caller: caller, arguments: arguments);
+
+    final created = await call(
+      caller: _sesori,
+      tool: "create_duty",
+      arguments: {
+        "name": "Daily audit",
+        "owner": seo.id,
+        "schedule": {
+          "kind": "daily",
+          "time": {"hour": 9, "minute": 0},
+        },
+        "time_zone": _zone,
+        "item_subtasks": ["Pro plan"],
+      },
+    );
+    expect(created, isA<SesoriToolSuccess>());
+    expect(created.text, contains("Next fire: 2026-12-08T07:00:00.000Z."));
+    final duty = (await duties.ofProfile(profileId: orchestrator.profileId)).single;
+    expect(duty.ownerAgentId, seo.id);
+    expect(
+      duty.template,
+      const WorkTemplate(name: "Daily audit", summary: null, details: null, subtasks: ["Pro plan"]),
+    );
+
+    final listed = await call(caller: _seoCaller, tool: "list_duties", arguments: {});
+    expect(listed.text, contains("- Daily audit (id: ${duty.id})"));
+    expect(listed.text, contains("owner: ${seo.id}"));
+    expect(listed.text, contains("item: Daily audit (1 subtasks)"));
+
+    final reassigned = await call(
+      caller: _seoCaller,
+      tool: "update_duty",
+      arguments: {"duty_id": duty.id, "owner": "sesori"},
+    );
+    expect(reassigned, isA<SesoriToolFailure>());
+    expect(reassigned.text, "Only Sesori, the orchestrator, can do that.");
+
+    final turnedOff = await call(
+      caller: _seoCaller,
+      tool: "update_duty",
+      arguments: {"duty_id": duty.id, "enabled": false},
+    );
+    expect(turnedOff.text, "Updated duty “Daily audit”. It is off.");
+
+    await call(caller: _sesori, tool: "update_duty", arguments: {"duty_id": duty.id, "owner": "sesori"});
+    expect((await duties.get(dutyId: duty.id))?.ownerAgentId, isNull);
+
+    expect(
+      await call(caller: _seoCaller, tool: "delete_duty", arguments: {"duty_id": duty.id}),
+      isA<SesoriToolFailure>(),
+    );
+    final deleted = await call(caller: _sesori, tool: "delete_duty", arguments: {"duty_id": duty.id});
+    expect(deleted.text, "Deleted duty “Daily audit”.");
+    expect(await duties.get(dutyId: duty.id), isNull);
+  });
+
+  test("GET /calendar lists a profile's duties and every fire of the next 14 days, soonest first", () async {
+    // Each duty a millisecond later, so the list order is the creation order.
+    final daily = await createDaily(owner: DutyOwnerAgent(agentId: seo.id));
+    now = now.add(const Duration(milliseconds: 1));
+    final once = await service.createDuty(
+      caller: _sesori,
+      name: "Launch check",
+      label: "launch",
+      owner: const DutyOwnerSesori(),
+      schedule: TaskSchedule.once(at: _local(day: 10, hour: 12)),
+      timeZone: _zone,
+      template: _audit,
+    );
+    now = now.add(const Duration(milliseconds: 1));
+    final off = await createDaily(owner: const DutyOwnerSesori());
+    await service.updateDuty(
+      caller: _sesori,
+      dutyId: off.id,
+      edit: const DutyEdit(
+        name: null,
+        label: null,
+        owner: null,
+        schedule: null,
+        timeZone: null,
+        itemName: null,
+        itemSummary: null,
+        itemDetails: null,
+        itemSubtasks: null,
+        enabled: false,
+      ),
+    );
+    await service.createDuty(
+      caller: const SesoriToolCaller(sessionId: "orchestrator-b"),
+      name: "Other profile",
+      label: null,
+      owner: const DutyOwnerSesori(),
+      schedule: _daily,
+      timeZone: _zone,
+      template: _audit,
+    );
+
+    final handler = GetCalendarHandler(duties: service);
+    final path = "/calendar?profile=${orchestrator.profileId}";
+    final request = makeRequest("GET", path);
+    expect(handler.canHandle(request), isTrue);
+    final response = await handler.handleInternal(
+      request: request,
+      targetParams: handler.extractTargetParams(target: Uri.parse(path)),
+    );
+    expect(response.status, 200);
+    final calendar = SesoriCalendar.fromJson(jsonDecode(response.body ?? "") as Map<String, dynamic>);
+
+    expect(calendar.from, now.millisecondsSinceEpoch);
+    expect(calendar.until, now.add(const Duration(days: 14)).millisecondsSinceEpoch);
+    expect([for (final duty in calendar.duties) duty.id], [daily.id, once.id, off.id]);
+    expect(calendar.duties[0].ownerAgentId, seo.id);
+    expect(calendar.duties[0].cadence, const SesoriDutyCadence.scheduled(schedule: _daily, timeZone: _zone));
+    expect(calendar.duties[1].itemName, "Audit pricing");
+    expect(calendar.duties[2].enabled, isFalse);
+    expect(calendar.duties[2].nextDueAt, isNull);
+    // Daily at 07:00 UTC from today, through Dec 21, and the one-off on
+    // Dec 10 at 10:00 UTC.
+    expect(calendar.occurrences, [
+      for (var day = 8; day <= 21; day++) ...[
+        SesoriDutyOccurrence(dutyId: daily.id, at: DateTime.utc(2026, 12, day, 7).millisecondsSinceEpoch),
+        if (day == 10) SesoriDutyOccurrence(dutyId: once.id, at: DateTime.utc(2026, 12, 10, 10).millisecondsSinceEpoch),
+      ],
+    ]);
+
+    final missing = await handler.handleInternal(
+      request: makeRequest("GET", "/calendar"),
+      targetParams: handler.extractTargetParams(target: Uri.parse("/calendar")),
+    );
+    expect(missing.status, 400);
   });
 }
 

@@ -13,7 +13,7 @@ Status values: `pending`, `in-progress`, `done`, `blocked`. Step details live in
 | 5 | Agent roster tools and instructions storage | done |
 | 6 | Messaging outbox | done |
 | 7 | Work lists | done |
-| 8 | Duties and Calendar data | in-progress: 8a (storage, service, timer) in review; 8b (tools, `GET /calendar`) next |
+| 8 | Duties and Calendar data | done: 8a storage, `DutyService` and the timer pass (schema 38); 8b the `duties` tools and `GET /calendar` (duties plus `{dutyId, at}` fires for 14 days) |
 | 9 | Pre-pivot tasks join Main | pending |
 | 10 | Duties triggered by a script | pending |
 | 11 | Inbox storage, tools, routes and push | pending |
@@ -63,4 +63,7 @@ Status values: `pending`, `in-progress`, `done`, `blocked`. Step details live in
   notice names it. `DutyCadence` has one variant, so Freezed writes no `kind`;
   step 10 must add `fallbackUnion: "scheduled"` when it adds the script variant.
   The task and duty schedule checks share
-  `ScheduledTaskOccurrenceCalculator.scheduleProblem`.
+  `ScheduledTaskOccurrenceCalculator.scheduleProblem`. `list_duties` is open to
+  agents too (their own duties), so an owner can find the id `update_duty`
+  needs. The calendar's owner is `ownerAgentId` (null for Sesori); the app
+  resolves names from `GET /agents`.

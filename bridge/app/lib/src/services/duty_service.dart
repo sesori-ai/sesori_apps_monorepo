@@ -75,6 +75,7 @@ class DutyService({
 }) {
   static const int maxNameLength = 200;
   static const int maxLabelLength = 40;
+  static const Duration calendarSpan = Duration(days: 14);
 
   /// Serializes passes, so no two fire the same duty.
   final ParallelLock _lock = ParallelLock(maxParallelOperations: 1);
@@ -197,6 +198,58 @@ class DutyService({
       for (final duty in await _duties.ofProfile(profileId: member.profileId))
         if (_canEdit(member: member, duty: duty)) duty,
     ];
+  }
+
+  /// The duties of [profileId] and every time they fire within
+  /// [calendarSpan] from now, for the app's Calendar.
+  Future<SesoriCalendar> calendar({required String profileId}) async {
+    final from = _now();
+    final until = from.add(calendarSpan);
+    final duties = await _duties.ofProfile(profileId: profileId);
+    final occurrences = [
+      for (final duty in duties)
+        for (final at in _firesBefore(duty: duty, until: until))
+          SesoriDutyOccurrence(dutyId: duty.id, at: at.millisecondsSinceEpoch),
+    ]..sort((a, b) => a.at.compareTo(b.at));
+    return SesoriCalendar(
+      from: from.millisecondsSinceEpoch,
+      until: until.millisecondsSinceEpoch,
+      occurrences: occurrences,
+      duties: [
+        for (final duty in duties)
+          SesoriCalendarDuty(
+            id: duty.id,
+            name: duty.name,
+            label: duty.label,
+            ownerAgentId: duty.ownerAgentId,
+            cadence: switch (duty.cadence) {
+              DutyCadenceScheduled(:final schedule, :final timeZone) => SesoriDutyCadence.scheduled(
+                schedule: schedule,
+                timeZone: timeZone,
+              ),
+            },
+            itemName: duty.template.name,
+            enabled: duty.enabled,
+            nextDueAt: duty.nextDueAt?.millisecondsSinceEpoch,
+          ),
+      ],
+    );
+  }
+
+  /// [duty]'s fire times from its next one until [until]; none while it is
+  /// off, whose next time is null.
+  Iterable<DateTime> _firesBefore({required SesoriDuty duty, required DateTime until}) sync* {
+    var next = duty.nextDueAt;
+    while (next != null && next.isBefore(until)) {
+      yield next;
+      next = switch (duty.cadence) {
+        DutyCadenceScheduled(:final schedule, :final timeZone) => _calculator.nextDueAfterRun(
+          schedule: schedule,
+          timeZone: timeZone,
+          now: next,
+        ),
+      };
+    }
   }
 
   /// Fires every due duty once, however many of its times were missed, and
