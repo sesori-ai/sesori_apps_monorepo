@@ -6,12 +6,16 @@ import "package:sesori_bridge/src/repositories/duty_repository.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_duty.dart";
 import "package:sesori_bridge/src/repositories/scheduled_task_repository.dart";
+import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/services/legacy_task_adoption_service.dart";
+import "package:sesori_bridge/src/services/scheduled_task_occurrence_calculator.dart";
+import "package:sesori_bridge/src/services/scheduled_task_service.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
+import "../../helpers/arming_test_support.dart";
 import "../../helpers/fake_filesystem_api.dart";
 import "../../helpers/fake_git_cli_api.dart";
 import "../../helpers/scripted_session_notices.dart";
@@ -48,6 +52,8 @@ void main() {
   late ScheduledTaskRepository tasks;
   late DutyRepository duties;
   late ScriptedSessionNotices notices;
+  late RecordingArmingMutations arming;
+  late ScheduledTaskService taskService;
   late LegacyTaskAdoptionService service;
   late String profileId;
 
@@ -60,9 +66,19 @@ void main() {
     tasks = ScheduledTaskRepository(dao: ScheduledTaskDao(database: db));
     duties = DutyRepository(dao: SesoriDutyDao(database: db));
     notices = ScriptedSessionNotices();
+    arming = RecordingArmingMutations();
+    taskService = ScheduledTaskService(
+      repository: tasks,
+      sessionRepository: _UnusedSessions(),
+      mutations: arming,
+      calculator: const ScheduledTaskOccurrenceCalculator(),
+      clock: Clock(() => now),
+    );
+    addTearDown(taskService.dispose);
     service = LegacyTaskAdoptionService(
       duties: duties,
       tasks: tasks,
+      taskService: taskService,
       projects: singlePluginProjectRepository(
         projectsDao: db.projectsDao,
         sessionDao: db.sessionDao,
@@ -161,8 +177,30 @@ void main() {
 
   test("adopts every task as a duty of the orchestrator that needs an owner, and turns the task off", () async {
     await addFixtureTasks();
+    final reviewTask = (await tasks.listUncompleted()).firstWhere((task) => task.definition.name == "Review");
+    await insertTestSession(
+      db: db,
+      sessionId: "review-session",
+      backendSessionId: "backend-review",
+      pluginId: "claude",
+      projectId: "/work/app",
+      isDedicated: false,
+      createdAt: 1,
+      worktreePath: null,
+      baseBranch: null,
+      baseCommit: null,
+      agent: null,
+      agentModel: null,
+    );
+    await tasks.setTargetSession(task: reviewTask, sessionId: "review-session");
+    var changes = 0;
+    final subscription = taskService.changes.listen((_) => changes++);
+    addTearDown(subscription.cancel);
 
     await service.adopt(profileId: profileId);
+    await pumpEventQueue();
+    expect(changes, 1, reason: "apps listing the tasks hear they are off");
+    expect(arming.armedSessionIds, ["review-session"]);
 
     final byName = {for (final duty in await duties.ofProfile(profileId: profileId)) duty.name: duty};
     expect(byName.keys, unorderedEquals(["Morning summary", "Review", "Triage CI"]));
@@ -251,4 +289,9 @@ void main() {
     expect(notices.outcomes, [SessionNoticeOutcome.dropped, SessionNoticeOutcome.sent]);
     expect(await duties.needingReassignment(), isEmpty);
   });
+}
+
+class _UnusedSessions() implements SessionRepository {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

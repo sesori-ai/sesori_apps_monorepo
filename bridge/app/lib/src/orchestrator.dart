@@ -1045,6 +1045,7 @@ class Orchestrator({
     final legacyTaskAdoptionService = LegacyTaskAdoptionService(
       duties: dutyRepository,
       tasks: scheduledTaskRepository,
+      taskService: scheduledTaskService,
       projects: projectRepository,
       agents: _sesoriAgents,
       notices: sessionNoticeService,
@@ -1365,6 +1366,7 @@ class Orchestrator({
       mcpAuthenticationService: mcpAuthenticationService,
       scheduledTaskService: scheduledTaskService,
       scheduledTaskRunService: scheduledTaskRunService,
+      dutyService: dutyService,
       pullRequestWatchesChanged: pullRequestWatchService.watchesChanged,
       scheduledTaskTimer: scheduledTaskTimer,
       scheduledTaskFailurePushListener: scheduledTaskFailurePushListener,
@@ -1526,6 +1528,7 @@ class OrchestratorSession._({
   required final McpAuthenticationService _mcpAuthenticationService,
   required final ScheduledTaskService _scheduledTaskService,
   required final ScheduledTaskRunService _scheduledTaskRunService,
+  required final DutyService _dutyService,
   required Stream<Set<String>> pullRequestWatchesChanged,
   required final ScheduledTaskTimerListener _scheduledTaskTimer,
   required final ScheduledTaskFailurePushListener _scheduledTaskFailurePushListener,
@@ -2067,6 +2070,7 @@ class OrchestratorSession._({
       attempt(_projectGlossaryPopulationService.dispose),
       attempt(_scheduledTaskService.dispose),
       attempt(_scheduledTaskRunService.dispose),
+      attempt(_dutyService.dispose),
       // Kills running commands so shutdown does not wait out their timeout.
       attempt(_scheduledCommandService.dispose),
       attempt(_agentApprovalRepository.dispose),

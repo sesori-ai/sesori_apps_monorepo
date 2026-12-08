@@ -9,6 +9,7 @@ import "../repositories/models/session_notice.dart";
 import "../repositories/project_repository.dart";
 import "../repositories/scheduled_task_repository.dart";
 import "../repositories/sesori_agent_repository.dart";
+import "scheduled_task_service.dart";
 import "session_notice_service.dart";
 import "work_list_service.dart";
 
@@ -21,6 +22,7 @@ import "work_list_service.dart";
 class LegacyTaskAdoptionService({
   required final DutyRepository _duties,
   required final ScheduledTaskRepository _tasks,
+  required final ScheduledTaskService _taskService,
   required final ProjectRepository _projects,
   required final SesoriAgentRepository _agents,
   required final SessionNoticeService _notices,
@@ -30,43 +32,49 @@ class LegacyTaskAdoptionService({
   /// orchestrator and marked as needing an owner, then turns the task off.
   /// The task's name and prompt are kept as written, and its command runs
   /// before each fire in the folder it ran in. All of it lands in one
-  /// transaction, so no task both runs as a task and fires as a duty.
-  Future<void> adopt({required String profileId}) => _duties.transaction(
-    action: () async {
-      final now = _clock.now();
-      final tasks = await _tasks.listUncompleted();
-      for (final task in tasks) {
-        final definition = task.definition;
-        final folder = await _projects.projectPath(projectId: definition.projectId);
-        await _duties.create(
-          profileId: profileId,
-          ownerAgentId: null,
-          name: definition.name,
-          label: null,
-          cadence: DutyCadence.scheduled(schedule: definition.schedule, timeZone: definition.timeZone),
-          template: WorkTemplate(
-            name: _cut(text: definition.name.trim(), max: WorkListService.maxNameLength),
-            summary: _cut(
-              text: _origin(definition: definition, folder: folder),
-              max: WorkListService.maxSummaryLength,
-            ),
-            details: switch (_promptText(prompt: definition.prompt)) {
-              final text? => _cut(text: text, max: WorkListService.maxDetailsLength),
-              null => null,
-            },
-            subtasks: const [],
-            command: _command(task: task, folder: folder),
+  /// transaction, so no task both runs as a task and fires as a duty; apps
+  /// that list the tasks hear of it once it is stored.
+  Future<void> adopt({required String profileId}) async {
+    final targetSessionIds = await _duties.transaction(action: () => _adoptAll(profileId: profileId));
+    await _taskService.announceTurnedOff(targetSessionIds: targetSessionIds);
+  }
+
+  /// Returns the sessions the adopted same-session tasks continued.
+  Future<Set<String>> _adoptAll({required String profileId}) async {
+    final now = _clock.now();
+    final tasks = await _tasks.listUncompleted();
+    for (final task in tasks) {
+      final definition = task.definition;
+      final folder = await _projects.projectPath(projectId: definition.projectId);
+      await _duties.create(
+        profileId: profileId,
+        ownerAgentId: null,
+        name: definition.name,
+        label: null,
+        cadence: DutyCadence.scheduled(schedule: definition.schedule, timeZone: definition.timeZone),
+        template: WorkTemplate(
+          name: _cut(text: definition.name.trim(), max: WorkListService.maxNameLength),
+          summary: _cut(
+            text: _origin(definition: definition, folder: folder),
+            max: WorkListService.maxSummaryLength,
           ),
-          enabled: task.enabled,
-          nextDueAt: task.nextDueAt,
-          needsReassignment: true,
-          now: now,
-        );
-        await _tasks.setEnabled(taskId: task.id, enabled: false, nextDueAt: null, now: now);
-      }
-      Log.i("Adopted ${tasks.length} scheduled tasks as duties of Sesori profile $profileId");
-    },
-  );
+          details: switch (_promptText(prompt: definition.prompt)) {
+            final text? => _cut(text: text, max: WorkListService.maxDetailsLength),
+            null => null,
+          },
+          subtasks: const [],
+          command: _command(task: task, folder: folder),
+        ),
+        enabled: task.enabled,
+        nextDueAt: task.nextDueAt,
+        needsReassignment: true,
+        now: now,
+      );
+      await _tasks.setEnabled(taskId: task.id, enabled: false, nextDueAt: null, now: now);
+    }
+    Log.i("Adopted ${tasks.length} scheduled tasks as duties of Sesori profile $profileId");
+    return {for (final task in tasks) ?task.targetSessionId};
+  }
 
   /// Tells each orchestrator, after its turn, which adopted duties still
   /// need an owner, in one notice per profile. The duties are marked told

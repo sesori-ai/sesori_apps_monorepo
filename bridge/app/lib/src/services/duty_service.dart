@@ -85,8 +85,9 @@ class DutyService({
   /// Serializes passes, so no two fire the same duty.
   final ParallelLock _lock = ParallelLock(maxParallelOperations: 1);
 
-  /// The duties whose command runs now, before they fire.
-  final Set<String> _commandRuns = {};
+  /// The duties whose command runs now, before they fire, by duty id.
+  final Map<String, Future<void>> _commandRuns = {};
+  bool _disposing = false;
 
   /// Creates a duty of the calling orchestrator's profile, given to [owner].
   Future<SesoriDuty> createDuty({
@@ -273,12 +274,18 @@ class DutyService({
   /// crash meanwhile fires it again after the restart; later passes leave it
   /// to this run.
   void _startCommand({required SesoriDuty duty, required WorkCommand command}) {
-    if (!_commandRuns.add(duty.id)) return;
-    unawaited(
-      _runCommandThenFire(duty: duty, command: command).whenComplete(() {
-        _commandRuns.remove(duty.id);
-      }),
-    );
+    if (_commandRuns.containsKey(duty.id)) return;
+    _commandRuns[duty.id] = _runCommandThenFire(duty: duty, command: command).whenComplete(() {
+      _commandRuns.remove(duty.id);
+    });
+  }
+
+  /// Waits for the running commands, which the command service's own
+  /// dispose stops; a duty whose command the shutdown stopped does not fire
+  /// and stays due for the next start.
+  Future<void> dispose() async {
+    _disposing = true;
+    await Future.wait(_commandRuns.values.toList());
   }
 
   Future<void> _runCommandThenFire({required SesoriDuty duty, required WorkCommand command}) async {
@@ -291,6 +298,7 @@ class DutyService({
         command: command.command,
         workingDirectory: command.workingDirectory,
       );
+      if (_disposing) return;
       final fired = await _fire(
         dutyId: duty.id,
         now: _now(),

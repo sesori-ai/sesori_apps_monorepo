@@ -392,6 +392,38 @@ void main() {
     expect((await duties.get(dutyId: duty.id))?.nextDueAt, DateTime.utc(2026, 12, 9, 7));
   });
 
+  test("a duty whose command a shutdown stops does not fire and stays due", () async {
+    final duty = await duties.create(
+      profileId: orchestrator.profileId,
+      ownerAgentId: null,
+      name: "Triage CI",
+      label: null,
+      cadence: const DutyCadence.scheduled(schedule: _daily, timeZone: _zone),
+      template: const WorkTemplate(
+        name: "Triage CI",
+        summary: null,
+        details: null,
+        subtasks: [],
+        command: WorkCommand(command: "gh run list", workingDirectory: "/work/app"),
+      ),
+      enabled: true,
+      nextDueAt: DateTime.utc(2026, 12, 8, 7),
+      needsReassignment: false,
+      now: now,
+    );
+    final commandEnds = Completer<void>();
+    commands.beforeResult = () => commandEnds.future;
+    await runDueAt(at: DateTime.utc(2026, 12, 8, 7, 0, 20));
+
+    final disposed = service.dispose();
+    commandEnds.complete();
+    await disposed;
+
+    expect(await work.itemsOf(sessionId: "orchestrator-a"), isEmpty);
+    expect(notices.sent, isEmpty);
+    expect((await duties.get(dutyId: duty.id))?.nextDueAt, DateTime.utc(2026, 12, 8, 7));
+  });
+
   test("a one-off duty fires once and a disabled duty not at all", () async {
     final once = await service.createDuty(
       caller: _sesori,
