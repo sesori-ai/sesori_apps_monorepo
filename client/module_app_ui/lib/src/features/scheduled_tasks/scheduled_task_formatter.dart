@@ -8,7 +8,8 @@ import "../../l10n/app_localizations.dart";
 /// run outcomes. Times read in the task zone's wall clock from the bridge's
 /// UTC-plus-offset pairs, so the app needs no time-zone database.
 class ScheduledTaskFormatter({required final AppLocalizations loc, required final DateTime Function() now}) {
-  late final DateFormat _time = DateFormat.jm(loc.localeName);
+  // The device clock style (24-hour or not), as the rest of the app shows times.
+  late final DateFormat _time = DateFormat(PregoSystemDatePatterns.patterns["jm"] ?? "jm", loc.localeName);
   late final DateFormat _date = DateFormat.MMMd(loc.localeName);
   late final DateFormat _dateWithYear = DateFormat.yMMMd(loc.localeName);
   late final DateFormat _weekday = DateFormat.E(loc.localeName);

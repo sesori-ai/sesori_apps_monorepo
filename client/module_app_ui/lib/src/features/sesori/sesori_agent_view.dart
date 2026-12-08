@@ -170,20 +170,13 @@ class const _TalkTab({required final AgentDetailLoaded loaded, required final Vo
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text.rich(
-                    TextSpan(
-                      children: [
-                        TextSpan(
-                          text: switch (message.direction) {
-                            SesoriMessageDirection.toAgent => sesoriName,
-                            SesoriMessageDirection.toSesori => agent.name,
-                          },
-                          style: prego.textTheme.textMd.bold,
-                        ),
-                        TextSpan(text: " · ${message.text}"),
-                      ],
-                    ),
-                    style: prego.textTheme.textMd.regular.copyWith(color: prego.colors.textPrimary),
+                  // Agents write Markdown; the speaker leads its first line.
+                  SesoriAgentMarkdown(
+                    data:
+                        "**${switch (message.direction) {
+                          SesoriMessageDirection.toAgent => sesoriName,
+                          SesoriMessageDirection.toSesori => agent.name,
+                        }}** · ${message.text}",
                   ),
                   if (message.sentAt == null)
                     Padding(
