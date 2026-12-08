@@ -429,7 +429,8 @@ class SessionDetailLoadedView extends StatelessWidget {
       stoppingBackgroundCommandIds: state.stoppingBackgroundCommandIds,
       onStopBackgroundCommands: readOnly
           ? null
-          : () => unawaited(context.read<SessionDetailCubit>().stopBackgroundCommands()),
+          : ({required commandIds}) =>
+                unawaited(context.read<SessionDetailCubit>().stopBackgroundCommands(commandIds: commandIds)),
       interruptedTurn: state.interruptedTurn,
       onContinueInterruptedTurn: readOnly || !state.interaction.canInteract
           ? null

@@ -735,7 +735,8 @@ void main() {
         ).thenAnswer((_) async => ApiResponse.success(const StopBackgroundCommandResponse.stopped()));
         final (cubit, tracker) = await loadedCubit();
 
-        await cubit.stopBackgroundCommands();
+        // "gone" stands for a frozen row's command that already ended.
+        await cubit.stopBackgroundCommands(commandIds: const ["b1", "b2", "gone"]);
         expect(stopping(cubit), {"b1", "b2"});
         verify(() => mockSessionRepository.stopBackgroundCommand(sessionId: sessionId, commandId: "b1")).called(1);
         verify(() => mockSessionRepository.stopBackgroundCommand(sessionId: sessionId, commandId: "b2")).called(1);
@@ -767,16 +768,14 @@ void main() {
         final subscription = cubit.noticeStream.listen(notices.add);
         addTearDown(subscription.cancel);
 
-        await cubit.stopBackgroundCommands();
+        await cubit.stopBackgroundCommands(commandIds: const ["b1", "b2"]);
         await pumpEventQueue();
 
         expect(stopping(cubit), isEmpty);
         expect(notices, [
-          isA<SessionDetailBackgroundCommandStopFailed>().having(
-            (notice) => notice.reason,
-            "reason",
-            "Claude Code refused to stop this command.",
-          ),
+          isA<SessionDetailBackgroundCommandStopFailed>()
+              .having((notice) => notice.count, "count", 2)
+              .having((notice) => notice.reason, "reason", "Claude Code refused to stop this command."),
         ]);
       });
     });

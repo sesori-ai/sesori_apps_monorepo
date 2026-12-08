@@ -3304,17 +3304,17 @@ abstract class AppLocalizations {
   /// **'Stop'**
   String get transcriptBackgroundCommandsStop;
 
-  /// Title of the notice shown when stopping a background command failed or the harness refused; the harness's reason, or sessionBackgroundCommandStopFailedBody, follows as the body.
+  /// Title of the notice shown when stopping background commands failed or the harness refused; the harness's reason, or sessionBackgroundCommandStopFailedBody, follows as the body.
   ///
   /// In en, this message translates to:
-  /// **'Could not stop the command'**
-  String get sessionBackgroundCommandStopFailed;
+  /// **'{count, plural, =1{Could not stop the command} other{Could not stop {count} commands}}'**
+  String sessionBackgroundCommandStopFailed(int count);
 
-  /// Body of the stop-failed notice when the stop failed on the way and the harness gave no reason.
+  /// Body of the stop-failed notice when the stops failed on the way and the harness gave no reason.
   ///
   /// In en, this message translates to:
-  /// **'It may still be running. Reconnect and try again.'**
-  String get sessionBackgroundCommandStopFailedBody;
+  /// **'{count, plural, =1{It may still be running. Reconnect and try again.} other{They may still be running. Reconnect and try again.}}'**
+  String sessionBackgroundCommandStopFailedBody(int count);
 
   /// First line of the transcript's live row while only sub-agents work and the main agent does nothing itself. The elapsed time may follow after ' · ', e.g. '2 sub-agents running in the background · 3m 05s'.
   ///

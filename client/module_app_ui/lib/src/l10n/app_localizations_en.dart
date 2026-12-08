@@ -1862,10 +1862,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String get transcriptBackgroundCommandsStop => 'Stop';
 
   @override
-  String get sessionBackgroundCommandStopFailed => 'Could not stop the command';
+  String sessionBackgroundCommandStopFailed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Could not stop $count commands',
+      one: 'Could not stop the command',
+    );
+    return '$_temp0';
+  }
 
   @override
-  String get sessionBackgroundCommandStopFailedBody => 'It may still be running. Reconnect and try again.';
+  String sessionBackgroundCommandStopFailedBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'They may still be running. Reconnect and try again.',
+      one: 'It may still be running. Reconnect and try again.',
+    );
+    return '$_temp0';
+  }
 
   @override
   String transcriptSubAgentsRunning(int count) {

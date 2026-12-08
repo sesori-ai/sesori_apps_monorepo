@@ -890,8 +890,8 @@ state.
   only the active list's Pinned group precedes it. In the project picker and Settings › Projects,
   projects with running roots remain ahead of inactive projects and order by
   the latest effective activity among their running roots, then project ID.
-  Running means main-agent work, retry, or a background task (a running
-  sub-agent or a background command); awaiting-input
+  Running means main-agent work, retry, or a running sub-agent; a background
+  command alone does not make a root Running; awaiting-input
   alone does not promote a project. A missing root marker falls back to that
   root's updated time; an older bridge omitting active-root ordering facts falls
   back to the project's updated time. Inactive projects retain updated-time,

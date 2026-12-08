@@ -108,7 +108,7 @@ class const SessionDetailMessageList({
   required final Set<String> stoppingBackgroundCommandIds,
 
   /// Stops the stoppable [backgroundCommands]; null on a surface that cannot.
-  required final VoidCallback? onStopBackgroundCommands,
+  required final void Function({required List<String> commandIds})? onStopBackgroundCommands,
 
   /// How the transcript ends the turn a bridge stop cut off.
   required final InterruptedTurnView interruptedTurn,
@@ -2194,7 +2194,16 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
               commands: commands,
               sinceMs: sinceMs,
               stopping: _stoppingAll(commands: commands),
-              onStop: _canStopAny(commands: commands) ? widget.onStopBackgroundCommands : null,
+              onStop: switch (widget.onStopBackgroundCommands) {
+                // The row's own commands, which a detached reader sees frozen.
+                final onStop? when _canStopAny(commands: commands) => () => onStop(
+                  commandIds: [
+                    for (final command in commands)
+                      if (command.stoppable) command.id,
+                  ],
+                ),
+                _ => null,
+              },
             ),
             TranscriptActivityIdle() => null,
           },

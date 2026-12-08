@@ -73,7 +73,7 @@ class _SessionDetailMessageListHarnessState() extends State<_SessionDetailMessag
   bool _mainAgentRunning = false;
   List<ActiveSessionBackgroundCommand> _backgroundCommands = const [];
   Set<String> _stoppingBackgroundCommandIds = const {};
-  int stopBackgroundCommandTaps = 0;
+  final List<List<String>> stopBackgroundCommandTaps = [];
   List<Session> _children = const [];
   Map<String, SessionStatus> _childStatuses = const {};
   bool _isLoadingOlderMessages = false;
@@ -379,7 +379,7 @@ class _SessionDetailMessageListHarnessState() extends State<_SessionDetailMessag
           mainAgentRunning: _mainAgentRunning,
           backgroundCommands: _backgroundCommands,
           stoppingBackgroundCommandIds: _stoppingBackgroundCommandIds,
-          onStopBackgroundCommands: () => stopBackgroundCommandTaps++,
+          onStopBackgroundCommands: ({required commandIds}) => stopBackgroundCommandTaps.add(commandIds),
           interruptedTurn: _interruptedTurn,
           onContinueInterruptedTurn: () async {
             continueTaps++;
@@ -4077,7 +4077,9 @@ void main() {
       expect(find.text("caffeinate -dimsu -t 7100"), findsOneWidget);
 
       await tester.tap(find.text("Stop"));
-      expect(harness.stopBackgroundCommandTaps, 1);
+      expect(harness.stopBackgroundCommandTaps, [
+        ["b1"],
+      ]);
 
       // A stop on its way spins and takes no tap.
       harness.setBackgroundCommands(commands: [command], stopping: const {"b1"});
