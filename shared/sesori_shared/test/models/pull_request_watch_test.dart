@@ -37,6 +37,13 @@ void main() {
     expect(SessionPullRequestWatch.fromJson(watch.toJson()), watch);
   });
 
+  test("a merged status from an older bridge reads as not auto-merged", () {
+    expect(
+      PullRequestWatchStatus.fromJson(const {"kind": "merged", "mergedAt": 1764000000000}),
+      const PullRequestWatchStatus.merged(mergedAt: 1764000000000, autoMerged: false),
+    );
+  });
+
   test("a status kind or reason from a newer bridge reads as unknown", () {
     expect(
       SessionPullRequestWatch.fromJson(watchJson(status: {"kind": "queued"})).status,
