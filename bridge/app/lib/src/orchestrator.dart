@@ -515,6 +515,7 @@ class Orchestrator({
       wakeUps: sessionWakeUps,
       pullRequestWatches: pullRequestWatches,
       settings: _bridgeSettingsRepository,
+      agents: _sesoriAgents,
       resetBuffer: quotaResetBuffer,
     );
     final archivedSessionValidator = ArchivedSessionValidator(sessionRepository: sessionRepository);
@@ -980,6 +981,7 @@ class Orchestrator({
       sessions: sessionRepository,
       settings: _bridgeSettingsRepository,
       approvals: toolGroupApprovalService,
+      agents: _sesoriAgents,
     );
     final ghCliApi = GhCliApi(commandExecutor: ProcessRunnerCommandExecutor(processRunner: _processRunner));
     const pullRequestActivity = PullRequestActivityCalculator();

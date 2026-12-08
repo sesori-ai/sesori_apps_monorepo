@@ -155,8 +155,13 @@ class FakeHost({required final MemoryStore records}) implements SesoriToolHost {
   SesoriToolNoticeOutcome? forcedOutcome;
   final List<void Function()> _held = [];
 
-  @override
   bool enabled = true;
+
+  /// Sessions served while the group is off, as Sesori's own sessions are.
+  final Set<String> alwaysServed = {};
+
+  @override
+  bool serves({required String sessionId}) => enabled || alwaysServed.contains(sessionId);
 
   final StreamController<bool> _enabledChanges = StreamController<bool>.broadcast(sync: true);
 

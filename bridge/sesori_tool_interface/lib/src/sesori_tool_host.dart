@@ -8,11 +8,12 @@ abstract interface class SesoriToolHost() {
   /// The group's records.
   SesoriToolStore get store;
 
-  /// Whether the user has the group on. While it is off, sessions are not
-  /// offered its tools, so the group should pause work it does on its own.
-  bool get enabled;
+  /// Whether [sessionId] is granted the group now: while the user has it on,
+  /// and always for a session of Sesori's own that the group serves. The
+  /// group should pause work it does on its own for any other session.
+  bool serves({required String sessionId});
 
-  /// [enabled]'s new value each time it changes.
+  /// Whether the user has the group on, each time that changes.
   Stream<bool> get enabledChanges;
 
   /// Sends Sesori's message into [sessionId] once [timing] allows: [summary]

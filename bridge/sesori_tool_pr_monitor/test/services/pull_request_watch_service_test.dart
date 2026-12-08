@@ -471,6 +471,19 @@ void main() {
     expect(h.snapshots.fetches, hasLength(fetches + 1));
   });
 
+  test("while the group is off, a PR still polls for a session the host always serves", () async {
+    await h.watch(sessionId: "s1");
+    h
+      ..now = h.now.add(const Duration(minutes: 5))
+      ..host.enabled = false
+      ..host.alwaysServed.add("s1");
+    final fetches = h.snapshots.fetches.length;
+    final listener = PullRequestPollListener(service: h.service, host: h.host)..start();
+    await pumpEventQueue();
+    await listener.dispose();
+    expect(h.snapshots.fetches, hasLength(fetches + 1));
+  });
+
   test("toggling the group republishes every watched session, polling first when it comes back on", () async {
     await h.watch(sessionId: "s1");
     final changes = <Set<String>>[];

@@ -29,6 +29,7 @@ import "package:test/test.dart";
 
 import "../../helpers/in_memory_bridge_settings_api.dart";
 import "../../helpers/plugin_runtime_test_support.dart";
+import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/session_interruption_test_support.dart";
 import "../../helpers/test_database.dart";
 import "../routing/routing_test_helpers.dart" show RequestHandlerTestMatching, makeRequest;
@@ -68,6 +69,7 @@ void main() {
       interruptions: const NoSessionInterruptions(),
       pullRequestWatches: createTestPullRequestWatches(database: db),
       settings: await loadTestBridgeSettings(config: null),
+      agents: await loadTestSesoriAgents(database: db),
       resetBuffer: const Duration(minutes: 2),
     );
     now = observed;
@@ -398,6 +400,7 @@ void main() {
       interruptions: interruptions,
       pullRequestWatches: createTestPullRequestWatches(database: db),
       settings: await loadTestBridgeSettings(config: null),
+      agents: await loadTestSesoriAgents(database: db),
       resetBuffer: const Duration(minutes: 2),
     );
     Future<List<SessionInterruption?>> project() async {

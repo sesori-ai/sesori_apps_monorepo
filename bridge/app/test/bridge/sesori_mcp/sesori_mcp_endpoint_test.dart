@@ -223,6 +223,7 @@ void main() {
             sessions: sessions,
             settings: BridgeSettingsRepository(defaultEditorApi: null, api: InMemoryBridgeSettingsApi(config: "{}")),
             approvals: toolGroupApprovals,
+            agents: await loadTestSesoriAgents(database: db),
           ),
         ),
       ],

@@ -2,8 +2,10 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Plugi
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 
 import "../../repositories/bridge_settings_repository.dart";
+import "../../repositories/models/sesori_tool_group_ids.dart";
 import "../../repositories/models/session_notice.dart";
 import "../../repositories/models/session_operation.dart";
+import "../../repositories/sesori_agent_repository.dart";
 import "../../repositories/session_repository.dart";
 import "../../services/session_notice_service.dart";
 import "../../services/tool_group_approval_service.dart";
@@ -17,12 +19,17 @@ class BridgeSesoriToolHostImpl({
   required final SessionRepository _sessions,
   required final BridgeSettingsRepository _settings,
   required final ToolGroupApprovalService _approvals,
+  required final SesoriAgentRepository _agents,
 }) implements SesoriToolHost {
   @override
   SesoriToolStore get store => _store;
 
+  /// As the session's grant: the toggle, or the group being one Sesori's own
+  /// sessions always get.
   @override
-  bool get enabled => _settings.currentSettings.toolGroupEnabled(id: _groupId);
+  bool serves({required String sessionId}) =>
+      _settings.currentSettings.toolGroupEnabled(id: _groupId) ||
+      (SesoriToolGroupIds.pivot.contains(_groupId) && _agents.isPivotSession(sessionId: sessionId));
 
   @override
   Stream<bool> get enabledChanges => _settings.settingsChanges

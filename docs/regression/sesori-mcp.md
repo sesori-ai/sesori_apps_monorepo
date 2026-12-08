@@ -53,6 +53,9 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   on when it was minted, and `mint()` returns null when none is. `tools/list` and the `initialize` instructions cover
   only those groups, and a call to another group's tool is the same -32602 "Unknown tool" as a name that does not
   exist. A change applies to launches after it. With the `tasks` group off, scheduled runs get no improvement note.
+- Once Sesori is set up, every launch also mints `wake_ups` and `pr_monitor`, even with `agent-tools` off. A session
+  Sesori runs itself (its orchestrator or one of its agents) gets those two groups and only those; any other session
+  is narrowed back to the groups on at each call, so the toggle rule above still holds for it.
 - A group with a guide (today `pr_monitor`) adds `get_guide` to `tools/list`, whose `topic` enum names only the token's
   groups that have one; an unknown topic is an `isError` result, and a token without such a group lists no `get_guide`.
   The `initialize` instructions and the `get_guide` description name the matching skill under each harness's spelling

@@ -38,6 +38,9 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
   goes out, and the watches stay stored; they are left out of `Session.pullRequestWatches` and
   `GET /pull-request-watches`. Turning the group off republishes every watched session at once; turning it on polls
   the due PRs first, then republishes them, so they come back with fresh statuses.
+- A session Sesori runs itself (its orchestrator or one of its agents) keeps the group whatever the toggles say, as
+  its token does: while the toggle is off, a PR it watches still polls and reports, and its watches stay listed.
+  Reports advance per PR, so another session watching the same PR hears it too.
 - A watch belongs to the caller's root session, as wake-ups do, so a sub-agent's watch reports to its root. The
   bridge resolves its `gh api user` login once, retrying after a failure, before the first watch. `watch_pr` refuses
   a merged or closed PR, and a second watch from the same session answers with the first one's status. The first
@@ -265,7 +268,8 @@ Use only scratch repositories and fixture text.
 
 - A report is duplicated, delivered to the wrong session, lost on an ordinary restart, or delayed by the quiet window
   when it should be urgent; running-CI progress produces reports.
-- A PR is polled twice a minute, or a disabled group still polls, lists its tools or shows watches in the app.
+- A PR is polled twice a minute, or a disabled group still polls, lists its tools or shows watches in the app for
+  sessions Sesori does not run; or a session Sesori runs offers `watch_pr` while its watches never poll.
 - A failed delivery advances the baseline, or a prefixed reply shows as new feedback.
 - A merge is not pinned to the head, goes ahead after a poll saw the PR retargeted to another base, carries a body,
   is retried on an unchanged PR, or an unknown outcome is retried without reconciling.
