@@ -17,8 +17,8 @@ enum PullRequestWatchStage() {
   /// Ready, and auto-merge will merge it.
   mergesAutomatically,
 
-  /// Merged since the computer's local midnight.
-  mergedToday;
+  /// Merged, however it was merged.
+  merged;
 
   /// The stage of a pull request in [status]. A reason the agent handles wins
   /// over ready to merge, because the pull request is not really mergeable
@@ -29,7 +29,7 @@ enum PullRequestWatchStage() {
       toMerge,
     PullRequestWatchStatusNeedsYou() || PullRequestWatchStatusWaiting() || PullRequestWatchStatusUnknown() => waiting,
     PullRequestWatchStatusReady() => mergesAutomatically,
-    PullRequestWatchStatusMerged() => mergedToday,
+    PullRequestWatchStatusMerged() => merged,
   };
 
   /// Whether the agent handles [need] on its own.

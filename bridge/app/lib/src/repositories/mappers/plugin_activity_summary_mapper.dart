@@ -43,6 +43,9 @@ String? _commandSummary({required String? command}) {
   final lines = command.trim().split("\n");
   final first = lines.first.trimRight();
   if (first.isEmpty) return null;
-  if (first.length > _commandSummaryLimit) return "${first.substring(0, _commandSummaryLimit)}\u2026";
+  // By runes, so the cut never splits a surrogate pair.
+  if (first.runes.length > _commandSummaryLimit) {
+    return "${String.fromCharCodes(first.runes.take(_commandSummaryLimit))}\u2026";
+  }
   return lines.length > 1 ? "$first \u2026" : first;
 }

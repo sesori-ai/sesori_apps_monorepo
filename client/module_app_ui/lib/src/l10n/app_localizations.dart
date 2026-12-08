@@ -3988,6 +3988,12 @@ abstract class AppLocalizations {
   /// **'Archive'**
   String get sessionListArchive;
 
+  /// Session menu entry on a recurring task's run that opens the task page listing all its runs.
+  ///
+  /// In en, this message translates to:
+  /// **'Past runs'**
+  String get sessionListPastRuns;
+
   /// No description provided for @sessionListMarkRead.
   ///
   /// In en, this message translates to:
@@ -6760,7 +6766,7 @@ abstract class AppLocalizations {
   /// **'Merges automatically'**
   String get pullRequestWatchStageMergesAutomatically;
 
-  /// Status of a watched pull request merged today.
+  /// Status of a watched pull request that has merged; also the heading of those pull requests, which outside a session holds only those merged today.
   ///
   /// In en, this message translates to:
   /// **'Merged'**
@@ -6795,12 +6801,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Waiting'**
   String get pullRequestWatchesGroupWaiting;
-
-  /// Heading of the pull requests merged since the computer's local midnight.
-  ///
-  /// In en, this message translates to:
-  /// **'Merged today'**
-  String get pullRequestWatchesGroupMergedToday;
 
   /// Why the agent is on a watched pull request: a check failed. Starts the list of reasons after Agent on it.
   ///
@@ -6843,6 +6843,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Auto-merge'**
   String get pullRequestWatchAutoMergeMark;
+
+  /// Quiet mark on a merged pull request that the bridge's auto-merge merged, not someone by hand.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-merged'**
+  String get pullRequestWatchAutoMergedMark;
 
   /// Switch in a watched pull request's detail card: when on, the bridge merges it once it is ready.
   ///

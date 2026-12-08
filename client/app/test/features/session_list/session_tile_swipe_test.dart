@@ -49,6 +49,7 @@ void main() {
           onSessionMarkedUnread: ({required context, required session}) => markedUnread.add(session.id),
           openSession: _openNothing,
           createSessionSearch: _searchNothing,
+          openTaskRuns: _openNoTaskRuns,
         ),
         session: session,
       ),
@@ -254,3 +255,5 @@ SessionSearchCubit _searchNothing({
   required ProjectInventoryService projectInventory,
   required String? excludedSessionId,
 }) => throw UnimplementedError("These tests do not send sessions");
+
+void _openNoTaskRuns({required BuildContext context, required String taskId}) {}

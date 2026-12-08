@@ -27,7 +27,7 @@ class const SessionPullRequestMark({
     final stage = PullRequestWatchStage.of(status: lead.status);
     final look = pullRequestWatchLook(context: context, stage: stage);
     final tinted = switch (stage) {
-      PullRequestWatchStage.toMerge || PullRequestWatchStage.mergedToday => true,
+      PullRequestWatchStage.toMerge || PullRequestWatchStage.merged => true,
       PullRequestWatchStage.agentOnIt ||
       PullRequestWatchStage.waiting ||
       PullRequestWatchStage.mergesAutomatically => false,

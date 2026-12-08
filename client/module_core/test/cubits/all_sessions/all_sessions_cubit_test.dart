@@ -295,6 +295,88 @@ void main() {
     });
   });
 
+  group("recurring task runs", () {
+    Session run({
+      required String id,
+      required int createdAt,
+      int? updatedAt,
+      String taskId = "daily",
+      ScheduledTaskKind kind = ScheduledTaskKind.recurring,
+    }) => testSession(id: id, createdAt: createdAt, updatedAt: updatedAt ?? createdAt, title: "Run $id").copyWith(
+      projectID: "one",
+      scheduledTask: SessionScheduledTaskMark(taskId: taskId, name: "Task $taskId", kind: kind),
+    );
+
+    test("fold into the newest run's row, which stands for the task", () {
+      bridge.sessions = [
+        // Continued by the user, so listed first, but not the newest run.
+        run(id: "r1", createdAt: 10, updatedAt: 40),
+        run(id: "r3", createdAt: 30),
+        _session(id: "plain", updatedAt: 25),
+        run(id: "w2", createdAt: 22, taskId: "weekly"),
+        run(id: "r2", createdAt: 20),
+        run(id: "o2", createdAt: 15, taskId: "once", kind: ScheduledTaskKind.once),
+        run(id: "o1", createdAt: 12, taskId: "once", kind: ScheduledTaskKind.once),
+      ];
+      withCubit((cubit, async) {
+        expect(ids(cubit), ["r3", "plain", "w2", "o2", "o1"]);
+        expect([for (final row in cubit.state.rows) row.recurringTaskId], ["daily", null, "weekly", null, null]);
+      });
+    });
+
+    test("an older run keeps its own row while pinned, working, waiting or cut off, then folds back", () {
+      bridge.sessions = [
+        run(id: "r5", createdAt: 50),
+        run(id: "r4", createdAt: 40),
+        run(id: "r3", createdAt: 30),
+        run(id: "r2", createdAt: 20).copyWith(
+          interruption: const SessionInterruption(afterMessageId: "m1", unacknowledged: true),
+        ),
+        run(id: "r1", createdAt: 10).copyWith(pinOrder: 1),
+        run(id: "r0", createdAt: 5),
+      ];
+      activity.emitSessionActivity({
+        "one": {
+          "r4": _running,
+          "r3": const SessionActivityInfo(
+            sending: null,
+            mainAgentRunning: false,
+            awaitingInput: true,
+            isRunning: false,
+            lastUserActivityAt: null,
+            updatedAt: null,
+          ),
+        },
+      });
+      withCubit((cubit, async) {
+        expect(ids(cubit), ["r5", "r4", "r3", "r2", "r1"]);
+        // Only the newest run stands for the task; a pinned run never does.
+        expect([for (final row in cubit.state.rows) row.recurringTaskId], ["daily", null, null, null, null]);
+
+        activity.emitSessionActivity(const {});
+        async.elapse(Duration.zero);
+        expect(ids(cubit), ["r5", "r2", "r1"]);
+      });
+    });
+
+    test("a query or a chip lists every matching run", () {
+      bridge.sessions = [run(id: "r2", createdAt: 20), run(id: "r1", createdAt: 10)];
+      withCubit((cubit, async) {
+        expect(ids(cubit), ["r2"]);
+
+        cubit.setQuery(query: "run");
+        async.elapse(SessionWindowService.queryDelay);
+        expect(ids(cubit), ["r2", "r1"]);
+        expect([for (final row in cubit.state.rows) row.recurringTaskId], [null, null]);
+
+        cubit.setQuery(query: "");
+        cubit.setQuickFilter(filter: SessionListQuickFilter.unread);
+        async.elapse(Duration.zero);
+        expect(ids(cubit), ["r2", "r1"]);
+      });
+    });
+  });
+
   test("a chip and a project filter are the window's key", () {
     bridge.sessions = [_session(id: "b", updatedAt: 2, projectId: "two"), _session(id: "a", updatedAt: 1)];
     withCubit((cubit, async) {

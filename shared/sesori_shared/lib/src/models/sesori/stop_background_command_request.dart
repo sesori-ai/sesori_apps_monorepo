@@ -27,7 +27,8 @@ sealed class StopBackgroundCommandResponse with _$StopBackgroundCommandResponse 
 
   /// The harness kept the command running.
   const factory refused({
-    /// Why, as a sentence the harness plugin wrote for the user.
+    /// Why, as a sentence for the user: the harness plugin's, or the
+    /// bridge's when the harness cannot stop a command at all.
     required String reason,
   }) = StopBackgroundCommandRefused;
 

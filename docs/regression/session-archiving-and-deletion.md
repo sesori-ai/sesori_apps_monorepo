@@ -42,7 +42,9 @@ entirely along with its transcript and its dedicated worktree.
 - Archiving a running session stops it first, the way Stop does, in every harness: the bridge stops its turn
   and the sub-agents that turn runs, waits up to five seconds, then exports and archives, so no turn keeps
   working unseen or waits on input nobody can give. Running is the Running filter's rule (the main agent
-  works, the session waits to retry, or a sub-agent runs), plus a background command still running; an idle or already archived session is not stopped,
+  works, the session waits to retry, or a sub-agent runs); a background command
+  still running also counts as work for archive-stop, though not for the Running
+  filter; an idle or already archived session is not stopped,
   and a sub-agent session is never stopped on its own archive. A stop that fails, is refused or takes longer is
   logged and the archive still completes and never hangs; the backend may then finish its cancel unseen, while
   the archived session stays out of activity and its own pending requests are cancelled as above. A worktree

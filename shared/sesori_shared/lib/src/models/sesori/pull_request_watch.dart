@@ -40,9 +40,14 @@ sealed class PullRequestWatchStatus with _$PullRequestWatchStatus {
   /// Marked ready, and auto-merge will merge it.
   const factory ready() = PullRequestWatchStatusReady;
 
-  /// Merged at [mergedAt], in UTC milliseconds. It stays listed until the
-  /// bridge's local midnight.
-  const factory merged({required int mergedAt}) = PullRequestWatchStatusMerged;
+  /// Merged at [mergedAt], in UTC milliseconds; [autoMerged] when the
+  /// bridge's own auto-merge merged it. It stays listed as long as its
+  /// session; older bridges clear it at their local midnight.
+  const factory merged({
+    required int mergedAt,
+    // COMPATIBILITY 2026-12-08 (v1.17.0): Bridges before auto-merged tracking omit it, which honestly reads as not merged by the bridge, so no mark. Remove the default once the minimum supported bridge always sends it.
+    @Default(false) bool autoMerged,
+  }) = PullRequestWatchStatusMerged;
 
   factory fromJson(Map<String, dynamic> json) => _$PullRequestWatchStatusFromJson(json);
 }
@@ -62,7 +67,7 @@ enum PullRequestWatchNeed() {
 }
 
 /// `GET /pull-request-watches`: every PR this bridge watches, for any
-/// session, merged ones included until local midnight.
+/// session, merged ones included.
 @Freezed(fromJson: true, toJson: true)
 sealed class PullRequestWatchListResponse with _$PullRequestWatchListResponse {
   const factory({required List<PullRequestWatchListItem> watches}) = _PullRequestWatchListResponse;

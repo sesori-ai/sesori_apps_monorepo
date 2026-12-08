@@ -6,7 +6,9 @@ abstract final class ClaudeShellCommandMapper() {
     return command(input: input);
   }
 
-  /// The command of a `Bash` or `Monitor` call, which both take `command`.
+  /// The `command` field of any tool call's input. Only a shell task's call
+  /// (`Bash` or `Monitor`) is ever looked up by it, so other tools' entries
+  /// are never read.
   static String? command({required Object? input}) {
     if (input case {"command": final String command} when command.isNotEmpty) return command;
     return null;

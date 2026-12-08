@@ -144,7 +144,11 @@ void main() {
     h.snapshots.enqueue(emptySnapshot.copyWith(state: PullRequestState.merged));
     await h.poll();
     expect(h.host.sent.last.guidance, contains("- Monitor stopped: PR merged"));
-    expect(h.storedStatus(sessionId: "s1"), {"kind": "merged", "mergedAt": h.now.millisecondsSinceEpoch});
+    expect(h.storedStatus(sessionId: "s1"), {
+      "kind": "merged",
+      "mergedAt": h.now.millisecondsSinceEpoch,
+      "autoMerged": false,
+    });
     expect(h.service.statusOf(sessionId: "s1").watches, isEmpty);
   });
 
@@ -182,7 +186,38 @@ void main() {
     ]);
   });
 
-  test("a merged watch stays listed without polling, across a restart, until local midnight", () async {
+  test("a merge shows at once while its report waits, and a restart still sends that report", () async {
+    await h.watch(sessionId: "s1");
+    h.host.hold = true;
+    h.snapshots.enqueue(emptySnapshot.copyWith(state: PullRequestState.merged));
+    await h.poll();
+    final mergedAt = h.now.millisecondsSinceEpoch;
+    expect(h.host.sent, isEmpty);
+    expect(h.storedStatus(sessionId: "s1"), {"kind": "merged", "mergedAt": mergedAt, "autoMerged": false});
+
+    h.host.hold = false;
+    h.service = h.build();
+    await h.service.resume();
+    h.snapshots.enqueue(emptySnapshot.copyWith(state: PullRequestState.merged));
+    await h.poll(after: const Duration(minutes: 1));
+    expect(h.host.sent.single.guidance, contains("- Monitor stopped: PR merged"));
+    expect(h.storedStatus(sessionId: "s1"), {"kind": "merged", "mergedAt": mergedAt, "autoMerged": false});
+    expect(h.service.statusOf(sessionId: "s1").watches, isEmpty);
+  });
+
+  test("a merge that get_pr_report sees first is stored as merged", () async {
+    await h.watch(sessionId: "s1");
+    h.snapshots.enqueue(emptySnapshot.copyWith(state: PullRequestState.merged));
+    expect(await h.service.report(sessionId: "s1", target: target), isA<PullRequestReportFresh>());
+    expect(h.storedStatus(sessionId: "s1"), {
+      "kind": "merged",
+      "mergedAt": h.now.millisecondsSinceEpoch,
+      "autoMerged": false,
+    });
+    expect(h.service.statusOf(sessionId: "s1").watches, isEmpty);
+  });
+
+  test("a reported merged watch stays listed without polling, across restarts and days", () async {
     await h.watch(sessionId: "s1");
     h.snapshots.enqueue(emptySnapshot.copyWith(state: PullRequestState.merged));
     await h.poll();
@@ -190,17 +225,9 @@ void main() {
 
     h.service = h.build();
     await h.service.resume();
-    await h.poll();
+    await h.poll(after: const Duration(days: 3));
     expect(h.snapshots.fetches, hasLength(fetches));
     expect(h.storedStatus(sessionId: "s1"), containsPair("kind", "merged"));
-
-    final changes = <Set<String>>[];
-    h.service.watchesChanged.listen(changes.add);
-    await h.poll(after: const Duration(days: 1));
-    expect(h.store.sessionRecords["s1"], isEmpty);
-    expect(changes, [
-      {"s1"},
-    ]);
   });
 
   test("a report whose watch ended while it waited is not sent, and a dropped one is sent again", () async {
@@ -297,7 +324,11 @@ void main() {
     final report = h.host.sent.single.guidance;
     expect(report, contains("- Resumed after the bridge restarted; this covers changes since the last report."));
     expect(report, contains("— MERGED"));
-    expect(h.storedStatus(sessionId: "s1"), {"kind": "merged", "mergedAt": h.now.millisecondsSinceEpoch});
+    expect(h.storedStatus(sessionId: "s1"), {
+      "kind": "merged",
+      "mergedAt": h.now.millisecondsSinceEpoch,
+      "autoMerged": false,
+    });
   });
 
   test("after a restart an unchanged PR stays quiet and a new comment reports after the quiet window", () async {
@@ -495,7 +526,11 @@ void main() {
       await h.poll();
       expect(h.host.sent, hasLength(2));
       expect(h.host.sent.last.guidance, isNot(contains("Auto-merge succeeded")), reason: "the notice shows once");
-      expect(h.storedStatus(sessionId: "s1"), {"kind": "merged", "mergedAt": h.now.millisecondsSinceEpoch});
+      expect(h.storedStatus(sessionId: "s1"), {
+        "kind": "merged",
+        "mergedAt": h.now.millisecondsSinceEpoch,
+        "autoMerged": true,
+      });
     });
 
     test("a get_pr_report that shows the merge result is not followed by a report repeating it", () async {
@@ -670,6 +705,23 @@ void main() {
       );
       expect(h.actions.calls, ["add label", "merge head-1"]);
       expect(h.service.statusOf(sessionId: "s1").watches.single.ready, isTrue);
+    });
+
+    test("a merge made by mark_pr_ready is stored as auto-merged", () async {
+      await h.watch(sessionId: "s1", autoMerge: true);
+      await h.service.setReady(sessionId: "s1", target: target, ready: true);
+      h.snapshots.enqueue(ready.copyWith(state: PullRequestState.merged));
+      await h.poll();
+      expect(h.storedStatus(sessionId: "s1"), containsPair("autoMerged", true));
+    });
+
+    test("a PR merged by hand while auto-merge is on is not stored as auto-merged", () async {
+      await h.watch(sessionId: "s1", autoMerge: true);
+      h.actions.mergeOutcome = const PullRequestMergeRejected(reason: "Required review is missing", cause: null);
+      await h.service.setReady(sessionId: "s1", target: target, ready: true);
+      h.snapshots.enqueue(ready.copyWith(state: PullRequestState.merged));
+      await h.poll();
+      expect(h.storedStatus(sessionId: "s1"), containsPair("autoMerged", false));
     });
 
     test("mark_pr_ready on a PR nobody watches only changes the label", () async {

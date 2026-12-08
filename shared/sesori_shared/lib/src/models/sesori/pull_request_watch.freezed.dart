@@ -456,10 +456,11 @@ String toString() {
 @JsonSerializable()
 
 class PullRequestWatchStatusMerged implements PullRequestWatchStatus {
-  const PullRequestWatchStatusMerged({required this.mergedAt,  String? $type}): $type = $type ?? 'merged';
+  const PullRequestWatchStatusMerged({required this.mergedAt, this.autoMerged = false,  String? $type}): $type = $type ?? 'merged';
   factory PullRequestWatchStatusMerged.fromJson(Map<String, dynamic> json) => _$PullRequestWatchStatusMergedFromJson(json);
 
  final  int mergedAt;
+@JsonKey() final  bool autoMerged;
 
 @JsonKey(name: 'kind')
 final String $type;
@@ -478,18 +479,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is PullRequestWatchStatusMerged&&(identical(other.mergedAt, mergedAt) || other.mergedAt == mergedAt));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PullRequestWatchStatusMerged&&(identical(other.mergedAt, mergedAt) || other.mergedAt == mergedAt)&&(identical(other.autoMerged, autoMerged) || other.autoMerged == autoMerged));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,mergedAt);
+    return Object.hash(runtimeType,mergedAt,autoMerged);
 }
 
 @override
 String toString() {
-    return 'PullRequestWatchStatus.merged(mergedAt: $mergedAt)';
+    return 'PullRequestWatchStatus.merged(mergedAt: $mergedAt, autoMerged: $autoMerged)';
 }
 
 
@@ -500,7 +501,7 @@ abstract mixin class $PullRequestWatchStatusMergedCopyWith<$Res> implements $Pul
   factory $PullRequestWatchStatusMergedCopyWith(PullRequestWatchStatusMerged value, $Res Function(PullRequestWatchStatusMerged) _then) = _$PullRequestWatchStatusMergedCopyWithImpl;
 @useResult
 $Res call({
- int mergedAt
+ int mergedAt, bool autoMerged
 });
 
 
@@ -517,10 +518,11 @@ class _$PullRequestWatchStatusMergedCopyWithImpl<$Res>
 
 /// Create a copy of PullRequestWatchStatus
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? mergedAt = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? mergedAt = null,Object? autoMerged = null,}) {
   return _then(PullRequestWatchStatusMerged(
 mergedAt: null == mergedAt ? _self.mergedAt : mergedAt // ignore: cast_nullable_to_non_nullable
-as int,
+as int,autoMerged: null == autoMerged ? _self.autoMerged : autoMerged // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 
