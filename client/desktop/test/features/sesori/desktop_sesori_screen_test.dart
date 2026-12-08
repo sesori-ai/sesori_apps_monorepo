@@ -21,6 +21,17 @@ void main() {
   late _MockProfileSwitcherCubit switcher;
   late _MockInboxCubit inbox;
   late DesktopTrailingPanelCover cover;
+  late _MockAgentsCubit agents;
+  late _MockAgentDetailCubit agent;
+
+  const seo = SesoriAgentSummary(
+    id: "seo",
+    name: "SEO",
+    label: null,
+    pluginId: "codex",
+    sessionId: "seo-session",
+    pause: null,
+  );
 
   const profile = SesoriProfileSummary(
     id: "main",
@@ -57,6 +68,29 @@ void main() {
     whenListen(inbox, const Stream<InboxState>.empty(), initialState: const InboxState.loadFailed());
     // Not disposed: the page releases it as the test tears the tree down.
     cover = DesktopTrailingPanelCover();
+    agents = _MockAgentsCubit();
+    whenListen(
+      agents,
+      const Stream<AgentsState>.empty(),
+      initialState: const AgentsState.loaded(
+        sesori: SesoriAgentActivity.idle(),
+        agents: [AgentsRow(agent: seo, activity: SesoriAgentActivity.idle(), nextDueAt: null)],
+      ),
+    );
+    agent = _MockAgentDetailCubit();
+    whenListen(
+      agent,
+      const Stream<AgentDetailState>.empty(),
+      initialState: const AgentDetailState.loaded(
+        agent: seo,
+        activity: SesoriAgentActivity.idle(),
+        messages: [],
+        openItems: [],
+        doneItems: [],
+        recurring: [],
+        skills: SesoriAgentSkills(instructions: null, own: [], shared: []),
+      ),
+    );
   });
 
   Future<void> pumpPage(WidgetTester tester, {double width = 1200}) async {
@@ -87,8 +121,8 @@ void main() {
             onNewProfile: () {},
             createPendingPageCubit: ({required profileId, required pageId}) => throw UnimplementedError(),
             panelContent: DesktopSesoriPanelContent(
-              createAgentsCubit: () => throw UnimplementedError(),
-              createAgentCubit: ({required agentId}) => throw UnimplementedError(),
+              createAgentsCubit: () => agents,
+              createAgentCubit: ({required agentId}) => agent,
               createCalendarCubit: () => calendar,
             ),
           ),
@@ -203,6 +237,26 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getSize(panel).width, 400);
   });
+
+  testWidgets("an agent's page opens in the panel, and Ask Sesori fills the chat's composer and focuses it", (
+    tester,
+  ) async {
+    await pumpPage(tester);
+    await tester.tap(find.byKey(const Key("desktop-sesori-tab-agents")));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key("sesori-agent-seo")));
+    await tester.pumpAndSettle();
+
+    expect(find.descendant(of: panel, matching: find.byType(SesoriAgentView)), findsOneWidget);
+    // The chat stays beside the panel, at its width.
+    expect(chatWidth(tester), 800);
+
+    await tester.ensureVisible(find.byKey(const Key("sesori-agent-ask")));
+    await tester.tap(find.byKey(const Key("sesori-agent-ask")));
+    await tester.pump();
+    verify(() => agent.askSesori(text: "About SEO: ")).called(1);
+    expect(FocusScope.of(tester.element(chat)).hasFocus, isTrue);
+  });
 }
 
 class _Repository() extends Mock implements DesktopInstanceRepository;
@@ -212,5 +266,9 @@ class _MockSesoriHomeCubit() extends MockCubit<SesoriHomeState> implements Sesor
 class _MockProfileSwitcherCubit() extends MockCubit<ProfileSwitcherState> implements ProfileSwitcherCubit;
 
 class _MockInboxCubit() extends MockCubit<InboxState> implements InboxCubit;
+
+class _MockAgentsCubit() extends MockCubit<AgentsState> implements AgentsCubit;
+
+class _MockAgentDetailCubit() extends MockCubit<AgentDetailState> implements AgentDetailCubit;
 
 class _MockCalendarCubit() extends MockCubit<CalendarState> implements CalendarCubit;
