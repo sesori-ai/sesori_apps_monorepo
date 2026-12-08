@@ -3964,6 +3964,12 @@ abstract class AppLocalizations {
   /// **'Archive'**
   String get sessionListArchive;
 
+  /// Session menu entry on a recurring task's run that opens the task page listing all its runs.
+  ///
+  /// In en, this message translates to:
+  /// **'Past runs'**
+  String get sessionListPastRuns;
+
   /// No description provided for @sessionListMarkRead.
   ///
   /// In en, this message translates to:
@@ -6813,6 +6819,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Auto-merge'**
   String get pullRequestWatchAutoMergeMark;
+
+  /// Quiet mark on a merged pull request that the bridge's auto-merge merged, not someone by hand.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-merged'**
+  String get pullRequestWatchAutoMergedMark;
 
   /// Switch in a watched pull request's detail card: when on, the bridge merges it once it is ready.
   ///

@@ -710,6 +710,7 @@ ShellRoute buildArchivedSessionsRoute() {
             onSessionMarkedUnread: null,
             openSession: openSentSession,
             createSessionSearch: createSendSessionSearch,
+            openTaskRuns: openTaskRuns,
           ),
           createActions: ({required window}) => createSessionActionsCubit(locator: getIt, window: window),
         ),
@@ -817,6 +818,10 @@ void openSentSession({required String projectId, required String projectName, re
   // ignore: no_slop_linter/avoid_raw_go_router, an alert's action has no route-local context
   unawaited(appRouter.push<void>(route.buildPath()));
 }
+
+/// Opens a recurring task's page over the list or session it was asked from.
+void openTaskRuns({required BuildContext context, required String taskId}) =>
+    unawaited(context.pushRoute<void>(AppRoute.scheduledTaskDetail(taskId: taskId)));
 
 /// The send sheet's session search.
 SessionSearchCubit createSendSessionSearch({
