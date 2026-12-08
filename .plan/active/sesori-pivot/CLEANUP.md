@@ -21,6 +21,9 @@ Each entry: what it is, where it lives, and why it is still needed.
   switch and per-group toggles narrowing `SesoriMcpAccessService.groupsFor`,
   and `mint` adding the toggles before any profile exists): 1.x sessions still
   get their tools from the settings toggles.
+- Push paths that only serve user-visible sessions (`CompletionPushListener`'s
+  per-session completion and immediate question/permission pushes, gated by role
+  for Sesori's sessions): 1.x sessions the user drives directly still push.
 
 ## Client
 

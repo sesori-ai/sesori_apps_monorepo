@@ -341,6 +341,15 @@ reaches the backend so the turn continues.
   refuse stale callbacks,
   including completions from another surface, until interaction is usable again.
 
+### Questions from Sesori's agents
+
+Sesori's agents reach the user only through Sesori. A harness question raised in
+an agent's session, or in one of its sub-agents, is rejected at once (keyed on
+the root session) and the agent gets an after-turn notice telling it to ask
+through `message_sesori`. The guidance still arrives when the rejection fails;
+that failure is logged. Questions in Sesori's orchestrator session and in
+ordinary sessions are untouched, and an agent's question sends no push.
+
 ### Agent question pages
 
 An agent's `send_page` call ([Sesori MCP](sesori-mcp.md)) becomes a pending

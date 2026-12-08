@@ -229,7 +229,9 @@ void main() {
     });
 
     test("an agent's question pushes nothing; Sesori's own still does", () {
-      final harness = _newHarness(sesoriRoles: {"agent": SesoriAgentRole.agent, "sesori": SesoriAgentRole.orchestrator});
+      final harness = _newHarness(
+        sesoriRoles: {"agent": SesoriAgentRole.agent, "sesori": SesoriAgentRole.orchestrator},
+      );
 
       for (final sessionId in ["agent", "sesori"]) {
         harness.listener.handleSseEvent(

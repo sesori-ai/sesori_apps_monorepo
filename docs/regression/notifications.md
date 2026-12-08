@@ -28,6 +28,10 @@ external.
   cooldowns: a rapid follow-up must still be sent, including after an answered permission or question and when child
   prompts share a root. Completion notifications retain their 30-second per-session cooldown. Every notification for
   a session collapses to one identity derived identically by bridge, server, and client.
+- Sesori's sessions push by role. Its agents never push: no completion and no immediate question or permission
+  notification. Its orchestrator pushes completion only for turns the user started; a turn a Sesori notice started
+  (the stamped Sesori message is the latest prompt) completes silently. Questions and permissions in the orchestrator
+  session still push. Ordinary sessions are unchanged.
 - A send failure is logged well enough to separate auth from transport failure and never fails the session flow that
   produced it.
 - Bridge push maintenance runs every ten minutes and prunes roots idle for 30 minutes, stale message roles, and

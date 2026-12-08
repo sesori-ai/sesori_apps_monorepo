@@ -59,6 +59,11 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   one turned on only at its next launch. Before binding, a launch lists every group it was minted with, so a
   non-pivot session may briefly see the pivot groups and the orchestrator other groups still on; their calls are
   refused.
+- Every non-archived Sesori profile keeps one orchestrator. Setup writes the profile before it starts the
+  orchestrator; when that start fails, the profile reports `orchestratorMissing` and the bridge starts one at its next
+  start. When a session the bridge knows as an orchestrator is deleted, the bridge forgets it and starts a new
+  orchestrator in the same profile, in YOLO, briefed with a `sesoriRestarted` notice; the profile's duties, pages and
+  To-dos stay. A profile whose harness cannot start a session is logged and retried at the next start or deletion.
 - A group with a guide (today `pr_monitor`) adds `get_guide` to `tools/list`, whose `topic` enum names only the token's
   groups that have one; an unknown topic is an `isError` result, and a token without such a group lists no `get_guide`.
   The `initialize` instructions and the `get_guide` description name the matching skill under each harness's spelling
