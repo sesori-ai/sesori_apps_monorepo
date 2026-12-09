@@ -30,7 +30,10 @@ void main() {
   late _RecordingAccess access;
   late V2SesoriToolsService service;
 
-  V2SesoriToolsService build({Duration idleRelease = const Duration(hours: 1)}) => V2SesoriToolsService(
+  V2SesoriToolsService build({
+    Duration idleRelease = const Duration(hours: 1),
+    Duration attachWait = const Duration(seconds: 5),
+  }) => V2SesoriToolsService(
     repository: V2SesoriToolsRepository(
       api: OpenCodeV2Api(
         client: OpenCodeRawHttpClient(serverURL: fixture.url, password: "secret", client: http.Client()),
@@ -40,7 +43,7 @@ void main() {
     access: access,
     idleRelease: idleRelease,
     retryDelay: const Duration(minutes: 1),
-    attachWait: const Duration(seconds: 5),
+    attachWait: attachWait,
   );
 
   setUp(() async {
@@ -105,13 +108,88 @@ void main() {
       expect(fixture.sockets, hasLength(1));
     });
 
-    test("keeps the session when the new socket cannot connect", () async {
+    test("keeps the session while the new socket cannot connect, on every attempt until it does", () async {
       access.agentTools = false;
       await service.attach(directory: _directory);
       access.agentTools = true;
       fixture.refuseSockets = true;
 
       expect(await service.releaseFor(directory: _directory), PluginSessionRelease.kept);
+      expect(await service.releaseFor(directory: _directory), PluginSessionRelease.kept);
+      fixture.refuseSockets = false;
+      expect(await service.releaseFor(directory: _directory), PluginSessionRelease.released);
+      expect(fixture.sockets, hasLength(2));
+    });
+
+    test("keeps the session, within the attach wait, while a socket connects but OpenCode never lists", () async {
+      await service.dispose();
+      service = build(attachWait: const Duration(milliseconds: 200));
+      fixture.skipListing = true;
+      service.touch(directory: _directory);
+
+      expect(
+        await service.releaseFor(directory: _directory).timeout(const Duration(seconds: 2)),
+        PluginSessionRelease.kept,
+      );
+      await fixture.attached(count: 1);
+      expect(await service.releaseFor(directory: _directory), PluginSessionRelease.kept);
+
+      // Once OpenCode lists, the folder holds the agent tools.
+      await fixture.sockets.single.request(method: "tools/list", params: null);
+      expect(await service.releaseFor(directory: _directory), PluginSessionRelease.notHeld);
+      expect(fixture.sockets, hasLength(1));
+    });
+
+    test("does not count a listing the bridge failed, and reopens that socket", () async {
+      fixture.failBridge = true;
+      await service.attach(directory: _directory);
+      final failed = fixture.sockets.single;
+
+      expect(await service.releaseFor(directory: _directory), PluginSessionRelease.kept);
+      expect(fixture.sockets, hasLength(2));
+      await failed.closed.timeout(const Duration(seconds: 5));
+
+      fixture.failBridge = false;
+      expect(await service.releaseFor(directory: _directory), PluginSessionRelease.released);
+      expect(fixture.sockets, hasLength(3));
+    });
+
+    test("drops a session's call grant minted before Sesori had a profile, and keeps a fresh one", () async {
+      access.agentTools = false;
+      await service.attach(directory: _directory);
+      final socket = fixture.sockets.single;
+      expect(
+        _text(
+          await socket.request(
+            method: "tools/call",
+            params: _call(sessionId: "ses_a"),
+          ),
+        ),
+        "token-2 tools/call",
+      );
+      access.agentTools = true;
+
+      service.forgetStaleGrant(sessionId: "ses_a");
+      expect(
+        _text(
+          await socket.request(
+            method: "tools/call",
+            params: _call(sessionId: "ses_a"),
+          ),
+        ),
+        "token-3 tools/call",
+      );
+      service.forgetStaleGrant(sessionId: "ses_a");
+      expect(
+        _text(
+          await socket.request(
+            method: "tools/call",
+            params: _call(sessionId: "ses_a"),
+          ),
+        ),
+        "token-3 tools/call",
+      );
+      expect(access.bound, {"token-2": "ses_a", "token-3": "ses_a"});
     });
 
     test("holds nothing for a socket that already lists the agent tools, or a folder with none", () async {
@@ -162,6 +240,25 @@ void main() {
       fixture.failSessions = null;
       expect(await plugin(tools: service).releaseSession(sessionId: "ses_a"), PluginSessionRelease.released);
       expect(fixture.sockets, hasLength(2));
+    });
+
+    test("OpenCodeV2Service.releaseSession gives the session a fresh call grant", () async {
+      access.agentTools = false;
+      await service.attach(directory: _directory);
+      await fixture.sockets.single.request(
+        method: "tools/call",
+        params: _call(sessionId: "ses_a"),
+      );
+      access.agentTools = true;
+
+      expect(await plugin(tools: service).releaseSession(sessionId: "ses_a"), PluginSessionRelease.released);
+      final reply = await fixture.sockets.last.request(
+        method: "tools/call",
+        params: _call(sessionId: "ses_a"),
+      );
+      // token-3 is the new folder grant; the call mints its own.
+      expect(_text(reply), "token-4 tools/call");
+      expect(access.bound, {"token-2": "ses_a", "token-4": "ses_a"});
     });
   });
 
@@ -304,6 +401,12 @@ class _Fixture({required final HttpServer _server}) {
   /// The status every session lookup fails with, or null to answer it.
   int? failSessions;
 
+  /// Has OpenCode's side skip `tools/list` on attach.
+  bool skipListing = false;
+
+  /// Has the bridge's MCP endpoint fail every request.
+  bool failBridge = false;
+
   /// Child session id to parent session id, as OpenCode reports them.
   final Map<String, String> parents = {};
   final StreamController<void> _attaches = StreamController<void>.broadcast();
@@ -345,7 +448,7 @@ class _Fixture({required final HttpServer _server}) {
         authorization: request.headers.value(HttpHeaders.authorizationHeader),
       );
       sockets.add(socket);
-      await socket.handshake();
+      await socket.handshake(list: !skipListing);
       _handshakes++;
       _attaches.add(null);
       return;
@@ -376,6 +479,11 @@ class _Fixture({required final HttpServer _server}) {
       request.response
         ..headers.contentType = ContentType.json
         ..write(jsonEncode({"data": _session(id: id, parentId: parents[id])}));
+      await request.response.close();
+      return;
+    }
+    if (failBridge) {
+      request.response.statusCode = HttpStatus.internalServerError;
       await request.response.close();
       return;
     }
@@ -423,10 +531,10 @@ class _OpenCodeSocket({
   Future<void> get closed => _closed.future;
 
   /// What OpenCode does on attach: initialize, initialized, then list.
-  Future<void> handshake() async {
+  Future<void> handshake({required bool list}) async {
     await request(method: "initialize", params: {"protocolVersion": "2025-11-25"});
     _socket.add(jsonEncode({"jsonrpc": "2.0", "method": "notifications/initialized"}));
-    await request(method: "tools/list", params: null);
+    if (list) await request(method: "tools/list", params: null);
   }
 
   Future<String> request({required String method, required Map<String, Object?>? params}) {

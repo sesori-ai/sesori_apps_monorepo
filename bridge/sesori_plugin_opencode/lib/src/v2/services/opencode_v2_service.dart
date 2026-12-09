@@ -214,6 +214,7 @@ class OpenCodeV2Service({
   Future<PluginSessionRelease> releaseSession({required String sessionId}) async {
     final tools = _sesoriTools;
     if (tools == null) return PluginSessionRelease.notHeld;
+    tools.forgetStaleGrant(sessionId: sessionId);
     final String directory;
     try {
       directory = await _directory(sessionId: sessionId);
