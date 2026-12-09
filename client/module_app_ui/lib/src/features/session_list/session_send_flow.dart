@@ -24,7 +24,7 @@ void _sendToAnother({
   required bool isRunning,
   required SessionSearchCubitFactory createSearch,
   required SentSessionOpener openSession,
-  required SessionDeletedRouteHandler? onSessionArchived,
+  required SessionArchivedRouteHandler? onSessionArchived,
   required List<Session> alongside,
 }) {
   final loc = context.loc;

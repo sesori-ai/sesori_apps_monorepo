@@ -12,7 +12,6 @@ import "../capabilities/server_connection/target_bridge_change_tracker.dart";
 import "../errors/api_error_remote_failure_x.dart";
 import "../foundation/models/product_analytics/product_analytics_event.dart";
 import "../logging/logging.dart";
-import "../platform/route_source.dart";
 import "../repositories/models/analytics_delivery_result.dart";
 import "../repositories/project_repository.dart";
 import "catalog_rescan_service.dart";
@@ -26,11 +25,6 @@ import "project_list_service.dart";
 import "registered_bridges_service.dart";
 import "session_unseen_tracker.dart";
 import "sse_event_tracker.dart";
-
-/// How long to wait after an activity event before auto-refreshing project
-/// data. Events during this window are coalesced into a single refresh.
-@visibleForTesting
-const refreshThrottleDuration = Duration(seconds: 30);
 
 @visibleForTesting
 const initialProjectLoadConnectionWaitTimeout = Duration(seconds: 15);
@@ -48,7 +42,6 @@ class ProjectInventoryService({
   required final ProjectRepository _projectRepository,
   required final ConnectionService _connectionService,
   required final SseEventTracker _sseEventTracker,
-  required RouteSource routeSource,
   required final ProjectListService _projectListService,
   required final SessionUnseenTracker _sessionUnseenTracker,
   required final RegisteredBridgesService _registeredBridgesService,
@@ -101,35 +94,6 @@ class ProjectInventoryService({
     // 1b. Session list-state updates reorder running projects (no API call).
     _subscriptions.add(
       _sessionUnseenTracker.sessionUnseen.listen((_) => _onSessionListStateUpdated()),
-    );
-
-    // 2. Auto-refresh: throttled project data fetch, active only while the
-    //    home is visible. switchMap cancels the inner subscription when the
-    //    route leaves the home and restarts it when coming back.
-    _subscriptions.add(
-      routeSource.homeVisibility
-          .switchMap((isVisible) {
-            if (!isVisible) return const Stream<void>.empty();
-            return _sseEventTracker.projectActivity.throttleTime(
-              refreshThrottleDuration,
-              trailing: true,
-              leading: false,
-            );
-          })
-          .listen((_) {
-            if (_state.isClosed) return;
-            unawaited(refreshProjects());
-          }),
-    );
-
-    // 3. Navigate-back refresh: one immediate fetch when the user returns to
-    //    the home. pairwise() ensures this doesn't fire on the initial route
-    //    emission (needs two values before it emits).
-    _subscriptions.add(
-      routeSource.homeVisibility.distinct().pairwise().where((pair) => !pair.first && pair.last).listen((_) {
-        if (_state.isClosed) return;
-        unawaited(refreshProjects());
-      }),
     );
 
     // 4. Connection reconnect: silent refresh when connection is restored.

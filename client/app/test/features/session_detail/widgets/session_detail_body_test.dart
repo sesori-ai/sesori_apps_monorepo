@@ -36,8 +36,6 @@ import "../../../helpers/test_helpers.dart";
 
 class MockSessionDetailCubit() extends MockCubit<SessionDetailState> implements SessionDetailCubit;
 
-class _MockSessionActionsCubit() extends MockCubit<void> implements SessionActionsCubit;
-
 class _MockPendingPageCubit() extends MockCubit<PendingPageState> implements PendingPageCubit;
 
 class MockComposerAttachmentDispatcher() extends Mock implements ComposerAttachmentDispatcher;
@@ -459,62 +457,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key("session-detail-more")), findsNothing);
     expect(find.byKey(const Key("session-auto-continuation-disable")), findsNothing);
-  });
-
-  testWidgets("the glass bar menu marks the open session unread whatever its local state says", (tester) async {
-    final state = _loadedState(pendingQuestions: const [], pendingPermissions: const []);
-    when(() => cubit.state).thenReturn(state);
-    whenListen(cubit, const Stream<SessionDetailState>.empty(), initialState: state);
-    // Locally still unseen: a toggle would offer "Mark as read" here.
-    final unseen = testConstSession.copyWith(unseen: true);
-    final actions = _MockSessionActionsCubit();
-    when(
-      () => actions.markSessionSeen(
-        projectId: any(named: "projectId"),
-        sessionId: any(named: "sessionId"),
-        read: any(named: "read"),
-      ),
-    ).thenAnswer((_) async {});
-    final left = <String>[];
-    final dispatcher = SessionListActionDispatcher(
-      deleteConfirmation: SessionDeleteConfirmation.sheet,
-      onSessionArchived: null,
-      onSessionDeleted: null,
-      onSessionMarkedUnread: ({required context, required session}) => left.add(session.id),
-      openSession: _openNothing,
-      createSessionSearch: _searchNothing,
-      openTaskRuns: _openNoTaskRuns,
-    );
-
-    await tester.pumpWidget(
-      _buildApp(
-        cubit: cubit,
-        menuEntriesBuilder: ({required context, required session, required isBusy, required canFork}) =>
-            dispatcher.sessionMenuEntries(
-              context: context,
-              actions: actions,
-              session: unseen,
-              isRunning: isBusy,
-              canFork: false,
-              readEntry: const SessionReadMenuMarkUnread(),
-              archivesAlongside: const [],
-              surfaceEntries: const [],
-            ),
-      ),
-    );
-    await tester.pump();
-    await tester.tap(find.byKey(const Key("session-detail-more")));
-    await tester.pumpAndSettle();
-
-    expect(find.text("Rename"), findsOneWidget);
-    expect(find.text("Archive"), findsOneWidget);
-    expect(find.text("Delete"), findsOneWidget);
-    expect(find.text("Mark as read"), findsNothing);
-    await tester.tap(find.text("Mark as unread"));
-    await tester.pumpAndSettle();
-
-    verify(() => actions.markSessionSeen(projectId: unseen.projectID, sessionId: unseen.id, read: false)).called(1);
-    expect(left, [unseen.id]);
   });
 
   testWidgets("a child session exposes shell-provided read-only menu entries", (tester) async {
@@ -7701,13 +7643,3 @@ Uint8List? _bytesOf(ComposerAttachment? attachment) => switch (attachment) {
   ComposerImageAttachment(:final bytes) || ComposerFileAttachment(:final bytes) => bytes,
   ComposerHostFileAttachment() || null => null,
 };
-
-void _openNothing({required String projectId, required String projectName, required Session session}) {}
-
-SessionSearchCubit _searchNothing({
-  required SessionWindowService window,
-  required ProjectInventoryService projectInventory,
-  required String? excludedSessionId,
-}) => throw UnimplementedError("These tests do not send sessions");
-
-void _openNoTaskRuns({required BuildContext context, required String taskId}) {}

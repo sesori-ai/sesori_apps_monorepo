@@ -10,10 +10,10 @@ import "package:share_plus/share_plus.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
-import "../../../core/di/injection.dart";
-import "../../../core/external_link.dart";
-import "../../../core/routing/app_router.dart";
-import "../../../core/widgets/connection_graphic.dart";
+import "../../core/di/injection.dart";
+import "../../core/external_link.dart";
+import "../../core/routing/app_router.dart";
+import "../../core/widgets/connection_graphic.dart";
 
 part "bridge_offline_view.dart";
 part "disconnected_computer_slivers.dart";

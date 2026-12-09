@@ -11,15 +11,12 @@ import "package:theme_prego/module_prego.dart";
 import "../../core/di/injection.dart";
 import "../../core/external_link.dart";
 import "../../core/routing/app_router.dart";
-import "../../core/routing/imperative_pane_route.dart";
 import "../sesori/sesori_agents_screen.dart" show SesoriReturnedToChat;
 import "widgets/session_detail_composer_controls.dart";
 
 class const SessionDetailScreen({
   super.key,
   required final String projectId,
-  required final bool auditView,
-  required final VoidCallback? onBack,
   required final String? projectName,
   required final String sessionId,
   final String? sessionTitle,
@@ -30,10 +27,8 @@ class const SessionDetailScreen({
     return _SessionDetailProviders(
       sessionId: sessionId,
       projectId: projectId,
-      expectedDetailRoute: auditView ? AppRouteDef.archivedSessionDetail : AppRouteDef.sessionDetail,
+      expectedDetailRoute: AppRouteDef.sessionDetail,
       child: _MobileSessionDetailBody(
-        auditView: auditView,
-        onBack: onBack,
         projectId: projectId,
         projectName: projectName,
         sessionId: sessionId,
@@ -78,8 +73,6 @@ class const SesoriChatSession({
         openAgentMessages: ({required agentId, required agentName}) =>
             unawaited(context.pushRoute<SesoriReturnedToChat>(AppRoute.sesoriAgent(agentId: agentId, name: agentName))),
         child: _MobileSessionDetailBody(
-          auditView: false,
-          onBack: null,
           projectId: projectId,
           projectName: null,
           sessionId: sessionId,
@@ -112,7 +105,7 @@ class const _SessionDetailProviders({
         ),
         // Lazy: only the live page's menu actions run on it.
         BlocProvider(
-          create: (context) => createSessionActionsCubit(locator: getIt, window: context.read<SessionWindowService>()),
+          create: (context) => createSessionActionsCubit(locator: getIt),
         ),
       ],
       child: SessionDetailActivityOwner(
@@ -127,13 +120,9 @@ class const _SessionDetailProviders({
   }
 }
 
-/// The open page's actions. Each one that takes the session away from the
-/// reader — archive, delete, Mark as unread — returns to the session list.
+/// The open page's actions. A send that archives the session leaves its page.
 const _sessionActions = SessionListActionDispatcher(
-  deleteConfirmation: SessionDeleteConfirmation.sheet,
-  onSessionArchived: closeDeletedSessionRoute,
-  onSessionDeleted: closeDeletedSessionRoute,
-  onSessionMarkedUnread: _leaveMarkedUnreadSession,
+  onSessionArchived: closeArchivedSessionRoute,
   openSession: openSentSession,
   createSessionSearch: createSendSessionSearch,
   openTaskRuns: openTaskRuns,
@@ -160,13 +149,8 @@ void _openSideChat({
   ),
 );
 
-void _leaveMarkedUnreadSession({required BuildContext context, required Session session}) =>
-    closeDeletedSessionRoute(context: context, sessionId: session.id);
-
 class const _MobileSessionDetailBody({
   required final String projectId,
-  required final bool auditView,
-  required final VoidCallback? onBack,
   required final String? projectName,
   required final String sessionId,
   required final String? sessionTitle,
@@ -177,7 +161,7 @@ class const _MobileSessionDetailBody({
   required final SessionDetailPageChrome? pageChrome,
 }) extends StatelessWidget {
   /// The page for a session this one links to, such as a handoff's or a
-  /// fork's origin. A live session opens live, even from the archive.
+  /// fork's origin.
   AppRoute _linkedSessionRoute({
     required String projectId,
     required String sessionId,
@@ -186,28 +170,17 @@ class const _MobileSessionDetailBody({
   }) {
     // A handoff can name a session in another project, whose name this screen doesn't know.
     final linkedProjectName = projectId == this.projectId ? projectName : null;
-    return auditView && readOnly
-        ? AppRoute.archivedSessionDetail(
-            projectId: projectId,
-            projectName: linkedProjectName,
-            sessionId: sessionId,
-            sessionTitle: sessionTitle,
-          )
-        : AppRoute.sessionDetail(
-            projectId: projectId,
-            projectName: linkedProjectName,
-            sessionId: sessionId,
-            readOnly: readOnly,
-            sessionTitle: sessionTitle,
-            fromLaunch: false,
-          );
+    return AppRoute.sessionDetail(
+      projectId: projectId,
+      projectName: linkedProjectName,
+      sessionId: sessionId,
+      readOnly: readOnly,
+      sessionTitle: sessionTitle,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final isPane = SessionSidebarShell.layoutOf(context) == SessionShellLayout.pane;
-    final isImperative = isImperativePaneRoute(context);
-    final showLeading = !isPane || isImperative;
     return SessionDetailPresentationScope(
       messageImageRepository: getIt.get<MessageImageRepository>,
       imageSaver: getIt.get<ImageSaver>,
@@ -275,12 +248,11 @@ class const _MobileSessionDetailBody({
         banner: pageChrome == null ? ConnectionBanner.maybeFor(context) : null,
         onBack: pageChrome != null
             ? null
-            : onBack ??
-                  (showLeading ? () => isImperative ? context.pop() : context.goRoute(const AppRoute.home()) : null),
+            : () => context.canPop() ? context.pop() : context.goRoute(const AppRoute.sesori()),
         pageChrome: pageChrome,
         // Only Sesori's chat sits inside another page, and 2.0 forks nothing.
         offersFork: pageChrome == null,
-        // Audit and read-only views retain read-only inventory without session mutations.
+        // Read-only views retain read-only inventory without session mutations.
         menuEntriesBuilder: ({required context, required session, required isBusy, required canFork}) {
           final pageEntries = [
             if (context.read<SessionDetailCubit>().state.offersMcp)
@@ -302,7 +274,6 @@ class const _MobileSessionDetailBody({
                     authenticationService: getIt.call<McpAuthenticationService>,
                     mutationsAllowed:
                         !readOnly &&
-                        !auditView &&
                         session.parentID == null &&
                         session.time?.archived == null &&
                         !(state is SessionDetailLoaded && state.isArchived),
@@ -310,8 +281,12 @@ class const _MobileSessionDetailBody({
                 },
               ),
           ];
-          // An archived session still forks.
-          if (auditView || readOnly || session.parentID != null) {
+          // An archived session still forks, and offers nothing else.
+          final archived = switch (context.read<SessionDetailCubit>().state) {
+            SessionDetailLoaded(:final isArchived) => isArchived,
+            _ => session.time?.archived != null,
+          };
+          if (readOnly || archived || session.parentID != null) {
             return [
               ...pageEntries,
               ?_sessionActions.forkMenuEntry(
@@ -328,9 +303,7 @@ class const _MobileSessionDetailBody({
             session: session,
             isRunning: isBusy,
             canFork: canFork,
-            readEntry: const SessionReadMenuMarkUnread(),
             surfaceEntries: pageEntries,
-            archivesAlongside: const [],
           );
         },
         bottomControlsBuilder: ({required context, required projectId, required sessionId, required source}) =>

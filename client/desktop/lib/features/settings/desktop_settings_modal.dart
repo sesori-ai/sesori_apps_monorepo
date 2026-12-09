@@ -571,7 +571,6 @@ class const _DesktopBridgeSettingsPage({
                   onOpenHarnesses: onOpenHarnesses,
                   onOpenProjects: null,
                   // The main window's sidebar holds Archived and Scheduled.
-                  onOpenArchived: null,
                   onOpenScheduled: null,
                   onSwitchComputer: onSwitchComputer,
                   onManageComputers: onManageComputers,

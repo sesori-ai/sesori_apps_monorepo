@@ -32,7 +32,6 @@ void openNotificationTarget({
         sessionId: sessionId,
         sessionTitle: sessionTitle,
         readOnly: false,
-        fromLaunch: false,
       );
       if (location != null && sessionDetail.showsEditableLocation(location: location)) return;
       targets = [sessionDetail];

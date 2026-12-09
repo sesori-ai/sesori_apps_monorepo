@@ -82,11 +82,9 @@ SessionDetailCubit createSessionDetailCubit({
   );
 }
 
-/// The session actions over [window], the window of the scope they start
-/// from.
-SessionActionsCubit createSessionActionsCubit({required GetIt locator, required SessionWindowService window}) {
+/// The session actions a session page offers.
+SessionActionsCubit createSessionActionsCubit({required GetIt locator}) {
   return SessionActionsCubit(
-    window: window,
     actionService: locator<SessionActionService>(),
     abortService: locator<SessionAbortService>(),
     feedbackPromptService: locator<FeedbackPromptService>(),

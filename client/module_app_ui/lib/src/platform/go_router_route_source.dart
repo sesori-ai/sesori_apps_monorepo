@@ -24,9 +24,6 @@ class GoRouterRouteSource._({required final GoRouterDelegate _routerDelegate}) i
   ValueStream<AppRouteDef?> get currentRouteStream => _currentRouteStream.stream;
 
   @override
-  Stream<bool> get homeVisibility => currentRouteStream.map((route) => route == AppRouteDef.home);
-
-  @override
   String? get currentLocation => _currentLocation(_routerDelegate.currentConfiguration);
 
   Future<void> dispose() async {

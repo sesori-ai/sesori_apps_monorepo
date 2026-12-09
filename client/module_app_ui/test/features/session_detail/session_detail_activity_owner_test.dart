@@ -68,9 +68,7 @@ void main() {
 
   for (final (expectedRoute, nested) in [
     (AppRouteDef.sessionDetail, false),
-    (AppRouteDef.archivedSessionDetail, false),
     (AppRouteDef.sessionDetail, true),
-    (AppRouteDef.archivedSessionDetail, true),
   ]) {
     testWidgets("$expectedRoute gates activity and disposes only its listeners (nested: $nested)", (tester) async {
       final cubit = _MockSessionDetailCubit();
@@ -78,7 +76,7 @@ void main() {
       final lifecycleSource = _MockLifecycleSource();
       final analytics = _MockProductAnalyticsService();
       final routes = BehaviorSubject<AppRouteDef?>.seeded(
-        expectedRoute == AppRouteDef.sessionDetail ? AppRouteDef.archivedSessionDetail : AppRouteDef.sessionDetail,
+        AppRouteDef.sesori,
       );
       final lifecycle = BehaviorSubject.seeded(LifecycleState.resumed);
       final states = StreamController<SessionDetailState>.broadcast();

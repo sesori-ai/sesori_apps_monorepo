@@ -44,12 +44,11 @@ void main() {
   tearDown(() => onPage.dispose());
 
   /// Opens the send sheet for [sending] from its menu entry, with the switch
-  /// remembered as [remembered], archiving [alongside] with it.
+  /// remembered as [remembered].
   Future<void> openSheet({
     required WidgetTester tester,
     required Session sending,
     required bool remembered,
-    required List<Session> alongside,
   }) async {
     when(() => actions.archiveAfterSend()).thenAnswer((_) async => remembered);
     final search = _MockSearchCubit();
@@ -63,10 +62,7 @@ void main() {
     );
     when(() => search.setQuery(query: any(named: "query"))).thenReturn(null);
     final dispatcher = SessionListActionDispatcher(
-      deleteConfirmation: SessionDeleteConfirmation.sheet,
       onSessionArchived: ({required context, required sessionId}) => archived.add(sessionId),
-      onSessionDeleted: null,
-      onSessionMarkedUnread: null,
       openSession: ({required projectId, required projectName, required session}) {},
       openTaskRuns: ({required context, required taskId}) {},
       createSessionSearch: ({required window, required projectInventory, required excludedSessionId}) => search,
@@ -107,8 +103,6 @@ void main() {
                                           session: sending,
                                           isRunning: false,
                                           canFork: false,
-                                          readEntry: const SessionReadMenuNone(),
-                                          archivesAlongside: alongside,
                                           surfaceEntries: const [],
                                         )
                                         .whereType<PregoMenuItem>()
@@ -153,31 +147,9 @@ void main() {
 
   bool switchValue(WidgetTester tester) => tester.widget<PregoSwitch>(find.byType(PregoSwitch)).value;
 
-  testWidgets("a sent task row archives its folded runs but the destination, under the same Undo", (tester) async {
-    answerSend(() async => const SendToSessionSent());
-    await openSheet(
-      tester: tester,
-      sending: source,
-      remembered: true,
-      alongside: [
-        testSession(id: "older", title: "Older run"),
-        target,
-      ],
-    );
-
-    await tapSend(tester);
-
-    expect(archives.state.hiddenIds, {"source", "older"});
-
-    await tester.tap(find.text("Undo"));
-    await tester.pumpAndSettle();
-    expect(archives.state.hiddenIds, isEmpty);
-    await archives.close();
-  });
-
   testWidgets("with the switch on, a sent source is archived behind one alert with Open and Undo", (tester) async {
     answerSend(() async => const SendToSessionSent());
-    await openSheet(tester: tester, sending: source, remembered: true, alongside: const []);
+    await openSheet(tester: tester, sending: source, remembered: true);
     expect(switchValue(tester), isTrue);
 
     await tapSend(tester);
@@ -198,7 +170,7 @@ void main() {
 
   testWidgets("with the switch off, a sent source is kept", (tester) async {
     answerSend(() async => const SendToSessionSent());
-    await openSheet(tester: tester, sending: source, remembered: false, alongside: const []);
+    await openSheet(tester: tester, sending: source, remembered: false);
     expect(switchValue(tester), isFalse);
 
     await tapSend(tester);
@@ -210,7 +182,7 @@ void main() {
   });
 
   testWidgets("turning the switch off is remembered for the next send", (tester) async {
-    await openSheet(tester: tester, sending: source, remembered: true, alongside: const []);
+    await openSheet(tester: tester, sending: source, remembered: true);
 
     await tester.tap(find.byType(PregoSwitch));
     await tester.pumpAndSettle();
@@ -230,7 +202,7 @@ void main() {
   for (final result in notSent) {
     testWidgets("${result.runtimeType} keeps the source", (tester) async {
       answerSend(() async => result);
-      await openSheet(tester: tester, sending: source, remembered: true, alongside: const []);
+      await openSheet(tester: tester, sending: source, remembered: true);
 
       await tapSend(tester);
 
@@ -242,7 +214,7 @@ void main() {
 
   testWidgets("a pinned source is asked about before the send, and Cancel keeps the sheet", (tester) async {
     answerSend(() async => const SendToSessionSent());
-    await openSheet(tester: tester, sending: source.copyWith(pinOrder: 1), remembered: true, alongside: const []);
+    await openSheet(tester: tester, sending: source.copyWith(pinOrder: 1), remembered: true);
 
     await tapSend(tester);
     expect(find.text("Archive a pinned session?"), findsOneWidget);
@@ -288,7 +260,7 @@ void main() {
 
   testWidgets("a pinned source with the switch off is sent without a question", (tester) async {
     answerSend(() async => const SendToSessionSent());
-    await openSheet(tester: tester, sending: source.copyWith(pinOrder: 1), remembered: false, alongside: const []);
+    await openSheet(tester: tester, sending: source.copyWith(pinOrder: 1), remembered: false);
 
     await tapSend(tester);
 
@@ -308,7 +280,7 @@ void main() {
   testWidgets("leaving the page during the send still archives the source", (tester) async {
     final answer = Completer<SendToSessionResult>();
     answerSend(() => answer.future);
-    await openSheet(tester: tester, sending: source, remembered: true, alongside: const []);
+    await openSheet(tester: tester, sending: source, remembered: true);
     await tester.tap(find.byKey(const Key("send_session_send")));
     // The sending alert's spinner never settles.
     await tester.pump(const Duration(seconds: 1));

@@ -10,66 +10,43 @@ import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../core/di/injection.dart";
-import "../../core/widgets/desktop_composer_presentation_scope.dart";
-import "../../core/widgets/desktop_pane_drop_target.dart";
-import "../../core/widgets/desktop_sidebar.dart";
-import "../../core/widgets/desktop_transcript_width.dart";
 import "desktop_file_access_card.dart";
 
-/// How long the home's own changes take: the body crossfade and the slow-start
+/// How long the pane's own changes take: the body crossfade and the slow-start
 /// line fading in.
 const Duration _homeMotionDuration = Duration(milliseconds: 220);
 
-/// The desktop home: the cockpit's project list states, and otherwise a new
-/// session in the sidebar list's default project from [AllSessionsCubit].
-class const DesktopHomePane({
-  super.key,
-
-  /// Opens the session the home just started.
-  required final SidebarSessionOpenedCallback onOpenSession,
-  required final VoidCallback onOpenHarnessSettings,
-}) extends StatefulWidget {
-  @override
-  State<DesktopHomePane> createState() => _DesktopHomePaneState();
-}
-
-class _DesktopHomePaneState() extends State<DesktopHomePane> {
-  /// Whether the ready home has started since the projects last loaded.
-  bool _homeStarted = false;
-
+/// Sesori's home while no computer is connected: the offline flow for another
+/// computer, supervised recovery for this one, or the loader while this one
+/// starts. Each kind cross-fades into the next.
+class const DesktopDisconnectedPane({super.key}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // The pane paints the page's background once, beneath every body.
     return ColoredBox(
       color: Theme.of(context).scaffoldBackgroundColor,
-      child: _buildBody(context),
+      child: AnimatedSwitcher(
+        duration: _homeMotionDuration,
+        switchInCurve: Curves.easeOut,
+        switchOutCurve: Curves.easeIn,
+        // Unkeyed, unlike the default, so each switch gets an entry of its own: a
+        // body back before its last one has faded out would otherwise replace
+        // that one at once, which then vanishes mid-fade.
+        transitionBuilder: (child, animation) => FadeTransition(opacity: animation, child: child),
+        layoutBuilder: (current, previous) => Stack(
+          fit: StackFit.expand,
+          children: [
+            for (final child in previous) _crossing(child: child, leaving: true),
+            if (current != null) _crossing(child: current, leaving: false),
+          ],
+        ),
+        child: _disconnectedView(context: context),
+      ),
     );
   }
 
-  /// The ready home and each kind of status page cross-fade, as when a
-  /// computer switch loads and then lands. Each fills the body and paints no
-  /// background of its own, so neither moves or covers the other while they
-  /// cross, and the one leaving takes no clicks, focus or announcements.
-  Widget _buildBody(BuildContext context) => AnimatedSwitcher(
-    duration: _homeMotionDuration,
-    switchInCurve: Curves.easeOut,
-    switchOutCurve: Curves.easeIn,
-    // Unkeyed, unlike the default, so each switch gets an entry of its own: a
-    // body back before its last one has faded out would otherwise replace that
-    // one at once, which then vanishes mid-fade.
-    transitionBuilder: (child, animation) => FadeTransition(opacity: animation, child: child),
-    layoutBuilder: (current, previous) => Stack(
-      fit: StackFit.expand,
-      children: [
-        for (final child in previous) _crossing(child: child, leaving: true),
-        if (current != null) _crossing(child: current, leaving: false),
-      ],
-    ),
-    child: _body(context),
-  );
-
   /// Wraps a body under its entry's key, so a body that starts leaving keeps
-  /// its state.
+  /// its state, and takes no clicks, focus or announcements.
   static Widget _crossing({required Widget child, required bool leaving}) => IgnorePointer(
     key: child.key,
     ignoring: leaving,
@@ -78,56 +55,6 @@ class _DesktopHomePaneState() extends State<DesktopHomePane> {
       child: ExcludeSemantics(excluding: leaving, child: child),
     ),
   );
-
-  /// The ready home, or a status page keyed by its kind: another kind
-  /// cross-fades in, while a page whose own content changes stays put.
-  Widget _body(BuildContext context) {
-    final state = context.watch<ProjectListCubit>().state;
-    // Once the projects load, the loader holds until the list names the
-    // project the home starts in, or loads without one, so it fades straight
-    // into the composer. Once started, the home stays: a project added later
-    // loads without taking it back to the loader.
-    _homeStarted =
-        state is ProjectListLoaded &&
-        (_homeStarted ||
-            context.select(
-              (AllSessionsCubit cubit) => !cubit.state.isLoading || cubit.state.defaultProjectId != null,
-            ));
-    switch (state) {
-      case ProjectListLoaded(:final projects) when _homeStarted:
-        return DesktopHomeStart(
-          key: const Key("desktop-home-ready"),
-          projects: projects,
-          createNewSessionCubit: ({required project}) => createNewSessionCubit(
-            locator: getIt,
-            purpose: NewSessionPurpose.startSession(project: project),
-          ),
-          onOpenSession: widget.onOpenSession,
-          onOpenHarnessSettings: widget.onOpenHarnessSettings,
-        );
-      case ProjectListLoaded() || ProjectListLoading():
-        // The relay can still be connecting as the launch begins, so the
-        // line's wait starts with the launch, not with its offline report.
-        return _loading(
-          context: context,
-          startingThisComputer: context.select(
-            (LocalBridgeStartupCubit cubit) => cubit.state == LocalBridgeStartupState.starting,
-          ),
-        );
-      case ProjectListFailed(:final reason):
-        return _statusPage(
-          key: const Key("desktop-home-failed"),
-          status: RemoteFailureView(
-            reason: reason,
-            title: context.loc.projectListErrorTitle,
-            retryLabel: context.loc.projectListRetry,
-            onRetry: () => context.read<ProjectListCubit>().retryLoadProjects(),
-          ),
-        );
-      case ProjectListBridgeDisconnected():
-        return _disconnectedView(context: context);
-    }
-  }
 
   /// A status page under the file-access card, as the composer's page has it.
   static Widget _statusPage({required Key key, required Widget status}) => CustomScrollView(
@@ -398,156 +325,6 @@ class const DesktopBridgeRecoveryView({
           ),
         ),
       ),
-    );
-  }
-}
-
-/// The home that starts work: a new session in the list's default project
-/// (D15), or, without a default, the project prompt with nothing selected.
-/// With no projects at all, the prompt's picker offers only "Open another
-/// folder…".
-///
-/// The project holds once a default lands, so a session elsewhere turning
-/// newest never moves a draft; choosing another filter, or another project in
-/// the header, moves the composer there with what it holds.
-@visibleForTesting
-class const DesktopHomeStart({
-  super.key,
-  required final List<ProjectSummary> projects,
-  required final NewSessionCubit Function({required NewSessionProject project}) createNewSessionCubit,
-  required final SidebarSessionOpenedCallback onOpenSession,
-  required final VoidCallback onOpenHarnessSettings,
-}) extends StatefulWidget {
-  @override
-  State<DesktopHomeStart> createState() => _DesktopHomeStartState();
-}
-
-class _DesktopHomeStartState() extends State<DesktopHomeStart> {
-  /// The project the composer starts in, or null until a default lands or one
-  /// is chosen. Once the composer is up, it owns its project.
-  String? _projectId;
-
-  @override
-  void initState() {
-    super.initState();
-    _projectId = context.read<AllSessionsCubit>().state.defaultProjectId;
-  }
-
-  /// [projectId] as the composer names it.
-  NewSessionProject _project({required String projectId}) {
-    final project = widget.projects.where((project) => project.id == projectId).firstOrNull;
-    return NewSessionProject(
-      id: projectId,
-      name: project == null ? null : projectDisplayName(loc: context.loc, project: project),
-      kind: project?.kind ?? ProjectKind.folder,
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final projectId = _projectId;
-    final isLoading = context.select((AllSessionsCubit cubit) => cubit.state.isLoading);
-    final Widget pane = switch (projectId) {
-      final projectId? => BlocProvider(
-        key: const Key("desktop-home-new-session"),
-        create: (_) => widget.createNewSessionCubit(project: _project(projectId: projectId)),
-        child: BlocListener<AllSessionsCubit, AllSessionsState>(
-          // Another filter moves the composer to its default.
-          listenWhen: (previous, current) => previous.projectId != current.projectId,
-          listener: (context, state) {
-            final projectId = state.defaultProjectId;
-            if (projectId == null) return;
-            context.read<NewSessionCubit>().selectProject(project: _project(projectId: projectId));
-          },
-          child: Builder(
-            builder: (context) => _listedComposer(context: context, isLoading: isLoading),
-          ),
-        ),
-      ),
-      // A list still loading may yet name a default, so the prompt waits.
-      null when isLoading => const SizedBox.expand(key: Key("desktop-home-waiting")),
-      null => _prompt(
-        onProjectSelected: ({required projectId, required projectName}) {
-          setState(() => _projectId = projectId);
-        },
-      ),
-    };
-    return BlocListener<AllSessionsCubit, AllSessionsState>(
-      // Until the composer is up, the first default to land, or another
-      // filter's, is where it starts.
-      listenWhen: (previous, current) => _projectId == null && previous.defaultProjectId != current.defaultProjectId,
-      listener: (_, state) => setState(() => _projectId = state.defaultProjectId),
-      // The whole pane takes drops, so one dropped while no composer is up (the
-      // project prompt) gets a notice rather than passing unseen.
-      child: DesktopPaneDropTarget(
-        child: AnimatedSwitcher(
-          duration: _homeMotionDuration,
-          child: pane,
-        ),
-      ),
-    );
-  }
-
-  Widget _prompt({required NewSessionProjectSelected onProjectSelected}) => NewSessionProjectPrompt(
-    title: context.loc.sessionListNewSession,
-    titleMode: PregoTopNavigationTitleMode.backLeading,
-    key: const Key("desktop-home-prompt"),
-    onProjectSelected: onProjectSelected,
-    onBack: null,
-    // The desktop root owns its single connection banner.
-    banner: null,
-    // Nobody asked for it yet, so the picker waits for a click.
-    opensPicker: false,
-    // Nothing to choose from makes adding a folder the one next step.
-    offersFirstRunStep: true,
-    topBar: const SafeArea(bottom: false, child: DesktopFileAccessCard()),
-  );
-
-  /// The composer while its project is listed, and otherwise the prompt,
-  /// which moves the same composer to the project chosen.
-  Widget _listedComposer({required BuildContext context, required bool isLoading}) {
-    final projectId = context.select((NewSessionCubit cubit) => cubit.state.project.id);
-    final listed = widget.projects.where((project) => project.id == projectId).firstOrNull;
-    void select({required String projectId, required String projectName}) =>
-        context.read<NewSessionCubit>().selectProject(project: _project(projectId: projectId));
-    return AnimatedSwitcher(
-      duration: _homeMotionDuration,
-      child: switch (listed) {
-        final listed? => NewSessionView(
-          title: context.loc.sessionListNewSession,
-          composingTitleMode: PregoTopNavigationTitleMode.backLeading,
-          key: const Key("desktop-home-composer"),
-          onProjectSelected: select,
-          // The home is where Back would lead; there is nothing to leave.
-          onBack: null,
-          onOpenHarnessSettings: widget.onOpenHarnessSettings,
-          // Sending holds the composer's project, so the session's is the one
-          // listed here.
-          onSessionCreated: ({required session, required project}) => widget.onOpenSession(
-            context: context,
-            project: listed,
-            displayName: projectDisplayName(loc: context.loc, project: listed),
-            session: session,
-          ),
-          composerScopeBuilder: ({required projectId, required child}) => DesktopComposerPresentationScope(
-            child: DesktopVoiceInputScope(projectId: projectId, child: child),
-          ),
-          // The desktop root owns its single connection banner.
-          banner: null,
-          aboveComposer: null,
-          submitAction: null,
-          pageChrome: const NewSessionPageChrome(
-            maxContentWidth: desktopComposerWidth,
-            transcriptWidth: desktopTranscriptWidth,
-            topBar: SafeArea(bottom: false, child: DesktopFileAccessCard()),
-            // The pane paints the background, beneath the bodies it cross-fades.
-            backgroundColor: Colors.transparent,
-          ),
-        ),
-        // A list still loading may yet name it.
-        null when isLoading => const SizedBox.expand(key: Key("desktop-home-waiting")),
-        null => _prompt(onProjectSelected: select),
-      },
     );
   }
 }

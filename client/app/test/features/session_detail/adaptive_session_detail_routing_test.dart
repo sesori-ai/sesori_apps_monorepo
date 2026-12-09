@@ -38,18 +38,15 @@ void main() {
     await tester.tap(find.text("Child Session").last);
     await tester.pumpAndSettle();
 
-    final rightPane = find.byKey(const Key("session-sidebar-content"));
-    expect(
-      find.descendant(of: rightPane, matching: find.byKey(const ValueKey("session-detail-child-1"))),
-      findsOneWidget,
-    );
-    expect(find.descendant(of: rightPane, matching: find.byIcon(TablerRegular.chevron_left)), findsOneWidget);
+    final childPage = find.byKey(const ValueKey("session-detail-child-1"));
+    expect(childPage, findsOneWidget);
+    final back = find.descendant(of: childPage, matching: find.byIcon(TablerRegular.chevron_left));
+    expect(back, findsOneWidget);
 
-    await tester.tap(find.descendant(of: rightPane, matching: find.byIcon(TablerRegular.chevron_left)));
+    await tester.tap(back);
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey("session-detail-parent-1")), findsOneWidget);
-    expect(find.byKey(const Key("session-sidebar")), findsOneWidget);
   });
 
   testWidgets("covered session does not present an incoming question over new session", (tester) async {

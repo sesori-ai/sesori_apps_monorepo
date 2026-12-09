@@ -1,7 +1,6 @@
 import "dart:async";
 
 import "package:flutter/foundation.dart";
-import "package:flutter/services.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
@@ -38,11 +37,6 @@ class const DesktopSessionDetailScreen({
   required final VoidCallback onOpenBridgeSettings,
   required final SessionListActionDispatcher sessionActions,
 
-  /// Leaves the session once it is marked unread, so viewing it cannot mark
-  /// it seen again. Null where there is nowhere to leave to, such as Sesori's
-  /// chat on its home, which then offers no Mark unread.
-  required final VoidCallback? onMarkedUnread,
-
   /// The route that shows the session, such as Sesori's home for its chat.
   required final AppRouteDef expectedDetailRoute,
 
@@ -65,7 +59,7 @@ class const DesktopSessionDetailScreen({
         // The toolbar's session actions run through the same dispatcher as a
         // row's menu.
         BlocProvider(
-          create: (context) => createSessionActionsCubit(locator: getIt, window: context.read<SessionWindowService>()),
+          create: (context) => createSessionActionsCubit(locator: getIt),
         ),
       ],
       // The whole pane takes drops, for the composer inside it.
@@ -88,7 +82,6 @@ class const DesktopSessionDetailScreen({
               onOpenHarnessSettings: onOpenHarnessSettings,
               onOpenBridgeSettings: onOpenBridgeSettings,
               sessionActions: sessionActions,
-              onMarkedUnread: onMarkedUnread,
               hasToolbar: hasToolbar,
               messageImageRepository: getIt.get<MessageImageRepository>,
               imageSaver: getIt.get<ImageSaver>,
@@ -161,11 +154,6 @@ class const DesktopSessionDetailView({
   required final VoidCallback onOpenBridgeSettings,
   required final SessionListActionDispatcher sessionActions,
 
-  /// Leaves the session once it is marked unread, so viewing it cannot mark
-  /// it seen again. Null where there is nowhere to leave to, such as Sesori's
-  /// chat on its home, which then offers no Mark unread.
-  required final VoidCallback? onMarkedUnread,
-
   /// False where the page around the session has its own toolbar.
   required final bool hasToolbar,
   required final SessionDetailCapabilityProvider<MessageImageRepository> messageImageRepository,
@@ -201,73 +189,45 @@ class const DesktopSessionDetailView({
         openHarnessSettings: onOpenHarnessSettings,
         openBridgeSettings: onOpenBridgeSettings,
         openSideChat: openSideChat,
-        child: _withMarkUnreadShortcut(
-          context: context,
-          // The side chats float over the page, which keeps its layout under them.
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              SessionDetailBody(
-                projectId: projectId,
-                sessionId: sessionId,
-                sessionTitle: sessionTitle,
-                readOnly: readOnly,
-                banner: null,
-                // The page goes back with Cmd/Ctrl+[, so its toolbar has no Back.
-                onBack: null,
-                bottomControlsBuilder: ({required context, required projectId, required sessionId, required source}) =>
-                    // Voice lives with the composer, so a block that removes it also
-                    // closes any recording.
-                    DesktopVoiceInputScope(
+        // The side chats float over the page, which keeps its layout under them.
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            SessionDetailBody(
+              projectId: projectId,
+              sessionId: sessionId,
+              sessionTitle: sessionTitle,
+              readOnly: readOnly,
+              banner: null,
+              // The page goes back with Cmd/Ctrl+[, so its toolbar has no Back.
+              onBack: null,
+              bottomControlsBuilder: ({required context, required projectId, required sessionId, required source}) =>
+                  // Voice lives with the composer, so a block that removes it also
+                  // closes any recording.
+                  DesktopVoiceInputScope(
+                    projectId: projectId,
+                    child: SessionDetailComposerControls(
                       projectId: projectId,
-                      child: SessionDetailComposerControls(
-                        projectId: projectId,
-                        sessionId: sessionId,
-                        source: source,
-                      ),
+                      sessionId: sessionId,
+                      source: source,
                     ),
-                pageChrome: SessionDetailPageChrome(
-                  columnWidths: const SessionDetailColumnWidths(
-                    transcript: desktopTranscriptWidth,
-                    composer: desktopComposerWidth,
                   ),
-                  headerBuilder: hasToolbar ? _buildToolbar : _noToolbar,
+              pageChrome: SessionDetailPageChrome(
+                columnWidths: const SessionDetailColumnWidths(
+                  transcript: desktopTranscriptWidth,
+                  composer: desktopComposerWidth,
                 ),
-                menuEntriesBuilder: null,
-                // Only Sesori's chat drops the toolbar, and 2.0 forks nothing.
-                offersFork: hasToolbar,
+                headerBuilder: hasToolbar ? _buildToolbar : _noToolbar,
               ),
-              panel,
-            ],
-          ),
+              menuEntriesBuilder: null,
+              // Only Sesori's chat drops the toolbar, and 2.0 forks nothing.
+              offersFork: hasToolbar,
+            ),
+            panel,
+          ],
         ),
       ),
     );
-  }
-
-  Widget _withMarkUnreadShortcut({required BuildContext context, required Widget child}) {
-    final onMarkedUnread = this.onMarkedUnread;
-    if (onMarkedUnread == null) return child;
-    return _MarkUnreadShortcut(
-      onMarkUnread: () {
-        final session = context.read<SessionDetailCubit>().state.hydratedSession;
-        if (session != null) _markUnread(context: context, session: session, onMarkedUnread: onMarkedUnread);
-      },
-      child: child,
-    );
-  }
-
-  void _markUnread({
-    required BuildContext context,
-    required Session session,
-    required VoidCallback onMarkedUnread,
-  }) {
-    sessionActions.handleSessionMarkUnread(
-      context: context,
-      actions: context.read<SessionActionsCubit>(),
-      session: session,
-    );
-    onMarkedUnread();
   }
 
   static Widget _noToolbar({
@@ -378,8 +338,6 @@ class const DesktopSessionDetailView({
                       session: session,
                       isRunning: isBusy,
                       canFork: context.read<SessionActionsCubit>().canFork(session: session),
-                      readEntry: const SessionReadMenuNone(),
-                      archivesAlongside: const [],
                       surfaceEntries: [
                         if (state.offersMcp)
                           PregoMenuItem(
@@ -407,16 +365,6 @@ class const DesktopSessionDetailView({
                             session.time?.archived == null &&
                             !(state is SessionDetailLoaded && state.isArchived))
                           sessionAutoContinuationMenuEntry(context: context, session: session),
-                        if (onMarkedUnread case final onMarkedUnread?)
-                          PregoMenuItem(
-                            leadingIcon: TablerRegular.mail,
-                            title: loc.sessionListMarkUnread,
-                            subtitle: null,
-                            isSelected: false,
-                            shortcutLabel: defaultTargetPlatform == TargetPlatform.macOS ? "⇧⌘U" : "Ctrl+Shift+U",
-                            onTap: () =>
-                                _markUnread(context: context, session: session, onMarkedUnread: onMarkedUnread),
-                          ),
                       ],
                     ),
               triggerBuilder: (context, openMenu) => IconButton(
@@ -432,25 +380,6 @@ class const DesktopSessionDetailView({
       ],
     );
   }
-}
-
-/// `Shift+Cmd/Ctrl+U` marks the open session unread. It lives with the page, so
-/// it is inert wherever no session is open.
-class const _MarkUnreadShortcut({required final VoidCallback onMarkUnread, required final Widget child})
-    extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) => CallbackShortcuts(
-    bindings: {
-      SingleActivator(
-        LogicalKeyboardKey.keyU,
-        shift: true,
-        meta: defaultTargetPlatform == TargetPlatform.macOS,
-        control: defaultTargetPlatform != TargetPlatform.macOS,
-        includeRepeats: false,
-      ): onMarkUnread,
-    },
-    child: child,
-  );
 }
 
 /// The header's icon actions: 32 pt boxes on the page's inset and 8 pt gaps.

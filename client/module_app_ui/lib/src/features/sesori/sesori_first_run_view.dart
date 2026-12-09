@@ -8,14 +8,14 @@ import "../../extensions/build_context_x.dart";
 
 /// Sesori's first run on a computer: pick the harness its orchestrator runs
 /// on. A harness that is not set up links to its settings instead.
-/// [onOpenSessions] leads to the session list for those not setting up yet.
+/// [onOpenSettings] leads to Settings, to switch computers or sign out.
 class const SesoriFirstRunView({
   super.key,
   required final List<SesoriEligibleHarness> harnesses,
   required final SesoriFirstRunSetup setup,
   required final void Function({required String pluginId}) onUse,
   required final VoidCallback onOpenHarnessSettings,
-  required final VoidCallback onOpenSessions,
+  required final VoidCallback onOpenSettings,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -55,11 +55,11 @@ class const SesoriFirstRunView({
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: PregoButtonsSolid(
-              key: const Key("sesori-first-run-open-sessions"),
-              label: loc.sesoriOpenSessions,
+              key: const Key("sesori-first-run-open-settings"),
+              label: loc.settingsTitle,
               hierarchy: PregoButtonsSolidHierarchy.link,
               size: PregoButtonsSolidSize.md,
-              onPressed: onOpenSessions,
+              onPressed: onOpenSettings,
             ),
           ),
         ],

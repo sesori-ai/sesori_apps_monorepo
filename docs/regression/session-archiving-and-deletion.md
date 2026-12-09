@@ -1,5 +1,7 @@
 # Session Archiving And Deletion
 
+> Sesori pivot step 25 removed archive, unarchive and delete in the session list, and the Archived screen from the app. Still current: archiving a sent source from send-to-session, and the bridge's routes, which v1.16 apps still call. Step 32 rewrites this document; until then, treat the removed app behaviour described here as 1.x only.
+
 ## Capability
 
 A session can be retired permanently as a read-only audit record, or removed

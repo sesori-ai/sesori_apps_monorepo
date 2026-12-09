@@ -7,8 +7,8 @@ import "package:sesori_shared/sesori_shared.dart" show ProjectKind, ProjectSumma
 import "package:theme_prego/module_prego.dart";
 
 import "../../extensions/build_context_x.dart";
-import "../../widgets/session_sidebar/session_sidebar_shell.dart";
 import "../project_list/project_path_labels.dart";
+import "../project_picker/project_picker.dart" show wideLayoutBreakpoint;
 
 typedef SessionPickerSelected = void Function({required SessionSearchMatch target});
 

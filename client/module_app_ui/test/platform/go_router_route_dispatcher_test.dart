@@ -17,7 +17,7 @@ void main() {
       },
       dismissPopups: () => operations.add("dismiss"),
       routerReady: ready.future,
-      home: const AppRoute.home(),
+      home: const AppRoute.sesori(),
     );
 
     dispatcher.dismissPopups();
@@ -47,7 +47,7 @@ void main() {
       pushRoute: recordRoute,
       dismissPopups: () => operations.add("dismiss"),
       routerReady: Future<void>.value(),
-      home: const AppRoute.home(),
+      home: const AppRoute.sesori(),
     );
 
     dispatcher.replaceStack(stack: RouteStack(paths: const <String>[]));
@@ -63,7 +63,7 @@ void main() {
       pushRoute: (_) async {},
       dismissPopups: () => throw StateError("popup failure"),
       routerReady: Future<void>.value(),
-      home: const AppRoute.home(),
+      home: const AppRoute.sesori(),
     );
     dispatcher.dismissPopups();
     dispatcher.replaceStack(stack: RouteStack(paths: const ["/projects"]));
@@ -104,7 +104,7 @@ void main() {
     final dispatcher = GoRouterRouteDispatcher(
       router: router,
       routerReady: Future<void>.value(),
-      home: const AppRoute.home(),
+      home: const AppRoute.sesori(),
       popupNavigatorKeys: [shellNavigatorKey, rootNavigatorKey],
     );
     dispatcher.dismissPopups();

@@ -7,9 +7,11 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../extensions/build_context_x.dart";
-import "../../widgets/session_sidebar/session_sidebar_shell.dart";
 import "../project_list/add_project_dialog.dart";
 import "../project_list/project_path_labels.dart";
+
+/// The width from which a picker opens as a popover rather than a sheet.
+const double wideLayoutBreakpoint = 700;
 
 typedef NewSessionProjectSelected = void Function({required String projectId, required String projectName});
 

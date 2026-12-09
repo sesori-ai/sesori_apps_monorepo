@@ -244,7 +244,7 @@ void main() {
         setup: setup,
         onUse: ({required pluginId}) => onUse(pluginId),
         onOpenHarnessSettings: onOpenHarnessSettings ?? () {},
-        onOpenSessions: () {},
+        onOpenSettings: () {},
       ),
     );
 
@@ -294,7 +294,7 @@ void main() {
       expect(find.text("Couldn't start Sesori on Codex. Try again or pick another."), findsOneWidget);
     });
 
-    testWidgets("with no AI to pick, leads to harness setup or the session list", (tester) async {
+    testWidgets("with no AI to pick, leads to harness setup or Settings", (tester) async {
       final taps = <String>[];
       await tester.pumpWidget(
         _app(
@@ -302,16 +302,16 @@ void main() {
             harnesses: const [],
             setup: const SesoriFirstRunSetup.idle(),
             onUse: ({required pluginId}) {},
-            onOpenHarnessSettings: () => taps.add("settings"),
-            onOpenSessions: () => taps.add("sessions"),
+            onOpenHarnessSettings: () => taps.add("harnesses"),
+            onOpenSettings: () => taps.add("settings"),
           ),
         ),
       );
 
       await tester.tap(find.byKey(const Key("sesori-first-run-set-up-ai")));
-      await tester.tap(find.byKey(const Key("sesori-first-run-open-sessions")));
+      await tester.tap(find.byKey(const Key("sesori-first-run-open-settings")));
 
-      expect(taps, ["settings", "sessions"]);
+      expect(taps, ["harnesses", "settings"]);
     });
   });
 

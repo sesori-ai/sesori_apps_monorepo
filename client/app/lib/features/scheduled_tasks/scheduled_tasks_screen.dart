@@ -45,7 +45,6 @@ class const ScheduledTaskDetailScreen({super.key, required final String taskId})
         sessionId: sessionId,
         sessionTitle: null,
         readOnly: false,
-        fromLaunch: false,
       ),
     ),
   );
@@ -83,6 +82,6 @@ void _leave({required BuildContext context}) {
   if (context.canPop()) {
     context.pop();
   } else {
-    context.goRoute(const AppRoute.home());
+    context.goRoute(const AppRoute.sesori());
   }
 }

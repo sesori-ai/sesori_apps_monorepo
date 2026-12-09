@@ -12,10 +12,12 @@ import "package:theme_prego/module_prego.dart";
 import "../../core/di/injection.dart";
 import "../../core/external_link.dart";
 import "../../core/routing/app_router.dart";
+import "../onboarding/bridge_onboarding.dart";
 import "sesori_agents_screen.dart";
 
-/// Sesori's home: the first run on a computer without Sesori, then the chat
-/// with the open profile and its Questions, To-dos and Pull requests tabs.
+/// Sesori's home: connecting a computer while none is connected, the first run
+/// on a computer without Sesori, then the chat with the open profile and its
+/// Questions, To-dos and Pull requests tabs.
 ///
 /// [chatBuilder] builds the chat with a profile's orchestrator session; the
 /// router passes the session screen in, so this feature does not import it.
@@ -86,23 +88,21 @@ class const SesoriHomeView({
   Widget build(BuildContext context) {
     final loc = context.loc;
     final state = context.watch<SesoriHomeCubit>().state;
-    // The classic session list, which also connects a first computer, until
-    // Sesori's home covers both.
-    void onOpenSessions() => unawaited(context.pushRoute(const AppRoute.home()));
-    final openSessions = PregoButtonsSolid(
-      key: const Key("sesori-open-sessions"),
-      label: loc.sesoriOpenSessions,
-      hierarchy: PregoButtonsSolidHierarchy.link,
-      size: PregoButtonsSolidSize.md,
-      onPressed: onOpenSessions,
-    );
+    final projects = context.watch<ProjectListCubit>().state;
     final Widget body = switch (state) {
+      // No computer to load Sesori from: set one up, or bring one back online.
+      SesoriHomeLoading() when projects is ProjectListBridgeDisconnected => _DisconnectedHome(
+        key: const ValueKey("disconnected"),
+        state: projects,
+        onSwitchComputer: onSwitchComputer,
+        onManageComputers: onManageComputers,
+      ),
       SesoriHomeLoading() => SesoriStatusView(
         key: const ValueKey("loading"),
         leading: const PregoActivityIndicator(color: null),
         title: loc.sesoriConnecting,
         body: loc.sesoriConnectingBody,
-        actions: [openSessions],
+        actions: const [],
       ),
       SesoriHomeBridgeUpdateRequired(:final bridgeVersion) => SesoriStatusView(
         key: const ValueKey("update"),
@@ -116,7 +116,6 @@ class const SesoriHomeView({
             size: PregoButtonsSolidSize.md,
             onPressed: () => unawaited(showBridgeUpdateSheet(context: context)),
           ),
-          openSessions,
         ],
       ),
       SesoriHomeLoadFailed() => SesoriStatusView(
@@ -131,7 +130,6 @@ class const SesoriHomeView({
             size: PregoButtonsSolidSize.md,
             onPressed: () => unawaited(context.read<SesoriHomeCubit>().refresh()),
           ),
-          openSessions,
         ],
       ),
       SesoriHomeFirstRun(:final eligibleHarnesses, :final setup) => SesoriFirstRunView(
@@ -142,7 +140,7 @@ class const SesoriHomeView({
           context.read<SesoriHomeCubit>().setUp(profileName: loc.sesoriDefaultProfileName, pluginId: pluginId),
         ),
         onOpenHarnessSettings: () => unawaited(_openHarnessSettings(context: context)),
-        onOpenSessions: onOpenSessions,
+        onOpenSettings: () => unawaited(context.pushRoute(const AppRoute.settings())),
       ),
       SesoriHomeChat(:final profile, :final counts) => _SesoriChatShell(
         key: const ValueKey("chat"),
@@ -189,6 +187,47 @@ Future<void> _openHarnessSettings({required BuildContext context}) async {
   final cubit = context.read<SesoriHomeCubit>();
   await context.pushRoute(const AppRoute.settingsHarnesses(presentation: HarnessSettingsPresentation.modal));
   if (!cubit.isClosed) await cubit.refresh();
+}
+
+/// The home while no computer is connected: the setup checklist before any
+/// computer is registered, the offline flow after, under the computer switcher
+/// and Settings. Pulling down reconnects.
+class const _DisconnectedHome({
+  super.key,
+  required final ProjectListBridgeDisconnected state,
+  required final ComputerSwitchCallback onSwitchComputer,
+  required final HomeAction onManageComputers,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsetsDirectional.symmetric(horizontal: PregoSpacing.md, vertical: PregoSpacing.sm),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            spacing: PregoSpacing.sm,
+            children: [
+              HomeComputerButton(onSwitchComputer: onSwitchComputer, onManageComputers: onManageComputers),
+              SettingsGearButton(
+                size: PregoButtonsIconGlassSize.lg,
+                onPressed: () => unawaited(context.pushRoute(const AppRoute.settings())),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: () => context.read<ProjectListCubit>().reconnectBridge(),
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [DisconnectedComputerSlivers(state: state)],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 /// The connection banner, growing in and out rather than pushing the page

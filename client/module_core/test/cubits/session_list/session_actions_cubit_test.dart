@@ -7,8 +7,6 @@ import "package:test/test.dart";
 
 import "../../helpers/test_helpers.dart";
 
-class _MockWindow() extends Mock implements SessionWindowService;
-
 class _MockActionService() extends Mock implements SessionActionService;
 
 class _MockAbortService() extends Mock implements SessionAbortService;
@@ -40,7 +38,6 @@ void main() {
     feedback = FakeFeedbackPromptService();
     persister = _MemoryPersister();
     cubit = SessionActionsCubit(
-      window: _MockWindow(),
       actionService: actionService,
       abortService: abortService,
       feedbackPromptService: feedback,

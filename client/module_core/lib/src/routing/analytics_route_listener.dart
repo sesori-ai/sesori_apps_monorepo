@@ -126,16 +126,13 @@ class AnalyticsRouteListener {
     AppRouteDef.settingsProfile => AnalyticsScreen.settingsProfile,
     // The warehouse accepts a closed screen set; the PR page counts as sessions.
     // Sesori's pages count as sessions too, until they get screens of their own.
-    AppRouteDef.home ||
     AppRouteDef.sesori ||
     AppRouteDef.sesoriAgents ||
     AppRouteDef.sesoriAgent ||
     AppRouteDef.sesoriCalendar ||
     AppRouteDef.sesoriNewProfile ||
-    AppRouteDef.archivedSessions ||
     AppRouteDef.pullRequests => AnalyticsScreen.sessions,
-    AppRouteDef.newSession => AnalyticsScreen.newSession,
-    AppRouteDef.sessionDetail || AppRouteDef.archivedSessionDetail => AnalyticsScreen.sessionDetail,
+    AppRouteDef.sessionDetail => AnalyticsScreen.sessionDetail,
     AppRouteDef.scheduledTasks => AnalyticsScreen.scheduledTasks,
     AppRouteDef.scheduledTaskDetail => AnalyticsScreen.scheduledTaskDetail,
     AppRouteDef.scheduledTaskEditor => AnalyticsScreen.scheduledTaskEditor,

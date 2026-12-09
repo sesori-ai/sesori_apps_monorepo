@@ -399,9 +399,6 @@ class MockRouteSource({
   @override
   ValueStream<AppRouteDef?> get currentRouteStream => _currentRoute.stream;
 
-  @override
-  Stream<bool> get homeVisibility => currentRouteStream.map((route) => route == AppRouteDef.home);
-
   AppRouteDef? get currentRoute => _currentRoute.value;
 
   void emitRoute(AppRouteDef? route) => _currentRoute.add(route);

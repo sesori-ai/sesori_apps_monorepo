@@ -59,78 +59,6 @@ Future<bool> _confirmArchive({
   return confirmed ?? false;
 }
 
-/// Whether the user confirmed deleting [session]. Deleting always removes a
-/// dedicated worktree and a "No project" session's folder, so the dialog says
-/// so rather than asking.
-Future<bool> _confirmDelete({
-  required BuildContext context,
-  required Session session,
-  required bool deletesFolder,
-}) async {
-  final loc = context.loc;
-  final confirmed = await showPregoModal<bool>(
-    context: context,
-    title: loc.sessionListDeleteNamedTitle(_sessionName(loc: loc, session: session)),
-    builder: (_) => _DeleteConfirmation(session: session, deletesFolder: deletesFolder),
-  );
-  return confirmed ?? false;
-}
-
-/// The delete question's body: what deleting means, that the session is
-/// pinned when it is, the worktree or folder notice when the session has one,
-/// then Cancel and a destructive Delete.
-class const _DeleteConfirmation({
-  required final Session session,
-  required final bool deletesFolder,
-}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final loc = context.loc;
-    final bodyStyle = context.prego.textTheme.textSm.regular.copyWith(color: context.prego.colors.textSecondary);
-    return Padding(
-      padding: const EdgeInsetsDirectional.only(bottom: PregoSpacing.xl),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(loc.sessionListDeleteConfirmMessage, style: bodyStyle),
-          if (session.pinned) ...[
-            const SizedBox(height: PregoSpacing.md),
-            Text(loc.sessionListDeletePinnedNotice, style: bodyStyle),
-          ],
-          if (session.hasWorktree) ...[
-            const SizedBox(height: PregoSpacing.md),
-            Text(loc.sessionListDeleteWorktreeNotice, style: bodyStyle),
-          ],
-          if (deletesFolder) ...[
-            const SizedBox(height: PregoSpacing.md),
-            Text(loc.sessionListDeleteFolderNotice, style: bodyStyle),
-          ],
-          const SizedBox(height: PregoSpacing.x2l),
-          PregoSheetActions(
-            secondary: PregoButtonsSolid(
-              label: loc.sessionListDeleteConfirmCancel,
-              hierarchy: PregoButtonsSolidHierarchy.secondary,
-              size: PregoButtonsSolidSize.lg,
-              fullWidth: true,
-              onPressed: () => context.pop(),
-            ),
-            primary: PregoButtonsSolid(
-              key: sessionDeleteConfirmKey,
-              label: loc.sessionListDeleteConfirmAction,
-              hierarchy: PregoButtonsSolidHierarchy.primary,
-              type: PregoButtonsSolidType.destructive,
-              size: PregoButtonsSolidSize.lg,
-              fullWidth: true,
-              onPressed: () => context.pop(true),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// Names what the refusal would cost and offers to force the cleanup anyway.
 ///
 /// This alert is itself the confirmation, so it asks once: Cancel, the safe
@@ -181,3 +109,13 @@ Future<bool> showSessionArchiveRefusedAlert({
   );
   return forced ?? false;
 }
+
+String _describeCleanupIssue({required AppLocalizations loc, required CleanupIssue issue}) => switch (issue) {
+  CleanupIssueUnstagedChanges() => loc.sessionListCleanupIssueUnstagedChanges,
+  CleanupIssueBranchMismatch(:final expected, :final actual) => loc.sessionListCleanupIssueBranchMismatch(
+    actual,
+    expected,
+  ),
+  CleanupIssueSharedWorktree() => loc.sessionListCleanupIssueSharedWorktree,
+  CleanupIssueCommitsOnNoBranch() => loc.sessionListCleanupIssueCommitsOnNoBranch,
+};
