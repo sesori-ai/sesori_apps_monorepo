@@ -67,6 +67,7 @@ class const ToolPartWidget({super.key, required final MessagePartTool part}) ext
       headerBuilder: ({required expanded}) => _ToolHeader(part: part),
       // Each change between loading, failing and the output eases the panel
       // to its new height.
+      onOpenChanged: null,
       panelContentKey: ValueKey(switch (output) {
         ToolOutputLoading() => _PanelContent.loading,
         ToolOutputFailed() => _PanelContent.failed,

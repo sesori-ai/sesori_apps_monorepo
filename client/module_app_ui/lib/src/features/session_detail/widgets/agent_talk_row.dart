@@ -14,7 +14,7 @@ import "transcript_live_row.dart";
 /// Messages tab. Otherwise a tap eases the messages open in place below it,
 /// one line each, led by who said it, and in Sesori's chat each agent's
 /// Messages tab is a link at the end.
-class const AgentTalkRow({super.key, required final TranscriptAgentTalkBlock talk}) extends StatelessWidget {
+class const AgentTalkRow({super.key, required final TranscriptAgentTalkBlock talk}) extends StatefulWidget {
   /// Finds the line that folds the talk open and shut in widget tests.
   static const toggleKey = ValueKey("agentTalk.toggle");
 
@@ -22,9 +22,19 @@ class const AgentTalkRow({super.key, required final TranscriptAgentTalkBlock tal
   static const openKey = ValueKey("agentTalk.open");
 
   @override
+  State<AgentTalkRow> createState() => _AgentTalkRowState();
+}
+
+class _AgentTalkRowState() extends State<AgentTalkRow> {
+  /// Whether the talk is open in place, so a recipient becoming known doesn't
+  /// swap the messages being read for the link.
+  bool _open = false;
+
+  @override
   Widget build(BuildContext context) {
     final prego = context.prego;
     final loc = context.loc;
+    final talk = widget.talk;
     final agents = talk.agents;
     final links = SesoriAgentLinks.maybeOf(context);
     final header = TranscriptStepRow(
@@ -38,13 +48,14 @@ class const AgentTalkRow({super.key, required final TranscriptAgentTalkBlock tal
       trailing: null,
     );
     // A message whose recipient the bridge hasn't named yet may be to another
-    // agent, so such a talk keeps opening in place.
+    // agent, so such a talk keeps opening in place. One already open stays
+    // open until it has closed.
     final knowsEveryRecipient = talk.lines.every((line) => line is! AgentTalkFromSesori || line.message != null);
-    if ((links, agents) case (final links?, [final agent]) when knowsEveryRecipient) {
+    if ((links, agents) case (final links?, [final agent]) when knowsEveryRecipient && !_open) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: TranscriptStepRow.stepGap),
         child: _LinkRow(
-          key: openKey,
+          key: AgentTalkRow.openKey,
           onTap: () => links.openAgentMessages(agentId: agent.id, agentName: agent.name),
           child: header,
         ),
@@ -53,7 +64,8 @@ class const AgentTalkRow({super.key, required final TranscriptAgentTalkBlock tal
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: TranscriptStepRow.stepGap),
       child: TranscriptDisclosure(
-        toggleKey: toggleKey,
+        toggleKey: AgentTalkRow.toggleKey,
+        onOpenChanged: (open) => setState(() => _open = open),
         headerBuilder: ({required expanded}) => header,
         // A message that arrives, or a line that changes (Sending becoming the
         // sent text), while the talk is open eases the panel to its new
