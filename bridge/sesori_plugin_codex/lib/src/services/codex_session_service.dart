@@ -98,6 +98,7 @@ class CodexSessionService({
     _skillRepository = null;
     _loadedThreads.clear();
     _unconfirmedUnsubscribes.clear();
+    _pendingResumes.clear();
     // An unsubscribe still in flight is kept: a resume waits for it to settle
     // even across a reconnect. The dropped connection fails it promptly.
     _threadModels.clear();
@@ -614,13 +615,15 @@ class CodexSessionService({
     required String threadId,
     required bool force,
   }) async {
-    if (!force && _loadedThreads.contains(threadId)) return null;
+    // Checked first, so a turn on a loaded thread still waits for a forced
+    // resume in flight.
     final pending = _pendingResumes[threadId];
     if (pending != null) {
       // The caller that started the resume applies what it reveals.
       await pending;
       return null;
     }
+    if (!force && _loadedThreads.contains(threadId)) return null;
     final resume = _resumeThread(threadId: threadId);
     _pendingResumes[threadId] = resume;
     try {
@@ -649,7 +652,10 @@ class CodexSessionService({
     } on TimeoutException {
       // Codex may still have applied the resume, so the thread may be
       // subscribed: the next turn resumes it again, and a release retries.
-      if (identical(_threadRepository, repository)) _unconfirmedUnsubscribes.add(threadId);
+      if (identical(_threadRepository, repository)) {
+        _loadedThreads.remove(threadId);
+        _unconfirmedUnsubscribes.add(threadId);
+      }
       rethrow;
     }
     _loadedThreads.add(threadId);

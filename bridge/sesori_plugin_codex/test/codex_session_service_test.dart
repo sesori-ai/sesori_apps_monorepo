@@ -168,6 +168,35 @@ void main() {
       await service.resumeThreadIfNeeded(threadId: "thread-id", force: false);
       expect(threadRepository.resumeCount, 3);
     });
+
+    test("a forced resume with no answer on a loaded thread makes the next turn resume it", () async {
+      threadRepository.resumeError = TimeoutException("no reply");
+      await expectLater(
+        service.resumeThreadIfNeeded(threadId: "thread-id", force: true),
+        throwsA(isA<TimeoutException>()),
+      );
+      threadRepository.resumeError = null;
+
+      expect(await service.resumeThreadIfNeeded(threadId: "thread-id", force: false), isNotNull);
+      expect(threadRepository.resumeCount, 3);
+    });
+
+    test("a turn on a loaded thread waits for a forced resume in flight", () async {
+      final resumeGate = Completer<void>();
+      threadRepository.resumeGate = resumeGate.future;
+      final forced = service.resumeThreadIfNeeded(threadId: "thread-id", force: true);
+      var ordinaryDone = false;
+      final ordinary = service
+          .resumeThreadIfNeeded(threadId: "thread-id", force: false)
+          .whenComplete(() => ordinaryDone = true);
+
+      await Future<void>.delayed(Duration.zero);
+      expect(ordinaryDone, isFalse);
+      resumeGate.complete();
+      await forced;
+      expect(await ordinary, isNull);
+      expect(threadRepository.resumeCount, 2);
+    });
   });
 
   group("askSideQuestion", () {
