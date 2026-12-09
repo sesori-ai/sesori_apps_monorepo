@@ -491,8 +491,10 @@ void main() {
     expect(notice.guidance, contains("Created since on an older app, now running as duties:\n- “New ask”"));
   });
 
-  test("a task whose duty cannot be made stays a task, and the others are adopted", () async {
+  test("a task whose duty cannot be made stays a task, and the next pass adopts it", () async {
     await addFixtureTasks();
+    // Adoption runs after the tasks' last change, as it does for real.
+    now = now.add(const Duration(minutes: 1));
     final failing = LegacyTaskAdoptionService(
       duties: _FailingSecondCreate(dao: SesoriDutyDao(database: db)),
       tasks: tasks,
@@ -515,6 +517,15 @@ void main() {
     expect(await failing.adopt(profileId: profileId), 2);
     expect(await duties.ofProfile(profileId: profileId), hasLength(2));
     expect(await tasks.listUncompleted(), hasLength(1), reason: "its savepoint rolled back, so it was not deleted");
+
+    // The retry, later: the duties made meanwhile must not pass for its own.
+    now = now.add(const Duration(minutes: 5));
+    expect(await failing.adopt(profileId: profileId), 1);
+    expect(await tasks.listUncompleted(), isEmpty);
+    expect(
+      (await duties.ofProfile(profileId: profileId)).map((duty) => duty.name),
+      unorderedEquals(["Morning summary", "Review", "Triage CI"]),
+    );
   });
 
   test("tasks go to the next profile when the first is archived", () async {
@@ -527,7 +538,7 @@ void main() {
     expect(await duties.ofProfile(profileId: second.id), hasLength(3));
   });
 
-  test("tasks an earlier build adopted are deleted without a second duty, even renamed or turned back on", () async {
+  test("a task an earlier build turned off is deleted without a second duty, even with its duty renamed", () async {
     final adoptedAt = setUpAt.add(const Duration(minutes: 1));
     final turnedOff = await addTask(
       name: "Review",
@@ -541,7 +552,8 @@ void main() {
       createdAt: setUpAt.subtract(const Duration(days: 1)),
     );
     await tasks.setEnabled(taskId: turnedBackOn.id, enabled: false, nextDueAt: null, now: adoptedAt);
-    // The user turned it back on in a v1.16 app.
+    // The user turned it back on in a v1.16 app, so nothing ties it to its
+    // duty any more: it is adopted again, a duplicate rather than a loss.
     await tasks.setEnabled(
       taskId: turnedBackOn.id,
       enabled: true,
@@ -584,8 +596,9 @@ void main() {
     expect(await service.adoptPending(), isTrue);
     expect(await tasks.listUncompleted(), isEmpty);
     final adopted = await duties.ofProfile(profileId: profileId);
-    expect(adopted, hasLength(3), reason: "only the paused task became a duty");
+    expect(adopted, hasLength(4), reason: "the paused and the turned-back-on tasks became duties");
     expect(adopted.where((duty) => !duty.enabled).map((duty) => duty.name), ["Review"]);
+    expect(adopted.where((duty) => duty.name == "Deploy"), hasLength(2));
     expect(await service.adoptPending(), isFalse);
   });
 

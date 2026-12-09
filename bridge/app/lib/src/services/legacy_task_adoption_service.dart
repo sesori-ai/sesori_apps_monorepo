@@ -114,17 +114,14 @@ class LegacyTaskAdoptionService({
     final tasks = await _tasks.listUncompleted();
     if (tasks.isEmpty) return nothing;
     final setUpAt = profiles.map((profile) => profile.createdAt).reduce((a, b) => a.isBefore(b) ? a : b);
-    final duties = [for (final listed in profiles) ...await _duties.ofProfile(profileId: listed.id)];
-    // Every adoption takes all the tasks there are, so a task made before the
-    // last one was taken by it, even if an earlier build only turned it off
-    // and the user turned it back on.
-    final lastAdoptionAt = duties
-        .where((duty) => duty.template.summary?.startsWith(_origin) ?? false)
-        .map((duty) => duty.createdAt)
-        .fold<DateTime?>(null, (latest, at) => latest == null || at.isAfter(latest) ? at : latest);
-    // An earlier build stamped the task it turned off and the duty it made
-    // with the same instant, whatever the duty was renamed or reworded to.
-    final dutyCreatedAts = {for (final duty in duties) duty.createdAt};
+    // An earlier build turned each task it adopted off, stamping it and its
+    // duty with the same instant, whatever the duty was renamed or reworded
+    // to since. A task the user turned back on in a v1.16 app no longer
+    // matches and is adopted again: a rare duplicate, never a lost task.
+    final dutyCreatedAts = {
+      for (final listed in profiles)
+        for (final duty in await _duties.ofProfile(profileId: listed.id)) duty.createdAt,
+    };
     final now = _clock.now();
     var count = 0;
     var alreadyAdopted = 0;
@@ -134,10 +131,7 @@ class LegacyTaskAdoptionService({
       final name = _unframed(
         text: _cut(text: definition.name.trim(), max: DutyService.maxNameLength),
       );
-      final takenEarlier =
-          (lastAdoptionAt != null && task.createdAt.isBefore(lastAdoptionAt)) ||
-          (!task.enabled && dutyCreatedAts.contains(task.updatedAt));
-      if (takenEarlier) {
+      if (!task.enabled && dutyCreatedAts.contains(task.updatedAt)) {
         await _tasks.delete(taskId: task.id);
         if (task.targetSessionId case final sessionId?) targetSessionIds.add(sessionId);
         alreadyAdopted++;

@@ -200,9 +200,9 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   duty cannot be made is logged and stays a running scheduled task while the others are adopted; a failed adoption
   leaves every task a running scheduled task and setup goes on; every start adopts again, and so does every change to
   the tasks, so a task a v1.16 app makes after setup becomes a duty as soon as it is stored. A second adoption finds
-  nothing left, and a task an earlier build already adopted is deleted without a second duty: one made before the last
-  adoption (a duty summary starting "Was a scheduled task"), even if the user turned it back on, or a turned-off one
-  whose last change matches any duty's creation, even renamed. Until a profile exists the tasks keep running as 1.x tasks. After the brief, and again at every start,
+  nothing left, and a task an earlier build already adopted and turned off (its last change matches a duty's creation,
+  even renamed) is deleted without a second duty; one the user turned back on since is adopted again, a duplicate
+  rather than a loss. A task whose savepoint failed is never mistaken for adopted, so a retry adopts it. Until a profile exists the tasks keep running as 1.x tasks. After the brief, and again at every start,
   Sesori gets one after-turn `reassignDuties{dutyIds}` notice per profile with an orchestrator, listing every duty still
   marked and asking it to give each to the right agent; the marks clear only once it is sent, so a drop, a crash before
   the stamp, or a missing orchestrator sends it at a later start. Retries go to the first profile that is not archived; a

@@ -302,7 +302,7 @@ Side chats (`side_chat`) are **kept**.
 - When Main's orchestrator is created, `SesoriSetupService` calls `DutyService.adoptLegacyTasks()`:
   - Every `scheduled_tasks` row becomes a Main duty with `needsReassignment`. The name and prompt text are kept verbatim.
   - A task's `command` becomes `WorkTemplate.command`. It runs through `ScheduledCommandService` when the duty fires, and its output is appended to the item's details.
-  - The original task is disabled.
+  - The original task is deleted in the same transaction (step 27; it was disabled before).
 - `DutyService.resumePending()` sends one after-turn `reassignDuties{dutyIds}` notice and clears the flags in `onSent`.
 - Tasks a v1.16 app creates after setup stay 1.x tasks (ledger). Changed by Sesori decision (a), 2026-12-09 (step 27): they are now
   adopted on every task change, enabled whatever their approval mode (still off if paused or their command's
