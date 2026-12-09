@@ -6,9 +6,9 @@ import "package:sesori_mobile/core/sesori_test_mode.dart";
 import "package:sesori_mobile/main.dart" as app;
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 
-/// Simulator smoke check: launch, sign in if needed, open the newest session
-/// and type into its composer. Needs a running bridge signed in to the same
-/// account. See the "Driving the app" section of `client/app/README.md`.
+/// Simulator smoke check: launch, sign in if needed, and type into Sesori's
+/// chat on the home. Needs a running bridge signed in to the same account,
+/// with Sesori set up on it. See the "Driving the app" section of `client/app/README.md`.
 const _email = String.fromEnvironment("SESORI_TEST_EMAIL");
 const _password = String.fromEnvironment("SESORI_TEST_PASSWORD");
 
@@ -19,7 +19,7 @@ void main() {
       LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
 
   testWidgets(
-    "signs in once, opens a session and reaches Send by key",
+    "signs in once and reaches Send in Sesori's chat by key",
     (tester) async {
       // The app installs its own crash reporter; hand failures back to the
       // test framework so they report instead of tripping its assertion.
@@ -29,8 +29,9 @@ void main() {
 
       final loc = AppLocalizationsEn();
       final signIn = find.text(loc.signInWithEmail);
-      final sessionTile = find.byType(SessionTile);
-      await _pumpUntil(tester, () => _shows(signIn) || _shows(sessionTile), "the login or home screen");
+      // Typing mode rests as a compact pill until tapped.
+      final startTyping = find.byKey(PromptInput.startTypingKey);
+      await _pumpUntil(tester, () => _shows(signIn) || _shows(startTyping), "the login or home screen");
       _restoreTestErrorHandler();
 
       if (_shows(signIn)) {
@@ -44,13 +45,8 @@ void main() {
         await _step("already signed in");
       }
 
-      await _pumpUntil(tester, () => _shows(sessionTile), "a session on the home screen");
+      await _pumpUntil(tester, () => _shows(startTyping), "Sesori's chat composer");
       await _step("home");
-      await tester.tap(sessionTile.first);
-
-      // Typing mode rests as a compact pill until tapped.
-      final startTyping = find.byKey(PromptInput.startTypingKey);
-      await _pumpUntil(tester, () => _shows(startTyping), "the session composer");
       await tester.tap(startTyping);
       final field = find.byKey(PromptInput.textFieldKey);
       await _pumpUntil(tester, () => _shows(field), "the composer text field");

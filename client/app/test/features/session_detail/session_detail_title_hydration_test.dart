@@ -40,7 +40,6 @@ class _MockSessionWindowService() extends Mock implements SessionWindowService {
 Widget _buildApp({
   required String? sessionTitle,
   required GlobalKey<NavigatorState>? navigatorKey,
-  bool auditView = false,
 }) {
   return MultiBlocProvider(
     providers: [
@@ -55,8 +54,6 @@ Widget _buildApp({
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: SessionDetailScreen(
-        auditView: auditView,
-        onBack: null,
         projectId: "project-1",
         projectName: null,
         sessionId: "session-1",
@@ -391,14 +388,14 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets("an archived audit view of a harness without MCP offers no menu at all", (tester) async {
+  testWidgets("an archived session of a harness without MCP offers no menu at all", (tester) async {
     when(
       () => loadService.load(
         session: any(named: "session"),
         projectId: any(named: "projectId"),
       ),
     ).thenAnswer((_) async => _loadedResult(isArchived: true, offersSessionMcp: false));
-    await tester.pumpWidget(_buildApp(sessionTitle: null, navigatorKey: null, auditView: true));
+    await tester.pumpWidget(_buildApp(sessionTitle: null, navigatorKey: null));
     await tester.pumpAndSettle();
 
     // MCP was its only entry, so an empty menu would open on nothing.

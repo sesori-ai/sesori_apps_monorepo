@@ -112,16 +112,10 @@ flutter:
   # To add assets to your application, add an assets section, like this:
   assets:
     - assets/images/
-    - assets/images/archived_sessions_empty/
-    - assets/images/archived_sessions_empty/2.0x/
-    - assets/images/archived_sessions_empty/3.0x/
     - assets/images/projects_onboarding/
     - assets/images/projects_onboarding/connection_graphic/
     - assets/images/projects_onboarding/connection_graphic/2.0x/
     - assets/images/projects_onboarding/connection_graphic/3.0x/
-    - assets/images/projects_onboarding/empty_projects_graphic/
-    - assets/images/projects_onboarding/empty_projects_graphic/2.0x/
-    - assets/images/projects_onboarding/empty_projects_graphic/3.0x/
     - assets/images/projects_onboarding/info_graphic/
     - assets/images/projects_onboarding/info_graphic/2.0x/
     - assets/images/projects_onboarding/info_graphic/3.0x/

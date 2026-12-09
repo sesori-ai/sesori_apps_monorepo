@@ -4,16 +4,9 @@ import "package:cupertino_ui/cupertino_ui.dart" show CupertinoPage;
 import "package:flutter_test/flutter_test.dart";
 import "package:go_router/go_router.dart";
 import "package:material_ui/material_ui.dart";
-import "package:mocktail/mocktail.dart";
-import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
-import "package:sesori_mobile/core/di/injection.dart";
 import "package:sesori_mobile/core/routing/app_router.dart";
-import "package:sesori_mobile/core/routing/circular_reveal_page.dart";
-import "package:sesori_mobile/core/routing/imperative_pane_route.dart";
-import "package:sesori_mobile/features/home/home_screen.dart";
 import "package:sesori_mobile/features/login/login_screen.dart";
-import "package:sesori_mobile/features/new_session/new_session_screen.dart";
 import "package:sesori_mobile/features/session_detail/session_detail_screen.dart";
 import "package:sesori_mobile/features/settings/harnesses_settings_screen.dart";
 import "package:sesori_mobile/features/settings/settings_screen.dart";
@@ -75,7 +68,7 @@ void main() {
         onException: (context, state, router) => logUnmatchedRoute(uri: state.uri),
         routes: [
           GoRoute(path: AppRouteDef.splash.path, builder: (_, _) => const Text("splash")),
-          GoRoute(path: AppRouteDef.home.path, builder: (_, _) => const Text("home")),
+          GoRoute(path: AppRouteDef.sesori.path, builder: (_, _) => const Text("sesori")),
         ],
       );
       addTearDown(router.dispose);
@@ -95,7 +88,7 @@ void main() {
     });
 
     testWidgets("an unmatched link while a route is shown keeps that route", (tester) async {
-      final router = buildRouter(initialLocation: AppRouteDef.home.path);
+      final router = buildRouter(initialLocation: AppRouteDef.sesori.path);
       await tester.pumpWidget(MaterialApp.router(routerConfig: router));
       await tester.pumpAndSettle();
 
@@ -103,8 +96,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text("Page Not Found"), findsNothing);
-      expect(find.text("home"), findsOneWidget);
-      expect(router.routerDelegate.currentConfiguration.uri.path, AppRouteDef.home.path);
+      expect(find.text("sesori"), findsOneWidget);
+      expect(router.routerDelegate.currentConfiguration.uri.path, AppRouteDef.sesori.path);
     });
   });
 
@@ -112,7 +105,7 @@ void main() {
     test("returns raw path for parameterless routes", () {
       expect(const AppRoute.splash().buildPath(), "/splash");
       expect(const AppRoute.login().buildPath(), "/login");
-      expect(const AppRoute.home().buildPath(), "/sessions");
+      expect(const AppRoute.sesori().buildPath(), AppRouteDef.sesori.path);
       expect(const AppRoute.settings().buildPath(), "/settings");
     });
 
@@ -134,7 +127,6 @@ void main() {
         sessionId: "ses-456",
         sessionTitle: null,
         readOnly: false,
-        fromLaunch: false,
       ).buildPath();
       expect(result, "/sessions/proj-123/ses-456?readOnly=false");
     });
@@ -146,7 +138,6 @@ void main() {
         sessionId: "ses-1",
         sessionTitle: "hello world & more",
         readOnly: true,
-        fromLaunch: false,
       ).buildPath();
       expect(result, contains("/sessions/proj-1/ses-1?"));
       expect(result, isNot(contains("& more")));
@@ -161,7 +152,6 @@ void main() {
         sessionId: "ses-1",
         sessionTitle: null,
         readOnly: false,
-        fromLaunch: false,
       ).buildPath();
       expect(result, "/sessions/proj-1/ses-1?readOnly=false");
     });
@@ -173,26 +163,11 @@ void main() {
         sessionId: "id/with?special&chars",
         sessionTitle: null,
         readOnly: false,
-        fromLaunch: false,
       ).buildPath();
       expect(
         result,
         "/sessions/project%2Fwith%3Fspecial%26chars/id%2Fwith%3Fspecial%26chars?readOnly=false",
       );
-    });
-
-    test("carries an optional project for newSession", () {
-      expect(
-        const AppRoute.newSession(projectId: null, projectName: null, entry: NewSessionEntry.platform()).buildPath(),
-        "/sessions/new",
-      );
-      final named = const AppRoute.newSession(
-        projectId: "proj-42",
-        projectName: "Project One",
-        entry: NewSessionEntry.platform(),
-      ).buildPath();
-      expect(named, startsWith("/sessions/new?"));
-      expect(Uri.parse(named).queryParameters, {"project": "proj-42", "name": "Project One"});
     });
   });
 
@@ -213,14 +188,6 @@ void main() {
       );
       expect(page, isA<CustomTransitionPage<void>>());
       expect((page as CustomTransitionPage<void>).child, isA<LoginScreen>());
-    });
-
-    test("home route builds HomeScreen", () {
-      final widget = (AppRouteDef.home.toGoRoute().builder ?? fail("no builder"))(
-        _FakeBuildContext(),
-        _FakeGoRouterState(),
-      );
-      expect(widget, isA<HomeScreen>());
     });
 
     // A CupertinoPage, so the bottom-up modal slide is the same on Android,
@@ -271,42 +238,6 @@ void main() {
       final pushedScreen = (pushed.child as NavigatorPopHandler<void>).child as HarnessesSettingsScreen;
       expect(pushedScreen.child, same(child));
     });
-
-    // Archived is a Settings page, so it pushes with the platform transition
-    // instead of rising as a modal.
-    test("archive shell pushes as a standard page", () {
-      // The archived list reads the shared trackers as its page is built.
-      final activity = MockSseEventTracker();
-      final unseen = FakeSessionUnseenTracker();
-      getIt
-        ..registerSingleton<SessionListFilterTracker>(_MockSessionListFilterTracker())
-        ..registerSingleton<SseEventTracker>(activity)
-        ..registerSingleton<SessionUnseenTracker>(unseen);
-      addTearDown(() async {
-        await getIt.unregister<SessionListFilterTracker>();
-        await getIt.unregister<SseEventTracker>();
-        await getIt.unregister<SessionUnseenTracker>();
-        await activity.onDispose();
-        await unseen.onDispose();
-      });
-      final page = (buildArchivedSessionsRoute().pageBuilder ?? fail("no page builder"))(
-        _FakeBuildContext(),
-        _FakeGoRouterState(),
-        const SizedBox(),
-      );
-      expect(page, isA<MaterialPage<void>>());
-      expect((page as MaterialPage<void>).fullscreenDialog, isFalse);
-    });
-
-    test("newSession route builds NewSessionScreen", () {
-      final widget = (AppRouteDef.newSession.toGoRoute().builder ?? fail("no builder"))(
-        _FakeBuildContext(),
-        _FakeGoRouterState(queryParameters: {"project": "proj-42", "name": "Project One"}),
-      );
-      expect(widget, isA<NewSessionScreen>());
-      expect((widget as NewSessionScreen).projectId, "proj-42");
-      expect(widget.projectName, "Project One");
-    });
   });
 
   group("buildAppRoutes", () {
@@ -320,44 +251,34 @@ void main() {
       expect(registeredPaths.toSet(), equals(phoneDefs.map((def) => def.path).toSet()));
     });
 
-    test("nested session route segments compose to AppRouteDef templates", () {
-      expect("${AppRouteDef.home.path}/new", AppRouteDef.newSession.path);
-      expect("${AppRouteDef.home.path}/:projectId/:sessionId", AppRouteDef.sessionDetail.path);
-    });
-
     test("keeps live sessions nested and modal flows in signed-in shells", () {
       final routes = buildAppRoutes();
       final flatPaths = routes.whereType<GoRoute>().map((route) => route.path).toList();
       final signedInPaths = _signedInRoutes().whereType<GoRoute>().map((route) => route.path).toList();
-      final shell = _sessionShellRoute();
       final allPaths = _collectAbsoluteRoutePaths(routes: routes);
 
       expect(flatPaths, equals([AppRouteDef.splash.path, AppRouteDef.login.path]));
       expect(
         signedInPaths,
         equals([
+          AppRouteDef.sessionDetail.path,
           AppRouteDef.sesori.path,
           AppRouteDef.scheduledTasks.path,
           AppRouteDef.scheduledTaskEditor.path,
           AppRouteDef.settings.path,
         ]),
       );
-      expect(shell.routes, hasLength(1));
       expect(
         allPaths,
         equals([
           AppRouteDef.splash.path,
           AppRouteDef.login.path,
-          AppRouteDef.home.path,
-          AppRouteDef.newSession.path,
           AppRouteDef.sessionDetail.path,
           AppRouteDef.sesori.path,
           AppRouteDef.sesoriAgents.path,
           AppRouteDef.sesoriAgent.path,
           AppRouteDef.sesoriCalendar.path,
           AppRouteDef.sesoriNewProfile.path,
-          AppRouteDef.archivedSessions.path,
-          AppRouteDef.archivedSessionDetail.path,
           AppRouteDef.scheduledTasks.path,
           AppRouteDef.scheduledTaskDetail.path,
           AppRouteDef.scheduledTaskEditor.path,
@@ -373,29 +294,6 @@ void main() {
           AppRouteDef.settingsSkills.path,
         ]),
       );
-    });
-
-    test("registers newSession before dynamic session route inside the shell", () {
-      final shell = _sessionShellRoute();
-      final sessionsRoute = shell.routes.whereType<GoRoute>().single;
-      final childPaths = sessionsRoute.routes.whereType<GoRoute>().map((route) => route.path).toList();
-
-      expect(childPaths, equals(["new", ":projectId/:sessionId"]));
-    });
-
-    test("session shell lists the home beside the open session", () {
-      final shell = _sessionShellRoute();
-      final widget = (shell.builder ?? fail("no builder"))(
-        _FakeBuildContext(),
-        _FakeGoRouterState(pathParameters: {"projectId": "proj-42", "sessionId": "ses-99"}),
-        const SizedBox(),
-      );
-
-      // System back reaches the shell's own navigator before the shell page.
-      expect(widget, isA<NavigatorPopHandler<void>>());
-      final sidebarShell = (widget as NavigatorPopHandler<void>).child as SessionSidebarShell;
-      final sidebar = sidebarShell.sidebar as HomeSidebar;
-      expect(sidebar.selectedSessionId, "ses-99");
     });
 
     test("detail route preserves typed route decoding and stable key", () {
@@ -415,8 +313,7 @@ void main() {
           queryParameters: {"name": "My Project", "title": "Other session", "readOnly": "false"},
         ),
       );
-      final scope = (page as CustomTransitionPage<void>).child as ImperativePaneRouteScope;
-      final widget = scope.child;
+      final widget = (page as CustomTransitionPage<void>).child;
 
       expect(page.key, isNot(otherSessionPage.key));
       expect(widget, isA<SessionDetailScreen>());
@@ -429,60 +326,9 @@ void main() {
       expect(screen.readOnly, isTrue);
     });
 
-    test("newSession grows out of the + only when its URL carries the + origin", () {
-      final newSessionRoute = _newSessionRoute();
-
-      final platform = (newSessionRoute.pageBuilder ?? fail("no page builder"))(
-        _FakeBuildContext(),
-        _FakeGoRouterState(queryParameters: {"project": "proj-42"}),
-      );
-      final revealed = (newSessionRoute.pageBuilder ?? fail("no page builder"))(
-        _FakeBuildContext(),
-        _FakeGoRouterState(queryParameters: {"reveal": "0.8750,0.9000"}),
-      );
-
-      expect(platform, isA<CustomTransitionPage<void>>());
-      expect(revealed, isA<CircularRevealPage>());
-      final page = revealed as CircularRevealPage;
-      expect(page.origin, const FractionalOffset(0.875, 0.9));
-      // Choosing a project replaces the page with one that still leaves by the +.
-      expect(
-        (page.child as NewSessionScreen).entry,
-        isA<NewSessionRevealEntry>().having((entry) => entry.x, "x", 0.875).having((entry) => entry.y, "y", 0.9),
-      );
-    });
-
     group("nested route tree invariants", () {
-      test("registers separate signed-in, live session, archive and harness shell routes", () {
-        expect(_collectShellRoutes(routes: buildAppRoutes()), hasLength(4));
-      });
-
-      test("shell owns exactly one first-level session route", () {
-        final shell = _sessionShellRoute();
-        expect(shell.routes.whereType<GoRoute>(), hasLength(1));
-      });
-
-      test("first-level shell route is the home", () {
-        final shell = _sessionShellRoute();
-        expect(shell.routes.whereType<GoRoute>().single.path, AppRouteDef.home.path);
-      });
-
-      test("new-session child uses a relative segment", () {
-        final sessionsRoute = _sessionShellRoute().routes.whereType<GoRoute>().single;
-        expect(sessionsRoute.routes.whereType<GoRoute>().first.path, "new");
-      });
-
-      test("detail child uses a relative dynamic segment", () {
-        final sessionsRoute = _sessionShellRoute().routes.whereType<GoRoute>().single;
-        expect(sessionsRoute.routes.whereType<GoRoute>().last.path, ":projectId/:sessionId");
-      });
-
-      test("new-session child is declared before dynamic detail", () {
-        final sessionsRoute = _sessionShellRoute().routes.whereType<GoRoute>().single;
-        expect(
-          sessionsRoute.routes.whereType<GoRoute>().map((route) => route.path),
-          equals(["new", ":projectId/:sessionId"]),
-        );
+      test("registers separate signed-in and harness shell routes", () {
+        expect(_collectShellRoutes(routes: buildAppRoutes()), hasLength(2));
       });
 
       test("only splash and login sit outside the signed-in shell", () {
@@ -491,6 +337,7 @@ void main() {
           AppRouteDef.login.path,
         ]);
         expect(_signedInRoutes().whereType<GoRoute>().map((route) => route.path), [
+          AppRouteDef.sessionDetail.path,
           AppRouteDef.sesori.path,
           AppRouteDef.scheduledTasks.path,
           AppRouteDef.scheduledTaskEditor.path,
@@ -500,15 +347,6 @@ void main() {
 
       test("detail route has no nested child", () {
         expect(_sessionDetailRoute().routes, isEmpty);
-      });
-
-      test("composed new-session path remains absolute", () {
-        final sessionsRoute = _sessionShellRoute().routes.whereType<GoRoute>().single;
-        final newRoute = sessionsRoute.routes.whereType<GoRoute>().first;
-        expect(
-          _composeRoutePath(parentPath: AppRouteDef.home.path, path: newRoute.path),
-          AppRouteDef.newSession.path,
-        );
       });
     });
   });
@@ -554,28 +392,14 @@ List<ShellRoute> _collectShellRoutes({required List<RouteBase> routes}) {
 /// The routes inside the signed-in shell, whose builder mounts `SessionScope`.
 List<RouteBase> _signedInRoutes() => buildAppRoutes().whereType<ShellRoute>().single.routes;
 
-ShellRoute _sessionShellRoute() =>
-    _collectShellRoutes(routes: buildAppRoutes())
-        .singleWhere((shell) => shell.routes.whereType<GoRoute>().firstOrNull?.path == AppRouteDef.home.path);
-
 String _composeRoutePath({required String parentPath, required String path}) {
   if (path.startsWith("/")) return path;
   if (parentPath.endsWith("/")) return "$parentPath$path";
   return "$parentPath/$path";
 }
 
-GoRoute _sessionDetailRoute() {
-  final shell = _sessionShellRoute();
-  final sessionsRoute = shell.routes.whereType<GoRoute>().single;
-  return sessionsRoute.routes.whereType<GoRoute>().singleWhere(
-    (route) => route.path == ":$projectIdPathParam/:$sessionIdPathParam",
-  );
-}
-
-GoRoute _newSessionRoute() {
-  final sessionsRoute = _sessionShellRoute().routes.whereType<GoRoute>().single;
-  return sessionsRoute.routes.whereType<GoRoute>().singleWhere((route) => route.path == "new");
-}
+GoRoute _sessionDetailRoute() =>
+    _signedInRoutes().whereType<GoRoute>().singleWhere((route) => route.path == AppRouteDef.sessionDetail.path);
 
 class _FakeBuildContext() extends Fake implements BuildContext {
   // No inherited widgets in this synthetic context: the MediaQuery and View
@@ -607,5 +431,3 @@ class _FakeGoRouterState({
   ValueKey<String> get pageKey => const ValueKey<String>("/login");
 }
 // ignore_for_file: avoid_implementing_value_types, tests use a lightweight GoRouterState fake
-
-class _MockSessionListFilterTracker() extends Mock implements SessionListFilterTracker;

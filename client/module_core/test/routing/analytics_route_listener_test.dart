@@ -14,9 +14,6 @@ class _FakeRouteSource({required AppRouteDef? initialRoute}) implements RouteSou
   ValueStream<AppRouteDef?> get currentRouteStream => routes.stream;
 
   @override
-  Stream<bool> get homeVisibility => currentRouteStream.map((route) => route == AppRouteDef.home);
-
-  @override
   String? currentLocation;
 
   void emit({required AppRouteDef? route}) => routes.add(route);
@@ -104,7 +101,6 @@ void main() {
 
     const sequence = [
       AppRouteDef.login,
-      AppRouteDef.home,
       AppRouteDef.sesori,
       AppRouteDef.sesoriAgents,
       AppRouteDef.sesoriAgent,
@@ -120,10 +116,7 @@ void main() {
       AppRouteDef.settingsProjects,
       AppRouteDef.settingsCheckIns,
       AppRouteDef.settingsSkills,
-      AppRouteDef.archivedSessions,
-      AppRouteDef.newSession,
       AppRouteDef.sessionDetail,
-      AppRouteDef.archivedSessionDetail,
       AppRouteDef.scheduledTasks,
       AppRouteDef.scheduledTaskDetail,
       AppRouteDef.scheduledTaskEditor,
@@ -146,8 +139,6 @@ void main() {
         AnalyticsScreen.settings,
         AnalyticsScreen.settingsProfile,
         AnalyticsScreen.settings,
-        AnalyticsScreen.sessions,
-        AnalyticsScreen.newSession,
         AnalyticsScreen.sessionDetail,
         AnalyticsScreen.scheduledTasks,
         AnalyticsScreen.scheduledTaskDetail,
@@ -165,7 +156,7 @@ void main() {
     await listener.start();
 
     routeSource
-      ..emit(route: AppRouteDef.home)
+      ..emit(route: AppRouteDef.sesori)
       ..emit(route: AppRouteDef.sessionDetail);
     await _flush();
     expect(service.events, isEmpty);
@@ -192,7 +183,7 @@ void main() {
     listener = AnalyticsRouteListener(routeSource: routeSource, analyticsService: service);
     await listener.start();
 
-    routeSource.emit(route: AppRouteDef.home);
+    routeSource.emit(route: AppRouteDef.sesori);
     await Future<void>.delayed(Duration.zero);
     final afterObservation = DateTime.now().toUtc();
     await Future<void>.delayed(const Duration(milliseconds: 10));
@@ -234,7 +225,7 @@ void main() {
     listener = AnalyticsRouteListener(routeSource: routeSource, analyticsService: service);
     await listener.start();
 
-    routeSource.emit(route: AppRouteDef.home);
+    routeSource.emit(route: AppRouteDef.sesori);
     await Future<void>.delayed(Duration.zero);
     routeSource.emit(route: AppRouteDef.sessionDetail);
     await _flush();
@@ -256,7 +247,7 @@ void main() {
     listener = AnalyticsRouteListener(routeSource: routeSource, analyticsService: service);
     await listener.start();
 
-    routeSource.emit(route: AppRouteDef.home);
+    routeSource.emit(route: AppRouteDef.sesori);
     await Future<void>.delayed(Duration.zero);
     service.emit(state: _activeState());
     await Future<void>.delayed(Duration.zero);
@@ -278,7 +269,7 @@ void main() {
     listener = AnalyticsRouteListener(routeSource: routeSource, analyticsService: service);
     await listener.start();
 
-    routeSource.emit(route: AppRouteDef.home);
+    routeSource.emit(route: AppRouteDef.sesori);
     await Future<void>.delayed(Duration.zero);
     service.emit(state: _inactiveState());
     delivery.complete(AnalyticsDeliveryResult.acceptedBySdk);
@@ -301,7 +292,7 @@ void main() {
     );
     await listener.start();
 
-    routeSource.emit(route: AppRouteDef.home);
+    routeSource.emit(route: AppRouteDef.sesori);
     await Future<void>.delayed(const Duration(milliseconds: 20));
     service.deliveryCompleter = null;
     service.emit(state: _inactiveState());
@@ -320,7 +311,7 @@ void main() {
     listener = AnalyticsRouteListener(routeSource: routeSource, analyticsService: service);
     await listener.start();
 
-    routeSource.emit(route: AppRouteDef.home);
+    routeSource.emit(route: AppRouteDef.sesori);
     await _flush();
     routeSource.emit(route: null);
     service.emit(state: _activeState());

@@ -44,7 +44,7 @@ void main() {
   SessionDetailCubit detailCubit({required WidgetTester tester}) =>
       tester.element(find.byType(SessionDetailBody)).read<SessionDetailCubit>();
 
-  for (final detailBase in ["/sessions/p1", "/archived-sessions/p1"]) {
+  for (final detailBase in ["/sessions/p1"]) {
     testWidgets("$detailBase same-kind child suppresses parent and pop retains loaded draft", (tester) async {
       final harness = await setUpRouter(tester: tester, location: "$detailBase/parent");
       await tester.pumpWidget(harness.buildApp());
@@ -81,8 +81,6 @@ void main() {
   for (final cover in [
     "/settings",
     "/settings/harnesses",
-    "/archived-sessions",
-    "/archived-sessions/p1/audit",
   ]) {
     testWidgets("$cover suppresses refresh declarations and restores retained detail", (tester) async {
       final harness = await setUpRouter(tester: tester, location: "/sessions/p1/parent");

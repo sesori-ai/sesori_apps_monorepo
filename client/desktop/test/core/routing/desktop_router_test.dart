@@ -4,94 +4,50 @@ import "package:flutter/services.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:go_router/go_router.dart";
 import "package:material_ui/material_ui.dart";
-import "package:mocktail/mocktail.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
-import "package:sesori_dart_core/testing.dart";
-import "package:sesori_desktop/core/di/injection.dart";
 import "package:sesori_desktop/core/routing/desktop_router.dart";
 import "package:sesori_desktop/core/widgets/desktop_cockpit_shell.dart";
 import "package:sesori_desktop/core/widgets/desktop_command_palette.dart";
 import "package:sesori_desktop/features/auth_gate/auth_gate.dart";
-import "package:sesori_desktop/features/home/desktop_home_pane.dart";
-import "package:sesori_desktop/features/new_session/desktop_new_session_screen.dart";
+import "package:sesori_desktop/features/sesori/desktop_sesori_screen.dart";
 import "package:sesori_desktop/features/sessions/desktop_session_detail_screen.dart";
-import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/module_prego.dart";
 
 void main() {
-  // The archived page reads the shared trackers as it is built.
-  setUp(() {
-    final activity = MockSseEventTracker();
-    final unseen = FakeSessionUnseenTracker();
-    getIt
-      ..registerSingleton<SessionListFilterTracker>(_MockSessionListFilterTracker())
-      ..registerSingleton<SseEventTracker>(activity)
-      ..registerSingleton<SessionUnseenTracker>(unseen);
-    addTearDown(() async {
-      await getIt.unregister<SessionListFilterTracker>();
-      await getIt.unregister<SseEventTracker>();
-      await getIt.unregister<SessionUnseenTracker>();
-      await activity.onDispose();
-      await unseen.onDispose();
-    });
-  });
-
-  test("desktop registers the typed new-session route", () {
-    final paths = _routeRegistrations().map((registration) => registration.path);
-
-    expect(paths, contains(AppRouteDef.newSession.path));
-  });
-
-  test("new-session route preserves typed project identity", () {
-    final route = _routeWithPath(AppRouteDef.newSession.path);
-    final widget = (route.builder ?? fail("no builder"))(
-      _FakeBuildContext(),
-      _FakeGoRouterState(
-        queryParameters: {"project": "project-1", "name": "Sesori"},
-      ),
-    );
-
-    expect(widget, isA<DesktopNewSessionScreen>());
-    final screen = widget as DesktopNewSessionScreen;
-    expect(screen.projectId, "project-1");
-    expect(screen.projectName, "Sesori");
-  });
-
-  test("main-pane routes are siblings and the home is the composer pane", () {
+  test("main-pane routes are siblings and Sesori is the home", () {
     final shell = buildDesktopRoutes().single as ShellRoute;
     final pages = shell.routes.whereType<GoRoute>().toList();
     for (final def in [
-      AppRouteDef.archivedSessions,
+      AppRouteDef.sesori,
+      AppRouteDef.sesoriNewProfile,
       AppRouteDef.scheduledTasks,
       AppRouteDef.scheduledTaskDetail,
       AppRouteDef.scheduledTaskEditor,
       AppRouteDef.pullRequests,
-      AppRouteDef.newSession,
       AppRouteDef.sessionDetail,
     ]) {
       final page = pages.singleWhere((page) => page.path == def.path);
       expect(page.routes, isEmpty);
     }
     expect(
-      pages.indexWhere((page) => page.path == AppRouteDef.newSession.path),
-      lessThan(pages.indexWhere((page) => page.path == AppRouteDef.sessionDetail.path)),
-    );
-    expect(
-      (_routeWithPath(AppRouteDef.home.path).builder ?? fail("no builder"))(_FakeBuildContext(), _FakeGoRouterState()),
-      isA<DesktopHomePane>(),
+      (_routeWithPath(AppRouteDef.sesori.path).builder ?? fail("no builder"))(
+        _FakeBuildContext(),
+        _FakeGoRouterState(),
+      ),
+      isA<DesktopSesoriScreen>(),
     );
   });
 
   testWidgets("the actual cockpit boundary tracks root popups above retained nested pages", (tester) async {
     final router = GoRouter(
-      initialLocation: AppRouteDef.home.path,
+      initialLocation: AppRouteDef.sesori.path,
       routes: [
         ShellRoute(
           builder: (context, state, child) => _paneBoundary(context: context, state: state, child: child),
           routes: [
             GoRoute(
-              path: AppRouteDef.home.path,
+              path: AppRouteDef.sesori.path,
               builder: (context, _) => Text("visible:${SessionDetailRouteVisibility.isVisibleOf(context: context)}"),
             ),
           ],
@@ -111,7 +67,7 @@ void main() {
     final dispatcher = GoRouterRouteDispatcher(
       router: router,
       routerReady: Future<void>.value(),
-      home: const AppRoute.home(),
+      home: const AppRoute.sesori(),
       popupNavigatorKeys: [router.routerDelegate.navigatorKey],
     );
     dispatcher.dismissPopups();
@@ -172,13 +128,13 @@ void main() {
     final dispatcher = GoRouterRouteDispatcher(
       router: router,
       routerReady: Future<void>.value(),
-      home: const AppRoute.home(),
+      home: const AppRoute.sesori(),
       popupNavigatorKeys: [router.routerDelegate.navigatorKey],
     );
     dispatcher.replaceStack(
       stack: RouteStack(
         paths: [
-          const AppRoute.home(),
+          const AppRoute.sesori(),
           _detail(readOnly: false),
         ].map((route) => route.buildPath()).toList(),
       ),
@@ -186,7 +142,7 @@ void main() {
     await dispatcher.flushPendingForTesting();
     await tester.pumpAndSettle();
     expect(router.state.uri.toString(), _detail(readOnly: false).buildPath());
-    final opener = tester.element(find.text("mark unread"));
+    final opener = tester.element(find.text("main session"));
     showDialog<void>(
       context: opener,
       builder: (_) => const Dialog(child: Text("popup")),
@@ -198,7 +154,7 @@ void main() {
       await dispatcher.flushPendingForTesting();
       await tester.pumpAndSettle();
       expect(find.text("popup"), findsNothing);
-      expect(tester.element(find.text("mark unread")), same(opener));
+      expect(tester.element(find.text("main session")), same(opener));
       expect(router.canPop(), isTrue);
     }
     const other = AppRoute.sessionDetail(
@@ -207,7 +163,6 @@ void main() {
       sessionId: "other",
       sessionTitle: null,
       readOnly: false,
-      fromLaunch: false,
     );
     showDialog<void>(
       context: opener,
@@ -217,7 +172,7 @@ void main() {
     dispatcher.dismissPopups();
     dispatcher.replaceStack(
       stack: RouteStack(
-        paths: [const AppRoute.home(), other].map((route) => route.buildPath()).toList(),
+        paths: [const AppRoute.sesori(), other].map((route) => route.buildPath()).toList(),
       ),
     );
     await dispatcher.flushPendingForTesting();
@@ -226,79 +181,9 @@ void main() {
     expect(router.state.uri.toString(), other.buildPath());
     router.pop();
     await tester.pumpAndSettle();
-    expect(router.state.uri.path, AppRouteDef.home.path);
+    expect(router.state.uri.path, AppRouteDef.sesori.path);
     expect(find.text("home"), findsOneWidget);
     expect(tester.takeException(), isNull);
-  });
-
-  for (final exit in ["delete open session", "archive open session", "mark unread"]) {
-    testWidgets("$exit leaves the session page for the home", (tester) async {
-      final router = _callbackRouter(initialRoute: _detail(readOnly: false));
-      addTearDown(router.dispose);
-      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
-      await tester.tap(find.text(exit));
-      await tester.pumpAndSettle();
-      expect(router.state.uri.path, AppRouteDef.home.path);
-    });
-  }
-
-  testWidgets("the sidebar's Archived opens over its opener, opens rows read-only and closes back", (tester) async {
-    final router = _callbackRouter(initialRoute: _detail(readOnly: false));
-    addTearDown(router.dispose);
-    await tester.pumpWidget(_app(router: router));
-    await tester.tap(find.text("sidebar archived"));
-    await tester.pumpAndSettle();
-    expect(router.state.uri.path, AppRouteDef.archivedSessions.path);
-    // Archived again from the sidebar keeps the one page.
-    await tester.tap(find.text("sidebar archived"));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text("open archived row"));
-    await tester.pumpAndSettle();
-    expect(router.state.uri.toString(), _detail(readOnly: true).buildPath());
-    await _commandBracket(tester);
-    expect(router.state.uri.path, AppRouteDef.archivedSessions.path);
-    await tester.tap(find.text("close archived"));
-    await tester.pumpAndSettle();
-    expect(router.state.uri.toString(), _detail(readOnly: false).buildPath());
-  });
-
-  testWidgets("Archived reached directly closes to the home", (tester) async {
-    final router = _callbackRouter(initialRoute: const AppRoute.archivedSessions());
-    addTearDown(router.dispose);
-    await tester.pumpWidget(_app(router: router));
-    await tester.tap(find.text("close archived"));
-    await tester.pumpAndSettle();
-    expect(router.state.uri.path, AppRouteDef.home.path);
-  });
-
-  testWidgets("new-session replaces its page and retains the opener", (tester) async {
-    final router = _callbackRouter(initialRoute: _detail(readOnly: true));
-    addTearDown(router.dispose);
-    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
-    // The sidebar's New session row pushes the page over the one it was opened from.
-    unawaited(
-      router.push(
-        const AppRoute.newSession(
-          projectId: "p",
-          projectName: "UI / Core",
-          entry: NewSessionEntry.platform(),
-        ).buildPath(),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(
-      router.state.uri.toString(),
-      const AppRoute.newSession(
-        projectId: "p",
-        projectName: "UI / Core",
-        entry: NewSessionEntry.platform(),
-      ).buildPath(),
-    );
-    await tester.tap(find.text("created"));
-    await tester.pumpAndSettle();
-    expect(router.state.uri.toString(), _detail(readOnly: false).buildPath());
-    await _commandBracket(tester);
-    expect(router.state.uri.toString(), _detail(readOnly: true).buildPath());
   });
 
   testWidgets("Cmd/Ctrl+[ returns a pushed child to its parent and does nothing on a direct page", (tester) async {
@@ -346,7 +231,7 @@ void main() {
     expect(router.canPop(), isFalse);
 
     // A child stacked over the home (a notification's stack) opens its parent instead.
-    router.go(const AppRoute.home().buildPath());
+    router.go(const AppRoute.sesori().buildPath());
     await tester.pumpAndSettle();
     unawaited(
       router.push<void>(
@@ -356,7 +241,6 @@ void main() {
           sessionId: "child",
           sessionTitle: "Child",
           readOnly: true,
-          fromLaunch: false,
         ).buildPath(),
       ),
     );
@@ -367,7 +251,7 @@ void main() {
   });
 
   testWidgets("a fork returns to the origin under it and otherwise selects the origin", (tester) async {
-    final router = _callbackRouter(initialRoute: const AppRoute.home());
+    final router = _callbackRouter(initialRoute: const AppRoute.sesori());
     addTearDown(router.dispose);
     await tester.pumpWidget(MaterialApp.router(routerConfig: router));
     unawaited(router.push<void>(_detail(readOnly: false).buildPath()));
@@ -381,7 +265,7 @@ void main() {
     expect(router.canPop(), isTrue);
 
     // A fork reached from the home selects its origin, replacing the stack.
-    router.go(const AppRoute.home().buildPath());
+    router.go(const AppRoute.sesori().buildPath());
     await tester.pumpAndSettle();
     unawaited(router.push<void>(_fork.buildPath()));
     await tester.pumpAndSettle();
@@ -389,31 +273,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(router.state.pathParameters[sessionIdPathParam], "s");
     expect(router.canPop(), isFalse);
-  });
-
-  testWidgets("direct newSession back falls back to the home", (tester) async {
-    final router = _callbackRouter(
-      initialRoute: const AppRoute.newSession(
-        projectId: "p",
-        projectName: "UI / Core",
-        entry: NewSessionEntry.platform(),
-      ),
-    );
-    addTearDown(router.dispose);
-    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
-    await tester.tap(find.text("back"));
-    await tester.pumpAndSettle();
-    expect(router.state.uri.path, AppRouteDef.home.path);
-  });
-
-  testWidgets("a new session without a project goes home", (tester) async {
-    final router = _callbackRouter(
-      initialRoute: const AppRoute.newSession(projectId: null, projectName: null, entry: NewSessionEntry.platform()),
-    );
-    addTearDown(router.dispose);
-    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
-    await tester.pumpAndSettle();
-    expect(router.state.uri.toString(), const AppRoute.home().buildPath());
   });
 }
 
@@ -452,11 +311,9 @@ class const _RouteRegistration({required final String path, required final GoRou
 
 class _FakeBuildContext() extends Fake implements BuildContext;
 
-class _FakeGoRouterState({
-  Map<String, String> queryParameters = const {},
-}) extends Fake implements GoRouterState {
+class _FakeGoRouterState() extends Fake implements GoRouterState {
   @override
-  final Uri uri = Uri(path: "/", queryParameters: queryParameters.isEmpty ? null : queryParameters);
+  final Uri uri = Uri(path: "/");
 }
 
 const _fork = AppRoute.sessionDetail(
@@ -465,7 +322,6 @@ const _fork = AppRoute.sessionDetail(
   sessionId: "fork",
   sessionTitle: "A session (fork)",
   readOnly: false,
-  fromLaunch: false,
 );
 AppRoute _detail({required bool readOnly}) => AppRoute.sessionDetail(
   projectId: "p",
@@ -473,31 +329,6 @@ AppRoute _detail({required bool readOnly}) => AppRoute.sessionDetail(
   sessionId: "s",
   sessionTitle: "A session",
   readOnly: readOnly,
-  fromLaunch: false,
-);
-const _session = Session(
-  approvalOverride: null,
-  autoContinuation: null,
-  id: "s",
-  title: "A session",
-  projectID: "p",
-  pluginId: "fixture",
-  directory: "/fixture",
-  parentID: null,
-  branchName: null,
-  promptDefaults: null,
-  lastUserActivityAt: null,
-  time: SessionTime(created: 1, updated: 2, archived: 3),
-  pinOrder: null,
-  scheduledTask: null,
-  interruption: null,
-  forkedFrom: null,
-);
-
-Widget _app({required GoRouter router}) => MaterialApp.router(
-  localizationsDelegates: AppLocalizations.localizationsDelegates,
-  supportedLocales: AppLocalizations.supportedLocales,
-  routerConfig: router,
 );
 
 /// Exercise production route decoders/callbacks without constructing auth,
@@ -512,16 +343,7 @@ GoRouter _callbackRouter({required AppRoute initialRoute}) {
           final cockpit = _cockpit(context: context, state: state);
           return CallbackShortcuts(
             bindings: {desktopShortcut(key: LogicalKeyboardKey.bracketLeft): cockpit.onGoBack},
-            child: Focus(
-              autofocus: true,
-              child: Column(
-                children: [
-                  // As the sidebar's Archived row opens it.
-                  TextButton(onPressed: cockpit.onOpenArchived, child: const Text("sidebar archived")),
-                  Expanded(child: child),
-                ],
-              ),
-            ),
+            child: Focus(autofocus: true, child: child),
           );
         },
         routes: [
@@ -536,20 +358,6 @@ GoRouter _callbackRouter({required AppRoute initialRoute}) {
                 return Scaffold(
                   body: Column(
                     children: switch (screen) {
-                      DesktopNewSessionScreen() => [
-                        button(
-                          label: "created",
-                          action: () => screen.onSessionCreated(
-                            session: _session,
-                            project: NewSessionProject(
-                              id: screen.projectId,
-                              name: screen.projectName,
-                              kind: ProjectKind.folder,
-                            ),
-                          ),
-                        ),
-                        button(label: "back", action: screen.onBack),
-                      ],
                       DesktopSessionDetailScreen() => [
                         const _OverlayOnPage(),
                         button(
@@ -574,45 +382,6 @@ GoRouter _callbackRouter({required AppRoute initialRoute}) {
                             readOnly: false,
                           ),
                         ),
-                        button(
-                          label: "delete open session",
-                          action: () => (screen.sessionActions.onSessionDeleted ?? fail("no delete action"))(
-                            context: context,
-                            sessionId: screen.sessionId,
-                          ),
-                        ),
-                        button(
-                          label: "archive open session",
-                          action: () => (screen.sessionActions.onSessionArchived ?? fail("no archive action"))(
-                            context: context,
-                            sessionId: screen.sessionId,
-                          ),
-                        ),
-                        button(
-                          label: "mark unread",
-                          action: () => (screen.onMarkedUnread ?? fail("no mark unread action"))(),
-                        ),
-                      ],
-                      ArchivedSessionsScope(child: final ArchivedSessionsView archived) => [
-                        button(
-                          label: "open archived row",
-                          action: () => archived.onSessionTap(
-                            row: const AllSessionsRow(
-                              sending: null,
-                              scheduledMark: SessionScheduledMark.none(),
-                              taskFold: null,
-                              session: _session,
-                              project: ProjectSummary(id: "p", name: "UI / Core", path: "/fixture", time: null),
-                              isRunning: false,
-                              isUnseen: false,
-                              isAwaitingInput: false,
-                              isRetrying: false,
-                              backgroundTaskCount: 0,
-                              isInterrupted: false,
-                            ),
-                          ),
-                        ),
-                        button(label: "close archived", action: archived.onExit),
                       ],
                       _ => [const Text("home")],
                     },
@@ -663,5 +432,3 @@ Future<void> _commandBracket(WidgetTester tester) async {
 }
 
 // ignore_for_file: avoid_implementing_value_types, tests use lightweight framework fakes
-
-class _MockSessionListFilterTracker() extends Mock implements SessionListFilterTracker;

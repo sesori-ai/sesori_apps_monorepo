@@ -8,18 +8,13 @@ import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
-import "../../features/home/home_composer_pane.dart";
-import "../../features/home/home_screen.dart";
-import "../../features/home/home_sidebar_footer.dart";
-import "../../features/home/onboarding/bridge_onboarding.dart";
 import "../../features/login/login_screen.dart";
-import "../../features/new_session/new_session_screen.dart";
 import "../../features/scheduled_tasks/scheduled_tasks_screen.dart";
+import "../../features/sesori/onboarding/bridge_onboarding.dart";
 import "../../features/sesori/sesori_agents_screen.dart";
 import "../../features/sesori/sesori_home_screen.dart";
 import "../../features/sesori/sesori_new_profile_screen.dart";
 import "../../features/session_detail/session_detail_screen.dart";
-import "../../features/session_list/archived_sessions_artwork.dart";
 import "../../features/settings/check_ins_settings_screen.dart";
 import "../../features/settings/computers_screen.dart";
 import "../../features/settings/default_input_settings_screen.dart";
@@ -31,12 +26,9 @@ import "../../features/settings/settings_screen.dart";
 import "../../features/settings/skills_settings_screen.dart";
 import "../../features/splash/splash_screen.dart";
 import "../di/injection.dart";
-import "circular_reveal_page.dart";
-import "imperative_pane_route.dart";
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
 final _signedInNavigatorKey = GlobalKey<NavigatorState>();
-final _sessionShellNavigatorKey = GlobalKey<NavigatorState>();
 
 /// The root navigator hosting every app route. Used to present app-wide UI
 /// (for example backend toast guidance) without a screen context.
@@ -45,8 +37,6 @@ GlobalKey<NavigatorState> get appRootNavigatorKey => _rootNavigatorKey;
 /// The navigator inside [SessionScope] that hosts every signed-in route.
 GlobalKey<NavigatorState> get appSignedInNavigatorKey => _signedInNavigatorKey;
 
-const _newSessionRouteSegment = "new";
-const _sessionDetailRouteSegment = ":$projectIdPathParam/:$sessionIdPathParam";
 const _settingsDefaultInputRouteSegment = "default-input";
 const _settingsNotificationsRouteSegment = "notifications";
 const _settingsProfileRouteSegment = "profile";
@@ -118,12 +108,9 @@ extension on AppRoute {
   /// instance instead of decoding the URL a second time.
   Widget get screen {
     return switch (this) {
-      AppRouteArchivedSessions() ||
-      AppRouteArchivedSessionDetail() => throw StateError("Archive pages belong to their flow shell"),
       AppRoutePullRequests() => throw StateError("The phone shows pull requests in a sheet, not a route"),
       AppRouteSplash() => const SplashScreen(),
       AppRouteLogin() => const LoginScreen(),
-      AppRouteHome() => const HomeScreen(),
       AppRouteSesori() => SesoriHomeScreen(
         chatBuilder: ({required projectId, required sessionId}) =>
             SesoriChatSession(projectId: projectId, sessionId: sessionId),
@@ -150,11 +137,6 @@ extension on AppRoute {
         taskId: taskId,
       ),
       AppRouteScheduledTaskEditor(:final taskId) => ScheduledTaskEditorScreen(taskId: taskId),
-      AppRouteNewSession(:final projectId, :final projectName, :final entry) => NewSessionScreen(
-        projectId: projectId,
-        projectName: projectName,
-        entry: entry,
-      ),
       AppRouteSessionDetail(
         :final projectId,
         :final projectName,
@@ -163,8 +145,6 @@ extension on AppRoute {
         :final readOnly,
       ) =>
         SessionDetailScreen(
-          auditView: false,
-          onBack: null,
           projectId: projectId,
           projectName: projectName,
           sessionId: sessionId,
@@ -175,27 +155,18 @@ extension on AppRoute {
   }
 }
 
-Page<void> buildSessionPaneTransitionPage({
-  required BuildContext context,
-  required GoRouterState state,
-  required LocalKey pageKey,
-
-  /// Enters with no transition, for a page that replaces one already showing
-  /// its content in place. Leaving still animates.
-  required bool skipsEntryTransition,
-  required Widget child,
-}) {
+/// A session's page, sliding in as the platform's pages do.
+Page<void> _buildSessionPage({required BuildContext context, required LocalKey pageKey, required Widget child}) {
   final duration = context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 220);
-  final isImperative = isImperativePaneState(context: context, state: state);
   return _SessionPanePage(
     key: pageKey,
-    transitionDuration: skipsEntryTransition ? Duration.zero : duration,
+    transitionDuration: duration,
     reverseTransitionDuration: duration,
-    child: ImperativePaneRouteScope(isImperative: isImperative, child: child),
+    child: child,
   );
 }
 
-/// A session pane page. A page pushed over it moves it aside as the platform's
+/// A session page. A page pushed over it moves it aside as the platform's
 /// pages do, but one that leaves it showing below, such as a question page
 /// sliding up over it, leaves it where it is.
 class const _SessionPanePage({
@@ -251,8 +222,7 @@ class _SessionPaneRoute({required super.settings}) extends PageRoute<void> {
   ) => _page.transitionsBuilder(context, animation, secondaryAnimation, child);
 }
 
-/// Beside the sidebar a pane page fades; as a page of its own it moves as the
-/// platform's pages do.
+/// A session page moves as the platform's pages do.
 // ignore: no_slop_linter/prefer_required_named_parameters, matches Flutter's RouteTransitionsBuilder
 Widget _sessionPaneTransitions(
   BuildContext context,
@@ -260,12 +230,6 @@ Widget _sessionPaneTransitions(
   Animation<double> secondaryAnimation,
   Widget child,
 ) {
-  if (SessionSidebarShell.layoutOf(context) == SessionShellLayout.pane) {
-    return FadeTransition(
-      opacity: CurveTween(curve: Curves.easeInOut).animate(animation),
-      child: child,
-    );
-  }
   final modalRoute = ModalRoute.of(context);
   if (modalRoute is! PageRoute<void>) {
     throw StateError("Session pane transitions require a PageRoute");
@@ -345,23 +309,14 @@ extension BuildContextNavigation on BuildContext {
 }
 
 List<RouteBase> buildAppRoutes() {
-  return _buildAppRoutes(
-    signedInNavigatorKey: _signedInNavigatorKey,
-    sessionShellNavigatorKey: _sessionShellNavigatorKey,
-  );
+  return _buildAppRoutes(signedInNavigatorKey: _signedInNavigatorKey);
 }
 
 List<RouteBase> buildAppRoutesForTesting() {
-  return _buildAppRoutes(
-    signedInNavigatorKey: GlobalKey<NavigatorState>(),
-    sessionShellNavigatorKey: GlobalKey<NavigatorState>(),
-  );
+  return _buildAppRoutes(signedInNavigatorKey: GlobalKey<NavigatorState>());
 }
 
-List<RouteBase> _buildAppRoutes({
-  required GlobalKey<NavigatorState> signedInNavigatorKey,
-  required GlobalKey<NavigatorState> sessionShellNavigatorKey,
-}) {
+List<RouteBase> _buildAppRoutes({required GlobalKey<NavigatorState> signedInNavigatorKey}) {
   return [
     AppRouteDef.splash.toGoRoute(),
     AppRouteDef.login.toGoRoute(),
@@ -375,19 +330,13 @@ List<RouteBase> _buildAppRoutes({
           createProjectInventory: getIt.call<ProjectInventoryService>,
           createSessionWindow: ({required mode, required projectInventory}) =>
               getIt<SessionWindowService>(param1: mode, param2: projectInventory),
-          createRefreshService: ({required projectInventory, required window}) =>
-              getIt<SessionListRefreshService>(param1: projectInventory, param2: window),
-          sessionCleanupService: getIt<SessionCleanupService>(),
           sessionLaunchService: getIt<SessionLaunchService>(),
           connectionService: getIt<ConnectionService>(),
-          filterTracker: getIt<SessionListFilterTracker>(),
-          sseEventTracker: getIt<SseEventTracker>(),
-          sessionUnseenTracker: getIt<SessionUnseenTracker>(),
           pullRequestWatchRepository: getIt<PullRequestWatchRepository>(),
           sessionRepository: getIt<SessionRepository>(),
           // Above that navigator, so its alerts join the pages' alert slot.
           alertNavigatorKey: signedInNavigatorKey,
-          // The home and Archived both name the computer they reach.
+          // Sesori's home and its onboarding name the computer they reach.
           child: MultiBlocProvider(
             providers: [
               BlocProvider(
@@ -410,96 +359,33 @@ List<RouteBase> _buildAppRoutes({
           ),
         ),
       ),
-      routes: _buildSignedInRoutes(sessionShellNavigatorKey: sessionShellNavigatorKey),
+      routes: _buildSignedInRoutes(),
     ),
   ];
 }
 
-List<RouteBase> _buildSignedInRoutes({required GlobalKey<NavigatorState> sessionShellNavigatorKey}) {
+List<RouteBase> _buildSignedInRoutes() {
   return [
-    ShellRoute(
-      navigatorKey: sessionShellNavigatorKey,
-      // From 700 pt the home is the sidebar beside the open page; below it is
-      // the first page.
-      builder: (context, state, child) => _shellBackHandler(
-        navigatorKey: sessionShellNavigatorKey,
-        child: SessionSidebarShell(
-          sidebar: HomeSidebar(selectedSessionId: state.pathParameters[sessionIdPathParam]),
-          footer: ({required onCollapse}) => HomeSidebarFooter(onCollapse: onCollapse),
-          child: child,
-        ),
-      ),
-      routes: [
-        GoRoute(
-          path: AppRouteDef.home.path,
-          pageBuilder: (context, state) => buildSessionPaneTransitionPage(
-            context: context,
-            state: state,
-            pageKey: state.pageKey,
-            skipsEntryTransition: false,
-            child: Builder(
-              builder: (context) => switch (SessionSidebarShell.layoutOf(context)) {
-                SessionShellLayout.pane => const HomeComposerPane(),
-                SessionShellLayout.pages => const HomeScreen(),
-              },
-            ),
+    GoRoute(
+      path: AppRouteDef.sessionDetail.path,
+      pageBuilder: (context, state) {
+        final route = AppRouteSessionDetail.fromParams(
+          pathParams: state.pathParameters,
+          queryParams: state.uri.queryParameters,
+        );
+        return _buildSessionPage(
+          context: context,
+          pageKey: ValueKey((state.pageKey, route.projectId, route.sessionId)),
+          child: SessionDetailScreen(
+            key: ValueKey("session-detail-${route.sessionId}"),
+            projectId: route.projectId,
+            projectName: route.projectName,
+            sessionId: route.sessionId,
+            sessionTitle: route.sessionTitle,
+            readOnly: route.readOnly,
           ),
-          routes: [
-            GoRoute(
-              path: _newSessionRouteSegment,
-              pageBuilder: (context, state) {
-                final route = AppRouteNewSession.fromParams(queryParams: state.uri.queryParameters);
-                final screen = NewSessionScreen(
-                  projectId: route.projectId,
-                  projectName: route.projectName,
-                  entry: route.entry,
-                );
-                return switch (route.entry) {
-                  NewSessionPlatformEntry() => buildSessionPaneTransitionPage(
-                    context: context,
-                    state: state,
-                    pageKey: state.pageKey,
-                    skipsEntryTransition: false,
-                    child: screen,
-                  ),
-                  // Only the phone's + opens it this way, out of itself.
-                  NewSessionRevealEntry(:final x, :final y) => CircularRevealPage(
-                    key: state.pageKey,
-                    origin: FractionalOffset(x, y),
-                    fallbackTransitionsBuilder: _sessionPaneTransitions,
-                    child: screen,
-                  ),
-                };
-              },
-            ),
-            GoRoute(
-              path: _sessionDetailRouteSegment,
-              pageBuilder: (context, state) {
-                final route = AppRouteSessionDetail.fromParams(
-                  pathParams: state.pathParameters,
-                  queryParams: state.uri.queryParameters,
-                );
-                return buildSessionPaneTransitionPage(
-                  context: context,
-                  state: state,
-                  pageKey: ValueKey((state.pageKey, route.projectId, route.sessionId)),
-                  skipsEntryTransition: route.fromLaunch,
-                  child: SessionDetailScreen(
-                    auditView: false,
-                    onBack: null,
-                    key: ValueKey("session-detail-${route.sessionId}"),
-                    projectId: route.projectId,
-                    projectName: route.projectName,
-                    sessionId: route.sessionId,
-                    sessionTitle: route.sessionTitle,
-                    readOnly: route.readOnly,
-                  ),
-                );
-              },
-            ),
-          ],
-        ),
-      ],
+        );
+      },
     ),
     AppRouteDef.sesori.toGoRoute(
       routes: [
@@ -523,7 +409,6 @@ List<RouteBase> _buildSignedInRoutes({required GlobalKey<NavigatorState> session
         ),
       ],
     ),
-    buildArchivedSessionsRoute(),
     AppRouteDef.scheduledTasks.toGoRoute(
       routes: [
         GoRoute(
@@ -609,7 +494,7 @@ ShellRoute buildHarnessSettingsRoute() {
     // Remove owned pageless sheets first, without touching the opener.
     outerNavigator.popUntil((route) => route == flowRoute);
     if (flowRoute.isFirst) {
-      context.goRoute(const AppRoute.home());
+      context.goRoute(const AppRoute.sesori());
     } else {
       outerNavigator.pop();
     }
@@ -673,151 +558,30 @@ ShellRoute buildHarnessSettingsRoute() {
   );
 }
 
-/// The audit flow outside the adaptive live-session panes, pushed over Settings
-/// like its other pages.
-@visibleForTesting
-ShellRoute buildArchivedSessionsRoute() {
-  final navigatorKey = GlobalKey<NavigatorState>();
-  void close({required BuildContext context}) {
-    final flowContext = navigatorKey.currentContext ?? (throw StateError("Archive flow is not mounted"));
-    final flowRoute = ModalRoute.of(flowContext) ?? (throw StateError("Archive flow has no owning route"));
-    final outerNavigator = flowRoute.navigator ?? (throw StateError("Archive flow has no navigator"));
-    outerNavigator.popUntil((route) => route == flowRoute);
-    if (flowRoute.isFirst) {
-      context.goRoute(const AppRoute.home());
-    } else {
-      outerNavigator.pop();
-    }
-  }
-
-  return ShellRoute(
-    navigatorKey: navigatorKey,
-    pageBuilder: (context, state, child) => MaterialPage<void>(
-      key: state.pageKey,
-      child: _shellBackHandler(
-        navigatorKey: navigatorKey,
-        // Archived reads the home's shared filter (D6).
-        child: ArchivedSessionsScope(
-          createWindow: ({required projectInventory}) =>
-              getIt<SessionWindowService>(param1: AllSessionsMode.archived, param2: projectInventory),
-          createRefreshService: ({required projectInventory, required window}) =>
-              getIt<SessionListRefreshService>(param1: projectInventory, param2: window),
-          filterTracker: getIt<SessionListFilterTracker>(),
-          sseEventTracker: getIt<SseEventTracker>(),
-          sessionUnseenTracker: getIt<SessionUnseenTracker>(),
-          child: child,
-        ),
-      ),
-    ),
-    routes: [
-      GoRoute(
-        path: AppRouteDef.archivedSessions.path,
-        builder: (context, state) => ArchivedSessionsView(
-          emptyState: const SessionArchivedEmptyState(artwork: ArchivedSessionsArtwork()),
-          disconnectedBuilder: ({required context, required state}) => DisconnectedComputerSlivers(state: state),
-          exit: ArchivedSessionsExit.back,
-          onExit: () => close(context: context),
-          onSessionTap: ({required row}) => context.pushRoute(
-            AppRoute.archivedSessionDetail(
-              projectId: row.project.id,
-              projectName: projectDisplayName(loc: context.loc, project: row.project),
-              sessionId: row.session.id,
-              sessionTitle: row.session.title,
-            ),
-          ),
-          actionDispatcher: const SessionListActionDispatcher(
-            deleteConfirmation: SessionDeleteConfirmation.sheet,
-            onSessionArchived: null,
-            onSessionDeleted: closeDeletedArchivedSessionRoute,
-            onSessionMarkedUnread: null,
-            openTaskRuns: openTaskRuns,
-          ),
-          createActions: ({required window}) => createSessionActionsCubit(locator: getIt, window: window),
-        ),
-        routes: [
-          GoRoute(
-            path: ":$projectIdPathParam/:$sessionIdPathParam",
-            builder: (context, state) {
-              final route = AppRouteArchivedSessionDetail.fromParams(
-                pathParams: state.pathParameters,
-                queryParams: state.uri.queryParameters,
-              );
-              return SessionDetailScreen(
-                key: ValueKey("archived-detail-${route.sessionId}"),
-                projectId: route.projectId,
-                projectName: route.projectName,
-                sessionId: route.sessionId,
-                sessionTitle: route.sessionTitle,
-                readOnly: true,
-                auditView: true,
-                // Back returns to the archived list, whose own Back leaves the
-                // whole flow; a close control here only crowds the title.
-                onBack: context.pop,
-              );
-            },
-          ),
-        ],
-      ),
-    ],
-  );
-}
-
-/// Leaves a deleted session's detail route when that session is still
-/// the current mobile location. In a narrow list route this is a no-op.
-void closeDeletedSessionRoute({required BuildContext context, required String sessionId}) {
-  // Deletion can finish outside a route-local context. Inspect the current
-  // router location, including any navigation while the request was in flight.
-  // ignore: no_slop_linter/avoid_raw_go_router, reads current route state; navigation below uses the typed extension
-  final routeState = GoRouter.of(context).state;
-  if (routeState.pathParameters[sessionIdPathParam] != sessionId) return;
-  context.goRoute(const AppRoute.home());
-}
-
-/// A stale deletion must not move a different audit record or the live opener.
-void closeDeletedArchivedSessionRoute({required BuildContext context, required String sessionId}) {
-  // ignore: no_slop_linter/avoid_raw_go_router, current location identity check before typed navigation
-  final state = GoRouter.of(context).state;
-  if (state.fullPath != AppRouteDef.archivedSessionDetail.path) return;
-  final route = AppRouteArchivedSessionDetail.fromParams(
-    pathParams: state.pathParameters,
-    queryParams: state.uri.queryParameters,
-  );
-  if (route.sessionId != sessionId) return;
-  // Pop only the archive navigator; go() would discard the flow's opener.
-  // ignore: no_slop_linter/avoid_navigator_of, pop owned audit pages without replacing the root stack
-  Navigator.of(context).popUntil((route) => route.isFirst);
-}
-
 /// Goes back to the session a page came from, such as a fork's origin: back
-/// when its page, live or archived, is the one below, so going there and back
-/// never piles pages up; otherwise [route], that session's page, opens over
-/// this one.
+/// when its page is the one below, so going there and back never piles pages
+/// up; otherwise [route], that session's page, opens over this one.
 void returnToSessionRoute({
   required BuildContext context,
   required String projectId,
   required String sessionId,
   required AppRoute route,
 }) {
-  final locations = {
-    for (final candidate in [
-      AppRoute.sessionDetail(
-        projectId: projectId,
-        projectName: null,
-        sessionId: sessionId,
-        sessionTitle: null,
-        readOnly: false,
-        fromLaunch: false,
-      ),
-      AppRoute.archivedSessionDetail(projectId: projectId, projectName: null, sessionId: sessionId, sessionTitle: null),
-    ])
-      Uri.parse(candidate.buildPath()).path,
-  };
+  final location = Uri.parse(
+    AppRoute.sessionDetail(
+      projectId: projectId,
+      projectName: null,
+      sessionId: sessionId,
+      sessionTitle: null,
+      readOnly: false,
+    ).buildPath(),
+  ).path;
   Iterable<RouteMatchBase> pages(List<RouteMatchBase> matches) =>
       matches.expand((match) => match is ShellRouteMatch ? pages(match.matches) : [match]);
   // ignore: no_slop_linter/avoid_raw_go_router, reads the page stack; navigation below uses the typed extension
   final router = GoRouter.of(context);
   final stack = pages(router.routerDelegate.currentConfiguration.matches).toList();
-  if (stack.length >= 2 && locations.contains(stack[stack.length - 2].matchedLocation)) {
+  if (stack.length >= 2 && stack[stack.length - 2].matchedLocation == location) {
     router.pop();
   } else {
     unawaited(context.pushRoute<void>(route));

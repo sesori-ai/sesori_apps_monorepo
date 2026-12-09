@@ -1,5 +1,10 @@
 # Projects And Sessions
 
+> Sesori pivot step 25 removed the 1.x session-list home (the phone home and the desktop sidebar list) with its unread
+> state, pins, rename, search and filters, and the worktree option from the app. Still current: the session page, the
+> project inventory, and the bridge's session routes, which v1.16 apps still call. Step 32 rewrites this document;
+> until then, treat the removed app behaviour described here as 1.x only.
+
 ## Capability
 
 Browsing the durable project catalog and its sessions on mobile and desktop:

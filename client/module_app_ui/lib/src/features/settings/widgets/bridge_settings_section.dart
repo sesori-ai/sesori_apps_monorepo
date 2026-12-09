@@ -35,10 +35,6 @@ class const BridgeSettingsSection({
   /// place of their own.
   required final VoidCallback? onOpenProjects,
 
-  /// Opens Archived, or null where the surface gives Archived a row of its
-  /// own.
-  required final VoidCallback? onOpenArchived,
-
   /// Opens Scheduled, or null where the surface gives Scheduled a row of its
   /// own.
   required final VoidCallback? onOpenScheduled,
@@ -70,7 +66,6 @@ class const BridgeSettingsSection({
     final offline = state is BridgeSettingsDisconnected;
     final onOpenHarnesses = this.onOpenHarnesses;
     final onOpenProjects = this.onOpenProjects;
-    final onOpenArchived = this.onOpenArchived;
     final onOpenScheduled = this.onOpenScheduled;
     // Keyed, so a row that comes with the loaded settings, such as Internal
     // builds, opens in place instead of snapping in.
@@ -97,17 +92,6 @@ class const BridgeSettingsSection({
             title: Text(context.loc.settingsProjectsTitle),
             trailing: const Icon(TablerRegular.chevron_right),
             onTap: offline ? null : onOpenProjects,
-          ),
-        ),
-      if (onOpenArchived != null)
-        (
-          "archived",
-          PregoGroupedRow(
-            key: const Key("settings_archived"),
-            icon: TablerRegular.archive,
-            title: Text(context.loc.archivedSessionsTitle),
-            trailing: const Icon(TablerRegular.chevron_right),
-            onTap: offline ? null : onOpenArchived,
           ),
         ),
       if (onOpenScheduled != null)

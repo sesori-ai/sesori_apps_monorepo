@@ -19,7 +19,7 @@ void main() {
 
     setUp(() {
       connectionService = MockConnectionService();
-      routeSource = MockRouteSource(initialRoute: AppRouteDef.home, currentLocation: "/sessions");
+      routeSource = MockRouteSource(initialRoute: AppRouteDef.sesori, currentLocation: "/sesori");
       events = StreamController<SseEvent>.broadcast();
       when(() => connectionService.events).thenAnswer((_) => events.stream);
     });

@@ -91,11 +91,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopGoBack => 'Go back';
 
   @override
-  String sessionListFilterAll(int count) {
-    return 'All · $count';
-  }
-
-  @override
   String get newSessionHeading => 'What should we work on?';
 
   @override
@@ -143,32 +138,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get listSearchClear => 'Clear search';
 
   @override
-  String get sessionListSearchHint => 'Search sessions';
-
-  @override
-  String get sessionListFilterEmpty => 'No sessions match this filter';
-
-  @override
-  String sessionListFilterRunning(int count) {
-    return 'Running · $count';
-  }
-
-  @override
-  String sessionListFilterUnread(int count) {
-    return 'Unread · $count';
-  }
-
-  @override
-  String get desktopSidebarRefresh => 'Refresh projects and sessions';
-
-  @override
-  String get desktopSidebarRefreshing => 'Refreshing projects and sessions';
-
-  @override
   String get desktopSidebarRefreshSuccess => 'Projects and sessions updated';
-
-  @override
-  String get desktopSidebarRefreshFailed => 'Could not refresh projects and sessions';
 
   @override
   String get desktopBridgeTakenOver =>
@@ -271,9 +241,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopSettingsThisComputer => 'This computer';
 
   @override
-  String get projectListTitle => 'Projects';
-
-  @override
   String get projectListLoadingSemantics => 'Loading projects';
 
   @override
@@ -304,12 +271,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get projectListRemove => 'Remove';
-
-  @override
-  String get projectsEmptyMessage => 'You don\'t have any projects created or opened yet.';
-
-  @override
-  String get projectsEmptyAddProject => 'Open new project';
 
   @override
   String get projectsOnboardingPcStatusWhy => 'Why is this needed?';
@@ -1438,31 +1399,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionListTitle => 'Sessions';
 
   @override
-  String get sessionListLoadingSemantics => 'Loading sessions';
-
-  @override
-  String get sessionListLoadingMoreSemantics => 'Loading more sessions';
-
-  @override
-  String get sessionListEmptyTitle => 'Start your first session';
-
-  @override
   String get sessionListUntitled => 'Untitled session';
 
   @override
   String get sessionListUnknownDate => 'Unknown date';
-
-  @override
-  String get sessionListRefreshSuccess => 'Sessions updated';
-
-  @override
-  String get sessionListRefreshFailed => 'Could not refresh sessions';
-
-  @override
-  String get sessionListRetry => 'Retry';
-
-  @override
-  String get sessionListNewSession => 'New session';
 
   @override
   String get sessionDetailTitle => 'Session';
@@ -2446,111 +2386,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backgroundTaskStatusRetry => 'Retrying';
 
   @override
-  String get sessionListEmptyArchived => 'No archived sessions';
-
-  @override
-  String get sessionListArchive => 'Archive';
-
-  @override
   String get sessionListPastRuns => 'Past runs';
 
   @override
-  String get sessionListMarkRead => 'Mark as read';
-
-  @override
-  String get sessionListMarkUnread => 'Mark as unread';
-
-  @override
-  String get sessionListDelete => 'Delete';
-
-  @override
-  String get sessionListArchived => 'Session archived';
-
-  @override
-  String get sessionListArchiveUndo => 'Undo';
-
-  @override
-  String get sessionListArchiveRunningTitle => 'Archive a running session?';
-
-  @override
-  String sessionListArchiveRunningMessage(String title) {
-    return '“$title” is still running. Archiving stops it and makes it permanently read-only.';
-  }
-
-  @override
-  String get sessionListArchivePinnedTitle => 'Archive a pinned session?';
-
-  @override
-  String sessionListArchivePinnedMessage(String title) {
-    return '“$title” is pinned. Archiving removes it from your lists for good and drops the pin.';
-  }
-
-  @override
-  String get sessionListArchivePinnedRunningNotice => 'It is still running, and archiving stops it.';
-
-  @override
   String get sessionListPinned => 'Pinned';
-
-  @override
-  String get sessionListPin => 'Pin';
-
-  @override
-  String get sessionListUnpin => 'Unpin';
-
-  @override
-  String get sessionListPinUnsupported => 'Update this computer to pin sessions';
-
-  @override
-  String get sessionListPinFailed => 'Failed to pin session';
-
-  @override
-  String get sessionListUnpinFailed => 'Failed to unpin session';
-
-  @override
-  String get sessionListPinMoveFailed => 'Couldn\'t save the pinned order';
-
-  @override
-  String get sessionListPinnedEdit => 'Edit';
-
-  @override
-  String get sessionListPinnedEditDone => 'Done';
-
-  @override
-  String get sessionListDeletePinnedNotice => 'It is pinned.';
-
-  @override
-  String get sessionListArchiveRefusedTitle => 'The worktree can’t be deleted safely';
-
-  @override
-  String get sessionListCleanupDeleteAnyway => 'Delete anyway';
-
-  @override
-  String get sessionListCleanupWorktreeKept => 'Another session is still using the worktree, so it was left in place.';
-
-  @override
-  String sessionListDeleteNamedTitle(String title) {
-    return 'Delete “$title”?';
-  }
-
-  @override
-  String get sessionListDeleteWorktreeNotice => 'Its worktree will be deleted too. The branch is kept.';
-
-  @override
-  String get sessionListDeleteFolderNotice =>
-      'Its folder and every file in it will be deleted too, unless a fork of it still uses the folder.';
-
-  @override
-  String get sessionListDeleted => 'Session deleted';
-
-  @override
-  String get sessionListDeleteConfirmTitle => 'Delete session?';
-
-  @override
-  String get sessionListDeleteConfirmMessage =>
-      'This will permanently remove the session and all its messages. This cannot be undone.';
-
-  @override
-  String get sessionListDeleteConfirmAction => 'Delete';
 
   @override
   String get sessionListDeleteConfirmCancel => 'Cancel';
@@ -2708,87 +2547,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'The browser page did not confirm this sign-in. Choose a way to sign in again.';
 
   @override
-  String get sessionListRunning => 'Running';
-
-  @override
-  String get sessionListCreating => 'Creating…';
-
-  @override
-  String get sessionListLaunchingAlert => 'This session is still being created. You can open it once it\'s ready.';
-
-  @override
-  String sessionListResumes(String time) {
-    return 'Resumes $time';
-  }
-
-  @override
-  String sessionListResumesAtDescription(String time) {
-    return 'Resumes at $time';
-  }
-
-  @override
-  String get sessionListNewActivity => 'New activity';
-
-  @override
-  String get sessionListRunningRetrying => 'Running (retrying)';
-
-  @override
   String get sessionListAwaitingInput => 'Awaiting input';
-
-  @override
-  String sessionListSending(String target) {
-    return 'Merging into “$target”…';
-  }
-
-  @override
-  String get sessionListWaiting => 'Waiting';
-
-  @override
-  String get sessionListInterrupted => 'Interrupted';
-
-  @override
-  String sessionListRecurringTaskRun(String name) {
-    return 'Run of recurring task $name';
-  }
-
-  @override
-  String sessionListScheduledTaskRun(String name) {
-    return 'Run of scheduled task $name';
-  }
-
-  @override
-  String sessionListArmedNext(String time) {
-    return 'next $time';
-  }
-
-  @override
-  String sessionListArmedAt(String time) {
-    return 'at $time';
-  }
-
-  @override
-  String sessionListArmedDescription(String name, String time) {
-    return 'Wakes again for $name at $time';
-  }
-
-  @override
-  String get sessionListScheduledRun => 'Scheduled run';
-
-  @override
-  String sessionListOnceTaskRun(String name) {
-    return 'Run of one-time task $name';
-  }
-
-  @override
-  String sessionListBackgroundTasks(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count background tasks',
-      one: '1 background task',
-    );
-    return '$_temp0';
-  }
 
   @override
   String get voiceRecord => 'Record voice';
@@ -2996,22 +2755,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rename => 'Rename';
 
   @override
-  String get renameSessionTitle => 'Rename session';
-
-  @override
   String get renameProjectTitle => 'Rename project';
-
-  @override
-  String get renameSessionHint => 'Session title';
 
   @override
   String get renameProjectHint => 'Project name';
 
   @override
   String get renameSave => 'Save';
-
-  @override
-  String get renameSessionFailed => 'Failed to rename session';
 
   @override
   String get renameProjectFailed => 'Failed to rename project';
@@ -3136,35 +2886,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionDetailOpenHarnessSettings => 'Open harness settings';
 
   @override
-  String get sessionListArchiveConfirmAction => 'Archive';
-
-  @override
-  String get sessionListForceDeleteTitle => 'Force delete?';
-
-  @override
-  String get sessionListForceMessage => 'The following issues were found:';
-
-  @override
-  String get sessionListCleanupIssueUnstagedChanges => 'Worktree has unstaged changes';
-
-  @override
-  String get sessionListCleanupIssueSharedWorktree => 'Another active session uses this worktree';
-
-  @override
-  String get sessionListCleanupIssueCommitsOnNoBranch => 'Commits on no branch would be lost';
-
-  @override
-  String sessionListCleanupIssueBranchMismatch(String actual, String expected) {
-    return 'Worktree is on branch \'$actual\' instead of expected \'$expected\'';
-  }
-
-  @override
-  String get sessionListDeleteFailed => 'Failed to delete session';
-
-  @override
-  String get sessionListArchiveFailed => 'Failed to archive session';
-
-  @override
   String get diffPermissionRequestTitle => 'Allow this action?';
 
   @override
@@ -3178,12 +2899,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get desktopUpdatesCheckNow => 'Check now';
-
-  @override
-  String get desktopSidebarOfflineHint => 'Sessions will return when the bridge is back.';
-
-  @override
-  String get desktopSidebarNoProjects => 'No projects yet';
 
   @override
   String get diffPermissionAlwaysTitle => 'Always approve this kind of request?';
@@ -3478,12 +3193,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionDetailMessageCopied => 'Copied to clipboard';
 
   @override
-  String get sessionSidebarCollapse => 'Collapse sidebar';
-
-  @override
-  String get sessionSidebarExpand => 'Expand sidebar';
-
-  @override
   String get projectsOnboardingWhyLede => 'Your LLM of choice runs on your computer.';
 
   @override
@@ -3531,132 +3240,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get projectsOnboardingWhyFaqReadAnswer =>
       'No. Everything between your phone and computer is end-to-end encrypted — the relay only passes along sealed data it can\'t read.';
-
-  @override
-  String catalogScanRunningTitle(int finished, int total) {
-    return 'Scanning · $finished of $total finished';
-  }
-
-  @override
-  String catalogScanPreparingOneDetail(String harness) {
-    return 'Preparing $harness scan…';
-  }
-
-  @override
-  String catalogScanStartingDetail(String harness) {
-    return 'Starting $harness…';
-  }
-
-  @override
-  String catalogScanReadingDetail(String harness) {
-    return 'Reading $harness sessions…';
-  }
-
-  @override
-  String catalogScanReadingCountDetail(String harness, int sessions) {
-    String _temp0 = intl.Intl.pluralLogic(
-      sessions,
-      locale: localeName,
-      other: '$sessions sessions found',
-      one: '1 session found',
-    );
-    return '$harness — $_temp0';
-  }
-
-  @override
-  String catalogScanSavingDetail(String harness) {
-    return 'Saving $harness scan results…';
-  }
-
-  @override
-  String catalogScanWaitingTitle(String harness, int finished, int total) {
-    return 'Waiting for $harness · $finished of $total finished';
-  }
-
-  @override
-  String catalogScanWaitingDetail(String harness) {
-    return '$harness must finish starting before scanning can continue. You can keep browsing.';
-  }
-
-  @override
-  String get catalogScanCompleteTitle => 'Scan complete';
-
-  @override
-  String get catalogScanNothingNew => 'No new sessions';
-
-  @override
-  String catalogScanNewSessionCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count new sessions',
-      one: '1 new session',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String catalogScanNewProjectCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count new projects',
-      one: '1 new project',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String catalogScanSessionCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count sessions',
-      one: '1 session',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String catalogScanProjectCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count projects',
-      one: '1 project',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String catalogScanCountsJoined(String sessions, String projects) {
-    return '$sessions in $projects';
-  }
-
-  @override
-  String get catalogScanPartlyFailedTitle => 'Scanning finished';
-
-  @override
-  String catalogScanPartlyFailedDetail(int failed, int total) {
-    return '$failed of $total harnesses could not be scanned';
-  }
-
-  @override
-  String get catalogScanFailedTitle => 'Scan failed';
-
-  @override
-  String get catalogScanFailedDetail => 'Check bridge logs';
-
-  @override
-  String catalogScanImportFailedAlert(int count, String harnesses) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Couldn\'t import from $count harnesses: $harnesses',
-      one: 'Couldn\'t import from $harnesses',
-    );
-    return '$_temp0';
-  }
 
   @override
   String get harnessManagementRefreshSetupDescription => 'Recheck installation, sign-in and runtime status.';
@@ -3750,15 +3333,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get harnessesStatusRunning => 'Running';
-
-  @override
-  String get archivedSessionsTitle => 'Archived sessions';
-
-  @override
-  String get archivedSessionsClose => 'Close archived sessions';
-
-  @override
-  String get allSessionsFailed => 'Couldn’t load sessions';
 
   @override
   String get projectPickerAllProjects => 'All projects';
@@ -4016,18 +3590,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pullRequestWatchesUnsupported => 'Update Sesori on this computer to see its pull requests.';
-
-  @override
-  String sessionListWatchingPullRequests(int others, String number, String status) {
-    String _temp0 = intl.Intl.pluralLogic(
-      others,
-      locale: localeName,
-      other: 'Watching pull request $number, $status, and $others more',
-      one: 'Watching pull request $number, $status, and 1 more',
-      zero: 'Watching pull request $number, $status',
-    );
-    return '$_temp0';
-  }
 
   @override
   String get sessionAutoContinuationAlreadySubmitted =>
@@ -5733,9 +5295,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get sesoriConnectingBody =>
       'Sesori opens once your computer is connected. Not set up yet? Open sessions to connect it.';
-
-  @override
-  String get sesoriOpenSessions => 'Open sessions';
 
   @override
   String get sesoriUpdateTitle => 'Update Sesori on this computer';

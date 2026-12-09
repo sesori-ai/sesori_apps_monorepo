@@ -18,6 +18,7 @@ import "../../core/widgets/desktop_connection_pill_slot.dart";
 import "../../core/widgets/desktop_page_toolbar.dart";
 import "../../core/widgets/desktop_panel_resize_handle.dart";
 import "../../core/widgets/desktop_sidebar_expansion.dart";
+import "desktop_disconnected_pane.dart";
 import "desktop_sesori_side_panel.dart";
 
 /// Builds Sesori's chat with a profile's orchestrator session; the router
@@ -27,15 +28,19 @@ typedef DesktopSesoriChatBuilder = Widget Function({required String projectId, r
 /// The product's name, which is not translated.
 const String _sesoriName = "Sesori";
 
-/// Sesori's home on desktop: the first run on a computer without Sesori, then
+/// Sesori's home on desktop: connecting a computer while none is connected,
+/// the first run on a computer without Sesori, then
 /// the open profile's chat in the middle and its Questions, To-dos, Calendar,
 /// Agents and Pull requests in a panel at the trailing edge.
 class const DesktopSesoriScreen({
   super.key,
   required final DesktopSesoriChatBuilder chatBuilder,
 
-  /// Opens the classic session list, which also connects a first computer.
-  required final VoidCallback onOpenSessions,
+  /// Opens Settings, from the first run.
+  required final VoidCallback onOpenSettings,
+
+  /// Account settings, where a signed-out bridge's account is sorted out.
+  required final VoidCallback onOpenAccountSettings,
 
   /// Opens harness settings, completing once they close.
   required final Future<void> Function() onOpenHarnessSettings,
@@ -77,7 +82,8 @@ class const DesktopSesoriScreen({
     ],
     child: DesktopSesoriView(
       chatBuilder: chatBuilder,
-      onOpenSessions: onOpenSessions,
+      onOpenSettings: onOpenSettings,
+      onOpenAccountSettings: onOpenAccountSettings,
       onOpenHarnessSettings: onOpenHarnessSettings,
       onNewProfile: onNewProfile,
       createPendingPageCubit: ({required profileId, required pageId}) => PendingPageCubit(
@@ -118,7 +124,10 @@ class const DesktopSesoriScreen({
 class const DesktopSesoriView({
   super.key,
   required final DesktopSesoriChatBuilder chatBuilder,
-  required final VoidCallback onOpenSessions,
+  required final VoidCallback onOpenSettings,
+
+  /// Account settings, where a signed-out bridge's account is sorted out.
+  required final VoidCallback onOpenAccountSettings,
   required final Future<void> Function() onOpenHarnessSettings,
   required final VoidCallback onNewProfile,
   required final PendingPageCubit Function({required String profileId, required String pageId}) createPendingPageCubit,
@@ -128,13 +137,7 @@ class const DesktopSesoriView({
   Widget build(BuildContext context) {
     final loc = context.loc;
     final state = context.watch<SesoriHomeCubit>().state;
-    final openSessions = PregoButtonsSolid(
-      key: const Key("sesori-open-sessions"),
-      label: loc.sesoriOpenSessions,
-      hierarchy: PregoButtonsSolidHierarchy.link,
-      size: PregoButtonsSolidSize.md,
-      onPressed: onOpenSessions,
-    );
+    final isDisconnected = context.select((ProjectListCubit cubit) => cubit.state is ProjectListBridgeDisconnected);
     Future<void> openHarnessSettings() async {
       final cubit = context.read<SesoriHomeCubit>();
       await onOpenHarnessSettings();
@@ -143,12 +146,18 @@ class const DesktopSesoriView({
     }
 
     final Widget body = switch (state) {
+      // No computer to reach Sesori on: bring one back, or start this one. The
+      // sidebar's footer leaves the lost bridge to this page.
+      _ when isDisconnected => DesktopDisconnectedPane(
+        key: const ValueKey("disconnected"),
+        onOpenAccountSettings: onOpenAccountSettings,
+      ),
       SesoriHomeLoading() => SesoriStatusView(
         key: const ValueKey("loading"),
         leading: const PregoActivityIndicator(color: null),
         title: loc.sesoriConnecting,
         body: loc.sesoriConnectingBody,
-        actions: [openSessions],
+        actions: const [],
       ),
       SesoriHomeBridgeUpdateRequired(:final bridgeVersion) => SesoriStatusView(
         key: const ValueKey("update"),
@@ -162,7 +171,6 @@ class const DesktopSesoriView({
             size: PregoButtonsSolidSize.md,
             onPressed: () => unawaited(showBridgeUpdateSheet(context: context)),
           ),
-          openSessions,
         ],
       ),
       SesoriHomeLoadFailed() => SesoriStatusView(
@@ -177,7 +185,6 @@ class const DesktopSesoriView({
             size: PregoButtonsSolidSize.md,
             onPressed: () => unawaited(context.read<SesoriHomeCubit>().refresh()),
           ),
-          openSessions,
         ],
       ),
       SesoriHomeFirstRun(:final eligibleHarnesses, :final setup) => SesoriFirstRunView(
@@ -188,7 +195,7 @@ class const DesktopSesoriView({
           context.read<SesoriHomeCubit>().setUp(profileName: loc.sesoriDefaultProfileName, pluginId: pluginId),
         ),
         onOpenHarnessSettings: () => unawaited(openHarnessSettings()),
-        onOpenSessions: onOpenSessions,
+        onOpenSettings: onOpenSettings,
       ),
       SesoriHomeChat(:final profile, :final counts) => _SesoriChat(
         key: const ValueKey("chat"),

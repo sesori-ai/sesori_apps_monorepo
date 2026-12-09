@@ -98,7 +98,7 @@ class AdaptiveSessionRouterTestHarness() {
     when(() => connectionService.currentStatus).thenReturn(_connectedStatus);
     when(() => connectionService.sessionEvents(any())).thenAnswer((_) => sessionEventsController.stream);
 
-    // The home lists every project's sessions.
+    // The session detail reads its project from the list.
     when(() => projectRepository.listProjects()).thenAnswer(
       (_) async => ApiResponse.success(
         Projects(
@@ -282,14 +282,6 @@ class AdaptiveSessionRouterTestHarness() {
     getIt.registerSingleton<AuthSession>(authSession);
     getIt.registerSingleton<FileReferenceOpenService>(MockFileReferenceOpenService());
     getIt.registerSingleton<MessageComposerRestoreService>(MockMessageComposerRestoreService());
-    // No dispose: the tracker lives in the test's fake-async zone, whose
-    // microtasks no longer run when GetIt resets, so closing it would hang.
-    getIt.registerLazySingleton<SessionListFilterTracker>(
-      () => SessionListFilterTracker(
-        connectionService: connectionService,
-        projectListService: getIt<ProjectListService>(),
-      ),
-    );
 
     router = GoRouter(
       navigatorKey: rootNavigatorKey,
@@ -345,6 +337,18 @@ class AdaptiveSessionRouterTestHarness() {
     health: HealthResponse(healthy: true, version: "0.1.200", filesystemAccessDegraded: false),
   );
 }
+
+/// Where [adaptiveHomeRoute] is mounted.
+const adaptiveHomeLocation = "/test-home";
+
+/// What [adaptiveHomeRoute] shows.
+const adaptiveHomeKey = Key("adaptive-test-home");
+
+/// A stand-in for the page a session opens over; pass it in `extraRoutes`.
+GoRoute adaptiveHomeRoute() => GoRoute(
+  path: adaptiveHomeLocation,
+  builder: (_, _) => const Scaffold(key: adaptiveHomeKey),
+);
 
 Session adaptiveTestSession({
   required String projectId,

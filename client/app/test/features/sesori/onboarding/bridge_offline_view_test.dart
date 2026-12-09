@@ -1,5 +1,6 @@
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
+import "package:go_router/go_router.dart";
 import "package:material_ui/material_ui.dart";
 import "package:mocktail/mocktail.dart";
 import "package:rxdart/rxdart.dart";
@@ -9,7 +10,7 @@ import "package:sesori_mobile/core/di/injection.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/module_prego.dart";
 
-import "../../helpers/test_helpers.dart";
+import "../../../helpers/test_helpers.dart";
 
 // ---------------------------------------------------------------------------
 // Behaviour guards for the bridge-offline recovery view: the heading naming
@@ -347,5 +348,47 @@ void main() {
     final expandedDisclosureY = tester.getTopLeft(find.text("Install options")).dy;
     final installBoxY = tester.getTopLeft(find.text("macOS, Linux, WSL")).dy;
     expect(installBoxY, greaterThan(expandedDisclosureY));
+  });
+
+  testWidgets("the disconnected home's gear opens Settings, and a pull reconnects", (tester) async {
+    when(
+      () => mockConnectionService.reconnectAndAwaitOutcome(timeout: any(named: "timeout")),
+    ).thenAnswer((_) async => false);
+    tester.view.physicalSize = const Size(393, 1500);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final router = GoRouter(
+      routes: [
+        GoRoute(path: "/", builder: (_, _) => testHome()),
+        GoRoute(path: AppRouteDef.settings.path, builder: (_, _) => const Text("settings-route")),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      MultiBlocProvider(
+        providers: [
+          BlocProvider<ConnectionOverlayCubit>.value(value: overlayCubit),
+          BlocProvider<DesktopRestartOfferCubit>(
+            create: (_) => testDesktopRestartOfferCubit(state: const DesktopRestartOfferState.hidden()),
+          ),
+        ],
+        child: MaterialApp.router(
+          routerConfig: router,
+          theme: ThemeData(extensions: [PregoDesignSystem.light]),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
+
+    await tester.fling(find.text("Why is this needed?"), const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+    verify(() => mockConnectionService.reconnectAndAwaitOutcome(timeout: any(named: "timeout"))).called(1);
+
+    await tester.tap(find.byType(SettingsGearButton));
+    await tester.pumpAndSettle();
+    expect(find.text("settings-route"), findsOneWidget);
   });
 }

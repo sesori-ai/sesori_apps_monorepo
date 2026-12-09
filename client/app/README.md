@@ -124,8 +124,8 @@ flutter test integration_test/sim_smoke_test.dart -d <simulator-udid> --no-unins
   --dart-define=SESORI_TEST_MODE=true --dart-define-from-file=sesori_test_defines.json
 ```
 
-`sim_smoke_test.dart` signs in with email only when the app is signed out, opens the newest session and types into its
-composer; it is skipped without the flag and credentials, and needs a bridge signed in to the same account. Find the
+`sim_smoke_test.dart` signs in with email only when the app is signed out and types into Sesori's chat on the home; it
+is skipped without the flag and credentials, and needs a bridge signed in to the same account with Sesori set up. Find the
 composer with `PromptInput.textFieldKey` and its Send button with `PromptInput.sendButtonKey`. In typing mode the
 composer rests as a compact pill: tap `PromptInput.startTypingKey` first to open the text field. Keyed finders match
 only the current composer layout, also while two layouts cross-fade.

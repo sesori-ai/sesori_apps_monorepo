@@ -1,5 +1,10 @@
 # Session Creation And Options
 
+> Sesori pivot step 25 removed New session: the phone's + page and desktop's New session pane, with the worktree
+> option from the app. Still current: the session page's composer options, and the bridge's launch routes, which v1.16
+> apps still call. Step 32 rewrites this document; until then, treat the removed app behaviour described here as 1.x
+> only.
+
 ## Capability
 
 Starting a new session: discovering the options a plugin offers for a project

@@ -4,24 +4,19 @@ import "package:firebase_crashlytics/firebase_crashlytics.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_svg/flutter_svg.dart";
 import "package:flutter_test/flutter_test.dart";
-import "package:go_router/go_router.dart";
 import "package:http/http.dart" as http;
-import "package:material_ui/material_ui.dart"
-    show CustomScrollView, MaterialApp, Scaffold, SizedBox, SliverToBoxAdapter, ThemeData, Widget;
+import "package:material_ui/material_ui.dart" show SizedBox, Widget;
 import "package:mocktail/mocktail.dart";
 import "package:rxdart/rxdart.dart";
-import "package:sesori_app_ui/sesori_app_ui.dart"
-    show AllSessionsList, AppLocalizations, SessionListActionDispatcher, SessionScope;
+import "package:sesori_app_ui/sesori_app_ui.dart" show SessionScope;
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_dart_core/src/repositories/models/analytics_delivery_result.dart";
 import "package:sesori_dart_core/src/services/session_action_service.dart";
 import "package:sesori_dart_core/testing.dart";
 
 import "package:sesori_mobile/core/di/injection.dart";
-import "package:sesori_mobile/features/home/home_screen.dart";
-import "package:sesori_shared/sesori_shared.dart"
-    show FailureReporter, ProjectSummary, Session, SessionPageCounts, SessionPageRequest;
-import "package:theme_prego/module_prego.dart" show PregoDesignSystem;
+import "package:sesori_mobile/features/sesori/sesori_home_screen.dart";
+import "package:sesori_shared/sesori_shared.dart" show FailureReporter, SessionPageRequest;
 export "package:sesori_dart_core/testing.dart";
 
 // ---------------------------------------------------------------------------
@@ -147,22 +142,11 @@ void _registerListServices({
       projectRepository: getIt<ProjectRepository>(),
       connectionService: getIt<ConnectionService>(),
       sseEventTracker: getIt<SseEventTracker>(),
-      routeSource: getIt<RouteSource>(),
       projectListService: getIt<ProjectListService>(),
       sessionUnseenTracker: getIt<SessionUnseenTracker>(),
       registeredBridgesService: getIt<RegisteredBridgesService>(),
       productAnalyticsService: getIt<ProductAnalyticsService>(),
       failureReporter: getIt<FailureReporter>(),
-      catalogRescanService: getIt<CatalogRescanService>(),
-    ),
-  );
-  if (getIt.isRegistered<SessionListRefreshService>()) {
-    getIt.unregister<SessionListRefreshService>();
-  }
-  getIt.registerFactoryParam<SessionListRefreshService, ProjectInventoryService, SessionWindowService>(
-    (projectInventory, window) => SessionListRefreshService(
-      projectInventory: projectInventory,
-      window: window,
       catalogRescanService: getIt<CatalogRescanService>(),
     ),
   );
@@ -192,8 +176,6 @@ class _PagelessSessionRepository() extends Mock implements SessionRepository {
       const SessionPageUnsupported();
 }
 
-class _MockSessionListFilterTracker() extends Mock implements SessionListFilterTracker;
-
 /// A computer with no watched pull requests, so the home's button stays hidden.
 /// A list repository answering that nothing is watched.
 PullRequestWatchRepository noPullRequestWatches() {
@@ -202,30 +184,27 @@ PullRequestWatchRepository noPullRequestWatches() {
   return repository;
 }
 
-/// The phone home as the router mounts it: in the signed-in scope, under the
-/// computer cubits the signed-in shell provides, built from the services
-/// [registerListServices] registers.
+class _MockSesoriHomeCubit() extends MockCubit<SesoriHomeState> implements SesoriHomeCubit;
+
+/// Sesori's home before Sesori loads, as the router mounts it: in the
+/// signed-in scope, under the computer cubits the signed-in shell provides,
+/// built from the services [registerListServices] registers. Without a
+/// computer it shows the onboarding.
 Widget testHome() {
-  // Every project listed, as the home starts.
-  final filterTracker = _MockSessionListFilterTracker();
-  when(() => filterTracker.projectId).thenAnswer((_) => BehaviorSubject<String?>.seeded(null).stream);
+  final home = _MockSesoriHomeCubit();
+  whenListen(home, const Stream<SesoriHomeState>.empty(), initialState: const SesoriHomeState.loading());
   return SessionScope(
     pullRequestWatchRepository: noPullRequestWatches(),
     sessionRepository: MockSessionRepository(),
     createProjectInventory: getIt.call<ProjectInventoryService>,
     createSessionWindow: ({required mode, required projectInventory}) =>
         getIt<SessionWindowService>(param1: mode, param2: projectInventory),
-    createRefreshService: ({required projectInventory, required window}) =>
-        getIt<SessionListRefreshService>(param1: projectInventory, param2: window),
-    sessionCleanupService: SessionCleanupService(repository: MockSessionRepository()),
     sessionLaunchService: idleSessionLaunchService(),
     connectionService: getIt<ConnectionService>(),
-    filterTracker: filterTracker,
-    sseEventTracker: getIt<SseEventTracker>(),
-    sessionUnseenTracker: getIt<SessionUnseenTracker>(),
     alertNavigatorKey: null,
     child: MultiBlocProvider(
       providers: [
+        BlocProvider<SesoriHomeCubit>.value(value: home),
         BlocProvider(
           create: (_) => BridgeIdentityCubit(
             registeredBridgesService: getIt<RegisteredBridgesService>(),
@@ -242,135 +221,13 @@ Widget testHome() {
           ),
         ),
       ],
-      child: const HomeScreen(),
-    ),
-  );
-}
-
-class _MockAllSessionsCubit() extends MockCubit<AllSessionsState> implements AllSessionsCubit;
-
-class _MockProjectListCubit() extends MockCubit<ProjectListState> implements ProjectListCubit;
-
-/// The home's list with [session] as its only row, acting through [actions]
-/// and the real [dispatcher]. An archived session lists as Archived does.
-///
-/// Under a router, not a plain MaterialApp: action sheets close through
-/// GoRouter, which the lint requires over direct Navigator.
-Widget sessionRowApp({
-  required SessionActionsCubit actions,
-  required SessionListActionDispatcher dispatcher,
-  required Session session,
-  required AllSessionsTaskFold? taskFold,
-}) {
-  const project = ProjectSummary(id: "project-1", name: "Project One", path: "/project-1", time: null);
-  final sessions = _MockAllSessionsCubit();
-  final rows = [
-    AllSessionsRow(
-      sending: null,
-      scheduledMark: const SessionScheduledMark.none(),
-      taskFold: taskFold,
-      session: session,
-      project: project,
-      isRunning: false,
-      isUnseen: session.unseen,
-      isAwaitingInput: false,
-      isRetrying: false,
-      backgroundTaskCount: 0,
-      isInterrupted: false,
-    ),
-  ];
-  whenListen(
-    sessions,
-    const Stream<AllSessionsState>.empty(),
-    initialState: AllSessionsState(
-      projectId: null,
-      query: "",
-      quickFilter: SessionListQuickFilter.all,
-      rows: rows,
-      counts: const SessionListChipCounts(all: 1, running: 0, unread: 0),
-      loadMore: null,
-      awaitingAnswer: false,
-      anySessionAwaitingInput: false,
-      failure: null,
-      isLoading: false,
-      scratchProjectId: null,
-      defaultProjectId: null,
-    ),
-  );
-  when(() => sessions.mode).thenReturn(
-    session.time?.archived == null ? AllSessionsMode.active : AllSessionsMode.archived,
-  );
-  when(() => sessions.setHiddenSessionIds(sessionIds: any(named: "sessionIds"))).thenReturn(null);
-  final projects = _MockProjectListCubit();
-  whenListen(
-    projects,
-    const Stream<ProjectListState>.empty(),
-    initialState: const ProjectListState.loaded(projects: [project], folderProjects: [project], scratchProject: null),
-  );
-  final router = GoRouter(
-    routes: [
-      GoRoute(
-        path: "/",
-        builder: (context, state) => Scaffold(
-          body: CustomScrollView(
-            slivers: [
-              AllSessionsList(
-                onSessionTap: ({required row}) {},
-                actionDispatcher: dispatcher,
-                createActions: ({required window}) => actions,
-                selectedSessionId: null,
-                showsLoadFailure: true,
-                showsSearchField: true,
-                disconnectedBuilder: ({required context, required state}) => const SliverToBoxAdapter(),
-                emptyState: const SizedBox.shrink(),
-                header: null,
-                endClearance: 0,
-              ),
-            ],
-          ),
-        ),
+      child: SesoriHomeView(
+        chatBuilder: ({required projectId, required sessionId}) => const SizedBox.shrink(),
+        onSwitchComputer: ({required bridgeId, required source}) {},
+        onManageComputers: ({required context}) {},
       ),
-    ],
-  );
-  return MultiBlocProvider(
-    providers: [
-      BlocProvider<AllSessionsCubit>.value(value: sessions),
-      BlocProvider<ProjectListCubit>.value(value: projects),
-      BlocProvider(
-        create: (_) =>
-            PendingSessionArchiveCubit(cleanupService: SessionCleanupService(repository: MockSessionRepository())),
-      ),
-      RepositoryProvider<SessionWindowService>.value(value: _emptySessionWindow()),
-      RepositoryProvider(create: (_) => idleSessionLaunchService()),
-    ],
-    child: MaterialApp.router(
-      routerConfig: router,
-      theme: ThemeData(extensions: [PregoDesignSystem.light]),
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
     ),
   );
-}
-
-class _MockSessionWindowService() extends Mock implements SessionWindowService;
-
-/// A window that lists no sessions and never loads, for the launching rows of
-/// a list whose rows a test provides itself.
-SessionWindowService _emptySessionWindow() {
-  final window = _MockSessionWindowService();
-  when(() => window.state).thenAnswer(
-    (_) => BehaviorSubject<SessionWindowState>.seeded(
-      const SessionWindowLoaded(
-        sessions: [],
-        counts: SessionPageCounts(all: 0, allFolded: null, running: 0, unread: 0),
-        nextCursor: null,
-        loadMore: SessionWindowLoadMore.idle,
-        awaitingAnswer: false,
-      ),
-    ).stream,
-  );
-  when(() => window.key).thenReturn((projectId: null, query: null, filter: SessionListQuickFilter.all));
-  return window;
 }
 
 class MockFirebaseCrashlytics() extends Mock implements FirebaseCrashlytics;
