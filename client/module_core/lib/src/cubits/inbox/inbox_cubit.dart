@@ -134,10 +134,10 @@ class InboxCubit({
     unawaited(_load());
   }
 
-  /// Marks To-do [todoId] done.
-  Future<void> markDone({required String todoId}) async {
-    await _settle(todoId: todoId, outcome: const SesoriTodoOutcome.done(note: null), kind: TodoOutcomeKind.done);
-  }
+  /// Marks To-do [todoId] done. Returns whether the bridge took it, or
+  /// already had an outcome for it.
+  Future<bool> markDone({required String todoId}) =>
+      _settle(todoId: todoId, outcome: const SesoriTodoOutcome.done(note: null), kind: TodoOutcomeKind.done);
 
   /// Tells Sesori the user can't do To-do [todoId], and why. Returns whether
   /// the bridge took it, or already had an outcome for it.
@@ -170,12 +170,28 @@ class InboxCubit({
       ErrorResponse() => false,
     };
     if (settled) {
+      final settledAt = DateTime.now().millisecondsSinceEpoch;
       _update(
         change: (loaded) => loaded.copyWith(
           openTodos: [
             for (final todo in loaded.openTodos)
               if (todo.id != todoId) todo,
           ],
+          // Settled on another surface, its outcome comes with the next load.
+          settledTodos: switch ((response, loaded.openTodos.where((todo) => todo.id == todoId).firstOrNull)) {
+            (SuccessResponse(data: TodoSettleAccepted()), final todo?) => [
+              todo.copyWith(
+                state: switch (outcome) {
+                  SesoriTodoCantDo(:final note) => SesoriInboxTodoState.cantDo(note: note, settledAt: settledAt),
+                  SesoriTodoDone(:final note) => SesoriInboxTodoState.done(note: note, settledAt: settledAt),
+                  // Never sent by this app; shown as done until the next load.
+                  SesoriTodoOutcomeUnknown() => SesoriInboxTodoState.done(note: null, settledAt: settledAt),
+                },
+              ),
+              ...loaded.settledTodos,
+            ],
+            _ => loaded.settledTodos,
+          },
           todoOutcomes: _without(map: loaded.todoOutcomes, id: todoId),
         ),
       );
@@ -196,6 +212,45 @@ class InboxCubit({
     }
     unawaited(_load());
     return settled;
+  }
+
+  /// Asks Sesori [question] about the open To-do [todoId]. It replaces any
+  /// earlier question and its answer, and the To-do stays open.
+  Future<TodoAskResult> askTodo({required String todoId, required String question}) async {
+    final response = await _inboxRepository.askTodo(todoId: todoId, question: question);
+    if (isClosed) return TodoAskResult.failed;
+    final result = switch (response) {
+      SuccessResponse(data: TodoSettleAccepted()) => TodoAskResult.asked,
+      SuccessResponse(data: TodoSettleAlreadySettled()) => TodoAskResult.settled,
+      SuccessResponse(data: TodoSettleUnknown()) => TodoAskResult.failed,
+      ErrorResponse() => TodoAskResult.failed,
+    };
+    switch (result) {
+      case TodoAskResult.asked:
+        final askedAt = DateTime.now().millisecondsSinceEpoch;
+        _update(
+          change: (loaded) => loaded.copyWith(
+            openTodos: [
+              for (final todo in loaded.openTodos)
+                todo.id == todoId
+                    ? todo.copyWith(
+                        question: SesoriInboxTodoQuestion.asked(question: question, askedAt: askedAt),
+                      )
+                    : todo,
+            ],
+          ),
+        );
+      case TodoAskResult.settled:
+        logi("Sesori's To-do $todoId was settled before the user's question reached it");
+      case TodoAskResult.failed:
+        if (response case ErrorResponse(:final error)) {
+          logw("Could not ask about Sesori's To-do $todoId", error);
+        } else {
+          logw("Asking about Sesori's To-do $todoId got a result this app doesn't know");
+        }
+    }
+    unawaited(_load());
+    return result;
   }
 
   void _onComputer(SesoriComputerState computer) {
@@ -263,6 +318,10 @@ InboxLoaded _loaded({required SesoriInbox inbox, required InboxState previous}) 
     for (final todo in inbox.todos)
       if (todo.state is SesoriInboxTodoOpen) todo,
   ];
+  final settledTodos = [
+    for (final todo in inbox.todos)
+      if (_settledAt(state: todo.state) != null) todo,
+  ]..sort((a, b) => (_settledAt(state: b.state) ?? 0).compareTo(_settledAt(state: a.state) ?? 0));
   final (quickAnswers, todoOutcomes) = switch (previous) {
     InboxLoaded(:final quickAnswers, :final todoOutcomes) => (quickAnswers, todoOutcomes),
     InboxLoading() ||
@@ -277,6 +336,7 @@ InboxLoaded _loaded({required SesoriInbox inbox, required InboxState previous}) 
         if (page.state is SesoriInboxPageAnswered) page,
     ],
     openTodos: openTodos..sort((a, b) => _byUrgency(a: (a.priority, a.createdAt), b: (b.priority, b.createdAt))),
+    settledTodos: settledTodos,
     quickAnswers: {
       for (final MapEntry(:key, :value) in quickAnswers.entries)
         if (waitingPageIds.contains(key)) key: value,
@@ -287,6 +347,15 @@ InboxLoaded _loaded({required SesoriInbox inbox, required InboxState previous}) 
     },
   );
 }
+
+/// When a To-do in [state] was settled, or null while it is open or its
+/// state is one this app doesn't know.
+int? _settledAt({required SesoriInboxTodoState state}) => switch (state) {
+  SesoriInboxTodoDone(:final settledAt) ||
+  SesoriInboxTodoCantDo(:final settledAt) ||
+  SesoriInboxTodoWithdrawn(:final settledAt) => settledAt,
+  SesoriInboxTodoOpen() || SesoriInboxTodoUnknown() => null,
+};
 
 /// Orders items by priority and creation time: most urgent first, then oldest
 /// first. An unknown priority sorts last.

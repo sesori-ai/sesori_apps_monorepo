@@ -2866,6 +2866,12 @@ abstract class AppLocalizations {
   /// **'Your answers went to Sesori'**
   String get sesoriNoticePagesAnswered;
 
+  /// Card in Sesori's chat for a question the user asked about a To-do.
+  ///
+  /// In en, this message translates to:
+  /// **'You asked about “{title}”'**
+  String sesoriNoticeTodoQuestion(String title);
+
   /// Title of the transcript card for a duty whose script failed several runs in a row; the body names the duty and shows the last lines of output.
   ///
   /// In en, this message translates to:
@@ -9837,6 +9843,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Cancel'**
   String get sesoriTodoCantDoCancel;
+
+  /// Title of the sheet that shows one To-do.
+  ///
+  /// In en, this message translates to:
+  /// **'To-do'**
+  String get sesoriTodoTitle;
+
+  /// Heading over the To-dos the user or Sesori closed lately.
+  ///
+  /// In en, this message translates to:
+  /// **'Closed'**
+  String get sesoriTodosHistory;
+
+  /// Asks Sesori a question about a To-do; the To-do stays open.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask'**
+  String get sesoriTodoAsk;
+
+  /// No description provided for @sesoriTodoAskTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask Sesori about this'**
+  String get sesoriTodoAskTitle;
+
+  /// No description provided for @sesoriTodoAskLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Your question'**
+  String get sesoriTodoAskLabel;
+
+  /// No description provided for @sesoriTodoAskHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori answers by updating the To-do'**
+  String get sesoriTodoAskHint;
+
+  /// No description provided for @sesoriTodoAskRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Write your question first.'**
+  String get sesoriTodoAskRequired;
+
+  /// No description provided for @sesoriTodoAlreadyClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'This To-do is already closed.'**
+  String get sesoriTodoAlreadyClosed;
+
+  /// Tag on a To-do the user asked Sesori about, while Sesori has not answered.
+  ///
+  /// In en, this message translates to:
+  /// **'Asked'**
+  String get sesoriTodoAskedTag;
+
+  /// Tag on a To-do Sesori changed after filing it.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated'**
+  String get sesoriTodoUpdatedTag;
+
+  /// The question the user asked Sesori about a To-do.
+  ///
+  /// In en, this message translates to:
+  /// **'Asked · {question}'**
+  String sesoriTodoAsked(String question);
+
+  /// Under the user's question, when Sesori answered by changing the To-do without a reply line.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori updated the To-do.'**
+  String get sesoriTodoAnsweredNoReply;
+
+  /// No description provided for @sesoriTodoOutcomeDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get sesoriTodoOutcomeDone;
+
+  /// No description provided for @sesoriTodoOutcomeDoneNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Done · {note}'**
+  String sesoriTodoOutcomeDoneNote(String note);
+
+  /// A To-do the user couldn't do, with their reason.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t do · {note}'**
+  String sesoriTodoOutcomeCantDo(String note);
+
+  /// A To-do Sesori took back, with its reason.
+  ///
+  /// In en, this message translates to:
+  /// **'Withdrawn by Sesori · {reason}'**
+  String sesoriTodoOutcomeWithdrawn(String reason);
 
   /// No description provided for @sesoriConnecting.
   ///

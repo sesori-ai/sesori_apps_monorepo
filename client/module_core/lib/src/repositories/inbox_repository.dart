@@ -45,6 +45,12 @@ class InboxRepository({required final InboxApi _api, required final ConnectionSe
         request: SettleTodoRequest(todoId: todoId, outcome: outcome),
       );
 
+  /// Asks Sesori [question] about the open To-do [todoId], replacing any
+  /// earlier question and its answer.
+  Future<ApiResponse<TodoSettleResult>> askTodo({required String todoId, required String question}) => _api.askTodo(
+    request: AskTodoRequest(todoId: todoId, question: question),
+  );
+
   /// How many of [profileId]'s question pages and To-dos wait for the user.
   Future<ApiResponse<InboxCounts>> loadCounts({required String profileId}) async {
     return switch (await loadInbox(profileId: profileId)) {

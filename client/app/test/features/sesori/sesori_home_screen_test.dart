@@ -4,7 +4,7 @@ import "package:bloc_test/bloc_test.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
-import "package:sesori_app_ui/sesori_app_ui.dart" show AppLocalizations;
+import "package:sesori_app_ui/sesori_app_ui.dart" show AppLocalizations, SesoriTodoDetail;
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_mobile/features/sesori/sesori_home_screen.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -52,6 +52,7 @@ void main() {
   late StreamController<SesoriPullRequestsState> pullRequestStates;
   late Widget app;
   late _MockSesoriPullRequestsCubit pullRequests;
+  late _MockInboxCubit inbox;
 
   setUp(() {
     final home = _MockSesoriHomeCubit();
@@ -66,7 +67,7 @@ void main() {
       const Stream<ProfileSwitcherState>.empty(),
       initialState: const ProfileSwitcherState.ready(profiles: [_profile], openProfileId: "main"),
     );
-    final inbox = _MockInboxCubit();
+    inbox = _MockInboxCubit();
     whenListen(inbox, const Stream<InboxState>.empty(), initialState: const InboxState.loadFailed());
     pullRequestStates = StreamController<SesoriPullRequestsState>();
     addTearDown(pullRequestStates.close);
@@ -139,6 +140,42 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key("sesori-tab-pullRequests")), findsNothing);
+  });
+
+  testWidgets("a To-do's row opens it in a sheet", (tester) async {
+    whenListen(
+      inbox,
+      const Stream<InboxState>.empty(),
+      initialState: const InboxState.loaded(
+        waitingPages: [],
+        answeredPages: [],
+        openTodos: [
+          SesoriInboxTodo(
+            id: "dns",
+            title: "Add a DNS record",
+            details: "Open Cloudflare",
+            summary: null,
+            priority: SesoriInboxPriority.high,
+            forAgent: null,
+            createdAt: 1,
+            updatedAt: null,
+            question: null,
+            state: SesoriInboxTodoState.open(),
+          ),
+        ],
+        settledTodos: [],
+        quickAnswers: {},
+        todoOutcomes: {},
+      ),
+    );
+    await tester.pumpWidget(app);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key("sesori-tab-todos")).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key("sesori-todo-dns")));
+    await tester.pumpAndSettle();
+    expect(find.byType(SesoriTodoDetail), findsOneWidget);
+    expect(find.byKey(const Key("sesori-todo-ask-dns")), findsOneWidget);
   });
 
   testWidgets("the PRs tab gives way to the chat when another profile without any opens", (tester) async {

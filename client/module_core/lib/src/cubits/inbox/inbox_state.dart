@@ -21,6 +21,9 @@ sealed class InboxState with _$InboxState {
     /// The To-dos that wait, most urgent first, then oldest first.
     required List<SesoriInboxTodo> openTodos,
 
+    /// The recently settled To-dos, newest first.
+    required List<SesoriInboxTodo> settledTodos,
+
     /// One-tap answers sent from the list, by page id, until the bridge takes
     /// them.
     required Map<String, InboxSend<String>> quickAnswers,
@@ -50,4 +53,18 @@ sealed class InboxSend<T> with _$InboxSend<T> {
 enum TodoOutcomeKind() {
   done,
   cantDo,
+}
+
+/// What came of asking Sesori about a To-do.
+enum TodoAskResult() {
+  /// Sesori has the question.
+  asked,
+
+  /// The To-do was settled before the question reached the computer, so it
+  /// was not asked.
+  settled,
+
+  /// The computer could not be reached, or answered in a way this app
+  /// doesn't know.
+  failed,
 }

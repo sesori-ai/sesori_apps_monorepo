@@ -245,11 +245,15 @@ Widget? sesoriNoticeRow({
       body: [summary, if (lastLines.isNotEmpty) _codeBlock(lines: lastLines)].join("\n\n"),
       onTap: null,
     ),
+    SesoriNoticeTodoQuestion(:final todoId, :final todoTitle, :final question) => card(
+      icon: TablerRegular.help,
+      title: loc.sesoriNoticeTodoQuestion(todoTitle),
+      body: question,
+      onTap: actions == null ? null : () => actions.openTodo(todoId: todoId),
+    ),
     SesoriNoticeAgentMessage() ||
     SesoriNoticeWorkChanged() ||
     SesoriNoticeQuestionGuidance() ||
-    // Its summary says what the user asked.
-    SesoriNoticeTodoQuestion() ||
     SesoriNoticeUnknown() => null,
   };
 }

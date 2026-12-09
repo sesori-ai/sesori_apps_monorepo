@@ -136,12 +136,23 @@ void main() {
                   key: const Key("orchestrator-chat"),
                   child: Align(
                     alignment: Alignment.topLeft,
-                    child: TextButton(
-                      key: const Key("talk-with-seo"),
-                      onPressed: () => SesoriAgentLinks.maybeOf(
-                        context,
-                      )?.openAgentMessages(agentId: "seo", agentName: "SEO"),
-                      child: const Text("Talk with SEO"),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        TextButton(
+                          key: const Key("talk-with-seo"),
+                          onPressed: () => SesoriAgentLinks.maybeOf(
+                            context,
+                          )?.openAgentMessages(agentId: "seo", agentName: "SEO"),
+                          child: const Text("Talk with SEO"),
+                        ),
+                        // Stands in for a card about the user's question on a To-do.
+                        TextButton(
+                          key: const Key("asked-about-dns"),
+                          onPressed: () => SesoriChatActions.maybeOf(context)?.openTodo(todoId: "dns"),
+                          child: const Text("You asked about DNS"),
+                        ),
+                      ],
                     ),
                   ),
                 );
@@ -401,6 +412,47 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(SesoriAgentView, skipOffstage: false), findsOneWidget);
     expect(find.byType(SesoriAgentsView, skipOffstage: false), findsOneWidget);
+  });
+
+  testWidgets("a To-do opens within the To-dos tab, from its row or from a card in the chat", (tester) async {
+    const dns = SesoriInboxTodo(
+      id: "dns",
+      title: "Add a DNS record",
+      details: "Open Cloudflare",
+      summary: null,
+      priority: SesoriInboxPriority.high,
+      forAgent: null,
+      createdAt: 1,
+      updatedAt: null,
+      question: SesoriInboxTodoQuestion.asked(question: "Which zone?", askedAt: 2),
+      state: SesoriInboxTodoState.open(),
+    );
+    whenListen(
+      inbox,
+      const Stream<InboxState>.empty(),
+      initialState: const InboxState.loaded(
+        waitingPages: [],
+        answeredPages: [],
+        openTodos: [dns],
+        settledTodos: [],
+        quickAnswers: {},
+        todoOutcomes: {},
+      ),
+    );
+    await pumpPage(tester);
+    await tester.tap(find.byKey(const Key("desktop-sesori-tab-todos")));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key("sesori-todo-dns")));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: panel, matching: find.byType(SesoriTodoPage)).hitTestable(), findsOneWidget);
+    expect(find.text("Asked · Which zone?"), findsOneWidget);
+    expect(chatWidth(tester), 800, reason: "the chat stays beside it");
+
+    // From the chat, with the To-do already open, it stays the one page over the list.
+    await tester.tap(find.byKey(const Key("asked-about-dns")));
+    await tester.pumpAndSettle();
+    expect(find.byType(SesoriTodoPage, skipOffstage: false), findsOneWidget);
+    expect(find.byType(SesoriTodosView, skipOffstage: false), findsOneWidget);
   });
 
   testWidgets("a page too narrow for the panel opens the agent's page over the chat", (tester) async {

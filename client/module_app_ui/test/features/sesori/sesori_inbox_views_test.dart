@@ -125,6 +125,7 @@ void main() {
         waitingPages: [_refund, _compare],
         answeredPages: [_logo],
         openTodos: const [_dns],
+        settledTodos: const [],
         quickAnswers: const {},
         todoOutcomes: const {},
       ),
@@ -188,6 +189,7 @@ void main() {
         waitingPages: [linked],
         answeredPages: const [],
         openTodos: const [],
+        settledTodos: const [],
         quickAnswers: const {},
         todoOutcomes: const {},
       ),
@@ -239,6 +241,7 @@ void main() {
         waitingPages: [described, recommended],
         answeredPages: const [],
         openTodos: const [],
+        settledTodos: const [],
         quickAnswers: const {},
         todoOutcomes: const {},
       ),
@@ -264,6 +267,7 @@ void main() {
         waitingPages: [_refund],
         answeredPages: const [],
         openTodos: const [],
+        settledTodos: const [],
         quickAnswers: const {"refund": InboxSend.failed(choice: "Yes")},
         todoOutcomes: const {},
       ),
@@ -282,6 +286,7 @@ void main() {
         waitingPages: [_refund],
         answeredPages: const [],
         openTodos: const [],
+        settledTodos: const [],
         quickAnswers: const {"refund": InboxSend.changed(choice: "Yes")},
         todoOutcomes: const {},
       ),
@@ -309,9 +314,144 @@ void main() {
     expect(find.byKey(const Key("sesori-quick-refund-Yes")), findsOneWidget);
   });
 
+  testWidgets("To-dos lists compact rows that open the To-do, then closed ones with who closed them", (tester) async {
+    final asked = _dns.copyWith(
+      id: "asked",
+      summary: "Turn on billing",
+      details: "1. Open the console\n2. Turn it on",
+      question: const SesoriInboxTodoQuestion.asked(question: "Which project?", askedAt: 2),
+      updatedAt: 3,
+    );
+    final unsummarised = _dns.copyWith(id: "steps", details: "\n## Open the registrar\nThen add it");
+    when(() => cubit.state).thenReturn(
+      InboxState.loaded(
+        waitingPages: const [],
+        answeredPages: const [],
+        openTodos: [_dns, asked, unsummarised],
+        settledTodos: [
+          _dns.copyWith(
+            id: "gone",
+            state: const SesoriInboxTodoState.withdrawn(reason: "Not needed", settledAt: 5),
+          ),
+          _dns.copyWith(
+            id: "cant",
+            state: const SesoriInboxTodoState.cantDo(note: "No card", settledAt: 4),
+          ),
+        ],
+        quickAnswers: const {},
+        todoOutcomes: const {},
+      ),
+    );
+    final opened = <String>[];
+    await pump(
+      tester,
+      child: SesoriTodosView(onOpenTodo: ({required todo}) => opened.add(todo.id), showsHeading: true),
+    );
+
+    expect(find.text("3 open"), findsOneWidget);
+    expect(find.text("Add a DNS record: blog CNAME"), findsNWidgets(5));
+    expect(find.text("Open Cloudflare"), findsNWidgets(3), reason: "the details' first line stands in for a summary");
+    expect(find.text("Turn on billing"), findsOneWidget);
+    expect(find.text("Open the registrar"), findsOneWidget, reason: "without its heading marker");
+    expect(find.text("Open the console"), findsNothing, reason: "the list leaves the details out");
+    expect(find.text("Asked"), findsOneWidget);
+    expect(find.text("Updated"), findsOneWidget);
+    expect(find.text("for SEO"), findsNWidgets(3));
+    expect(find.byKey(const Key("sesori-todo-done-dns")), findsNothing, reason: "the list has no actions");
+    expect(find.text("Closed"), findsOneWidget);
+    expect(find.text("Withdrawn by Sesori · Not needed"), findsOneWidget);
+    expect(find.text("Can't do · No card"), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key("sesori-todo-asked")));
+    await tester.tap(find.byKey(const Key("sesori-todo-gone")));
+    expect(opened, ["asked", "gone"]);
+  });
+
+  testWidgets("a To-do shows its details, the user's question and Sesori's reply", (tester) async {
+    final answered = _dns.copyWith(
+      details: "See [the zone](https://example.com/zone).",
+      question: const SesoriInboxTodoQuestion.answered(
+        question: "Which zone?",
+        askedAt: 2,
+        reply: "The blog one.",
+        answeredAt: 3,
+      ),
+      updatedAt: 3,
+    );
+    when(() => cubit.state).thenReturn(
+      InboxState.loaded(
+        waitingPages: const [],
+        answeredPages: const [],
+        openTodos: [answered],
+        settledTodos: const [],
+        quickAnswers: const {},
+        todoOutcomes: const {},
+      ),
+    );
+    final links = <Uri>[];
+    await pump(
+      tester,
+      child: SingleChildScrollView(
+        child: SesoriTodoDetail(
+          todo: _dns,
+          openExternalLink: ({required url, required mode}) async {
+            links.add(url);
+            return true;
+          },
+          onClose: () {},
+        ),
+      ),
+    );
+
+    expect(find.text("Asked · Which zone?"), findsOneWidget);
+    expect(find.text("The blog one.", findRichText: true), findsOneWidget);
+    expect(find.text("Updated"), findsOneWidget);
+    await tester.tap(find.textContaining("the zone", findRichText: true));
+    expect(links, [Uri.parse("https://example.com/zone")]);
+  });
+
+  testWidgets("a closed To-do opens read-only with its outcome", (tester) async {
+    final withdrawn = _dns.copyWith(state: const SesoriInboxTodoState.withdrawn(reason: "Replaced", settledAt: 5));
+    when(() => cubit.state).thenReturn(
+      InboxState.loaded(
+        waitingPages: const [],
+        answeredPages: const [],
+        openTodos: const [],
+        settledTodos: [withdrawn],
+        quickAnswers: const {},
+        todoOutcomes: const {},
+      ),
+    );
+    await pump(
+      tester,
+      child: SesoriTodoDetail(todo: _dns, openExternalLink: _noLinks, onClose: () {}),
+    );
+
+    expect(find.text("Withdrawn by Sesori · Replaced"), findsOneWidget);
+    expect(find.byKey(const Key("sesori-todo-done-dns")), findsNothing);
+    expect(find.byKey(const Key("sesori-todo-ask-dns")), findsNothing);
+  });
+
+  testWidgets("Done closes the To-do once the bridge takes it", (tester) async {
+    when(() => cubit.markDone(todoId: "dns")).thenAnswer((_) async => true);
+    var closed = 0;
+    await pump(
+      tester,
+      child: SesoriTodoDetail(todo: _dns, openExternalLink: _noLinks, onClose: () => closed++),
+    );
+
+    await tester.tap(find.byKey(const Key("sesori-todo-done-dns")));
+    await tester.pumpAndSettle();
+    expect(closed, 1);
+  });
+
   testWidgets("Can't do asks why before it sends, and closes once sent", (tester) async {
     when(() => cubit.cantDo(todoId: "dns", note: "No access")).thenAnswer((_) async => true);
-    await pump(tester, child: const SesoriTodosView(openExternalLink: _noLinks, showsHeading: true));
+    var closed = 0;
+    await pump(
+      tester,
+      child: SesoriTodoDetail(todo: _dns, openExternalLink: _noLinks, onClose: () => closed++),
+    );
     expect(
       find.text("Add a DNS record: blog CNAME", findRichText: true),
       findsOneWidget,
@@ -337,5 +477,33 @@ void main() {
     await tester.pumpAndSettle();
     verify(() => cubit.cantDo(todoId: "dns", note: "No access")).called(1);
     expect(find.byKey(const Key("sesori-cant-do-send")), findsNothing);
+    expect(closed, 1);
+  });
+
+  testWidgets("Ask sends the question and keeps the To-do open, or says why it could not", (tester) async {
+    when(() => cubit.askTodo(todoId: "dns", question: "Which zone?")).thenAnswer((_) async => TodoAskResult.settled);
+    when(() => cubit.askTodo(todoId: "dns", question: "Which one?")).thenAnswer((_) async => TodoAskResult.asked);
+    var closed = 0;
+    await pump(
+      tester,
+      child: SesoriTodoDetail(todo: _dns, openExternalLink: _noLinks, onClose: () => closed++),
+    );
+
+    await tester.tap(find.byKey(const Key("sesori-todo-ask-dns")));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key("sesori-todo-ask-send")));
+    await tester.pumpAndSettle();
+    expect(find.text("Write your question first."), findsOneWidget);
+
+    await tester.enterText(find.byType(TextFormField), "Which zone?");
+    await tester.tap(find.byKey(const Key("sesori-todo-ask-send")));
+    await tester.pumpAndSettle();
+    expect(find.text("This To-do is already closed."), findsOneWidget);
+
+    await tester.enterText(find.byType(TextFormField), "Which one?");
+    await tester.tap(find.byKey(const Key("sesori-todo-ask-send")));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key("sesori-todo-ask-send")), findsNothing);
+    expect(closed, 0, reason: "the To-do stays open while Sesori answers");
   });
 }

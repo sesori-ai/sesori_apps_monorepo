@@ -1573,6 +1573,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriNoticePagesAnswered => 'Your answers went to Sesori';
 
   @override
+  String sesoriNoticeTodoQuestion(String title) {
+    return 'You asked about “$title”';
+  }
+
+  @override
   String get sesoriNoticeDutyScriptFailing => 'A duty\'s script keeps failing';
 
   @override
@@ -5820,6 +5825,62 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sesoriTodoCantDoCancel => 'Cancel';
+
+  @override
+  String get sesoriTodoTitle => 'To-do';
+
+  @override
+  String get sesoriTodosHistory => 'Closed';
+
+  @override
+  String get sesoriTodoAsk => 'Ask';
+
+  @override
+  String get sesoriTodoAskTitle => 'Ask Sesori about this';
+
+  @override
+  String get sesoriTodoAskLabel => 'Your question';
+
+  @override
+  String get sesoriTodoAskHint => 'Sesori answers by updating the To-do';
+
+  @override
+  String get sesoriTodoAskRequired => 'Write your question first.';
+
+  @override
+  String get sesoriTodoAlreadyClosed => 'This To-do is already closed.';
+
+  @override
+  String get sesoriTodoAskedTag => 'Asked';
+
+  @override
+  String get sesoriTodoUpdatedTag => 'Updated';
+
+  @override
+  String sesoriTodoAsked(String question) {
+    return 'Asked · $question';
+  }
+
+  @override
+  String get sesoriTodoAnsweredNoReply => 'Sesori updated the To-do.';
+
+  @override
+  String get sesoriTodoOutcomeDone => 'Done';
+
+  @override
+  String sesoriTodoOutcomeDoneNote(String note) {
+    return 'Done · $note';
+  }
+
+  @override
+  String sesoriTodoOutcomeCantDo(String note) {
+    return 'Can\'t do · $note';
+  }
+
+  @override
+  String sesoriTodoOutcomeWithdrawn(String reason) {
+    return 'Withdrawn by Sesori · $reason';
+  }
 
   @override
   String get sesoriConnecting => 'Waiting for your computer…';
