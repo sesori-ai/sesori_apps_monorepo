@@ -127,6 +127,14 @@ void main() {
     expect(sent.notice.summary, "Sesori checks in on its own");
     expect(sent.notice.detail, const SesoriNotice.checkIn());
     expect(sent.notice.guidance, contains("the next check-in is around 11:00"));
+    expect(
+      sent.notice.guidance,
+      allOf(
+        contains("Compare where each project stands with its success-<project> skill and name the biggest gap."),
+        contains("Propose the agent or duty that closes it on a question page, or give the work to an existing agent."),
+        contains("For a project with no success skill yet, propose one on that page."),
+      ),
+    );
 
     await passAt(DateTime(2026, 12, 8, 10, 30));
     expect(notices.sent, hasLength(2));
