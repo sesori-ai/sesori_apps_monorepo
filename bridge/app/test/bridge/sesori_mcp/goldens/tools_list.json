@@ -1997,7 +1997,7 @@
     },
     {
       "name": "file_todo",
-      "description": "File a To-do in the user's To-dos in the Sesori app: something only the user can do, such as signing, paying or logging in. It never blocks you; the user marks it done or says why they can't, and that comes back to you later as a Sesori notice. Only urgent To-dos notify the user's phone. Sesori only.",
+      "description": "File a To-do in the user's To-dos in the Sesori app: something only the user can do, such as signing, paying or logging in. Write the details as step-by-step instructions with links by default, and give a one-line summary for the list row (without one the app shows the first line of the details). It never blocks you; the user marks it done, says why they can't, or asks you a question about it, and that comes back to you later as a Sesori notice. Answer a question with update_todo. When a To-do goes stale or is replaced, withdraw it with withdraw_todo instead of filing a second one. Only urgent To-dos notify the user's phone. Sesori only.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2009,7 +2009,13 @@
           "details": {
             "type": "string",
             "minLength": 1,
-            "description": "Markdown, up to 16,000 characters."
+            "description": "Markdown, up to 16,000 characters: the steps, with links."
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "One short line for the list row."
           },
           "priority": {
             "type": "string",
@@ -2029,6 +2035,85 @@
         "required": [
           "title",
           "details"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "list_todos",
+      "description": "List the To-dos waiting for the user, oldest first, with their ids and any question the user asked. Sesori only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "update_todo",
+      "description": "Change a waiting To-do in place, for example to answer the user's question about it with step-by-step instructions. Replace its details with `details` or add to them with `append_details`, change its `summary`, and answer the user's question with a short `reply` line. Updating answers the user's open question, and the user sees the To-do marked updated; no earlier version is kept. Refused once the To-do is done, can't be done or withdrawn. Find ids with list_todos. Sesori only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "todo_id": {
+            "type": "string"
+          },
+          "details": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Replaces the details. Markdown, up to 16,000 characters: the steps, with links."
+          },
+          "append_details": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Added after the current details. Markdown; the whole stays up to 16,000 characters."
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "One short line for the list row."
+          },
+          "reply": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Shown under the user's question: one short line answering it. Only when they asked."
+          }
+        },
+        "required": [
+          "todo_id"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "withdraw_todo",
+      "description": "Withdraw a waiting To-do the user no longer needs to do, for example because it went stale or a new one replaces it. It leaves the user's To-dos and shows as withdrawn, with your reason, among the settled ones. Refused once the To-do is done or can't be done. Find ids with list_todos. Sesori only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "todo_id": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Shown to the user: one short line on why the To-do is withdrawn."
+          }
+        },
+        "required": [
+          "todo_id",
+          "reason"
         ],
         "additionalProperties": false
       },

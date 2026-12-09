@@ -13,6 +13,7 @@ import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/todo.dart";
 import "package:sesori_bridge/src/repositories/question_page_repository.dart";
 import "package:sesori_bridge/src/repositories/todo_repository.dart";
+import "package:sesori_bridge/src/routing/ask_todo_handler.dart";
 import "package:sesori_bridge/src/routing/get_inbox_handler.dart";
 import "package:sesori_bridge/src/routing/open_inbox_page_handler.dart";
 import "package:sesori_bridge/src/routing/reject_inbox_page_handler.dart";
@@ -225,6 +226,7 @@ void main() {
         caller: _orchestrator,
         title: "Sign",
         details: "",
+        summary: null,
         priority: SesoriInboxPriority.normal,
         forAgentId: otherAgent.id,
       ),
@@ -558,6 +560,7 @@ void main() {
         caller: _orchestrator,
         title: title,
         details: "Details",
+        summary: null,
         priority: SesoriInboxPriority.high,
         forAgentId: null,
       );
@@ -599,6 +602,7 @@ void main() {
       caller: _orchestrator,
       title: "Renew the domain",
       details: "",
+      summary: null,
       priority: SesoriInboxPriority.urgent,
       forAgentId: null,
     );
@@ -606,6 +610,7 @@ void main() {
       caller: const SesoriToolCaller(sessionId: "orchestrator-b"),
       title: "Book the plumber",
       details: "",
+      summary: null,
       priority: SesoriInboxPriority.urgent,
       forAgentId: null,
     );
@@ -698,12 +703,120 @@ void main() {
     );
   });
 
+  test("Sesori lists, updates and withdraws waiting To-dos with the tools, until they settle", () async {
+    final group = InboxToolGroup(inbox: service);
+    Future<SesoriToolResult> call(String tool, Map<String, Object?> arguments) =>
+        group.call(tool: tool, caller: _orchestrator, arguments: arguments);
+    Future<SesoriInboxTodo> wire(String id) async =>
+        (await service.inbox(profileId: seo.profileId)).todos.singleWhere((todo) => todo.id == id);
+
+    expect((await call("list_todos", {})).text, "No To-do is waiting for the user.");
+    final filed = await call("file_todo", {
+      "title": "Set up the store account",
+      "details": "1. Open the console",
+      "summary": "Needed for the release",
+    });
+    expect(filed, isA<SesoriToolSuccess>(), reason: filed.text);
+    final todoId = (await service.openTodos(caller: _orchestrator)).single.id;
+    expect((await call("list_todos", {})).text, "- $todoId: “Set up the store account”, normal");
+    expect((await wire(todoId)).summary, "Needed for the release");
+    expect((await wire(todoId)).updatedAt, isNull);
+
+    // A reply needs a question to answer, and an update needs something to change.
+    expect((await call("update_todo", {"todo_id": todoId, "reply": "Done below"})).text, contains("asked nothing"));
+    await expectLater(call("update_todo", {"todo_id": todoId}), throwsA(isA<InvalidToolArguments>()));
+    await expectLater(
+      call("update_todo", {"todo_id": todoId, "details": "A", "append_details": "B"}),
+      throwsA(isA<InvalidToolArguments>()),
+    );
+    final tooLong = await call("update_todo", {
+      "todo_id": todoId,
+      "append_details": "x" * InboxService.maxTodoDetailsLength,
+    });
+    expect(tooLong.text, contains("details is longer"));
+
+    final appended = await call("update_todo", {"todo_id": todoId, "append_details": "2. Create the key"});
+    expect(appended, isA<SesoriToolSuccess>(), reason: appended.text);
+    var todo = await wire(todoId);
+    expect(todo.details, "1. Open the console\n\n2. Create the key");
+    expect(todo.summary, "Needed for the release");
+    expect(todo.updatedAt, isNotNull);
+    expect(todo.question, isNull);
+    final replaced = await call("update_todo", {"todo_id": todoId, "details": "Use the CLI", "summary": "Two steps"});
+    expect(replaced, isA<SesoriToolSuccess>(), reason: replaced.text);
+    todo = await wire(todoId);
+    expect((todo.details, todo.summary), ("Use the CLI", "Two steps"));
+    expect((await call("list_todos", {})).text, endsWith(", changed by you since filing"));
+
+    expect((await call("update_todo", {"todo_id": "todo-missing", "summary": "S"})).text, contains("no To-do"));
+    final other = await service.fileTodo(
+      caller: const SesoriToolCaller(sessionId: "orchestrator-b"),
+      title: "Book the plumber",
+      details: "Call",
+      summary: null,
+      priority: SesoriInboxPriority.normal,
+      forAgentId: null,
+    );
+    expect((await call("withdraw_todo", {"todo_id": other.id, "reason": "Stale"})).text, contains("no To-do"));
+
+    await expectLater(call("withdraw_todo", {"todo_id": todoId, "reason": " "}), throwsA(isA<InvalidToolArguments>()));
+    final withdrawn = await call("withdraw_todo", {"todo_id": todoId, "reason": "Replaced by a new To-do"});
+    expect(withdrawn, isA<SesoriToolSuccess>(), reason: withdrawn.text);
+    expect(
+      (await wire(todoId)).state,
+      isA<SesoriInboxTodoWithdrawn>().having((s) => s.reason, "reason", "Replaced by a new To-do"),
+    );
+    expect((await call("list_todos", {})).text, "No To-do is waiting for the user.");
+    expect((await call("update_todo", {"todo_id": todoId, "summary": "S"})).text, contains("no longer waits"));
+    expect((await call("withdraw_todo", {"todo_id": todoId, "reason": "Again"})).text, contains("no longer waits"));
+    expect(
+      await service.settleTodo(todoId: todoId, outcome: const TodoOutcomeDone(note: null)),
+      const TodoSettleResult.alreadySettled(),
+    );
+    expect(await service.askTodo(todoId: todoId, question: "How?"), const TodoSettleResult.alreadySettled());
+    await pumpEventQueue();
+    expect(counts.last, isA<InboxCounts>().having((c) => c.todos, "todos", 0));
+    // Sesori withdrew it, so it is not told about it.
+    await service.resumePending();
+    expect(notices.sent, isEmpty);
+  });
+
+  test("the ask route asks about an open To-do and refuses a settled one", () async {
+    final todo = await service.fileTodo(
+      caller: _orchestrator,
+      title: "Sign",
+      details: "",
+      summary: null,
+      priority: SesoriInboxPriority.normal,
+      forAgentId: null,
+    );
+    final ask = AskTodoHandler(inbox: service);
+    Future<RelayResponse> post(Map<String, Object?> body) =>
+        ask.routeForTest(makeRequest("POST", "/todo/ask", body: jsonEncode(body)));
+    TodoSettleResult resultOf(RelayResponse response) =>
+        TodoSettleResult.fromJson(jsonDecode(response.body ?? "") as Map<String, dynamic>);
+
+    expect((await post({"todoId": "", "question": "How?"})).status, 400);
+    expect((await post({"todoId": todo.id, "question": " \n"})).status, 400);
+    expect((await post({"todoId": todo.id, "question": "x" * (InboxService.maxTodoQuestionLength + 1)})).status, 400);
+    expect((await post({"todoId": "todo-missing", "question": "How?"})).status, 404);
+    final asked = await post({"todoId": todo.id, "question": "  Which pen?\n"});
+    expect(resultOf(asked), const TodoSettleAccepted());
+    final wire = (await service.inbox(profileId: seo.profileId)).todos.single;
+    expect(wire.state, const SesoriInboxTodoState.open());
+    expect(wire.question, isA<SesoriInboxTodoQuestionAsked>().having((q) => q.question, "question", "Which pen?"));
+
+    await service.settleTodo(todoId: todo.id, outcome: const TodoOutcomeDone(note: null));
+    expect(resultOf(await post({"todoId": todo.id, "question": "And now?"})), const TodoSettleAlreadySettled());
+  });
+
   test("the inbox routes read, open, submit and settle", () async {
     final pageId = await filePage(questions: [_question(id: "q1", isRequired: true)]);
     final todo = await service.fileTodo(
       caller: _orchestrator,
       title: "Sign",
       details: "",
+      summary: null,
       priority: SesoriInboxPriority.normal,
       forAgentId: null,
     );
@@ -793,6 +906,7 @@ void main() {
         caller: caller,
         title: title,
         details: "Details",
+        summary: null,
         priority: SesoriInboxPriority.normal,
         forAgentId: forAgentId,
       );
@@ -848,8 +962,8 @@ void main() {
       expect(
         sent.notice.guidance,
         contains(
-          "To-do “Sign the contract” (id: $todo), for “SEO” (agent id: ${seo.id}): "
-          "the user can't do it: “No pen / at home”",
+          "To-do “Sign the contract” (id: $todo), for “SEO” (agent id: ${seo.id}): Can't do, the user closed it "
+          "without doing it; take it as cancelled. Their note: “No pen / at home”",
         ),
       );
       expect(notices.outcomes, [
@@ -869,7 +983,10 @@ void main() {
       expect(notices.sent, hasLength(2));
       expect(detailOf(index: 1), SesoriNotice.pagesAnswered(pageIds: const [], todoIds: [later]));
       expect(notices.sent[1].notice.summary, "You did “Renew the domain”.");
-      expect(notices.sent[1].notice.guidance, contains("To-do “Renew the domain” (id: $later): done; note: “Paid”"));
+      expect(
+        notices.sent[1].notice.guidance,
+        contains("To-do “Renew the domain” (id: $later): Done, the user finished it. Their note: “Paid”"),
+      );
     });
 
     test("a rejected page applies no answers and tells Sesori to act on none of it", () async {
@@ -925,6 +1042,111 @@ void main() {
         ),
       );
       expect(sent.guidance, isNot(contains("- q1")));
+    });
+
+    test("a question on a To-do reaches Sesori on its own, and update_todo answers it", () async {
+      final todo = await fileTodo(title: "Set up the store account", forAgentId: seo.id);
+      final turnEnds = Completer<void>();
+      notices.turnEnds = turnEnds.future;
+
+      expect(await service.askTodo(todoId: todo, question: "Which account?"), const TodoSettleResult.accepted());
+      // A newer question replaces the first before Sesori hears either.
+      expect(
+        await service.askTodo(todoId: todo, question: "Where\nis the console?"),
+        const TodoSettleResult.accepted(),
+      );
+      expect(await service.askTodo(todoId: "todo-missing", question: "How?"), isNull);
+      await pumpEventQueue();
+      expect(notices.sent, isEmpty);
+
+      turnEnds.complete();
+      await pumpEventQueue();
+      final sent = notices.sent.single;
+      expect(sent.sessionId, "orchestrator-a");
+      expect(sent.timing, SessionNoticeTiming.derived);
+      expect(
+        sent.notice.detail,
+        SesoriNotice.todoQuestion(
+          todoId: todo,
+          todoTitle: "Set up the store account",
+          question: "Where\nis the console?",
+        ),
+      );
+      expect(sent.notice.summary, "You asked about “Set up the store account”: “Where is the console?”");
+      expect(
+        sent.notice.guidance,
+        contains("To-do “Set up the store account” (id: $todo), for “SEO” (agent id: ${seo.id}). It stays open"),
+      );
+      expect(sent.notice.guidance, contains("Their question: “Where / is the console?”"));
+      expect(sent.notice.guidance, contains("Answer with update_todo"));
+      // The question is told once.
+      await service.resumePending();
+      expect(notices.sent, hasLength(1));
+
+      final group = InboxToolGroup(inbox: service);
+      expect(
+        (await group.call(tool: "list_todos", caller: _orchestrator, arguments: {})).text,
+        contains("the user asks"),
+      );
+      final answered = await group.call(
+        tool: "update_todo",
+        caller: _orchestrator,
+        arguments: {"todo_id": todo, "append_details": "Open the console at example.com", "reply": "Steps added"},
+      );
+      expect(answered, isA<SesoriToolSuccess>(), reason: answered.text);
+      var wire = (await service.inbox(profileId: seo.profileId)).todos.single;
+      expect(
+        wire.question,
+        isA<SesoriInboxTodoQuestionAnswered>()
+            .having((q) => q.question, "question", "Where\nis the console?")
+            .having((q) => q.reply, "reply", "Steps added"),
+      );
+      expect(wire.state, const SesoriInboxTodoState.open());
+
+      // Asking again opens a new question, without the old reply.
+      await service.askTodo(todoId: todo, question: "And the key?");
+      await pumpEventQueue();
+      wire = (await service.inbox(profileId: seo.profileId)).todos.single;
+      expect(wire.question, isA<SesoriInboxTodoQuestionAsked>().having((q) => q.question, "question", "And the key?"));
+      expect(notices.sent, hasLength(2));
+
+      // An update without a reply still answers it.
+      await group.call(tool: "update_todo", caller: _orchestrator, arguments: {"todo_id": todo, "summary": "Key"});
+      wire = (await service.inbox(profileId: seo.profileId)).todos.single;
+      expect(wire.question, isA<SesoriInboxTodoQuestionAnswered>().having((q) => q.reply, "reply", isNull));
+    });
+
+    test("a To-do question survives a crash and is not sent once the To-do settled", () async {
+      final todo = await fileTodo(title: "Sign the contract");
+      final settledFirst = await fileTodo(title: "Call the bank");
+
+      notices.mode = ScriptedNoticeMode.crashAfterSend;
+      await service.askTodo(todoId: todo, question: "Which pen?");
+      await pumpEventQueue();
+      notices.mode = ScriptedNoticeMode.drop;
+      await service.askTodo(todoId: settledFirst, question: "Which branch?");
+      await pumpEventQueue();
+      expect(notices.sent, hasLength(1));
+      await service.settleTodo(
+        todoId: settledFirst,
+        outcome: const TodoOutcomeCantDo(note: "Closed"),
+      );
+      await pumpEventQueue();
+
+      notices.mode = ScriptedNoticeMode.send;
+      await service.resumePending();
+      final details = [for (final sent in notices.sent.skip(1)) sent.notice.detail];
+      expect(details, hasLength(2));
+      expect(
+        details,
+        containsAll([
+          SesoriNotice.todoQuestion(todoId: todo, todoTitle: "Sign the contract", question: "Which pen?"),
+          SesoriNotice.pagesAnswered(pageIds: const [], todoIds: [settledFirst]),
+        ]),
+      );
+
+      await service.resumePending();
+      expect(notices.sent, hasLength(3));
     });
 
     test("a dropped delivery is sent again with the next answer", () async {

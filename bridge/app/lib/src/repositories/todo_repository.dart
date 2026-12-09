@@ -1,6 +1,7 @@
 import "dart:math";
 
 import "package:clock/clock.dart";
+import "package:drift/drift.dart" show Value;
 import "package:sesori_shared/sesori_shared.dart" show SesoriInboxPriority;
 
 import "../api/database/daos/sesori_todo_dao.dart";
@@ -17,6 +18,7 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
     required String profileId,
     required String title,
     required String details,
+    required String? summary,
     required SesoriInboxPriority priority,
     required String? forAgentId,
   }) async {
@@ -25,6 +27,7 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
       profileId: profileId,
       title: title,
       details: details,
+      summary: summary,
       priority: priority,
       forAgentId: forAgentId,
       status: SesoriTodoStatus.open,
@@ -32,6 +35,13 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
       createdAt: _clock.now().millisecondsSinceEpoch,
       settledAt: null,
       notifiedAt: null,
+      updatedAt: null,
+      question: null,
+      askedAt: null,
+      questionNotifiedAt: null,
+      answeredAt: null,
+      reply: null,
+      withdrawReason: null,
     );
     await _dao.insertTodo(row: row);
     return _fromRow(row: row);
@@ -80,10 +90,97 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
       id: id,
       status: status,
       note: note,
+      withdrawReason: null,
       settledAt: _clock.now().millisecondsSinceEpoch,
+      notifiedAt: null,
     );
     return row == null ? null : _fromRow(row: row);
   }
+
+  /// Withdraws the open To-do [id] for [reason], as Sesori asked. Sesori
+  /// needs no telling, so it is stamped as told. Null when it is missing or
+  /// already settled.
+  Future<Todo?> withdraw({required String id, required String reason}) async {
+    final now = _clock.now().millisecondsSinceEpoch;
+    final row = await _dao.settleOpen(
+      id: id,
+      status: SesoriTodoStatus.withdrawn,
+      note: null,
+      withdrawReason: reason,
+      settledAt: now,
+      notifiedAt: now,
+    );
+    return row == null ? null : _fromRow(row: row);
+  }
+
+  /// The user asked [question] about the open To-do [id]; it replaces any
+  /// earlier question and its answer. Null when the To-do is missing or
+  /// settled.
+  Future<Todo?> ask({required String id, required String question}) async {
+    final row = await _dao.askOpen(id: id, question: question, askedAt: _clock.now().millisecondsSinceEpoch);
+    return row == null ? null : _fromRow(row: row);
+  }
+
+  /// Changes the open To-do [id] in place and marks it updated: its details
+  /// by [details], its summary when [summary] is given, and an open question
+  /// becomes answered, with [reply] when given. Returns the To-do, or null
+  /// when it is missing or settled. No earlier version is kept.
+  Future<Todo?> update({
+    required String id,
+    required TodoDetailsChange? details,
+    required String? summary,
+    required String? reply,
+  }) {
+    return _dao.transaction(() async {
+      final row = await _dao.getTodo(id: id);
+      if (row == null || row.status != SesoriTodoStatus.open) return null;
+      final now = _clock.now().millisecondsSinceEpoch;
+      final questionOpen = row.question != null && row.answeredAt == null;
+      final written = await _dao.updateOpen(
+        id: id,
+        changes: SesoriTodosTableCompanion(
+          details: switch (details) {
+            TodoDetailsReplaced(:final details) => Value(details),
+            TodoDetailsAppended(:final text) => Value(appendDetails(details: row.details, text: text)),
+            null => const Value.absent(),
+          },
+          summary: summary == null ? const Value.absent() : Value(summary),
+          updatedAt: Value(now),
+          answeredAt: questionOpen ? Value(now) : const Value.absent(),
+          reply: reply == null ? const Value.absent() : Value(reply),
+        ),
+      );
+      if (!written) return null;
+      return switch (await _dao.getTodo(id: id)) {
+        final updated? => _fromRow(row: updated),
+        null => null,
+      };
+    });
+  }
+
+  /// [profileId]'s open To-dos with a question Sesori has not heard yet,
+  /// oldest question first.
+  Future<List<Todo>> unnotifiedQuestions({required String profileId}) async {
+    return [for (final row in await _dao.listUnnotifiedQuestions(profileId: profileId)) _fromRow(row: row)];
+  }
+
+  /// The profiles whose orchestrator has a To-do question to hear about.
+  Future<Set<String>> profileIdsWithUnnotifiedQuestions() async => {
+    ...await _dao.listUnnotifiedQuestionProfileIds(),
+  };
+
+  /// Records that the orchestrator was told [question], unless the user has
+  /// asked a newer one since.
+  Future<void> markQuestionNotified({required String id, required TodoQuestion question}) async {
+    await _dao.markQuestionNotified(
+      id: id,
+      askedAt: question.askedAt.millisecondsSinceEpoch,
+      notifiedAt: _clock.now().millisecondsSinceEpoch,
+    );
+  }
+
+  /// [details] with [text] after it, separated by a blank line.
+  static String appendDetails({required String details, required String text}) => "${details.trimRight()}\n\n$text";
 
   static Todo _fromRow({required SesoriTodoDto row}) {
     return Todo(
@@ -91,16 +188,37 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
       profileId: row.profileId,
       title: row.title,
       details: row.details,
+      summary: row.summary,
       priority: row.priority,
       forAgentId: row.forAgentId,
       createdAt: _time(row.createdAt),
-      state: switch ((row.status, row.note, row.settledAt)) {
-        (SesoriTodoStatus.done, final note, final settledAt?) => TodoDone(note: note, settledAt: _time(settledAt)),
-        (SesoriTodoStatus.cantDo, final note?, final settledAt?) => TodoCantDo(
+      updatedAt: switch (row.updatedAt) {
+        final updatedAt? => _time(updatedAt),
+        null => null,
+      },
+      question: switch ((row.question, row.askedAt, row.answeredAt)) {
+        (final text?, final askedAt?, final answeredAt?) => TodoQuestionAnswered(
+          text: text,
+          askedAt: _time(askedAt),
+          reply: row.reply,
+          answeredAt: _time(answeredAt),
+        ),
+        (final text?, final askedAt?, null) => TodoQuestionOpen(text: text, askedAt: _time(askedAt)),
+        // The repository sets the question and its time together.
+        _ => null,
+      },
+      state: switch ((row.status, row.note, row.withdrawReason, row.settledAt)) {
+        (SesoriTodoStatus.done, final note, _, final settledAt?) => TodoDone(note: note, settledAt: _time(settledAt)),
+        (SesoriTodoStatus.cantDo, final note?, _, final settledAt?) => TodoCantDo(
           note: note,
           settledAt: _time(settledAt),
         ),
-        // The table's checks keep settled rows stamped and Can't do noted.
+        (SesoriTodoStatus.withdrawn, _, final reason?, final settledAt?) => TodoWithdrawn(
+          reason: reason,
+          settledAt: _time(settledAt),
+        ),
+        // The table's checks keep settled rows stamped and Can't do noted;
+        // the repository always withdraws with a reason.
         _ => const TodoOpen(),
       },
     );

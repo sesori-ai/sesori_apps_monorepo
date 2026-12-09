@@ -115,6 +115,10 @@ sealed class SesoriInboxTodo with _$SesoriInboxTodo {
 
     /// Markdown.
     required String details,
+
+    /// Sesori's one-line summary for the list row. Null when it gave none:
+    /// show the first line of [details] instead.
+    required String? summary,
     @JsonKey(unknownEnumValue: SesoriInboxPriority.unknown) required SesoriInboxPriority priority,
 
     /// Null when the To-do is for no agent in particular, or its agent is gone.
@@ -122,6 +126,13 @@ sealed class SesoriInboxTodo with _$SesoriInboxTodo {
 
     /// UTC milliseconds.
     required int createdAt,
+
+    /// When Sesori last changed the To-do in place, in UTC milliseconds. Null
+    /// for a To-do Sesori never updated.
+    required int? updatedAt,
+
+    /// The user's latest question about the To-do; null if they never asked.
+    required SesoriInboxTodoQuestion? question,
     required SesoriInboxTodoState state,
   }) = _SesoriInboxTodo;
 
@@ -147,7 +158,44 @@ sealed class SesoriInboxTodoState with _$SesoriInboxTodoState {
     required int settledAt,
   }) = SesoriInboxTodoCantDo;
 
+  /// Sesori took the To-do back, for [reason], before the user settled it.
+  const factory withdrawn({
+    required String reason,
+
+    /// UTC milliseconds.
+    required int settledAt,
+  }) = SesoriInboxTodoWithdrawn;
+
   factory fromJson(Map<String, dynamic> json) => _$SesoriInboxTodoStateFromJson(json);
+}
+
+/// A question the user asked Sesori about a To-do. A new question replaces
+/// the previous one and its answer.
+@Freezed(unionKey: "type", fallbackUnion: "unknown", fromJson: true, toJson: true)
+sealed class SesoriInboxTodoQuestion with _$SesoriInboxTodoQuestion {
+  const factory unknown() = SesoriInboxTodoQuestionUnknown;
+
+  /// Waiting for Sesori's answer.
+  const factory asked({
+    required String question,
+
+    /// UTC milliseconds.
+    required int askedAt,
+  }) = SesoriInboxTodoQuestionAsked;
+
+  /// Sesori answered by updating the To-do, with an optional short [reply].
+  const factory answered({
+    required String question,
+
+    /// UTC milliseconds.
+    required int askedAt,
+    required String? reply,
+
+    /// UTC milliseconds.
+    required int answeredAt,
+  }) = SesoriInboxTodoQuestionAnswered;
+
+  factory fromJson(Map<String, dynamic> json) => _$SesoriInboxTodoQuestionFromJson(json);
 }
 
 /// `POST /inbox/page/open`: the user opened a page, so Sesori can no longer
@@ -194,6 +242,16 @@ sealed class SettleTodoRequest with _$SettleTodoRequest {
   const factory({required String todoId, required SesoriTodoOutcome outcome}) = _SettleTodoRequest;
 
   factory fromJson(Map<String, dynamic> json) => _$SettleTodoRequestFromJson(json);
+}
+
+/// `POST /todo/ask`: the user asks Sesori a [question] about an open To-do,
+/// which stays open. Answered with a [TodoSettleResult]: accepted, or
+/// already settled.
+@Freezed(fromJson: true, toJson: true)
+sealed class AskTodoRequest with _$AskTodoRequest {
+  const factory({required String todoId, required String question}) = _AskTodoRequest;
+
+  factory fromJson(Map<String, dynamic> json) => _$AskTodoRequestFromJson(json);
 }
 
 @Freezed(unionKey: "type", fallbackUnion: "unknown", fromJson: true, toJson: true)

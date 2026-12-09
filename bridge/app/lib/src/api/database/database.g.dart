@@ -10765,8 +10765,12 @@ mixin $SesoriTodosTableTableToColumns implements Insertable<SesoriTodoDto> {
   String get profileId;
   String get title;
 
-  /// Markdown.
+  /// Markdown; Sesori may replace or extend it while the To-do is open.
   String get details;
+
+  /// Sesori's one-line summary for the list row. Null when it gave none: the
+  /// app shows the first line of [details] instead.
+  String? get summary;
   SesoriInboxPriority get priority;
 
   /// The agent the To-do is for, as a display tag; the outcome goes to Sesori.
@@ -10782,8 +10786,32 @@ mixin $SesoriTodosTableTableToColumns implements Insertable<SesoriTodoDto> {
   /// UTC milliseconds; set exactly when the To-do is no longer open.
   int? get settledAt;
 
-  /// When Sesori was told the outcome, in UTC milliseconds.
+  /// When Sesori was told the outcome, in UTC milliseconds. A To-do Sesori
+  /// withdrew needs no telling, so it is stamped as it settles.
   int? get notifiedAt;
+
+  /// When Sesori last changed the To-do, in UTC milliseconds. Null for one it
+  /// never updated. No earlier version is kept.
+  int? get updatedAt;
+
+  /// The user's latest question about the To-do; a new one replaces it.
+  String? get question;
+
+  /// UTC milliseconds; set exactly when [question] is.
+  int? get askedAt;
+
+  /// When Sesori was told [question], in UTC milliseconds.
+  int? get questionNotifiedAt;
+
+  /// When Sesori answered [question] by updating the To-do, in UTC
+  /// milliseconds. Null while the question is open.
+  int? get answeredAt;
+
+  /// Sesori's optional short reply to [question].
+  String? get reply;
+
+  /// Sesori's reason; set exactly when the To-do is withdrawn.
+  String? get withdrawReason;
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -10791,6 +10819,9 @@ mixin $SesoriTodosTableTableToColumns implements Insertable<SesoriTodoDto> {
     map['profile_id'] = Variable<String>(profileId);
     map['title'] = Variable<String>(title);
     map['details'] = Variable<String>(details);
+    if (!nullToAbsent || summary != null) {
+      map['summary'] = Variable<String>(summary);
+    }
     {
       map['priority'] = Variable<String>(
         $SesoriTodosTableTable.$converterpriority.toSql(priority),
@@ -10813,6 +10844,27 @@ mixin $SesoriTodosTableTableToColumns implements Insertable<SesoriTodoDto> {
     }
     if (!nullToAbsent || notifiedAt != null) {
       map['notified_at'] = Variable<int>(notifiedAt);
+    }
+    if (!nullToAbsent || updatedAt != null) {
+      map['updated_at'] = Variable<int>(updatedAt);
+    }
+    if (!nullToAbsent || question != null) {
+      map['question'] = Variable<String>(question);
+    }
+    if (!nullToAbsent || askedAt != null) {
+      map['asked_at'] = Variable<int>(askedAt);
+    }
+    if (!nullToAbsent || questionNotifiedAt != null) {
+      map['question_notified_at'] = Variable<int>(questionNotifiedAt);
+    }
+    if (!nullToAbsent || answeredAt != null) {
+      map['answered_at'] = Variable<int>(answeredAt);
+    }
+    if (!nullToAbsent || reply != null) {
+      map['reply'] = Variable<String>(reply);
+    }
+    if (!nullToAbsent || withdrawReason != null) {
+      map['withdraw_reason'] = Variable<String>(withdrawReason);
     }
     return map;
   }
@@ -10866,6 +10918,17 @@ class $SesoriTodosTableTable extends SesoriTodosTable
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
+  );
+  static const VerificationMeta _summaryMeta = const VerificationMeta(
+    'summary',
+  );
+  @override
+  late final GeneratedColumn<String> summary = GeneratedColumn<String>(
+    'summary',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
   );
   @override
   late final GeneratedColumnWithTypeConverter<SesoriInboxPriority, String>
@@ -10946,12 +11009,87 @@ class $SesoriTodosTableTable extends SesoriTodosTable
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _questionMeta = const VerificationMeta(
+    'question',
+  );
+  @override
+  late final GeneratedColumn<String> question = GeneratedColumn<String>(
+    'question',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _askedAtMeta = const VerificationMeta(
+    'askedAt',
+  );
+  @override
+  late final GeneratedColumn<int> askedAt = GeneratedColumn<int>(
+    'asked_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _questionNotifiedAtMeta =
+      const VerificationMeta('questionNotifiedAt');
+  @override
+  late final GeneratedColumn<int> questionNotifiedAt = GeneratedColumn<int>(
+    'question_notified_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _answeredAtMeta = const VerificationMeta(
+    'answeredAt',
+  );
+  @override
+  late final GeneratedColumn<int> answeredAt = GeneratedColumn<int>(
+    'answered_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _replyMeta = const VerificationMeta('reply');
+  @override
+  late final GeneratedColumn<String> reply = GeneratedColumn<String>(
+    'reply',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _withdrawReasonMeta = const VerificationMeta(
+    'withdrawReason',
+  );
+  @override
+  late final GeneratedColumn<String> withdrawReason = GeneratedColumn<String>(
+    'withdraw_reason',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
     profileId,
     title,
     details,
+    summary,
     priority,
     forAgentId,
     status,
@@ -10959,6 +11097,13 @@ class $SesoriTodosTableTable extends SesoriTodosTable
     createdAt,
     settledAt,
     notifiedAt,
+    updatedAt,
+    question,
+    askedAt,
+    questionNotifiedAt,
+    answeredAt,
+    reply,
+    withdrawReason,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -11001,6 +11146,12 @@ class $SesoriTodosTableTable extends SesoriTodosTable
     } else if (isInserting) {
       context.missing(_detailsMeta);
     }
+    if (data.containsKey('summary')) {
+      context.handle(
+        _summaryMeta,
+        summary.isAcceptableOrUnknown(data['summary']!, _summaryMeta),
+      );
+    }
     if (data.containsKey('for_agent_id')) {
       context.handle(
         _forAgentIdMeta,
@@ -11036,6 +11187,54 @@ class $SesoriTodosTableTable extends SesoriTodosTable
         notifiedAt.isAcceptableOrUnknown(data['notified_at']!, _notifiedAtMeta),
       );
     }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('question')) {
+      context.handle(
+        _questionMeta,
+        question.isAcceptableOrUnknown(data['question']!, _questionMeta),
+      );
+    }
+    if (data.containsKey('asked_at')) {
+      context.handle(
+        _askedAtMeta,
+        askedAt.isAcceptableOrUnknown(data['asked_at']!, _askedAtMeta),
+      );
+    }
+    if (data.containsKey('question_notified_at')) {
+      context.handle(
+        _questionNotifiedAtMeta,
+        questionNotifiedAt.isAcceptableOrUnknown(
+          data['question_notified_at']!,
+          _questionNotifiedAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('answered_at')) {
+      context.handle(
+        _answeredAtMeta,
+        answeredAt.isAcceptableOrUnknown(data['answered_at']!, _answeredAtMeta),
+      );
+    }
+    if (data.containsKey('reply')) {
+      context.handle(
+        _replyMeta,
+        reply.isAcceptableOrUnknown(data['reply']!, _replyMeta),
+      );
+    }
+    if (data.containsKey('withdraw_reason')) {
+      context.handle(
+        _withdrawReasonMeta,
+        withdrawReason.isAcceptableOrUnknown(
+          data['withdraw_reason']!,
+          _withdrawReasonMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -11061,6 +11260,10 @@ class $SesoriTodosTableTable extends SesoriTodosTable
         DriftSqlType.string,
         data['${effectivePrefix}details'],
       )!,
+      summary: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}summary'],
+      ),
       priority: $SesoriTodosTableTable.$converterpriority.fromSql(
         attachedDatabase.typeMapping.read(
           DriftSqlType.string,
@@ -11093,6 +11296,34 @@ class $SesoriTodosTableTable extends SesoriTodosTable
         DriftSqlType.int,
         data['${effectivePrefix}notified_at'],
       ),
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      ),
+      question: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}question'],
+      ),
+      askedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}asked_at'],
+      ),
+      questionNotifiedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}question_notified_at'],
+      ),
+      answeredAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}answered_at'],
+      ),
+      reply: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}reply'],
+      ),
+      withdrawReason: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}withdraw_reason'],
+      ),
     );
   }
 
@@ -11119,9 +11350,14 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
   @override
   final String title;
 
-  /// Markdown.
+  /// Markdown; Sesori may replace or extend it while the To-do is open.
   @override
   final String details;
+
+  /// Sesori's one-line summary for the list row. Null when it gave none: the
+  /// app shows the first line of [details] instead.
+  @override
+  final String? summary;
   @override
   final SesoriInboxPriority priority;
 
@@ -11143,14 +11379,46 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
   @override
   final int? settledAt;
 
-  /// When Sesori was told the outcome, in UTC milliseconds.
+  /// When Sesori was told the outcome, in UTC milliseconds. A To-do Sesori
+  /// withdrew needs no telling, so it is stamped as it settles.
   @override
   final int? notifiedAt;
+
+  /// When Sesori last changed the To-do, in UTC milliseconds. Null for one it
+  /// never updated. No earlier version is kept.
+  @override
+  final int? updatedAt;
+
+  /// The user's latest question about the To-do; a new one replaces it.
+  @override
+  final String? question;
+
+  /// UTC milliseconds; set exactly when [question] is.
+  @override
+  final int? askedAt;
+
+  /// When Sesori was told [question], in UTC milliseconds.
+  @override
+  final int? questionNotifiedAt;
+
+  /// When Sesori answered [question] by updating the To-do, in UTC
+  /// milliseconds. Null while the question is open.
+  @override
+  final int? answeredAt;
+
+  /// Sesori's optional short reply to [question].
+  @override
+  final String? reply;
+
+  /// Sesori's reason; set exactly when the To-do is withdrawn.
+  @override
+  final String? withdrawReason;
   const SesoriTodoDto({
     required this.id,
     required this.profileId,
     required this.title,
     required this.details,
+    this.summary,
     required this.priority,
     this.forAgentId,
     required this.status,
@@ -11158,6 +11426,13 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
     required this.createdAt,
     this.settledAt,
     this.notifiedAt,
+    this.updatedAt,
+    this.question,
+    this.askedAt,
+    this.questionNotifiedAt,
+    this.answeredAt,
+    this.reply,
+    this.withdrawReason,
   });
   SesoriTodosTableCompanion toCompanion(bool nullToAbsent) {
     return SesoriTodosTableCompanion(
@@ -11165,6 +11440,9 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
       profileId: Value(profileId),
       title: Value(title),
       details: Value(details),
+      summary: summary == null && nullToAbsent
+          ? const Value.absent()
+          : Value(summary),
       priority: Value(priority),
       forAgentId: forAgentId == null && nullToAbsent
           ? const Value.absent()
@@ -11178,6 +11456,27 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
       notifiedAt: notifiedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(notifiedAt),
+      updatedAt: updatedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(updatedAt),
+      question: question == null && nullToAbsent
+          ? const Value.absent()
+          : Value(question),
+      askedAt: askedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(askedAt),
+      questionNotifiedAt: questionNotifiedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(questionNotifiedAt),
+      answeredAt: answeredAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(answeredAt),
+      reply: reply == null && nullToAbsent
+          ? const Value.absent()
+          : Value(reply),
+      withdrawReason: withdrawReason == null && nullToAbsent
+          ? const Value.absent()
+          : Value(withdrawReason),
     );
   }
 
@@ -11191,6 +11490,7 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
       profileId: serializer.fromJson<String>(json['profileId']),
       title: serializer.fromJson<String>(json['title']),
       details: serializer.fromJson<String>(json['details']),
+      summary: serializer.fromJson<String?>(json['summary']),
       priority: $SesoriTodosTableTable.$converterpriority.fromJson(
         serializer.fromJson<String>(json['priority']),
       ),
@@ -11202,6 +11502,13 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
       createdAt: serializer.fromJson<int>(json['createdAt']),
       settledAt: serializer.fromJson<int?>(json['settledAt']),
       notifiedAt: serializer.fromJson<int?>(json['notifiedAt']),
+      updatedAt: serializer.fromJson<int?>(json['updatedAt']),
+      question: serializer.fromJson<String?>(json['question']),
+      askedAt: serializer.fromJson<int?>(json['askedAt']),
+      questionNotifiedAt: serializer.fromJson<int?>(json['questionNotifiedAt']),
+      answeredAt: serializer.fromJson<int?>(json['answeredAt']),
+      reply: serializer.fromJson<String?>(json['reply']),
+      withdrawReason: serializer.fromJson<String?>(json['withdrawReason']),
     );
   }
   @override
@@ -11212,6 +11519,7 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
       'profileId': serializer.toJson<String>(profileId),
       'title': serializer.toJson<String>(title),
       'details': serializer.toJson<String>(details),
+      'summary': serializer.toJson<String?>(summary),
       'priority': serializer.toJson<String>(
         $SesoriTodosTableTable.$converterpriority.toJson(priority),
       ),
@@ -11223,6 +11531,13 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
       'createdAt': serializer.toJson<int>(createdAt),
       'settledAt': serializer.toJson<int?>(settledAt),
       'notifiedAt': serializer.toJson<int?>(notifiedAt),
+      'updatedAt': serializer.toJson<int?>(updatedAt),
+      'question': serializer.toJson<String?>(question),
+      'askedAt': serializer.toJson<int?>(askedAt),
+      'questionNotifiedAt': serializer.toJson<int?>(questionNotifiedAt),
+      'answeredAt': serializer.toJson<int?>(answeredAt),
+      'reply': serializer.toJson<String?>(reply),
+      'withdrawReason': serializer.toJson<String?>(withdrawReason),
     };
   }
 
@@ -11231,6 +11546,7 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
     String? profileId,
     String? title,
     String? details,
+    Value<String?> summary = const Value.absent(),
     SesoriInboxPriority? priority,
     Value<String?> forAgentId = const Value.absent(),
     SesoriTodoStatus? status,
@@ -11238,11 +11554,19 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
     int? createdAt,
     Value<int?> settledAt = const Value.absent(),
     Value<int?> notifiedAt = const Value.absent(),
+    Value<int?> updatedAt = const Value.absent(),
+    Value<String?> question = const Value.absent(),
+    Value<int?> askedAt = const Value.absent(),
+    Value<int?> questionNotifiedAt = const Value.absent(),
+    Value<int?> answeredAt = const Value.absent(),
+    Value<String?> reply = const Value.absent(),
+    Value<String?> withdrawReason = const Value.absent(),
   }) => SesoriTodoDto(
     id: id ?? this.id,
     profileId: profileId ?? this.profileId,
     title: title ?? this.title,
     details: details ?? this.details,
+    summary: summary.present ? summary.value : this.summary,
     priority: priority ?? this.priority,
     forAgentId: forAgentId.present ? forAgentId.value : this.forAgentId,
     status: status ?? this.status,
@@ -11250,6 +11574,17 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
     createdAt: createdAt ?? this.createdAt,
     settledAt: settledAt.present ? settledAt.value : this.settledAt,
     notifiedAt: notifiedAt.present ? notifiedAt.value : this.notifiedAt,
+    updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
+    question: question.present ? question.value : this.question,
+    askedAt: askedAt.present ? askedAt.value : this.askedAt,
+    questionNotifiedAt: questionNotifiedAt.present
+        ? questionNotifiedAt.value
+        : this.questionNotifiedAt,
+    answeredAt: answeredAt.present ? answeredAt.value : this.answeredAt,
+    reply: reply.present ? reply.value : this.reply,
+    withdrawReason: withdrawReason.present
+        ? withdrawReason.value
+        : this.withdrawReason,
   );
   SesoriTodoDto copyWithCompanion(SesoriTodosTableCompanion data) {
     return SesoriTodoDto(
@@ -11257,6 +11592,7 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
       profileId: data.profileId.present ? data.profileId.value : this.profileId,
       title: data.title.present ? data.title.value : this.title,
       details: data.details.present ? data.details.value : this.details,
+      summary: data.summary.present ? data.summary.value : this.summary,
       priority: data.priority.present ? data.priority.value : this.priority,
       forAgentId: data.forAgentId.present
           ? data.forAgentId.value
@@ -11268,6 +11604,19 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
       notifiedAt: data.notifiedAt.present
           ? data.notifiedAt.value
           : this.notifiedAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      question: data.question.present ? data.question.value : this.question,
+      askedAt: data.askedAt.present ? data.askedAt.value : this.askedAt,
+      questionNotifiedAt: data.questionNotifiedAt.present
+          ? data.questionNotifiedAt.value
+          : this.questionNotifiedAt,
+      answeredAt: data.answeredAt.present
+          ? data.answeredAt.value
+          : this.answeredAt,
+      reply: data.reply.present ? data.reply.value : this.reply,
+      withdrawReason: data.withdrawReason.present
+          ? data.withdrawReason.value
+          : this.withdrawReason,
     );
   }
 
@@ -11278,13 +11627,21 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
           ..write('profileId: $profileId, ')
           ..write('title: $title, ')
           ..write('details: $details, ')
+          ..write('summary: $summary, ')
           ..write('priority: $priority, ')
           ..write('forAgentId: $forAgentId, ')
           ..write('status: $status, ')
           ..write('note: $note, ')
           ..write('createdAt: $createdAt, ')
           ..write('settledAt: $settledAt, ')
-          ..write('notifiedAt: $notifiedAt')
+          ..write('notifiedAt: $notifiedAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('question: $question, ')
+          ..write('askedAt: $askedAt, ')
+          ..write('questionNotifiedAt: $questionNotifiedAt, ')
+          ..write('answeredAt: $answeredAt, ')
+          ..write('reply: $reply, ')
+          ..write('withdrawReason: $withdrawReason')
           ..write(')'))
         .toString();
   }
@@ -11295,6 +11652,7 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
     profileId,
     title,
     details,
+    summary,
     priority,
     forAgentId,
     status,
@@ -11302,6 +11660,13 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
     createdAt,
     settledAt,
     notifiedAt,
+    updatedAt,
+    question,
+    askedAt,
+    questionNotifiedAt,
+    answeredAt,
+    reply,
+    withdrawReason,
   );
   @override
   bool operator ==(Object other) =>
@@ -11311,13 +11676,21 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
           other.profileId == this.profileId &&
           other.title == this.title &&
           other.details == this.details &&
+          other.summary == this.summary &&
           other.priority == this.priority &&
           other.forAgentId == this.forAgentId &&
           other.status == this.status &&
           other.note == this.note &&
           other.createdAt == this.createdAt &&
           other.settledAt == this.settledAt &&
-          other.notifiedAt == this.notifiedAt);
+          other.notifiedAt == this.notifiedAt &&
+          other.updatedAt == this.updatedAt &&
+          other.question == this.question &&
+          other.askedAt == this.askedAt &&
+          other.questionNotifiedAt == this.questionNotifiedAt &&
+          other.answeredAt == this.answeredAt &&
+          other.reply == this.reply &&
+          other.withdrawReason == this.withdrawReason);
 }
 
 class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
@@ -11325,6 +11698,7 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
   final Value<String> profileId;
   final Value<String> title;
   final Value<String> details;
+  final Value<String?> summary;
   final Value<SesoriInboxPriority> priority;
   final Value<String?> forAgentId;
   final Value<SesoriTodoStatus> status;
@@ -11332,11 +11706,19 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
   final Value<int> createdAt;
   final Value<int?> settledAt;
   final Value<int?> notifiedAt;
+  final Value<int?> updatedAt;
+  final Value<String?> question;
+  final Value<int?> askedAt;
+  final Value<int?> questionNotifiedAt;
+  final Value<int?> answeredAt;
+  final Value<String?> reply;
+  final Value<String?> withdrawReason;
   const SesoriTodosTableCompanion({
     this.id = const Value.absent(),
     this.profileId = const Value.absent(),
     this.title = const Value.absent(),
     this.details = const Value.absent(),
+    this.summary = const Value.absent(),
     this.priority = const Value.absent(),
     this.forAgentId = const Value.absent(),
     this.status = const Value.absent(),
@@ -11344,12 +11726,20 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
     this.createdAt = const Value.absent(),
     this.settledAt = const Value.absent(),
     this.notifiedAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.question = const Value.absent(),
+    this.askedAt = const Value.absent(),
+    this.questionNotifiedAt = const Value.absent(),
+    this.answeredAt = const Value.absent(),
+    this.reply = const Value.absent(),
+    this.withdrawReason = const Value.absent(),
   });
   SesoriTodosTableCompanion.insert({
     required String id,
     required String profileId,
     required String title,
     required String details,
+    this.summary = const Value.absent(),
     required SesoriInboxPriority priority,
     this.forAgentId = const Value.absent(),
     required SesoriTodoStatus status,
@@ -11357,6 +11747,13 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
     required int createdAt,
     this.settledAt = const Value.absent(),
     this.notifiedAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.question = const Value.absent(),
+    this.askedAt = const Value.absent(),
+    this.questionNotifiedAt = const Value.absent(),
+    this.answeredAt = const Value.absent(),
+    this.reply = const Value.absent(),
+    this.withdrawReason = const Value.absent(),
   }) : id = Value(id),
        profileId = Value(profileId),
        title = Value(title),
@@ -11369,6 +11766,7 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
     Expression<String>? profileId,
     Expression<String>? title,
     Expression<String>? details,
+    Expression<String>? summary,
     Expression<String>? priority,
     Expression<String>? forAgentId,
     Expression<String>? status,
@@ -11376,12 +11774,20 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
     Expression<int>? createdAt,
     Expression<int>? settledAt,
     Expression<int>? notifiedAt,
+    Expression<int>? updatedAt,
+    Expression<String>? question,
+    Expression<int>? askedAt,
+    Expression<int>? questionNotifiedAt,
+    Expression<int>? answeredAt,
+    Expression<String>? reply,
+    Expression<String>? withdrawReason,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (profileId != null) 'profile_id': profileId,
       if (title != null) 'title': title,
       if (details != null) 'details': details,
+      if (summary != null) 'summary': summary,
       if (priority != null) 'priority': priority,
       if (forAgentId != null) 'for_agent_id': forAgentId,
       if (status != null) 'status': status,
@@ -11389,6 +11795,14 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
       if (createdAt != null) 'created_at': createdAt,
       if (settledAt != null) 'settled_at': settledAt,
       if (notifiedAt != null) 'notified_at': notifiedAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (question != null) 'question': question,
+      if (askedAt != null) 'asked_at': askedAt,
+      if (questionNotifiedAt != null)
+        'question_notified_at': questionNotifiedAt,
+      if (answeredAt != null) 'answered_at': answeredAt,
+      if (reply != null) 'reply': reply,
+      if (withdrawReason != null) 'withdraw_reason': withdrawReason,
     });
   }
 
@@ -11397,6 +11811,7 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
     Value<String>? profileId,
     Value<String>? title,
     Value<String>? details,
+    Value<String?>? summary,
     Value<SesoriInboxPriority>? priority,
     Value<String?>? forAgentId,
     Value<SesoriTodoStatus>? status,
@@ -11404,12 +11819,20 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
     Value<int>? createdAt,
     Value<int?>? settledAt,
     Value<int?>? notifiedAt,
+    Value<int?>? updatedAt,
+    Value<String?>? question,
+    Value<int?>? askedAt,
+    Value<int?>? questionNotifiedAt,
+    Value<int?>? answeredAt,
+    Value<String?>? reply,
+    Value<String?>? withdrawReason,
   }) {
     return SesoriTodosTableCompanion(
       id: id ?? this.id,
       profileId: profileId ?? this.profileId,
       title: title ?? this.title,
       details: details ?? this.details,
+      summary: summary ?? this.summary,
       priority: priority ?? this.priority,
       forAgentId: forAgentId ?? this.forAgentId,
       status: status ?? this.status,
@@ -11417,6 +11840,13 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
       createdAt: createdAt ?? this.createdAt,
       settledAt: settledAt ?? this.settledAt,
       notifiedAt: notifiedAt ?? this.notifiedAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      question: question ?? this.question,
+      askedAt: askedAt ?? this.askedAt,
+      questionNotifiedAt: questionNotifiedAt ?? this.questionNotifiedAt,
+      answeredAt: answeredAt ?? this.answeredAt,
+      reply: reply ?? this.reply,
+      withdrawReason: withdrawReason ?? this.withdrawReason,
     );
   }
 
@@ -11434,6 +11864,9 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
     }
     if (details.present) {
       map['details'] = Variable<String>(details.value);
+    }
+    if (summary.present) {
+      map['summary'] = Variable<String>(summary.value);
     }
     if (priority.present) {
       map['priority'] = Variable<String>(
@@ -11460,6 +11893,27 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
     if (notifiedAt.present) {
       map['notified_at'] = Variable<int>(notifiedAt.value);
     }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (question.present) {
+      map['question'] = Variable<String>(question.value);
+    }
+    if (askedAt.present) {
+      map['asked_at'] = Variable<int>(askedAt.value);
+    }
+    if (questionNotifiedAt.present) {
+      map['question_notified_at'] = Variable<int>(questionNotifiedAt.value);
+    }
+    if (answeredAt.present) {
+      map['answered_at'] = Variable<int>(answeredAt.value);
+    }
+    if (reply.present) {
+      map['reply'] = Variable<String>(reply.value);
+    }
+    if (withdrawReason.present) {
+      map['withdraw_reason'] = Variable<String>(withdrawReason.value);
+    }
     return map;
   }
 
@@ -11470,13 +11924,21 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
           ..write('profileId: $profileId, ')
           ..write('title: $title, ')
           ..write('details: $details, ')
+          ..write('summary: $summary, ')
           ..write('priority: $priority, ')
           ..write('forAgentId: $forAgentId, ')
           ..write('status: $status, ')
           ..write('note: $note, ')
           ..write('createdAt: $createdAt, ')
           ..write('settledAt: $settledAt, ')
-          ..write('notifiedAt: $notifiedAt')
+          ..write('notifiedAt: $notifiedAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('question: $question, ')
+          ..write('askedAt: $askedAt, ')
+          ..write('questionNotifiedAt: $questionNotifiedAt, ')
+          ..write('answeredAt: $answeredAt, ')
+          ..write('reply: $reply, ')
+          ..write('withdrawReason: $withdrawReason')
           ..write(')'))
         .toString();
   }
@@ -22355,6 +22817,7 @@ typedef $$SesoriTodosTableTableCreateCompanionBuilder =
       required String profileId,
       required String title,
       required String details,
+      Value<String?> summary,
       required SesoriInboxPriority priority,
       Value<String?> forAgentId,
       required SesoriTodoStatus status,
@@ -22362,6 +22825,13 @@ typedef $$SesoriTodosTableTableCreateCompanionBuilder =
       required int createdAt,
       Value<int?> settledAt,
       Value<int?> notifiedAt,
+      Value<int?> updatedAt,
+      Value<String?> question,
+      Value<int?> askedAt,
+      Value<int?> questionNotifiedAt,
+      Value<int?> answeredAt,
+      Value<String?> reply,
+      Value<String?> withdrawReason,
     });
 typedef $$SesoriTodosTableTableUpdateCompanionBuilder =
     SesoriTodosTableCompanion Function({
@@ -22369,6 +22839,7 @@ typedef $$SesoriTodosTableTableUpdateCompanionBuilder =
       Value<String> profileId,
       Value<String> title,
       Value<String> details,
+      Value<String?> summary,
       Value<SesoriInboxPriority> priority,
       Value<String?> forAgentId,
       Value<SesoriTodoStatus> status,
@@ -22376,6 +22847,13 @@ typedef $$SesoriTodosTableTableUpdateCompanionBuilder =
       Value<int> createdAt,
       Value<int?> settledAt,
       Value<int?> notifiedAt,
+      Value<int?> updatedAt,
+      Value<String?> question,
+      Value<int?> askedAt,
+      Value<int?> questionNotifiedAt,
+      Value<int?> answeredAt,
+      Value<String?> reply,
+      Value<String?> withdrawReason,
     });
 
 final class $$SesoriTodosTableTableReferences
@@ -22448,6 +22926,11 @@ class $$SesoriTodosTableTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get summary => $composableBuilder(
+    column: $table.summary,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnWithTypeConverterFilters<
     SesoriInboxPriority,
     SesoriInboxPriority,
@@ -22481,6 +22964,41 @@ class $$SesoriTodosTableTableFilterComposer
 
   ColumnFilters<int> get notifiedAt => $composableBuilder(
     column: $table.notifiedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get question => $composableBuilder(
+    column: $table.question,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get askedAt => $composableBuilder(
+    column: $table.askedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get questionNotifiedAt => $composableBuilder(
+    column: $table.questionNotifiedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get answeredAt => $composableBuilder(
+    column: $table.answeredAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get reply => $composableBuilder(
+    column: $table.reply,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get withdrawReason => $composableBuilder(
+    column: $table.withdrawReason,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -22555,6 +23073,11 @@ class $$SesoriTodosTableTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get summary => $composableBuilder(
+    column: $table.summary,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get priority => $composableBuilder(
     column: $table.priority,
     builder: (column) => ColumnOrderings(column),
@@ -22582,6 +23105,41 @@ class $$SesoriTodosTableTableOrderingComposer
 
   ColumnOrderings<int> get notifiedAt => $composableBuilder(
     column: $table.notifiedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get question => $composableBuilder(
+    column: $table.question,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get askedAt => $composableBuilder(
+    column: $table.askedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get questionNotifiedAt => $composableBuilder(
+    column: $table.questionNotifiedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get answeredAt => $composableBuilder(
+    column: $table.answeredAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get reply => $composableBuilder(
+    column: $table.reply,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get withdrawReason => $composableBuilder(
+    column: $table.withdrawReason,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -22651,6 +23209,9 @@ class $$SesoriTodosTableTableAnnotationComposer
   GeneratedColumn<String> get details =>
       $composableBuilder(column: $table.details, builder: (column) => column);
 
+  GeneratedColumn<String> get summary =>
+      $composableBuilder(column: $table.summary, builder: (column) => column);
+
   GeneratedColumnWithTypeConverter<SesoriInboxPriority, String> get priority =>
       $composableBuilder(column: $table.priority, builder: (column) => column);
 
@@ -22668,6 +23229,33 @@ class $$SesoriTodosTableTableAnnotationComposer
 
   GeneratedColumn<int> get notifiedAt => $composableBuilder(
     column: $table.notifiedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get question =>
+      $composableBuilder(column: $table.question, builder: (column) => column);
+
+  GeneratedColumn<int> get askedAt =>
+      $composableBuilder(column: $table.askedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get questionNotifiedAt => $composableBuilder(
+    column: $table.questionNotifiedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get answeredAt => $composableBuilder(
+    column: $table.answeredAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get reply =>
+      $composableBuilder(column: $table.reply, builder: (column) => column);
+
+  GeneratedColumn<String> get withdrawReason => $composableBuilder(
+    column: $table.withdrawReason,
     builder: (column) => column,
   );
 
@@ -22754,6 +23342,7 @@ class $$SesoriTodosTableTableTableManager
                 Value<String> profileId = const Value.absent(),
                 Value<String> title = const Value.absent(),
                 Value<String> details = const Value.absent(),
+                Value<String?> summary = const Value.absent(),
                 Value<SesoriInboxPriority> priority = const Value.absent(),
                 Value<String?> forAgentId = const Value.absent(),
                 Value<SesoriTodoStatus> status = const Value.absent(),
@@ -22761,11 +23350,19 @@ class $$SesoriTodosTableTableTableManager
                 Value<int> createdAt = const Value.absent(),
                 Value<int?> settledAt = const Value.absent(),
                 Value<int?> notifiedAt = const Value.absent(),
+                Value<int?> updatedAt = const Value.absent(),
+                Value<String?> question = const Value.absent(),
+                Value<int?> askedAt = const Value.absent(),
+                Value<int?> questionNotifiedAt = const Value.absent(),
+                Value<int?> answeredAt = const Value.absent(),
+                Value<String?> reply = const Value.absent(),
+                Value<String?> withdrawReason = const Value.absent(),
               }) => SesoriTodosTableCompanion(
                 id: id,
                 profileId: profileId,
                 title: title,
                 details: details,
+                summary: summary,
                 priority: priority,
                 forAgentId: forAgentId,
                 status: status,
@@ -22773,6 +23370,13 @@ class $$SesoriTodosTableTableTableManager
                 createdAt: createdAt,
                 settledAt: settledAt,
                 notifiedAt: notifiedAt,
+                updatedAt: updatedAt,
+                question: question,
+                askedAt: askedAt,
+                questionNotifiedAt: questionNotifiedAt,
+                answeredAt: answeredAt,
+                reply: reply,
+                withdrawReason: withdrawReason,
               ),
           createCompanionCallback:
               ({
@@ -22780,6 +23384,7 @@ class $$SesoriTodosTableTableTableManager
                 required String profileId,
                 required String title,
                 required String details,
+                Value<String?> summary = const Value.absent(),
                 required SesoriInboxPriority priority,
                 Value<String?> forAgentId = const Value.absent(),
                 required SesoriTodoStatus status,
@@ -22787,11 +23392,19 @@ class $$SesoriTodosTableTableTableManager
                 required int createdAt,
                 Value<int?> settledAt = const Value.absent(),
                 Value<int?> notifiedAt = const Value.absent(),
+                Value<int?> updatedAt = const Value.absent(),
+                Value<String?> question = const Value.absent(),
+                Value<int?> askedAt = const Value.absent(),
+                Value<int?> questionNotifiedAt = const Value.absent(),
+                Value<int?> answeredAt = const Value.absent(),
+                Value<String?> reply = const Value.absent(),
+                Value<String?> withdrawReason = const Value.absent(),
               }) => SesoriTodosTableCompanion.insert(
                 id: id,
                 profileId: profileId,
                 title: title,
                 details: details,
+                summary: summary,
                 priority: priority,
                 forAgentId: forAgentId,
                 status: status,
@@ -22799,6 +23412,13 @@ class $$SesoriTodosTableTableTableManager
                 createdAt: createdAt,
                 settledAt: settledAt,
                 notifiedAt: notifiedAt,
+                updatedAt: updatedAt,
+                question: question,
+                askedAt: askedAt,
+                questionNotifiedAt: questionNotifiedAt,
+                answeredAt: answeredAt,
+                reply: reply,
+                withdrawReason: withdrawReason,
               ),
           withReferenceMapper: (p0) => p0
               .map(

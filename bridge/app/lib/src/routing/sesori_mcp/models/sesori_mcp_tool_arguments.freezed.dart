@@ -1409,7 +1409,7 @@ String toString() {
 /// @nodoc
 mixin _$FileTodoArguments {
 
- String get title; String get details; SesoriInboxPriority get priority;@JsonKey(name: "for_agent") String? get forAgent;
+ String get title; String get details; String? get summary; SesoriInboxPriority get priority;@JsonKey(name: "for_agent") String? get forAgent;
 
 
 
@@ -1418,7 +1418,7 @@ mixin _$FileTodoArguments {
 @override
 String toString() {
   final _this = this as FileTodoArguments;
-  return 'FileTodoArguments(title: ${_this.title}, details: ${_this.details}, priority: ${_this.priority}, forAgent: ${_this.forAgent})';
+  return 'FileTodoArguments(title: ${_this.title}, details: ${_this.details}, summary: ${_this.summary}, priority: ${_this.priority}, forAgent: ${_this.forAgent})';
 }
 
 
@@ -1432,11 +1432,12 @@ String toString() {
 
 @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
 class _FileTodoArguments implements FileTodoArguments {
-  const _FileTodoArguments({required this.title, required this.details, this.priority = SesoriInboxPriority.normal, @JsonKey(name: "for_agent") required this.forAgent});
+  const _FileTodoArguments({required this.title, required this.details, required this.summary, this.priority = SesoriInboxPriority.normal, @JsonKey(name: "for_agent") required this.forAgent});
   factory _FileTodoArguments.fromJson(Map<String, dynamic> json) => _$FileTodoArgumentsFromJson(json);
 
 @override final  String title;
 @override final  String details;
+@override final  String? summary;
 @override@JsonKey() final  SesoriInboxPriority priority;
 @override@JsonKey(name: "for_agent") final  String? forAgent;
 
@@ -1447,7 +1448,108 @@ class _FileTodoArguments implements FileTodoArguments {
 
 @override
 String toString() {
-    return 'FileTodoArguments(title: $title, details: $details, priority: $priority, forAgent: $forAgent)';
+    return 'FileTodoArguments(title: $title, details: $details, summary: $summary, priority: $priority, forAgent: $forAgent)';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+mixin _$UpdateTodoArguments {
+
+@JsonKey(name: "todo_id") String get todoId; String? get details;@JsonKey(name: "append_details") String? get appendDetails; String? get summary; String? get reply;
+
+
+
+
+
+@override
+String toString() {
+  final _this = this as UpdateTodoArguments;
+  return 'UpdateTodoArguments(todoId: ${_this.todoId}, details: ${_this.details}, appendDetails: ${_this.appendDetails}, summary: ${_this.summary}, reply: ${_this.reply})';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+
+@JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+class _UpdateTodoArguments implements UpdateTodoArguments {
+  const _UpdateTodoArguments({@JsonKey(name: "todo_id") required this.todoId, required this.details, @JsonKey(name: "append_details") required this.appendDetails, required this.summary, required this.reply});
+  factory _UpdateTodoArguments.fromJson(Map<String, dynamic> json) => _$UpdateTodoArgumentsFromJson(json);
+
+@override@JsonKey(name: "todo_id") final  String todoId;
+@override final  String? details;
+@override@JsonKey(name: "append_details") final  String? appendDetails;
+@override final  String? summary;
+@override final  String? reply;
+
+
+
+
+
+
+@override
+String toString() {
+    return 'UpdateTodoArguments(todoId: $todoId, details: $details, appendDetails: $appendDetails, summary: $summary, reply: $reply)';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+mixin _$WithdrawTodoArguments {
+
+@JsonKey(name: "todo_id") String get todoId; String get reason;
+
+
+
+
+
+@override
+String toString() {
+  final _this = this as WithdrawTodoArguments;
+  return 'WithdrawTodoArguments(todoId: ${_this.todoId}, reason: ${_this.reason})';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+
+@JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+class _WithdrawTodoArguments implements WithdrawTodoArguments {
+  const _WithdrawTodoArguments({@JsonKey(name: "todo_id") required this.todoId, required this.reason});
+  factory _WithdrawTodoArguments.fromJson(Map<String, dynamic> json) => _$WithdrawTodoArgumentsFromJson(json);
+
+@override@JsonKey(name: "todo_id") final  String todoId;
+@override final  String reason;
+
+
+
+
+
+
+@override
+String toString() {
+    return 'WithdrawTodoArguments(todoId: $todoId, reason: $reason)';
 }
 
 

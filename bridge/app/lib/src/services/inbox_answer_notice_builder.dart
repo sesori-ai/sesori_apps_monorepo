@@ -6,7 +6,8 @@ import "../repositories/models/todo.dart";
 import "page_answer_text_builder.dart";
 
 /// What a profile's orchestrator is told once the user answered or rejected
-/// question pages or settled To-dos: one notice for everything it has not heard yet.
+/// question pages or settled To-dos, one notice for everything it has not
+/// heard yet, and once the user asked about a To-do.
 class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text}) {
   static const String _intro =
       "The user acted on items in the inbox. Everything here is for you. An item tagged “for” an agent was filed "
@@ -83,11 +84,15 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
           },
         for (final (:todo, :note) in done)
           switch (note) {
-            final note? => "${todoItem(todo: todo)}: done; note: ${_text.userText(text: note)}",
-            null => "${todoItem(todo: todo)}: done",
+            final note? =>
+              "${todoItem(todo: todo)}: Done, the user finished it. Their note: ${_text.userText(text: note)}",
+            null => "${todoItem(todo: todo)}: Done, the user finished it.",
           },
         for (final (:todo, :note) in cantDo)
-          "${todoItem(todo: todo)}: the user can't do it: ${_text.userText(text: note)}",
+          _cantDoLine(
+            item: todoItem(todo: todo),
+            note: _text.userText(text: note),
+          ),
         "Act on each item as its line says, and acknowledge them in one short line.",
       ].join("\n"),
       reference: null,
@@ -103,6 +108,31 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
       ),
     );
   }
+
+  /// The user asked [question] about the open [todo]. [agentName] names the
+  /// agent it is for, if any.
+  SessionNotice question({required Todo todo, required TodoQuestion question, required String? agentName}) {
+    final tag = switch ((todo.forAgentId, agentName)) {
+      (final agentId?, final name?) => ", for ${_text.plainText(text: name)} (agent id: $agentId)",
+      _ => "",
+    };
+    return SessionNotice(
+      summary:
+          "You asked about ${_text.markdownQuoted(text: todo.title)}: ${_text.markdownQuoted(text: question.text)}",
+      guidance:
+          "The user asked a question about To-do ${_text.plainText(text: todo.title)} (id: ${todo.id})$tag. It "
+          "stays open and waits for your answer.\n"
+          "Their question: ${_text.userText(text: question.text)}\n"
+          "Answer with update_todo: put what they need in its details (step-by-step instructions with links, "
+          "replaced or appended) and add a short reply line. If you need an agent to find the answer, ask it with "
+          "message_agent first. If the To-do no longer makes sense, withdraw it with withdraw_todo.",
+      reference: null,
+      detail: SesoriNotice.todoQuestion(todoId: todo.id, todoTitle: todo.title, question: question.text),
+    );
+  }
+
+  static String _cantDoLine({required String item, required String note}) =>
+      "$item: Can't do, the user closed it without doing it; take it as cancelled. Their note: $note";
 
   /// `a`, `a and b`, or `a, b and c`.
   static String _listing({required List<String> items}) => switch (items) {
