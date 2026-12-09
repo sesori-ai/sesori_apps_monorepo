@@ -2278,6 +2278,15 @@ class AppLocalizationsEn extends AppLocalizations {
       'This model isn’t available on this harness. Pick another model, then retry.';
 
   @override
+  String get sessionDetailSendFailedSessionOpenElsewhere =>
+      'This session is open in another app on your computer, so Sesori can’t write to it. Quit that app, then retry, or fork the session to continue it here.';
+
+  @override
+  String sessionDetailSendFailedSessionOpenInHarness(String harnessName) {
+    return 'This session is open in another $harnessName app on your computer, such as $harnessName Desktop, so Sesori can’t write to it. Quit that app, then retry, or fork the session to continue it here.';
+  }
+
+  @override
   String get sessionDetailPromptOptionsUpdated => 'Prompt options changed. Updated settings and retrying your message.';
 
   @override

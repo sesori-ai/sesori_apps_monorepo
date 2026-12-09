@@ -699,6 +699,7 @@ void main() {
             const SendPromptErrorResponse(
               code: SendPromptErrorCode.staleSessionOptions,
               message: "unknown model",
+              refusalReason: null,
             ).toJson(),
           ),
         );
@@ -779,7 +780,11 @@ void main() {
         final staleError = ApiError.nonSuccessCode(
           errorCode: 409,
           rawErrorString: jsonEncode(
-            const SendPromptErrorResponse(code: SendPromptErrorCode.staleSessionOptions, message: null).toJson(),
+            const SendPromptErrorResponse(
+              code: SendPromptErrorCode.staleSessionOptions,
+              message: null,
+              refusalReason: null,
+            ).toJson(),
           ),
         );
 
@@ -886,7 +891,11 @@ void main() {
         final staleError = ApiError.nonSuccessCode(
           errorCode: 409,
           rawErrorString: jsonEncode(
-            const SendPromptErrorResponse(code: SendPromptErrorCode.staleSessionOptions, message: null).toJson(),
+            const SendPromptErrorResponse(
+              code: SendPromptErrorCode.staleSessionOptions,
+              message: null,
+              refusalReason: null,
+            ).toJson(),
           ),
         );
         when(
@@ -971,6 +980,7 @@ void main() {
           const SendPromptErrorResponse(
             code: SendPromptErrorCode.staleSessionOptions,
             message: "unsupported Claude agent",
+            refusalReason: null,
           ).toJson(),
         ),
       );
@@ -1067,6 +1077,7 @@ void main() {
           const SendPromptErrorResponse(
             code: SendPromptErrorCode.staleSessionOptions,
             message: "command unavailable",
+            refusalReason: null,
           ).toJson(),
         ),
       );
@@ -1148,6 +1159,7 @@ void main() {
           const SendPromptErrorResponse(
             code: SendPromptErrorCode.staleSessionOptions,
             message: "command unavailable",
+            refusalReason: null,
           ).toJson(),
         ),
       );
@@ -1249,6 +1261,7 @@ void main() {
           const SendPromptErrorResponse(
             code: SendPromptErrorCode.staleSessionOptions,
             message: "unsupported Claude agent",
+            refusalReason: null,
           ).toJson(),
         ),
       );
@@ -1341,6 +1354,7 @@ void main() {
           const SendPromptErrorResponse(
             code: SendPromptErrorCode.staleSessionOptions,
             message: "unsupported Claude agent",
+            refusalReason: null,
           ).toJson(),
         ),
       );
@@ -1417,6 +1431,7 @@ void main() {
           const SendPromptErrorResponse(
             code: SendPromptErrorCode.staleSessionOptions,
             message: "unsupported Claude agent",
+            refusalReason: null,
           ).toJson(),
         ),
       );
@@ -1487,6 +1502,7 @@ void main() {
           const SendPromptErrorResponse(
             code: SendPromptErrorCode.staleSessionOptions,
             message: "unsupported Claude agent",
+            refusalReason: null,
           ).toJson(),
         ),
       );
@@ -1555,6 +1571,7 @@ void main() {
           const SendPromptErrorResponse(
             code: SendPromptErrorCode.staleSessionOptions,
             message: "unsupported Claude effort",
+            refusalReason: null,
           ).toJson(),
         ),
       );
@@ -3269,6 +3286,7 @@ void main() {
           const SendPromptErrorResponse(
             code: SendPromptErrorCode.staleSessionOptions,
             message: "unsupported Claude agent",
+            refusalReason: null,
           ).toJson(),
         ),
       );

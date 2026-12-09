@@ -3382,6 +3382,22 @@ void main() {
     );
     expect(inBubble("refused", "Retry"), findsNothing);
     expect(inBubble("refused", "Remove"), findsOneWidget);
+
+    // Refused because another app holds the session: it names the harness and
+    // offers Retry for once that app lets go, and Remove.
+    state.setLaunchFollowUps([
+      LaunchFollowUp.failed(
+        submission: _textSubmission(promptId: "prm_refused", text: "refused"),
+        failure: const PromptSendFailure.sessionOpenElsewhere(),
+      ),
+    ]);
+    await tester.pumpAndSettle();
+    expect(
+      inBubble("refused", AppLocalizationsEn().sessionDetailSendFailedSessionOpenInHarness("OpenCode")),
+      findsOneWidget,
+    );
+    expect(inBubble("refused", "Retry"), findsOneWidget);
+    expect(inBubble("refused", "Remove"), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

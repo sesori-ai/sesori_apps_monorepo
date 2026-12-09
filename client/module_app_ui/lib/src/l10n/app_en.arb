@@ -1697,6 +1697,19 @@
   "@sessionDetailSendFailedModelUnavailable": {
     "description": "Reason under a message the harness refused because it can't run the session's model; Retry sends it with the model picked in the composer."
   },
+  "sessionDetailSendFailedSessionOpenElsewhere": "This session is open in another app on your computer, so Sesori can’t write to it. Quit that app, then retry, or fork the session to continue it here.",
+  "@sessionDetailSendFailedSessionOpenElsewhere": {
+    "description": "Reason under a message the harness refused because another app on the computer holds the session open, when the harness is unknown; Retry and Remove follow it."
+  },
+  "sessionDetailSendFailedSessionOpenInHarness": "This session is open in another {harnessName} app on your computer, such as {harnessName} Desktop, so Sesori can’t write to it. Quit that app, then retry, or fork the session to continue it here.",
+  "@sessionDetailSendFailedSessionOpenInHarness": {
+    "description": "Reason under a message the harness refused because another app of the same harness on the computer (such as Codex Desktop) holds the session open; Retry and Remove follow it. Names the harness, e.g. Codex.",
+    "placeholders": {
+      "harnessName": {
+        "type": "String"
+      }
+    }
+  },
   "sessionDetailPromptOptionsUpdated": "Prompt options changed. Updated settings and retrying your message.",
   "sessionDetailPromptOptionsRecoveryFailed": "Couldn’t apply updated prompt options. Your message remains queued.",
   "sessionDetailAuthenticationRequired": "Provider login required",

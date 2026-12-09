@@ -501,7 +501,7 @@ class CodexThreadRepository({
 
   /// Another Codex process (Codex Desktop, the Codex CLI or IDE extension)
   /// holds the thread's writer lock. The 0.174.0 app-server answers
-  /// `thread/resume` with -32600 "thread <id> already has an active writer"
+  /// `thread/resume` with -32600 `thread <id> already has an active writer`
   /// and keeps the lock until that process exits; unsubscribing there does
   /// not release it. Forking the thread still works.
   PluginSessionOpenElsewhereException? _openElsewhereException({

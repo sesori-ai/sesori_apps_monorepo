@@ -40,6 +40,7 @@ void main() {
         const SendPromptErrorResponse(
           code: SendPromptErrorCode.staleSessionOptions,
           message: "unsupported agent",
+          refusalReason: null,
         ).toJson(),
       ),
     );
@@ -72,6 +73,7 @@ void main() {
         const SendPromptErrorResponse(
           code: SendPromptErrorCode.refused,
           message: "Switch providers to continue.",
+          refusalReason: null,
         ).toJson(),
       ),
     );
@@ -98,11 +100,41 @@ void main() {
     final error = ApiError.nonSuccessCode(
       errorCode: 409,
       rawErrorString: jsonEncode(
-        const SendPromptErrorResponse(code: SendPromptErrorCode.staleSessionOptions, message: "raw").toJson(),
+        const SendPromptErrorResponse(
+          code: SendPromptErrorCode.staleSessionOptions,
+          message: "raw",
+          refusalReason: null,
+        ).toJson(),
       ),
     );
 
     expect(SessionRepository.sendFailureFor(error: error), const PromptSendFailure.optionsChanged());
+  });
+
+  test("a refusal because another app holds the session is told apart from the plugin's sentence", () {
+    final error = ApiError.nonSuccessCode(
+      errorCode: 409,
+      rawErrorString: jsonEncode(
+        const SendPromptErrorResponse(
+          code: SendPromptErrorCode.refused,
+          message: "This session is open in another Codex app.",
+          refusalReason: SendPromptRefusalReason.sessionOpenElsewhere,
+        ).toJson(),
+      ),
+    );
+
+    final failure = SessionRepository.sendFailureFor(error: error);
+    expect(failure, const PromptSendFailure.sessionOpenElsewhere());
+    expect(failure.provesNotRun, isTrue);
+  });
+
+  test("a refusal with a reason this client does not know keeps the plugin's sentence", () {
+    final error = ApiError.nonSuccessCode(
+      errorCode: 409,
+      rawErrorString: jsonEncode({"code": "refused", "message": "Explained.", "refusalReason": "fromTheFuture"}),
+    );
+
+    expect(SessionRepository.sendFailureFor(error: error), const PromptSendFailure.rejected(reason: "Explained."));
   });
 
   test("session detail flows route through session api and repository", () async {

@@ -215,6 +215,10 @@ QueuedMessageBubblePresentation launchFollowUpPresentation({
       reason: switch (failure) {
         RejectedPromptSend(:final reason) => reason,
         OptionsChangedPromptSend() => loc.sessionDetailSendFailedOptionsChanged,
+        SessionOpenElsewherePromptSend() => switch (harnessName) {
+          final name? => loc.sessionDetailSendFailedSessionOpenInHarness(name),
+          null => loc.sessionDetailSendFailedSessionOpenElsewhere,
+        },
         // Only the session screen's stale-options recovery holds a model refusal.
         UncertainPromptSend() || ModelUnavailablePromptSend() => null,
       },
