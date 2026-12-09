@@ -1,7 +1,7 @@
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../foundation/models/page_draft.dart";
-import "question_page_lookup.dart";
+import "models/question_page_lookup.dart";
 
 /// Where one question page loads from and submits to: an agent's page in its
 /// session, or a page Sesori filed in the profile's Questions. The bridge's

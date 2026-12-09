@@ -3,8 +3,8 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../capabilities/server_connection/connection_service.dart";
 import "../foundation/models/page_draft.dart";
+import "models/question_page_lookup.dart";
 import "pending_page_service.dart";
-import "question_page_lookup.dart";
 import "question_page_source.dart";
 
 /// An agent's question page [requestId], asked in session [sessionId] through

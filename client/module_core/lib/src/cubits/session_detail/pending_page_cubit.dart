@@ -13,7 +13,7 @@ import "../../foundation/models/page_draft.dart";
 import "../../logging/logging.dart";
 import "../../repositories/file_preview_repository.dart";
 import "../../repositories/page_draft_repository.dart";
-import "../../services/question_page_lookup.dart";
+import "../../services/models/question_page_lookup.dart";
 import "../../services/question_page_source.dart";
 import "pending_page_state.dart";
 

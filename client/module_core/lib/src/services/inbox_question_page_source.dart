@@ -4,7 +4,7 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../foundation/models/page_draft.dart";
 import "../repositories/inbox_repository.dart";
-import "question_page_lookup.dart";
+import "models/question_page_lookup.dart";
 import "question_page_source.dart";
 
 /// Page [pageId] in profile [profileId]'s Questions. Opening it stops Sesori
