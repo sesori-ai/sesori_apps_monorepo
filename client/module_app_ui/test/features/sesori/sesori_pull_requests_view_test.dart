@@ -409,7 +409,9 @@ void main() {
     expect(find.byKey(const Key("sesori-pull-request-auto-merge")), findsNothing);
   });
 
-  testWidgets("a Work tab card opened before the list loads follows it, and a failed list loads again", (tester) async {
+  testWidgets("a Work tab card on a failed list loads it again, holds auto-merge until it loads, then follows it", (
+    tester,
+  ) async {
     final cubit = _MockAgentDetailCubit();
     when(() => cubit.state).thenReturn(_agentPage(pullRequests: [_ready]));
     final pullRequests = _MockSesoriPullRequestsCubit();
@@ -438,6 +440,21 @@ void main() {
     await tester.pumpAndSettle();
     verify(pullRequests.refresh).called(1);
     expect(find.byKey(const Key("sesori-pull-request-stop")), findsOneWidget);
+
+    // Until a list loads, auto-merge can't change, and a tap says why.
+    const failed = "Pull requests couldn't load, so auto-merge can't change here. Reconnect and try again.";
+    expect(find.text(failed), findsOneWidget);
+    expect(tester.widget<PregoSwitch>(find.byType(PregoSwitch)).onChanged, isNull);
+    await tester.tap(find.byKey(const Key("sesori-pull-request-auto-merge")));
+    await tester.pumpAndSettle();
+    verifyNever(
+      () => pullRequests.setAutoMerge(
+        pullRequest: any(named: "pullRequest"),
+        enabled: any(named: "enabled"),
+      ),
+    );
+    expect(find.text(failed), findsNWidgets(2), reason: "the card and an alert");
+    await tester.pumpAndSettle(const Duration(seconds: 5));
 
     states.add(SesoriPullRequestsState.loaded(pullRequests: [_ready.copyWith.watch(autoMerge: true)]));
     await tester.pumpAndSettle();

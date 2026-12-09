@@ -7600,6 +7600,18 @@ abstract class AppLocalizations {
   /// **'Agents watch these and fix what comes up. Open one to turn on auto-merge or stop watching it.'**
   String get sesoriPullRequestsFooter;
 
+  /// Auto-merge row subtitle, and the alert a tap on it shows, on a pull request card opened from an agent's Work tab while the pull request list loads.
+  ///
+  /// In en, this message translates to:
+  /// **'Pull requests are still loading, so auto-merge can\'t change yet.'**
+  String get sesoriPullRequestListLoading;
+
+  /// Auto-merge row subtitle, and the alert a tap on it shows, on a pull request card opened from an agent's Work tab when the pull request list failed to load.
+  ///
+  /// In en, this message translates to:
+  /// **'Pull requests couldn\'t load, so auto-merge can\'t change here. Reconnect and try again.'**
+  String get sesoriPullRequestListLoadFailed;
+
   /// Screen reader hint of a pull request row on the PRs tab or an agent's Work tab, which opens its detail card.
   ///
   /// In en, this message translates to:
