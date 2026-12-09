@@ -1830,6 +1830,10 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
                   LocalSendFailed(failure: RejectedPromptSend(:final reason)) => reason,
                   LocalSendFailed(failure: ModelUnavailablePromptSend()) =>
                     context.loc.sessionDetailSendFailedModelUnavailable,
+                  LocalSendFailed(failure: SessionOpenElsewherePromptSend()) => switch (widget.harnessName) {
+                    final name? => context.loc.sessionDetailSendFailedSessionOpenInHarness(name),
+                    null => context.loc.sessionDetailSendFailedSessionOpenElsewhere,
+                  },
                   LocalSendIdle() || LocalSendSending() || LocalSendFailed() => null,
                 },
                 onRetry: widget.onRetryFailedSend,

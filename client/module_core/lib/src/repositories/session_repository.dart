@@ -630,6 +630,11 @@ class SessionRepository({
     NonSuccessCodeError(errorCode: >= 400 && < 500) => switch (_sendPromptErrorResponse(error: error)) {
       SendPromptErrorResponse(code: SendPromptErrorCode.staleSessionOptions) =>
         const PromptSendFailure.optionsChanged(),
+      SendPromptErrorResponse(
+        code: SendPromptErrorCode.refused,
+        refusalReason: SendPromptRefusalReason.sessionOpenElsewhere,
+      ) =>
+        const PromptSendFailure.sessionOpenElsewhere(),
       SendPromptErrorResponse(code: SendPromptErrorCode.refused, :final message) => PromptSendFailure.rejected(
         reason: message,
       ),

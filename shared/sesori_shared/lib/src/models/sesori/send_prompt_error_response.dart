@@ -17,11 +17,26 @@ enum SendPromptErrorCode() {
   unknown,
 }
 
+/// Why the harness refused a prompt, for the refusals a client explains in its
+/// own words. Sent beside [SendPromptErrorCode.refused] and its `message`, so
+/// clients that predate a reason still show the plugin's sentence.
+enum SendPromptRefusalReason() {
+  /// Another app on the computer holds the session open for writing (such as
+  /// Codex Desktop holding a Codex session). Retrying works once that app lets
+  /// go of it.
+  sessionOpenElsewhere,
+  unknown,
+}
+
 @Freezed(fromJson: true, toJson: true)
 sealed class SendPromptErrorResponse with _$SendPromptErrorResponse {
   const factory({
     @JsonKey(unknownEnumValue: SendPromptErrorCode.unknown) required SendPromptErrorCode code,
     required String? message,
+
+    /// Set only with [SendPromptErrorCode.refused], when the refusal is one
+    /// the client can explain itself. Older bridges never send it.
+    @JsonKey(unknownEnumValue: SendPromptRefusalReason.unknown) required SendPromptRefusalReason? refusalReason,
   }) = _SendPromptErrorResponse;
 
   factory fromJson(Map<String, dynamic> json) => _$SendPromptErrorResponseFromJson(json);

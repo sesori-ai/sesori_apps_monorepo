@@ -14,6 +14,11 @@ _SendPromptErrorResponse _$SendPromptErrorResponseFromJson(Map json) =>
         unknownValue: SendPromptErrorCode.unknown,
       ),
       message: json['message'] as String?,
+      refusalReason: $enumDecodeNullable(
+        _$SendPromptRefusalReasonEnumMap,
+        json['refusalReason'],
+        unknownValue: SendPromptRefusalReason.unknown,
+      ),
     );
 
 Map<String, dynamic> _$SendPromptErrorResponseToJson(
@@ -21,10 +26,16 @@ Map<String, dynamic> _$SendPromptErrorResponseToJson(
 ) => <String, dynamic>{
   'code': _$SendPromptErrorCodeEnumMap[instance.code]!,
   'message': ?instance.message,
+  'refusalReason': ?_$SendPromptRefusalReasonEnumMap[instance.refusalReason],
 };
 
 const _$SendPromptErrorCodeEnumMap = {
   SendPromptErrorCode.staleSessionOptions: 'staleSessionOptions',
   SendPromptErrorCode.refused: 'refused',
   SendPromptErrorCode.unknown: 'unknown',
+};
+
+const _$SendPromptRefusalReasonEnumMap = {
+  SendPromptRefusalReason.sessionOpenElsewhere: 'sessionOpenElsewhere',
+  SendPromptRefusalReason.unknown: 'unknown',
 };

@@ -24,9 +24,17 @@ sealed class const PromptSendFailure() {
   /// options, so a retry would be refused again and Remove is the only action.
   const factory optionsChanged() = OptionsChangedPromptSend;
 
+  /// Another app on the computer holds the session open for writing (such as
+  /// Codex Desktop), so the harness refused the prompt. Retry works once that
+  /// app lets go of the session.
+  const factory sessionOpenElsewhere() = SessionOpenElsewherePromptSend;
+
   /// Whether the bridge proved the prompt did not run, so removing it is safe.
   bool get provesNotRun => switch (this) {
-    RejectedPromptSend() || ModelUnavailablePromptSend() || OptionsChangedPromptSend() => true,
+    RejectedPromptSend() ||
+    ModelUnavailablePromptSend() ||
+    OptionsChangedPromptSend() ||
+    SessionOpenElsewherePromptSend() => true,
     UncertainPromptSend() => false,
   };
 }
@@ -58,6 +66,14 @@ final class const ModelUnavailablePromptSend() extends PromptSendFailure {
 final class const OptionsChangedPromptSend() extends PromptSendFailure {
   @override
   bool operator ==(Object other) => other is OptionsChangedPromptSend;
+
+  @override
+  int get hashCode => runtimeType.hashCode;
+}
+
+final class const SessionOpenElsewherePromptSend() extends PromptSendFailure {
+  @override
+  bool operator ==(Object other) => other is SessionOpenElsewherePromptSend;
 
   @override
   int get hashCode => runtimeType.hashCode;

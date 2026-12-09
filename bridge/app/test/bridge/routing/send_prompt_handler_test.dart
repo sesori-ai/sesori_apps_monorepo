@@ -670,6 +670,43 @@ void main() {
       );
       expect(parsed.code, SendPromptErrorCode.refused);
       expect(parsed.message, "This session uses another provider. Switch back to continue it.");
+      expect(parsed.refusalReason, isNull);
+    });
+
+    test("a session open in another app is refused with its reason and sentence", () async {
+      plugin.sendPromptError = PluginSessionOpenElsewhereException(
+        operation: "thread/resume",
+        userFacingReason: "This session is open in another app.",
+        cause: StateError("raw backend text"),
+      );
+
+      final response = await handler.routeForTest(
+        makeRequest(
+          "POST",
+          "/session/prompt_async",
+          body: jsonEncode(
+            const SendPromptRequest(
+              commandSource: null,
+              promptId: null,
+              sessionId: "s1",
+              parts: [PromptPart.text(text: "Hello")],
+              variant: null,
+              agent: null,
+              model: null,
+              command: null,
+            ).toJson(),
+          ),
+        ),
+      );
+
+      expect(response.status, 409);
+      expect(response.body, isNot(contains("raw backend text")));
+      final parsed = SendPromptErrorResponse.fromJson(
+        jsonDecode(response.body ?? fail("missing body")) as Map<String, dynamic>,
+      );
+      expect(parsed.code, SendPromptErrorCode.refused);
+      expect(parsed.message, "This session is open in another app.");
+      expect(parsed.refusalReason, SendPromptRefusalReason.sessionOpenElsewhere);
     });
   });
 }
