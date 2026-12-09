@@ -25,6 +25,10 @@ import "codex_session_service.dart";
 /// connection to the sub-agents its threads spawn, and a sub-agent this
 /// connection unsubscribed from stops sending its events here even after its
 /// parent is resumed and messages it again (live-checked on Codex 0.174.0).
+/// The cost is that a sub-agent thread stays locked to the bridge until the
+/// app-server exits. Releasing the whole tree and re-subscribing it on resume
+/// would lift that, but it is more code for a rare case (opening a sub-agent
+/// session in another Codex app), so add it only if someone hits the lock.
 class CodexIdleThreadReleaseService({
   required final Duration _idleTimeout,
   required final CodexSessionService _sessionService,
