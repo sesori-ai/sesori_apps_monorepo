@@ -80,6 +80,14 @@ Each entry: what it is, where it lives, and why it is still needed.
   through it. The per-session stop and auto-merge routes
   (`/session/pull-request-watch/stop` and `/auto-merge`) keep a caller: the PRs
   tab's detail card.
+- Gap (accepted 2026-12-09): a PR watched by a session outside a Sesori profile
+  (a 1.x session, or anything watched before Sesori was set up) no longer
+  shows anywhere in the new app, so it can't be stopped or have auto-merge
+  changed from there. The computer-wide default is auto-merge on, so a 1.x
+  session's new watch can start an auto-merge nobody can switch off in the app.
+  Checked the live store at merge time: no open watch had auto-merge on. The
+  cleanup plan should end or migrate outside-profile watches when it removes
+  1.x sessions, and v1.16 apps can still manage them meanwhile.
 - Project and folder routes whose last caller in the new app went with step 26
   (Add project, rename, hide and the folder browser): `/project/open`,
   `/project/hide`, `/project/name`, `/filesystem/suggestions` and
