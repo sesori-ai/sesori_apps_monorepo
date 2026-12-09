@@ -13,8 +13,8 @@ These are the user's first impressions from testing 2.0:
    agents, duties and work that get there.
 2. On first run, Sesori should read the computer's past agent sessions, build a light index of what the user does,
    then ask questions and make suggestions right away.
-3. The agent page's Talk tab was unclear, and the user could not find the Sesori↔agent conversation. On hold until
-   the user answers the question page Sesori filed.
+3. The agent page's Talk tab was unclear, and the user could not find the Sesori↔agent conversation. The user has
+   answered; step 5 holds the scope.
 4. The Skills tab shows too much: show the first lines of instructions and skill bodies, with "Show all".
 5. Sesori should be able to modify or dismiss question pages it has already sent.
 6. Question pages read like "a big blob of text, a single big paragraph with very little formatting".
@@ -115,9 +115,18 @@ Bridge only, prompt text.
 - Tests: first setup's guidance has the question with the scan suggested, `addProfile`'s has "Start fresh"
   suggested, and recovery's has neither.
 
-### 5. Talk tab (item 3)
+### 5. 🌿 Rename Talk to Messages and open it from Sesori's chat (item 3)
 
-Waiting on the user's answer. It gets scoped here when the answer arrives (it may split or drop).
+The user's answer:
+
+- The agent page's Talk tab becomes **Messages**, with the line "What Sesori and <agent> said to each other" at its
+  top.
+- In Sesori's chat on the phone, a folded "Sesori talked with X · N messages ›" line with one agent opens that
+  agent's page on its Messages tab. A fold with several agents still opens in place and ends with a link to each
+  agent's Messages tab. An ordinary session's chat keeps the in-place fold.
+- No full-session view.
+- Messages is already the page's first tab, so the route needs no tab parameter. Desktop wires the same links when
+  step 10 works in D1's panel, after pivot step 23.
 
 ### 6. Question pages that read well (item 6)
 
@@ -221,9 +230,9 @@ Depends on pivot step 23 merging. The same PRs entry and Work-tab section go in 
 
 - Update `docs/regression/sesori-mcp.md` with the first-run reading, the page update and dismiss tools, and the
   question-page writing guidance.
-- Add the Skills tab's collapse, the page rendering, the Updated and Withdrawn marks and the PRs screens to whichever
-  2.0 phone-screen regression doc exists by then. If none exists (the pivot's step 32 creates them), record them in
-  this plan's notes for step 32.
+- Add the Skills tab's collapse, the Messages tab and the chat folds that open it, the page rendering, the Updated
+  and Withdrawn marks and the PRs screens to whichever 2.0 phone-screen regression doc exists by then. If none
+  exists (the pivot's step 32 creates them), record them in this plan's notes for step 32.
 
 ### 12. 🌱 Verify and retire
 
@@ -241,6 +250,10 @@ Run the matrix below, record the results, and move the plan to `.plan/completed/
   - A forced check-in names a gap against a success skill.
 - **Skills tab:** a headless iOS simulator only (assigned device), with long instructions, a long skill body and
   short text.
+- **Messages tab:** on the iOS simulator, Sesori's chat:
+  - a one-agent fold opens that agent's page on Messages, under its subtitle;
+  - a several-agent fold opens in place with one link per agent;
+  - an ordinary session's fold still opens in place.
 - **Question pages:** on the iOS simulator, the reproduced page, before and after.
 - **Update and dismiss, live:** Sesori updates an opened page, then dismisses another one. The app shows Updated and
   Withdrawn.

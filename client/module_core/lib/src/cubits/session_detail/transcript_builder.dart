@@ -83,14 +83,22 @@ final class const TranscriptAgentTalkBlock({
   required final List<AgentTalkLine> lines,
 }) extends TranscriptBlock {
   /// The agents Sesori talked with, in the order they first appear.
-  List<String> get agentNames => {
-    for (final line in lines)
-      switch (line) {
-        AgentTalkFromAgent(:final agentName) => agentName,
-        AgentTalkFromSesori(message: (:final agentName, text: _)?) => agentName,
-        AgentTalkFromSesori(message: null) => null,
-      },
-  }.nonNulls.toList(growable: false);
+  List<({String id, String name})> get agents {
+    final seen = <String>{};
+    return [
+      for (final line in lines)
+        if (switch (line) {
+              AgentTalkFromAgent(:final agentId, :final agentName) => (id: agentId, name: agentName),
+              AgentTalkFromSesori(message: (:final agentId, :final agentName, text: _)?) => (
+                id: agentId,
+                name: agentName,
+              ),
+              AgentTalkFromSesori(message: null) => null,
+            }
+            case final agent? when seen.add(agent.id))
+          agent,
+    ];
+  }
 }
 
 /// One message inside a [TranscriptAgentTalkBlock].
@@ -100,6 +108,7 @@ sealed class const AgentTalkLine({required final String id});
 /// An agent's message to Sesori.
 final class const AgentTalkFromAgent({
   required super.id,
+  required final String agentId,
   required final String agentName,
   required final String text,
 }) extends AgentTalkLine;
@@ -110,7 +119,7 @@ final class const AgentTalkFromSesori({
 
   /// Who it went to and what it said, or null while the call runs or when the
   /// bridge sent no detail for it.
-  required final ({String agentName, String text})? message,
+  required final ({String agentId, String agentName, String text})? message,
   required final TranscriptStepStatus status,
 }) extends AgentTalkLine;
 
@@ -225,7 +234,8 @@ class const TranscriptBuilder() {
               AgentTalkFromSesori(
                 id: part.id,
                 message: switch (sesoriDetail) {
-                  SesoriToolDetailMessageAgent(:final agentName, :final preview) => (
+                  SesoriToolDetailMessageAgent(:final agentId, :final agentName, :final preview) => (
+                    agentId: agentId,
                     agentName: agentName,
                     text: preview,
                   ),
@@ -309,10 +319,15 @@ class const TranscriptBuilder() {
     return [
       for (final (:id, :text) in messages)
         switch (notice.direction) {
-          SesoriMessageDirection.toSesori => AgentTalkFromAgent(id: id, agentName: notice.agentName, text: text),
+          SesoriMessageDirection.toSesori => AgentTalkFromAgent(
+            id: id,
+            agentId: notice.agentId,
+            agentName: notice.agentName,
+            text: text,
+          ),
           SesoriMessageDirection.toAgent => AgentTalkFromSesori(
             id: id,
-            message: (agentName: notice.agentName, text: text),
+            message: (agentId: notice.agentId, agentName: notice.agentName, text: text),
             status: TranscriptStepStatus.finished,
           ),
         },
