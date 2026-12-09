@@ -245,6 +245,38 @@ class const DesktopSessionDetailView({
         pendingQuestions.isNotEmpty || pendingPermissions.isNotEmpty,
       SessionDetailLoading() || SessionDetailHarnessUnavailable() || SessionDetailFailed() => false,
     };
+    List<PregoMenuEntry> menuEntries() => session == null
+        ? const []
+        : sessionActions.sessionMenuEntries(
+            context: context,
+            session: session,
+            surfaceEntries: [
+              if (state.offersMcp)
+                PregoMenuItem(
+                  leadingIcon: TablerRegular.plug,
+                  title: loc.mcpMenuLabel,
+                  subtitle: null,
+                  isSelected: false,
+                  shortcutLabel: null,
+                  onTap: () => showMcpInventory(
+                    context: context,
+                    request: McpInventoryRequest(
+                      pluginId: session.pluginId,
+                      scope: McpSessionScope(sessionId: session.id),
+                    ),
+                    createService: getIt.call<McpService>,
+                    authenticationService: getIt.call<McpAuthenticationService>,
+                    mutationsAllowed:
+                        !readOnly &&
+                        session.parentID == null &&
+                        session.time?.archived == null &&
+                        !(state is SessionDetailLoaded && state.isArchived),
+                  ),
+                ),
+              if (!readOnly && session.time?.archived == null && !(state is SessionDetailLoaded && state.isArchived))
+                sessionAutoContinuationMenuEntry(context: context, session: session),
+            ],
+          );
     return DesktopPageToolbar(
       breadcrumb: switch (session?.parentID) {
         final parentSessionId? => (
@@ -323,45 +355,14 @@ class const DesktopSessionDetailView({
             PregoAnchorMenu(
               flat: true,
               menuWidth: 220,
-              entriesBuilder: () => session == null
-                  ? const []
-                  : sessionActions.sessionMenuEntries(
-                      context: context,
-                      session: session,
-                      surfaceEntries: [
-                        if (state.offersMcp)
-                          PregoMenuItem(
-                            leadingIcon: TablerRegular.plug,
-                            title: loc.mcpMenuLabel,
-                            subtitle: null,
-                            isSelected: false,
-                            shortcutLabel: null,
-                            onTap: () => showMcpInventory(
-                              context: context,
-                              request: McpInventoryRequest(
-                                pluginId: session.pluginId,
-                                scope: McpSessionScope(sessionId: session.id),
-                              ),
-                              createService: getIt.call<McpService>,
-                              authenticationService: getIt.call<McpAuthenticationService>,
-                              mutationsAllowed:
-                                  !readOnly &&
-                                  session.parentID == null &&
-                                  session.time?.archived == null &&
-                                  !(state is SessionDetailLoaded && state.isArchived),
-                            ),
-                          ),
-                        if (!readOnly &&
-                            session.time?.archived == null &&
-                            !(state is SessionDetailLoaded && state.isArchived))
-                          sessionAutoContinuationMenuEntry(context: context, session: session),
-                      ],
-                    ),
+              entriesBuilder: menuEntries,
+              // A page with nothing to offer greys the button rather than
+              // opening an empty menu.
               triggerBuilder: (context, openMenu) => IconButton(
                 key: const Key("desktop-session-page-more"),
                 style: _headerIconStyle,
                 tooltip: loc.sessionDetailMoreActions,
-                onPressed: session == null ? null : openMenu,
+                onPressed: menuEntries().isEmpty ? null : openMenu,
                 icon: const Icon(TablerRegular.dots, size: PregoIconSize.md),
               ),
             ),

@@ -206,6 +206,40 @@ void main() {
     verify(bridgeControlCubit.recoverConnection).called(1);
   });
 
+  testWidgets("another copy of the bridge owning this computer is taken over, never started", (tester) async {
+    when(bridgeControlCubit.takeOver).thenAnswer((_) async {});
+    whenListen(
+      bridgeControlCubit,
+      const Stream<BridgeControlState>.empty(),
+      initialState: _bridgeControlStateWith(processState: const BridgeProcessContention()),
+    );
+    await pumpPane(tester: tester);
+
+    expect(
+      find.text("Another copy of this computer's bridge is running, here or on a cloned machine."),
+      findsOneWidget,
+    );
+    expect(start, findsNothing);
+
+    await tester.tap(find.text("Take over"));
+    verify(bridgeControlCubit.takeOver).called(1);
+    verifyNever(bridgeControlCubit.recoverConnection);
+  });
+
+  testWidgets("a signed-out bridge says the account is needed and still offers Start", (tester) async {
+    whenListen(
+      bridgeControlCubit,
+      const Stream<BridgeControlState>.empty(),
+      initialState: _bridgeControlStateWith(processState: const BridgeProcessLoginRequired()),
+    );
+    await pumpPane(tester: tester);
+
+    expect(find.text("Your Sesori account is required before the local bridge can start."), findsOneWidget);
+
+    await tester.tap(start);
+    verify(bridgeControlCubit.recoverConnection).called(1);
+  });
+
   testWidgets("this computer's starting bridge is a load until the start fails", (tester) async {
     final starts = arrangeStartup(initial: LocalBridgeStartupState.starting);
     await pumpPane(tester: tester);
@@ -595,6 +629,19 @@ const BridgeControlState _bridgeControlState = BridgeControlState(
   launchAtLoginEnabled: false,
   controlStatus: BridgeControlStatus.offline,
   updateState: DesktopUpdateManagedBySystem(),
+);
+
+BridgeControlState _bridgeControlStateWith({required BridgeProcessState processState}) => BridgeControlState(
+  trayAvailability: _bridgeControlState.trayAvailability,
+  activity: _bridgeControlState.activity,
+  statusLabel: _bridgeControlState.statusLabel,
+  statusDetail: _bridgeControlState.statusDetail,
+  processState: processState,
+  desiredState: _bridgeControlState.desiredState,
+  toggleTarget: _bridgeControlState.toggleTarget,
+  launchAtLoginEnabled: _bridgeControlState.launchAtLoginEnabled,
+  controlStatus: _bridgeControlState.controlStatus,
+  updateState: _bridgeControlState.updateState,
 );
 
 BridgeSummary _computer({

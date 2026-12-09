@@ -164,10 +164,12 @@ Each entry: what it is, where it lives, and why it is still needed.
 - Step 25 left session-list plumbing that no screen calls any more, because
   each piece also sits in a shared service and trimming it is larger than the
   removal: `SessionWindowService`'s `renameSession`, `setPinned`, `movePin`,
-  their optimistic rename and pin trackers, `AllSessionsMode.archived` and the
-  window's list paging and filters; `SessionActionService` (only
-  `deleteSession` and `markSessionSeen` are left after step 28); `SessionCleanupService`'s
-  archive and delete, whose Undo window and refusal alerts went with this step; and the
+  their optimistic rename and pin trackers and `AllSessionsMode.archived`
+  (its active window's paging, search and filters still feed the desktop
+  palette through `SessionSearchCubit`, so they stay until the palette goes);
+  `SessionActionService` (only `deleteSession` and `markSessionSeen` are left
+  after step 28); `SessionCleanupService`'s archive and delete, whose Undo
+  window and refusal alerts went with this step; and the
   `SessionRepository`/`SessionApi` rename, pin, pin-order, delete and
   mark-seen calls (`client/module_core/lib/src/`). `CatalogRescanService`'s
   manual scan lost its only button with the sidebar's scan row. Remove them
@@ -183,10 +185,13 @@ Each entry: what it is, where it lives, and why it is still needed.
   the analytics enum so the warehouse keeps decoding past events; no route
   reports it any more.
 - `session_list_headings.dart`, `session_date_label.dart` and the
-  `session_list` folder name in `client/module_app_ui` now hold only what the
-  session page and the desktop palette share (`SessionListActionDispatcher` is
-  down to the Past runs entry); rename or fold them with the 1.x session
-  screens.
+  `session_list` folder name in `client/module_app_ui` outlive the session
+  list: the headings and date labels serve Sesori's agent, inbox, calendar and
+  pull-request views, the scheduled-task list, detail and editor, and the pull
+  request watch list, and `SessionListActionDispatcher` (down to the Past runs
+  entry) serves the session pages. Move them to a shared home and rename the
+  folder; they are not removed with the 1.x session screens.
 - The desktop command palette's cross-project session search is the only
-  desktop way left to reopen an older 1.x session after step 25. It goes, or
+  sidebar or search way left on desktop to reopen an older 1.x session after
+  step 25; notifications still open a session's page directly. It goes, or
   becomes an agent search, with the 1.x sidebar (step 31).

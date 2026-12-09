@@ -3,6 +3,7 @@ import "dart:async";
 import "package:bloc_test/bloc_test.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
+import "package:go_router/go_router.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart" show AppLocalizations;
 import "package:sesori_dart_core/sesori_dart_core.dart";
@@ -51,14 +52,17 @@ const _pullRequest = SesoriPullRequest(
 void main() {
   late StreamController<SesoriPullRequestsState> pullRequestStates;
   late StreamController<ProjectListState> projectStates;
+  late StreamController<SesoriHomeState> homeStates;
   late Widget app;
   late _MockSesoriPullRequestsCubit pullRequests;
 
   setUp(() {
     final home = _MockSesoriHomeCubit();
+    homeStates = StreamController<SesoriHomeState>();
+    addTearDown(homeStates.close);
     whenListen(
       home,
-      const Stream<SesoriHomeState>.empty(),
+      homeStates.stream,
       initialState: const SesoriHomeState.chat(profile: _profile, counts: null),
     );
     final switcher = _MockProfileSwitcherCubit();
@@ -89,6 +93,22 @@ void main() {
       const Stream<ComputerSwitcherState>.empty(),
       initialState: const ComputerSwitcherState(computers: [], targetId: null, localId: null),
     );
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: "/",
+          builder: (_, _) => Scaffold(
+            body: SesoriHomeView(
+              chatBuilder: ({required projectId, required sessionId}) => const Text("the chat"),
+              onSwitchComputer: ({required bridgeId, required source}) {},
+              onManageComputers: ({required context}) {},
+            ),
+          ),
+        ),
+        GoRoute(path: AppRouteDef.settings.path, builder: (_, _) => const Text("settings-route")),
+      ],
+    );
+    addTearDown(router.dispose);
     final overlay = StubConnectionOverlayCubit();
     addTearDown(overlay.close);
     app = MultiBlocProvider(
@@ -105,20 +125,33 @@ void main() {
         BlocProvider<InboxCubit>.value(value: inbox),
         BlocProvider<SesoriPullRequestsCubit>.value(value: pullRequests),
       ],
-      child: MaterialApp(
+      child: MaterialApp.router(
+        routerConfig: router,
         theme: ThemeData(extensions: [PregoDesignSystem.light]),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(
-          body: SesoriHomeView(
-            chatBuilder: ({required projectId, required sessionId}) => const Text("the chat"),
-            onSwitchComputer: ({required bridgeId, required source}) {},
-            onManageComputers: ({required context}) {},
-          ),
-        ),
       ),
     );
   });
+
+  for (final (name, homeState) in [
+    ("loading", const SesoriHomeState.loading()),
+    (
+      "an outdated bridge",
+      const SesoriHomeState.bridgeUpdateRequired(bridgeVersion: "1.0.0", bridgeKind: BridgeKind.cli),
+    ),
+    ("a failed load", const SesoriHomeState.loadFailed()),
+  ]) {
+    testWidgets("while Sesori waits on $name, Settings opens to switch computers", (tester) async {
+      await tester.pumpWidget(app);
+      homeStates.add(homeState);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.byKey(const Key("sesori-open-settings")));
+      await tester.pumpAndSettle();
+      expect(find.text("settings-route"), findsOneWidget);
+    });
+  }
 
   testWidgets("a computer lost once the chat has loaded gives the page to bringing one back", (tester) async {
     await tester.pumpWidget(app);

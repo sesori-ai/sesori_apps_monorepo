@@ -853,6 +853,18 @@ void main() {
       expect(find.text("Past runs"), findsOneWidget);
     });
 
+    testWidgets("greys More when the page has nothing to offer, rather than opening an empty menu", (tester) async {
+      final root = _session.copyWith(parentID: null);
+      await pumpPage(
+        tester,
+        session: root,
+        initialState: _loadedState(session: root).copyWith(offersSessionMcp: false, isArchived: true),
+      );
+
+      final more = tester.widget<IconButton>(find.byKey(const Key("desktop-session-page-more")));
+      expect(more.onPressed, isNull);
+    });
+
     testWidgets("offers MCP and a recurring task's Past runs, and none of the removed session actions", (
       tester,
     ) async {

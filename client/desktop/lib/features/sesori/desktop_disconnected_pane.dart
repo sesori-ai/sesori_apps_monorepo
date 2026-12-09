@@ -232,20 +232,35 @@ class const DesktopBridgeRecoveryView({
     final loc = context.loc;
     final prego = context.prego;
     // What went wrong replaces the routine explanation, and retrying replaces
-    // starting, so the page gives one reason and one next step.
-    final (:reason, :actionLabel, :isFailure) = switch (controlState.processState) {
+    // starting, so the page gives one reason and one next step. Another
+    // bridge owning this computer is taken over rather than started, as the
+    // sidebar's recovery card does; the sidebar leaves this page to say it.
+    final (:reason, :actionLabel, :isFailure, :takeOver) = switch (controlState.processState) {
+      _ when controlState.canTakeOver => (
+        reason: loc.desktopBridgeTakenOver,
+        actionLabel: loc.desktopBridgeTakeOver,
+        isFailure: false,
+        takeOver: true,
+      ),
       BridgeProcessCrashGiveUp() => (
         reason: loc.desktopBridgeCrashGiveUp,
         actionLabel: loc.projectListRetry,
         isFailure: true,
+        takeOver: false,
       ),
       BridgeProcessStartFailed(:final message) => (
         reason: message,
         actionLabel: loc.projectListRetry,
         isFailure: true,
+        takeOver: false,
+      ),
+      BridgeProcessLoginRequired() => (
+        reason: loc.desktopBridgeLoginRequired,
+        actionLabel: loc.projectsDesktopStartBridge,
+        isFailure: false,
+        takeOver: false,
       ),
       BridgeProcessStopped() ||
-      BridgeProcessLoginRequired() ||
       BridgeProcessStarting() ||
       BridgeProcessRunning() ||
       BridgeProcessStopping() ||
@@ -254,6 +269,7 @@ class const DesktopBridgeRecoveryView({
         reason: loc.projectsDesktopStartBridgeInfo,
         actionLabel: loc.projectsDesktopStartBridge,
         isFailure: false,
+        takeOver: false,
       ),
     };
 
@@ -291,11 +307,17 @@ class const DesktopBridgeRecoveryView({
                 children: [
                   PregoButtonsSolid(
                     label: actionLabel,
-                    leadingIcon: isFailure ? TablerRegular.refresh : TablerRegular.player_play,
+                    leadingIcon: switch ((isFailure, takeOver)) {
+                      (true, _) => TablerRegular.refresh,
+                      (false, true) => TablerRegular.arrows_exchange,
+                      (false, false) => TablerRegular.player_play,
+                    },
                     hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
                     size: PregoButtonsSolidSize.md,
                     isLoading: controlState.activity == BridgeControlActivity.toggling,
-                    onPressed: controlState.activity.locksCommands ? null : () => unawaited(onStartBridge()),
+                    onPressed: controlState.activity.locksCommands
+                        ? null
+                        : () => unawaited(takeOver ? controls.takeOver() : onStartBridge()),
                   ),
                   if (controlState.processState is BridgeProcessCrashGiveUp)
                     PregoButtonsSolid(

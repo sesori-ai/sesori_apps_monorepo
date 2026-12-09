@@ -94,6 +94,16 @@ class const SesoriHomeView({
         _ => null,
       },
     );
+    // While Sesori can't load, Settings stays one tap away, with Computers to
+    // switch to another one.
+    void onOpenSettings() => unawaited(context.pushRoute(const AppRoute.settings()));
+    final openSettings = PregoButtonsSolid(
+      key: const Key("sesori-open-settings"),
+      label: loc.settingsTitle,
+      hierarchy: PregoButtonsSolidHierarchy.link,
+      size: PregoButtonsSolidSize.md,
+      onPressed: onOpenSettings,
+    );
     final Widget body = switch (state) {
       // No computer to reach Sesori on: set one up, or bring one back online.
       _ when disconnected != null => _DisconnectedHome(
@@ -107,7 +117,7 @@ class const SesoriHomeView({
         leading: const PregoActivityIndicator(color: null),
         title: loc.sesoriConnecting,
         body: loc.sesoriConnectingBody,
-        actions: const [],
+        actions: [openSettings],
       ),
       SesoriHomeBridgeUpdateRequired(:final bridgeVersion) => SesoriStatusView(
         key: const ValueKey("update"),
@@ -121,6 +131,7 @@ class const SesoriHomeView({
             size: PregoButtonsSolidSize.md,
             onPressed: () => unawaited(showBridgeUpdateSheet(context: context)),
           ),
+          openSettings,
         ],
       ),
       SesoriHomeLoadFailed() => SesoriStatusView(
@@ -135,6 +146,7 @@ class const SesoriHomeView({
             size: PregoButtonsSolidSize.md,
             onPressed: () => unawaited(context.read<SesoriHomeCubit>().refresh()),
           ),
+          openSettings,
         ],
       ),
       SesoriHomeFirstRun(:final eligibleHarnesses, :final setup) => SesoriFirstRunView(
@@ -145,7 +157,7 @@ class const SesoriHomeView({
           context.read<SesoriHomeCubit>().setUp(profileName: loc.sesoriDefaultProfileName, pluginId: pluginId),
         ),
         onOpenHarnessSettings: () => unawaited(_openHarnessSettings(context: context)),
-        onOpenSettings: () => unawaited(context.pushRoute(const AppRoute.settings())),
+        onOpenSettings: onOpenSettings,
       ),
       SesoriHomeChat(:final profile, :final counts) => _SesoriChatShell(
         key: const ValueKey("chat"),
