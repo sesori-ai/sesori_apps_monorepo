@@ -30,6 +30,10 @@ import "test_drive_roots_api.dart";
 class RecordingSessionNotices() implements SessionNoticeService {
   final List<({String sessionId, SessionNotice notice, SessionNoticeTiming timing})> delivered = [];
 
+  /// When set, a delivery waits for it after building its notice, as a real
+  /// one waits for the session's turn to end.
+  Future<void>? hold;
+
   @override
   Future<SessionNoticeOutcome> deliver({
     required String sessionId,
@@ -42,6 +46,7 @@ class RecordingSessionNotices() implements SessionNoticeService {
     final built = build();
     final notice = built is Future<SessionNotice?> ? await built : built;
     if (notice == null) return SessionNoticeOutcome.nothingToSend;
+    if (hold case final hold?) await hold;
     delivered.add((sessionId: sessionId, notice: notice, timing: timing));
     await onSent?.call();
     return SessionNoticeOutcome.sent;

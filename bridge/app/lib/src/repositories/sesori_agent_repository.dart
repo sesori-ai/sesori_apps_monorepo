@@ -11,7 +11,7 @@ import "random_hex_id.dart";
 /// The orchestrator and agents of every profile. [isPivotSession] and
 /// [roleOfSession] answer synchronously, for tool-grant, guard and push
 /// checks, from the role of each of their sessions that [load] reads once
-/// and [addAgent] adds to.
+/// and [addAgent] and [adoptSession] add to.
 class SesoriAgentRepository._({
   required final SesoriAgentDao _dao,
   required final Clock _clock,
@@ -87,6 +87,55 @@ class SesoriAgentRepository._({
     required String sessionId,
     required String pluginId,
   }) async {
+    final agent = await _insertAgent(
+      profileId: profileId,
+      role: role,
+      name: name,
+      label: label,
+      sessionId: sessionId,
+      pluginId: pluginId,
+    );
+    _rolesBySession[sessionId] = role;
+    return agent;
+  }
+
+  /// Stores a new, running [SesoriAgentRole.agent] of [profileId] that takes
+  /// over the existing session [sessionId], as [addAgent] does, and runs
+  /// [alongside] with it in the same transaction, so the session's other
+  /// writes commit or fail with the row, and returns what [alongside]
+  /// returned. [isPivotSession] answers for the session only once both
+  /// committed.
+  Future<({SesoriAgent agent, T alongside})> adoptSession<T>({
+    required String profileId,
+    required String name,
+    required String? label,
+    required String sessionId,
+    required String pluginId,
+    required Future<T> Function(SesoriAgent agent) alongside,
+  }) async {
+    final adopted = await _dao.transaction(() async {
+      final agent = await _insertAgent(
+        profileId: profileId,
+        role: SesoriAgentRole.agent,
+        name: name,
+        label: label,
+        sessionId: sessionId,
+        pluginId: pluginId,
+      );
+      return (agent: agent, alongside: await alongside(agent));
+    });
+    _rolesBySession[sessionId] = SesoriAgentRole.agent;
+    return adopted;
+  }
+
+  Future<SesoriAgent> _insertAgent({
+    required String profileId,
+    required SesoriAgentRole role,
+    required String name,
+    required String? label,
+    required String sessionId,
+    required String pluginId,
+  }) async {
     final agent = SesoriAgent(
       id: generateRandomHexId(secureRandom: _secureRandom, prefix: "agent-", byteLength: 8),
       profileId: profileId,
@@ -115,7 +164,6 @@ class SesoriAgentRepository._({
         createdAt: agent.createdAt.millisecondsSinceEpoch,
       ),
     );
-    _rolesBySession[sessionId] = role;
     return agent;
   }
 

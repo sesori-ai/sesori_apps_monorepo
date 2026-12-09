@@ -684,14 +684,23 @@ class const SesoriTodoDetail({
               ),
               const SizedBox(height: PregoSpacing.md),
             ],
-            QuestionPageMarkdown(
-              data: todo.title,
-              textStyle: prego.textTheme.textLg.bold.copyWith(color: prego.colors.textPrimary),
+            // A To-do often holds text to reuse, such as a draft to send, so
+            // its title and details can be selected and copied.
+            PregoReadableSelectionArea(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  QuestionPageMarkdown(
+                    data: todo.title,
+                    textStyle: prego.textTheme.textLg.bold.copyWith(color: prego.colors.textPrimary),
+                  ),
+                  if (todo.details.trim().isNotEmpty) ...[
+                    const SizedBox(height: PregoSpacing.md),
+                    QuestionPageMarkdown(data: todo.details, textStyle: null),
+                  ],
+                ],
+              ),
             ),
-            if (todo.details.trim().isNotEmpty) ...[
-              const SizedBox(height: PregoSpacing.md),
-              QuestionPageMarkdown(data: todo.details, textStyle: null),
-            ],
             if (question
                 case SesoriInboxTodoQuestionAsked(question: final asked) ||
                     SesoriInboxTodoQuestionAnswered(question: final asked)) ...[

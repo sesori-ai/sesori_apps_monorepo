@@ -66,6 +66,7 @@ void main() {
       items: [_session(id: "ses_a")],
       nextCursor: next,
       counts: const SessionPageCounts(all: 3, allFolded: 2, running: 1, unread: 2),
+      runningIds: const {"ses_a"},
     );
     const previous = SessionPageCursor(pinOrder: null, sortAt: 50, sessionId: "ses:z");
 
