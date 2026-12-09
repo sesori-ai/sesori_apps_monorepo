@@ -43,6 +43,15 @@ class PageDraftService({
     await Future.wait([for (final copy in composed.copies) _images.deleteSaved(path: copy)]);
   }
 
+  /// Deletes the image copies the stored [sections] show, for content that
+  /// was replaced.
+  Future<void> discardStored({required List<PageSection> sections}) async {
+    await Future.wait([
+      for (final path in {for (final image in _storedImagesOf(sections: sections)) image.path})
+        _images.deleteSaved(path: path),
+    ]);
+  }
+
   Future<PageComposeResult> _compose({
     required String sessionId,
     required List<PageSectionDraft> sections,

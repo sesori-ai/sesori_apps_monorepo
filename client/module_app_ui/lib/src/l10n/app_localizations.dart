@@ -9142,6 +9142,12 @@ abstract class AppLocalizations {
   /// **'Sesori didn\'t understand the reply. Update the app and try again.'**
   String get questionPageUnknownResult;
 
+  /// No description provided for @questionPageChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori updated this page while you had it open. Your answers are kept; check them and send again.'**
+  String get questionPageChanged;
+
   /// No description provided for @questionPageImageUnavailable.
   ///
   /// In en, this message translates to:
@@ -9681,6 +9687,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t reach your computer. Try again.'**
   String get sesoriInboxSendFailed;
+
+  /// No description provided for @sesoriInboxQuestionChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori updated this question, so your answer wasn\'t sent. Check it and answer again.'**
+  String get sesoriInboxQuestionChanged;
 
   /// No description provided for @sesoriPriorityUrgent.
   ///

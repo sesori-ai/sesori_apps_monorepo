@@ -33,6 +33,8 @@ SesoriInboxPage _page({
   forAgent: const SesoriInboxAgentTag(id: "billing", name: "Billing"),
   createdAt: DateTime.now().millisecondsSinceEpoch,
   openedAt: null,
+  updatedAt: null,
+  revision: 0,
   state: state,
 );
 
@@ -269,6 +271,28 @@ void main() {
     );
 
     expect(find.text("Couldn't reach your computer. Try again."), findsOneWidget);
+  });
+
+  testWidgets("a one-tap answer to a page Sesori changed says why it was not sent", (tester) async {
+    when(() => cubit.state).thenReturn(
+      InboxState.loaded(
+        waitingPages: [_refund],
+        answeredPages: const [],
+        openTodos: const [],
+        quickAnswers: const {"refund": InboxSend.changed(choice: "Yes")},
+        todoOutcomes: const {},
+      ),
+    );
+    await pump(
+      tester,
+      child: SesoriQuestionsView(onOpenPage: ({required page}) {}, openExternalLink: _noLinks, showsHeading: true),
+    );
+
+    expect(
+      find.text("Sesori updated this question, so your answer wasn't sent. Check it and answer again."),
+      findsOneWidget,
+    );
+    expect(find.text("Couldn't reach your computer. Try again."), findsNothing);
   });
 
   testWidgets("a host whose tab strip names the tab leaves the heading out", (tester) async {

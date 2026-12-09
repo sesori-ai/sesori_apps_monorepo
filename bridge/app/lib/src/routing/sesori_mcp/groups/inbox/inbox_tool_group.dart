@@ -28,7 +28,8 @@ class InboxToolGroup({required final InboxService _inbox}) implements SesoriTool
   @override
   String get instructions =>
       "Sesori asks the user with file_question_page and hands them work only they can do with file_todo. "
-      "Neither blocks: answers and outcomes come back later as Sesori notices.";
+      "Neither blocks: answers and outcomes come back later as Sesori notices. Keep waiting pages current: update "
+      "or withdraw one that went stale.";
 
   @override
   List<SesoriToolDefinition> get tools => [for (final tool in InboxTool.values) tool.definition];
@@ -87,6 +88,26 @@ class InboxToolGroup({required final InboxService _inbox}) implements SesoriTool
           ),
           verb: "Added to",
         );
+      case InboxTool.updateQuestionPage:
+        final args = _arguments.parse(json: arguments, fromJson: UpdateQuestionPageArguments.fromJson);
+        return _pageWritten(
+          result: await _inbox.updatePage(
+            caller: caller,
+            pageId: args.pageId,
+            draft: _drafts.draft(title: args.title, intro: args.intro, sections: args.sections),
+          ),
+          verb: "Updated",
+        );
+      case InboxTool.dismissQuestionPage:
+        final args = _arguments.parse(json: arguments, fromJson: DismissQuestionPageArguments.fromJson);
+        final page = await _inbox.withdrawPage(
+          caller: caller,
+          pageId: args.pageId,
+          reason: requiredToolText(value: args.reason, field: "reason"),
+        );
+        return SesoriToolSuccess(
+          text: "Withdrew question page ${page.page.id} (“${page.page.title}”). The user sees it as withdrawn.",
+        );
       case InboxTool.fileTodo:
         final args = _arguments.parse(json: arguments, fromJson: FileTodoArguments.fromJson);
         final todo = await _inbox.fileTodo(
@@ -122,8 +143,11 @@ class InboxToolGroup({required final InboxService _inbox}) implements SesoriTool
 
   static String _pageLine({required QuestionPage page}) {
     final questions = page.page.sections.fold(0, (count, section) => count + section.questions.length);
-    final opened = page.openedAt == null ? "not opened yet" : "opened, so it takes no more questions";
-    return "- ${page.page.id}: “${page.page.title}”, ${page.priority.name}, $questions questions, $opened";
+    final opened = page.openedAt == null
+        ? "not opened yet"
+        : "opened (add_to_question_page is refused; update_question_page still works)";
+    final updated = page.updatedAt == null ? "" : ", changed by you since filing";
+    return "- ${page.page.id}: “${page.page.title}”, ${page.priority.name}, $questions questions, $opened$updated";
   }
 
   String _refusal({required InboxRefusal reason}) {
@@ -132,10 +156,19 @@ class InboxToolGroup({required final InboxService _inbox}) implements SesoriTool
       InboxRefusal.unknownAgent => "Your profile has no agent of that id. Find ids with list_agents.",
       InboxRefusal.unknownPage => "Your profile has no question page of that id. Find ids with list_question_pages.",
       InboxRefusal.pageOpened =>
-        "The user has opened that page, so it takes no more questions. File a new page with file_question_page.",
-      InboxRefusal.pageAnswered => "The user has answered that page. File a new page with file_question_page.",
+        "The user has opened that page, so it takes no more added questions. Change it with update_question_page, "
+            "or file a new page with file_question_page.",
+      InboxRefusal.pageSettled =>
+        "That page no longer waits: the user answered or rejected it, or it was withdrawn. File a new page with "
+            "file_question_page if you still need to ask.",
+      InboxRefusal.pageChanged =>
+        "That page changed while your questions were added, so none were. Check it with list_question_pages and "
+            "add them again.",
       InboxRefusal.titleTooLong => "title is longer than ${InboxService.maxTodoTitleLength} characters.",
       InboxRefusal.detailsTooLong => "details is longer than ${InboxService.maxTodoDetailsLength} characters.",
+      InboxRefusal.reasonTooLong => "reason is longer than ${InboxService.maxWithdrawReasonLength} characters.",
+      // Only the user's reject route refuses a note; no tool takes one.
+      InboxRefusal.noteTooLong => "note is longer than ${InboxService.maxRejectNoteLength} characters.",
     };
   }
 }

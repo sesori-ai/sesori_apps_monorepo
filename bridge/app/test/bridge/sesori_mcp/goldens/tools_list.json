@@ -1465,7 +1465,7 @@
     },
     {
       "name": "file_question_page",
-      "description": "File a question page in the user's Questions inbox in the Sesori app: for decisions, choices between options, or input only the user can give. It never blocks you: keep working, and the user's answers come back to you later as a Sesori notice. The user may submit with some questions unanswered. Until the user opens the page you can add questions with add_to_question_page, so collect related questions on one page instead of filing several. The page has the same sections, images, question kinds and limits as send_page. Write for a phone screen. The intro is at most two short sentences of context, or leave it out; put details in a section body. In bodies, prefer a short bulleted list to paragraphs, one idea per bullet, and separate paragraphs with a blank line. An option's label names the choice in a few words; its description adds one idea in one sentence. Only urgent pages notify the user's phone. Sesori only.",
+      "description": "File a question page in the user's Questions inbox in the Sesori app: for decisions, choices between options, or input only the user can give. It never blocks you: keep working, and the user's answers come back to you later as a Sesori notice. The user may submit with some questions unanswered. Until the user opens the page you can add questions with add_to_question_page, so collect related questions on one page instead of filing several. The page has the same sections, images, question kinds and limits as send_page. Write for a phone screen. The intro is at most two short sentences of context, or leave it out; put details in a section body. In bodies, prefer a short bulleted list to paragraphs, one idea per bullet, and separate paragraphs with a blank line. An option's label names the choice in a few words; its description adds one idea in one sentence. Only urgent pages notify the user's phone. When a page goes stale, or the user answers it in chat, change it with update_question_page or withdraw it with dismiss_question_page rather than leaving it waiting. The user may instead reject the whole page: then act on none of its questions, follow up in chat on their note if they left one, and otherwise take it as “not now”. Sesori only.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1651,7 +1651,7 @@
     },
     {
       "name": "add_to_question_page",
-      "description": "Add sections and questions to a waiting question page. Refused once the user has opened or answered it; then file a new page. The limits count the whole page, and question ids stay unique across it. Find ids with list_question_pages. Write as for file_question_page: short sections, bullets over paragraphs, one idea per option description. Sesori only.",
+      "description": "Add sections and questions to a waiting question page. Refused once the user has opened the page (use update_question_page instead) or once it is answered, rejected or withdrawn (file a new page). The limits count the whole page, and question ids stay unique across it. Find ids with list_question_pages. Write as for file_question_page: short sections, bullets over paragraphs, one idea per option description. Sesori only.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1798,6 +1798,196 @@
         "required": [
           "page_id",
           "sections"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "update_question_page",
+      "description": "Replace the title, intro and sections of a waiting question page, even after the user opened it: use it when the page went stale. The user sees it marked updated. Keep a question's id to keep the user's draft answer to it, and give a question whose meaning changed a new id. Refused once the page is answered, rejected or withdrawn. Same sections, limits and writing as file_question_page. Find ids with list_question_pages. Sesori only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "page_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "intro": {
+            "type": "string",
+            "description": "Markdown under the title: at most 2 short sentences. Put details in a section body."
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "heading": {
+                  "type": "string"
+                },
+                "body": {
+                  "type": "string",
+                  "description": "Markdown. Prefer bullets to paragraphs; one idea per bullet."
+                },
+                "images": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "path": {
+                        "type": "string",
+                        "description": "Absolute path."
+                      },
+                      "caption": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "path"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "questions": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "body": {
+                        "type": "string",
+                        "description": "Markdown. Prefer bullets to paragraphs; one idea per bullet."
+                      },
+                      "images": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "path": {
+                              "type": "string",
+                              "description": "Absolute path."
+                            },
+                            "caption": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "path"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "single",
+                          "multiple",
+                          "text"
+                        ]
+                      },
+                      "options": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "label": {
+                              "type": "string",
+                              "description": "A few words naming the choice."
+                            },
+                            "description": {
+                              "type": "string",
+                              "description": "Markdown, one sentence: what sets this option apart, such as what it costs or changes. Don't repeat the label."
+                            },
+                            "image": {
+                              "type": "object",
+                              "properties": {
+                                "path": {
+                                  "type": "string",
+                                  "description": "Absolute path."
+                                },
+                                "caption": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "path"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "recommended": {
+                              "type": "boolean",
+                              "description": "Shows a label; never preselected."
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "label"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "description": "single and multiple only."
+                      },
+                      "required": {
+                        "type": "boolean",
+                        "description": "Must be answered to submit; false by default."
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "title",
+                      "kind"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "No catch-all \"Anything else?\" question: the page already ends with one."
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "page_id",
+          "title",
+          "sections"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "dismiss_question_page",
+      "description": "Withdraw a waiting question page the user no longer needs to answer, for example because it went stale or the user answered it in chat. It leaves the user's Questions and shows as withdrawn, with your reason, among the answered pages. Refused once the page is answered or rejected. Find ids with list_question_pages. Sesori only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "page_id": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Shown to the user: one short line on why the page is withdrawn."
+          }
+        },
+        "required": [
+          "page_id",
+          "reason"
         ],
         "additionalProperties": false
       },

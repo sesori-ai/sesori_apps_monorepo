@@ -5,14 +5,15 @@ import "../repositories/models/session_notice.dart";
 import "../repositories/models/todo.dart";
 import "page_answer_text_builder.dart";
 
-/// What a profile's orchestrator is told once the user answered question
-/// pages or settled To-dos: one notice for everything it has not heard yet.
+/// What a profile's orchestrator is told once the user answered or rejected
+/// question pages or settled To-dos: one notice for everything it has not heard yet.
 class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text}) {
   static const String _intro =
-      "The user answered in the inbox. Every answer is for you. An item tagged “for” an agent was filed for that "
-      "agent: pass on what it needs with message_agent, because text you only write in your reply reaches no agent.";
+      "The user acted on items in the inbox. Everything here is for you. An item tagged “for” an agent was filed "
+      "for that agent: pass on what it needs with message_agent, because text you only write in your reply reaches "
+      "no agent.";
 
-  /// [pages] the user answered and [todos] the user settled, each oldest
+  /// [pages] the user answered or rejected and [todos] the user settled, each oldest
   /// first. [agentNames] maps the ids of the profile's agents to their names,
   /// for the `for` tags; a tag whose agent is gone is left out.
   SessionNotice answered({
@@ -23,6 +24,10 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
     final answeredPages = [
       for (final page in pages)
         if (page.state case QuestionPageAnswered(:final answers)) (page: page, answers: answers),
+    ];
+    final rejectedPages = [
+      for (final page in pages)
+        if (page.state case QuestionPageRejected(:final note)) (page: page, note: note),
     ];
     final done = [
       for (final todo in todos)
@@ -43,6 +48,9 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
       return "$kind ${_text.plainText(text: title)} (id: $id)$tag";
     }
 
+    String pageItem({required QuestionPage page}) =>
+        item(kind: "Question page", title: page.page.title, id: page.page.id, agentId: page.forAgentId);
+
     String todoItem({required Todo todo}) =>
         item(kind: "To-do", title: todo.title, id: todo.id, agentId: todo.forAgentId);
 
@@ -52,6 +60,8 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
       summary: [
         if (answeredPages.isNotEmpty)
           "You answered ${quotedTitles(titles: [for (final entry in answeredPages) entry.page.page.title])}.",
+        if (rejectedPages.isNotEmpty)
+          "You rejected ${quotedTitles(titles: [for (final entry in rejectedPages) entry.page.page.title])}.",
         if (done.isNotEmpty) "You did ${quotedTitles(titles: [for (final entry in done) entry.todo.title])}.",
         if (cantDo.isNotEmpty) "You can't do ${quotedTitles(titles: [for (final entry in cantDo) entry.todo.title])}.",
       ].join(" "),
@@ -59,9 +69,18 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
         _intro,
         if (answeredPages.isNotEmpty) PageAnswerTextBuilder.answerFormat,
         for (final (:page, :answers) in answeredPages) ...[
-          "${item(kind: "Question page", title: page.page.title, id: page.page.id, agentId: page.forAgentId)}:",
+          "${pageItem(page: page)}:",
           ..._text.answerLines(page: page.page, answers: answers.answers, note: answers.note),
         ],
+        for (final (:page, :note) in rejectedPages)
+          switch (note) {
+            final note? =>
+              "${pageItem(page: page)}: the user rejected the whole page; act on none of its questions. Their note: "
+                  "${_text.userText(text: note)}. Follow up on it with the user in chat.",
+            null =>
+              "${pageItem(page: page)}: the user rejected the whole page without a note; act on none of its "
+                  "questions and take it as “not now”.",
+          },
         for (final (:todo, :note) in done)
           switch (note) {
             final note? => "${todoItem(todo: todo)}: done; note: ${_text.userText(text: note)}",
@@ -69,11 +88,14 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
           },
         for (final (:todo, :note) in cantDo)
           "${todoItem(todo: todo)}: the user can't do it: ${_text.userText(text: note)}",
-        "Act on the answers, and acknowledge them in one short line.",
+        "Act on each item as its line says, and acknowledge them in one short line.",
       ].join("\n"),
       reference: null,
       detail: SesoriNotice.pagesAnswered(
-        pageIds: [for (final entry in answeredPages) entry.page.page.id],
+        pageIds: [
+          for (final page in pages)
+            if (page.state is QuestionPageAnswered || page.state is QuestionPageRejected) page.page.id,
+        ],
         todoIds: [
           for (final todo in todos)
             if (todo.state is! TodoOpen) todo.id,

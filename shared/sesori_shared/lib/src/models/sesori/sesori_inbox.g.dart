@@ -45,6 +45,8 @@ _SesoriInboxPage _$SesoriInboxPageFromJson(Map json) => _SesoriInboxPage(
         ),
   createdAt: (json['createdAt'] as num).toInt(),
   openedAt: (json['openedAt'] as num?)?.toInt(),
+  updatedAt: (json['updatedAt'] as num?)?.toInt(),
+  revision: (json['revision'] as num).toInt(),
   state: SesoriInboxPageState.fromJson(
     Map<String, dynamic>.from(json['state'] as Map),
   ),
@@ -57,6 +59,8 @@ Map<String, dynamic> _$SesoriInboxPageToJson(_SesoriInboxPage instance) =>
       'forAgent': ?instance.forAgent?.toJson(),
       'createdAt': instance.createdAt,
       'openedAt': ?instance.openedAt,
+      'updatedAt': ?instance.updatedAt,
+      'revision': instance.revision,
       'state': instance.state.toJson(),
     };
 
@@ -96,6 +100,36 @@ Map<String, dynamic> _$SesoriInboxPageAnsweredToJson(
   SesoriInboxPageAnswered instance,
 ) => <String, dynamic>{
   'answers': instance.answers.map((e) => e.toJson()).toList(),
+  'note': ?instance.note,
+  'settledAt': instance.settledAt,
+  'type': instance.$type,
+};
+
+SesoriInboxPageWithdrawn _$SesoriInboxPageWithdrawnFromJson(Map json) =>
+    SesoriInboxPageWithdrawn(
+      reason: json['reason'] as String,
+      settledAt: (json['settledAt'] as num).toInt(),
+      $type: json['type'] as String?,
+    );
+
+Map<String, dynamic> _$SesoriInboxPageWithdrawnToJson(
+  SesoriInboxPageWithdrawn instance,
+) => <String, dynamic>{
+  'reason': instance.reason,
+  'settledAt': instance.settledAt,
+  'type': instance.$type,
+};
+
+SesoriInboxPageRejected _$SesoriInboxPageRejectedFromJson(Map json) =>
+    SesoriInboxPageRejected(
+      note: json['note'] as String?,
+      settledAt: (json['settledAt'] as num).toInt(),
+      $type: json['type'] as String?,
+    );
+
+Map<String, dynamic> _$SesoriInboxPageRejectedToJson(
+  SesoriInboxPageRejected instance,
+) => <String, dynamic>{
   'note': ?instance.note,
   'settledAt': instance.settledAt,
   'type': instance.$type,
@@ -186,6 +220,7 @@ Map<String, dynamic> _$OpenInboxPageRequestToJson(
 _SubmitInboxPageRequest _$SubmitInboxPageRequestFromJson(Map json) =>
     _SubmitInboxPageRequest(
       pageId: json['pageId'] as String,
+      revision: (json['revision'] as num).toInt(),
       answers: (json['answers'] as List<dynamic>)
           .map((e) => PageAnswer.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList(),
@@ -196,9 +231,20 @@ Map<String, dynamic> _$SubmitInboxPageRequestToJson(
   _SubmitInboxPageRequest instance,
 ) => <String, dynamic>{
   'pageId': instance.pageId,
+  'revision': instance.revision,
   'answers': instance.answers.map((e) => e.toJson()).toList(),
   'note': ?instance.note,
 };
+
+_RejectInboxPageRequest _$RejectInboxPageRequestFromJson(Map json) =>
+    _RejectInboxPageRequest(
+      pageId: json['pageId'] as String,
+      note: json['note'] as String?,
+    );
+
+Map<String, dynamic> _$RejectInboxPageRequestToJson(
+  _RejectInboxPageRequest instance,
+) => <String, dynamic>{'pageId': instance.pageId, 'note': ?instance.note};
 
 _SettleTodoRequest _$SettleTodoRequestFromJson(Map json) => _SettleTodoRequest(
   todoId: json['todoId'] as String,

@@ -52,6 +52,8 @@ SesoriInboxPage _page({
   forAgent: null,
   createdAt: createdAt,
   openedAt: null,
+  updatedAt: null,
+  revision: 0,
   state: state,
 );
 
@@ -236,6 +238,7 @@ void main() {
       when(
         () => inboxRepository.submitPage(
           pageId: "normal-old",
+          revision: 0,
           answers: any(named: "answers"),
           note: null,
         ),
@@ -256,6 +259,7 @@ void main() {
       final answers = verify(
         () => inboxRepository.submitPage(
           pageId: "normal-old",
+          revision: 0,
           answers: captureAny(named: "answers"),
           note: null,
         ),
@@ -273,6 +277,7 @@ void main() {
       when(
         () => inboxRepository.submitPage(
           pageId: any(named: "pageId"),
+          revision: any(named: "revision"),
           answers: any(named: "answers"),
           note: null,
         ),
@@ -286,6 +291,28 @@ void main() {
       final loaded = cubit.state as InboxLoaded;
       expect(loaded.quickAnswers, {"normal-old": const InboxSendFailed(choice: "no")});
       expect(loaded.waitingPages, contains(_normalOld));
+    });
+
+    test("an answer to a page Sesori changed meanwhile marks it changed, not failed, and shows the new one", () async {
+      when(
+        () => inboxRepository.submitPage(
+          pageId: any(named: "pageId"),
+          revision: any(named: "revision"),
+          answers: any(named: "answers"),
+          note: null,
+        ),
+      ).thenAnswer((_) async => ApiResponse.success(const PageSubmitResult.changed()));
+      final cubit = createCubit();
+      await pumpEventQueue();
+
+      final changed = _normalOld.copyWith(revision: 1);
+      inboxes["main"] = SesoriInbox(pages: [changed], todos: const []);
+      await cubit.quickAnswer(page: _normalOld, questionId: "q", optionId: "no");
+      await pumpEventQueue();
+
+      final loaded = cubit.state as InboxLoaded;
+      expect(loaded.quickAnswers, {"normal-old": const InboxSendChanged(choice: "no")});
+      expect(loaded.waitingPages, [changed]);
     });
   });
 

@@ -40,6 +40,11 @@ sealed class InboxSend<T> with _$InboxSend<T> {
   /// The bridge could not be reached or answered in a way this app doesn't
   /// know; the item still waits.
   const factory failed({required T choice}) = InboxSendFailed<T>;
+
+  /// Sesori changed the page after it was shown, so the one-tap answer was
+  /// not sent; the item now shows the new version to answer again. Only
+  /// question pages change.
+  const factory changed({required T choice}) = InboxSendChanged<T>;
 }
 
 enum TodoOutcomeKind() {

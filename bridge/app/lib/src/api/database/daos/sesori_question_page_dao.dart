@@ -41,8 +41,8 @@ class SesoriQuestionPageDao({required AppDatabase database})
         .get();
   }
 
-  /// [profileId]'s answered pages whose orchestrator has not been told,
-  /// oldest answer first.
+  /// [profileId]'s settled pages whose orchestrator has not been told,
+  /// oldest first.
   Future<List<SesoriQuestionPageDto>> listUnnotified({required String profileId}) {
     return (select(sesoriQuestionPagesTable)
           ..where((row) => row.profileId.equals(profileId) & _unnotified(row: row))
@@ -50,7 +50,7 @@ class SesoriQuestionPageDao({required AppDatabase database})
         .get();
   }
 
-  /// The profiles with an answered page whose orchestrator has not been told.
+  /// The profiles with a settled page whose orchestrator has not been told.
   Future<List<String>> listUnnotifiedProfileIds() async {
     final query = selectOnly(sesoriQuestionPagesTable, distinct: true)
       ..addColumns([sesoriQuestionPagesTable.profileId])
@@ -78,14 +78,22 @@ class SesoriQuestionPageDao({required AppDatabase database})
     return value ?? 0;
   }
 
-  /// Replaces the content of page [id] while it is pending and unopened.
-  /// Returns whether it did.
-  Future<bool> replaceUnopenedPage({required String id, required PendingPage page}) async {
+  /// Replaces the content of page [id] while it is pending, unopened and
+  /// still at [revision], and moves it to the next revision. Returns whether
+  /// it did.
+  Future<bool> replaceUnopenedPage({required String id, required int revision, required PendingPage page}) async {
     final statement = update(sesoriQuestionPagesTable)
       ..where(
-        (row) => row.id.equals(id) & row.status.equalsValue(SesoriQuestionPageStatus.pending) & row.openedAt.isNull(),
+        (row) =>
+            row.id.equals(id) &
+            row.status.equalsValue(SesoriQuestionPageStatus.pending) &
+            row.openedAt.isNull() &
+            row.revision.equals(revision),
       );
-    return await statement.write(SesoriQuestionPagesTableCompanion(pageJson: Value(page))) == 1;
+    final written = await statement.write(
+      SesoriQuestionPagesTableCompanion(pageJson: Value(page), revision: Value(revision + 1)),
+    );
+    return written == 1;
   }
 
   /// Stamps when page [id] was first opened; later opens keep the first.
@@ -94,20 +102,85 @@ class SesoriQuestionPageDao({required AppDatabase database})
     await statement.write(SesoriQuestionPagesTableCompanion(openedAt: Value(openedAt)));
   }
 
-  /// Moves page [id] from pending to answered in one statement. Returns the
-  /// updated row, or null when no pending page has that id.
-  Future<SesoriQuestionPageDto?> answerPending({
+  /// Replaces the content of page [id] while it is pending, opened or not,
+  /// and still at [revision]; stamps [updatedAt] and moves it to the next
+  /// revision. Returns whether it did.
+  Future<bool> replacePendingPage({
     required String id,
-    required String outcomeJson,
-    required int settledAt,
+    required int revision,
+    required PendingPage page,
+    required int updatedAt,
   }) async {
     final statement = update(sesoriQuestionPagesTable)
-      ..where((row) => row.id.equals(id) & row.status.equalsValue(SesoriQuestionPageStatus.pending));
+      ..where(
+        (row) =>
+            row.id.equals(id) &
+            row.status.equalsValue(SesoriQuestionPageStatus.pending) &
+            row.revision.equals(revision),
+      );
+    final written = await statement.write(
+      SesoriQuestionPagesTableCompanion(
+        pageJson: Value(page),
+        updatedAt: Value(updatedAt),
+        revision: Value(revision + 1),
+      ),
+    );
+    return written == 1;
+  }
+
+  /// Moves page [id] from pending to answered in one statement, only while
+  /// its content is still at [revision]. Returns the updated row, or null
+  /// when it did not.
+  Future<SesoriQuestionPageDto?> answerPendingAt({
+    required String id,
+    required int revision,
+    required String outcomeJson,
+    required int settledAt,
+  }) => _settlePendingWhere(
+    id: id,
+    status: SesoriQuestionPageStatus.answered,
+    outcomeJson: outcomeJson,
+    settledAt: settledAt,
+    notifiedAt: null,
+    atRevision: (row) => row.revision.equals(revision),
+  );
+
+  /// Moves page [id] from pending to [status] in one statement, whatever its
+  /// content. Returns the updated row, or null when no pending page has
+  /// that id.
+  Future<SesoriQuestionPageDto?> settlePending({
+    required String id,
+    required SesoriQuestionPageStatus status,
+    required String outcomeJson,
+    required int settledAt,
+    required int? notifiedAt,
+  }) => _settlePendingWhere(
+    id: id,
+    status: status,
+    outcomeJson: outcomeJson,
+    settledAt: settledAt,
+    notifiedAt: notifiedAt,
+    atRevision: (row) => const Constant(true),
+  );
+
+  Future<SesoriQuestionPageDto?> _settlePendingWhere({
+    required String id,
+    required SesoriQuestionPageStatus status,
+    required String outcomeJson,
+    required int settledAt,
+    required int? notifiedAt,
+    required Expression<bool> Function($SesoriQuestionPagesTableTable row) atRevision,
+  }) async {
+    final statement = update(sesoriQuestionPagesTable)
+      ..where(
+        (row) => row.id.equals(id) & row.status.equalsValue(SesoriQuestionPageStatus.pending) & atRevision(row),
+      );
     final rows = await statement.writeReturning(
       SesoriQuestionPagesTableCompanion(
-        status: const Value(SesoriQuestionPageStatus.answered),
+        status: Value(status),
         outcomeJson: Value(outcomeJson),
         settledAt: Value(settledAt),
+        notifiedAt: Value(notifiedAt),
       ),
     );
     return rows.firstOrNull;

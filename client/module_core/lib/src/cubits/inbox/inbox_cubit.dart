@@ -75,7 +75,12 @@ class InboxCubit({
         note: null,
       ),
     ];
-    final response = await _inboxRepository.submitPage(pageId: pageId, answers: answers, note: null);
+    final response = await _inboxRepository.submitPage(
+      pageId: pageId,
+      revision: page.revision,
+      answers: answers,
+      note: null,
+    );
     if (isClosed) return;
     switch (response) {
       case SuccessResponse(data: PageSubmitAccepted()):
@@ -105,12 +110,26 @@ class InboxCubit({
             quickAnswers: _without(map: loaded.quickAnswers, id: pageId),
           ),
         );
+      // Sesori changed the page since it was shown: the load below shows the
+      // new one, and the card says why the tap was not sent.
+      case SuccessResponse(data: PageSubmitChanged()):
+        logi("Sesori's page $pageId changed before the one-tap answer reached it");
+        _mark(
+          pageId: pageId,
+          send: InboxSendChanged(choice: optionId),
+        );
       case SuccessResponse(data: PageSubmitInvalid() || PageSubmitUnknown()):
         logw("Sesori's page $pageId refused the one-tap answer: ${response.data}");
-        _fail(pageId: pageId, optionId: optionId);
+        _mark(
+          pageId: pageId,
+          send: InboxSendFailed(choice: optionId),
+        );
       case ErrorResponse(:final error):
         logw("Could not send the one-tap answer to Sesori's page $pageId", error);
-        _fail(pageId: pageId, optionId: optionId);
+        _mark(
+          pageId: pageId,
+          send: InboxSendFailed(choice: optionId),
+        );
     }
     unawaited(_load());
   }
@@ -211,12 +230,9 @@ class InboxCubit({
     }
   }
 
-  void _fail({required String pageId, required String optionId}) => _update(
+  void _mark({required String pageId, required InboxSend<String> send}) => _update(
     change: (loaded) => loaded.copyWith(
-      quickAnswers: {
-        ...loaded.quickAnswers,
-        pageId: InboxSendFailed(choice: optionId),
-      },
+      quickAnswers: {...loaded.quickAnswers, pageId: send},
     ),
   );
 

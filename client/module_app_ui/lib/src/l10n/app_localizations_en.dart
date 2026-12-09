@@ -5359,6 +5359,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get questionPageUnknownResult => 'Sesori didn\'t understand the reply. Update the app and try again.';
 
   @override
+  String get questionPageChanged =>
+      'Sesori updated this page while you had it open. Your answers are kept; check them and send again.';
+
+  @override
   String get questionPageImageUnavailable => 'Image unavailable';
 
   @override
@@ -5719,6 +5723,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sesoriInboxSendFailed => 'Couldn\'t reach your computer. Try again.';
+
+  @override
+  String get sesoriInboxQuestionChanged =>
+      'Sesori updated this question, so your answer wasn\'t sent. Check it and answer again.';
 
   @override
   String get sesoriPriorityUrgent => 'Urgent';

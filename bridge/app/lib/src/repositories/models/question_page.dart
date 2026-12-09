@@ -1,5 +1,5 @@
 import "package:freezed_annotation/freezed_annotation.dart";
-import "package:sesori_shared/sesori_shared.dart" show PageAnswer, PendingPage, SesoriInboxPriority;
+import "package:sesori_shared/sesori_shared.dart" show PageAnswer, PageSection, PendingPage, SesoriInboxPriority;
 
 part "question_page.freezed.dart";
 part "question_page.g.dart";
@@ -19,6 +19,13 @@ final class const QuestionPage({
 
   /// When the user first opened it; Sesori adds questions only before then.
   required final DateTime? openedAt,
+
+  /// When Sesori last replaced its content; null if it never did.
+  required final DateTime? updatedAt,
+
+  /// Counts the changes to its content, 0 as filed; a submit must name the
+  /// current one.
+  required final int revision,
   required final QuestionPageState state,
 });
 
@@ -32,12 +39,36 @@ final class const QuestionPageAnswered({
   required final DateTime settledAt,
 }) extends QuestionPageState;
 
+/// Sesori took the page back, for [reason], before the user answered it.
+final class const QuestionPageWithdrawn({required final String reason, required final DateTime settledAt})
+    extends QuestionPageState;
+
+/// The user rejected the whole page, with an optional [note].
+final class const QuestionPageRejected({required final String? note, required final DateTime settledAt})
+    extends QuestionPageState;
+
 /// What the user submitted for a question page, stored as JSON.
 @Freezed(fromJson: true, toJson: true, copyWith: false)
 sealed class QuestionPageAnswers with _$QuestionPageAnswers {
   const factory({required List<PageAnswer> answers, required String? note}) = _QuestionPageAnswers;
 
   factory fromJson(Map<String, dynamic> json) => _$QuestionPageAnswersFromJson(json);
+}
+
+/// Why Sesori withdrew a question page, stored as JSON.
+@Freezed(fromJson: true, toJson: true, copyWith: false)
+sealed class QuestionPageWithdrawal with _$QuestionPageWithdrawal {
+  const factory({required String reason}) = _QuestionPageWithdrawal;
+
+  factory fromJson(Map<String, dynamic> json) => _$QuestionPageWithdrawalFromJson(json);
+}
+
+/// The note the user left when rejecting a question page, stored as JSON.
+@Freezed(fromJson: true, toJson: true, copyWith: false)
+sealed class QuestionPageRejection with _$QuestionPageRejection {
+  const factory({required String? note}) = _QuestionPageRejection;
+
+  factory fromJson(Map<String, dynamic> json) => _$QuestionPageRejectionFromJson(json);
 }
 
 /// What adding questions to a page did.
@@ -48,4 +79,11 @@ enum QuestionPageExtension() {
   opened,
   settled,
   missing,
+
+  /// The page changed after the added sections were checked against it.
+  changed,
 }
+
+/// What replacing a page's content did: the [page] now, and the [replaced]
+/// sections it showed before, whose images nothing shows any more.
+typedef QuestionPageReplacement = ({QuestionPage page, List<PageSection> replaced});

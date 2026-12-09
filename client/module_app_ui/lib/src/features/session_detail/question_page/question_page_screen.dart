@@ -883,6 +883,7 @@ class const _Bar({
     PageEditing(feedback: PageFeedbackFailed(action: PageAction.submit)) => loc.questionPageSubmitFailed,
     PageEditing(feedback: PageFeedbackFailed(action: PageAction.dismiss)) => loc.questionPageDismissFailed,
     PageEditing(feedback: PageFeedbackUnknownResult()) => loc.questionPageUnknownResult,
+    PageEditing(feedback: PageFeedbackChanged()) => loc.questionPageChanged,
     PageEditing(feedback: PageFeedbackInvalid(:final questionIds)) when questionIds.isNotEmpty =>
       loc.questionPageInvalid(
         questionIds.length,

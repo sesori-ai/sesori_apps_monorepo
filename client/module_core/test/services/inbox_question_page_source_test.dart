@@ -40,14 +40,17 @@ const _page = PendingPage(
   ],
 );
 
-SesoriInboxPage _entry({required int? openedAt, required SesoriInboxPageState state}) => SesoriInboxPage(
-  page: _page,
-  priority: SesoriInboxPriority.normal,
-  forAgent: null,
-  createdAt: 1,
-  openedAt: openedAt,
-  state: state,
-);
+SesoriInboxPage _entry({required int? openedAt, required SesoriInboxPageState state, int revision = 0}) =>
+    SesoriInboxPage(
+      page: _page,
+      priority: SesoriInboxPriority.normal,
+      forAgent: null,
+      createdAt: 1,
+      openedAt: openedAt,
+      updatedAt: null,
+      revision: revision,
+      state: state,
+    );
 
 void main() {
   late _MockInboxRepository repository;
@@ -91,6 +94,8 @@ void main() {
         forAgent: null,
         createdAt: 1,
         openedAt: 2,
+        updatedAt: null,
+        revision: 0,
         state: SesoriInboxPageState.pending(),
       ),
     ];
@@ -98,6 +103,16 @@ void main() {
       (_) async => ApiResponse.success(SesoriInbox(pages: [loads.removeAt(0)], todos: const [])),
     );
     expect(await source.lookup(), const PageLookupResponse.pending(page: frozen));
+  });
+
+  test("shows a page Sesori withdrew or the user rejected as dismissed", () async {
+    for (final state in const [
+      SesoriInboxPageState.withdrawn(reason: "Answered in chat", settledAt: 3),
+      SesoriInboxPageState.rejected(note: null, settledAt: 3),
+    ]) {
+      inboxHas(pages: [_entry(openedAt: 2, state: state)]);
+      expect(await source.lookup(), const PageLookupResponse.dismissed(page: _page));
+    }
   });
 
   test("shows an answered page with its answers, and a page no longer listed as missing", () async {
@@ -127,10 +142,13 @@ void main() {
     await expectLater(source.lookup(), throwsA(isA<ApiError>()));
   });
 
-  test("sends only the answered questions, in page order, with the note", () async {
+  test("sends only the answered questions, in page order, with the note and the version shown", () async {
+    inboxHas(pages: [_entry(openedAt: 2, revision: 7, state: const SesoriInboxPageState.pending())]);
+    await source.lookup();
     when(
       () => repository.submitPage(
         pageId: "page",
+        revision: 7,
         answers: any(named: "answers"),
         note: "Soon",
       ),
@@ -141,6 +159,7 @@ void main() {
     final answers = verify(
       () => repository.submitPage(
         pageId: "page",
+        revision: 7,
         answers: captureAny(named: "answers"),
         note: "Soon",
       ),
@@ -152,5 +171,57 @@ void main() {
         note: null,
       ),
     ]);
+  });
+
+  test("a submit sends the revision of the version it answers, even after a newer lookup", () async {
+    final revised = PendingPage(
+      id: _page.id,
+      sessionId: _page.sessionId,
+      displaySessionId: null,
+      title: "Ship it now?",
+      intro: null,
+      sections: _page.sections,
+    );
+    inboxHas(pages: [_entry(openedAt: 2, revision: 3, state: const SesoriInboxPageState.pending())]);
+    await source.lookup();
+    // A reconnect lookup lands while the user still answers the older version.
+    inboxHas(
+      pages: [
+        _entry(openedAt: 2, revision: 4, state: const SesoriInboxPageState.pending()).copyWith(page: revised),
+      ],
+    );
+    await source.lookup();
+    when(
+      () => repository.submitPage(
+        pageId: "page",
+        revision: any(named: "revision"),
+        answers: any(named: "answers"),
+        note: any(named: "note"),
+      ),
+    ).thenAnswer((_) async => ApiResponse.success(const PageSubmitResult.changed()));
+
+    await source.submit(page: _page, draft: PageDraft.empty);
+    await source.submit(page: revised, draft: PageDraft.empty);
+    final revisions = verify(
+      () => repository.submitPage(
+        pageId: "page",
+        revision: captureAny(named: "revision"),
+        answers: any(named: "answers"),
+        note: any(named: "note"),
+      ),
+    ).captured;
+    expect(revisions, [3, 4]);
+  });
+
+  test("a submit of a version no lookup returned sends nothing and reads as changed", () async {
+    expect(await source.submit(page: _page, draft: PageDraft.empty), const PageSubmitResult.changed());
+    verifyNever(
+      () => repository.submitPage(
+        pageId: any(named: "pageId"),
+        revision: any(named: "revision"),
+        answers: any(named: "answers"),
+        note: any(named: "note"),
+      ),
+    );
   });
 }
