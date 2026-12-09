@@ -272,8 +272,9 @@ After step 7 and the open PRs. Sesori's calls, delegated to it.
 - The duty `label` becomes `category`, in the same migration as the projects column (rename, keeping values; Sesori
   already relabelled every duty to a category).
 - New `projects`: one or more of the profile's known projects, meaning the project folders of its agents' sessions.
-  It is stored as a list on the duty. When the writer gives none, it defaults to the owner agent's project, or to
-  no projects for an orchestrator-owned duty.
+  It is stored as a list on the duty. When `create_duty` gets none, it defaults to the owner agent's project, or to
+  no projects for an orchestrator-owned duty. `update_duty` keeps the stored projects unless it is given a new list.
+  The same applies to `category`.
 - `create_duty` and `update_duty` take `category` (short free text) and `projects` (from the known list; an unknown
   one is refused with the list). Their descriptions, `list_duties` and the orchestrator playbook explain both
   dimensions. The category is a generic, reusable kind of work, never the task's name. `list_duties` shows the
