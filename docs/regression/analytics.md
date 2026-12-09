@@ -55,16 +55,17 @@ Firebase Analytics support. Desktop does not use Singular; the bridge is exclude
   events, or older installed binaries.
 - Screens use the pinned route mapping with vendor automatic reporting disabled. Events fire at authoritative
   outcomes, not taps, capture occurrence time at their seam, and deferred candidates emit at most once, dropping on
-  disable, logout, or account switch. Results state SDK acceptance, not delivery. On the phone, the home (`/sessions`)
-  and Archived both report the `sessions` screen. The desktop reports no screens.
+  disable, logout, or account switch. Results state SDK acceptance, not delivery. On the phone, Sesori's home
+  (`/sesori`) and its pages (Agents, an agent page, Calendar, New profile) report the `sessions` screen, since the
+  warehouse accepts a closed screen set; a session page reports `session_detail`. The desktop reports no screens.
 - Switching computers reports `computer_switched` with a pinned `source` (`menu`, `offline_screen`, `settings`,
   `alert`, `notification`, `computers_page`, `command_palette`) and `target_online`, never a computer name or identifier. It fires when
   the switch is made, before the new connection's outcome is known.
 - Renaming or removing a computer reports `computer_managed` with a pinned `action` (`renamed`, `removed`) only after
   the auth server confirms the change, never a name, nickname or identifier. A failed change reports nothing.
-- Pinning or unpinning a session reports `session_pin_changed` with `pinned` (`true`, `false`) only after the bridge
-  answers the updated session, never the session or its title. A refused, failed or unsupported pin reports nothing.
-- The desktop sends `computer_switched`, `computer_managed`, `session_pin_changed`, `side_question_asked`,
+- v1.16 apps send `session_pin_changed` with a pinned `pinned` (`true`, `false`), so the auth server keeps accepting
+  it.
+- The desktop sends `computer_switched`, `computer_managed`, `side_question_asked`,
   `harness_install_finished`, `transcript_prompts_opened`, `voice_transcription_completed`, `session_message_edited`
   and `question_page_finished` to the auth server with the same pinned parameters as the phone. It never sends the
   desktop-link, CEO-call or Desktop-restart events, which only the phone sends.
@@ -93,7 +94,6 @@ Firebase Analytics support. Desktop does not use Singular; the bridge is exclude
   for unanswered required questions, one the bridge finds already settled or invalid, a failed request, and a page
   settled on another device report nothing. It never carries the page's title, text, images, answers, notes or ids.
   Reporting reads it from the raw export: adoption is read as finished pages and the share answered versus dismissed.
-- The desktop Pull requests page reports `sessions`, as Archived does.
 - The CEO call invitation reports `founder_call_shown` and `founder_call_declined` with `surface`
   `computer_connected_sheet`, and `founder_call_link_opened` with `computer_connected_sheet` or `settings`; see
   [founder call](founder-call.md).
@@ -114,22 +114,20 @@ Firebase Analytics support. Desktop does not use Singular; the bridge is exclude
   the Sesori state loads, mainly on connect, so they can be stamped late. Sesori's first reply is activation:
   `analytics_activation_ready` carries `activation_schema_version` `2`, and reporting reads activation from
   `sesori_first_reply_received`. `session_message_sent` and `session_created_with_message` stay plain product events.
-- `session_created_with_message` and `session_creation_failed` report a pinned `workspace_kind`: `no_project` for a
-  session started in "No project", otherwise `dedicated_worktree` or `project`. It never carries the project or its
-  folder.
-- `session_message_sent` and `session_created_with_message` report a pinned `harness` for the session's backend plugin:
-  `opencode`, `codex`, `github_copilot`, `cursor`, `claude_code`, `hermes_agent`, `pi`, `oh_my_pi`, `deepseek`,
-  `grok_build`, `antigravity`, or `other` for a plugin ID no built-in harness claims. The raw plugin ID never reaches
-  the wire, and no model, provider, agent, tool or command name rides with it. Reporting infers each account's
-  first-session harness from its earliest such outcome. The desktop sends
-  `harness` to the auth server on both events, like the mobile app.
+- v1.16 apps send `session_created_with_message` and `session_creation_failed` from their New session screen, with a
+  pinned `workspace_kind` (`no_project`, `dedicated_worktree` or `project`), so the auth server keeps accepting them.
+- `session_message_sent` (and a v1.16 app's `session_created_with_message`) report a pinned `harness` for the
+  session's backend plugin: `opencode`, `codex`, `github_copilot`, `cursor`, `claude_code`, `hermes_agent`, `pi`,
+  `oh_my_pi`, `deepseek`, `grok_build`, `antigravity`, or `other` for a plugin ID no built-in harness claims. The raw
+  plugin ID never reaches the wire, and no model, provider, agent, tool or command name rides with it. Reporting infers
+  each account's first-session harness from its earliest such outcome. The desktop sends `harness` to the auth server,
+  like the mobile app.
 - An accepted prompt that carries at least one file the bridge saves also reports `prompt_files_sent`, right after its
-  `session_message_sent` or `session_created_with_message`, from the session screen's send, a new session's create, and
-  a new session's follow-ups. It carries only a pinned `file_count` (`1`, `2_4`, `5_plus`) and `source` (`picker`,
-  `drop`, `paste`, or `mixed` when the files came more than one way), never a file name, type, size, path or exact
-  count. Inline images don't count, so an image-only prompt reports nothing; nor does a failed send or one still in
-  the screen's local queue. Once the bridge accepts it, it reports even if the prompt waits on the bridge. The
-  desktop sends it to the auth server like the other product events.
+  `session_message_sent`, from a session page's send, Sesori's chat included. It carries only a pinned `file_count`
+  (`1`, `2_4`, `5_plus`) and `source` (`picker`, `drop`, `paste`, or `mixed` when the files came more than one way),
+  never a file name, type, size, path or exact count. Inline images don't count, so an image-only prompt reports
+  nothing; nor does a failed send or one still in the screen's local queue. Once the bridge accepts it, it reports
+  even if the prompt waits on the bridge. The desktop sends it to the auth server like the other product events.
 - A successful Android production submission publishes its exact build number to Firebase Remote Config as the
   analytics release cutoff before stable tagging can proceed. The publisher is callable only from the production
   submission workflow, verifies the immutable build tag, preserves unrelated Remote Config parameters, validates with
@@ -195,7 +193,7 @@ Firebase Analytics support. Desktop does not use Singular; the bridge is exclude
 
 Vary the preference and auth lifecycle rather than one path: cold start disabled, disable while offline, disable then
 kill the app before sync, log out with a pending change, switch accounts in one process, toggle during an in-flight
-event. Vary outcomes too: cancel a send, fail a creation, reject a permission, abort a turn. Prefer a disposable
+event. Vary outcomes too: cancel a send, reject a permission, abort a turn. Prefer a disposable
 account against a real property.
 
 ## Failure Signals
@@ -215,9 +213,8 @@ account against a real property.
 - Disable is delayed, reported saved while sync failed, or lost across restart, logout or successful native-storage upgrade;
   consent reads precede import completion; enable activates before server success plus local persistence.
 - An event fires on a tap or failed operation, is duplicated after deferral, has a rewritten occurrence time, or
-  carries a route path instead of a pinned screen, or the home reports a screen other than `sessions`.
-- A "No project" creation reports `workspace_kind` `project` or `dedicated_worktree`, or a folder project's reports
-  `no_project`.
+  carries a route path instead of a pinned screen, or Sesori's home or its pages report a screen other than
+  `sessions`.
 - `side_question_asked` fires more than once for one ask, fires for an ask the app never sent, or carries anything
   beyond `harness` and `outcome`.
 - `session_message_edited` fires for an edit the app never sent, or carries anything beyond `harness` and `outcome`.

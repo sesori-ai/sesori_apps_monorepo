@@ -26,7 +26,7 @@ and keep native close/quit behavior safe.
   a logout.
 - While the bridge is otherwise connected, a degraded or failed harness names
   itself in the status ("Degraded · Pi", "Failed · Codex") in the bridge
-  popover, tray menu and sidebar tooltip, and the popover shows each harness's
+  popover, tray menu and the title-line computer button's tooltip, and the popover shows each harness's
   action hint under the status, name-prefixed when several need attention.
   Several harnesses are grouped by state, failed before degraded, and keep
   harness order within each group ("Failed · Codex; Degraded · Pi, Claude").
@@ -148,19 +148,19 @@ and keep native close/quit behavior safe.
   before lifecycle work begins: a persistence failure leaves the helper and
   session unchanged, while a failed start or stop leaves the next action
   targeted at retrying that failed operation.
-- The signed-in window opens on project/session guidance and recovery. Its
-  pinned computer row's menu presents local process status and relevant controls;
+- The signed-in window opens on Sesori's home (`/sesori`). The title line's computer button, whose glyph carries the
+  status dot, opens a menu that presents local process status and relevant controls;
   account information remains in Settings, and the tray retains active-session
   counts, application Quit and launch-at-login. Explicit Start/Stop actions
   preserve their intent even if process state changes before dispatch; failed
   starts/crashes offer recovery, not a misleading Stop. Busy states still permit
   diagnostics. Take Over is an explicit action for contention/displacement; it
   persists On, performs one stop-and-respawn, and accepts only replacement
-  prompts from the fresh helper. A persistent desktop sidebar reaches bridge
-  controls, sessions, and settings, while exceptional login-required, crash-give-up, and
-  takeover recovery appears in the sidebar footer across cockpit destinations. Recovery starts or retries the supervised helper or
-  opens its logs and never offers mobile CLI-install instructions.
-- The window keeps its project/session route mounted beneath the root Settings modal. Account and harness
+  prompts from the fresh helper. The title line's computer and Settings buttons stay on every page, while exceptional
+  login-required, crash-give-up, and takeover recovery appears in a card docked under the page, so it never covers the
+  composer; on Sesori's home a lost bridge is explained by the home itself instead. Recovery starts or retries the
+  supervised helper or opens its logs and never offers mobile CLI-install instructions.
+- The window keeps its current route mounted beneath the root Settings modal. Account and harness
   management live in that modal, without creating another auth/session owner.
   General owns launch-at-login and app-update guidance; Bridge separates connected-bridge configuration from
   This computer supervision. Native Quit stays application-scoped.
@@ -179,18 +179,13 @@ and keep native close/quit behavior safe.
   opens dismiss root popups after the account check, even for the current editable
   session; that session keeps its page and Back stack rather than remounting.
   A different destination still receives the canonical typed stack.
-  Project recovery never shows
+  Recovery for this computer never shows
   mobile CLI installation guidance: both never-registered and disconnected
   states offer supervised **Start the bridge**, which persists desired On,
   starts or retries rather than applying toggle semantics, and establishes the
-  authenticated desktop relay connection. Session rows open a typed detail
-  route that composes the shared transcript, pending interactions, child-session
-  navigation, links, and image actions. The session list opens shared session creation with plugin,
-  model, command, attachment, and dedicated-workspace options. Desktop supplies
-  text-first composition with a click-to-talk mic (see `voice-input.md`). The sidebar's shared list supplies
-   session navigation at every width.
-  New-session and transcript
-  pages each occupy the full main pane. Desktop Enter
+  authenticated desktop relay connection. Sesori's chat and a session page opened from a notification compose the
+  shared transcript, pending interactions, child-session navigation, links, and image actions. Desktop supplies
+  text-first composition with a click-to-talk mic (see `voice-input.md`). Desktop Enter
   sends from the inline composer, Shift+Enter inserts a newline, and active IME
   composition retains Enter for candidate confirmation. Escape first releases
   active text editing and otherwise dismisses only popup routes. Transcript text
@@ -204,8 +199,9 @@ and keep native close/quit behavior safe.
   bridge-offline copy while relay recovery remains available, and so does a
   launch of this computer's bridge until the app reaches it or the supervisor
   leaves starting and running (details in `desktop-cockpit-shell.md`).
-- macOS home offers optional Full Disk Access guidance for local coding agents:
-  folder prompts may pause unattended work; broader protected-file access is
+- On macOS, Sesori's home offers optional Full Disk Access guidance for local coding agents above its status while
+  this computer's bridge is not connected or still starting: folder prompts may pause unattended work; broader
+  protected-file access is
   optional. Open System Settings never grants access or restarts a helper.
   Not now hides the card for this app run; Settings → Bridge → This computer
   retains the status/action. Focus return rechecks without polling. The probe
@@ -259,8 +255,8 @@ and keep native close/quit behavior safe.
 
 | Level | Additional coverage |
 |---|---|
-| L1 Smoke | Automated desktop startup proves eager tray initialization, Prego theme assembly, signed-out login rendering, signed-in cockpit/sidebar supervision rendering, shared desktop Settings with mobile push omitted and native attention exposed, and the typed session-detail route. No plugin. |
-| L2 Routine | Automated outage-state, offline-readiness, token-wait/recovery and control-channel status replay coverage; cubit/adapter coverage for unhealthy-harness status labels, grouping and hints, tray status-dot derivation and icon variant swaps, Open/focus, close-to-hide, no-tray close-to-Quit, ordered Quit, quit-preserved desired state, helper-stop refusal to exit, bounded best-effort log flushing, On/Off recovery, explicit idempotent Start, diagnostics folder launch, log levels/context/rotation/restart/UTF-8/permissions/failure recovery and parsing-body omission, bounds restore/clamp/debounce/terminal flush before first show, durable-Off-before-local-logout, notification cancel-all before credential clear, helper unregister command, no-competing-shutdown expected stop, account-bound persisted bridge-id restart, owner-mismatch protection, 404-idempotent deletion, offline deletion failure, explicit Take Over, cockpit-wide exceptional supervision, retained bundle-refusal guidance/no-spawn cleanup/explicit retry and non-modal hidden startup, both project recovery variants omitting CLI copy, adaptive session split ownership, desktop Enter/Shift+Enter and safe Escape behavior, selectable transcript content, SSE-derived attention gating/routing/cancellation/toggle, root-popup dismissal before same-session reveal or different-session replacement, desktop transcript rendering and pending-question presentation without dead composer controls, app-wide preference persistence, desktop settings/harness composition, profile logout delegation, analytics-before-auth logout ordering, and failed-logout analytics recovery; update-availability reports on helper connect and state change, and a remote restart accepted only while an update is ready, with locked controls still dropping it; cross-process lock/activation, killed-owner recovery, persisted desired state, and auth-gated startup restoration; macOS and Linux login-shell environment import (full import, excluded probe-shell and `AUTH_BACKEND_URL` keys, resolving marker, PATH merge, oversized PATH-only fallback, failure fallback, name-only logging, per-shell probe flags and the xonsh raw-string marker, `$SHELL` then `/bin/zsh` on macOS or `/etc/passwd` shell then `/bin/sh` on Linux). No plugin. |
+| L1 Smoke | Automated desktop startup proves eager tray initialization, Prego theme assembly, signed-out login rendering, signed-in cockpit and title-line supervision rendering, shared desktop Settings with mobile push omitted and native attention exposed, and the typed session-detail route. No plugin. |
+| L2 Routine | Automated outage-state, offline-readiness, token-wait/recovery and control-channel status replay coverage; cubit/adapter coverage for unhealthy-harness status labels, grouping and hints, tray status-dot derivation and icon variant swaps, Open/focus, close-to-hide, no-tray close-to-Quit, ordered Quit, quit-preserved desired state, helper-stop refusal to exit, bounded best-effort log flushing, On/Off recovery, explicit idempotent Start, diagnostics folder launch, log levels/context/rotation/restart/UTF-8/permissions/failure recovery and parsing-body omission, bounds restore/clamp/debounce/terminal flush before first show, durable-Off-before-local-logout, notification cancel-all before credential clear, helper unregister command, no-competing-shutdown expected stop, account-bound persisted bridge-id restart, owner-mismatch protection, 404-idempotent deletion, offline deletion failure, explicit Take Over, cockpit-wide exceptional supervision, retained bundle-refusal guidance/no-spawn cleanup/explicit retry and non-modal hidden startup, both recovery variants omitting CLI copy, desktop Enter/Shift+Enter and safe Escape behavior, selectable transcript content, SSE-derived attention gating/routing/cancellation/toggle, root-popup dismissal before same-session reveal or different-session replacement, desktop transcript rendering and pending-question presentation without dead composer controls, app-wide preference persistence, desktop settings/harness composition, profile logout delegation, analytics-before-auth logout ordering, and failed-logout analytics recovery; update-availability reports on helper connect and state change, and a remote restart accepted only while an update is ready, with locked controls still dropping it; cross-process lock/activation, killed-owner recovery, persisted desired state, and auth-gated startup restoration; macOS and Linux login-shell environment import (full import, excluded probe-shell and `AUTH_BACKEND_URL` keys, resolving marker, PATH merge, oversized PATH-only fallback, failure fallback, name-only logging, per-shell probe flags and the xonsh raw-string marker, `$SHELL` then `/bin/zsh` on macOS or `/etc/passwd` shell then `/bin/sh` on Linux). No plugin. |
 | L3 Release | Client end to end on macOS with a dev-built helper and representative live plugin: browser login/relaunch restore, healthy handshake, phone session round-trip, helper crash/backoff, login-required behavior, Off/close/Quit orphan checks, standalone CLI coexistence, and a GUI-started helper whose environment holds variables exported only in a shell profile while `AUTH_BACKEND_URL` stays absent. |
 | L4 Extended | Client end to end on Windows and Linux, including a Linux StatusNotifier host and a no-host windowed fallback, and an application-menu-launched Linux helper whose environment holds a variable exported only in `.zshrc`, or in `.bashrc` with the distribution-default `.profile`/`.bash_profile` that sources it; vary helper startup/stop failures, relay takeover, crash diagnostics, and default folder-handler availability. |
 | L5 Full | Packaged desktop artifacts on every release target, including native tray/window appearance, signing/install behavior, and long-running supervision through repeated sleep, reconnect, restart, hide/show, and relaunch cycles. |
@@ -341,7 +337,7 @@ verify the actual relocated helper, not merely the presence of its binary.
   account's token, blocks indefinitely on an offline auth server, or clears
   the record/auth state before deletion/teardown is ordered.
 - A failed On/Off action presents or executes the opposite operation instead of
-  retrying the failed action, or project recovery toggles desired On to Off,
+  retrying the failed action, or recovery for this computer toggles desired On to Off,
   omits Start for either disconnected variant, fails to establish the desktop
   relay connection, or exposes mobile CLI commands.
 - A completed file-sink flush omits earlier admitted records, the final cleanup
@@ -366,15 +362,13 @@ verify the actual relocated helper, not merely the presence of its binary.
   child closes to Home, a standalone child cannot close, startup reconciliation
   leaves the window blank, Account leaves usage analytics stuck on Loading, or
   logout clears auth before analytics preparation and fails to resume analytics
-  when token clearing fails. A desktop session row cannot reach its typed detail
-  route, Back cannot return to the session list, a child-session link loses its
-  typed route data, New session cannot reach its typed route, or
-  desktop renders undeclared attachment controls, Enter inserts a newline
+  when token clearing fails. A notification cannot open its session's typed
+  route, the session page's Sesori breadcrumb cannot return to Sesori's chat, a child-session link loses its
+  typed route data, or desktop renders undeclared attachment controls, Enter inserts a newline
   instead of sending, Shift+Enter sends, an IME candidate-confirmation Enter
   submits the draft, Escape pops an ordinary cockpit page or steals a closer
   modal/editor handler, source text cannot be selected, copied source includes
-  navigation/file/gutter chrome, or wide session navigation recreates or
-  discards its project-scoped inventory. Desktop attention appears while the
+  navigation/file/gutter chrome. Desktop attention appears while the
   window is focused or its switch is disabled, includes prompt/request content,
   survives resolution/logout/account replacement, loses an initialization retry
   or Linux launch callback, blocks the first frame behind native authorization,
@@ -427,7 +421,10 @@ verify the actual relocated helper, not merely the presence of its binary.
 - `client/desktop/lib/core/widgets/desktop_bridge_popover.dart`
 - `client/desktop/lib/features/sessions/desktop_session_detail_screen.dart`
 - `client/desktop/lib/core/routing/desktop_router.dart`
-- `client/module_app_ui/lib/src/features/session_list/`
+- `client/desktop/lib/core/widgets/desktop_bridge_recovery_card.dart`
+- `client/desktop/lib/core/widgets/desktop_title_line.dart`
+- `client/desktop/lib/features/sesori/desktop_disconnected_pane.dart`
+- `client/desktop/lib/features/sesori/desktop_file_access_card.dart`
 - `client/module_app_ui/lib/src/features/session_detail/`
 - `client/module_app_ui/lib/src/features/settings/`
 - `.plan/completed/desktop-app/PLAN.md`

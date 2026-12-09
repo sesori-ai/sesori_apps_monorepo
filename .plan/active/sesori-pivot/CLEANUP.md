@@ -327,3 +327,32 @@ Each entry: what it is, where it lives, and why it is still needed.
   session screens. The old Singular claim marker `first_session_run_v1` stays
   in app-support storage on upgraded installs, unread; drop the
   `first_session_run` mapping in reporting once 1.x support ends.
+- Found by step 32's regression-doc sweep, unread since steps 25-31 and not
+  listed above:
+  - The session row's "Merging into …" kept by step 28 is gone with the list
+    (`AllSessionsRow`, `sessionListSending`); its data path is still there and
+    unread: `SessionSending`, `SessionActivityInfo.sending` and
+    `SseEventTracker`'s `ActiveSessionSending` mapping. The bridge keeps
+    sending `sending` in its projects summary for v1.16 apps.
+  - `PluginRepository.startCatalogImport` and `PluginApi.startCatalogImport`,
+    whose only caller is the uncalled `CatalogRescanService.startAll`; the
+    service's `_recoverInFlight` still reads `/plugin/import` statuses on every
+    connect only to reload an inventory nothing lists. They go with the
+    inventory (see the lean computer-status entry).
+  - New session's launch hand-off in the session page:
+    `LaunchSessionComposerSource` and its branch in
+    `SessionDetailComposerControls`, `session_launch_submission_view.dart`, and
+    the `newSessionCreationDuplicateWarning`, `newSessionFailedAfterLeaving*`
+    and `newSessionLoadingMessage1-3` strings. They go with
+    `SessionLaunchService`.
+  - Analytics no caller sends any more: `SessionPinChangedEvent` (pins went in
+    step 25), `AnalyticsScreen.newSession`, and the launch-only
+    `session_created_with_message`/`session_creation_failed` emitters in
+    `session_launch_service.dart`. The auth server keeps accepting them from
+    v1.16 apps.
+  - Unread-session display with no source left: `DesktopSessionSignals.isUnseen`
+    (always false), `PregoAiLoader`'s solid unread state and completion
+    animation, and the 1.x-named `sessionListAwaitingInput`,
+    `projectListRunning` and `projectListNewActivity` strings it still uses.
+  - The `autoMerged` flag on a pull request watch: still on the wire, read by
+    no 2.0 screen since the Pull requests list went (v1.16 apps show it).

@@ -71,25 +71,27 @@ external.
 - Foreground rendering needs the category enabled plus title and body; an unknown category and a preference read
   failure both default to enabled. Preferences are per account and cleared on account switch.
 - A notification opened while unauthenticated defers until authentication, then routes to its session; viewing a
-  session cancels its notifications. Both apps open the session on top of the home through one shared routing
-  function. An open for the editable session already on top leaves that screen in place instead of reloading it,
-  except right after a computer switch. Desktop retains an initial open only when `AuthSession` confirms that a locally
+  session cancels its notifications. Both apps open the session page on top of Sesori's home (`/sesori`) through one
+  shared routing function, so Back from it returns to Sesori's chat; a 1.x session's page is reached only this way.
+  An open for the editable session already on top leaves that screen in place instead of reloading it, except right
+  after a computer switch. Desktop retains an initial open only when `AuthSession` confirms that a locally
   valid session can be restored, and routes it only when its account binding matches the restored account. Missing or
   mismatched bindings and every open after an account-ending transition are discarded rather than inherited by a later
   login.
 - A mobile session push carries the id of the computer it came from. Tapping one for another computer switches to it
-  (the computer switch, reported with source `notification`), lands on the home, and then opens the session over it,
-  which loads once the new computer's connection is up. A push for the current computer, or one without a computer id (from a
+  (the computer switch, reported with source `notification`), lands on Sesori's home, and then opens the session over
+  it, which loads once the new computer's connection is up. A push for the current computer, or one without a computer id (from a
   v1.9.1 bridge, or sent while the bridge was not registered, such as between a revocation and its re-registration),
   opens on the current computer as before. A foreground push keeps its computer id in the local
   notification it renders.
-- A scheduled run's completion push is suppressed until the user sends their own prompt into that session; each new
-  run suppresses it again, and its question and permission pushes are unchanged. A scheduled run that can't start (not a
-  Run now, which answers in the page's alert) pushes the
-  task name and a short reason under the session-message category with event type `scheduled_task_run_failed` and the
-  task id, limited and collapsed per task. See [Scheduled tasks](scheduled-tasks.md).
+- A 1.x scheduled run's completion push is suppressed until the user sends their own prompt into that session; each
+  new run suppresses it again, and its question and permission pushes are unchanged. A scheduled run that can't start
+  (not a v1.16 app's Run now, which answers in that app's alert) pushes the task name and a short reason under the
+  session-message category with event type `scheduled_task_run_failed` and the task id, limited and collapsed per task.
+  These pushes exist only while 1.x tasks still run, before Sesori is set up. See [Scheduled tasks](scheduled-tasks.md).
 - A push that names no session, such as a scheduled task's can't-start push or an `inbox_urgent` one, opens Sesori's
-  home when tapped, from the foreground banner or the system tray.
+  home when tapped, from the foreground banner or the system tray. A push naming a 1.x session opens that session's
+  page over Sesori's home.
 - When Sesori files an urgent question page or To-do, it pushes `Sesori · <profile>` and `Urgent: <item title>`
   under the AI-interaction category with event type `inbox_urgent`, no session and no task, collapsed per item so two
   urgent items both stay on screen. Lower priorities never push. A tap opens Sesori's home; apps that predate the type

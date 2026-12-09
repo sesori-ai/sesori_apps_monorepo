@@ -35,8 +35,8 @@ mobile and desktop shells without turning solid content or product menus into gl
   cut-out and outline around the selected row.
 - Solid surfaces, flat menus, custom scaffold gradients, and sheet controls retain
   their existing composition. Premium and glass navigation-shell morphing are not enabled.
-- On iOS a status-bar tap animates the foreground Prego glass page (the phone
-  session list, Settings and every other page on its own scroll) to the top. A
+- On iOS a status-bar tap animates the foreground Prego glass page (Settings
+  and every other page on its own scroll) to the top. A
   touch on the status bar never reaches the row scrolled under it. A page whose
   body owns its scroll, such as the transcript, is not scrolled.
 

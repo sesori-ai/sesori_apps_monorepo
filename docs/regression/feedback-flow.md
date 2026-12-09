@@ -107,13 +107,13 @@ neither shows the row nor fires the automatic prompt.
     session's `session.status` goes idle after Sesori saw it busy or retrying.
     The point waits one second after the idle, because ACP bridges report a
     turn's terminal error right after its idle, and that error spoils it. Sub-agent sessions earn nothing, because their parent's turn is still
-    running. Sent messages, created sessions, delivered follow-ups, and answered
+    running. Sent messages, delivered follow-ups, and answered
     questions or permissions earn nothing themselves.
   - A failure the user felt in a session drops only that session's points: an
     AI error it reported (a message that ended in an error, or a session
     error), or a failed send or reply there. The turn it happened in earns no
     point when it ends. Other sessions keep their points. A session error that
-    names no session, and a failed session creation, drop nothing.
+    names no session drops nothing.
   - An app crash drops every session's points. A crash is detected at the next
     launch from Crashlytics' previous-launch report, which needs Firebase.
   - A retrying session and an uncaught error that does not crash the app keep
@@ -212,7 +212,7 @@ neither shows the row nor fires the automatic prompt.
   accepted instead of after the finished turn.
 - With `feedback_prompt_enabled` off, the automatic prompt fires, the stored
   points grow or drop, or **Rate Sesori** disappears from Settings.
-- A sent message, created session, delivered follow-up, answered question or
+- A sent message, delivered follow-up, answered question or
   permission, sub-agent turn, a turn that finished in the background, or a
   stopped or failed turn earns a point.
 - A retry, a stopped response, or an uncaught error that does not crash the app

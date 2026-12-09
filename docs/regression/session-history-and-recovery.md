@@ -83,7 +83,7 @@ reconnect or restart.
   when the turn ends, so rows already on screen stay where they are. A prompt
   sent during an idle replay waits behind it. Failure signals: a second OMP
   session file or an "open-elsewhere" line in the OMP log after a history
-  reload; a duplicate untitled session on the home screen; a mid-turn reload
+  reload; a duplicate untitled session in the bridge's session list; a mid-turn reload
   failing or spinning until the turn ends; replayed messages showing up again
   in the live stream.
 - A command, skill or MCP prompt run the bridge named keeps its card after
@@ -220,7 +220,7 @@ reconnect or restart.
 - A blocked chat that stays on screen keeps its bridge-side view declaration. A
   resume or reconnect that released it re-declares it even though the refresh
   itself is a no-op while blocked, so the visible chat does not mark its own
-  updates unread.
+  updates unread in the bridge's unseen state, which only v1.16 apps show.
 - On restored eligibility, the client refreshes history, options and pending input
   before interaction resumes. Failed content restoration keeps the transcript
   read-only, directs the user to reopen the chat, and does not misreport a successful

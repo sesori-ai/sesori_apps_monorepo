@@ -17,29 +17,24 @@ area documents linked below own the detail.
   jump. With nothing stored, the relay serves the account's default computer, the most recently connected one, and
   the app adopts the id the relay reports without reconnecting. Older apps that name no computer get that default
   ([bridge connectivity](bridge-connectivity.md)).
-- **Switch flow.** Every switch goes through one dispatcher: it replaces the route stack with the home, then
+- **Switch flow.** Every switch goes through one dispatcher: it replaces the route stack with Sesori's home, then
   records the pick and retargets the connection, so no deeper screen ever has its computer change underneath it. The
-  previous computer's socket is detached first, its late answers are dropped, and its bridge-scoped caches reset. The
-  home's project filter returns to All projects. The list is never blank: under the new name, the previous
-  computer's rows, Retry rows, chips or empty state stay where they are, fading out without taking taps, as the
-  loading skeleton fades in over them at once (without the delay a first load waits) from where it then stands. A
-  list scrolled down glides back to the top as they fade, and one that showed no sessions opens its search field and
-  chips' room as a load ending with none folds it. The new computer's content then fades in from the skeleton as a
-  first load's does, and a load that ends sooner lets the old content finish fading first. Reduced motion cuts
-  straight to the skeleton. Each switch reports `computer_switched` with its
+  previous computer's socket is detached first, its late answers are dropped, and its bridge-scoped caches reset.
+  Sesori's home then loads Sesori on the new computer and reopens the profile last open there, else its oldest
+  ([Sesori's home and first run](sesori-home-and-first-run.md)). Each switch reports `computer_switched` with its
   `source` (`menu`, `offline_screen`, `settings`, `computers_page`, `alert`, `notification`, `command_palette`) and
   whether the target was online, never a name or id
   ([analytics](analytics.md)). Picking the current computer in a menu only closes the menu.
-- **Computer menu.** The phone home's computer button, whose label and status dot name the target computer and
-  its state, and the desktop sidebar footer's row, which names it and ends in an up-and-down picker glyph, open an
-  anchored menu listing every computer of the account, most recently seen first (from the button, the current one
-  first), with platform icon, name, online or last-seen state, and a check on the current one
-  ([projects and sessions](projects-and-sessions.md)). A small dot centred on the state's line leads its grey words:
+- **Computer menu.** The computer button in the header of Sesori's home on the phone, a glyph whose corner dot reports
+  the target computer's state, and the desktop title line's computer button, a glyph with a status dot whose tooltip
+  names the computer and its state, open an anchored menu listing every computer of the account, most recently seen
+  first (from the phone button, the current one first), with platform icon, name, online or last-seen state, and a
+  check on the current one. A small dot centred on the state's line leads its grey words:
   green for "Online", and red for "Offline" or "Offline · last seen …", in the computer button's dot colours, in
   both themes. The dot is silent for screen readers, which read only the words. The Computers
   page rows and the Settings entry lead their presence with the same dot. From the
-  Settings entry, from the desktop row while it lists computers, and from the home while the account has more than one
-  computer, the menu
+  Settings entry, from the desktop button while it lists computers, and from the phone button while the account has
+  more than one computer, the menu
   ends in "Manage computers…" after a divider, which closes the menu and opens the Computers page; the offline
   card's menu has no such footer.
 - **Computers page.** Lists every computer in menu order: platform icon, name, the hostname under a name of the
@@ -53,7 +48,7 @@ area documents linked below own the detail.
   clears it. The row shows a spinner in place of its "⋯" while a rename or removal runs, and until it finishes
   Rename… and Remove… stay disabled on every row while Switch stays available; a renamed row changes in place
   everywhere the computer is named, and a failure shows a short error alert and leaves the row as it was. On the phone the page sits under
-  Settings (from the home, Settings is pushed under it, so Back lands there); on desktop it is pushed inside the
+  Settings (from Sesori's home, Settings is pushed under it, so Back lands there); on desktop it is pushed inside the
   Settings Bridge tab, with a Back button that stays in the window.
 - **Removing a computer.** Only an offline computer can be removed: an online one other than this computer shows
   Remove… disabled with "Quit Sesori on <name> to remove it". Remove… asks first ("Remove <name>? It disappears
@@ -71,30 +66,29 @@ area documents linked below own the detail.
 - **Offline view.** With the target offline, the screen names it ("<name> is offline", last seen), then an "Other
   computers" card with up to two online computers as one-tap switches, a "+ n others" row that opens the menu, or
   "No other computers online"; an account with one computer shows no card. The start command and help keep their
-  place below ([projects and sessions](projects-and-sessions.md),
+  place below ([Sesori's home and first run](sesori-home-and-first-run.md),
   [account and onboarding](account-and-onboarding.md)).
 - **Settings.** The Bridge section opens with the current computer's entry, a card of its own on both apps that
   opens the same menu. It sits under the "Bridge" caption on the phone and "Connected bridge" on desktop. It appears
   only once the account's list names the current computer, with no empty card while that list loads; the rows
   below it apply to that computer only. The desktop Bridge tab shows the same entry and closes Settings before it
   switches ([account and onboarding](account-and-onboarding.md)).
-- **Desktop.** The sidebar footer's row names the computer on every page and opens the same menu above this
-  computer's bridge controls; the command palette lists the other computers. The desktop starts on the stored pick,
-  else on this computer once its supervised bridge id is known, and
-  follows that id when it appears or changes unless the user picked another computer in this sign-in. Viewing
-  another computer leaves the local bridge running and serving other apps; that computer's offline body never offers
-  Start ([desktop cockpit shell](desktop-cockpit-shell.md)).
+- **Desktop.** The title line's computer button stays on every page and opens the same menu above this computer's bridge
+  controls; the Cmd/Ctrl+K command palette lists the other computers. The desktop starts on the stored pick, else on
+  this computer once its supervised bridge id is known, and follows that id when it appears or changes unless the user
+  picked another computer in this sign-in. Viewing another computer leaves the local bridge running and serving other
+  apps; that computer's offline body never offers Start ([desktop cockpit shell](desktop-cockpit-shell.md)).
 - **Presence and linking.** The relay sends every app of the account `bridge_presence {bridgeId, online}` whenever
   any of its bridges connects or disconnects. The app applies it to the computer list at once, so the menu, the
-  offline card, Settings and the desktop row update live, and refetches the list for a computer it does not know.
+  offline card, Settings and the desktop button update live, and refetches the list for a computer it does not know.
   A notice never changes the app's own connection state ([bridge connectivity](bridge-connectivity.md)). The relay
   replays no presence on connect, so every return to the relay, even one parked on an offline target, refetches the
   list for what was missed. A computer
   that newly joins the list while the app is open is announced once as "<name> is now linked" with a Switch action
   ([popup alerts](popup-alerts.md)).
 - **Pushes.** Session pushes carry the id of the computer they came from; tapping one for another computer switches
-  first, lands on the home, then opens the session over it on that computer. A push without an id opens on the current
-  computer. Connection-status pushes from the auth server name the computer ("<name> is online", "<name> went
+  first, lands on Sesori's home, then opens the session over it on that computer. A push without an id opens on the
+  current computer. Connection-status pushes from the auth server name the computer ("<name> is online", "<name> went
   offline"), and one computer's status push never replaces another's in the tray ([notifications](notifications.md)).
 - **Relay pinning.** The relay keeps up to 10 bridges of an account connected at once. Each app reaches only the
   bridge it names (its pin), else the default; frames, broadcasts, and phone connect notices never cross to another
@@ -109,21 +103,21 @@ area documents linked below own the detail.
 
 ## Regression Levels
 
-Plugin scope: Representative; one plugin supplies the projects that show which computer answered. Platforms: the
-release-target client platform and macOS desktop; Linux and Windows machine identifiers are proven by unit tests.
+Plugin scope: Representative; one plugin runs Sesori on each computer, so its profiles show which computer answered.
+Platforms: the iOS simulator and macOS desktop; Linux and Windows machine identifiers are proven by unit tests.
 
 | Level | Additional coverage |
 |---|---|
-| L1 Smoke | Automated, no plugin: the owning suites for the stored target in relay `auth`, adoption without reconnect, retarget, bridge-scoped cache resets, the switch dispatcher returning to the home before it retargets, the session list fading the previous computer's rows into its skeleton, the computer list's presence overlay, the Computers page and its rename rules, the one-action-at-a-time lock, the replacement chosen after a removal (including a switch made while it ran), and a push for another computer switching before it opens the session. |
-| L2 Routine | Relay integration with two bridges and one app on one account: the app reaches only the computer it targets and its projects; with no target it reaches the most recently connected bridge; a presence notice for the other computer arrives and updates its status; a same-id restart replaces only its own connection. Headless bridge: deleting the stored bridge id and restarting registers into the same entry. |
-| L3 Release | Client end to end on the release-target client platform with two computers: a switch from the menu, the offline card, Settings, and the linked-computer alert, each landing on the new computer's home with the filter on All projects and no rows from the previous one; a relaunch staying on the last pick; the target stopping and starting with the offline screen and menu following live; the Computers page opened from "Manage computers…", switching from it, renaming a computer and clearing the name back to its hostname, and Back returning to Settings; Remove… disabled on an online computer, removing an offline one closing its row, and removing the viewed offline one moving to the next. macOS desktop: the sidebar's computer row and the palette's Switch commands, viewing the other computer while the local bridge keeps serving a phone, that computer's offline body without Start, the Computers page inside the Settings window with its in-window Back, and Remove… on "This computer" showing the explanation whose "Turn off bridge" stops the bridge and then hides. |
+| L1 Smoke | Automated, no plugin: the owning suites for the stored target in relay `auth`, adoption without reconnect, retarget, bridge-scoped cache resets, the switch dispatcher returning to Sesori's home before it retargets, the profile remembered per computer, the computer list's presence overlay, the Computers page and its rename rules, the one-action-at-a-time lock, the replacement chosen after a removal (including a switch made while it ran), and a push for another computer switching before it opens the session. |
+| L2 Routine | Relay integration with two bridges and one app on one account: the app reaches only the computer it targets; with no target it reaches the most recently connected bridge; a presence notice for the other computer arrives and updates its status; a same-id restart replaces only its own connection. Headless bridge: deleting the stored bridge id and restarting registers into the same entry. |
+| L3 Release | Client end to end on the iOS simulator with two computers: a switch from the menu, the offline card, Settings, and the linked-computer alert, each landing on Sesori's home on the new computer with none of the previous one's profile, chat or tabs; a relaunch staying on the last pick; the target stopping and starting with the offline screen and menu following live; the Computers page opened from "Manage computers…", switching from it, renaming a computer and clearing the name back to its hostname, and Back returning to Settings; Remove… disabled on an online computer, removing an offline one closing its row, and removing the viewed offline one moving to the next. macOS desktop: the title line's computer button and the palette's Switch commands, viewing the other computer while the local bridge keeps serving a phone, that computer's offline body without Start, the Computers page inside the Settings window with its in-window Back, and Remove… on "This computer" showing the explanation whose "Turn off bridge" stops the bridge and then hides. |
 | L4 Extended | Relay integration with two apps pinned to different computers at once, an older app following the default and re-keying when a newer bridge connects, logout then sign-in starting without a stored target, a desktop fresh install moving to this computer once its helper registers, a relay drop during a switch, and the alternate client platform. Packaged or external: one real-device session push from the other computer opening that computer and the session, and status pushes naming each computer without replacing one another. |
 | L5 Full | Store builds against the production relay and auth server; the 10-bridge cap with the eleventh refused; real Linux and Windows hosts re-registering into their entries after the bridge id file is deleted; a cloned machine image sharing a host key. Packaged or external. |
 
 ## Exploration Guidance
 
 Vary how many computers the account has (one, two, more than three online), which are online, whether the target
-is stored, local or remote, and where the switch starts. Switch while the list is loading, while a session is open,
+is stored, local or remote, and where the switch starts. Switch while Sesori's home is loading, while a session is open,
 while the target is offline, and just after a computer joins. Restart a bridge with the same id, delete its id file,
 and stop the default bridge while an unpinned app is connected. On desktop, alternate between viewing this computer
 and another while a phone works on the local bridge.
@@ -132,16 +126,13 @@ and another while a phone works on the local bridge.
 
 - An app reaching a computer other than its target, a reconnect or relaunch landing elsewhere, or one app's traffic,
   broadcasts or live events reaching a bridge or app on another computer.
-- A switch leaving the previous computer's projects, sessions, activity, project filter or a pushed page on
-  screen once the skeleton has faded in, the sidebar's computer row keeping the old name, or a late answer from the previous computer
+- A switch leaving the previous computer's profile, chat, Questions, To-dos, PRs, activity or a pushed page on
+  screen, the desktop computer button's tooltip keeping the old name, or a late answer from the previous computer
   repopulating the new one.
-- A blank session list between computers, the previous rows, Retry rows, chips, search field or empty state
-  vanishing, jumping or staying tappable instead of fading into the skeleton, a scrolled list snapping to the top as
-  the fade ends, or the skeleton flashing brighter as the new rows arrive.
 - A bridge with a different id displacing another, a same-id restart reading as offline to the other apps, or the
   app jumping to another computer on its own.
-- The menu, offline card, Settings entry or desktop row disagreeing about which computer is current or whether
-  it is online, or a presence notice changing the app's own connection state.
+- The menu, offline card, Settings entry or desktop computer button disagreeing about which computer is current or
+  whether it is online, or a presence notice changing the app's own connection state.
 - A presence dot that disagrees with its words (green beside "Offline", red beside "Online"), shows grey, sits off
   its text's first line, or is read aloud as a second item.
 - A linked-computer alert at launch or sign-in, for the desktop's own computer, or for a status change.
@@ -154,7 +145,7 @@ and another while a phone works on the local bridge.
 - Remove… removing an online computer or the desktop's own, removing without confirmation, the list jumping or
   rows above a removed one moving, a failed removal dropping the row, the app staying on a computer it just
   removed while another remains, or a removal overriding a switch the user made while it ran.
-- A rename showing on the page but not in the menu, the desktop row or Settings, a nickname hiding the
+- A rename showing on the page but not in the menu, the desktop button's tooltip or Settings, a nickname hiding the
   hostname on the page, or "Use hostname" leaving the nickname in place.
 
 ## Known Limitations
@@ -186,8 +177,11 @@ and another while a phone works on the local bridge.
   `other_computers_card.dart`, `linked_computer_alerts.dart`, `features/settings/widgets/computer_settings_entry.dart`,
   `features/settings/computers_view.dart`; `client/desktop/lib/features/settings/desktop_settings_modal.dart`;
   `client/module_desktop_core/lib/src/orchestration/desktop_computer_target_orchestrator.dart`;
-  `client/desktop/lib/features/home/desktop_home_pane.dart`;
-  `client/module_app_ui/lib/src/features/home/sessions_home_view.dart`; and their tests.
+  `services/sesori_profile_service.dart`; `client/module_app_ui/lib/src/widgets/home_computer_button.dart`;
+  `client/desktop/lib/core/widgets/desktop_title_line.dart`;
+  `client/app/lib/features/sesori/onboarding/bridge_offline_view.dart`; and their tests.
+- Plan: `.plan/active/sesori-pivot/TRACKER.md` rows 25 and 31 (the session-list home and the desktop sidebar went;
+  the computer menu moved to the title line).
 - Bridge: `bridge/app/lib/src/auth/machine_id_api.dart`, `bridge_registration_repository.dart`, and the push
   dispatcher and content builder with their tests.
 - Shared contracts: `bridge_summary_test.dart`, `relay_notice_message_test.dart`, `notification_data_test.dart`.

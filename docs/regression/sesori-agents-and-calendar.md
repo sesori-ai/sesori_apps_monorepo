@@ -1,0 +1,167 @@
+# Sesori Agents And Calendar
+
+## Capability
+
+The open profile's agents and duties are visible, read-only, from Sesori's home. Agents lists Sesori and each agent
+with its harness, what it is doing and its label. An agent's page shows what it and Sesori said to each other, its
+work, recurring duties and watched pull requests, and its instructions and skills, and offers "Ask Sesori about
+<name>". Calendar is a day-by-day agenda of the next two weeks of duty fires, with script checks listed apart. The user
+changes none of this here: Sesori and its agents manage agents and duties through the bridge's tools (see
+[Sesori MCP for agents](sesori-mcp.md)), and the user asks Sesori in the chat.
+
+The phone opens Agents and Calendar from the header icons of Sesori's home (see
+[Sesori home and first run](sesori-home-and-first-run.md)). On desktop they are tabs of the `/sesori` page's side
+panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
+
+## Required Behavior
+
+### Data and refresh
+
+- The client reads `GET /agents?profile=<id>`, `GET /agents/:id/messages`, `GET /agents/:id/work`,
+  `GET /agents/:id/skills` and `GET /calendar?profile=<id>`; their bridge contract is in
+  [Sesori MCP for agents](sesori-mcp.md). An agent page also reads the profile's watched pull requests.
+- Each screen follows the open profile: another profile opening clears it to loading and loads that profile's data
+  (the Calendar also clears its label). With no open profile nothing loads, and a load still in flight for the old
+  profile never lands. An agent page left open when its profile closes shows "This agent is gone."
+- Each screen loads again on every reconnect (changes made while the app was away are not replayed) and on pull to
+  refresh. A failed first load shows a status page with Retry; a later failed refresh keeps the last data and shows an
+  error popup, "Your computer didn't answer. Showing what loaded last." Only the newest load's outcome shows.
+- Agents loads again when a turn of Sesori or of one of its agents ends, since turns add, pause and resume agents.
+- An agent page loads again when a turn of that agent or of Sesori ends (Sesori's turns message and change a paused
+  agent too). A pull request watch change reloads only its pull requests; a failure there keeps the shown ones.
+- The Calendar does not reload on turn ends; a new or changed duty shows after a reconnect, a profile change or a pull
+  to refresh.
+- What an agent is doing comes live from its session's activity, not from the roster: idle, "working", or
+  "working · N sub-tasks". The roster carries only the pause, which wins: "paused · <reason>".
+
+### Agents list
+
+- The first row is Sesori: its mark, "Orchestrator · <state>", or "restarting" while it has no orchestrator session.
+  Tapping it goes back to Sesori's chat.
+- Each agent row, oldest first: initials, name, then harness display name, state and, when it has an enabled scheduled
+  duty, "next: <when>" for the earliest one. Script checks never count as a next fire. A label shows as a tag. When the
+  calendar cannot be read, agents still list, without next fires.
+- A footer says Sesori creates, retires and assigns agents.
+
+### Agent page
+
+- The title is the agent's name (the opener's name while loading), with "<harness> · <state>" under it. Tabs are
+  Messages, Work and Skills; it opens on Messages.
+- Messages: the exchange oldest first, each led by the speaker ("Sesori" or the agent, written literally even with
+  Markdown characters), Markdown rendered with links and images inert, selectable. An undelivered message says "Not
+  delivered yet". An empty exchange says so. The "Ask Sesori about <name>" button sits below.
+- Work: open items (name, summary, "N of M done" and their sub-tasks, selectable), a Recurring section for the duties
+  the agent owns, its watched pull requests (open ones, then a merged fold), then "Done · N", folded until Show. A
+  recurring row shows its cadence, then "off" when disabled or "next <when>" for an enabled scheduled duty. A script
+  duty reads "Checks every N min". A pull request row opens the same detail card as Sesori's PRs tab (stage, reasons,
+  Open on GitHub, auto-merge, Stop watching); rows do not regroup under the user's finger. Work items themselves open
+  nothing. With nothing at all the tab says "No work yet."
+- Skills: Instructions first (collapsible Markdown), then "<name>'s own" skills, then "From everyone". An own skill's
+  subtitle says it is shared with other agents, or when the agent learned it, else its description. A skill row opens
+  its text in a bottom sheet. With none of these the tab says the agent has no skills yet.
+- An agent not in the open profile shows "This agent is gone." with no Retry.
+
+### Ask Sesori about an agent
+
+- The button appends "About <name>: " to whatever Sesori's composer already holds; nothing is sent. The page then
+  returns to Sesori's chat on its Chat tab, closing the Agents list (or the Settings page) it was opened from.
+- While Sesori restarts there is no orchestrator session, so the draft is not kept; the chat itself says it is
+  restarting.
+- On desktop the agent page opens inside the side panel's Agents tab through a nested navigator, so the chat stays in
+  view; Ask Sesori fills the visible composer and focuses it. A talk fold in Sesori's chat opens that agent's page on
+  Messages in the panel, revealing a hidden panel; a window too narrow for the panel opens it over the chat. On the
+  phone the same talk link pushes the agent page above the chat.
+
+### Calendar
+
+- Label chips ("All" plus each label in use) filter both the agenda and Checks. A selected label that disappears
+  falls back to All.
+- Days with fires get a heading ("Today · <day>", "Tomorrow · <day>", else the date); each fire shows the duty's name,
+  owner (agent name, or Sesori) and local time, with a short cadence tag (once, daily, weekdays, weekly, hourly or
+  every N h). The span is the next 14 days from the bridge's now. Past fires are not listed; an overdue duty shows once
+  at its due time. Disabled duties have no fires.
+- Checks lists enabled script duties apart, each "<owner> · Checks every N min", since their fire times are not known
+  ahead. There is no Week view.
+- A cadence names its zone's city ("Every day at 9:00 AM (Bucharest)") only when the duty's next fire does not land on
+  the schedule's time of day on the phone's clock. An unknown cadence asks for a newer app.
+- Empty: "Nothing is planned for the next two weeks." A footer says agents manage these and the user asks Sesori.
+
+### Other entry points
+
+- Settings' Check-ins and Skills pages (Sesori section) list agents whose rows open the same agent page; its Ask Sesori
+  closes back to the chat.
+- The profile sheet shows "Sesori + N agents · N skills" per profile ("Sesori alone" with no agents). The counts come
+  with Sesori's state (`SesoriProfileSummary.agentCount`/`skillCount`, required on the wire), so a new agent or skill
+  shows at the next reload of that state.
+
+## Regression Levels
+
+| Level | Boundary | Plugins | Platforms | Added coverage |
+|---|---|---|---|---|
+| L1 Smoke | Not included | Not included | Not included | Not included |
+| L2 Routine | Automated | None | None | Cubits: `agents_cubit_test`, `agent_detail_cubit_test`, `calendar_cubit_test` (activity, turn-end reloads, profile switch, failed first load versus kept data, Ask Sesori unless restarting, PR-only reloads, day grouping and checks). Views: `sesori_agents_views_test`, `duty_schedule_formatter_test`. Wire: `sesori_calendar_test`. Bridge routes and counts: `sesori_agent_service_test`, `duty_service_test`, `learning_service_test`, `sesori_message_service_test`, `work_list_service_test`, `sesori_setup_service_test`. Entry points: `sesori_settings_views_test`, `desktop_sesori_screen_test`, `sesori_home_widgets_test`. |
+| L3 Release | Client end to end | Representative | Headless iOS simulator; macOS for the desktop panel | With a profile that has two agents (one paused, one with a label), scheduled and script duties, work with sub-tasks, a watched PR and skills: open Agents, an agent page on each tab and Calendar and check the rows above; let an agent finish a turn and see Agents and its page update; Ask Sesori lands "About <name>: " after an existing draft and returns to Chat; open a PR row's card and Open on GitHub. On macOS: the agent page in the panel's Agents tab, Ask Sesori focusing the composer, and a chat talk fold opening the page. |
+| L4 Extended | Client end to end | Representative | Headless iOS simulator | Switch profiles with each screen open; reconnect after changing duties while the app was away; a failed refresh keeping data; Ask Sesori while Sesori restarts; a duty in a far time zone and across a daylight saving change; a label that disappears while selected; an agent retired while its page is open; long names and the largest text size. |
+| L5 Full | No additional coverage | No additional coverage | No additional coverage | No additional coverage |
+
+## Exploration Guidance
+
+- Vary which entry opens the agent page: the Agents list, a talk fold in the chat, Settings' Check-ins or Skills, and
+  on desktop the panel.
+- Change state from Sesori's chat (create, pause or resume an agent, add a duty or a skill) and watch which screens
+  follow without a refresh.
+- Try zones whose offset puts the next fire on another day or hour of the phone's clock.
+
+## Failure Signals
+
+- A screen shows another profile's agents or duties, or a stale load overwrites a newer one.
+- An agent stays "idle" while its session runs, or a paused agent shows its activity instead of the pause.
+- Agents or an agent page needs a manual refresh after a turn ends.
+- Ask Sesori sends a message, replaces the existing draft, or leaves the user on the agent page or Agents list.
+- Script checks appear as dated fires or as an agent's next fire; a past fire, or a disabled duty's fire, is listed.
+- A cadence omits the zone when the fire lands at another local time, or names it when it does not.
+- Skills are out of order (instructions, own, everyone), or a failed refresh blanks a shown page.
+- On desktop, an agent page opens full window while the panel fits, or the panel loses the page on a tab switch.
+
+## Known Limitations
+
+- Everything here is read-only; the user changes agents, duties and skills only by asking Sesori.
+- The Calendar refreshes only on reconnect, profile change and pull to refresh.
+- A check whose script keeps failing shows only as the `dutyScriptFailing` card in Sesori's chat; neither the Calendar
+  nor the agent page marks it, since the wire carries no failing state per duty.
+- A work item's origin is not on the wire, so the page does not show it. Sesori's built-in skills and unsharing a
+  skill are not shown.
+- The profile sheet's counts update only when Sesori's state reloads.
+
+## Sources
+
+- `client/app/lib/features/sesori/sesori_agents_screen.dart`
+- `client/app/lib/core/routing/app_router.dart`, `client/module_core/lib/src/routing/app_routes.dart`
+- `client/module_app_ui/lib/src/features/sesori/sesori_agents_view.dart`
+- `client/module_app_ui/lib/src/features/sesori/sesori_agent_view.dart`
+- `client/module_app_ui/lib/src/features/sesori/sesori_calendar_view.dart`
+- `client/module_app_ui/lib/src/features/sesori/sesori_agent_parts.dart`
+- `client/module_app_ui/lib/src/features/sesori/duty_schedule_formatter.dart`
+- `client/module_app_ui/lib/src/features/sesori/sesori_agent_links.dart`
+- `client/module_app_ui/lib/src/features/session_detail/widgets/agent_talk_row.dart`
+- `client/module_app_ui/lib/src/features/sesori/sesori_profile_sheet.dart`
+- `client/module_core/lib/src/cubits/agents/agents_cubit.dart`
+- `client/module_core/lib/src/cubits/agent_detail/agent_detail_cubit.dart`
+- `client/module_core/lib/src/cubits/calendar/calendar_cubit.dart`
+- `client/module_core/lib/src/services/sesori_agents_service.dart`
+- `client/module_core/lib/src/repositories/agents_repository.dart`, `calendar_repository.dart`
+- `client/module_core/lib/src/api/agents_api.dart`, `calendar_api.dart`
+- `client/desktop/lib/features/sesori/desktop_sesori_side_panel.dart`
+- `client/app/lib/features/settings/check_ins_settings_screen.dart`, `skills_settings_screen.dart`
+- `bridge/app/lib/src/routing/get_agents_handler.dart`, `get_agent_messages_handler.dart`,
+  `get_agent_work_handler.dart`, `get_agent_skills_handler.dart`, `get_calendar_handler.dart`
+- `bridge/app/lib/src/services/duty_service.dart` (`calendar`, `_fires`)
+- `bridge/app/lib/src/services/sesori_setup_service.dart` (profile counts)
+- Tests: `client/module_core/test/cubits/{agents,agent_detail,calendar}/`,
+  `client/module_app_ui/test/features/sesori/sesori_agents_views_test.dart`,
+  `client/module_app_ui/test/features/sesori/duty_schedule_formatter_test.dart`,
+  `client/desktop/test/features/sesori/desktop_sesori_screen_test.dart`,
+  `client/module_app_ui/test/features/settings/sesori_settings_views_test.dart`,
+  `shared/sesori_shared/test/models/sesori_calendar_test.dart`,
+  `bridge/app/test/bridge/services/duty_service_test.dart`, `sesori_setup_service_test.dart`
+- `.plan/active/sesori-pivot/TRACKER.md` rows 22 and 24

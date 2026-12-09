@@ -25,7 +25,7 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
 | `list_task_runs` | A task's newest runs, newest first, with the start of each run session's final reply. |
 | `get_task_run_transcript` | One run's session as text, newest page first, about 20,000 characters a page, with a `page` cursor to older messages. Archived run sessions work. |
 | `create_task` | Proposes a new text task in the caller's project (or `project_id`) with the caller's harness; worktree off, fast mode off, default agent. An optional `command` runs before each run's prompt. |
-| `update_task` | Proposes changes to name, prompt text (or a command task's arguments), schedule, time zone, missed-run policy, run mode, model, effort and approval mode. Left-out or empty fields keep their value, so an agent cannot clear a command's arguments (the app can). The request lists only fields that differ from the task, which the app shows as a table: the label in its own column, the old value struck through with a red line above the new one. A prompt change shows as a git-style line diff (removed lines red, added lines green, two unchanged lines around each change and an `@@` line for the rest); in each run of removed lines followed by added ones, the first removed line pairs with the first added one and so on, and the words a pair changed get a stronger tint, unless the pair shares no word. The bridge lists those words on the fence line (`diff words=<line>:<start>-<end>,...`). An older app ignores the word list and shows the field rows as plain struck-through lines and the diff without word marks. `command` sets or replaces the shell command each run runs first and `remove_command: true` removes it; passing both is an argument error, and a task that runs a slash command cannot take one. |
+| `update_task` | Proposes changes to name, prompt text (or a command task's arguments), schedule, time zone, missed-run policy, run mode, model, effort and approval mode. Left-out or empty fields keep their value, so an agent cannot clear a command's arguments (a v1.16 app's task editor can). The request lists only fields that differ from the task, which the app shows as a table: the label in its own column, the old value struck through with a red line above the new one. A prompt change shows as a git-style line diff (removed lines red, added lines green, two unchanged lines around each change and an `@@` line for the rest); in each run of removed lines followed by added ones, the first removed line pairs with the first added one and so on, and the words a pair changed get a stronger tint, unless the pair shares no word. The bridge lists those words on the fence line (`diff words=<line>:<start>-<end>,...`). An older app ignores the word list and shows the field rows as plain struck-through lines and the diff without word marks. `command` sets or replaces the shell command each run runs first and `remove_command: true` removes it; passing both is an argument error, and a task that runs a slash command cannot take one. |
 | `pause_task`, `resume_task`, `run_task_now` | Propose pausing, resuming or running a task once now. |
 | `send_page` | Shows the user a page: a title, an optional intro, and sections with headings, Markdown bodies, images and single, multiple or text questions. Returns at once; the answer arrives as a notice. |
 | `schedule_wakeup` | Sets a wake-up for the caller's root session: a label, a prompt and `when` (`in` or `every` N minutes, or `daily`, `weekdays` or `weekly` at `HH:MM` in `time_zone`, default the bridge computer's), and an optional `command` to run first. Needs no approval unless it runs a command outside Approve everything. |
@@ -150,8 +150,8 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   `folder` and `limit` are applied after that, paging by 500 until `limit` match or the catalog ends. An unknown
   harness id is refused. `folder` matches its catalog project, resolved the way opening a folder does without opening
   it, or a session's own folder exactly, so a worktree folder the list shows finds that session; a relative one is
-  refused. Running is the Running filter's rule. `rescan: true` first rescans every harness that can import (as the
-  app's pull-to-refresh does; a harness already importing is scanned again once that import ends) and waits up to
+  refused. Running is the Running filter's rule. `rescan: true` first rescans every harness that can import
+  (`rescanAll`; a harness already importing is scanned again once that import ends) and waits up to
   30 s; a rescan still going is named at the top of the result and keeps running. An agent is refused.
 - `create_agent_from_session` makes the named session the new agent's one conversation: it checks name, label, role
   and the session's harness as `create_agent` does, refuses an unknown session, a subagent session, an archived one and
@@ -500,8 +500,9 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   stored under Approve everything asks again at its time once the session no longer does: Allow runs it and is
   remembered, so later times never ask; Reject cancels the wake-up and tells the session. Wake-ups without a command
   never ask.
-- A task can carry a shell command, set only through `create_task` or `update_task` and the user's Allow; the app
-  shows it read-only on the task page and its edits keep it, except an edit to a slash-command prompt, which drops it.
+- A task can carry a shell command, set only through `create_task` or `update_task` and the user's Allow; v1.16
+  apps show it read-only on the task page and their edits keep it, except an edit to a slash-command prompt, which
+  drops it.
   The request shows it fenced like a wake-up's, with invisible characters as codes: "Runs this command before each
   run's prompt" for a create, resume or run now, and for an update "Adds a command", a `diff` of the old and new
   command (its changed words marked as in a prompt diff), or "Stops running this command". Allow is stale once the command differs from the one the request showed.
@@ -526,17 +527,17 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
 - Sessions carry their wake-ups (`Session.wakeUps`: id, next time, label, whether it repeats or runs a command) and
   their arming (`Session.arming`). A session is armed by its soonest pending wake-up or by the next run of an enabled
   same-session task that continues in it, whichever comes first; an archived session is never armed. Every schedule,
-  cancel, fire and advance of a wake-up, and every task edit, pause, resume, delete, fire or new target, republishes
-  the affected session. Older bridges omit both fields: no wake-ups and `unreported` arming, so the app keeps its
-  plain task mark. `POST /session/wake-up/cancel` lets the user cancel any of a root session's wake-ups, repeating
-  ones included, and answers with the updated session, also when the wake-up was already gone.
+  cancel, fire and advance of a wake-up, and every task edit, pause, resume, delete, fire or new target, republishes the
+  affected session. Older bridges omit both fields: no wake-ups and `unreported` arming. Only v1.16 apps read the
+  arming, for their session rows' mark. `POST /session/wake-up/cancel` lets the user cancel any of a root session's
+  wake-ups, repeating ones included, and answers with the updated session, also when the wake-up was already gone.
 - In the app, a session with wake-ups shows an alarm chip in its composer's model row, "Wakes <time>" for the
   soonest one (the glyph alone on touch rows). The chip grows in beside the pickers as it fades up and folds away when
   the last wake-up goes; nothing above the composer moves. Its menu lists each wake-up with its label, time, a repeat
   or alarm glyph and a terminal glyph when it runs a command, and a Cancel button that closes the menu and cancels
   it. A failed cancel says so and keeps the wake-up. Older bridges send no wake-ups, so the chip never offers them.
-- The `pr_monitor` group's watches, their reports, auto-merge and its Allow cards, `configure_pr_monitor`, and the
-  app's row mark, session header button and Pull requests list are covered in [pull request monitor](pull-request-monitor.md).
+- The `pr_monitor` group's watches, their reports, auto-merge and its Allow cards, `configure_pr_monitor`, and
+  Sesori's PRs tab are covered in [pull request monitor](pull-request-monitor.md).
 - Settings (phone and desktop) shows an Agent tools section after the connected bridge's settings when the bridge
   sends the master switch and its groups: a "Sesori tools" master switch, then one switch per group with its title
   and summary, and a note that changes apply to sessions started or resumed afterwards. With the master off the

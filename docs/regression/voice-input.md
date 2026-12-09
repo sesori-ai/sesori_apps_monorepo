@@ -52,7 +52,7 @@ the server. Desktop always uses the server.
   before deletion and is serialized so it cannot send twice; a refused/invalid submission retains the recording.
   Deletion remains best-effort and logs failures.
 - On touch, the release decides the ending. Releasing sends everything the
-  box holds as soon as the words arrive, on the session screen and the new-session screen alike. Sliding onto the
+  box holds as soon as the words arrive, in any session's chat, Sesori's included. Sliding onto the
   pencil (far left in both input modes; it arms at 90% of the way from the hold point and fills solid) puts the words
   in the box. Sliding up out of the pill reddens it continuously and arms 64 px above its top edge with a haptic tick
   and "Release to cancel"; sliding back restores it, and cancelling keeps what the box held.
@@ -170,7 +170,7 @@ the server. Desktop always uses the server.
 - Sliding up to cancel fades the words with the finger, to 40% at the arm line, and coming back restores them. A cancel
   fades them with a 12 px drop. Reduced motion removes the movement and keeps the fades. Word fades and brightening run
   on the words' own clock, so they keep their length under iOS Reduce Motion and Android's Remove animations alike.
-- A sent dictation's words glide to its bubble, in session detail and in a new session's launch view. The bubble is built
+- A sent dictation's words glide to its bubble in session detail. The bubble is built
   hidden, the list rises for its row as the words come down, and the bubble shows under the words once they have landed
   on it, so there is one copy throughout; as they fade they stay on it, if the working row is lifting it by then. If no
   bubble is built within five frames, the words glide to where it will rest, right-aligned above the composer and above
@@ -202,7 +202,7 @@ the server. Desktop always uses the server.
   listening the mic and send merge into a wide `Send ↑` that covers the mic's place, so a second click needs no mouse
   movement; the options give way to a pencil and an X with tooltips, the hint reads "Enter to send", and the composer
   does not resize. Clicking the wide Send or pressing Enter sends everything the box holds as one message once the
-  words arrive, on the session screen and the new-session screen alike, and inserts no newline. The pencil or
+  words arrive, in any session's chat, and inserts no newline. The pencil or
   Shift+Enter puts the words in the box. The X or Escape cancels and keeps what the box held. Keys work only while focus
   is inside the composer. While transcribing, the wide Send stays dimmed and inert, the pencil is gone, and the X or
   Escape stops the work. The rules above for empty, short, cut-off, retried and refused dictations apply. Clicking

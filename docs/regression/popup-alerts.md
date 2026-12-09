@@ -34,8 +34,8 @@ and render above the current route, below the top navigation bar.
   upward swipe dismissal remains available alongside close and automatic dismissal.
 - Presented alerts expose a live region so assistive technology can announce
   transient feedback.
-- An alert may carry an action and its own duration. The Archived alert offers Undo and stays for
-  the whole undo window instead of the three-second default; pressing Undo dismisses it.
+- An alert may carry an action and its own duration. The linked-computer alert offers Switch and
+  stays eight seconds instead of the three-second default; pressing Switch dismisses it.
   The composer's notices that an attachment wasn't added stay five seconds:
   past the 50 MB limit, turned away for any other reason, an image format it
   can't read, or a pick or paste that failed. Its other notices keep the

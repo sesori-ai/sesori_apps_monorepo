@@ -355,7 +355,7 @@ sub-agent parts.
   announced after a bridge restart with the sub-agent's description as its
   title, until the resumed run's notification or the process's exit idles it.
   Failure signal: the composer's sub-agent pill, the transcript's sub-agent
-  row or the session list count fewer running sub-agents than the stop
+  row or the bridge's session list count fewer running sub-agents than the stop
   dialog, including after a resume that follows an idle shutdown, stop or
   bridge restart. A part appears only once its input names the description
   and prompt, never with placeholder text. On replay the same parts render from the

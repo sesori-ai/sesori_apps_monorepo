@@ -1,0 +1,167 @@
+# Sesori Questions And To-dos
+
+## Capability
+
+Sesori's orchestrator files question pages and To-dos for the user in its profile's inbox
+([Sesori MCP](sesori-mcp.md) owns the tools, routes, storage, counts event and the notices back to Sesori). The app
+shows them in the Questions and To-dos tabs of Sesori's home: the user answers a page in one tap or on the shared
+question page, and settles a To-do as Done or Reject, or sends it back to Refine. Every answer and outcome goes back
+to Sesori's chat. On desktop the side panel hosts the same views without their heading; see
+[desktop cockpit shell](desktop-cockpit-shell.md). The phone shell, its tab bar and profile switching are in
+[Sesori home and first run](sesori-home-and-first-run.md).
+
+## Required Behavior
+
+### Lists and counts
+
+- `InboxCubit` loads `GET /inbox?profile=<id>` for the open profile: on open, on a profile switch (showing loading,
+  and dropping a load still on its way for the old profile), on every reconnect after the first, on each
+  `sesori.inbox.counts` event for that profile, after every send, and when a question page closes. Only the newest
+  load lands. A failed first load shows "Couldn't load them from your computer." with Retry; a failed reload keeps
+  the shown lists.
+- Waiting pages and open To-dos sort by priority (Urgent, High, Normal, Whenever; an unknown one last), then oldest
+  first. The settled items the bridge returns (its 50 newest of each) show below.
+- The tab bar's Questions and To-dos badges come from the bridge's counts (`SesoriHomeCubit`); each tab's heading
+  shows "<n> open" from its loaded list and hides the pill while loading or failed. The desktop panel leaves the
+  heading out, because its tab strip names and counts the tabs.
+- With nothing waiting, a tab says "No questions wait for you." or "No To-dos wait for you."; the line stays above
+  the Answered or Closed section when settled items exist. Rows grow in and out as items come and go, and a page or
+  To-do that settles leaves its waiting row and appears as a new settled row.
+
+### Questions tab
+
+- A waiting card shows the priority tag (Urgent filled, with a heavier card edge), then "from <agent>" when Sesori
+  filed it for an agent, the time, "<n> questions" when there are several, and "Updated" when Sesori changed it;
+  then the title.
+- One-tap answers show only when the card can show the whole page: no intro, one section with no heading, body or
+  images, holding one single-choice question without images and with 1 to 3 options, none with a description, an
+  image or Recommended. The card then shows the question's title (when it differs from the page title) and body as
+  Markdown, with links opening on the web, one button per option, and "Reply…". Other pages show Answer.
+- A one-tap answer sends that option for the revision the card showed, without opening the page. While it is in
+  flight, the tapped button spins and the card and its other buttons are disabled. Accepted, the card moves to
+  Answered with the option's label. Already settled elsewhere, the reload shows how. A page Sesori changed meanwhile
+  says "Sesori updated this question, so your answer wasn't sent. Check it and answer again." and shows the new
+  version; a refused or failed send says "Couldn't reach your computer. Try again." The note goes once the page
+  leaves the waiting list.
+- Answer, "Reply…" and a tap on the card open the shared question page, titled with the page title and "From
+  <agent>" when it has one. The lists load again when the page closes.
+- Answered rows show the title and how the page settled: the one answer's text or option labels, or "<n> answers"
+  ("No answers" for an empty submit); "Rejected" with the user's note; or "Withdrawn by Sesori · <reason>". A row
+  opens the page read-only with the answers filled in.
+
+### The question page from Questions
+
+The page itself, its layout, drafts, images, numbering, read-only states and settled-elsewhere handling are shared
+with agent session pages; see [agent question pages](questions-and-permissions.md#agent-question-pages). Pages from
+Questions use `InboxQuestionPageSource`, where session pages use `AgentQuestionPageSource`:
+
+- The first lookup of a waiting page that the user has not opened calls `POST /inbox/page/open`, then looks the page
+  up again. From then on Sesori can no longer add questions to it (`add_to_question_page` is refused); Sesori can
+  still replace it with `update_question_page` or withdraw it.
+- Answers are partial: Submit never blocks on a required question. With any question unanswered it asks "Submit
+  with <n> unanswered question(s)?" first, and a fully answered page sends at once.
+- Each submit names the revision of the version the user saw. A page Sesori updated since is refused as changed:
+  the page reloads with the kept answers and "This page was updated. Your answers are kept; check them before you
+  send." A withdrawn page turns read-only with "Withdrawn by Sesori · <reason>".
+- Reject page takes an optional note for Sesori (`POST /inbox/page/reject`), as described in
+  [agent question pages](questions-and-permissions.md#agent-question-pages).
+- There is no live settled-elsewhere signal: a page answered on another surface or withdrawn while open shows so
+  only when a submit or reject is refused, or the page is looked up again (for example after a reconnect).
+- Inbox pages report no product analytics; `question_page_finished` is for agent session pages only.
+
+### To-dos tab
+
+- An open row shows the title and a one-line summary as plain text (Sesori's `summary`, or the first non-empty line
+  of the details without Markdown marks), then tags: priority, "for <agent>", and "Refining" while the user's
+  refine request waits, otherwise "Updated" when Sesori changed it.
+- Under "Closed", settled To-dos (newest first) show who closed them instead of tags: "Done", "Done · note",
+  "Rejected", "Rejected · note" or "Withdrawn by Sesori · <reason>".
+- A row opens the To-do: a sheet on the phone, a dialog under a pointer, and a page inside the desktop panel's
+  To-dos tab. It shows the tags, the title and details as selectable Markdown with tappable links (a link the app
+  won't open answers with "This link can't be opened"), and the last refine request ("Refine · note" or "You asked
+  Sesori to refine this") with Sesori's reply, or "Sesori updated the To-do." when it answered without one.
+- An open To-do has one multi-line "Note (optional)" field above Done, Reject and Refine; each button sends the
+  note. Done needs no note and no confirmation. A note over 4,000 characters once trimmed is pointed out under the
+  field and not sent. While a send is in flight, its button spins and the others and the field are disabled.
+- Done and Reject close the detail once the bridge takes them, and only the detail's own route. Refine keeps it open,
+  clears the note, and shows the request with a Refining tag; a failed Refine keeps the note.
+- A failed send says "Couldn't reach your computer. Try again." and keeps the To-do open. A To-do Sesori closed
+  first stays open on how it closed with "This To-do is already closed.", for Done, Reject and Refine alike.
+- An open detail follows the list: it turns read-only when the To-do settles, says "This To-do is no longer in this
+  profile's To-dos." and hides its actions when the lists drop it, and disables its actions with a reason while the
+  lists load ("Your To-dos are loading…") or failed ("Couldn't load your To-dos…" with its own Retry).
+- A closed To-do opens read-only with its outcome.
+
+### Answers and outcomes reaching Sesori
+
+- Each accepted answer, reject or To-do outcome reaches Sesori's chat as one `pagesAnswered` notice, steered into a
+  running turn where the harness can, delivered at least once; a Refine reaches it as a `todoQuestion` notice. The
+  bridge side is in [Sesori MCP](sesori-mcp.md).
+- In Sesori's chat, the "Your answers went to Sesori" card opens the one page it names from the Answered list; for
+  several pages, or one the list no longer holds, it shows the Questions tab. The "You sent “<title>” back to refine"
+  card opens that To-do, or the To-dos tab when the lists no longer hold it. The phone and desktop shells provide
+  these through `SesoriChatActions`; an ordinary session's chat shows the cards plain.
+
+## Regression Levels
+
+| Level | Boundary | Plugins | Platforms | Added coverage |
+|---|---|---|---|---|
+| L1 Smoke | Client end to end | Representative | Headless iOS simulator | Sesori files a page and a To-do; both appear in their tabs with counts; answering the page in one tap moves it to Answered. |
+| L2 Routine | Automated | None | Not included | `inbox_cubit_test`, `inbox_question_page_source_test`, `inbox_repository_test`, `pending_page_cubit_test`, `sesori_inbox_views_test`, `question_page_screen_test`, `sesori_notice_test`, and the bridge's `inbox_service_test` and `sesori_inbox_migration_test`: ordering, reload triggers, one-tap eligibility and refusals, open-then-reload, revisions and changed pages, partial submit, To-do actions, note limit, stale and gone details, and the chat cards' fallbacks. |
+| L3 Release | Client end to end | Representative | Headless iOS simulator | A multi-question page opened from Answer, submitted partially with the unanswered prompt; a page rejected with a note; a settled page reopened read-only from Answered and from the chat card; Done, Reject with a note, and Refine answered by Sesori's `update_todo`; urgent ordering. |
+| L4 Extended | Client end to end | Representative | Headless iOS simulator | Sesori updates a page while it is open (changed reload with kept answers) and while its card is shown (one-tap refused as changed); Sesori withdraws an open page and an open To-do; the same item settled on a second client first; bridge offline during a one-tap answer and a To-do send; profile switch with a To-do open; reconnect reloads. |
+| L5 Full | No additional coverage | Not included | Not included | No additional coverage. |
+
+## Exploration Guidance
+
+- Vary page shapes around the one-tap rule: 3 versus 4 options, an option with a description or Recommended, a
+  section heading, an intro, an image.
+- Settle the same item from two places in different orders: one-tap and the open page, two clients, Sesori's
+  withdraw racing the user's Done.
+- Use long and Markdown-heavy To-do titles and details, links of allowed and refused schemes, and notes near the
+  4,000-character limit.
+- Switch profiles or drop the connection with a send in flight.
+
+## Failure Signals
+
+- A page Sesori adds questions to after the user opened it, or answers applied to content the user didn't see.
+- A one-tap answer sent for a page whose card did not show all of it.
+- An inbox page refusing Submit because a required question is unanswered.
+- A To-do detail closing a different route, or closing after a refused or failed send.
+- Lists or counts that stay stale after an answer, a reconnect or a profile switch, or another profile's items
+  showing.
+- A chat card opening the wrong page or To-do, or doing nothing when the item is no longer listed.
+- An answer or outcome never reaching Sesori, or reaching it twice without a crash in between.
+
+## Known Limitations
+
+- An open inbox page has no live settled-elsewhere or updated signal; it learns on a refused send or its next
+  lookup.
+- Answered and Closed are not collapsed or paged; they show the bridge's 50 newest settled items of each kind.
+- Inbox pages and To-dos report no product analytics events.
+
+## Sources
+
+- `client/module_app_ui/lib/src/features/sesori/sesori_inbox_views.dart`
+- `client/module_app_ui/lib/src/features/sesori/sesori_chat_actions.dart`
+- `client/module_app_ui/lib/src/features/session_detail/widgets/sesori_notice_card.dart`
+- `client/module_app_ui/lib/src/features/session_detail/question_page/question_page_screen.dart`
+- `client/module_core/lib/src/cubits/inbox/inbox_cubit.dart`
+- `client/module_core/lib/src/cubits/session_detail/pending_page_cubit.dart`
+- `client/module_core/lib/src/services/question_page_source.dart`
+- `client/module_core/lib/src/services/inbox_question_page_source.dart`
+- `client/module_core/lib/src/services/agent_question_page_source.dart`
+- `client/module_core/lib/src/repositories/inbox_repository.dart`
+- `client/app/lib/features/sesori/sesori_home_screen.dart`
+- `client/desktop/lib/features/sesori/desktop_sesori_side_panel.dart`
+- `bridge/app/lib/src/services/inbox_service.dart`
+- `bridge/app/lib/src/routing/open_inbox_page_handler.dart`, `submit_inbox_page_handler.dart`,
+  `reject_inbox_page_handler.dart`, `settle_todo_handler.dart`, `ask_todo_handler.dart`, `get_inbox_handler.dart`
+- Tests: `client/module_core/test/cubits/inbox/inbox_cubit_test.dart`,
+  `client/module_core/test/services/inbox_question_page_source_test.dart`,
+  `client/module_core/test/repositories/inbox_repository_test.dart`,
+  `client/module_app_ui/test/features/sesori/sesori_inbox_views_test.dart`,
+  `client/module_app_ui/test/features/session_detail/question_page/question_page_screen_test.dart`,
+  `bridge/app/test/bridge/services/inbox_service_test.dart`
+- Plans: `.plan/active/sesori-pivot/TRACKER.md` row 21 (21a #3059, 21b #3060);
+  `.plan/active/sesori-pivot-feedback/TRACKER.md` rows 7, 8, 8.e and 8.f
