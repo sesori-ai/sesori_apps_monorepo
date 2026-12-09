@@ -18,6 +18,9 @@ class GetPullRequestWatchesHandler({required final SessionViewService _sessionVi
     if (profileId != null && profileId.isEmpty) {
       return buildErrorResponse(request: request, status: 400, message: "Bad Request: empty profile");
     }
-    return buildOkJsonResponse(request: request, body: await _sessionViews.pullRequestWatches(profileId: profileId));
+    return buildOkJsonResponse(
+      request: request,
+      body: await _sessionViews.pullRequestWatches(profileId: profileId),
+    );
   }
 }

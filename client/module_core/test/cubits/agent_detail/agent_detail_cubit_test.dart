@@ -242,7 +242,10 @@ void main() {
 
     when(() => pullRequestWatchRepository.listProfileWatches(profileId: "main")).thenAnswer(
       (_) async => ApiResponse.success([
-        _listed(sessionId: "seo-session", watch: _seoWatch.copyWith(status: const PullRequestWatchStatus.ready())),
+        _listed(
+          sessionId: "seo-session",
+          watch: _seoWatch.copyWith(status: const PullRequestWatchStatus.ready()),
+        ),
       ]),
     );
     events.add(SseEvent(data: const SesoriSseEvent.pullRequestWatchesChanged()));

@@ -1,6 +1,5 @@
 import "dart:async";
 
-
 import "package:mocktail/mocktail.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
