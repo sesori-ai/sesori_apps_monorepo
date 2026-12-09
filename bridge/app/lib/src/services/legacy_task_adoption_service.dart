@@ -77,7 +77,7 @@ class LegacyTaskAdoptionService({
     try {
       adopted = await _duties.transaction(action: () => _adoptAll(preferredProfileId: preferredProfileId));
     } on Object catch (error, stackTrace) {
-      Log.w("Could not adopt the scheduled tasks as duties", error, stackTrace);
+      Log.e("Could not adopt the scheduled tasks as duties", error, stackTrace);
       return 0;
     }
     if (adopted.count + adopted.alreadyAdopted > 0) {
@@ -100,6 +100,8 @@ class LegacyTaskAdoptionService({
   /// is, since a duty follows 2.0's approval rule. One whose command was lost
   /// with its project is adopted off. A task an earlier build already
   /// adopted, which it only turned off, is deleted without a second duty.
+  /// Each task lands in its own savepoint, so one that fails is logged and
+  /// stays a task while the rest are adopted.
   Future<_Adopted> _adoptAll({required String? preferredProfileId}) async {
     const nothing = (count: 0, alreadyAdopted: 0, targetSessionIds: <String>{});
     final profiles = await _profiles.listProfiles();
@@ -112,11 +114,17 @@ class LegacyTaskAdoptionService({
     final tasks = await _tasks.listUncompleted();
     if (tasks.isEmpty) return nothing;
     final setUpAt = profiles.map((profile) => profile.createdAt).reduce((a, b) => a.isBefore(b) ? a : b);
-    final adoptedEarlier = {
-      for (final listed in profiles)
-        for (final duty in await _duties.ofProfile(profileId: listed.id))
-          if (duty.template.summary?.startsWith(_origin) ?? false) (name: duty.name, at: duty.createdAt),
-    };
+    final duties = [for (final listed in profiles) ...await _duties.ofProfile(profileId: listed.id)];
+    // Every adoption takes all the tasks there are, so a task made before the
+    // last one was taken by it, even if an earlier build only turned it off
+    // and the user turned it back on.
+    final lastAdoptionAt = duties
+        .where((duty) => duty.template.summary?.startsWith(_origin) ?? false)
+        .map((duty) => duty.createdAt)
+        .fold<DateTime?>(null, (latest, at) => latest == null || at.isAfter(latest) ? at : latest);
+    // An earlier build stamped the task it turned off and the duty it made
+    // with the same instant, whatever the duty was renamed or reworded to.
+    final dutyCreatedAts = {for (final duty in duties) duty.createdAt};
     final now = _clock.now();
     var count = 0;
     var alreadyAdopted = 0;
@@ -126,46 +134,24 @@ class LegacyTaskAdoptionService({
       final name = _unframed(
         text: _cut(text: definition.name.trim(), max: DutyService.maxNameLength),
       );
-      if (task.targetSessionId case final sessionId?) targetSessionIds.add(sessionId);
-      // An earlier build stamped the task it turned off and the duty it made
-      // with the same instant.
-      if (!task.enabled && adoptedEarlier.contains((name: name, at: task.updatedAt))) {
+      final takenEarlier =
+          (lastAdoptionAt != null && task.createdAt.isBefore(lastAdoptionAt)) ||
+          (!task.enabled && dutyCreatedAts.contains(task.updatedAt));
+      if (takenEarlier) {
         await _tasks.delete(taskId: task.id);
+        if (task.targetSessionId case final sessionId?) targetSessionIds.add(sessionId);
         alreadyAdopted++;
         continue;
       }
-      final since = task.createdAt.isAfter(setUpAt);
-      final folder = await _commandFolder(task: task);
-      final asked = !since && definition.approvalMode != TaskApprovalMode.approveAll;
-      final commandLost = task.command != null && folder == null;
-      await _duties.create(
-        profileId: profile.id,
-        ownerAgentId: null,
-        name: name,
-        label: null,
-        cadence: DutyCadence.scheduled(schedule: definition.schedule, timeZone: definition.timeZone),
-        template: WorkTemplate(
-          name: name,
-          summary: _cut(
-            text: _originOf(task: task, folder: folder, asked: asked, since: since),
-            max: WorkListService.maxSummaryLength,
-          ),
-          details: switch (_promptText(prompt: definition.prompt)) {
-            final text? => _cut(text: text, max: WorkListService.maxDetailsLength),
-            null => null,
-          },
-          subtasks: const [],
-          command: switch ((task.command, folder)) {
-            (final command?, final folder?) => WorkCommand(command: command, workingDirectory: folder),
-            _ => null,
-          },
-        ),
-        enabled: task.enabled && !asked && !commandLost,
-        nextDueAt: _nextDueAt(task: task, now: now),
-        needsReassignment: true,
-        now: now,
-      );
-      await _tasks.delete(taskId: task.id);
+      try {
+        await _duties.transaction(
+          action: () => _adoptOne(task: task, name: name, profileId: profile.id, setUpAt: setUpAt, now: now),
+        );
+      } on Object catch (error, stackTrace) {
+        Log.e("Could not adopt scheduled task ${task.id} as a duty; it stays a task", error, stackTrace);
+        continue;
+      }
+      if (task.targetSessionId case final sessionId?) targetSessionIds.add(sessionId);
       count++;
     }
     Log.i(
@@ -175,14 +161,67 @@ class LegacyTaskAdoptionService({
     return (count: count, alreadyAdopted: alreadyAdopted, targetSessionIds: targetSessionIds);
   }
 
-  /// The task's next time, except that one which skips missed times and is
-  /// overdue moves on to its next time from now, as the task would have.
+  Future<void> _adoptOne({
+    required ScheduledTaskRecord task,
+    required String name,
+    required String profileId,
+    required DateTime setUpAt,
+    required DateTime now,
+  }) async {
+    final definition = task.definition;
+    final since = task.createdAt.isAfter(setUpAt);
+    final folder = await _commandFolder(task: task);
+    final asked = !since && definition.approvalMode != TaskApprovalMode.approveAll;
+    final commandLost = task.command != null && folder == null;
+    await _duties.create(
+      profileId: profileId,
+      ownerAgentId: null,
+      name: name,
+      label: null,
+      cadence: DutyCadence.scheduled(schedule: definition.schedule, timeZone: definition.timeZone),
+      template: WorkTemplate(
+        name: name,
+        summary: _cut(
+          text: _originOf(task: task, folder: folder, asked: asked, since: since),
+          max: WorkListService.maxSummaryLength,
+        ),
+        details: switch (_promptText(prompt: definition.prompt)) {
+          final text? => _cut(text: text, max: WorkListService.maxDetailsLength),
+          null => null,
+        },
+        subtasks: const [],
+        command: switch ((task.command, folder)) {
+          (final command?, final folder?) => WorkCommand(command: command, workingDirectory: folder),
+          _ => null,
+        },
+      ),
+      enabled: task.enabled && !asked && !commandLost,
+      nextDueAt: _nextDueAt(task: task, now: now),
+      needsReassignment: true,
+      now: now,
+    );
+    await _tasks.delete(taskId: task.id);
+  }
+
+  /// The task's next time, except that one the task would have recorded as
+  /// missed, as it skips missed times, moves on to its next time from now.
   DateTime? _nextDueAt({required ScheduledTaskRecord task, required DateTime now}) {
     final definition = task.definition;
-    return switch (task.nextDueAt) {
-      final dueAt? when definition.missedRunPolicy == TaskMissedRunPolicy.waitForNext && dueAt.isBefore(now) =>
-        _calculator.nextDueAfterRun(schedule: definition.schedule, timeZone: definition.timeZone, now: now),
-      final dueAt => dueAt,
+    final dueAt = task.nextDueAt;
+    if (dueAt == null) return null;
+    final action = _calculator.dueAction(
+      schedule: definition.schedule,
+      missedRunPolicy: definition.missedRunPolicy,
+      dueAt: dueAt,
+      now: now,
+    );
+    return switch (action) {
+      ScheduledTaskDueAction.recordMissed => _calculator.nextDueAfterRun(
+        schedule: definition.schedule,
+        timeZone: definition.timeZone,
+        now: now,
+      ),
+      ScheduledTaskDueAction.fireOnTime || ScheduledTaskDueAction.fireLate => dueAt,
     };
   }
 
@@ -292,6 +331,8 @@ class LegacyTaskAdoptionService({
     return [
       "${since ? _sinceOrigin : _origin}: ran in $where with ${definition.pluginId}$model, $session.",
       if (asked) "It asked before acting; as a duty its work runs without asking.",
+      if (since && definition.approvalMode != TaskApprovalMode.approveAll)
+        "It asked before acting on the older app; as a duty it now runs without asking.",
       if (task.command case final command? when folder == null) "Its command was lost with its project: $command",
     ].join(" ");
   }

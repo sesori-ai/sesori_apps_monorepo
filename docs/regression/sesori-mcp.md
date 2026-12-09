@@ -187,7 +187,7 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
 - Setup moves the 1.x scheduled tasks into duties: in one transaction, every task with runs left becomes a duty of the
   profile setup passed (or, when it is archived, the next one that isn't, picked inside the transaction) and marked `needsReassignment`, and the task is deleted, so a v1.16 app can no longer
   resume it. The duty keeps the task's name (trimmed, cut to the duty limit, notice brackets softened), schedule, time
-  zone, on or off and next due time (an overdue task that skips missed runs starts at its next future time); its item carries the name, a summary of where and how the task ran (folder,
+  zone, on or off and next due time (one the task would have recorded as missed starts at its next future time); its item carries the name, a summary of where and how the task ran (folder,
   harness, model, new or continuing session) and, for the prompt kinds the bridge knows, the prompt as written (a slash
   command as `/name arguments`). A task's command becomes the template's command, pinned to the folder it ran in (a
   same-session task's live session checkout, otherwise the project folder): each fire runs it first through the
@@ -195,12 +195,14 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   to the owner never holds up the duty's next command or shutdown. The duty stays due while its command runs, so later
   passes never start it twice and a crash meanwhile fires it again after the restart. A duty's work runs without asking,
   so a task from before setup that asked before acting is adopted off, while one a v1.16 app made after setup is
-  adopted on and listed apart in the notice; one whose project is gone loses its command and is adopted off too.
-  The summary says why, and the notice asks Sesori to turn an asking one on only once the user agrees. A failed adoption
+  adopted on and listed apart in the notice, marked when it asked before acting; one whose project is gone loses its command and is adopted off too.
+  The summary says why, and the notice asks Sesori to turn an asking one on only once the user agrees. A task whose
+  duty cannot be made is logged and stays a running scheduled task while the others are adopted; a failed adoption
   leaves every task a running scheduled task and setup goes on; every start adopts again, and so does every change to
   the tasks, so a task a v1.16 app makes after setup becomes a duty as soon as it is stored. A second adoption finds
-  nothing left, and a task an earlier build already adopted but left turned off (same name, its last change matching
-  the duty's creation) is deleted without a second duty. Until a profile exists the tasks keep running as 1.x tasks. After the brief, and again at every start,
+  nothing left, and a task an earlier build already adopted is deleted without a second duty: one made before the last
+  adoption (a duty summary starting "Was a scheduled task"), even if the user turned it back on, or a turned-off one
+  whose last change matches any duty's creation, even renamed. Until a profile exists the tasks keep running as 1.x tasks. After the brief, and again at every start,
   Sesori gets one after-turn `reassignDuties{dutyIds}` notice per profile with an orchestrator, listing every duty still
   marked and asking it to give each to the right agent; the marks clear only once it is sent, so a drop, a crash before
   the stamp, or a missing orchestrator sends it at a later start. Retries go to the first profile that is not archived; a

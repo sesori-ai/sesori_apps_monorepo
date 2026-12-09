@@ -428,6 +428,7 @@ void main() {
     required TaskApprovalMode approvalMode,
     required DateTime createdAt,
     TaskMissedRunPolicy missedRunPolicy = TaskMissedRunPolicy.runWhenBack,
+    TaskSchedule schedule = _daily,
     DateTime? nextDueAt,
   }) => tasks.create(
     definition: _definition(
@@ -437,7 +438,7 @@ void main() {
       projectId: "/work/app",
       model: null,
       approvalMode: approvalMode,
-    ).copyWith(missedRunPolicy: missedRunPolicy),
+    ).copyWith(missedRunPolicy: missedRunPolicy, schedule: schedule),
     command: null,
     nextDueAt: nextDueAt ?? DateTime.utc(2026, 12, 8, 7),
     now: createdAt,
@@ -459,7 +460,7 @@ void main() {
         {"Old ask": false, "Old yolo": true, "New ask": true},
       );
       expect(byName["New ask"]?.template.summary, startsWith("Was a scheduled task, made since on an older app: "));
-      expect(byName["New ask"]?.template.summary, isNot(contains("asked before acting")));
+      expect(byName["New ask"]?.template.summary, contains("It asked before acting on the older app"));
 
       await service.resumePending();
       final notice = notices.sent.single.notice;
@@ -471,6 +472,7 @@ void main() {
       expect(fromBefore, allOf(contains("“Old ask”"), contains("“Old yolo”"), isNot(contains("“New ask”"))));
       expect(madeSince, startsWith("Created since on an older app, now running as duties:"));
       expect(madeSince, allOf(contains("“New ask”"), isNot(contains("Leave the ones")), isNot(contains("“Old"))));
+      expect(madeSince, contains("It asked before acting on the older app; as a duty it now runs without asking."));
     },
   );
 
@@ -489,7 +491,7 @@ void main() {
     expect(notice.guidance, contains("Created since on an older app, now running as duties:\n- “New ask”"));
   });
 
-  test("a duty that cannot be made rolls the adoption back, so every task stays a task", () async {
+  test("a task whose duty cannot be made stays a task, and the others are adopted", () async {
     await addFixtureTasks();
     final failing = LegacyTaskAdoptionService(
       duties: _FailingSecondCreate(dao: SesoriDutyDao(database: db)),
@@ -510,9 +512,9 @@ void main() {
       clock: Clock(() => now),
     );
 
-    expect(await failing.adopt(profileId: profileId), 0);
-    expect(await duties.ofProfile(profileId: profileId), isEmpty);
-    expect(await tasks.listUncompleted(), hasLength(3));
+    expect(await failing.adopt(profileId: profileId), 2);
+    expect(await duties.ofProfile(profileId: profileId), hasLength(2));
+    expect(await tasks.listUncompleted(), hasLength(1), reason: "its savepoint rolled back, so it was not deleted");
   });
 
   test("tasks go to the next profile when the first is archived", () async {
@@ -525,48 +527,65 @@ void main() {
     expect(await duties.ofProfile(profileId: second.id), hasLength(3));
   });
 
-  test("a task an earlier build adopted and turned off is deleted without a second duty", () async {
-    final adoptedAt = DateTime.utc(2026, 12, 7, 12);
-    final review = await addTask(
+  test("tasks an earlier build adopted are deleted without a second duty, even renamed or turned back on", () async {
+    final adoptedAt = setUpAt.add(const Duration(minutes: 1));
+    final turnedOff = await addTask(
       name: "Review",
       approvalMode: TaskApprovalMode.approveAll,
       createdAt: setUpAt.subtract(const Duration(days: 2)),
     );
-    await tasks.setEnabled(taskId: review.id, enabled: false, nextDueAt: null, now: adoptedAt);
-    await duties.create(
-      profileId: profileId,
-      ownerAgentId: null,
-      name: "Review",
-      label: null,
-      cadence: const DutyCadence.scheduled(schedule: _daily, timeZone: "Europe/Bucharest"),
-      template: const WorkTemplate(
-        name: "Review",
-        summary: "Was a scheduled task: ran in /work/app with claude, a new session each run.",
-        details: "Review.",
-        subtasks: [],
-        command: null,
-      ),
+    await tasks.setEnabled(taskId: turnedOff.id, enabled: false, nextDueAt: null, now: adoptedAt);
+    final turnedBackOn = await addTask(
+      name: "Deploy",
+      approvalMode: TaskApprovalMode.approveAll,
+      createdAt: setUpAt.subtract(const Duration(days: 1)),
+    );
+    await tasks.setEnabled(taskId: turnedBackOn.id, enabled: false, nextDueAt: null, now: adoptedAt);
+    // The user turned it back on in a v1.16 app.
+    await tasks.setEnabled(
+      taskId: turnedBackOn.id,
       enabled: true,
       nextDueAt: DateTime.utc(2026, 12, 8, 7),
-      needsReassignment: false,
-      now: adoptedAt,
+      now: adoptedAt.add(const Duration(hours: 1)),
     );
-    // Paused by the user, never adopted: same name, another time.
+    for (final name in ["Daily review (renamed)", "Deploy"]) {
+      await duties.create(
+        profileId: profileId,
+        ownerAgentId: null,
+        name: name,
+        label: null,
+        cadence: const DutyCadence.scheduled(schedule: _daily, timeZone: "Europe/Bucharest"),
+        template: const WorkTemplate(
+          name: "Earlier",
+          summary: "Was a scheduled task: ran in /work/app with claude, a new session each run.",
+          details: null,
+          subtasks: [],
+          command: null,
+        ),
+        enabled: true,
+        nextDueAt: DateTime.utc(2026, 12, 8, 7),
+        needsReassignment: false,
+        now: adoptedAt,
+      );
+    }
+    // Made since in a v1.16 app, then paused: never adopted.
     final paused = await addTask(
       name: "Review",
       approvalMode: TaskApprovalMode.approveAll,
-      createdAt: setUpAt.subtract(const Duration(days: 1)),
+      createdAt: adoptedAt.add(const Duration(hours: 2)),
     );
     await tasks.setEnabled(
       taskId: paused.id,
       enabled: false,
       nextDueAt: null,
-      now: adoptedAt.add(const Duration(hours: 1)),
+      now: adoptedAt.add(const Duration(hours: 3)),
     );
 
     expect(await service.adoptPending(), isTrue);
     expect(await tasks.listUncompleted(), isEmpty);
-    expect(await duties.ofProfile(profileId: profileId), hasLength(2), reason: "only the paused task became a duty");
+    final adopted = await duties.ofProfile(profileId: profileId);
+    expect(adopted, hasLength(3), reason: "only the paused task became a duty");
+    expect(adopted.where((duty) => !duty.enabled).map((duty) => duty.name), ["Review"]);
     expect(await service.adoptPending(), isFalse);
   });
 
@@ -589,6 +608,39 @@ void main() {
     final byName = {for (final duty in await duties.ofProfile(profileId: profileId)) duty.name: duty.nextDueAt};
     // 09:00 in Bucharest is 07:00 UTC; now is 06:00 UTC on the 8th.
     expect(byName, {"Skips": DateTime.utc(2026, 12, 8, 7), "Catches up": DateTime.utc(2026, 12, 6, 7)});
+  });
+
+  test("a one-off task that skips missed times, or is due within the grace, keeps its time", () async {
+    const once = TaskSchedule.once(at: TaskLocalDateTime(year: 2026, month: 12, day: 6, hour: 9, minute: 0));
+    await addTask(
+      name: "Once",
+      approvalMode: TaskApprovalMode.approveAll,
+      createdAt: setUpAt.subtract(const Duration(days: 3)),
+      missedRunPolicy: TaskMissedRunPolicy.waitForNext,
+      schedule: once,
+      nextDueAt: DateTime.utc(2026, 12, 6, 7),
+    );
+    final justDue = now.subtract(const Duration(minutes: 1));
+    await addTask(
+      name: "Just due",
+      approvalMode: TaskApprovalMode.approveAll,
+      createdAt: setUpAt.subtract(const Duration(days: 3)),
+      missedRunPolicy: TaskMissedRunPolicy.waitForNext,
+      nextDueAt: justDue,
+    );
+
+    await service.adopt(profileId: profileId);
+    final byName = {for (final duty in await duties.ofProfile(profileId: profileId)) duty.name: duty.nextDueAt};
+    expect(byName, {"Once": DateTime.utc(2026, 12, 6, 7), "Just due": justDue});
+  });
+
+  test("setup's adoption and a start's retry at once make each duty once", () async {
+    await addFixtureTasks();
+
+    await Future.wait<Object>([service.adopt(profileId: profileId), service.adoptPending()]);
+
+    expect(await duties.ofProfile(profileId: profileId), hasLength(3));
+    expect(await tasks.listUncompleted(), isEmpty);
   });
 
   test("a change to the tasks adopts once, and the adoption's own change makes one empty pass", () async {
