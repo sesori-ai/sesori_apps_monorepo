@@ -6,11 +6,13 @@ import "package:sesori_bridge/src/api/filesystem_api.dart";
 import "package:sesori_bridge/src/foundation/filesystem_permission_validator.dart";
 import "package:sesori_bridge/src/foundation/session_archived_read_only_exception.dart";
 import "package:sesori_bridge/src/repositories/filesystem_repository.dart";
+import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/session_operation.dart";
 import "package:sesori_bridge/src/repositories/models/stored_session.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/services/archived_session_validator.dart";
+import "package:sesori_bridge/src/services/sesori_session_protected_exception.dart";
 import "package:sesori_bridge/src/services/session_abort_service.dart";
 import "package:sesori_bridge/src/services/session_cleanup_result.dart";
 import "package:sesori_bridge/src/services/session_lifecycle_service.dart";
@@ -448,6 +450,7 @@ void main() {
     late RecordingSessionContinuations continuations;
     late SessionAbortService abortService;
     late DeletionWorktreeServiceFake worktrees;
+    late Map<String, SesoriAgentRole> roles;
 
     setUp(() async {
       db = createTestDatabase();
@@ -470,7 +473,7 @@ void main() {
         mutations: const UnusedContinuationMutations(),
       );
       service = SessionLifecycleService(
-        sesoriAgents: const FakeSesoriAgents(),
+        sesoriAgents: FakeSesoriAgents(roles: roles = {}),
         continuations: continuations,
         mutations: const UnusedContinuationMutations(),
         views: const PassThroughSessionViews(),
@@ -531,6 +534,26 @@ void main() {
       expect(continuations.cancellations, ["root-session"]);
       expect(plugin.lastArchivedSessionId, "backend-session");
       expect((await db.sessionDao.getSession(sessionId: "root-session"))?.archivedAt, isNotNull);
+    });
+
+    test("an archive refuses a session Sesori took over while it waited for the session", () async {
+      final handOver = Completer<void>();
+      final heldLane = operationDispatcher.dispatch(
+        sessionId: "root-session",
+        operation: SessionOperation.setApprovalOverride,
+        body: () => handOver.future,
+      );
+      final archive = service.updateArchiveStatus(
+        sessionId: "root-session",
+        archived: true,
+        deleteWorktree: false,
+        force: false,
+      );
+      roles["root-session"] = SesoriAgentRole.agent;
+      handOver.complete();
+      await heldLane;
+      await expectLater(archive, throwsA(isA<SesoriSessionProtectedException>()));
+      expect((await db.sessionDao.getSession(sessionId: "root-session"))?.archivedAt, isNull);
     });
 
     test("archive routes plugin I/O through the stored backend id", () async {

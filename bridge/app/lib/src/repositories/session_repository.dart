@@ -137,7 +137,14 @@ typedef DeletedSessionSubtree = ({
   String? worktreePath,
 });
 
-typedef SessionPage = ({List<Session> items, SessionPageCursor? nextCursor, SessionPageCounts counts});
+/// One page of root sessions. `runningIds` holds every session that runs now,
+/// by the Running filter's rule, on the page or not.
+typedef SessionPage = ({
+  List<Session> items,
+  SessionPageCursor? nextCursor,
+  SessionPageCounts counts,
+  Set<String> runningIds,
+});
 
 typedef SessionMessagesSnapshot = ({
   List<MessageWithParts> messages,
@@ -326,6 +333,7 @@ class SessionRepository({
         running: page.counts.running,
         unread: page.counts.unread,
       ),
+      runningIds: runningIds,
     );
   }
 

@@ -17,6 +17,7 @@ import "package:material_ui/material_ui.dart";
 import "package:mocktail/mocktail.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
+import "package:sesori_app_ui/src/features/session_detail/widgets/edit_message_banner.dart";
 import "package:sesori_app_ui/src/features/session_detail/widgets/model_effort/model_effort_chip.dart";
 import "package:sesori_app_ui/src/features/session_detail/widgets/sent_bubble_landing.dart";
 import "package:sesori_app_ui/src/features/session_detail/widgets/session_harness_unavailable_notice.dart";
@@ -6790,6 +6791,42 @@ void main() {
       await tester.pumpAndSettle();
       return states;
     }
+
+    panes.forEach((pane, config) {
+      testWidgets("the edit banner and the pickers stand on one surface across the pane, $pane", (tester) async {
+        final states = await pumpSession(
+          tester: tester,
+          draft: "",
+          mode: ChatInputMode.voiceFirst,
+          size: config.size,
+          pageChrome: config.pageChrome,
+        );
+        final current = cubit.state;
+        if (current is! SessionDetailLoaded) fail("the session is not loaded");
+        final editing = current.copyWith(
+          composerMode: const SessionComposerMode.editing(
+            messageId: "user-11",
+            phase: SessionEditPhase.composing,
+            leftOutCount: 0,
+          ),
+        );
+        when(() => cubit.state).thenReturn(editing);
+        states.add(editing);
+        await tester.pumpAndSettle();
+
+        final backdrop = find.byType(PregoBottomControlsBackdrop);
+        final surface = tester.getRect(backdrop);
+        // The whole width, so no transcript shows beside the controls either.
+        expect(surface.width, config.size.width);
+        expect(surface.bottom, config.size.height);
+        for (final control in [find.byType(EditMessageBanner), find.byType(AgentModelButtons)]) {
+          expect(find.descendant(of: backdrop, matching: control), findsOneWidget);
+          expect(tester.getRect(control).top, greaterThanOrEqualTo(surface.top));
+        }
+        // At rest the transcript ends above the surface rather than under it.
+        expect(newestRowBottom(), lessThanOrEqualTo(surface.top));
+      });
+    });
 
     panes.forEach((pane, config) {
       for (final (cadence, slowFrame) in const [

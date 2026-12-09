@@ -47,7 +47,7 @@ class const PregoContextMenu({
   /// The devices whose long-press opens the menu, as a selection area's
   /// long-press takes them. A held mouse button starts a drag selection
   /// instead.
-  static const Set<PointerDeviceKind> _longPressDevices = {
+  static const Set<PointerDeviceKind> longPressDevices = {
     PointerDeviceKind.touch,
     PointerDeviceKind.stylus,
     PointerDeviceKind.invertedStylus,
@@ -88,17 +88,18 @@ class _PregoContextMenuState() extends State<PregoContextMenu> {
           () => LongPressGestureRecognizer(
             debugOwner: this,
             duration: PregoContextMenu.longPressDuration,
-            supportedDevices: PregoContextMenu._longPressDevices,
+            supportedDevices: PregoContextMenu.longPressDevices,
           ),
           (recognizer) => recognizer.onLongPress = () {
             unawaited(HapticFeedback.lightImpact());
             _open(openMenu: openMenu);
           },
         ),
-        _SecondaryClickGestureRecognizer: GestureRecognizerFactoryWithHandlers<_SecondaryClickGestureRecognizer>(
-          () => _SecondaryClickGestureRecognizer(debugOwner: this),
-          (recognizer) => recognizer.onSecondaryClick = () => _open(openMenu: openMenu),
-        ),
+        PregoSecondaryClickGestureRecognizer:
+            GestureRecognizerFactoryWithHandlers<PregoSecondaryClickGestureRecognizer>(
+              () => PregoSecondaryClickGestureRecognizer(debugOwner: this),
+              (recognizer) => recognizer.onSecondaryClick = () => _open(openMenu: openMenu),
+            ),
       },
       child: Semantics(
         container: true,
@@ -111,8 +112,10 @@ class _PregoContextMenuState() extends State<PregoContextMenu> {
 }
 
 /// Claims a secondary click as its button goes down, so nothing inside the
-/// item answers it, and reports it as the button comes up if it won.
-class _SecondaryClickGestureRecognizer({super.debugOwner}) extends OneSequenceGestureRecognizer {
+/// item answers it, and reports it as the button comes up if it won. A surface
+/// hiding content beneath it uses one to keep a right-click from reaching that
+/// content.
+class PregoSecondaryClickGestureRecognizer({super.debugOwner}) extends OneSequenceGestureRecognizer {
   this : super(allowedButtonsFilter: _isSecondary);
 
   VoidCallback? onSecondaryClick;

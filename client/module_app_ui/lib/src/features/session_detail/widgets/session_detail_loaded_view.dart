@@ -283,55 +283,60 @@ class SessionDetailLoadedView extends StatelessWidget {
       ),
       // Floating bottom controls: the needs-you cards docked above the
       // background-tasks bar and composer. Queued submissions are regular
-      // rows in the transcript above them. Every control's halo paints in
-      // one layer beneath them all, fading the transcript passing under it.
+      // rows in the transcript above them. They stand on one surface of the
+      // page's background across the whole width, which the transcript fades
+      // into, so nothing passing under them shows between or behind them, the
+      // edit banner and the pickers row included. Every control's halo paints
+      // in one layer above it, beneath them all.
       controls: hasBottomControls
-          ? Padding(
-              padding: EdgeInsets.symmetric(horizontal: composerInset),
-              child: PregoPageHaloLayer(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // Each card grows into its room and folds away as it last
-                    // looked, so the transcript above glides rather than snaps.
-                    // A card folds away while its sheet rises, so nothing moves
-                    // when the sheet closes.
-                    TranscriptPresenceColumn(risesFromBottom: true, children: needsYou),
-                    if (!readOnly && !state.isArchived)
-                      SessionAutoContinuationNotice(
-                        view: state.session.autoContinuation,
-                        updating: state.isUpdatingAutoContinuation,
-                        canInteract: state.interaction.canInteract,
-                        onEnabledChanged: (enabled) =>
-                            unawaited(context.read<SessionDetailCubit>().setAutoContinuation(enabled: enabled)),
-                      ),
-                    // Fades in after Always on an edit and out on Turn off;
-                    // the composer below never moves.
-                    TranscriptPresenceColumn(
-                      risesFromBottom: true,
-                      children: [
-                        if (!readOnly && !state.isArchived && state.editsAutoAccepted)
-                          SessionEditsAutoAcceptedLine(
-                            key: const ValueKey("edits-auto-accepted"),
-                            onTurnOff: state.interaction.canInteract
-                                ? () => unawaited(context.read<SessionDetailCubit>().stopAcceptingEdits())
-                                : null,
-                          ),
-                      ],
-                    ),
-                    if (bottomControls case final controls?)
-                      SentBubbleRowReach(
-                        reach: composerInset - transcriptInset,
-                        // An archive from another device turns this page
-                        // read-only: the composer cross-fades into what the
-                        // session ran with as the cards above fold, so the
-                        // transcript glides down once.
-                        child: CrossFadeRoomSwitcher(
-                          alignment: Alignment.bottomCenter,
-                          child: KeyedSubtree(key: ValueKey(readOnly), child: controls),
+          ? PregoBottomControlsBackdrop(
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: composerInset),
+                child: PregoPageHaloLayer(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // Each card grows into its room and folds away as it last
+                      // looked, so the transcript above glides rather than snaps.
+                      // A card folds away while its sheet rises, so nothing moves
+                      // when the sheet closes.
+                      TranscriptPresenceColumn(risesFromBottom: true, children: needsYou),
+                      if (!readOnly && !state.isArchived)
+                        SessionAutoContinuationNotice(
+                          view: state.session.autoContinuation,
+                          updating: state.isUpdatingAutoContinuation,
+                          canInteract: state.interaction.canInteract,
+                          onEnabledChanged: (enabled) =>
+                              unawaited(context.read<SessionDetailCubit>().setAutoContinuation(enabled: enabled)),
                         ),
+                      // Fades in after Always on an edit and out on Turn off;
+                      // the composer below never moves.
+                      TranscriptPresenceColumn(
+                        risesFromBottom: true,
+                        children: [
+                          if (!readOnly && !state.isArchived && state.editsAutoAccepted)
+                            SessionEditsAutoAcceptedLine(
+                              key: const ValueKey("edits-auto-accepted"),
+                              onTurnOff: state.interaction.canInteract
+                                  ? () => unawaited(context.read<SessionDetailCubit>().stopAcceptingEdits())
+                                  : null,
+                            ),
+                        ],
                       ),
-                  ],
+                      if (bottomControls case final controls?)
+                        SentBubbleRowReach(
+                          reach: composerInset - transcriptInset,
+                          // An archive from another device turns this page
+                          // read-only: the composer cross-fades into what the
+                          // session ran with as the cards above fold, so the
+                          // transcript glides down once.
+                          child: CrossFadeRoomSwitcher(
+                            alignment: Alignment.bottomCenter,
+                            child: KeyedSubtree(key: ValueKey(readOnly), child: controls),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             )
