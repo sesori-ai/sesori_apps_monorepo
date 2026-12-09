@@ -93,8 +93,8 @@ class GoRouterRouteSource._({required final GoRouterDelegate _routerDelegate}) i
     ..sort((first, second) => _compareMatchPrecedence(first: first, second: second));
 
   /// A literal segment beats a parameter at the first place paths disagree, so
-  /// `/sessions/new` is tried before `/sessions/:projectId/:sessionId`. Failing
-  /// that, the deeper path wins.
+  /// a `/scheduled-tasks/new` would be tried before `/scheduled-tasks/:taskId`.
+  /// Failing that, the deeper path wins.
   static int _compareMatchPrecedence({required AppRouteDef first, required AppRouteDef second}) {
     final List<String> firstSegments = first.path.split("/");
     final List<String> secondSegments = second.path.split("/");

@@ -162,6 +162,7 @@ void main() {
               },
             ),
             onOpenSettings: () {},
+            onOpenAccountSettings: () {},
             onOpenHarnessSettings: () async {},
             onNewProfile: () {},
             createPendingPageCubit: ({required profileId, required pageId}) => throw UnimplementedError(),

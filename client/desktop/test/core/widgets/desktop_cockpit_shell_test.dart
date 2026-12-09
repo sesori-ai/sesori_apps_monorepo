@@ -185,7 +185,12 @@ void main() {
     initialState: ComputerSwitcherState(computers: computers, targetId: targetId, localId: localId),
   );
 
-  Widget app({required BridgeControlState state, Widget? child, Brightness brightness = Brightness.light}) {
+  Widget app({
+    required BridgeControlState state,
+    Widget? child,
+    Brightness brightness = Brightness.light,
+    bool onSesoriHome = true,
+  }) {
     whenListen(bridgeControlCubit, const Stream<BridgeControlState>.empty(), initialState: state);
     final launchService = inMemorySessionLaunchService(launchRepository: launches);
     return MultiBlocProvider(
@@ -215,7 +220,7 @@ void main() {
           child:
               child ??
               DesktopCockpitShell(
-                selectedSessionId: null,
+                onSesoriHome: onSesoriHome,
                 onOpenSession: _openSession,
                 onOpenSesori: _noOp,
                 onManageComputers: _noOp,
@@ -421,7 +426,7 @@ void main() {
       app(
         state: running,
         child: DesktopCockpitShell(
-          selectedSessionId: null,
+          onSesoriHome: true,
           onOpenSession: _openSession,
           onOpenSesori: _noOp,
           onManageComputers: _noOp,
@@ -495,7 +500,7 @@ void main() {
       app(
         state: running,
         child: const DesktopCockpitShell(
-          selectedSessionId: null,
+          onSesoriHome: true,
           onOpenSession: _openSession,
           onOpenSesori: _noOp,
           onManageComputers: _noOp,
@@ -560,7 +565,7 @@ void main() {
       app(
         state: running,
         child: DesktopCockpitShell(
-          selectedSessionId: null,
+          onSesoriHome: true,
           onOpenSession: _openSession,
           onOpenSesori: _noOp,
           onManageComputers: _noOp,
@@ -671,7 +676,7 @@ void main() {
       app(
         state: running,
         child: DesktopCockpitShell(
-          selectedSessionId: null,
+          onSesoriHome: true,
           onOpenSession: _openSession,
           onOpenSesori: _noOp,
           onManageComputers: _noOp,
@@ -1090,6 +1095,26 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  for (final onSesoriHome in [true, false]) {
+    testWidgets(
+      "a lost bridge's recovery card ${onSesoriHome ? "leaves Sesori's home to explain it" : "shows on every other page"}",
+      (tester) async {
+        whenListen(
+          projects,
+          const Stream<ProjectListState>.empty(),
+          initialState: const ProjectListState.bridgeDisconnected(hasRegisteredBridges: true),
+        );
+        await tester.pumpWidget(
+          app(
+            state: _state(processState: const BridgeProcessCrashGiveUp(exitCode: 1, crashCount: 6)),
+            onSesoriHome: onSesoriHome,
+          ),
+        );
+        expect(find.byKey(const Key("desktop-bridge-recovery")), onSesoriHome ? findsNothing : findsOneWidget);
+      },
+    );
+  }
+
   testWidgets("keeps ordinary running supervision out of the content", (tester) async {
     await tester.pumpWidget(app(state: running));
     expect(find.byKey(const Key("desktop-bridge-recovery")), findsNothing);
@@ -1205,7 +1230,7 @@ void main() {
         child: app(
           state: running,
           child: DesktopCockpitShell(
-            selectedSessionId: null,
+            onSesoriHome: true,
             onOpenSession: ({required context, required project, required displayName, required session}) =>
                 opened.add(session.id),
             onOpenSesori: _noOp,

@@ -1763,27 +1763,8 @@
   "backgroundTaskStatusRetry": "Retrying",
   "sessionListPastRuns": "Past runs",
   "@sessionListPastRuns": {"description": "Session menu entry on a recurring task's run that opens the task page listing all its runs."},
-  "sessionListArchived": "Session archived",
-  "sessionListArchiveUndo": "Undo",
-  "@sessionListArchiveUndo": {"description": "Action on the desktop 'Session archived' alert that cancels the archive before it is sent."},
-  "sessionListArchiveRunningTitle": "Archive a running session?",
-  "@sessionListArchiveRunningTitle": {"description": "Title of the desktop alert shown before archiving a session that is still running."},
-  "sessionListArchiveRunningMessage": "“{title}” is still running. Archiving stops it and makes it permanently read-only.",
-  "@sessionListArchiveRunningMessage": {"description": "Body of the alert shown before archiving a running session. Archiving first asks the session's turn and its sub-agents to stop, the way the Stop button does, then archives even if some work keeps running.", "placeholders": {"title": {"type": "String"}}},
-  "sessionListArchivePinnedTitle": "Archive a pinned session?",
-  "@sessionListArchivePinnedTitle": {"description": "Title of the question shown before archiving a pinned session, on the phone as a sheet and on desktop as a dialog. Also used when the pinned session is running."},
-  "sessionListArchivePinnedMessage": "“{title}” is pinned. Archiving removes it from your lists for good and drops the pin.",
-  "@sessionListArchivePinnedMessage": {"description": "Body of the question shown before archiving a pinned session.", "placeholders": {"title": {"type": "String"}}},
-  "sessionListArchivePinnedRunningNotice": "It is still running, and archiving stops it.",
-  "@sessionListArchivePinnedRunningNotice": {"description": "Second paragraph of the archive question for a pinned session that is also running, so one question covers both."},
   "sessionListPinned": "Pinned",
   "@sessionListPinned": {"description": "Heading above the pinned sessions at the top of the session list, and the spoken label of the pin mark after a pinned session's title."},
-  "sessionListArchiveRefusedTitle": "The worktree can’t be deleted safely",
-  "@sessionListArchiveRefusedTitle": {"description": "Title of the desktop alert shown when the bridge refuses to delete a session's worktree while archiving."},
-  "sessionListCleanupDeleteAnyway": "Delete anyway",
-  "@sessionListCleanupDeleteAnyway": {"description": "Destructive button on both cleanup refusal modals that retries the archive or delete with force, so the worktree and the work in it are removed."},
-  "sessionListCleanupWorktreeKept": "Another session is still using the worktree, so it was left in place.",
-  "@sessionListCleanupWorktreeKept": {"description": "Informational line shown after an archive or delete that could not remove a shared worktree. Not a question: nothing was lost and there is nothing to decide."},
   "sessionListDeleteConfirmCancel": "Cancel",
   "loginTitle": "Welcome to",
   "loginSubtitle": "Sesori",
@@ -2078,22 +2059,6 @@
   "sessionDetailHarnessHistoryUnavailable": "Chat history for this session still needs the harness. Enable it to load the transcript.",
   "sessionDetailHarnessRefreshWarning": "Harness status could not be refreshed. The last known status is shown.",
   "sessionDetailOpenHarnessSettings": "Open harness settings",
-  "sessionListArchiveConfirmAction": "Archive",
-  "sessionListCleanupIssueUnstagedChanges": "Worktree has unstaged changes",
-  "sessionListCleanupIssueSharedWorktree": "Another active session uses this worktree",
-  "sessionListCleanupIssueCommitsOnNoBranch": "Commits on no branch would be lost",
-  "sessionListCleanupIssueBranchMismatch": "Worktree is on branch '{actual}' instead of expected '{expected}'",
-  "@sessionListCleanupIssueBranchMismatch": {
-    "placeholders": {
-      "actual": {
-        "type": "String"
-      },
-      "expected": {
-        "type": "String"
-      }
-    }
-  },
-  "sessionListArchiveFailed": "Failed to archive session",
   "diffPermissionRequestTitle": "Allow this action?",
   "diffPermissionAlwaysAllowEllipsis": "Always approve…",
   "@diffPermissionAlwaysAllowEllipsis": {"description": "Quiet action in the permission dialog that opens the Always approve confirmation"},

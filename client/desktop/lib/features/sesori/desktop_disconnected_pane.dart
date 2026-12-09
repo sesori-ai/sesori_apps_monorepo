@@ -19,7 +19,12 @@ const Duration _homeMotionDuration = Duration(milliseconds: 220);
 /// Sesori's home while no computer is connected: the offline flow for another
 /// computer, supervised recovery for this one, or the loader while this one
 /// starts. Each kind cross-fades into the next.
-class const DesktopDisconnectedPane({super.key}) extends StatelessWidget {
+class const DesktopDisconnectedPane({
+  super.key,
+
+  /// Account settings, for a bridge that needs the Sesori account.
+  required final VoidCallback onOpenAccountSettings,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // The pane paints the page's background once, beneath every body.
@@ -40,7 +45,7 @@ class const DesktopDisconnectedPane({super.key}) extends StatelessWidget {
             if (current != null) _crossing(child: current, leaving: false),
           ],
         ),
-        child: _disconnectedView(context: context),
+        child: _disconnectedView(context: context, onOpenAccountSettings: onOpenAccountSettings),
       ),
     );
   }
@@ -85,7 +90,7 @@ class const DesktopDisconnectedPane({super.key}) extends StatelessWidget {
   /// Another computer's bridge is out of this desktop's reach, so its
   /// recovery is switching away; only this computer's own offers supervised
   /// start, and while that start is under way it is still loading.
-  static Widget _disconnectedView({required BuildContext context}) {
+  static Widget _disconnectedView({required BuildContext context, required VoidCallback onOpenAccountSettings}) {
     final bridge = switch (context.watch<BridgeIdentityCubit>().state) {
       BridgeIdentityNamed(:final bridge) => bridge,
       BridgeIdentityPending() || BridgeIdentityUnnamed() => null,
@@ -104,6 +109,7 @@ class const DesktopDisconnectedPane({super.key}) extends StatelessWidget {
       status: DesktopBridgeRecoveryView(
         bridge: bridge,
         onStartBridge: context.read<BridgeControlCubit>().recoverConnection,
+        onOpenAccountSettings: onOpenAccountSettings,
       ),
     );
   }
@@ -223,6 +229,7 @@ class const DesktopBridgeRecoveryView({
   super.key,
   required final BridgeSummary? bridge,
   required final Future<void> Function() onStartBridge,
+  required final VoidCallback onOpenAccountSettings,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -319,6 +326,17 @@ class const DesktopBridgeRecoveryView({
                         ? null
                         : () => unawaited(takeOver ? controls.takeOver() : onStartBridge()),
                   ),
+                  // Signed out, the account is the fix; starting again retries
+                  // once it is sorted out.
+                  if (controlState.processState is BridgeProcessLoginRequired && !takeOver)
+                    PregoButtonsSolid(
+                      key: const Key("desktop-recovery-account"),
+                      label: loc.settingsSectionAccount,
+                      leadingIcon: TablerRegular.user,
+                      hierarchy: PregoButtonsSolidHierarchy.secondary,
+                      size: PregoButtonsSolidSize.md,
+                      onPressed: onOpenAccountSettings,
+                    ),
                   if (controlState.processState is BridgeProcessCrashGiveUp)
                     PregoButtonsSolid(
                       label: loc.desktopBridgeOpenLogs,

@@ -180,8 +180,9 @@ class const SesoriHomeView({
       resizeToAvoidBottomInset: false,
       body: Column(
         children: [
-          // The chat shows the banner under its header.
-          if (state is! SesoriHomeChat) const SafeArea(bottom: false, child: _AnimatedBanner()),
+          // The chat shows the banner under its header, and the disconnected
+          // page already says the computer is offline.
+          if (state is! SesoriHomeChat && disconnected == null) const SafeArea(bottom: false, child: _AnimatedBanner()),
           Expanded(
             child: AnimatedSwitcher(
               duration: reducedMotion ? Duration.zero : const Duration(milliseconds: 300),
@@ -211,7 +212,27 @@ Future<void> _openHarnessSettings({required BuildContext context}) async {
   if (!cubit.isClosed) await cubit.refresh();
 }
 
-/// The computer switcher and Settings, over every home that is not the chat.
+/// The computer's watched pull requests, all of them; a picked one's Go to
+/// session opens that session's page over Sesori's home.
+Future<void> _openPullRequestWatches({required BuildContext context}) => showPullRequestWatchesSheet(
+  context: context,
+  sessionId: null,
+  openExternalLink: openExternalLink,
+  onOpenSession: ({required projectId, required projectName, required sessionId, required sessionTitle}) => unawaited(
+    context.pushRoute<void>(
+      AppRoute.sessionDetail(
+        projectId: projectId,
+        projectName: projectName,
+        sessionId: sessionId,
+        sessionTitle: sessionTitle,
+        readOnly: false,
+      ),
+    ),
+  ),
+);
+
+/// The pull requests, the computer switcher and Settings, over every home that
+/// is not the chat.
 class const _HomeHeader({
   required final ComputerSwitchCallback onSwitchComputer,
   required final HomeAction onManageComputers,
@@ -224,6 +245,10 @@ class const _HomeHeader({
         mainAxisAlignment: MainAxisAlignment.end,
         spacing: PregoSpacing.sm,
         children: [
+          PullRequestWatchesButton(
+            size: PregoButtonsIconGlassSize.lg,
+            onPressed: () => unawaited(_openPullRequestWatches(context: context)),
+          ),
           HomeComputerButton(onSwitchComputer: onSwitchComputer, onManageComputers: onManageComputers),
           SettingsGearButton(
             key: const Key("sesori-open-settings"),
@@ -413,6 +438,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
             ),
             onAgents: () => unawaited(_openAgents()),
             onCalendar: () => unawaited(context.pushRoute(const AppRoute.sesoriCalendar())),
+            onPullRequests: () => unawaited(_openPullRequestWatches(context: context)),
             onSwitchComputer: widget.onSwitchComputer,
             onManageComputers: widget.onManageComputers,
             onSettings: () => unawaited(_openSettings()),

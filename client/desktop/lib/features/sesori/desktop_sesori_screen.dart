@@ -39,6 +39,9 @@ class const DesktopSesoriScreen({
   /// Opens Settings, from the first run.
   required final VoidCallback onOpenSettings,
 
+  /// Account settings, where a signed-out bridge's account is sorted out.
+  required final VoidCallback onOpenAccountSettings,
+
   /// Opens harness settings, completing once they close.
   required final Future<void> Function() onOpenHarnessSettings,
   required final VoidCallback onNewProfile,
@@ -80,6 +83,7 @@ class const DesktopSesoriScreen({
     child: DesktopSesoriView(
       chatBuilder: chatBuilder,
       onOpenSettings: onOpenSettings,
+      onOpenAccountSettings: onOpenAccountSettings,
       onOpenHarnessSettings: onOpenHarnessSettings,
       onNewProfile: onNewProfile,
       createPendingPageCubit: ({required profileId, required pageId}) => PendingPageCubit(
@@ -121,6 +125,9 @@ class const DesktopSesoriView({
   super.key,
   required final DesktopSesoriChatBuilder chatBuilder,
   required final VoidCallback onOpenSettings,
+
+  /// Account settings, where a signed-out bridge's account is sorted out.
+  required final VoidCallback onOpenAccountSettings,
   required final Future<void> Function() onOpenHarnessSettings,
   required final VoidCallback onNewProfile,
   required final PendingPageCubit Function({required String profileId, required String pageId}) createPendingPageCubit,
@@ -141,7 +148,10 @@ class const DesktopSesoriView({
     final Widget body = switch (state) {
       // No computer to reach Sesori on: bring one back, or start this one. The
       // sidebar's footer leaves the lost bridge to this page.
-      _ when isDisconnected => const DesktopDisconnectedPane(key: ValueKey("disconnected")),
+      _ when isDisconnected => DesktopDisconnectedPane(
+        key: const ValueKey("disconnected"),
+        onOpenAccountSettings: onOpenAccountSettings,
+      ),
       SesoriHomeLoading() => SesoriStatusView(
         key: const ValueKey("loading"),
         leading: const PregoActivityIndicator(color: null),

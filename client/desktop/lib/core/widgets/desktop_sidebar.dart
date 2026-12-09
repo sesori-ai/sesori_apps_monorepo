@@ -26,7 +26,9 @@ class const DesktopSidebar({
   /// Set on macOS, where the traffic lights sit on this panel's top: it makes
   /// room for them there, and that room drags and zooms the window.
   required final WindowHost? windowHost,
-  required final String? selectedSessionId,
+
+  /// Whether Sesori's home is the page, which explains a lost bridge itself.
+  required final bool onSesoriHome,
 
   /// Opens Sesori's chat, the app's home.
   required final VoidCallback onOpenSesori,
@@ -81,8 +83,9 @@ class const DesktopSidebar({
             _PullRequestsButton(onPressed: onOpenPullRequests),
             const Spacer(),
             _SidebarFooter(
-              // The home page explains a lost bridge itself, in the centre.
-              showsRecovery: state is! ProjectListBridgeDisconnected || selectedSessionId != null,
+              // Sesori's home explains a lost bridge itself, in the centre;
+              // every other page leaves it to this card.
+              showsRecovery: state is! ProjectListBridgeDisconnected || !onSesoriHome,
               onToggleCollapsed: onToggleCollapsed,
               onSwitchComputer: onSwitchComputer,
               onManageComputers: onManageComputers,

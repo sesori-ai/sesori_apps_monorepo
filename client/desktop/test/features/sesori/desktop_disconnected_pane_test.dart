@@ -18,6 +18,7 @@ import "package:theme_prego/module_prego.dart";
 
 void main() {
   late _MockBridgeControlCubit bridgeControlCubit;
+  late int accountOpened;
   late MockRegisteredBridgesService bridges;
   late BehaviorSubject<ConnectionStatus> statuses;
   late BehaviorSubject<String?> localIds;
@@ -64,6 +65,7 @@ void main() {
       ),
     ).thenAnswer((_) async {});
     getIt.registerSingleton<ComputerSwitchDispatcher>(switches);
+    accountOpened = 0;
     bridgeControlCubit = _MockBridgeControlCubit();
     when(bridgeControlCubit.recoverConnection).thenAnswer((_) async {});
     whenListen(
@@ -104,7 +106,7 @@ void main() {
               ),
             ),
           ],
-          child: const Scaffold(body: DesktopDisconnectedPane()),
+          child: Scaffold(body: DesktopDisconnectedPane(onOpenAccountSettings: () => accountOpened++)),
         ),
       ),
     );
@@ -226,7 +228,7 @@ void main() {
     verifyNever(bridgeControlCubit.recoverConnection);
   });
 
-  testWidgets("a signed-out bridge says the account is needed and still offers Start", (tester) async {
+  testWidgets("a signed-out bridge says the account is needed and offers Account and Start", (tester) async {
     whenListen(
       bridgeControlCubit,
       const Stream<BridgeControlState>.empty(),
@@ -235,6 +237,9 @@ void main() {
     await pumpPane(tester: tester);
 
     expect(find.text("Your Sesori account is required before the local bridge can start."), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key("desktop-recovery-account")));
+    expect(accountOpened, 1);
 
     await tester.tap(start);
     verify(bridgeControlCubit.recoverConnection).called(1);

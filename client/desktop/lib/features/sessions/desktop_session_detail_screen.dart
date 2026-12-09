@@ -352,20 +352,21 @@ class const DesktopSessionDetailView({
                       ),
                     ),
             ),
-            PregoAnchorMenu(
-              flat: true,
-              menuWidth: 220,
-              entriesBuilder: menuEntries,
-              // A page with nothing to offer greys the button rather than
-              // opening an empty menu.
-              triggerBuilder: (context, openMenu) => IconButton(
-                key: const Key("desktop-session-page-more"),
-                style: _headerIconStyle,
-                tooltip: loc.sessionDetailMoreActions,
-                onPressed: menuEntries().isEmpty ? null : openMenu,
-                icon: const Icon(TablerRegular.dots, size: PregoIconSize.md),
+            // A page with nothing to offer has no More button, rather than one
+            // that opens an empty menu or ignores the click.
+            if (menuEntries().isNotEmpty)
+              PregoAnchorMenu(
+                flat: true,
+                menuWidth: 220,
+                entriesBuilder: menuEntries,
+                triggerBuilder: (context, openMenu) => IconButton(
+                  key: const Key("desktop-session-page-more"),
+                  style: _headerIconStyle,
+                  tooltip: loc.sessionDetailMoreActions,
+                  onPressed: openMenu,
+                  icon: const Icon(TablerRegular.dots, size: PregoIconSize.md),
+                ),
               ),
-            ),
           ],
         ),
       ],

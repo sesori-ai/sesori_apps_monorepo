@@ -57,7 +57,7 @@ List<RouteBase> buildDesktopRoutes() => <RouteBase>[
           // Root overlays must capture AuthGate and the cockpit's session
           // scope from inside their providers.
           builder: (context) => DesktopCockpitShell(
-            selectedSessionId: state.pathParameters[sessionIdPathParam],
+            onSesoriHome: state.uri.path == AppRouteDef.sesori.path,
             onOpenSession: ({required context, required project, required displayName, required session}) => _goRoute(
               context: context,
               route: AppRoute.sessionDetail(
@@ -131,6 +131,7 @@ List<RouteBase> buildDesktopRoutes() => <RouteBase>[
             hasToolbar: false,
           ),
           onOpenSettings: () => _openSettings(context: context, initialTab: DesktopSettingsTab.general),
+          onOpenAccountSettings: () => _openSettings(context: context, initialTab: DesktopSettingsTab.account),
           onOpenHarnessSettings: () => showDesktopHarnessSettings(context: context, onLogoutCompleted: _goDesktopHome),
           onNewProfile: () => _pushRoute(context: context, route: const AppRoute.sesoriNewProfile()),
         ),

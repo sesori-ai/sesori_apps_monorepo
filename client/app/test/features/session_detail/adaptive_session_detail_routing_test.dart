@@ -1,6 +1,7 @@
 import "dart:async";
 
 import "package:flutter_test/flutter_test.dart";
+import "package:go_router/go_router.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -49,7 +50,7 @@ void main() {
     expect(find.byKey(const ValueKey("session-detail-parent-1")), findsOneWidget);
   });
 
-  testWidgets("covered session does not present an incoming question over new session", (tester) async {
+  testWidgets("covered session does not present an incoming question over the page above it", (tester) async {
     final harness = AdaptiveSessionRouterTestHarness();
     await tester.binding.setSurfaceSize(const Size(1024, 800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -60,12 +61,13 @@ void main() {
       sessionsByProject: {
         "p1": [adaptiveTestSession(projectId: "p1", id: "session-1", title: "Session One")],
       },
+      extraRoutes: [adaptiveHomeRoute()],
     );
 
     await tester.pumpWidget(harness.buildApp());
     await tester.pumpAndSettle();
 
-    unawaited(harness.router.push<void>("/sessions/new?project=p1"));
+    unawaited(harness.router.push<void>(adaptiveHomeLocation));
     await tester.pumpAndSettle();
     harness.emitSessionEvent(
       event: const SesoriQuestionAsked(
@@ -83,8 +85,39 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(harness.router.state.uri.toString(), "/sessions/new?project=p1");
+    expect(harness.router.state.uri.toString(), adaptiveHomeLocation);
     expect(find.text("Choose a release channel"), findsNothing);
+  });
+
+  testWidgets("a session page with nothing beneath it goes back to Sesori's home", (tester) async {
+    final harness = AdaptiveSessionRouterTestHarness();
+    await tester.binding.setSurfaceSize(const Size(400, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    addTearDown(harness.tearDown);
+    await harness.setUp(
+      initialLocation: "/sessions/p1/session-1?title=Session+One&readOnly=false",
+      currentRouteDef: AppRouteDef.sessionDetail,
+      sessionsByProject: {
+        "p1": [adaptiveTestSession(projectId: "p1", id: "session-1", title: "Session One")],
+      },
+      // A stand-in for Sesori's home.
+      extraRoutes: [
+        GoRoute(
+          path: AppRouteDef.sesori.path,
+          builder: (_, _) => const Scaffold(key: Key("sesori-home")),
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(harness.buildApp());
+    await tester.pumpAndSettle();
+
+    final page = find.byKey(const ValueKey("session-detail-session-1"));
+    await tester.tap(find.descendant(of: page, matching: find.byIcon(TablerRegular.chevron_left)));
+    await tester.pumpAndSettle();
+
+    expect(harness.currentLocation, AppRouteDef.sesori.path);
+    expect(find.byKey(const Key("sesori-home")), findsOneWidget);
   });
 
   testWidgets("cross-session navigation dismisses the previous session permission sheet", (tester) async {

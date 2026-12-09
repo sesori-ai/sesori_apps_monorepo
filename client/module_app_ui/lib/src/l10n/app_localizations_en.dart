@@ -2384,41 +2384,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionListPastRuns => 'Past runs';
 
   @override
-  String get sessionListArchived => 'Session archived';
-
-  @override
-  String get sessionListArchiveUndo => 'Undo';
-
-  @override
-  String get sessionListArchiveRunningTitle => 'Archive a running session?';
-
-  @override
-  String sessionListArchiveRunningMessage(String title) {
-    return '“$title” is still running. Archiving stops it and makes it permanently read-only.';
-  }
-
-  @override
-  String get sessionListArchivePinnedTitle => 'Archive a pinned session?';
-
-  @override
-  String sessionListArchivePinnedMessage(String title) {
-    return '“$title” is pinned. Archiving removes it from your lists for good and drops the pin.';
-  }
-
-  @override
-  String get sessionListArchivePinnedRunningNotice => 'It is still running, and archiving stops it.';
-
-  @override
   String get sessionListPinned => 'Pinned';
-
-  @override
-  String get sessionListArchiveRefusedTitle => 'The worktree can’t be deleted safely';
-
-  @override
-  String get sessionListCleanupDeleteAnyway => 'Delete anyway';
-
-  @override
-  String get sessionListCleanupWorktreeKept => 'Another session is still using the worktree, so it was left in place.';
 
   @override
   String get sessionListDeleteConfirmCancel => 'Cancel';
@@ -2913,26 +2879,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sessionDetailOpenHarnessSettings => 'Open harness settings';
-
-  @override
-  String get sessionListArchiveConfirmAction => 'Archive';
-
-  @override
-  String get sessionListCleanupIssueUnstagedChanges => 'Worktree has unstaged changes';
-
-  @override
-  String get sessionListCleanupIssueSharedWorktree => 'Another active session uses this worktree';
-
-  @override
-  String get sessionListCleanupIssueCommitsOnNoBranch => 'Commits on no branch would be lost';
-
-  @override
-  String sessionListCleanupIssueBranchMismatch(String actual, String expected) {
-    return 'Worktree is on branch \'$actual\' instead of expected \'$expected\'';
-  }
-
-  @override
-  String get sessionListArchiveFailed => 'Failed to archive session';
 
   @override
   String get diffPermissionRequestTitle => 'Allow this action?';

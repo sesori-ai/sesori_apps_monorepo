@@ -74,7 +74,9 @@ class const DesktopCockpitCubitProvider({super.key, required final Widget child}
 /// Product-shell navigation and supervision chrome around the desktop cockpit.
 class const DesktopCockpitShell({
   super.key,
-  required final String? selectedSessionId,
+
+  /// Whether Sesori's home is the page.
+  required final bool onSesoriHome,
   required final SidebarSessionOpenedCallback onOpenSession,
 
   /// Opens Sesori's chat, the app's home.
@@ -223,7 +225,7 @@ class const DesktopCockpitShell({
                 ),
                 child: DesktopSidebar(
                   windowHost: windowHost,
-                  selectedSessionId: selectedSessionId,
+                  onSesoriHome: onSesoriHome,
                   onOpenSesori: onOpenSesori,
                   onOpenSearch: openPalette,
                   onOpenScheduled: onOpenScheduled,

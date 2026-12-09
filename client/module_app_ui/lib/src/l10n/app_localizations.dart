@@ -4054,71 +4054,11 @@ abstract class AppLocalizations {
   /// **'Past runs'**
   String get sessionListPastRuns;
 
-  /// No description provided for @sessionListArchived.
-  ///
-  /// In en, this message translates to:
-  /// **'Session archived'**
-  String get sessionListArchived;
-
-  /// Action on the desktop 'Session archived' alert that cancels the archive before it is sent.
-  ///
-  /// In en, this message translates to:
-  /// **'Undo'**
-  String get sessionListArchiveUndo;
-
-  /// Title of the desktop alert shown before archiving a session that is still running.
-  ///
-  /// In en, this message translates to:
-  /// **'Archive a running session?'**
-  String get sessionListArchiveRunningTitle;
-
-  /// Body of the alert shown before archiving a running session. Archiving first asks the session's turn and its sub-agents to stop, the way the Stop button does, then archives even if some work keeps running.
-  ///
-  /// In en, this message translates to:
-  /// **'“{title}” is still running. Archiving stops it and makes it permanently read-only.'**
-  String sessionListArchiveRunningMessage(String title);
-
-  /// Title of the question shown before archiving a pinned session, on the phone as a sheet and on desktop as a dialog. Also used when the pinned session is running.
-  ///
-  /// In en, this message translates to:
-  /// **'Archive a pinned session?'**
-  String get sessionListArchivePinnedTitle;
-
-  /// Body of the question shown before archiving a pinned session.
-  ///
-  /// In en, this message translates to:
-  /// **'“{title}” is pinned. Archiving removes it from your lists for good and drops the pin.'**
-  String sessionListArchivePinnedMessage(String title);
-
-  /// Second paragraph of the archive question for a pinned session that is also running, so one question covers both.
-  ///
-  /// In en, this message translates to:
-  /// **'It is still running, and archiving stops it.'**
-  String get sessionListArchivePinnedRunningNotice;
-
   /// Heading above the pinned sessions at the top of the session list, and the spoken label of the pin mark after a pinned session's title.
   ///
   /// In en, this message translates to:
   /// **'Pinned'**
   String get sessionListPinned;
-
-  /// Title of the desktop alert shown when the bridge refuses to delete a session's worktree while archiving.
-  ///
-  /// In en, this message translates to:
-  /// **'The worktree can’t be deleted safely'**
-  String get sessionListArchiveRefusedTitle;
-
-  /// Destructive button on both cleanup refusal modals that retries the archive or delete with force, so the worktree and the work in it are removed.
-  ///
-  /// In en, this message translates to:
-  /// **'Delete anyway'**
-  String get sessionListCleanupDeleteAnyway;
-
-  /// Informational line shown after an archive or delete that could not remove a shared worktree. Not a question: nothing was lost and there is nothing to decide.
-  ///
-  /// In en, this message translates to:
-  /// **'Another session is still using the worktree, so it was left in place.'**
-  String get sessionListCleanupWorktreeKept;
 
   /// No description provided for @sessionListDeleteConfirmCancel.
   ///
@@ -5025,42 +4965,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open harness settings'**
   String get sessionDetailOpenHarnessSettings;
-
-  /// No description provided for @sessionListArchiveConfirmAction.
-  ///
-  /// In en, this message translates to:
-  /// **'Archive'**
-  String get sessionListArchiveConfirmAction;
-
-  /// No description provided for @sessionListCleanupIssueUnstagedChanges.
-  ///
-  /// In en, this message translates to:
-  /// **'Worktree has unstaged changes'**
-  String get sessionListCleanupIssueUnstagedChanges;
-
-  /// No description provided for @sessionListCleanupIssueSharedWorktree.
-  ///
-  /// In en, this message translates to:
-  /// **'Another active session uses this worktree'**
-  String get sessionListCleanupIssueSharedWorktree;
-
-  /// No description provided for @sessionListCleanupIssueCommitsOnNoBranch.
-  ///
-  /// In en, this message translates to:
-  /// **'Commits on no branch would be lost'**
-  String get sessionListCleanupIssueCommitsOnNoBranch;
-
-  /// No description provided for @sessionListCleanupIssueBranchMismatch.
-  ///
-  /// In en, this message translates to:
-  /// **'Worktree is on branch \'{actual}\' instead of expected \'{expected}\''**
-  String sessionListCleanupIssueBranchMismatch(String actual, String expected);
-
-  /// No description provided for @sessionListArchiveFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Failed to archive session'**
-  String get sessionListArchiveFailed;
 
   /// No description provided for @diffPermissionRequestTitle.
   ///
