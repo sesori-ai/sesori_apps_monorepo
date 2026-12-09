@@ -31,7 +31,7 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
 | `schedule_wakeup` | Sets a wake-up for the caller's root session: a label, a prompt and `when` (`in` or `every` N minutes, or `daily`, `weekdays` or `weekly` at `HH:MM` in `time_zone`, default the bridge computer's), and an optional `command` to run first. Needs no approval unless it runs a command outside Approve everything. |
 | `list_wakeups` | The root session's wake-ups, soonest first: label, id, next time, how it repeats and whether it runs a command first. |
 | `cancel_wakeup` | Cancels one of the root session's wake-ups by `wakeup_id`. |
-| `get_brief` | Sesori's orchestrator or an agent: who it is, its label, whether it is paused, and its saved instructions. |
+| `get_brief` | Sesori's orchestrator or an agent: who it is, its label, whether it is paused, and its saved instructions. The orchestrator's also carries the fixed playbook. |
 | `list_harnesses` | Orchestrator: the harnesses on this computer that can run an agent, and whether each can start now (the same source as `GET /sesori`). |
 | `create_agent` | Orchestrator: starts a long-lived agent from `name`, `role`, `harness` and optional `model` (`provider/model`), `folder` and `label`. |
 | `list_agents` | Orchestrator: its profile's agents with id, label, harness and whether each is paused and why. |
@@ -102,6 +102,11 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
 - Instructions live at `<home>/.sesori/profiles/<profile>/learning/instructions/<agent id or orchestrator>.md`,
   owner-only. `get_brief` returns them; the `agents` group's `initialize` instructions and `get_brief`'s description
   both say to call it at the start and after every compaction, since OpenCode gets no `instructions`.
+- The orchestrator's `get_brief` puts a fixed "How you work" playbook between its role line and its instructions; the
+  user cannot edit it and agents never get it. It has Sesori keep a `success-<project>` skill per project, keep
+  proposing the agents, duties and work that close the gap, propose new agents and duties on a question page and
+  create them only once the user approves (work for existing agents needs no approval), and ask about priorities,
+  constraints and deadlines instead of guessing.
 - Skills live at `<home>/.sesori/profiles/<profile>/learning/skills/<id>/SKILL.md`: YAML frontmatter (name,
   description, `scope: everyone|sesori|agent`, `agents`, `learnedBy`, `createdAt`) and the text, 8 KB at most. The id
   is a slug of the name, unique per profile; a file that does not parse is skipped. An `everyone` skill loads for the
@@ -208,7 +213,9 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   malformed reads back as the defaults. Every 30 seconds the bridge sends a `checkIn` notice after the turn to the
   orchestrator of each profile that is not archived, one cadence after it first saw the profile and one cadence
   after its last check-in, with at most one waiting per profile. The notice asks it to review its work list, its
-  agents and their lists, and the waiting pages and To-dos, act, and report briefly, naming the next check-in time
+  agents and their lists, and the waiting pages and To-dos; compare each project with its `success-<project>` skill,
+  name the biggest gap, and propose the agent or duty that closes it on a question page or hand the work to an
+  existing agent, proposing a success skill where none exists; act, and report briefly, naming the next check-in time
   moved past quiet hours. Agents get no timer check-ins.
 - An agent's own wake-up waits while the agent is paused, during quiet hours, less than a cadence after its last
   allowed wake-up, or when the cap is used; it stays due, runs no command, and fires once allowed. An allowed one
