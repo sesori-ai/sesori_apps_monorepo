@@ -141,7 +141,6 @@ class DutyService({
       template: checkedTemplate,
       enabled: true,
       nextDueAt: _firstDueAt(cadence: checkedCadence, now: now),
-      needsReassignment: false,
       now: now,
     );
   }
@@ -204,7 +203,6 @@ class DutyService({
           ),
           enabled: enabled,
           nextDueAt: nextDueAt,
-          needsReassignment: current.needsReassignment,
           createdAt: current.createdAt,
           updatedAt: now,
         );

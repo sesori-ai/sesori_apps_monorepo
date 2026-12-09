@@ -321,7 +321,6 @@ void main() {
       template: const WorkTemplate(name: "Audit", summary: null, details: null, subtasks: [], command: null),
       enabled: true,
       nextDueAt: DateTime.utc(2026, 12, 8, 6, 1),
-      needsReassignment: false,
       now: now,
     );
     final scriptEnds = Completer<void>();

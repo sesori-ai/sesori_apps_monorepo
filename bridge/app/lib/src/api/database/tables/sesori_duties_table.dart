@@ -31,10 +31,6 @@ class SesoriDutiesTable() extends Table {
   /// one-off duty has fired.
   IntColumn get nextDueAt => integer().nullable()();
 
-  /// Set on a duty that came from a pre-pivot task, until Sesori was told to
-  /// give it an owner.
-  BoolColumn get needsReassignment => boolean()();
-
   /// UTC milliseconds.
   IntColumn get createdAt => integer()();
 

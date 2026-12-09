@@ -44,20 +44,6 @@ class SesoriDutyDao({required AppDatabase database}) extends DatabaseAccessor<Ap
     )..where((row) => row.id.equals(id))).write(SesoriDutiesTableCompanion(nextDueAt: Value(nextDueAt)));
   }
 
-  /// The duties Sesori is still to be told to give an owner, oldest first.
-  Future<List<SesoriDutyDto>> listNeedingReassignment() {
-    return (select(sesoriDutiesTable)
-          ..where((row) => row.needsReassignment.equals(true))
-          ..orderBy([(row) => OrderingTerm.asc(row.createdAt), (row) => OrderingTerm.asc(row.id)]))
-        .get();
-  }
-
-  Future<void> clearNeedsReassignment({required Set<String> ids}) async {
-    await (update(sesoriDutiesTable)..where((row) => row.id.isIn(ids))).write(
-      const SesoriDutiesTableCompanion(needsReassignment: Value(false)),
-    );
-  }
-
   /// True when the duty existed.
   Future<bool> deleteDuty({required String id}) async {
     final count = await (delete(sesoriDutiesTable)..where((row) => row.id.equals(id))).go();

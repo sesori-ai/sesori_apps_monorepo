@@ -17,11 +17,16 @@ Each entry: what it is, where it lives, and why it is still needed.
 - `ScheduledTaskTimerListener`'s 1.x task pass (`ScheduledTaskRunService.runDue`):
   duties share the timer, so only that pass goes with the scheduled tasks; the
   timer and `ScheduledTaskOccurrenceCalculator` stay for duties.
-- Adopting pre-pivot tasks (`LegacyTaskAdoptionService`, its `resumePending()` call in `_recoverSesori()`, the
-  `reassignDuties` notice, `sesori_duties.needsReassignment`, `ScheduledTaskService.announceTurnedOff`, and
-  `WorkTemplate.command`, which only adopted duties carry): setup turns every 1.x task that still has runs left into
-  a duty, so this goes once no computer still sets Sesori up with 1.x tasks left. Tasks a v1.16 app creates after setup stay 1.x tasks run by `ScheduledTaskRunService` and are never adopted;
-  a v1.16 app can also resume an adopted task, which then runs as a task beside its duty.
+- The 1.x task runner (`ScheduledTaskRunService`, `ScheduledTaskService`, the `scheduled_tasks` and
+  `scheduled_task_runs` tables) and its bridge routes: the update deletes every 1.x task once (step 27), but v1.16
+  apps can still create and run new ones. They go with the MCP `tasks` group (feature 72).
+- The one-time 1.x task removal (step 27): the `legacy_task_removals` table, `LegacyTaskRemovalDao`,
+  `LegacyTaskRemovalRepository`, `RemovedLegacyTask` and `LegacyTaskRemovalService` with its `resumePending()` call
+  at start. It goes once every computer has sent its removal notices, or with the 1.x tables.
+- The `reassignDuties` notice kind in `sesori_shared` and the client's card for it: nothing sends it since step 27,
+  but older transcripts still hold it.
+- `WorkTemplate.command` and the command-duty path in `DutyService`: only duties adopted from 1.x tasks before
+  step 27 carry a command, and step 27 stopped adopting. Script duties (`script`) are separate and stay.
 - `send_page` and marker pages (`interactionKind: page`) in `agent_pages`:
   non-pivot sessions still ask through them.
 - `marksOfSessions`: still marks 1.x scheduled-task sessions.
@@ -36,7 +41,7 @@ Each entry: what it is, where it lives, and why it is still needed.
   `/scheduled-task/delete` and `/scheduled-task/run-now`. v1.16 apps still list,
   edit and run 1.x tasks through them. The scheduled-task can't-start push
   (`scheduled_task_run_failed`, with its `taskId`) also has no target in the new
-  app, which ignores the id and opens nothing.
+  app, which ignores the id and opens Sesori's home.
 - Push paths that only serve user-visible sessions (`CompletionPushListener`'s
   per-session completion and immediate question/permission pushes, gated by role
   for Sesori's sessions): 1.x sessions the user drives directly still push.

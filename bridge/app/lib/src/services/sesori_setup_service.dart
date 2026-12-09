@@ -15,7 +15,6 @@ import "../repositories/sesori_profile_repository.dart";
 import "../repositories/session_repository.dart";
 import "../repositories/todo_repository.dart";
 import "../runtime/plugin_runtime.dart" show HarnessSessionHistoryStore;
-import "legacy_task_adoption_service.dart";
 import "plugin_lifecycle_service.dart";
 import "session_creation_service.dart";
 import "session_notice_service.dart";
@@ -55,7 +54,6 @@ class SesoriSetupService({
   required final SessionCreationService _sessionCreation,
   required final SessionNoticeService _notices,
   required final PluginLifecycleService _plugins,
-  required final LegacyTaskAdoptionService _legacyTasks,
 }) {
   static const _brief =
       "You are Sesori, the user's orchestrator on this computer. The user talks to you here from the Sesori app. "
@@ -152,27 +150,20 @@ class SesoriSetupService({
   /// sends the orchestrator its opening brief.
   ///
   /// The profile row comes first, so the orchestrator's launch is minted
-  /// Sesori's tools. The scheduled tasks from before become the profile's
-  /// duties next, and once the brief is sent the orchestrator is asked,
-  /// after its turn, to give each an owner. Should a later step fail, the
-  /// profile is left with its orchestrator missing, which [state] reports
-  /// and [ensureOrchestrators] repairs at the next start, keeping the
-  /// duties.
+  /// Sesori's tools. Should a later step fail, the profile is left with its
+  /// orchestrator missing, which [state] reports and [ensureOrchestrators]
+  /// repairs at the next start.
   Future<void> setUp({required String profileName, required String pluginId}) => _lock.use(
     operation: () async {
       if (_profiles.hasProfiles) throw const SesoriSetupRefusedException(reason: SesoriSetupRefusal.alreadySetUp);
       final (:name, :harness) = await _checkNewProfile(profileName: profileName, pluginId: pluginId);
       final profile = await _profiles.createProfile(name: name, orchestratorPluginId: pluginId);
-      await _legacyTasks.adopt(profileId: profile.id);
       await _startFirstOrchestrator(profile: profile, isFirstProfile: true, harness: harness);
-      // Waits for the brief's turn, so it never holds up setup's answer.
-      unawaited(_legacyTasks.resumePending());
     },
   );
 
   /// Adds a further, empty profile once Sesori is set up, with its own
-  /// orchestrator on [pluginId], as [setUp] does for the first. The tasks
-  /// from before went to the first profile, so this one adopts nothing.
+  /// orchestrator on [pluginId], as [setUp] does for the first.
   Future<SesoriProfileSummary> addProfile({required String profileName, required String pluginId}) => _lock.use(
     operation: () async {
       if (!_profiles.hasProfiles) throw const SesoriSetupRefusedException(reason: SesoriSetupRefusal.notSetUp);

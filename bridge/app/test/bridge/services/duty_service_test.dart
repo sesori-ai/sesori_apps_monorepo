@@ -401,7 +401,6 @@ void main() {
       ),
       enabled: true,
       nextDueAt: DateTime.utc(2026, 12, 8, 7),
-      needsReassignment: true,
       now: now,
     );
     final commandEnds = Completer<void>();
@@ -447,7 +446,6 @@ void main() {
       ),
       enabled: true,
       nextDueAt: DateTime.utc(2026, 12, 8, 7),
-      needsReassignment: false,
       now: now,
     );
     final commandEnds = Completer<void>();

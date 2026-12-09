@@ -22,7 +22,6 @@ final class const SesoriDuty({
   /// When the duty fires next; null while disabled, or once a one-off duty
   /// has fired.
   required final DateTime? nextDueAt,
-  required final bool needsReassignment,
   required final DateTime createdAt,
   required final DateTime updatedAt,
 });

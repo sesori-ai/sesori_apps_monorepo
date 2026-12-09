@@ -11501,10 +11501,6 @@ mixin $SesoriDutiesTableTableToColumns implements Insertable<SesoriDutyDto> {
   /// one-off duty has fired.
   int? get nextDueAt;
 
-  /// Set on a duty that came from a pre-pivot task, until Sesori was told to
-  /// give it an owner.
-  bool get needsReassignment;
-
   /// UTC milliseconds.
   int get createdAt;
 
@@ -11528,7 +11524,6 @@ mixin $SesoriDutiesTableTableToColumns implements Insertable<SesoriDutyDto> {
     if (!nullToAbsent || nextDueAt != null) {
       map['next_due_at'] = Variable<int>(nextDueAt);
     }
-    map['needs_reassignment'] = Variable<bool>(needsReassignment);
     map['created_at'] = Variable<int>(createdAt);
     map['updated_at'] = Variable<int>(updatedAt);
     return map;
@@ -11643,20 +11638,6 @@ class $SesoriDutiesTableTable extends SesoriDutiesTable
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
-  static const VerificationMeta _needsReassignmentMeta = const VerificationMeta(
-    'needsReassignment',
-  );
-  @override
-  late final GeneratedColumn<bool> needsReassignment = GeneratedColumn<bool>(
-    'needs_reassignment',
-    aliasedName,
-    false,
-    type: DriftSqlType.bool,
-    requiredDuringInsert: true,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'CHECK ("needs_reassignment" IN (0, 1))',
-    ),
-  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -11690,7 +11671,6 @@ class $SesoriDutiesTableTable extends SesoriDutiesTable
     workTemplateJson,
     enabled,
     nextDueAt,
-    needsReassignment,
     createdAt,
     updatedAt,
   ];
@@ -11778,17 +11758,6 @@ class $SesoriDutiesTableTable extends SesoriDutiesTable
         nextDueAt.isAcceptableOrUnknown(data['next_due_at']!, _nextDueAtMeta),
       );
     }
-    if (data.containsKey('needs_reassignment')) {
-      context.handle(
-        _needsReassignmentMeta,
-        needsReassignment.isAcceptableOrUnknown(
-          data['needs_reassignment']!,
-          _needsReassignmentMeta,
-        ),
-      );
-    } else if (isInserting) {
-      context.missing(_needsReassignmentMeta);
-    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -11850,10 +11819,6 @@ class $SesoriDutiesTableTable extends SesoriDutiesTable
         DriftSqlType.int,
         data['${effectivePrefix}next_due_at'],
       ),
-      needsReassignment: attachedDatabase.typeMapping.read(
-        DriftSqlType.bool,
-        data['${effectivePrefix}needs_reassignment'],
-      )!,
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}created_at'],
@@ -11902,11 +11867,6 @@ class SesoriDutyDto extends DataClass with $SesoriDutiesTableTableToColumns {
   @override
   final int? nextDueAt;
 
-  /// Set on a duty that came from a pre-pivot task, until Sesori was told to
-  /// give it an owner.
-  @override
-  final bool needsReassignment;
-
   /// UTC milliseconds.
   @override
   final int createdAt;
@@ -11924,7 +11884,6 @@ class SesoriDutyDto extends DataClass with $SesoriDutiesTableTableToColumns {
     required this.workTemplateJson,
     required this.enabled,
     this.nextDueAt,
-    required this.needsReassignment,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -11945,7 +11904,6 @@ class SesoriDutyDto extends DataClass with $SesoriDutiesTableTableToColumns {
       nextDueAt: nextDueAt == null && nullToAbsent
           ? const Value.absent()
           : Value(nextDueAt),
-      needsReassignment: Value(needsReassignment),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
     );
@@ -11966,7 +11924,6 @@ class SesoriDutyDto extends DataClass with $SesoriDutiesTableTableToColumns {
       workTemplateJson: serializer.fromJson<String>(json['workTemplateJson']),
       enabled: serializer.fromJson<bool>(json['enabled']),
       nextDueAt: serializer.fromJson<int?>(json['nextDueAt']),
-      needsReassignment: serializer.fromJson<bool>(json['needsReassignment']),
       createdAt: serializer.fromJson<int>(json['createdAt']),
       updatedAt: serializer.fromJson<int>(json['updatedAt']),
     );
@@ -11984,7 +11941,6 @@ class SesoriDutyDto extends DataClass with $SesoriDutiesTableTableToColumns {
       'workTemplateJson': serializer.toJson<String>(workTemplateJson),
       'enabled': serializer.toJson<bool>(enabled),
       'nextDueAt': serializer.toJson<int?>(nextDueAt),
-      'needsReassignment': serializer.toJson<bool>(needsReassignment),
       'createdAt': serializer.toJson<int>(createdAt),
       'updatedAt': serializer.toJson<int>(updatedAt),
     };
@@ -12000,7 +11956,6 @@ class SesoriDutyDto extends DataClass with $SesoriDutiesTableTableToColumns {
     String? workTemplateJson,
     bool? enabled,
     Value<int?> nextDueAt = const Value.absent(),
-    bool? needsReassignment,
     int? createdAt,
     int? updatedAt,
   }) => SesoriDutyDto(
@@ -12013,7 +11968,6 @@ class SesoriDutyDto extends DataClass with $SesoriDutiesTableTableToColumns {
     workTemplateJson: workTemplateJson ?? this.workTemplateJson,
     enabled: enabled ?? this.enabled,
     nextDueAt: nextDueAt.present ? nextDueAt.value : this.nextDueAt,
-    needsReassignment: needsReassignment ?? this.needsReassignment,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
   );
@@ -12034,9 +11988,6 @@ class SesoriDutyDto extends DataClass with $SesoriDutiesTableTableToColumns {
           : this.workTemplateJson,
       enabled: data.enabled.present ? data.enabled.value : this.enabled,
       nextDueAt: data.nextDueAt.present ? data.nextDueAt.value : this.nextDueAt,
-      needsReassignment: data.needsReassignment.present
-          ? data.needsReassignment.value
-          : this.needsReassignment,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
@@ -12054,7 +12005,6 @@ class SesoriDutyDto extends DataClass with $SesoriDutiesTableTableToColumns {
           ..write('workTemplateJson: $workTemplateJson, ')
           ..write('enabled: $enabled, ')
           ..write('nextDueAt: $nextDueAt, ')
-          ..write('needsReassignment: $needsReassignment, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -12072,7 +12022,6 @@ class SesoriDutyDto extends DataClass with $SesoriDutiesTableTableToColumns {
     workTemplateJson,
     enabled,
     nextDueAt,
-    needsReassignment,
     createdAt,
     updatedAt,
   );
@@ -12089,7 +12038,6 @@ class SesoriDutyDto extends DataClass with $SesoriDutiesTableTableToColumns {
           other.workTemplateJson == this.workTemplateJson &&
           other.enabled == this.enabled &&
           other.nextDueAt == this.nextDueAt &&
-          other.needsReassignment == this.needsReassignment &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt);
 }
@@ -12104,7 +12052,6 @@ class SesoriDutiesTableCompanion extends UpdateCompanion<SesoriDutyDto> {
   final Value<String> workTemplateJson;
   final Value<bool> enabled;
   final Value<int?> nextDueAt;
-  final Value<bool> needsReassignment;
   final Value<int> createdAt;
   final Value<int> updatedAt;
   const SesoriDutiesTableCompanion({
@@ -12117,7 +12064,6 @@ class SesoriDutiesTableCompanion extends UpdateCompanion<SesoriDutyDto> {
     this.workTemplateJson = const Value.absent(),
     this.enabled = const Value.absent(),
     this.nextDueAt = const Value.absent(),
-    this.needsReassignment = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
   });
@@ -12131,7 +12077,6 @@ class SesoriDutiesTableCompanion extends UpdateCompanion<SesoriDutyDto> {
     required String workTemplateJson,
     required bool enabled,
     this.nextDueAt = const Value.absent(),
-    required bool needsReassignment,
     required int createdAt,
     required int updatedAt,
   }) : id = Value(id),
@@ -12140,7 +12085,6 @@ class SesoriDutiesTableCompanion extends UpdateCompanion<SesoriDutyDto> {
        cadenceJson = Value(cadenceJson),
        workTemplateJson = Value(workTemplateJson),
        enabled = Value(enabled),
-       needsReassignment = Value(needsReassignment),
        createdAt = Value(createdAt),
        updatedAt = Value(updatedAt);
   static Insertable<SesoriDutyDto> custom({
@@ -12153,7 +12097,6 @@ class SesoriDutiesTableCompanion extends UpdateCompanion<SesoriDutyDto> {
     Expression<String>? workTemplateJson,
     Expression<bool>? enabled,
     Expression<int>? nextDueAt,
-    Expression<bool>? needsReassignment,
     Expression<int>? createdAt,
     Expression<int>? updatedAt,
   }) {
@@ -12167,7 +12110,6 @@ class SesoriDutiesTableCompanion extends UpdateCompanion<SesoriDutyDto> {
       if (workTemplateJson != null) 'work_template_json': workTemplateJson,
       if (enabled != null) 'enabled': enabled,
       if (nextDueAt != null) 'next_due_at': nextDueAt,
-      if (needsReassignment != null) 'needs_reassignment': needsReassignment,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
     });
@@ -12183,7 +12125,6 @@ class SesoriDutiesTableCompanion extends UpdateCompanion<SesoriDutyDto> {
     Value<String>? workTemplateJson,
     Value<bool>? enabled,
     Value<int?>? nextDueAt,
-    Value<bool>? needsReassignment,
     Value<int>? createdAt,
     Value<int>? updatedAt,
   }) {
@@ -12197,7 +12138,6 @@ class SesoriDutiesTableCompanion extends UpdateCompanion<SesoriDutyDto> {
       workTemplateJson: workTemplateJson ?? this.workTemplateJson,
       enabled: enabled ?? this.enabled,
       nextDueAt: nextDueAt ?? this.nextDueAt,
-      needsReassignment: needsReassignment ?? this.needsReassignment,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -12233,9 +12173,6 @@ class SesoriDutiesTableCompanion extends UpdateCompanion<SesoriDutyDto> {
     if (nextDueAt.present) {
       map['next_due_at'] = Variable<int>(nextDueAt.value);
     }
-    if (needsReassignment.present) {
-      map['needs_reassignment'] = Variable<bool>(needsReassignment.value);
-    }
     if (createdAt.present) {
       map['created_at'] = Variable<int>(createdAt.value);
     }
@@ -12257,9 +12194,397 @@ class SesoriDutiesTableCompanion extends UpdateCompanion<SesoriDutyDto> {
           ..write('workTemplateJson: $workTemplateJson, ')
           ..write('enabled: $enabled, ')
           ..write('nextDueAt: $nextDueAt, ')
-          ..write('needsReassignment: $needsReassignment, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+mixin $LegacyTaskRemovalsTableTableToColumns
+    implements Insertable<LegacyTaskRemovalDto> {
+  String get profileId;
+  String get taskId;
+  String get name;
+  String get scheduleJson;
+  String get timeZone;
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['profile_id'] = Variable<String>(profileId);
+    map['task_id'] = Variable<String>(taskId);
+    map['name'] = Variable<String>(name);
+    map['schedule_json'] = Variable<String>(scheduleJson);
+    map['time_zone'] = Variable<String>(timeZone);
+    return map;
+  }
+}
+
+class $LegacyTaskRemovalsTableTable extends LegacyTaskRemovalsTable
+    with TableInfo<$LegacyTaskRemovalsTableTable, LegacyTaskRemovalDto> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LegacyTaskRemovalsTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _profileIdMeta = const VerificationMeta(
+    'profileId',
+  );
+  @override
+  late final GeneratedColumn<String> profileId = GeneratedColumn<String>(
+    'profile_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES sesori_profiles (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _taskIdMeta = const VerificationMeta('taskId');
+  @override
+  late final GeneratedColumn<String> taskId = GeneratedColumn<String>(
+    'task_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _scheduleJsonMeta = const VerificationMeta(
+    'scheduleJson',
+  );
+  @override
+  late final GeneratedColumn<String> scheduleJson = GeneratedColumn<String>(
+    'schedule_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _timeZoneMeta = const VerificationMeta(
+    'timeZone',
+  );
+  @override
+  late final GeneratedColumn<String> timeZone = GeneratedColumn<String>(
+    'time_zone',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    profileId,
+    taskId,
+    name,
+    scheduleJson,
+    timeZone,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'legacy_task_removals';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LegacyTaskRemovalDto> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('profile_id')) {
+      context.handle(
+        _profileIdMeta,
+        profileId.isAcceptableOrUnknown(data['profile_id']!, _profileIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_profileIdMeta);
+    }
+    if (data.containsKey('task_id')) {
+      context.handle(
+        _taskIdMeta,
+        taskId.isAcceptableOrUnknown(data['task_id']!, _taskIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_taskIdMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('schedule_json')) {
+      context.handle(
+        _scheduleJsonMeta,
+        scheduleJson.isAcceptableOrUnknown(
+          data['schedule_json']!,
+          _scheduleJsonMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_scheduleJsonMeta);
+    }
+    if (data.containsKey('time_zone')) {
+      context.handle(
+        _timeZoneMeta,
+        timeZone.isAcceptableOrUnknown(data['time_zone']!, _timeZoneMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_timeZoneMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {profileId, taskId};
+  @override
+  LegacyTaskRemovalDto map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LegacyTaskRemovalDto(
+      profileId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}profile_id'],
+      )!,
+      taskId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}task_id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      scheduleJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}schedule_json'],
+      )!,
+      timeZone: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}time_zone'],
+      )!,
+    );
+  }
+
+  @override
+  $LegacyTaskRemovalsTableTable createAlias(String alias) {
+    return $LegacyTaskRemovalsTableTable(attachedDatabase, alias);
+  }
+}
+
+class LegacyTaskRemovalDto extends DataClass
+    with $LegacyTaskRemovalsTableTableToColumns {
+  @override
+  final String profileId;
+  @override
+  final String taskId;
+  @override
+  final String name;
+  @override
+  final String scheduleJson;
+  @override
+  final String timeZone;
+  const LegacyTaskRemovalDto({
+    required this.profileId,
+    required this.taskId,
+    required this.name,
+    required this.scheduleJson,
+    required this.timeZone,
+  });
+  LegacyTaskRemovalsTableCompanion toCompanion(bool nullToAbsent) {
+    return LegacyTaskRemovalsTableCompanion(
+      profileId: Value(profileId),
+      taskId: Value(taskId),
+      name: Value(name),
+      scheduleJson: Value(scheduleJson),
+      timeZone: Value(timeZone),
+    );
+  }
+
+  factory LegacyTaskRemovalDto.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LegacyTaskRemovalDto(
+      profileId: serializer.fromJson<String>(json['profileId']),
+      taskId: serializer.fromJson<String>(json['taskId']),
+      name: serializer.fromJson<String>(json['name']),
+      scheduleJson: serializer.fromJson<String>(json['scheduleJson']),
+      timeZone: serializer.fromJson<String>(json['timeZone']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'profileId': serializer.toJson<String>(profileId),
+      'taskId': serializer.toJson<String>(taskId),
+      'name': serializer.toJson<String>(name),
+      'scheduleJson': serializer.toJson<String>(scheduleJson),
+      'timeZone': serializer.toJson<String>(timeZone),
+    };
+  }
+
+  LegacyTaskRemovalDto copyWith({
+    String? profileId,
+    String? taskId,
+    String? name,
+    String? scheduleJson,
+    String? timeZone,
+  }) => LegacyTaskRemovalDto(
+    profileId: profileId ?? this.profileId,
+    taskId: taskId ?? this.taskId,
+    name: name ?? this.name,
+    scheduleJson: scheduleJson ?? this.scheduleJson,
+    timeZone: timeZone ?? this.timeZone,
+  );
+  LegacyTaskRemovalDto copyWithCompanion(
+    LegacyTaskRemovalsTableCompanion data,
+  ) {
+    return LegacyTaskRemovalDto(
+      profileId: data.profileId.present ? data.profileId.value : this.profileId,
+      taskId: data.taskId.present ? data.taskId.value : this.taskId,
+      name: data.name.present ? data.name.value : this.name,
+      scheduleJson: data.scheduleJson.present
+          ? data.scheduleJson.value
+          : this.scheduleJson,
+      timeZone: data.timeZone.present ? data.timeZone.value : this.timeZone,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LegacyTaskRemovalDto(')
+          ..write('profileId: $profileId, ')
+          ..write('taskId: $taskId, ')
+          ..write('name: $name, ')
+          ..write('scheduleJson: $scheduleJson, ')
+          ..write('timeZone: $timeZone')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(profileId, taskId, name, scheduleJson, timeZone);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LegacyTaskRemovalDto &&
+          other.profileId == this.profileId &&
+          other.taskId == this.taskId &&
+          other.name == this.name &&
+          other.scheduleJson == this.scheduleJson &&
+          other.timeZone == this.timeZone);
+}
+
+class LegacyTaskRemovalsTableCompanion
+    extends UpdateCompanion<LegacyTaskRemovalDto> {
+  final Value<String> profileId;
+  final Value<String> taskId;
+  final Value<String> name;
+  final Value<String> scheduleJson;
+  final Value<String> timeZone;
+  final Value<int> rowid;
+  const LegacyTaskRemovalsTableCompanion({
+    this.profileId = const Value.absent(),
+    this.taskId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.scheduleJson = const Value.absent(),
+    this.timeZone = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LegacyTaskRemovalsTableCompanion.insert({
+    required String profileId,
+    required String taskId,
+    required String name,
+    required String scheduleJson,
+    required String timeZone,
+    this.rowid = const Value.absent(),
+  }) : profileId = Value(profileId),
+       taskId = Value(taskId),
+       name = Value(name),
+       scheduleJson = Value(scheduleJson),
+       timeZone = Value(timeZone);
+  static Insertable<LegacyTaskRemovalDto> custom({
+    Expression<String>? profileId,
+    Expression<String>? taskId,
+    Expression<String>? name,
+    Expression<String>? scheduleJson,
+    Expression<String>? timeZone,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (profileId != null) 'profile_id': profileId,
+      if (taskId != null) 'task_id': taskId,
+      if (name != null) 'name': name,
+      if (scheduleJson != null) 'schedule_json': scheduleJson,
+      if (timeZone != null) 'time_zone': timeZone,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LegacyTaskRemovalsTableCompanion copyWith({
+    Value<String>? profileId,
+    Value<String>? taskId,
+    Value<String>? name,
+    Value<String>? scheduleJson,
+    Value<String>? timeZone,
+    Value<int>? rowid,
+  }) {
+    return LegacyTaskRemovalsTableCompanion(
+      profileId: profileId ?? this.profileId,
+      taskId: taskId ?? this.taskId,
+      name: name ?? this.name,
+      scheduleJson: scheduleJson ?? this.scheduleJson,
+      timeZone: timeZone ?? this.timeZone,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (profileId.present) {
+      map['profile_id'] = Variable<String>(profileId.value);
+    }
+    if (taskId.present) {
+      map['task_id'] = Variable<String>(taskId.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (scheduleJson.present) {
+      map['schedule_json'] = Variable<String>(scheduleJson.value);
+    }
+    if (timeZone.present) {
+      map['time_zone'] = Variable<String>(timeZone.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LegacyTaskRemovalsTableCompanion(')
+          ..write('profileId: $profileId, ')
+          ..write('taskId: $taskId, ')
+          ..write('name: $name, ')
+          ..write('scheduleJson: $scheduleJson, ')
+          ..write('timeZone: $timeZone, ')
+          ..write('rowid: $rowid')
           ..write(')'))
         .toString();
   }
@@ -12312,6 +12637,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   );
   late final $SesoriDutiesTableTable sesoriDutiesTable =
       $SesoriDutiesTableTable(this);
+  late final $LegacyTaskRemovalsTableTable legacyTaskRemovalsTable =
+      $LegacyTaskRemovalsTableTable(this);
   late final Index idxProjectsUpdated = Index(
     'idx_projects_updated',
     'CREATE INDEX idx_projects_updated ON projects_table (updated_at DESC, project_id DESC)',
@@ -12420,6 +12747,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     sesoriQuestionPagesTable,
     sesoriTodosTable,
     sesoriDutiesTable,
+    legacyTaskRemovalsTable,
     idxProjectsUpdated,
     idxSessionsPluginBackend,
     idxSessionsRoots,
@@ -12597,6 +12925,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('sesori_duties', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'sesori_profiles',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('legacy_task_removals', kind: UpdateKind.delete)],
     ),
   ]);
 }
@@ -20436,6 +20771,31 @@ final class $$SesoriProfilesTableTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<
+    $LegacyTaskRemovalsTableTable,
+    List<LegacyTaskRemovalDto>
+  >
+  _legacyTaskRemovalsTableRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.legacyTaskRemovalsTable,
+        aliasName: 'sesori_profiles__id__legacy_task_removals__profile_id',
+      );
+
+  $$LegacyTaskRemovalsTableTableProcessedTableManager
+  get legacyTaskRemovalsTableRefs {
+    final manager = $$LegacyTaskRemovalsTableTableTableManager(
+      $_db,
+      $_db.legacyTaskRemovalsTable,
+    ).filter((f) => f.profileId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _legacyTaskRemovalsTableRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$SesoriProfilesTableTableFilterComposer
@@ -20571,6 +20931,32 @@ class $$SesoriProfilesTableTableFilterComposer
                 $removeJoinBuilderFromRootComposer,
           ),
     );
+    return f(composer);
+  }
+
+  Expression<bool> legacyTaskRemovalsTableRefs(
+    Expression<bool> Function($$LegacyTaskRemovalsTableTableFilterComposer f) f,
+  ) {
+    final $$LegacyTaskRemovalsTableTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.legacyTaskRemovalsTable,
+          getReferencedColumn: (t) => t.profileId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$LegacyTaskRemovalsTableTableFilterComposer(
+                $db: $db,
+                $table: $db.legacyTaskRemovalsTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return f(composer);
   }
 }
@@ -20741,6 +21127,33 @@ class $$SesoriProfilesTableTableAnnotationComposer
         );
     return f(composer);
   }
+
+  Expression<T> legacyTaskRemovalsTableRefs<T extends Object>(
+    Expression<T> Function($$LegacyTaskRemovalsTableTableAnnotationComposer a)
+    f,
+  ) {
+    final $$LegacyTaskRemovalsTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.legacyTaskRemovalsTable,
+          getReferencedColumn: (t) => t.profileId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$LegacyTaskRemovalsTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.legacyTaskRemovalsTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
 }
 
 class $$SesoriProfilesTableTableTableManager
@@ -20761,6 +21174,7 @@ class $$SesoriProfilesTableTableTableManager
             bool sesoriQuestionPagesTableRefs,
             bool sesoriTodosTableRefs,
             bool sesoriDutiesTableRefs,
+            bool legacyTaskRemovalsTableRefs,
           })
         > {
   $$SesoriProfilesTableTableTableManager(
@@ -20826,6 +21240,7 @@ class $$SesoriProfilesTableTableTableManager
                 sesoriQuestionPagesTableRefs = false,
                 sesoriTodosTableRefs = false,
                 sesoriDutiesTableRefs = false,
+                legacyTaskRemovalsTableRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -20835,6 +21250,7 @@ class $$SesoriProfilesTableTableTableManager
                       db.sesoriQuestionPagesTable,
                     if (sesoriTodosTableRefs) db.sesoriTodosTable,
                     if (sesoriDutiesTableRefs) db.sesoriDutiesTable,
+                    if (legacyTaskRemovalsTableRefs) db.legacyTaskRemovalsTable,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -20919,6 +21335,26 @@ class $$SesoriProfilesTableTableTableManager
                           referencedColumn: 'profile_id',
                           typedResults: items,
                         ),
+                      if (legacyTaskRemovalsTableRefs)
+                        await $_getPrefetchedDataByColumns<
+                          SesoriProfileDto,
+                          $SesoriProfilesTableTable,
+                          LegacyTaskRemovalDto,
+                          $LegacyTaskRemovalsTableTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$SesoriProfilesTableTableReferences
+                              ._legacyTaskRemovalsTableRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SesoriProfilesTableTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).legacyTaskRemovalsTableRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'profile_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -20944,6 +21380,7 @@ typedef $$SesoriProfilesTableTableProcessedTableManager =
         bool sesoriQuestionPagesTableRefs,
         bool sesoriTodosTableRefs,
         bool sesoriDutiesTableRefs,
+        bool legacyTaskRemovalsTableRefs,
       })
     >;
 typedef $$SesoriAgentsTableTableCreateCompanionBuilder =
@@ -22887,7 +23324,6 @@ typedef $$SesoriDutiesTableTableCreateCompanionBuilder =
       required String workTemplateJson,
       required bool enabled,
       Value<int?> nextDueAt,
-      required bool needsReassignment,
       required int createdAt,
       required int updatedAt,
     });
@@ -22902,7 +23338,6 @@ typedef $$SesoriDutiesTableTableUpdateCompanionBuilder =
       Value<String> workTemplateJson,
       Value<bool> enabled,
       Value<int?> nextDueAt,
-      Value<bool> needsReassignment,
       Value<int> createdAt,
       Value<int> updatedAt,
     });
@@ -22994,11 +23429,6 @@ class $$SesoriDutiesTableTableFilterComposer
 
   ColumnFilters<int> get nextDueAt => $composableBuilder(
     column: $table.nextDueAt,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<bool> get needsReassignment => $composableBuilder(
-    column: $table.needsReassignment,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -23103,11 +23533,6 @@ class $$SesoriDutiesTableTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<bool> get needsReassignment => $composableBuilder(
-    column: $table.needsReassignment,
-    builder: (column) => ColumnOrderings(column),
-  );
-
   ColumnOrderings<int> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -23199,11 +23624,6 @@ class $$SesoriDutiesTableTableAnnotationComposer
 
   GeneratedColumn<int> get nextDueAt =>
       $composableBuilder(column: $table.nextDueAt, builder: (column) => column);
-
-  GeneratedColumn<bool> get needsReassignment => $composableBuilder(
-    column: $table.needsReassignment,
-    builder: (column) => column,
-  );
 
   GeneratedColumn<int> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
@@ -23302,7 +23722,6 @@ class $$SesoriDutiesTableTableTableManager
                 Value<String> workTemplateJson = const Value.absent(),
                 Value<bool> enabled = const Value.absent(),
                 Value<int?> nextDueAt = const Value.absent(),
-                Value<bool> needsReassignment = const Value.absent(),
                 Value<int> createdAt = const Value.absent(),
                 Value<int> updatedAt = const Value.absent(),
               }) => SesoriDutiesTableCompanion(
@@ -23315,7 +23734,6 @@ class $$SesoriDutiesTableTableTableManager
                 workTemplateJson: workTemplateJson,
                 enabled: enabled,
                 nextDueAt: nextDueAt,
-                needsReassignment: needsReassignment,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
               ),
@@ -23330,7 +23748,6 @@ class $$SesoriDutiesTableTableTableManager
                 required String workTemplateJson,
                 required bool enabled,
                 Value<int?> nextDueAt = const Value.absent(),
-                required bool needsReassignment,
                 required int createdAt,
                 required int updatedAt,
               }) => SesoriDutiesTableCompanion.insert(
@@ -23343,7 +23760,6 @@ class $$SesoriDutiesTableTableTableManager
                 workTemplateJson: workTemplateJson,
                 enabled: enabled,
                 nextDueAt: nextDueAt,
-                needsReassignment: needsReassignment,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
               ),
@@ -23422,6 +23838,351 @@ typedef $$SesoriDutiesTableTableProcessedTableManager =
       (SesoriDutyDto, $$SesoriDutiesTableTableReferences),
       SesoriDutyDto,
       PrefetchHooks Function({bool profileId, bool ownerAgentId})
+    >;
+typedef $$LegacyTaskRemovalsTableTableCreateCompanionBuilder =
+    LegacyTaskRemovalsTableCompanion Function({
+      required String profileId,
+      required String taskId,
+      required String name,
+      required String scheduleJson,
+      required String timeZone,
+      Value<int> rowid,
+    });
+typedef $$LegacyTaskRemovalsTableTableUpdateCompanionBuilder =
+    LegacyTaskRemovalsTableCompanion Function({
+      Value<String> profileId,
+      Value<String> taskId,
+      Value<String> name,
+      Value<String> scheduleJson,
+      Value<String> timeZone,
+      Value<int> rowid,
+    });
+
+final class $$LegacyTaskRemovalsTableTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $LegacyTaskRemovalsTableTable,
+          LegacyTaskRemovalDto
+        > {
+  $$LegacyTaskRemovalsTableTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $SesoriProfilesTableTable _profileIdTable(_$AppDatabase db) => db
+      .sesoriProfilesTable
+      .createAlias('legacy_task_removals__profile_id__sesori_profiles__id');
+
+  $$SesoriProfilesTableTableProcessedTableManager get profileId {
+    final $_column = $_itemColumn<String>('profile_id')!;
+
+    final manager = $$SesoriProfilesTableTableTableManager(
+      $_db,
+      $_db.sesoriProfilesTable,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_profileIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$LegacyTaskRemovalsTableTableFilterComposer
+    extends Composer<_$AppDatabase, $LegacyTaskRemovalsTableTable> {
+  $$LegacyTaskRemovalsTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get taskId => $composableBuilder(
+    column: $table.taskId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get scheduleJson => $composableBuilder(
+    column: $table.scheduleJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get timeZone => $composableBuilder(
+    column: $table.timeZone,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$SesoriProfilesTableTableFilterComposer get profileId {
+    final $$SesoriProfilesTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.profileId,
+      referencedTable: $db.sesoriProfilesTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SesoriProfilesTableTableFilterComposer(
+            $db: $db,
+            $table: $db.sesoriProfilesTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$LegacyTaskRemovalsTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $LegacyTaskRemovalsTableTable> {
+  $$LegacyTaskRemovalsTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get taskId => $composableBuilder(
+    column: $table.taskId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get scheduleJson => $composableBuilder(
+    column: $table.scheduleJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get timeZone => $composableBuilder(
+    column: $table.timeZone,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$SesoriProfilesTableTableOrderingComposer get profileId {
+    final $$SesoriProfilesTableTableOrderingComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.profileId,
+          referencedTable: $db.sesoriProfilesTable,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SesoriProfilesTableTableOrderingComposer(
+                $db: $db,
+                $table: $db.sesoriProfilesTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+}
+
+class $$LegacyTaskRemovalsTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LegacyTaskRemovalsTableTable> {
+  $$LegacyTaskRemovalsTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get taskId =>
+      $composableBuilder(column: $table.taskId, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get scheduleJson => $composableBuilder(
+    column: $table.scheduleJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get timeZone =>
+      $composableBuilder(column: $table.timeZone, builder: (column) => column);
+
+  $$SesoriProfilesTableTableAnnotationComposer get profileId {
+    final $$SesoriProfilesTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.profileId,
+          referencedTable: $db.sesoriProfilesTable,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SesoriProfilesTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.sesoriProfilesTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+}
+
+class $$LegacyTaskRemovalsTableTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LegacyTaskRemovalsTableTable,
+          LegacyTaskRemovalDto,
+          $$LegacyTaskRemovalsTableTableFilterComposer,
+          $$LegacyTaskRemovalsTableTableOrderingComposer,
+          $$LegacyTaskRemovalsTableTableAnnotationComposer,
+          $$LegacyTaskRemovalsTableTableCreateCompanionBuilder,
+          $$LegacyTaskRemovalsTableTableUpdateCompanionBuilder,
+          (LegacyTaskRemovalDto, $$LegacyTaskRemovalsTableTableReferences),
+          LegacyTaskRemovalDto,
+          PrefetchHooks Function({bool profileId})
+        > {
+  $$LegacyTaskRemovalsTableTableTableManager(
+    _$AppDatabase db,
+    $LegacyTaskRemovalsTableTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LegacyTaskRemovalsTableTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$LegacyTaskRemovalsTableTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$LegacyTaskRemovalsTableTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> profileId = const Value.absent(),
+                Value<String> taskId = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> scheduleJson = const Value.absent(),
+                Value<String> timeZone = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LegacyTaskRemovalsTableCompanion(
+                profileId: profileId,
+                taskId: taskId,
+                name: name,
+                scheduleJson: scheduleJson,
+                timeZone: timeZone,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String profileId,
+                required String taskId,
+                required String name,
+                required String scheduleJson,
+                required String timeZone,
+                Value<int> rowid = const Value.absent(),
+              }) => LegacyTaskRemovalsTableCompanion.insert(
+                profileId: profileId,
+                taskId: taskId,
+                name: name,
+                scheduleJson: scheduleJson,
+                timeZone: timeZone,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $LegacyTaskRemovalsTableTable,
+                    LegacyTaskRemovalDto
+                  >(table),
+                  $$LegacyTaskRemovalsTableTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({profileId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (profileId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.profileId,
+                        referencedTable:
+                            $$LegacyTaskRemovalsTableTableReferences
+                                ._profileIdTable(db),
+                        referencedColumn:
+                            $$LegacyTaskRemovalsTableTableReferences
+                                ._profileIdTable(db)
+                                .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$LegacyTaskRemovalsTableTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LegacyTaskRemovalsTableTable,
+      LegacyTaskRemovalDto,
+      $$LegacyTaskRemovalsTableTableFilterComposer,
+      $$LegacyTaskRemovalsTableTableOrderingComposer,
+      $$LegacyTaskRemovalsTableTableAnnotationComposer,
+      $$LegacyTaskRemovalsTableTableCreateCompanionBuilder,
+      $$LegacyTaskRemovalsTableTableUpdateCompanionBuilder,
+      (LegacyTaskRemovalDto, $$LegacyTaskRemovalsTableTableReferences),
+      LegacyTaskRemovalDto,
+      PrefetchHooks Function({bool profileId})
     >;
 
 class $AppDatabaseManager {
@@ -23505,4 +24266,9 @@ class $AppDatabaseManager {
       $$SesoriTodosTableTableTableManager(_db, _db.sesoriTodosTable);
   $$SesoriDutiesTableTableTableManager get sesoriDutiesTable =>
       $$SesoriDutiesTableTableTableManager(_db, _db.sesoriDutiesTable);
+  $$LegacyTaskRemovalsTableTableTableManager get legacyTaskRemovalsTable =>
+      $$LegacyTaskRemovalsTableTableTableManager(
+        _db,
+        _db.legacyTaskRemovalsTable,
+      );
 }

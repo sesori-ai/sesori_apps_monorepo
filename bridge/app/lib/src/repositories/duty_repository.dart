@@ -26,7 +26,6 @@ class DutyRepository({required final SesoriDutyDao _dao}) {
     required WorkTemplate template,
     required bool enabled,
     required DateTime? nextDueAt,
-    required bool needsReassignment,
     required DateTime now,
   }) async {
     final duty = SesoriDuty(
@@ -39,7 +38,6 @@ class DutyRepository({required final SesoriDutyDao _dao}) {
       template: template,
       enabled: enabled,
       nextDueAt: nextDueAt,
-      needsReassignment: needsReassignment,
       createdAt: now,
       updatedAt: now,
     );
@@ -70,15 +68,6 @@ class DutyRepository({required final SesoriDutyDao _dao}) {
     return _dao.setNextDue(id: dutyId, nextDueAt: nextDueAt?.millisecondsSinceEpoch);
   }
 
-  /// The duties of every profile that Sesori is still to be told to give an
-  /// owner, oldest first.
-  Future<List<SesoriDuty>> needingReassignment() async {
-    return [for (final row in await _dao.listNeedingReassignment()) _fromRow(row: row)];
-  }
-
-  /// Records that Sesori was told to give the duties [dutyIds] an owner.
-  Future<void> clearReassignment({required Set<String> dutyIds}) => _dao.clearNeedsReassignment(ids: dutyIds);
-
   /// True when the duty existed.
   Future<bool> delete({required String dutyId}) => _dao.deleteDuty(id: dutyId);
 
@@ -92,7 +81,6 @@ class DutyRepository({required final SesoriDutyDao _dao}) {
     workTemplateJson: jsonEncode(duty.template.toJson()),
     enabled: duty.enabled,
     nextDueAt: duty.nextDueAt?.millisecondsSinceEpoch,
-    needsReassignment: duty.needsReassignment,
     createdAt: duty.createdAt.millisecondsSinceEpoch,
     updatedAt: duty.updatedAt.millisecondsSinceEpoch,
   );
@@ -110,7 +98,6 @@ class DutyRepository({required final SesoriDutyDao _dao}) {
       final nextDueAt? => _utc(milliseconds: nextDueAt),
       null => null,
     },
-    needsReassignment: row.needsReassignment,
     createdAt: _utc(milliseconds: row.createdAt),
     updatedAt: _utc(milliseconds: row.updatedAt),
   );
