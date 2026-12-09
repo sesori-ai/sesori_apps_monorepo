@@ -23,6 +23,10 @@ Future<void> showSesoriPullRequestDetail({
   required ExternalLinkOpener openExternalLink,
 }) {
   final cubit = context.read<SesoriPullRequestsCubit>();
+  // An agent's Work tab opens cards whatever this list shows; one that failed
+  // to load loads again, so the card can follow it. Its loading state lands
+  // before the card listens, so it does not close the card.
+  if (cubit.state is SesoriPullRequestsLoadFailed) unawaited(cubit.refresh());
   // Alerts outlive the card, so they show on the page that opened it.
   final presenter = PregoPopupAlertPresenter.of(context);
   final loc = context.loc;

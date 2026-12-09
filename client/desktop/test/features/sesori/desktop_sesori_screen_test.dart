@@ -547,11 +547,37 @@ void main() {
   });
 
   testWidgets("a page too narrow for the panel opens the agent's page over the chat", (tester) async {
+    whenListen(
+      agent,
+      const Stream<AgentDetailState>.empty(),
+      initialState: const AgentDetailState.loaded(
+        agent: seo,
+        activity: SesoriAgentActivity.idle(),
+        messages: [],
+        openItems: [],
+        doneItems: [],
+        pullRequests: [_pullRequest],
+        recurring: [],
+        skills: SesoriAgentSkills(instructions: null, own: [], shared: []),
+      ),
+    );
+    whenListen(
+      pullRequests,
+      const Stream<SesoriPullRequestsState>.empty(),
+      initialState: const SesoriPullRequestsState.loaded(pullRequests: [_pullRequest]),
+    );
     await pumpPage(tester, width: 600);
     await tester.tap(find.byKey(const Key("talk-with-seo")));
     await tester.pumpAndSettle();
     expect(find.byType(SesoriAgentView).hitTestable(), findsOneWidget);
     expect(chat.hitTestable(), findsNothing);
+
+    // Its Work tab's pull requests open their card there too.
+    await tester.tap(find.text("Work"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Fix the footer"));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key("sesori-pull-request-stop")), findsOneWidget);
   });
 }
 

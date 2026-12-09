@@ -409,6 +409,43 @@ void main() {
     expect(find.byKey(const Key("sesori-pull-request-auto-merge")), findsNothing);
   });
 
+  testWidgets("a Work tab card opened before the list loads follows it, and a failed list loads again", (tester) async {
+    final cubit = _MockAgentDetailCubit();
+    when(() => cubit.state).thenReturn(_agentPage(pullRequests: [_ready]));
+    final pullRequests = _MockSesoriPullRequestsCubit();
+    final states = StreamController<SesoriPullRequestsState>();
+    addTearDown(states.close);
+    whenListen(pullRequests, states.stream, initialState: const SesoriPullRequestsState.loadFailed(showedTab: false));
+    when(pullRequests.refresh).thenAnswer((_) async => true);
+    await tester.pumpWidget(
+      _app(
+        child: BlocProvider<SesoriPullRequestsCubit>.value(
+          value: pullRequests,
+          child: SesoriAgentView(
+            createCubit: () => cubit,
+            name: "SEO",
+            onAskedSesori: () {},
+            openExternalLink: ({required url, required mode}) async => true,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Work"));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text("PR 3"));
+    await tester.pumpAndSettle();
+    verify(pullRequests.refresh).called(1);
+    expect(find.byKey(const Key("sesori-pull-request-stop")), findsOneWidget);
+
+    states.add(SesoriPullRequestsState.loaded(pullRequests: [_ready.copyWith.watch(autoMerge: true)]));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key("sesori-pull-request-stop")), findsOneWidget, reason: "the card stays open");
+    expect(find.text("This pull request is no longer watched."), findsNothing);
+    expect(tester.widget<PregoSwitch>(find.byType(PregoSwitch)).value, isTrue);
+  });
+
   testWidgets("a card opened from an agent's Work tab closes when another profile opens", (tester) async {
     final cubit = _MockAgentDetailCubit();
     when(() => cubit.state).thenReturn(_agentPage(pullRequests: [_ready]));

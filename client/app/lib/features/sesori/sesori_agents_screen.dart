@@ -51,6 +51,8 @@ class const SesoriAgentScreen({super.key, required final String agentId, require
     extends StatelessWidget {
   @override
   Widget build(BuildContext context) => BlocProvider(
+    // Loads while the page shows, so a card opens on a loaded list.
+    lazy: false,
     create: (_) => SesoriPullRequestsCubit(
       profileService: getIt<SesoriProfileService>(),
       agentsService: getIt<SesoriAgentsService>(),
