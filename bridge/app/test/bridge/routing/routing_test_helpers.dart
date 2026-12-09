@@ -26,6 +26,7 @@ import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_repository.dart";
 import "package:sesori_bridge/src/repositories/trackers/prompt_stamp.dart";
 import "package:sesori_bridge/src/routing/request_handler.dart";
+import "package:sesori_bridge/src/runtime/plugin_runtime.dart" show HarnessSessionHistoryStore;
 import "package:sesori_bridge/src/services/archived_session_validator.dart";
 import "package:sesori_bridge/src/services/pending_interaction_service.dart";
 import "package:sesori_bridge/src/services/scheduled_task_agent_service.dart";
@@ -314,6 +315,9 @@ class FakeSessionRepository({
   final AppDatabase? _persistenceDatabase,
 }) implements SessionRepository {
   @override
+  Future<List<HarnessSessionHistoryStore>> sessionHistoryStores() async => const [];
+
+  @override
   AutoContinuationAvailability quotaReportingAvailability({required String pluginId}) =>
       AutoContinuationAvailability.unavailable;
 
@@ -398,6 +402,11 @@ class FakeSessionRepository({
 
   @override
   Future<int?> readBackendActivity({required StoredSession session}) async => null;
+
+  @override
+  Future<({String? agent, AgentModel? model, bool Function() isCurrent})?> readBackendSelection({
+    required String sessionId,
+  }) async => null;
 
   @override
   Future<SessionMessagesSnapshot> getSessionMessages({required String sessionId}) async {

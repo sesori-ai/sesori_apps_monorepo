@@ -56,6 +56,13 @@ class OpenCodeCatalogRepository({
         : PluginSessionActivityAvailable(updatedAt: updatedAt);
   }
 
+  /// OpenCode's session database, resolved as OpenCode resolves it, or null
+  /// when it does not exist or this install keeps its own channel database.
+  String? existingDatabasePath({required Map<String, String> environment}) {
+    final databasePath = _resolveDatabasePath(environment: environment);
+    return databasePath != null && fileExists(path: databasePath) ? databasePath : null;
+  }
+
   String? _resolveDatabasePath({required Map<String, String> environment}) {
     final context = path.Context(
       style: operatingSystem == PlatformOs.windows ? path.Style.windows : path.Style.posix,

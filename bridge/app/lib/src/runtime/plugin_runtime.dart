@@ -9,6 +9,9 @@ import "plugin_generation_residency.dart";
 
 export "plugin_generation_residency.dart";
 
+/// A harness's display name and where it keeps its session history.
+typedef HarnessSessionHistoryStore = ({String harnessName, PluginSessionHistoryStore store});
+
 enum PluginRuntimeAccessGate() {
   enabled,
   draining,
@@ -442,6 +445,24 @@ class PluginRuntime({
       Log.w('Plugin "$pluginId" could not read activity for session $sessionId', error, stackTrace);
       return const PluginSessionActivityUnavailable();
     }
+  }
+
+  /// Where each registered harness keeps its session history on this
+  /// computer, in registration order, leaving out harnesses that keep none or
+  /// whose store is missing. Each descriptor reads it without starting the
+  /// plugin; a failed read is logged and left out.
+  Future<List<HarnessSessionHistoryStore>> sessionHistoryStores() async {
+    final stores = <HarnessSessionHistoryStore>[];
+    for (final slot in _slots.values) {
+      final descriptor = slot.registration.descriptor;
+      try {
+        final store = await descriptor.sessionHistoryStore(config: slot.registration.config, environment: _environment);
+        if (store != null) stores.add((harnessName: descriptor.displayName, store: store));
+      } on Object catch (error, stackTrace) {
+        Log.w('Plugin "${descriptor.id}" could not locate its session history', error, stackTrace);
+      }
+    }
+    return stores;
   }
 
   PluginRuntimeAuthenticationOperation authenticate({required String pluginId}) {

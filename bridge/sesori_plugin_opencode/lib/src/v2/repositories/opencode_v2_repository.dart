@@ -219,6 +219,13 @@ class OpenCodeV2Repository({
             for (final session in projectSessions)
               _modelMapper.mapSession(session: session, projectId: project.canonical),
           ]),
+          selections: Map.unmodifiable({
+            for (final session in projectSessions)
+              if (session.model != null)
+                // Agent names are per folder, and reading them would load every
+                // folder, so the catalog carries the model alone.
+                session.id: _modelMapper.mapSessionSelection(session: session, agentNames: null),
+          }),
         ),
       );
     }
@@ -285,6 +292,14 @@ class OpenCodeV2Repository({
     final projectId = _listedProjectIds(projects: projects)[session.projectID];
     if (projectId == null) return null;
     return _modelMapper.mapSessionDetails(session: session, projectId: projectId, agentNames: names);
+  }
+
+  /// The agent and model [sessionId] is set to: one session read, plus its
+  /// folder's agents for their display names.
+  Future<PluginSessionSelection> getSessionSelection({required String sessionId}) async {
+    final session = await _api.getSession(sessionId: sessionId);
+    final names = await getAgentNames(directory: session.location.directory);
+    return _modelMapper.mapSessionSelection(session: session, agentNames: names);
   }
 
   Future<List<PluginMessageWithParts>> getMessages({required String sessionId}) async {

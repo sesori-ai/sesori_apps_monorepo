@@ -112,6 +112,12 @@ class TestPluginRuntime({
   @override
   bool injectsSesoriTools({required String pluginId}) => sesoriToolsPluginIds.contains(pluginId);
 
+  /// What [sessionHistoryStores] reports.
+  List<HarnessSessionHistoryStore> historyStores = [];
+
+  @override
+  Future<List<HarnessSessionHistoryStore>> sessionHistoryStores() async => historyStores;
+
   /// Backend activity times by backend session id, as a dormant descriptor
   /// would read them. Absent sessions report unavailable.
   final Map<String, int> sessionActivityById = {};

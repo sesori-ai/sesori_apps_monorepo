@@ -12,6 +12,47 @@ import "models/pi_session_history_dto.dart";
 import "models/pi_session_metadata_dto.dart";
 import "pi_launch_spec.dart";
 
+/// Where a session directory setting came from, in Pi's precedence order.
+enum PiSessionDirectorySource() {
+  /// `$PI_CODING_AGENT_SESSION_DIR`, which wins over every settings file.
+  environment,
+
+  /// The agent directory's `settings.json`; a project's own
+  /// `.pi/settings.json` overrides it.
+  globalSettings;
+
+  /// Whether a project's own `sessionDir` still moves that project's sessions.
+  bool get projectSettingsOverride => switch (this) {
+    environment => false,
+    globalSettings => true,
+  };
+}
+
+/// Where Pi keeps sessions outside any project's own settings, and what
+/// decided it. [path] is the store to scan.
+sealed class const PiSessionsRoot({required final String path});
+
+/// No session directory is configured: Pi's default tree, one folder per
+/// project named after its path. A project's own `sessionDir` overrides it.
+final class const PiDefaultSessionsRoot({required super.path}) extends PiSessionsRoot;
+
+/// An absolute session directory from [source], holding every project's
+/// session files directly; each file's header names its project.
+final class const PiFlatSessionsRoot({
+  required super.path,
+  required final PiSessionDirectorySource source,
+}) extends PiSessionsRoot;
+
+/// A relative session directory from [source]. Pi resolves it against the
+/// folder it runs in, so new sessions land in [relativeDirectory] inside
+/// each project, flat. [path] stays Pi's default tree, which still holds
+/// whatever Pi wrote there before.
+final class const PiProjectRelativeSessionsRoot({
+  required super.path,
+  required final String relativeDirectory,
+  required final PiSessionDirectorySource source,
+}) extends PiSessionsRoot;
+
 final class const PiSessionMetadata({
   required final String id,
   required final String cwd,
@@ -100,6 +141,41 @@ class PiSessionStorageApi({required Map<String, String> environment}) {
   static const int diagnosticFailureLimit = 32;
 
   final Map<String, String> _environment = Map.unmodifiable(environment);
+
+  /// Where Pi keeps sessions outside any project's own settings:
+  /// `$PI_CODING_AGENT_SESSION_DIR` when set, else the `sessionDir` of the
+  /// agent directory's `settings.json`, else the agent directory's
+  /// `sessions`. Null when no home directory resolves.
+  PiSessionsRoot? get sessionsRoot {
+    final home = resolveUserHomeDirectory(environment: _environment);
+    final agentDirectory = _resolveAgentDirectory(environment: _environment, home: home, baseDirectory: null);
+    final defaultTree = agentDirectory == null ? null : _absolute(p.join(agentDirectory, "sessions"));
+    final environmentValue = _pathValue(_environment["PI_CODING_AGENT_SESSION_DIR"]);
+    final (String, PiSessionDirectorySource)? configured;
+    if (environmentValue != null) {
+      configured = (environmentValue, PiSessionDirectorySource.environment);
+    } else if (agentDirectory != null) {
+      final diagnostics = _PiScanDiagnostics();
+      final settings = _readSettings(path: p.join(agentDirectory, "settings.json"), diagnostics: diagnostics);
+      _logDiagnostics(diagnostics);
+      final settingsValue = switch (settings) {
+        _PiSettingsConfigured(:final sessionDirectory) => _pathValue(sessionDirectory),
+        _PiSettingsAbsent() => null,
+      };
+      configured = settingsValue == null ? null : (settingsValue, PiSessionDirectorySource.globalSettings);
+    } else {
+      configured = null;
+    }
+    switch (configured) {
+      case null:
+        return defaultTree == null ? null : PiDefaultSessionsRoot(path: defaultTree);
+      case (final value, final source):
+        final absolute = _resolvePath(value: value, home: home, baseDirectory: null);
+        if (absolute != null) return PiFlatSessionsRoot(path: absolute, source: source);
+        if (defaultTree == null) return null;
+        return PiProjectRelativeSessionsRoot(path: defaultTree, relativeDirectory: value, source: source);
+    }
+  }
 
   /// Lists and stats every session file in an isolate that reads only the
   /// files whose stamp differs from [known].

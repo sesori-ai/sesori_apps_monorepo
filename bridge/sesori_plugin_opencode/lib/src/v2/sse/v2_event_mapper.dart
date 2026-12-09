@@ -296,6 +296,17 @@ class const V2EventMapper({required final V2ModelMapper _modelMapper, required f
     _removeRetry(sessionId: event.sessionID, messageId: event.assistantMessageID),
   ];
 
+  /// The agent and model a step runs on. A step started from the OpenCode TUI
+  /// carries a selection changed there, which the bridge then remembers.
+  BridgeSseSessionPromptDefaultsChanged mapStepPromptDefaults({
+    required V2SessionStepStarted event,
+    required V2AgentNames agentNames,
+  }) => BridgeSseSessionPromptDefaultsChanged(
+    sessionID: event.sessionID,
+    agent: agentNames.displayName(id: event.agent),
+    model: PluginAgentModel(providerID: event.model.providerID, modelID: event.model.id, variant: event.model.variant),
+  );
+
   /// Terminal snapshots must not replay unrelated text ahead of queued deltas.
   List<BridgeSseEvent> mapAssistantSnapshot({required PluginMessageWithParts message}) => [
     BridgeSseMessageUpdated(info: message.info),

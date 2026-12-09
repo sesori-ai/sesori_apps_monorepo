@@ -114,6 +114,55 @@ void main() {
     );
   });
 
+  test("reports every step's agent and model", () async {
+    await plugin.initialize();
+    final events = <BridgeSseEvent>[];
+    final subscription = plugin.events.listen(events.add);
+    addTearDown(subscription.cancel);
+    final steps = [
+      ("first", "model-a", null),
+      ("second", "model-a", null),
+      ("third", "model-b", "high"),
+    ];
+    final lastStep = plugin.events
+        .where((event) => event is BridgeSseMessageUpdated && event.info.id == "third")
+        .first
+        .timeout(const Duration(seconds: 5));
+    for (final (assistantId, modelId, variant) in steps) {
+      await server.emit(
+        type: "session.step.started",
+        data: {
+          "assistantMessageID": assistantId,
+          "agent": "build",
+          "model": {"id": modelId, "providerID": "provider", "variant": ?variant},
+          "started": 1,
+        },
+      );
+    }
+    await lastStep;
+    await pumpEventQueue();
+    final reported = events.whereType<BridgeSseSessionPromptDefaultsChanged>().toList();
+    expect(reported.map((event) => event.sessionID), [_sessionId, _sessionId, _sessionId]);
+    expect(reported.map((event) => event.agent), ["Build", "Build", "Build"]);
+    expect(reported.map((event) => event.model), [
+      const PluginAgentModel(providerID: "provider", modelID: "model-a", variant: null),
+      const PluginAgentModel(providerID: "provider", modelID: "model-a", variant: null),
+      const PluginAgentModel(providerID: "provider", modelID: "model-b", variant: "high"),
+    ]);
+  });
+
+  test("reads the session's selected agent and model", () async {
+    await plugin.initialize();
+    server.session = {
+      ...v2SessionFixture,
+      "agent": "build",
+      "model": {"id": "deepseek-flash", "providerID": "deepseek", "variant": "max"},
+    };
+    final selection = await plugin.getSessionSelection(sessionId: _sessionId);
+    expect(selection?.agent, "Build");
+    expect(selection?.model, const PluginAgentModel(providerID: "deepseek", modelID: "deepseek-flash", variant: "max"));
+  });
+
   test("cold-start failure is observable and first-connect recovery restores trust", () async {
     server.failFirstSnapshot = true;
     final snapshotGate = Completer<void>();

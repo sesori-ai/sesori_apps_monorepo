@@ -186,7 +186,10 @@ class const OpenCodeCatalogSnapshotMapper({
           await Future<void>.delayed(Duration.zero);
         }
       }
-      result.add(PluginProjectCatalogSnapshot(project: project, sessions: List.unmodifiable(sessions)));
+      // OpenCode v1 is being retired, so its database catalog carries no selections.
+      result.add(
+        PluginProjectCatalogSnapshot(project: project, sessions: List.unmodifiable(sessions), selections: const {}),
+      );
     }
     if (cancellation.isCancelled) throw const PluginStartAbortedException();
     return PluginCatalogSnapshot(projects: List.unmodifiable(result));

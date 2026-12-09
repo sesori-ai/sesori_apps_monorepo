@@ -5,6 +5,7 @@ import "../host/plugin_host.dart";
 import "../models/plugin_catalog_snapshot.dart";
 import "../models/plugin_quota_interruption.dart";
 import "../models/plugin_session_activity.dart";
+import "../models/plugin_session_history_store.dart";
 import "bridge_plugin.dart";
 import "plugin_activation_policy.dart";
 import "plugin_busy_prompt_handling.dart";
@@ -204,6 +205,18 @@ abstract class const BridgePluginDescriptor() {
     required String sessionId,
     required String directory,
   }) async => const PluginSessionActivityUnavailable();
+
+  /// Where this harness keeps its session history on this computer, resolved
+  /// from [environment] as the harness resolves it, so Sesori's first run can
+  /// offer to read past sessions. Null when the harness keeps none the bridge
+  /// can locate, or the store does not exist.
+  ///
+  /// Read whether or not the plugin is started, so it must stay local and
+  /// cheap: a path resolution and an existence check, with no process start.
+  Future<PluginSessionHistoryStore?> sessionHistoryStore({
+    required PluginConfig config,
+    required Map<String, String> environment,
+  }) async => null;
 
   /// Installs this plugin's pinned managed runtime into [stateDirectory] and
   /// reports progress.

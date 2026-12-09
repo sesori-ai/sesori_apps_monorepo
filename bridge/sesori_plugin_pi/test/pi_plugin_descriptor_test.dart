@@ -497,6 +497,89 @@ void main() {
       expect(outcomes, [ProcessSpawnOutcome.failed]);
     });
   });
+
+  group("PiPluginDescriptor.sessionHistoryStore", () {
+    test("names the sessions folder under PI_CODING_AGENT_DIR, and nothing while it is missing", () async {
+      final agentDirectory = Directory.systemTemp.createTempSync("pi-history-");
+      addTearDown(() => agentDirectory.deleteSync(recursive: true));
+      final environment = {"PI_CODING_AGENT_DIR": agentDirectory.path};
+      const config = PluginConfig(values: {PiPluginDescriptor.binOption: null});
+      final descriptor = PiPluginDescriptor.production();
+
+      expect(await descriptor.sessionHistoryStore(config: config, environment: environment), isNull);
+
+      final sessions = Directory(p.join(agentDirectory.path, "sessions"))..createSync();
+      final store = await descriptor.sessionHistoryStore(config: config, environment: environment);
+      expect(store?.path, sessions.path);
+      expect(store?.layout, contains('"sessionDir" in its own .pi/settings.json'));
+    });
+
+    test("follows the sessionDir of the agent directory's settings", () async {
+      final agentDirectory = Directory.systemTemp.createTempSync("pi-history-");
+      addTearDown(() => agentDirectory.deleteSync(recursive: true));
+      final moved = Directory(p.join(agentDirectory.path, "elsewhere"))..createSync();
+      File(p.join(agentDirectory.path, "settings.json")).writeAsStringSync(jsonEncode({"sessionDir": moved.path}));
+      const config = PluginConfig(values: {PiPluginDescriptor.binOption: null});
+
+      final store = await PiPluginDescriptor.production().sessionHistoryStore(
+        config: config,
+        environment: {"PI_CODING_AGENT_DIR": agentDirectory.path},
+      );
+      expect(store?.path, moved.path);
+      expect(store?.layout, contains("directly in this folder for every project"));
+      expect(store?.layout, contains('header whose "cwd" names its project'));
+    });
+
+    test("a relative settings sessionDir keeps the default tree and names the per-project folder", () async {
+      final agentDirectory = Directory.systemTemp.createTempSync("pi-history-");
+      addTearDown(() => agentDirectory.deleteSync(recursive: true));
+      final sessions = Directory(p.join(agentDirectory.path, "sessions"))..createSync();
+      File(
+        p.join(agentDirectory.path, "settings.json"),
+      ).writeAsStringSync(jsonEncode({"sessionDir": ".pi/sessions"}));
+      const config = PluginConfig(values: {PiPluginDescriptor.binOption: null});
+
+      final store = await PiPluginDescriptor.production().sessionHistoryStore(
+        config: config,
+        environment: {"PI_CODING_AGENT_DIR": agentDirectory.path},
+      );
+      expect(store?.path, sessions.path);
+      expect(store?.layout, contains("Pi's global settings sent new sessions to \".pi/sessions\" inside each project"));
+      expect(store?.layout, contains('"sessionDir" in its own .pi/settings.json'));
+    });
+
+    test("a relative PI_CODING_AGENT_SESSION_DIR names itself and leaves out project overrides", () async {
+      final agentDirectory = Directory.systemTemp.createTempSync("pi-history-");
+      addTearDown(() => agentDirectory.deleteSync(recursive: true));
+      final sessions = Directory(p.join(agentDirectory.path, "sessions"))..createSync();
+      const config = PluginConfig(values: {PiPluginDescriptor.binOption: null});
+
+      final store = await PiPluginDescriptor.production().sessionHistoryStore(
+        config: config,
+        environment: {"PI_CODING_AGENT_DIR": agentDirectory.path, "PI_CODING_AGENT_SESSION_DIR": "pi-sessions"},
+      );
+      expect(store?.path, sessions.path);
+      expect(store?.layout, contains('PI_CODING_AGENT_SESSION_DIR sent new sessions to "pi-sessions"'));
+      expect(store?.layout, isNot(contains("global settings")));
+      expect(store?.layout, isNot(contains(".pi/settings.json")));
+    });
+
+    test("PI_CODING_AGENT_SESSION_DIR wins over the settings", () async {
+      final agentDirectory = Directory.systemTemp.createTempSync("pi-history-");
+      addTearDown(() => agentDirectory.deleteSync(recursive: true));
+      final explicit = Directory(p.join(agentDirectory.path, "explicit"))..createSync();
+      File(p.join(agentDirectory.path, "settings.json")).writeAsStringSync(jsonEncode({"sessionDir": "/nowhere"}));
+      const config = PluginConfig(values: {PiPluginDescriptor.binOption: null});
+
+      final store = await PiPluginDescriptor.production().sessionHistoryStore(
+        config: config,
+        environment: {"PI_CODING_AGENT_DIR": agentDirectory.path, "PI_CODING_AGENT_SESSION_DIR": explicit.path},
+      );
+      expect(store?.path, explicit.path);
+      expect(store?.layout, contains("directly in this folder for every project"));
+      expect(store?.layout, isNot(contains(".pi/settings.json")));
+    });
+  });
 }
 
 PiPluginDescriptor _descriptor({required PiPluginFactory buildPlugin}) => PiPluginDescriptor(
