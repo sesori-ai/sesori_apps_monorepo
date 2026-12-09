@@ -95,8 +95,7 @@ Each entry: what it is, where it lives, and why it is still needed.
   the defaults on response models the app decodes (`shared/sesori_shared`
   models whose marker names an older *bridge*) and the marked branches in
   `client/module_core` and `client/module_app_ui` (for example `SessionApi`,
-  `SessionRepository`, `PluginRepository`, `SessionDetailLoadService`,
-  `SessionWindowService`). The gate in `SesoriProfileService` covers only the
+  `SessionRepository`, `PluginRepository` and `SessionDetailLoadService`). The gate in `SesoriProfileService` covers only the
   Sesori screens; the 1.x screens still reach pre-2.0 bridges through these
   paths. They become removable once steps 25–31 have removed the 1.x screens,
   so that every remaining client path to a computer passes the 2.0.0 gate.
@@ -269,7 +268,7 @@ Each entry: what it is, where it lives, and why it is still needed.
   Search row goes with the 1.x sidebar (step 31), and the palette's agents,
   profiles and panel tabs come with feature 48. Nothing 1.x-only is left in the
   palette. On desktop, a 1.x session's page is now reached only from its
-  notification (accepted 2026-12-09: 1.x sessions go away with the pivot); step 31
+  notification and, until step 30, the pull request list's session rows (accepted 2026-12-09: 1.x sessions go away with the pivot); step 31
   and the cleanup plan must not count on any other desktop way back to one.
 - `session_message_sent` and `session_created_with_message` stopped being
   activation in step 24b; they and their `harness` parameter go with the 1.x

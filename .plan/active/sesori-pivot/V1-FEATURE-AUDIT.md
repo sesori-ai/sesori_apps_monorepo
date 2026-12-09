@@ -39,10 +39,10 @@ The biggest orphans:
    *Question:* after the 1.x cleanup, do non-Sesori harness sessions keep any Sesori tools? *Recommended:* yes. Keep
    `wake_ups` and `pr_monitor` behind the "Sesori tools" switch for every harness session, and drop only `tasks` and
    `pages`. The user's own global AGENTS.md workflow depends on the bridge PR monitor in terminal sessions.
-3. **Prompt navigation in Sesori's chat.** Step 29 removes "search and prompts" (the `session_prompts` cubit and the
-   prompt index). Sesori's chat is one conversation that never ends, so jumping between your own prompts and searching
-   it matter more there than in 1.x. (Resolved: step 29 kept the prompts sheet and its search.) *Question:* keep the prompts jump and add search inside Sesori's chat?
-   *Recommended:* keep the prompts sheet, adapted to Sesori's chat. Drop cross-session search. Evidence: #931 (closed,
+3. **Prompt navigation in Sesori's chat.** Step 29 was planned to remove "search and prompts" (the `session_prompts`
+   cubit and the prompt index). Sesori's chat is one conversation that never ends, so jumping between your own prompts and
+   searching it matter more there than in 1.x. *Resolved:* step 29 removed only the cross-session search and kept the
+   prompts sheet, with its own search, for Sesori's chat. Evidence: #931 (closed,
    built), `transcriptPromptsOpened` event.
 4. **Direct control of a running agent.** In 1.x the user can abort any session. In 2.0 the agent page is read-only,
    only an agent can pause itself (`pause_self`), and Sesori has no tool to stop or pause an agent. *Question:* can the
