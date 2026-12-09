@@ -62,7 +62,9 @@ class const GrokPluginDescriptor() extends BridgePluginDescriptor {
       path: sessions,
       layout:
           "a folder per session, in a folder per project named after its percent-encoded path; "
-          "summary.json describes it and chat_history.jsonl holds the conversation",
+          "summary.json describes it and ${GrokSessionStoreApi.updatesFileName} holds the conversation as one "
+          'JSON-RPC notification per line; "session/update" lines whose params.update.sessionUpdate is '
+          '"user_message_chunk" carry the user\'s messages as text content',
     );
   }
 

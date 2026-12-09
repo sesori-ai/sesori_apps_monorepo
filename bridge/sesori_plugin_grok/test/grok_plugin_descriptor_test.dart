@@ -26,6 +26,7 @@ void main() {
       final sessions = Directory("${home.path}/.grok/sessions")..createSync(recursive: true);
       final store = await descriptor.sessionHistoryStore(config: config, environment: environment);
       expect(store?.path, sessions.path);
+      expect(store?.layout, contains("updates.jsonl holds the conversation"));
     });
 
     test("pins direct-CLI identity and capability facts", () {

@@ -544,7 +544,24 @@ void main() {
         environment: {"PI_CODING_AGENT_DIR": agentDirectory.path},
       );
       expect(store?.path, sessions.path);
-      expect(store?.layout, contains('send sessions to ".pi/sessions" inside each project'));
+      expect(store?.layout, contains("Pi's global settings sent new sessions to \".pi/sessions\" inside each project"));
+      expect(store?.layout, contains('"sessionDir" in its own .pi/settings.json'));
+    });
+
+    test("a relative PI_CODING_AGENT_SESSION_DIR names itself and leaves out project overrides", () async {
+      final agentDirectory = Directory.systemTemp.createTempSync("pi-history-");
+      addTearDown(() => agentDirectory.deleteSync(recursive: true));
+      final sessions = Directory(p.join(agentDirectory.path, "sessions"))..createSync();
+      const config = PluginConfig(values: {PiPluginDescriptor.binOption: null});
+
+      final store = await PiPluginDescriptor.production().sessionHistoryStore(
+        config: config,
+        environment: {"PI_CODING_AGENT_DIR": agentDirectory.path, "PI_CODING_AGENT_SESSION_DIR": "pi-sessions"},
+      );
+      expect(store?.path, sessions.path);
+      expect(store?.layout, contains('PI_CODING_AGENT_SESSION_DIR sent new sessions to "pi-sessions"'));
+      expect(store?.layout, isNot(contains("global settings")));
+      expect(store?.layout, isNot(contains(".pi/settings.json")));
     });
 
     test("PI_CODING_AGENT_SESSION_DIR wins over the settings", () async {
@@ -559,6 +576,8 @@ void main() {
         environment: {"PI_CODING_AGENT_DIR": agentDirectory.path, "PI_CODING_AGENT_SESSION_DIR": explicit.path},
       );
       expect(store?.path, explicit.path);
+      expect(store?.layout, contains("directly in this folder for every project"));
+      expect(store?.layout, isNot(contains(".pi/settings.json")));
     });
   });
 }

@@ -324,23 +324,39 @@ final class const PiPluginDescriptor({
   }) async {
     final root = PiSessionStorageApi(environment: environment).sessionsRoot;
     if (root == null || !io.Directory(root.path).existsSync()) return null;
+    return PluginSessionHistoryStore(
+      path: root.path,
+      layout: _historyLayout(root: root),
+    );
+  }
+
+  /// Guidance derived from the root's shape and from Pi's precedence: a
+  /// project's own `sessionDir` counts only when nothing above it decides.
+  static String _historyLayout({required PiSessionsRoot root}) {
+    const tree = "one JSONL file per session, in a folder per project named after its path";
+    const flat =
+        "one JSONL file per session, directly in this folder for every project; "
+        'the first line of each file is a header whose "cwd" names its project';
     const projectOverride =
         'A project can keep its sessions elsewhere through "sessionDir" in its own .pi/settings.json, relative to '
         "the project folder, with the files directly in that folder: check that file in each project you find";
-    final layout = switch (root) {
-      PiFlatSessionsRoot() =>
-        "one JSONL file per session, directly in this folder for every project; "
-            'the first line of each file is a header whose "cwd" names its project. $projectOverride',
-      PiProjectFolderSessionsRoot(projectRelativeDirectory: null) =>
-        "one JSONL file per session, in a folder per project named after its path. $projectOverride",
-      PiProjectFolderSessionsRoot(:final String projectRelativeDirectory) =>
-        "one JSONL file per session, in a folder per project named after its path. Pi's global settings now "
-            'send sessions to "$projectRelativeDirectory" inside each project, with the files directly in that '
-            "folder: check it in each project you find, along with any \"sessionDir\" in the project's own "
-            ".pi/settings.json, which wins",
+    final (String shape, PiSessionDirectorySource? source) = switch (root) {
+      PiDefaultSessionsRoot() => (tree, null),
+      PiFlatSessionsRoot(:final source) => (flat, source),
+      PiProjectRelativeSessionsRoot(:final relativeDirectory, :final source) => (
+        '$tree, from before ${_sourceName(source: source)} sent new sessions to "$relativeDirectory" inside '
+            "each project, with the files directly in that folder: check it in each project you find",
+        source,
+      ),
     };
-    return PluginSessionHistoryStore(path: root.path, layout: layout);
+    final overridable = source?.projectSettingsOverride ?? true;
+    return overridable ? "$shape. $projectOverride" : shape;
   }
+
+  static String _sourceName({required PiSessionDirectorySource source}) => switch (source) {
+    PiSessionDirectorySource.environment => "PI_CODING_AGENT_SESSION_DIR",
+    PiSessionDirectorySource.globalSettings => "Pi's global settings",
+  };
 
   HostProcessCommandExecutor _commandExecutor({required HostProcessService processes}) => HostProcessCommandExecutor(
     includeParentEnvironment: true,
