@@ -7,7 +7,7 @@
 | 3 | ⚙️ Sesori's playbook and check-in goals | in-review (#3071): playbook in `sesori_playbook.dart` for step 4; check-in hands work for existing agents to them directly instead of a page, per the playbook's approval rule; get_brief and check-in regression doc rows updated here, not in step 11 |
 | 4 | ⚙️ First run reads past sessions | pending (after 3) |
 | 5 | Talk tab | blocked: waiting on the user's answer |
-| 6 | Question pages that read well | 6a in-review (#3077): option descriptions render Markdown on question pages only, the harness question sheet keeps plain text (no page link handler there); also lists in styled Markdown runs take the run's size. 6b in-review (#3079, stacked on #3077): hierarchy option A (re-weight only), as the user picked; section headings also sit closer to their content (gap md to sm) |
+| 6 | Question pages that read well | 6a done (#3077): option descriptions render Markdown on question pages only, the harness question sheet keeps plain text (no page link handler there); also lists in styled Markdown runs take the run's size. 6b in-review (#3079, stacked on #3077): hierarchy option A (re-weight only), as the user picked; section headings also sit closer to their content (gap md to sm) |
 | 7 | 🚧 Update and dismiss sent question pages: bridge | pending (after 2–4) |
 | 8 | ⚙️ Update and dismiss sent question pages: app | pending (after 7) |
 | 9 | ⚙️ PRs on the phone | pending |
