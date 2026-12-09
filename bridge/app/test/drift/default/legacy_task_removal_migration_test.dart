@@ -5,7 +5,7 @@ import "package:test/test.dart";
 import "generated/schema.dart";
 
 void main() {
-  test("v39 to v40 deletes every 1.x task, keeping the ones with runs left for each active profile", () async {
+  test("v39 to v40 deletes every 1.x task and command duty, keeping the ones to tell for each active profile", () async {
     final verifier = SchemaVerifier(GeneratedHelper());
     final schema = await verifier.schemaAt(39);
     final raw = schema.rawDatabase;
@@ -30,8 +30,24 @@ void main() {
     );
     raw.execute(
       "INSERT INTO sesori_duties (id, profile_id, name, cadence_json, work_template_json, enabled, needs_reassignment, "
-      "created_at, updated_at) VALUES ('duty-1', 'main', 'Adopted', '{}', '{}', 1, 1, 1, 1)",
+      "created_at, updated_at) VALUES ('duty-1', 'main', 'Adopted', '{}', '{\"command\":null}', 1, 1, 1, 1)",
     );
+    // Duties with a command were adopted from 1.x tasks: all go, and each joins
+    // its profile's notice unless the profile is archived or the task is
+    // already listed under its name.
+    const cadence = '{"kind":"scheduled","schedule":{"type":"weekly"},"timeZone":"Europe/London"}';
+    const template = '{"name":"x","command":{"command":"make","workingDirectory":"/w"}}';
+    for (final (id, profileId, name) in [
+      ("cmd-1", "main", "Nightly build"),
+      ("cmd-2", "work", "Task daily"),
+      ("cmd-3", "old", "Archived build"),
+    ]) {
+      raw.execute(
+        "INSERT INTO sesori_duties (id, profile_id, name, cadence_json, work_template_json, enabled, "
+        "needs_reassignment, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 1, 1, 1, 1)",
+        [id, profileId, name, cadence, template],
+      );
+    }
 
     final database = AppDatabase(schema.newConnection());
     addTearDown(database.close);
@@ -44,7 +60,10 @@ void main() {
     expect(await count("scheduled_task_runs"), 0);
     expect(await count("sesori_duties"), 1);
     final removals = await database
-        .customSelect("SELECT profile_id, task_id, name, time_zone FROM legacy_task_removals ORDER BY profile_id")
+        .customSelect(
+          "SELECT profile_id, task_id, name, schedule_json, time_zone FROM legacy_task_removals "
+          "ORDER BY profile_id, task_id",
+        )
         .get();
     expect(
       [
@@ -53,10 +72,15 @@ void main() {
             row.read<String>("profile_id"),
             row.read<String>("task_id"),
             row.read<String>("name"),
+            row.read<String>("schedule_json"),
             row.read<String>("time_zone"),
           ),
       ],
-      [("main", "daily", "Task daily", "Europe/Bucharest"), ("work", "daily", "Task daily", "Europe/Bucharest")],
+      [
+        ("main", "cmd-1", "Nightly build", '{"type":"weekly"}', "Europe/London"),
+        ("main", "daily", "Task daily", '{"type":"daily"}', "Europe/Bucharest"),
+        ("work", "daily", "Task daily", '{"type":"daily"}', "Europe/Bucharest"),
+      ],
     );
   });
 }

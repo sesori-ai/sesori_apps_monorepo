@@ -500,6 +500,24 @@ class AppDatabase(super.e) extends _$AppDatabase {
         if (untold.read<int>("c") case final count when count > 0) {
           Log.i("Deleted $count 1.x scheduled tasks with no Sesori profile to tell");
         }
+        // Duties with a command were only ever adopted from 1.x tasks, in
+        // internal builds; they go too and join the same notice, unless their
+        // task is already listed under the same name.
+        await customStatement(r"""
+            INSERT OR IGNORE INTO legacy_task_removals (profile_id, task_id, name, schedule_json, time_zone)
+            SELECT d.profile_id, d.id, d.name, json_extract(d.cadence_json, '$.schedule'),
+              json_extract(d.cadence_json, '$.timeZone')
+            FROM sesori_duties d JOIN sesori_profiles p ON p.id = d.profile_id
+            WHERE json_extract(d.work_template_json, '$.command') IS NOT NULL
+              AND json_extract(d.cadence_json, '$.schedule') IS NOT NULL
+              AND p.archived_at IS NULL
+              AND NOT EXISTS (
+                SELECT 1 FROM legacy_task_removals r WHERE r.profile_id = d.profile_id AND r.name = d.name
+              )
+          """);
+        await customStatement(
+          r"DELETE FROM sesori_duties WHERE json_extract(work_template_json, '$.command') IS NOT NULL",
+        );
         await customStatement("UPDATE sessions_table SET scheduled_task_id = NULL WHERE scheduled_task_id IS NOT NULL");
         await customStatement("DELETE FROM scheduled_task_runs");
         await customStatement("DELETE FROM scheduled_tasks");

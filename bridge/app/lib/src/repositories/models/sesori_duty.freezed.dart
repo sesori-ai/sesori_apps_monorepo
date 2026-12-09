@@ -147,9 +147,7 @@ String toString() {
 /// @nodoc
 mixin _$WorkTemplate {
 
- String get name; String? get summary; String? get details; List<String> get subtasks;/// A shell command each fire runs first, whose result is appended to the
-/// item's details; only a duty adopted from a pre-pivot task has one.
- WorkCommand? get command;
+ String get name; String? get summary; String? get details; List<String> get subtasks;
 /// Create a copy of WorkTemplate
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -163,20 +161,20 @@ $WorkTemplateCopyWith<WorkTemplate> get copyWith => _$WorkTemplateCopyWithImpl<W
 @override
 bool operator ==(Object other) {
   final _this = this as WorkTemplate;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is WorkTemplate&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.summary, _this.summary) || other.summary == _this.summary)&&(identical(other.details, _this.details) || other.details == _this.details)&&const DeepCollectionEquality().equals(other.subtasks, _this.subtasks)&&(identical(other.command, _this.command) || other.command == _this.command));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is WorkTemplate&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.summary, _this.summary) || other.summary == _this.summary)&&(identical(other.details, _this.details) || other.details == _this.details)&&const DeepCollectionEquality().equals(other.subtasks, _this.subtasks));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as WorkTemplate;
-  return Object.hash(runtimeType,_this.name,_this.summary,_this.details,const DeepCollectionEquality().hash(_this.subtasks),_this.command);
+  return Object.hash(runtimeType,_this.name,_this.summary,_this.details,const DeepCollectionEquality().hash(_this.subtasks));
 }
 
 @override
 String toString() {
   final _this = this as WorkTemplate;
-  return 'WorkTemplate(name: ${_this.name}, summary: ${_this.summary}, details: ${_this.details}, subtasks: ${_this.subtasks}, command: ${_this.command})';
+  return 'WorkTemplate(name: ${_this.name}, summary: ${_this.summary}, details: ${_this.details}, subtasks: ${_this.subtasks})';
 }
 
 
@@ -187,11 +185,11 @@ abstract mixin class $WorkTemplateCopyWith<$Res>  {
   factory $WorkTemplateCopyWith(WorkTemplate value, $Res Function(WorkTemplate) _then) = _$WorkTemplateCopyWithImpl;
 @useResult
 $Res call({
- String name, String? summary, String? details, List<String> subtasks, WorkCommand? command
+ String name, String? summary, String? details, List<String> subtasks
 });
 
 
-$WorkCommandCopyWith<$Res>? get command;
+
 
 }
 /// @nodoc
@@ -204,29 +202,16 @@ class _$WorkTemplateCopyWithImpl<$Res>
 
 /// Create a copy of WorkTemplate
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? name = null,Object? summary = freezed,Object? details = freezed,Object? subtasks = null,Object? command = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? name = null,Object? summary = freezed,Object? details = freezed,Object? subtasks = null,}) {
   return _then(WorkTemplate(
 name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,summary: freezed == summary ? _self.summary : summary // ignore: cast_nullable_to_non_nullable
 as String?,details: freezed == details ? _self.details : details // ignore: cast_nullable_to_non_nullable
 as String?,subtasks: null == subtasks ? _self.subtasks : subtasks // ignore: cast_nullable_to_non_nullable
-as List<String>,command: freezed == command ? _self.command : command // ignore: cast_nullable_to_non_nullable
-as WorkCommand?,
+as List<String>,
   ));
 }
-/// Create a copy of WorkTemplate
-/// with the given fields replaced by the non-null parameter values.
-@override
-@pragma('vm:prefer-inline')
-$WorkCommandCopyWith<$Res>? get command {
-    if (_self.command == null) {
-    return null;
-  }
 
-  return $WorkCommandCopyWith<$Res>(_self.command!, (value) {
-    return _then(_self.copyWith(command: value));
-  });
-}
 }
 
 
@@ -235,7 +220,7 @@ $WorkCommandCopyWith<$Res>? get command {
 @JsonSerializable()
 
 class _WorkTemplate implements WorkTemplate {
-  const _WorkTemplate({required this.name, required this.summary, required this.details, required  List<String> subtasks, required this.command}): _subtasks = subtasks;
+  const _WorkTemplate({required this.name, required this.summary, required this.details, required  List<String> subtasks}): _subtasks = subtasks;
   factory _WorkTemplate.fromJson(Map<String, dynamic> json) => _$WorkTemplateFromJson(json);
 
 @override final  String name;
@@ -248,9 +233,6 @@ class _WorkTemplate implements WorkTemplate {
   return EqualUnmodifiableListView(_subtasks);
 }
 
-/// A shell command each fire runs first, whose result is appended to the
-/// item's details; only a duty adopted from a pre-pivot task has one.
-@override final  WorkCommand? command;
 
 /// Create a copy of WorkTemplate
 /// with the given fields replaced by the non-null parameter values.
@@ -265,18 +247,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _WorkTemplate&&(identical(other.name, name) || other.name == name)&&(identical(other.summary, summary) || other.summary == summary)&&(identical(other.details, details) || other.details == details)&&const DeepCollectionEquality().equals(other.subtasks, _subtasks)&&(identical(other.command, command) || other.command == command));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _WorkTemplate&&(identical(other.name, name) || other.name == name)&&(identical(other.summary, summary) || other.summary == summary)&&(identical(other.details, details) || other.details == details)&&const DeepCollectionEquality().equals(other.subtasks, _subtasks));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,name,summary,details,const DeepCollectionEquality().hash(_subtasks),command);
+    return Object.hash(runtimeType,name,summary,details,const DeepCollectionEquality().hash(_subtasks));
 }
 
 @override
 String toString() {
-    return 'WorkTemplate(name: $name, summary: $summary, details: $details, subtasks: $subtasks, command: $command)';
+    return 'WorkTemplate(name: $name, summary: $summary, details: $details, subtasks: $subtasks)';
 }
 
 
@@ -287,11 +269,11 @@ abstract mixin class _$WorkTemplateCopyWith<$Res> implements $WorkTemplateCopyWi
   factory _$WorkTemplateCopyWith(_WorkTemplate value, $Res Function(_WorkTemplate) _then) = __$WorkTemplateCopyWithImpl;
 @override @useResult
 $Res call({
- String name, String? summary, String? details, List<String> subtasks, WorkCommand? command
+ String name, String? summary, String? details, List<String> subtasks
 });
 
 
-@override $WorkCommandCopyWith<$Res>? get command;
+
 
 }
 /// @nodoc
@@ -304,170 +286,13 @@ class __$WorkTemplateCopyWithImpl<$Res>
 
 /// Create a copy of WorkTemplate
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? name = null,Object? summary = freezed,Object? details = freezed,Object? subtasks = null,Object? command = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? name = null,Object? summary = freezed,Object? details = freezed,Object? subtasks = null,}) {
   return _then(_WorkTemplate(
 name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,summary: freezed == summary ? _self.summary : summary // ignore: cast_nullable_to_non_nullable
 as String?,details: freezed == details ? _self.details : details // ignore: cast_nullable_to_non_nullable
 as String?,subtasks: null == subtasks ? _self._subtasks : subtasks // ignore: cast_nullable_to_non_nullable
-as List<String>,command: freezed == command ? _self.command : command // ignore: cast_nullable_to_non_nullable
-as WorkCommand?,
-  ));
-}
-
-/// Create a copy of WorkTemplate
-/// with the given fields replaced by the non-null parameter values.
-@override
-@pragma('vm:prefer-inline')
-$WorkCommandCopyWith<$Res>? get command {
-    if (_self.command == null) {
-    return null;
-  }
-
-  return $WorkCommandCopyWith<$Res>(_self.command!, (value) {
-    return _then(_self.copyWith(command: value));
-  });
-}
-}
-
-
-/// @nodoc
-mixin _$WorkCommand {
-
- String get command; String get workingDirectory;
-/// Create a copy of WorkCommand
-/// with the given fields replaced by the non-null parameter values.
-@JsonKey(includeFromJson: false, includeToJson: false)
-@pragma('vm:prefer-inline')
-$WorkCommandCopyWith<WorkCommand> get copyWith => _$WorkCommandCopyWithImpl<WorkCommand>(this as WorkCommand, _$identity);
-
-  /// Serializes this WorkCommand to a JSON map.
-  Map<String, dynamic> toJson();
-
-
-@override
-bool operator ==(Object other) {
-  final _this = this as WorkCommand;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is WorkCommand&&(identical(other.command, _this.command) || other.command == _this.command)&&(identical(other.workingDirectory, _this.workingDirectory) || other.workingDirectory == _this.workingDirectory));
-}
-
-@JsonKey(includeFromJson: false, includeToJson: false)
-@override
-int get hashCode {
-  final _this = this as WorkCommand;
-  return Object.hash(runtimeType,_this.command,_this.workingDirectory);
-}
-
-@override
-String toString() {
-  final _this = this as WorkCommand;
-  return 'WorkCommand(command: ${_this.command}, workingDirectory: ${_this.workingDirectory})';
-}
-
-
-}
-
-/// @nodoc
-abstract mixin class $WorkCommandCopyWith<$Res>  {
-  factory $WorkCommandCopyWith(WorkCommand value, $Res Function(WorkCommand) _then) = _$WorkCommandCopyWithImpl;
-@useResult
-$Res call({
- String command, String workingDirectory
-});
-
-
-
-
-}
-/// @nodoc
-class _$WorkCommandCopyWithImpl<$Res>
-    implements $WorkCommandCopyWith<$Res> {
-  _$WorkCommandCopyWithImpl(this._self, this._then);
-
-  final WorkCommand _self;
-  final $Res Function(WorkCommand) _then;
-
-/// Create a copy of WorkCommand
-/// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? command = null,Object? workingDirectory = null,}) {
-  return _then(WorkCommand(
-command: null == command ? _self.command : command // ignore: cast_nullable_to_non_nullable
-as String,workingDirectory: null == workingDirectory ? _self.workingDirectory : workingDirectory // ignore: cast_nullable_to_non_nullable
-as String,
-  ));
-}
-
-}
-
-
-
-/// @nodoc
-@JsonSerializable()
-
-class _WorkCommand implements WorkCommand {
-  const _WorkCommand({required this.command, required this.workingDirectory});
-  factory _WorkCommand.fromJson(Map<String, dynamic> json) => _$WorkCommandFromJson(json);
-
-@override final  String command;
-@override final  String workingDirectory;
-
-/// Create a copy of WorkCommand
-/// with the given fields replaced by the non-null parameter values.
-@override @JsonKey(includeFromJson: false, includeToJson: false)
-@pragma('vm:prefer-inline')
-_$WorkCommandCopyWith<_WorkCommand> get copyWith => __$WorkCommandCopyWithImpl<_WorkCommand>(this, _$identity);
-
-@override
-Map<String, dynamic> toJson() {
-  return _$WorkCommandToJson(this, );
-}
-
-@override
-bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _WorkCommand&&(identical(other.command, command) || other.command == command)&&(identical(other.workingDirectory, workingDirectory) || other.workingDirectory == workingDirectory));
-}
-
-@JsonKey(includeFromJson: false, includeToJson: false)
-@override
-int get hashCode {
-    return Object.hash(runtimeType,command,workingDirectory);
-}
-
-@override
-String toString() {
-    return 'WorkCommand(command: $command, workingDirectory: $workingDirectory)';
-}
-
-
-}
-
-/// @nodoc
-abstract mixin class _$WorkCommandCopyWith<$Res> implements $WorkCommandCopyWith<$Res> {
-  factory _$WorkCommandCopyWith(_WorkCommand value, $Res Function(_WorkCommand) _then) = __$WorkCommandCopyWithImpl;
-@override @useResult
-$Res call({
- String command, String workingDirectory
-});
-
-
-
-
-}
-/// @nodoc
-class __$WorkCommandCopyWithImpl<$Res>
-    implements _$WorkCommandCopyWith<$Res> {
-  __$WorkCommandCopyWithImpl(this._self, this._then);
-
-  final _WorkCommand _self;
-  final $Res Function(_WorkCommand) _then;
-
-/// Create a copy of WorkCommand
-/// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? command = null,Object? workingDirectory = null,}) {
-  return _then(_WorkCommand(
-command: null == command ? _self.command : command // ignore: cast_nullable_to_non_nullable
-as String,workingDirectory: null == workingDirectory ? _self.workingDirectory : workingDirectory // ignore: cast_nullable_to_non_nullable
-as String,
+as List<String>,
   ));
 }
 

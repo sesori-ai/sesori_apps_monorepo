@@ -186,9 +186,10 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   the change; an owner change sends the next fire's item to the new owner.
 - The update to this version removes every 1.x scheduled task once, in the drift v40 migration's transaction: each
   task, its runs and its sessions' task links go, and a `legacy_task_removals` row records each uncompleted task (name,
-  schedule, time zone) for every active profile. At every start `LegacyTaskRemovalService` sends each profile's
-  orchestrator one after-turn notice listing its removed tasks (name and schedule in plain words) and offering to set
-  them up again as duties; the rows clear only once it is sent, so a drop or crash sends it at a later start. A
+  schedule, time zone) for every active profile. Duties carrying a command, which only adoption in internal builds
+  made, are deleted too and listed the same way unless their task is already listed under the same name. At every
+  start `LegacyTaskRemovalService` sends each profile's orchestrator one after-turn notice listing its removed tasks
+  (name and schedule in plain words) and offering to set them up again as duties; the rows clear only once it is sent, so a drop or crash sends it at a later start. A
   profile with no orchestrator gets no notice and its rows clear with one log line; a profile with no removed tasks
   gets none. Tasks created by a 1.x app after the update stay tasks: the 1.x runner and routes remain until the MCP
   `tasks` group goes.

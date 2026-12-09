@@ -49,22 +49,9 @@ sealed class WorkTemplate with _$WorkTemplate {
     required String? summary,
     required String? details,
     required List<String> subtasks,
-
-    /// A shell command each fire runs first, whose result is appended to the
-    /// item's details; only a duty adopted from a pre-pivot task has one.
-    required WorkCommand? command,
   }) = _WorkTemplate;
 
   factory fromJson(Map<String, dynamic> json) => _$WorkTemplateFromJson(json);
-}
-
-/// A shell command a duty runs before each fire, in the folder it was written
-/// for.
-@Freezed(fromJson: true, toJson: true)
-sealed class WorkCommand with _$WorkCommand {
-  const factory({required String command, required String workingDirectory}) = _WorkCommand;
-
-  factory fromJson(Map<String, dynamic> json) => _$WorkCommandFromJson(json);
 }
 
 /// Who a duty is given to: Sesori, the profile's orchestrator, or one of its

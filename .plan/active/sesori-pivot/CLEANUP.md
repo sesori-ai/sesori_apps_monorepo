@@ -25,8 +25,6 @@ Each entry: what it is, where it lives, and why it is still needed.
   at start. It goes once every computer has sent its removal notices, or with the 1.x tables.
 - The `reassignDuties` notice kind in `sesori_shared` and the client's card for it: nothing sends it since step 27,
   but older transcripts still hold it.
-- `WorkTemplate.command` and the command-duty path in `DutyService`: only duties adopted from 1.x tasks before
-  step 27 carry a command, and step 27 stopped adopting. Script duties (`script`) are separate and stay.
 - `send_page` and marker pages (`interactionKind: page`) in `agent_pages`:
   non-pivot sessions still ask through them.
 - `marksOfSessions`: still marks 1.x scheduled-task sessions.

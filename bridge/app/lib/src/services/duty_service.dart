@@ -15,7 +15,6 @@ import "../repositories/models/work_item.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "learning_service.dart";
 import "permission_auto_approval_service.dart";
-import "scheduled_command_service.dart";
 import "scheduled_task_occurrence_calculator.dart";
 import "session_notice_service.dart";
 import "work_list_service.dart";
@@ -84,9 +83,7 @@ class const DutyRefusedException({required final DutyRefusal reason}) implements
 /// A fire adds the duty's work item to its owner's list, the owner's when it
 /// fires, and tells the owner after its turn, which is a reminder and so
 /// never steers. A paused owner is told nothing, but the item is stored as a
-/// change its resume notice carries. A duty adopted from a pre-pivot task
-/// may carry a command, which each fire runs first; its result joins the
-/// item's details. A script duty fires when its script reports something,
+/// change its resume notice carries. A script duty fires when its script reports something,
 /// which `DutyScriptService` runs: this service only hands it the due ones
 /// and adds the item.
 class DutyService({
@@ -97,7 +94,6 @@ class DutyService({
   required final LearningService _learning,
   required final PermissionAutoApprovalService _autoApproval,
   required final ScheduledTaskOccurrenceCalculator _calculator,
-  required final ScheduledCommandService _commands,
   required final Clock _clock,
 }) {
   static const int maxNameLength = 200;
@@ -110,10 +106,6 @@ class DutyService({
 
   /// Serializes passes, so no two fire the same duty.
   final ParallelLock _lock = ParallelLock(maxParallelOperations: 1);
-
-  /// The duties whose command runs now, before they fire, by duty id.
-  final Map<String, Future<void>> _commandRuns = {};
-  bool _disposing = false;
 
   /// Creates a duty of the calling orchestrator's profile, given to [owner].
   Future<SesoriDuty> createDuty({
@@ -198,7 +190,6 @@ class DutyService({
               summary: edit.itemSummary ?? template.summary,
               details: edit.itemDetails ?? template.details,
               subtasks: edit.itemSubtasks ?? template.subtasks,
-              command: template.command,
             ),
           ),
           enabled: enabled,
@@ -276,12 +267,8 @@ class DutyService({
     final now = _now();
     for (final listed in await _duties.due(now: now)) {
       if (listed.cadence is DutyCadenceScript) continue;
-      if (listed.template.command case final command?) {
-        _startCommand(duty: listed, command: command);
-        continue;
-      }
       try {
-        if (await _fire(dutyId: listed.id, now: now, commandResult: null) case (
+        if (await _fire(dutyId: listed.id, now: now) case (
           :final owner,
           :final duty,
           :final item,
@@ -292,17 +279,6 @@ class DutyService({
         Log.w("Duty ${listed.id} of profile ${listed.profileId} could not fire", error, stackTrace);
       }
     }
-  }
-
-  /// Runs [duty]'s [command] without holding up the pass, then fires the
-  /// duty with its result. The duty stays due while the command runs, so a
-  /// crash meanwhile fires it again after the restart; later passes leave it
-  /// to this run.
-  void _startCommand({required SesoriDuty duty, required WorkCommand command}) {
-    if (_commandRuns.containsKey(duty.id)) return;
-    _commandRuns[duty.id] = _runCommandThenFire(duty: duty, command: command).whenComplete(() {
-      _commandRuns.remove(duty.id);
-    });
   }
 
   /// Moves every due script duty on to its next run, [DutyCadenceScript.everyMinutes]
@@ -351,50 +327,6 @@ class DutyService({
     }
   }
 
-  /// Waits for the running commands, which the command service's own
-  /// dispose stops; a duty whose command the shutdown stopped does not fire
-  /// and stays due for the next start.
-  Future<void> dispose() async {
-    _disposing = true;
-    await Future.wait(_commandRuns.values.toList());
-  }
-
-  Future<void> _runCommandThenFire({required SesoriDuty duty, required WorkCommand command}) async {
-    try {
-      // The fire would wait for an orchestrator anyway, so the command does
-      // not run again on every pass until one is back.
-      if (await _owner(duty: duty) == null) return;
-      final result = await _commands.run(
-        outputKey: "duty-${duty.id}",
-        command: command.command,
-        workingDirectory: command.workingDirectory,
-      );
-      if (_disposing) return;
-      final fired = await _fire(
-        dutyId: duty.id,
-        now: _now(),
-        commandResult: _commandResult(command: command, result: result),
-      );
-      // The notice waits for the owner's turn to end, which neither the
-      // duty's next command nor shutdown waits for.
-      if (fired case (:final owner, :final duty, :final item)) {
-        unawaited(_tell(owner: owner, duty: duty, item: item));
-      }
-    } on Object catch (error, stackTrace) {
-      Log.w("Duty ${duty.id} of profile ${duty.profileId} could not run its command and fire", error, stackTrace);
-    }
-  }
-
-  /// How the item's details report a command's [result]. The command is the
-  /// user's own, from a pre-pivot task, so it is shown as it was written.
-  static String _commandResult({required WorkCommand command, required String result}) {
-    String indented(String text) => text.split("\n").map((line) => "  $line").join("\n");
-    return "Before this item was added, Sesori ran the duty's command in ${command.workingDirectory}:\n"
-        "${indented(command.command)}\n\n"
-        "Its result:\n"
-        "${indented(result)}";
-  }
-
   /// [text] after [details], cut to the work list's limit so the fire is
   /// never refused for a long result.
   static String _appended({required String? details, required String text}) {
@@ -406,22 +338,18 @@ class DutyService({
   /// Fires the duty [dutyId] when it is still due at [now]: moves it on to
   /// its next time and adds its work item to its owner's list, in one
   /// transaction, so an edit lands wholly before or after the fire and a
-  /// crash loses neither. [commandResult], when given, is appended to the
-  /// item's details. Returns what the owner is to be told; null when the
+  /// crash loses neither. Returns what the owner is to be told; null when the
   /// duty is no longer due, the owner is paused (the addition is held for
   /// its resume), or the profile has no orchestrator to take the work, in
   /// which case the duty stays due for a later pass.
   Future<({SesoriAgent owner, SesoriDuty duty, WorkItem item})?> _fire({
     required String dutyId,
     required DateTime now,
-    required String? commandResult,
   }) {
     return _duties.transaction(
       action: () async {
         final duty = await _duties.get(dutyId: dutyId);
         final cadence = duty?.cadence;
-        // A duty given a script while its command ran fires from its script
-        // only.
         if (duty == null || !duty.enabled || cadence is! DutyCadenceScheduled) return null;
         if (duty.nextDueAt case final dueAt? when !dueAt.isAfter(now)) {
           final owner = await _owner(duty: duty);
@@ -431,7 +359,7 @@ class DutyService({
             dutyId: duty.id,
             nextDueAt: _calculator.nextDueAfterRun(schedule: cadence.schedule, timeZone: cadence.timeZone, now: now),
           );
-          return await _addItem(duty: duty, owner: owner, appended: commandResult);
+          return await _addItem(duty: duty, owner: owner, appended: null);
         }
         return null;
       },
@@ -687,7 +615,6 @@ class DutyService({
       subtasks: [
         for (final subtask in template.subtasks) _subtask(text: subtask),
       ],
-      command: template.command,
     );
   }
 

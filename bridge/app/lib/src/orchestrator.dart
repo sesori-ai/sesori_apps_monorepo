@@ -1119,7 +1119,6 @@ class Orchestrator({
       learning: learningService,
       autoApproval: permissionAutoApprovalService,
       calculator: scheduledTaskOccurrenceCalculator,
-      commands: scheduledCommandService,
       clock: clock,
     );
     final dutyScriptService = DutyScriptService(
@@ -1425,7 +1424,6 @@ class Orchestrator({
       mcpAuthenticationService: mcpAuthenticationService,
       scheduledTaskService: scheduledTaskService,
       scheduledTaskRunService: scheduledTaskRunService,
-      dutyService: dutyService,
       dutyScriptService: dutyScriptService,
       pullRequestWatchesChanged: pullRequestWatchService.watchesChanged,
       scheduledTaskTimer: scheduledTaskTimer,
@@ -1589,7 +1587,6 @@ class OrchestratorSession._({
   required final McpAuthenticationService _mcpAuthenticationService,
   required final ScheduledTaskService _scheduledTaskService,
   required final ScheduledTaskRunService _scheduledTaskRunService,
-  required final DutyService _dutyService,
   required final DutyScriptService _dutyScriptService,
   required Stream<Set<String>> pullRequestWatchesChanged,
   required final ScheduledTaskTimerListener _scheduledTaskTimer,
@@ -2136,7 +2133,6 @@ class OrchestratorSession._({
       attempt(_projectGlossaryPopulationService.dispose),
       attempt(_scheduledTaskService.dispose),
       attempt(_scheduledTaskRunService.dispose),
-      attempt(_dutyService.dispose),
       attempt(_dutyScriptService.dispose),
       // Kills running commands so shutdown does not wait out their timeout.
       attempt(_scheduledCommandService.dispose),
