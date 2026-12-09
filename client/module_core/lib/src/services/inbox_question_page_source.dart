@@ -52,7 +52,7 @@ class InboxQuestionPageSource({
       note: note,
     ),
     // Withdrawn by Sesori or rejected by the user: either way nothing is left
-    // to answer. Step 8 of sesori-pivot-feedback gives each its own note.
+    // to answer. Neither shows its reason or note here yet.
     SesoriInboxPage(state: SesoriInboxPageWithdrawn() || SesoriInboxPageRejected(), :final page) => PageLookupDismissed(
       page: page,
     ),
