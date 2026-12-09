@@ -6,7 +6,9 @@ enum AttributionEvent({required final String? claimKey}) {
   accountCreated(claimKey: null),
   accountLogin(claimKey: null),
   bridgePaired(claimKey: "bridge_paired_v1"),
-  firstSessionRun(claimKey: "first_session_run_v1");
+
+  /// Activation: Sesori's first reply in its chat.
+  sesoriFirstReply(claimKey: "sesori_first_reply_v1");
 
   bool get isOneShot => claimKey != null;
 }

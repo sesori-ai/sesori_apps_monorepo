@@ -79,7 +79,7 @@ void main() {
     verifyNever(() => api.logEvent(event: any(named: "event")));
   });
 
-  test("claims before SDK delivery and suppresses repeats even while the sink is unavailable", () async {
+  test("claims after SDK delivery and suppresses repeats even while the sink is unavailable", () async {
     final operations = claimStorage.operations;
     when(() => api.logEvent(event: AttributionEvent.bridgePaired)).thenAnswer((_) async {
       operations.add("api");
@@ -96,18 +96,18 @@ void main() {
       AnalyticsDeliveryResult.acceptedBySdk,
     );
 
-    expect(operations, ["read", "write", "api"]);
+    expect(operations, ["read", "api", "write"]);
     expect(claimStorage.reads, 1);
     expect(claimStorage.writes, 1);
     verify(() => api.logEvent(event: AttributionEvent.bridgePaired)).called(1);
   });
 
   test("a persisted claim suppresses delivery after repository restart", () async {
-    claimStorage.claimedKeys.add("first_session_run_v1");
+    claimStorage.claimedKeys.add("sesori_first_reply_v1");
     final repository = buildRepository();
 
     expect(
-      await repository.logEvent(event: AttributionEvent.firstSessionRun),
+      await repository.logEvent(event: AttributionEvent.sesoriFirstReply),
       AnalyticsDeliveryResult.acceptedBySdk,
     );
 
@@ -137,27 +137,23 @@ void main() {
     verify(() => api.logEvent(event: AttributionEvent.bridgePaired)).called(1);
   });
 
-  test("a failed claim write fails this attempt but remains safely retryable", () async {
+  test("a failed claim write after delivery still suppresses repeats in this run", () async {
     claimStorage.throwOnWrite = true;
     final repository = buildRepository();
 
     expect(
-      await repository.logEvent(event: AttributionEvent.firstSessionRun),
-      AnalyticsDeliveryResult.failed,
-    );
-    verifyNever(() => api.logEvent(event: any(named: "event")));
-
-    claimStorage.throwOnWrite = false;
-    expect(
-      await repository.logEvent(event: AttributionEvent.firstSessionRun),
+      await repository.logEvent(event: AttributionEvent.sesoriFirstReply),
       AnalyticsDeliveryResult.acceptedBySdk,
     );
-    expect(claimStorage.reads, 2);
-    expect(claimStorage.writes, 2);
-    verify(() => api.logEvent(event: AttributionEvent.firstSessionRun)).called(1);
+    expect(
+      await repository.logEvent(event: AttributionEvent.sesoriFirstReply),
+      AnalyticsDeliveryResult.acceptedBySdk,
+    );
+    expect(claimStorage.claimedKeys, isEmpty);
+    verify(() => api.logEvent(event: AttributionEvent.sesoriFirstReply)).called(1);
   });
 
-  test("a failed SDK call remains claimed instead of risking a duplicate", () async {
+  test("a failed SDK call leaves the event unclaimed, so the next offer delivers it", () async {
     when(() => api.logEvent(event: AttributionEvent.bridgePaired)).thenThrow(StateError("sdk unavailable"));
     final repository = buildRepository();
 
@@ -165,12 +161,32 @@ void main() {
       await repository.logEvent(event: AttributionEvent.bridgePaired),
       AnalyticsDeliveryResult.failed,
     );
+    expect(claimStorage.claimedKeys, isEmpty);
     when(() => api.logEvent(event: AttributionEvent.bridgePaired)).thenAnswer((_) async {});
     expect(
       await repository.logEvent(event: AttributionEvent.bridgePaired),
       AnalyticsDeliveryResult.acceptedBySdk,
     );
+    expect(
+      await repository.logEvent(event: AttributionEvent.bridgePaired),
+      AnalyticsDeliveryResult.acceptedBySdk,
+    );
 
+    expect(claimStorage.claimedKeys, {"bridge_paired_v1"});
+    verify(() => api.logEvent(event: AttributionEvent.bridgePaired)).called(2);
+  });
+
+  test("a concurrent offer while delivering sends the event once", () async {
+    final delivery = Completer<void>();
+    when(() => api.logEvent(event: AttributionEvent.bridgePaired)).thenAnswer((_) => delivery.future);
+    final repository = buildRepository();
+
+    final first = repository.logEvent(event: AttributionEvent.bridgePaired);
+    await Future<void>.delayed(Duration.zero);
+    final second = repository.logEvent(event: AttributionEvent.bridgePaired);
+    delivery.complete();
+
+    expect(await Future.wait([first, second]), everyElement(AnalyticsDeliveryResult.acceptedBySdk));
     verify(() => api.logEvent(event: AttributionEvent.bridgePaired)).called(1);
   });
 

@@ -190,6 +190,7 @@ void main() {
         notices: _UnusedNotices(),
         plugins: lifecycle,
         legacyTasks: _UnusedLegacyTasks(),
+        work: WorkListRepository(dao: SesoriToolRecordDao(database: db)),
       ),
       sessionCreation: creation,
       sessions: sessions,

@@ -119,6 +119,10 @@ void _registerListServices({
     getIt.unregister<FeedbackPromptService>();
   }
   getIt.registerSingleton<FeedbackPromptService>(FakeFeedbackPromptService());
+  if (getIt.isRegistered<SesoriFunnelAnalyticsService>()) {
+    getIt.unregister<SesoriFunnelAnalyticsService>();
+  }
+  getIt.registerSingleton<SesoriFunnelAnalyticsService>(FakeSesoriFunnelAnalyticsService());
   // The list cubits project the catalog scan onto their state, so every test
   // that renders a list needs one. Registered here rather than per test file
   // because it is a dependency of the lists themselves, not of any one screen.

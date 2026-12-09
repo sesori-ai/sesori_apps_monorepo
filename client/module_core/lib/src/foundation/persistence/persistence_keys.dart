@@ -1,5 +1,7 @@
 import "package:sesori_persistence/sesori_persistence.dart";
 
+import "../models/product_analytics/product_analytics_event.dart";
+
 enum CoreSecretKey({@override required final String storageKey}) implements SecretStorageKey {
   relayRoomKey(storageKey: "relay_room_key"),
 }
@@ -31,6 +33,22 @@ final class const OpenSesoriProfileKey({required final String bridgeId}) impleme
 
   @override
   String get storageKey => "$prefix${Uri.encodeComponent(bridgeId)}";
+}
+
+/// Whether this installation reported [milestone] of Sesori's funnel.
+final class const SesoriFunnelMilestoneKey({required final SesoriFunnelMilestone milestone})
+    implements BoolPersistenceKey {
+  static const prefix = "sesori_funnel_reported_v1:";
+
+  @override
+  String get storageKey => "$prefix${milestone.wireName}";
+}
+
+/// The prompt ids of the latest messages this installation sent in Sesori's
+/// chat, per profile.
+final class const SesoriChatPromptsKey() implements StringPersistenceKey {
+  @override
+  String get storageKey => "sesori_funnel_chat_prompts_v1";
 }
 
 final class const ProductAnalyticsPreferenceKey({required final String userId}) implements StringPersistenceKey {

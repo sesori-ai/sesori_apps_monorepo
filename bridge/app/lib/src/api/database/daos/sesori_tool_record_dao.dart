@@ -45,6 +45,30 @@ class SesoriToolRecordDao({required AppDatabase database})
         .get();
   }
 
+  /// Whether a [groupId] record of any of [sessionIds] has a non-null value
+  /// at [jsonPath] of its JSON, in one query that decodes nothing in Dart.
+  Future<bool> anySessionRecordHasValueAt({
+    required String groupId,
+    required List<String> sessionIds,
+    required String jsonPath,
+  }) async {
+    if (sessionIds.isEmpty) return false;
+    final row =
+        await (select(sesoriToolSessionRecordsTable)
+              ..where(
+                (row) =>
+                    row.groupId.equals(groupId) &
+                    row.sessionId.isIn(sessionIds) &
+                    FunctionCallExpression<String>("json_extract", [
+                      row.valueJson,
+                      Variable.withString(jsonPath),
+                    ]).isNotNull(),
+              )
+              ..limit(1))
+            .getSingleOrNull();
+    return row != null;
+  }
+
   /// [groupId]'s records of every session.
   Future<List<SesoriToolSessionRecordDto>> listSessionRecords({required String groupId}) {
     return (select(sesoriToolSessionRecordsTable)

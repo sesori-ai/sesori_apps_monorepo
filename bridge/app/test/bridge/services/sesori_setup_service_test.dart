@@ -5,17 +5,20 @@ import "package:clock/clock.dart";
 import "package:path/path.dart" as p;
 import "package:sesori_bridge/src/api/database/daos/sesori_question_page_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_todo_dao.dart";
+import "package:sesori_bridge/src/api/database/daos/sesori_tool_record_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/api/filesystem_api.dart";
 import "package:sesori_bridge/src/repositories/learning_repository.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/session_notice.dart";
 import "package:sesori_bridge/src/repositories/models/todo.dart";
+import "package:sesori_bridge/src/repositories/models/work_item.dart";
 import "package:sesori_bridge/src/repositories/question_page_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_profile_repository.dart";
 import "package:sesori_bridge/src/repositories/session_unseen_calculator.dart";
 import "package:sesori_bridge/src/repositories/todo_repository.dart";
+import "package:sesori_bridge/src/repositories/work_list_repository.dart";
 import "package:sesori_bridge/src/routing/get_sesori_handler.dart";
 import "package:sesori_bridge/src/routing/post_sesori_profile_handler.dart";
 import "package:sesori_bridge/src/routing/post_sesori_setup_handler.dart";
@@ -44,6 +47,7 @@ void main() {
   late QuestionPageRepository pages;
   late TodoRepository todos;
   late LearningRepository learning;
+  late WorkListRepository work;
   late _SessionCreation creation;
   late _Notices notices;
   late _LegacyTasks legacyTasks;
@@ -85,6 +89,7 @@ void main() {
       files: const FilesystemApi(),
       directoryOf: ({required profileId}) => p.join(learningRoot.path, profileId),
     );
+    work = WorkListRepository(dao: SesoriToolRecordDao(database: db));
     creation = _SessionCreation(db: db, profiles: profiles);
     notices = _Notices();
     legacyTasks = _LegacyTasks(notices: notices);
@@ -99,6 +104,7 @@ void main() {
       notices: notices,
       plugins: lifecycle,
       legacyTasks: legacyTasks,
+      work: work,
     );
   });
 
@@ -446,6 +452,46 @@ void main() {
         },
         {"Work": (1, 2), home.name: (0, 0)},
       );
+    });
+
+    test("says whether any of a profile's agents completed a work item", () async {
+      await service.setUp(profileName: "Work", pluginId: "fake");
+      final profile = await listed("Work");
+      await insertTestSession(
+        db: db,
+        sessionId: "seo",
+        backendSessionId: "backend-seo",
+        pluginId: "fake",
+        projectId: "/scratch",
+        isDedicated: false,
+        createdAt: 1,
+        worktreePath: null,
+        baseBranch: null,
+        baseCommit: null,
+        agent: null,
+        agentModel: null,
+      );
+      await agents.addAgent(
+        profileId: profile.id,
+        role: SesoriAgentRole.agent,
+        name: "SEO",
+        label: null,
+        sessionId: "seo",
+        pluginId: "fake",
+      );
+      final now = DateTime.utc(2026, 12, 9);
+      final item = await work.add(
+        sessionId: "seo",
+        draft: const WorkItemDraft(name: "Check rankings", summary: null, details: null, subtasks: []),
+        now: now,
+      );
+      expect((await listed("Work")).hasCompletedAgentWork, isFalse);
+
+      await work.put(
+        sessionId: "seo",
+        item: item.copyWith(completion: WorkCompletion(completedAt: now, note: null)),
+      );
+      expect((await listed("Work")).hasCompletedAgentWork, isTrue);
     });
 
     test("a profile added after setup checks in, drawing on the one daily cap the first profile uses", () async {

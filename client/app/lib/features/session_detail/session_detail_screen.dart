@@ -108,6 +108,7 @@ class const _SessionDetailProviders({
         routeSource: getIt<RouteSource>(),
         lifecycleSource: getIt<LifecycleSource>(),
         productAnalyticsService: getIt<ProductAnalyticsService>(),
+        sesoriFunnelAnalyticsService: getIt<SesoriFunnelAnalyticsService>(),
         expectedDetailRoute: expectedDetailRoute,
         // The page holds its keyboard while a side chat covers it.
         child: SideChatKeyboardHold(child: child),

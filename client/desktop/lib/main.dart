@@ -93,6 +93,7 @@ Future<void> main(List<String> arguments) async {
   final ProductAnalyticsService productAnalyticsService = getIt();
   logi("Desktop startup: loading analytics preferences");
   await productAnalyticsService.start();
+  getIt<SesoriFunnelAnalyticsService>().start();
   WidgetsBinding.instance.addPostFrameCallback((_) {
     unawaited(_markProductAnalyticsReady(service: productAnalyticsService));
   });

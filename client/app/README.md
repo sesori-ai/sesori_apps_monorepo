@@ -88,7 +88,7 @@ declarations before distributing it; runtime flags do not alter that manifest.
 The integration does not set a custom user ID or send event properties. After interactive authentication it sends
 Singular's parameter-free standard login event, plus the standard complete-registration event only when the auth
 server reports that the operation created the account. Session restore and token refresh send neither event. It also
-sends parameter-free `bridge_paired` and `first_session_run` activation events at most once per installation. Partner
+sends parameter-free `bridge_paired` and `sesori_first_reply` activation events at most once per installation. Partner
 data sharing is permitted for campaign attribution while advertising identifiers remain limited, and Android removes
 both advertising-ID permissions. Distributed builds must satisfy the privacy/store disclosure checklist in
 [`docs/PRODUCT_ANALYTICS_DISCLOSURE.md`](docs/PRODUCT_ANALYTICS_DISCLOSURE.md).

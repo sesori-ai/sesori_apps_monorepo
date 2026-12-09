@@ -63,6 +63,7 @@ class const DesktopSessionDetailScreen({
             routeSource: getIt<RouteSource>(),
             lifecycleSource: getIt<LifecycleSource>(),
             productAnalyticsService: getIt<ProductAnalyticsService>(),
+            sesoriFunnelAnalyticsService: getIt<SesoriFunnelAnalyticsService>(),
             expectedDetailRoute: expectedDetailRoute,
             child: DesktopSessionDetailView(
               projectId: projectId,

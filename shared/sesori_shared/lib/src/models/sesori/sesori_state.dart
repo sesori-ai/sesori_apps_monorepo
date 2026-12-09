@@ -37,6 +37,12 @@ sealed class SesoriProfileSummary with _$SesoriProfileSummary {
     /// How many skills the profile's agents have learned or been given.
     required int skillCount,
 
+    /// Whether any of the profile's agents has a completed item on its work
+    /// list.
+    // COMPATIBILITY 2026-12-09 (v2.0.0): 2.0 pre-release bridges omit it, which
+    // decodes as false. Make it required once those bridges are gone.
+    @Default(false) bool hasCompletedAgentWork,
+
     /// The session the profile's chat shows, or null while the profile has no
     /// orchestrator: setup failed after storing it, and the bridge starts a
     /// new one at its next start.

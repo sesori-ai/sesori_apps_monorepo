@@ -19,7 +19,7 @@ class SingularAttributionClient({
       AttributionEvent.accountCreated => Events.sngCompleteRegistration,
       AttributionEvent.accountLogin => Events.sngLogin,
       AttributionEvent.bridgePaired => "bridge_paired",
-      AttributionEvent.firstSessionRun => "first_session_run",
+      AttributionEvent.sesoriFirstReply => "sesori_first_reply",
     };
     // Only interactive authentication may lift a deferred start; one-shot
     // activation events require Singular to be running already.

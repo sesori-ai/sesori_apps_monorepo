@@ -209,3 +209,8 @@ Each entry: what it is, where it lives, and why it is still needed.
   sidebar or search way left on desktop to reopen an older 1.x session after
   step 25; notifications still open a session's page directly. It goes, or
   becomes an agent search, with the 1.x sidebar (step 31).
+- `session_message_sent` and `session_created_with_message` stopped being
+  activation in step 24b; they and their `harness` parameter go with the 1.x
+  session screens. The old Singular claim marker `first_session_run_v1` stays
+  in app-support storage on upgraded installs, unread; drop the
+  `first_session_run` mapping in reporting once 1.x support ends.

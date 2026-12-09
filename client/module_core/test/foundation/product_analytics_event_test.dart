@@ -28,7 +28,7 @@ void main() {
       (
         const ProductAnalyticsEvent.analyticsActivationReady(),
         "analytics_activation_ready",
-        const {"activation_schema_version": "1"},
+        const {"activation_schema_version": "2"},
       ),
       (
         const ProductAnalyticsEvent.projectInventoryLoaded(
@@ -352,6 +352,13 @@ void main() {
           "desktop_restart_requested",
           {"timing": wireValue},
         ),
+      for (final (milestone, wireName) in [
+        (SesoriFunnelMilestone.firstMessageSent, "sesori_first_message_sent"),
+        (SesoriFunnelMilestone.firstReplyReceived, "sesori_first_reply_received"),
+        (SesoriFunnelMilestone.firstAgentCreated, "sesori_first_agent_created"),
+        (SesoriFunnelMilestone.firstAgentWorkCompleted, "sesori_first_agent_work_completed"),
+      ])
+        (ProductAnalyticsEvent.sesoriFunnelStep(milestone: milestone), wireName, const <String, String>{}),
     ];
 
     for (final (event, expectedName, expectedParameters) in cases) {
@@ -361,6 +368,30 @@ void main() {
         expect(event.wireName.length, lessThanOrEqualTo(40));
       });
     }
+  });
+
+  group("isActivation", () {
+    test("is Sesori's first reply alone", () {
+      const events = [
+        ProductAnalyticsEvent.sessionMessageSent(
+          submission: AnalyticsSubmission.text(inputMode: AnalyticsInputMode.typed),
+          harness: AnalyticsHarness.claudeCode,
+        ),
+        ProductAnalyticsEvent.sessionCreatedWithMessage(
+          submission: AnalyticsSubmission.command(),
+          workspaceKind: AnalyticsWorkspaceKind.project,
+          harness: AnalyticsHarness.codex,
+        ),
+        ProductAnalyticsEvent.sesoriFunnelStep(milestone: SesoriFunnelMilestone.firstMessageSent),
+        ProductAnalyticsEvent.sesoriFunnelStep(milestone: SesoriFunnelMilestone.firstReplyReceived),
+        ProductAnalyticsEvent.sesoriFunnelStep(milestone: SesoriFunnelMilestone.firstAgentCreated),
+        ProductAnalyticsEvent.sesoriFunnelStep(milestone: SesoriFunnelMilestone.firstAgentWorkCompleted),
+      ];
+      expect(
+        events.where((event) => event.isActivation),
+        const [ProductAnalyticsEvent.sesoriFunnelStep(milestone: SesoriFunnelMilestone.firstReplyReceived)],
+      );
+    });
   });
 
   group("AnalyticsHarness", () {

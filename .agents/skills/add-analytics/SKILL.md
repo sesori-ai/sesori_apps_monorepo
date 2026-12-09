@@ -41,8 +41,8 @@ state under `services/models/`:
 - Singular attribution is a separate, preference-exempt scope by owner
   decision: standard authentication conversions through
   `InstallationAnalyticsService`, one-shot `bridge_paired` through
-  `AttributionService`, and one-shot `first_session_run` from the canonical
-  message outcomes inside `ProductAnalyticsService`. All reach the SDK through
+  `AttributionService`, and one-shot `sesori_first_reply` from Sesori's
+  first reply inside `SesoriFunnelAnalyticsService`. All reach the SDK through
   `AttributionRepository`; add no other attribution event without a privacy
   decision.
 - Delivery flows `Client (Foundation) -> API -> Repository -> Service ->
