@@ -47,13 +47,19 @@ ShapeBorder requestOptionShape({required PregoDesignSystem prego, required bool 
 Color requestOptionMarkColor({required PregoDesignSystem prego, required bool isSelected}) =>
     isSelected ? prego.colors.fgBrandPrimaryAlt : prego.colors.fgQuaternary;
 
+/// The text style of an option's description, below its label.
+TextStyle requestOptionDescriptionStyle({required PregoDesignSystem prego}) =>
+    prego.textTheme.textXs.regular.copyWith(color: prego.colors.textSecondary);
+
 /// One option of a question: a radio for a single choice, a checkbox for a
-/// multiple choice. [badge] sits beside the label, and [footer] below the
-/// description, such as the option's image.
+/// multiple choice. [description] sits below the label, set in
+/// [requestOptionDescriptionStyle]; [badge] sits beside the label, and
+/// [footer] below the description, such as the option's image. The radio
+/// stays level with the label's first line however tall the card grows.
 class const RequestOptionTile({
   super.key,
   required final String label,
-  required final String? description,
+  required final Widget? description,
   required final bool isMultiple,
   required final bool isSelected,
   required final VoidCallback? onTap,
@@ -63,6 +69,11 @@ class const RequestOptionTile({
   @override
   Widget build(BuildContext context) {
     final prego = context.prego;
+    final labelStyle = prego.textTheme.textSm.bold.copyWith(fontWeight: .bold);
+    // The label's first line, so the radio centres on it rather than on the
+    // whole card.
+    final labelLineHeight =
+        MediaQuery.textScalerOf(context).scale(labelStyle.fontSize ?? 14) * (labelStyle.height ?? 1);
 
     return Semantics(
       selected: isSelected,
@@ -76,13 +87,22 @@ class const RequestOptionTile({
         shape: requestOptionShape(prego: prego, isSelected: isSelected),
         onTap: onTap,
         child: Row(
-          crossAxisAlignment: footer == null ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(
-              isMultiple
-                  ? (isSelected ? TablerSolid.square_rounded_check : TablerRegular.square_rounded)
-                  : (isSelected ? TablerRegular.circle_dot : TablerRegular.circle),
-              color: requestOptionMarkColor(prego: prego, isSelected: isSelected),
+            SizedBox(
+              height: labelLineHeight,
+              // The radio may be a little taller than the line; it overflows
+              // it evenly into the card's padding.
+              child: OverflowBox(
+                maxHeight: double.infinity,
+                fit: .deferToChild,
+                child: Icon(
+                  isMultiple
+                      ? (isSelected ? TablerSolid.square_rounded_check : TablerRegular.square_rounded)
+                      : (isSelected ? TablerRegular.circle_dot : TablerRegular.circle),
+                  color: requestOptionMarkColor(prego: prego, isSelected: isSelected),
+                ),
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -94,23 +114,13 @@ class const RequestOptionTile({
                     runSpacing: PregoSpacing.xs,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Text(
-                        label,
-                        style: prego.textTheme.textSm.bold.copyWith(
-                          fontWeight: .bold,
-                        ),
-                      ),
+                      Text(label, style: labelStyle),
                       ?badge,
                     ],
                   ),
                   if (description case final description?) ...[
                     const SizedBox(height: 2),
-                    Text(
-                      description,
-                      style: prego.textTheme.textXs.regular.copyWith(
-                        color: prego.colors.textSecondary,
-                      ),
-                    ),
+                    description,
                   ],
                   if (footer case final footer?) ...[
                     const SizedBox(height: PregoSpacing.md),

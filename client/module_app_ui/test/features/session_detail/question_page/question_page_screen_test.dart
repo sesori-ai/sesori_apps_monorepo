@@ -9,6 +9,7 @@ import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:mocktail/mocktail.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
+import "package:sesori_app_ui/src/features/session_detail/question_page/question_page_question.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/module_prego.dart";
@@ -267,6 +268,84 @@ void main() {
 
     await tester.tap(find.byKey(const Key("question-page-submit")));
     verify(() => cubit.submit()).called(1);
+  });
+
+  testWidgets("an option's description renders Markdown; its link opens and any other tap picks", (tester) async {
+    const page = PendingPage(
+      id: "page-1",
+      sessionId: "session-1",
+      displaySessionId: null,
+      title: "Agent page",
+      intro: null,
+      sections: [
+        PageSection(
+          heading: null,
+          body: null,
+          images: [],
+          questions: [
+            PageQuestion(
+              id: "talk",
+              title: "What should Talk show?",
+              body: null,
+              images: [],
+              kind: PageSingleChoice(
+                options: [
+                  PageOption(
+                    id: "rename",
+                    label: "Rename it",
+                    description: "Rename Talk to **Messages**, as in [the plan](https://example.invalid/plan).",
+                    image: null,
+                    recommended: false,
+                  ),
+                ],
+              ),
+              isRequired: true,
+            ),
+          ],
+        ),
+      ],
+    );
+    final tappedLinks = <String?>[];
+    whenListen(
+      cubit,
+      states.stream,
+      initialState: PageEditing(page: page, draft: PageDraft.empty, feedback: const PageFeedbackNone()),
+    );
+    await tester.pumpWidget(
+      _scoped(
+        createPendingPageCubit: ({required requestId, required sessionId}) => cubit,
+        child: BlocProvider<PendingPageCubit>.value(
+          value: cubit,
+          child: QuestionPageLinks(
+            onTapLink: (text, href, title) => tappedLinks.add(href),
+            child: QuestionPageScreen(title: null, source: null, onClose: () {}, onSettledHere: () {}),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final option = find.byKey(const Key("question-page-option-rename"));
+    final spans = <TextSpan>[
+      for (final text in tester.widgetList<RichText>(find.descendant(of: option, matching: find.byType(RichText))))
+        ..._textSpans(text.text),
+    ];
+    expect(spans.where((span) => span.text?.contains("**") ?? false), isEmpty, reason: "no raw asterisks");
+    final bold = spans.where((span) => span.text == "Messages").single;
+    expect(bold.style?.fontWeight, PregoDesignSystem.light.textTheme.chat.bold.fontWeight);
+
+    await tester.tapOnText(find.textRange.ofSubstring("the plan"));
+    expect(tappedLinks, ["https://example.invalid/plan"]);
+    verifyNever(
+      () => cubit.setChoice(
+        questionId: any(named: "questionId"),
+        optionId: any(named: "optionId"),
+      ),
+    );
+
+    await tester.tapOnText(find.textRange.ofSubstring("Rename Talk"));
+    verify(() => cubit.setChoice(questionId: "talk", optionId: "rename")).called(1);
+    expect(tappedLinks, hasLength(1));
   });
 
   testWidgets("Submit with a required question unanswered scrolls to it with the reason", (tester) async {
@@ -1155,4 +1234,14 @@ void main() {
     verifyNever(pageCubit("page-1").submit);
     verifyNever(pageCubit("page-3").submit);
   });
+}
+
+/// Every text span in [span], depth first.
+List<TextSpan> _textSpans(InlineSpan span) {
+  final spans = <TextSpan>[];
+  span.visitChildren((child) {
+    if (child is TextSpan) spans.add(child);
+    return true;
+  });
+  return spans;
 }
