@@ -66,6 +66,7 @@ Widget _buildApp({required SessionDetailCubit cubit}) {
             openExternalLink: ({required url, required mode}) async => false,
             openSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) {},
             child: SessionDetailBody(
+              offersFork: true,
               projectId: "project-1",
               sessionId: "session-1",
               sessionTitle: "Session",

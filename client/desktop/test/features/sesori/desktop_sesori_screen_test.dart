@@ -23,6 +23,7 @@ void main() {
   late DesktopTrailingPanelCover cover;
   late _MockAgentsCubit agents;
   late _MockAgentDetailCubit agent;
+  late _MockSesoriPullRequestsCubit pullRequests;
   late StreamController<SesoriHomeState> homeStates;
   late Map<String, bool> chatVisible;
 
@@ -97,6 +98,12 @@ void main() {
         skills: SesoriAgentSkills(instructions: null, own: [], shared: []),
       ),
     );
+    pullRequests = _MockSesoriPullRequestsCubit();
+    whenListen(
+      pullRequests,
+      const Stream<SesoriPullRequestsState>.empty(),
+      initialState: const SesoriPullRequestsState.loaded(pullRequests: []),
+    );
   });
 
   Future<void> pumpPage(WidgetTester tester, {double width = 1200}) async {
@@ -118,12 +125,26 @@ void main() {
             BlocProvider<SesoriHomeCubit>.value(value: home),
             BlocProvider<ProfileSwitcherCubit>.value(value: switcher),
             BlocProvider<InboxCubit>.value(value: inbox),
+            BlocProvider<SesoriPullRequestsCubit>.value(value: pullRequests),
           ],
           child: DesktopSesoriView(
             chatBuilder: ({required projectId, required sessionId}) => Builder(
               builder: (context) {
                 chatVisible[sessionId] = SessionDetailRouteVisibility.isVisibleOf(context: context);
-                return const SizedBox.expand(key: Key("orchestrator-chat"));
+                // Stands in for a talk with SEO in the chat.
+                return SizedBox.expand(
+                  key: const Key("orchestrator-chat"),
+                  child: Align(
+                    alignment: Alignment.topLeft,
+                    child: TextButton(
+                      key: const Key("talk-with-seo"),
+                      onPressed: () => SesoriAgentLinks.maybeOf(
+                        context,
+                      )?.openAgentMessages(agentId: "seo", agentName: "SEO"),
+                      child: const Text("Talk with SEO"),
+                    ),
+                  ),
+                );
               },
             ),
             onOpenSessions: () {},
@@ -291,7 +312,117 @@ void main() {
     verify(() => agent.askSesori(text: "About SEO: ")).called(1);
     expect(FocusScope.of(tester.element(chat)).hasFocus, isTrue);
   });
+
+  testWidgets("the Pull requests tab shows once the profile has pull requests, and opens them", (tester) async {
+    final states = StreamController<SesoriPullRequestsState>();
+    addTearDown(states.close);
+    whenListen(
+      pullRequests,
+      states.stream,
+      initialState: const SesoriPullRequestsState.loaded(pullRequests: []),
+    );
+    await pumpPage(tester);
+    final tab = find.byKey(const Key("desktop-sesori-tab-pullRequests"));
+    expect(tab, findsNothing);
+
+    states.add(
+      const SesoriPullRequestsState.loaded(
+        pullRequests: [_pullRequest],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(tab);
+    await tester.pumpAndSettle();
+    expect(find.byType(SesoriPullRequestsView).hitTestable(), findsOneWidget);
+    expect(find.text("Fix the footer"), findsOneWidget);
+
+    // The last one ending leaves the selected tab in place.
+    states.add(const SesoriPullRequestsState.loaded(pullRequests: []));
+    await tester.pumpAndSettle();
+    expect(tab, findsOneWidget);
+    await tester.tap(find.byKey(const Key("desktop-sesori-tab-agents")));
+    await tester.pumpAndSettle();
+    expect(tab, findsNothing);
+  });
+
+  testWidgets("the Pull requests tab gives way to Questions when another profile without any opens", (tester) async {
+    final states = StreamController<SesoriPullRequestsState>();
+    addTearDown(states.close);
+    whenListen(
+      pullRequests,
+      states.stream,
+      initialState: const SesoriPullRequestsState.loaded(pullRequests: [_pullRequest]),
+    );
+    await pumpPage(tester);
+    final tab = find.byKey(const Key("desktop-sesori-tab-pullRequests"));
+    await tester.tap(tab);
+    await tester.pumpAndSettle();
+    expect(find.byType(SesoriPullRequestsView).hitTestable(), findsOneWidget);
+
+    states.add(const SesoriPullRequestsState.loading(showedTab: true));
+    await tester.pumpAndSettle();
+    states.add(const SesoriPullRequestsState.loaded(pullRequests: []));
+    await tester.pumpAndSettle();
+    expect(find.byType(SesoriQuestionsView).hitTestable(), findsOneWidget);
+    expect(tab, findsNothing);
+  });
+
+  testWidgets("a restored Pull requests tab opens Questions for a profile without any", (tester) async {
+    when(
+      repository.readSidePanelLayout,
+    ).thenAnswer((_) async => const DesktopSidePanelLayout(width: 400, tab: DesktopSidePanelTab.pullRequests));
+    await pumpPage(tester);
+    expect(find.byType(SesoriQuestionsView).hitTestable(), findsOneWidget);
+    expect(find.byKey(const Key("desktop-sesori-tab-pullRequests")), findsNothing);
+
+    // A hidden panel stays hidden, its tab set to Questions.
+    when(repository.readSidePanelLayout).thenAnswer(
+      (_) async => const DesktopSidePanelLayout(width: 400, hidden: true, tab: DesktopSidePanelTab.pullRequests),
+    );
+    await tester.pumpWidget(const SizedBox());
+    await pumpPage(tester);
+    expect(panel.hitTestable(), findsNothing);
+    expect(chatWidth(tester), 1200);
+    verify(
+      () => repository.writeSidePanelLayout(layout: const DesktopSidePanelLayout(width: 400, hidden: true)),
+    ).called(1);
+  });
+
+  testWidgets("a talk in the chat opens the agent's page in the panel, revealing it", (tester) async {
+    when(repository.readSidePanelLayout).thenAnswer((_) async => const DesktopSidePanelLayout(hidden: true));
+    await pumpPage(tester);
+    await tester.tap(find.byKey(const Key("talk-with-seo")));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: panel, matching: find.byType(SesoriAgentView)).hitTestable(), findsOneWidget);
+    expect(chatWidth(tester), 1200 - 360);
+
+    // Again, with the page already open, it stays the one page over the list.
+    await tester.tap(find.byKey(const Key("talk-with-seo")));
+    await tester.pumpAndSettle();
+    expect(find.byType(SesoriAgentView, skipOffstage: false), findsOneWidget);
+    expect(find.byType(SesoriAgentsView, skipOffstage: false), findsOneWidget);
+  });
+
+  testWidgets("a page too narrow for the panel opens the agent's page over the chat", (tester) async {
+    await pumpPage(tester, width: 600);
+    await tester.tap(find.byKey(const Key("talk-with-seo")));
+    await tester.pumpAndSettle();
+    expect(find.byType(SesoriAgentView).hitTestable(), findsOneWidget);
+    expect(chat.hitTestable(), findsNothing);
+  });
 }
+
+const _pullRequest = SesoriPullRequest(
+  watch: SessionPullRequestWatch(
+    repository: "octo/site",
+    number: 7,
+    title: "Fix the footer",
+    url: "https://github.com/octo/site/pull/7",
+    autoMerge: false,
+    status: PullRequestWatchStatus.ready(),
+  ),
+  owner: SesoriPullRequestOwner.agent(agentId: "seo", name: "SEO"),
+);
 
 class _Repository() extends Mock implements DesktopInstanceRepository;
 
@@ -306,3 +437,5 @@ class _MockAgentsCubit() extends MockCubit<AgentsState> implements AgentsCubit;
 class _MockAgentDetailCubit() extends MockCubit<AgentDetailState> implements AgentDetailCubit;
 
 class _MockCalendarCubit() extends MockCubit<CalendarState> implements CalendarCubit;
+
+class _MockSesoriPullRequestsCubit() extends MockCubit<SesoriPullRequestsState> implements SesoriPullRequestsCubit;

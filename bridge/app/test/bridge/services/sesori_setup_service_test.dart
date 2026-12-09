@@ -377,6 +377,7 @@ void main() {
         profileId: work.id,
         title: "Sign",
         details: "",
+        summary: null,
         priority: SesoriInboxPriority.normal,
         forAgentId: null,
       );
@@ -390,6 +391,7 @@ void main() {
         profileId: home.id,
         title: "Call",
         details: "",
+        summary: null,
         priority: SesoriInboxPriority.normal,
         forAgentId: null,
       );

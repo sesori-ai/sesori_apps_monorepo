@@ -33,4 +33,5 @@ const _$DesktopSidePanelTabEnumMap = {
   DesktopSidePanelTab.todos: 'todos',
   DesktopSidePanelTab.calendar: 'calendar',
   DesktopSidePanelTab.agents: 'agents',
+  DesktopSidePanelTab.pullRequests: 'pullRequests',
 };

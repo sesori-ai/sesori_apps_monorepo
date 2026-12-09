@@ -90,6 +90,7 @@ Widget _buildApp({
   PendingPageCubitFactory? createPendingPageCubit,
   SessionDetailPageChrome? pageChrome,
   SideChatOpener? openSideChat,
+  bool offersFork = true,
 }) {
   final imageClipboard = GetIt.instance<ImageClipboard>();
   final router = GoRouter(
@@ -136,6 +137,7 @@ Widget _buildApp({
             openExternalLink: ({required url, required mode}) async => false,
             openSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) {},
             child: SessionDetailBody(
+              offersFork: offersFork,
               projectId: "project-1",
               sessionId: "session-1",
               sessionTitle: "Session",
@@ -7321,6 +7323,79 @@ void main() {
       expect(find.text("Retry"), findsNothing);
       await tester.tap(find.text("Remove"));
       verify(() => cubit.removeFailedSend()).called(1);
+    });
+  });
+
+  group("Fork from here", () {
+    MessageWithParts textMessage({required String id, required bool user, required String text}) => MessageWithParts(
+      info: user
+          ? Message.user(
+              invocation: null,
+              handoff: null,
+              promptId: null,
+              id: id,
+              sessionID: "session-1",
+              agent: null,
+              time: null,
+            )
+          : Message.assistant(
+              id: id,
+              sessionID: "session-1",
+              agent: null,
+              modelID: null,
+              providerID: null,
+              time: null,
+              notice: null,
+            ),
+      parts: [MessagePart.text(id: "$id-part", sessionID: "session-1", messageID: id, text: text)],
+    );
+
+    Future<void> pumpForkingSession(WidgetTester tester, {required bool offersFork}) async {
+      final state = _loadedState(
+        pendingQuestions: const [],
+        pendingPermissions: const [],
+        messages: [
+          textMessage(id: "prompt", user: true, text: "Fix the build"),
+          textMessage(id: "reply", user: false, text: "Fixed it"),
+        ],
+      ).copyWith(supportsFork: true);
+      when(() => cubit.state).thenReturn(state);
+      whenListen(cubit, const Stream<SessionDetailState>.empty(), initialState: state);
+      await tester.pumpWidget(
+        PregoInteractionScope(
+          mode: PregoInteractionMode.pointer,
+          child: _buildApp(cubit: cubit, offersFork: offersFork),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> rightClick(WidgetTester tester, String text) async {
+      await tester.tapAt(tester.getCenter(find.text(text)), buttons: kSecondaryButton, kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets("a 1.x session page offers it on a prompt and a reply", (tester) async {
+      await pumpForkingSession(tester, offersFork: true);
+
+      await rightClick(tester, "Fix the build");
+      expect(find.text("Fork from here"), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      await rightClick(tester, "Fixed it");
+      expect(find.text("Fork from here"), findsOneWidget);
+    });
+
+    testWidgets("Sesori's chat offers no fork, even when its harness forks", (tester) async {
+      await pumpForkingSession(tester, offersFork: false);
+
+      await rightClick(tester, "Fix the build");
+      expect(find.text("Copy"), findsWidgets);
+      expect(find.text("Fork from here"), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      await rightClick(tester, "Fixed it");
+      expect(find.text("Fork from here"), findsNothing);
     });
   });
 

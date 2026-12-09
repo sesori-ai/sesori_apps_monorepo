@@ -88,9 +88,12 @@ const _dns = SesoriInboxTodo(
   id: "dns",
   title: "Add a DNS record: `blog CNAME`",
   details: "Open Cloudflare",
+  summary: null,
   priority: SesoriInboxPriority.high,
   forAgent: SesoriInboxAgentTag(id: "seo", name: "SEO"),
   createdAt: 1,
+  updatedAt: null,
+  question: null,
   state: SesoriInboxTodoState.open(),
 );
 

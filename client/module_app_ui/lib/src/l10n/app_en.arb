@@ -1697,11 +1697,11 @@
   "@sessionDetailSendFailedModelUnavailable": {
     "description": "Reason under a message the harness refused because it can't run the session's model; Retry sends it with the model picked in the composer."
   },
-  "sessionDetailSendFailedSessionOpenElsewhere": "This session is open in another app on your computer, so Sesori can’t write to it. Quit that app, then retry, or fork the session to continue it here.",
+  "sessionDetailSendFailedSessionOpenElsewhere": "This session is open in another app on your computer, so Sesori can’t write to it. Quit that app, then retry.",
   "@sessionDetailSendFailedSessionOpenElsewhere": {
     "description": "Reason under a message the harness refused because another app on the computer holds the session open, when the harness is unknown; Retry and Remove follow it."
   },
-  "sessionDetailSendFailedSessionOpenInHarness": "This session is open in another {harnessName} app on your computer, so Sesori can’t write to it. Quit that app, then retry, or fork the session to continue it here.",
+  "sessionDetailSendFailedSessionOpenInHarness": "This session is open in another {harnessName} app on your computer, so Sesori can’t write to it. Quit that app, then retry.",
   "@sessionDetailSendFailedSessionOpenInHarness": {
     "description": "Reason under a message the harness refused because another app of the same harness on the computer holds the session open; Retry and Remove follow it. Names the harness, e.g. Codex, but never a specific app, since not every harness has a desktop app.",
     "placeholders": {
@@ -3774,6 +3774,10 @@
   "@sesoriPullRequestsRefreshFailed": {"description": "Alert when a pull to refresh of the pull requests fails while the last list keeps showing."},
   "sesoriAgentRefreshFailed": "Couldn't refresh this agent",
   "@sesoriAgentRefreshFailed": {"description": "Alert when a pull to refresh of an agent's page fails while the last page keeps showing."},
+  "sesoriAgentsRefreshFailed": "Couldn't refresh the agents",
+  "@sesoriAgentsRefreshFailed": {"description": "Alert when a pull to refresh of the agents list fails while the last list keeps showing."},
+  "sesoriCalendarRefreshFailed": "Couldn't refresh the calendar",
+  "@sesoriCalendarRefreshFailed": {"description": "Alert when a pull to refresh of the calendar fails while the last calendar keeps showing."},
   "sesoriRefreshFailedReason": "Your computer didn't answer. Showing what loaded last.",
   "@sesoriRefreshFailedReason": {"description": "Why a pull to refresh on Sesori's pages failed, under its alert title."},
   "sesoriPullRequestsEmpty": "No watched pull requests.",

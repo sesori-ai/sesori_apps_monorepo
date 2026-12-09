@@ -9,6 +9,11 @@ enum DesktopSidePanelTab() {
   todos,
   calendar,
   agents,
+
+  /// Shows only once the profile has watched a pull request, so people who
+  /// don't use Sesori for code never see it. Last, so its coming and going
+  /// moves no other tab.
+  pullRequests,
 }
 
 /// The user's choices for the side panel beside Sesori's chat. A window too

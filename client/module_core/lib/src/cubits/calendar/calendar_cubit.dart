@@ -30,6 +30,9 @@ class CalendarCubit({
   /// Bumped by every load, so only the newest one lands.
   int _loads = 0;
 
+  /// The newest load, whose outcome a load it replaced reports instead.
+  Future<bool>? _latest;
+
   /// The calendar and owner names last loaded, which a label change filters.
   SesoriProfileCalendar? _loaded;
   String? _label;
@@ -43,10 +46,12 @@ class CalendarCubit({
         .listen((_) => unawaited(_load()));
   }
 
-  /// Loads the calendar again, such as after a failed first load.
-  Future<void> refresh() async {
+  /// Loads the calendar again, such as after a failed first load. False when
+  /// the load failed while a calendar kept showing, for the page to say so; a
+  /// failed first load shows as [CalendarLoadFailed] instead.
+  Future<bool> refresh() {
     if (state is CalendarLoadFailed) emit(const CalendarState.loading());
-    await _load();
+    return _load();
   }
 
   /// Shows only the duties with [label], or every duty when null.
@@ -68,24 +73,33 @@ class CalendarCubit({
     // A load still on its way belongs to the profile that closed.
     if (profileId == null) {
       _loads++;
+      _latest = null;
       return;
     }
     unawaited(_load());
   }
 
-  Future<void> _load() async {
+  /// False when the load failed while a calendar kept showing.
+  Future<bool> _load() => _latest = _loadOnce();
+
+  Future<bool> _loadOnce() async {
     final profileId = _profileId;
-    if (profileId == null) return;
+    if (profileId == null) return true;
     final load = ++_loads;
     final calendar = await _agentsService.loadCalendar(profileId: profileId);
-    if (isClosed || load != _loads) return;
+    if (isClosed) return true;
+    // A newer load replaced this one; its outcome is the one that shows.
+    if (load != _loads) return await _latest ?? true;
     switch (calendar) {
       case SuccessResponse(:final data):
         _loaded = data;
         _emitLoaded();
+        return true;
       case ErrorResponse(:final error):
         logw("Could not load the calendar of Sesori profile $profileId", error);
-        if (state is! CalendarLoaded) emit(const CalendarState.loadFailed());
+        if (state is CalendarLoaded) return false;
+        emit(const CalendarState.loadFailed());
+        return true;
     }
   }
 

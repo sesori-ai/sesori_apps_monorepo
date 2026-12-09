@@ -3889,13 +3889,13 @@ abstract class AppLocalizations {
   /// Reason under a message the harness refused because another app on the computer holds the session open, when the harness is unknown; Retry and Remove follow it.
   ///
   /// In en, this message translates to:
-  /// **'This session is open in another app on your computer, so Sesori can’t write to it. Quit that app, then retry, or fork the session to continue it here.'**
+  /// **'This session is open in another app on your computer, so Sesori can’t write to it. Quit that app, then retry.'**
   String get sessionDetailSendFailedSessionOpenElsewhere;
 
   /// Reason under a message the harness refused because another app of the same harness on the computer holds the session open; Retry and Remove follow it. Names the harness, e.g. Codex, but never a specific app, since not every harness has a desktop app.
   ///
   /// In en, this message translates to:
-  /// **'This session is open in another {harnessName} app on your computer, so Sesori can’t write to it. Quit that app, then retry, or fork the session to continue it here.'**
+  /// **'This session is open in another {harnessName} app on your computer, so Sesori can’t write to it. Quit that app, then retry.'**
   String sessionDetailSendFailedSessionOpenInHarness(String harnessName);
 
   /// No description provided for @sessionDetailPromptOptionsUpdated.
@@ -9651,6 +9651,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t refresh this agent'**
   String get sesoriAgentRefreshFailed;
+
+  /// Alert when a pull to refresh of the agents list fails while the last list keeps showing.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t refresh the agents'**
+  String get sesoriAgentsRefreshFailed;
+
+  /// Alert when a pull to refresh of the calendar fails while the last calendar keeps showing.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t refresh the calendar'**
+  String get sesoriCalendarRefreshFailed;
 
   /// Why a pull to refresh on Sesori's pages failed, under its alert title.
   ///

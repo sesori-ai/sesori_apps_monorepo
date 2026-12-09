@@ -83,6 +83,11 @@ sealed class SesoriNotice with _$SesoriNotice {
   const factory pagesAnswered({required List<String> pageIds, required List<String> todoIds}) =
       SesoriNoticePagesAnswered;
 
+  /// The user asked [question] about the To-do [todoTitle] ([todoId]), which
+  /// stays open until they settle it or Sesori withdraws it.
+  const factory todoQuestion({required String todoId, required String todoTitle, required String question}) =
+      SesoriNoticeTodoQuestion;
+
   /// A kind this build does not know, shown as its summary line only.
   const factory unknown() = SesoriNoticeUnknown;
 

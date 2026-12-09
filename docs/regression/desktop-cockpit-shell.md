@@ -362,10 +362,18 @@ The main pane hosts one full-width routed page.
   shell beside the 1.x sidebar. Its toolbar band holds the open profile's name, a menu of the computer's profiles
   with what waits in each and New profile, with a dot while another profile waits, and the panel toggle. The
   profile's chat fills the middle; a profile switch cross-fades to the other chat. At the trailing edge a panel
-  with tabs Questions and To-dos (named, with their counts) then Calendar and Agents (icons with tooltips) hosts
-  the shared Sesori views; a tab is built on first visit and kept, and switching cross-fades. An agent's page opens
+  with tabs Questions and To-dos (named, with their counts) then Calendar, Agents and Pull requests (icons with
+  tooltips) hosts the shared Sesori views; a tab is built on first visit and kept, and switching cross-fades. The
+  Pull requests tab, last so it moves no other tab, shows only once the profile has a watched pull request; while
+  selected it stays, saying so when the last one ends, and goes once the user leaves it. While a profile's list
+  loads, the tab keeps the visibility it had; a failed first load keeps a tab already shown, so its Retry stays
+  reachable, and adds none that wasn't. A selected tab carried into another profile, or restored at launch for a
+  profile, that turns out to have no pull requests gives way to Questions. An agent's page opens
   inside the Agents tab, so the chat stays in view, and its Ask Sesori adds "About <name>: " to the visible
-  composer and puts the caret at its end; the composer also takes the keyboard as the chat opens. A card for answered pages opens the page, or the Questions tab when
+  composer and puts the caret at its end; the composer also takes the keyboard as the chat opens. A "Sesori talked
+  with <agent>" fold in the chat, and each agent link of a several-agent fold, opens that agent's page on its
+  Messages tab in the Agents tab, revealing a hidden panel; a page too narrow for the panel opens it over the chat
+  instead. A card for answered pages opens the page, or the Questions tab when
   several or none are listed. The chat is the home, so its toolbar menu offers no Mark as unread and
   Shift+Cmd/Ctrl+U does nothing there.
 - The panel mirrors the sidebar's edge and motion through the same resize handle and expansion animator: width
@@ -510,9 +518,14 @@ Executed checks and outstanding native/live gaps are recorded in the step eviden
   saving once on release, a drag past the minimum hiding and the toggle restoring the width the drag began from,
   the toggle sliding the panel while the chat widens with it, a picked tab shown and saved, and a narrow page
   hiding it without changing the saved choice, and an agent's page opening in the panel with its Ask Sesori
-  drafting into the chat and focusing it (`desktop_sesori_screen_test`); clamping, a restore that does not
-  overwrite a pick made while it was pending, and failed reads and writes keeping the live layout
-  (`desktop_side_panel_cubit_test`); the stored layout's round-trip (`desktop_instance_storage_test`).
+  drafting into the chat and focusing it, the Pull requests tab coming once the profile has one and going once
+  left after the last ends, a selected Pull requests tab giving way to Questions on a switch to a profile without
+  any and when restored for one, and a talk in the chat opening the agent's page in a hidden panel or, on a narrow
+  page, over the chat (`desktop_sesori_screen_test`); the Pull requests tab keeping its visibility while another
+  profile's list loads, and a failed load keeping it only where it already showed, for its Retry
+  (`sesori_pull_requests_cubit_test`); clamping, a restore that does not overwrite a pick made while it was
+  pending, and failed reads and writes keeping the live layout (`desktop_side_panel_cubit_test`); the stored
+  layout's round-trip (`desktop_instance_storage_test`).
 
 ### Live macOS checks (L3)
 
@@ -533,8 +546,9 @@ Executed checks and outstanding native/live gaps are recorded in the step eviden
   and its close button close it, and picking another session in the sidebar closes it.
 - Sesori's page on a live bridge: dragging and clicking the panel's edge, hiding and showing it by the toggle and
   Option-Cmd-B while Sesori's reply streams with nothing in the chat jumping, switching profiles from the toolbar,
-  opening an agent in the Agents tab and its Ask Sesori landing in the composer, and the panel's layout kept
-  across a relaunch.
+  opening an agent in the Agents tab and its Ask Sesori landing in the composer, a talk fold in the chat opening
+  the agent's Messages tab in the panel, the Pull requests tab appearing after an agent watches its first pull
+  request, and the panel's layout kept across a relaunch.
 - The full-height sidebar in light and dark: the hairline edge, and its light following the pointer and tapering off.
   Dragging the edge in and out, clicking it, and dragging far past the minimum and releasing.
 - Collapse and restore by the toggle and Cmd/Ctrl+B: the panel slides whole while
