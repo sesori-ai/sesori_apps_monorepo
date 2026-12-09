@@ -2152,6 +2152,8 @@ void main() {
             agent: null,
             model: PluginAgentModel(providerID: "deepseek", modelID: "deepseek-flash", variant: "max"),
           ),
+          // An agent without a model is a selection the harness has not made.
+          "unreported": PluginSessionSelection(agent: "Build", model: null),
         };
         await _importCompletion(database: database, plugin: plugin);
 
@@ -2168,6 +2170,7 @@ void main() {
           pluginId: plugin.id,
           backendSessionId: "unreported",
         );
+        expect(unreported?.lastAgent, "Plan");
         expect(unreported?.lastAgentModel, storedModel);
       });
 

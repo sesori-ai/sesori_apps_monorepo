@@ -72,14 +72,29 @@ void main() {
       expect(plugin.lastGetMessagesSessionId, equals("session-xyz"));
     });
 
-    test("reconciles the harness selection when a read opens the session", () async {
-      for (final before in const [null, 1000]) {
+    test("reconciles the harness selection when a harness read opens the session", () async {
+      for (final (before, storedOnly) in const [(null, false), (1000, false), (null, true)]) {
         await handler.handle(
           request: makeRequest("POST", "/session/messages"),
-          body: SessionMessagesRequest(sessionId: "s1", limit: 20, before: before),
+          body: SessionMessagesRequest(sessionId: "s1", limit: 20, before: before, storedOnly: storedOnly),
         );
       }
       expect(prompts.reconciled, ["s1"]);
+    });
+
+    test("answers with the defaults the reconcile published", () async {
+      const reconciled = SessionPromptDefaults(
+        agent: "build",
+        model: AgentModel(providerID: "openai", modelID: "gpt-5", variant: null),
+      );
+      prompts.result = reconciled;
+
+      final response = await handler.handle(
+        request: makeRequest("POST", "/session/messages"),
+        body: const SessionMessagesRequest(sessionId: "s1", limit: 20, before: null),
+      );
+
+      expect(response.replayedPromptDefaults, reconciled);
     });
 
     test("returns typed response", () async {
@@ -302,9 +317,13 @@ class _MessageSessionRepository({required super.plugin}) extends FakeSessionRepo
 
 class _RecordingPrompts() implements SessionPromptService {
   final List<String> reconciled = [];
+  SessionPromptDefaults? result;
 
   @override
-  Future<void> reconcileBackendPromptDefaults({required String sessionId}) async => reconciled.add(sessionId);
+  Future<SessionPromptDefaults?> reconcileBackendPromptDefaults({required String sessionId}) async {
+    reconciled.add(sessionId);
+    return result;
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

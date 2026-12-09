@@ -114,7 +114,7 @@ void main() {
     );
   });
 
-  test("reports a step's agent and model only when they change", () async {
+  test("reports every step's agent and model", () async {
     await plugin.initialize();
     final events = <BridgeSseEvent>[];
     final subscription = plugin.events.listen(events.add);
@@ -142,9 +142,10 @@ void main() {
     await lastStep;
     await pumpEventQueue();
     final reported = events.whereType<BridgeSseSessionPromptDefaultsChanged>().toList();
-    expect(reported.map((event) => event.sessionID), [_sessionId, _sessionId]);
-    expect(reported.map((event) => event.agent), ["Build", "Build"]);
+    expect(reported.map((event) => event.sessionID), [_sessionId, _sessionId, _sessionId]);
+    expect(reported.map((event) => event.agent), ["Build", "Build", "Build"]);
     expect(reported.map((event) => event.model), [
+      const PluginAgentModel(providerID: "provider", modelID: "model-a", variant: null),
       const PluginAgentModel(providerID: "provider", modelID: "model-a", variant: null),
       const PluginAgentModel(providerID: "provider", modelID: "model-b", variant: "high"),
     ]);

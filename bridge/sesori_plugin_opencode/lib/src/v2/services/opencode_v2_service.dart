@@ -40,10 +40,6 @@ class OpenCodeV2Service({
   static const compactionCommandName = "compact";
   static const _anthropicProviderId = "anthropic";
 
-  /// The agent and model last reported per session, in memory only: after a
-  /// restart the first step reports again, which the bridge stores unchanged.
-  final _reportedSelections = <String, ({String? agent, PluginAgentModel? model})>{};
-
   PluginWorkState get workState => _tracker.workState;
 
   /// Replaces the activity baseline and returns the status changes it reveals.
@@ -580,7 +576,6 @@ class OpenCodeV2Service({
       _sesoriTools?.touch(directory: directory);
     }
     final deleted = event is V2SessionDeleted ? _tracker.session(sessionId: event.sessionID) : null;
-    if (event is V2SessionDeleted) _reportedSelections.remove(event.sessionID);
     var changed = _tracker.apply(event: event);
     final result = _mapper.map(envelope: envelope);
     if (event case V2SessionExecutionInterrupted(
@@ -681,15 +676,13 @@ class OpenCodeV2Service({
     }
     if (directory == null) return const [];
     switch (event) {
-      case V2SessionStepStarted(:final sessionID):
+      case V2SessionStepStarted():
         final agentNames = await _repository.getAgentNames(directory: directory);
-        final defaults = _mapper.mapStepPromptDefaults(event: event, agentNames: agentNames);
-        final selection = (agent: defaults.agent, model: defaults.model);
-        // Every step of a turn repeats its selection, and the bridge stores
-        // and publishes each report, so only a change is reported.
-        final changed = _reportedSelections[sessionID] != selection;
-        _reportedSelections[sessionID] = selection;
-        return [..._mapper.mapAssistantStarted(event: event, agentNames: agentNames), if (changed) defaults];
+        // Every step repeats its selection; the bridge skips one it already stores.
+        return [
+          ..._mapper.mapAssistantStarted(event: event, agentNames: agentNames),
+          _mapper.mapStepPromptDefaults(event: event, agentNames: agentNames),
+        ];
       case V2SessionAgentSelected():
         return _mapper.mapNotice(
           envelope: envelope,

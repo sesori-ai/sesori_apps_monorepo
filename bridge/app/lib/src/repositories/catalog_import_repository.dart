@@ -972,8 +972,11 @@ class CatalogImportRepository({
       // The backend's own selection wins: every prompt the bridge sends sets
       // it too, and a change made in the harness's own UI reaches the bridge
       // no other way while it is stopped. A backend that reports no model
-      // keeps the stored defaults.
-      lastAgent: observation.selection?.agent ?? existing?.lastAgent,
+      // keeps the stored defaults whole, agent included.
+      lastAgent: switch (observation.selection) {
+        PluginSessionSelection(model: PluginAgentModel(), :final agent?) => agent,
+        _ => existing?.lastAgent,
+      },
       lastAgentModel: switch (observation.selection?.model) {
         PluginAgentModel(:final providerID, :final modelID, :final variant) => AgentModel(
           providerID: providerID,

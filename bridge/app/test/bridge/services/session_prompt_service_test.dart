@@ -124,6 +124,26 @@ void main() {
       expect(plugin.lastSendCommandUserVisibleArguments, equals("extra args"));
     });
 
+    test("records and publishes a repeated backend report once", () async {
+      final published = <SessionPromptDefaultsChange>[];
+      final subscription = service.promptDefaultsChanges.listen(published.add);
+      addTearDown(subscription.cancel);
+      const first = AgentModel(providerID: "deepseek", modelID: "deepseek-flash", variant: null);
+      const second = AgentModel(providerID: "deepseek", modelID: "deepseek-pro", variant: null);
+
+      for (final model in const [first, first, second]) {
+        await service.recordBackendPromptDefaults(
+          sessionId: "s1",
+          agent: "Build",
+          agentModel: model,
+          isCurrentSource: () => true,
+        );
+      }
+      await pumpEventQueue();
+
+      expect(published.map((change) => change.promptDefaults.model), [first, second]);
+    });
+
     group("reconcileBackendPromptDefaults", () {
       const harnessModel = AgentModel(providerID: "deepseek", modelID: "deepseek-flash", variant: "max");
 
@@ -136,8 +156,9 @@ void main() {
         final subscription = service.promptDefaultsChanges.listen(published.add);
         addTearDown(subscription.cancel);
 
-        await service.reconcileBackendPromptDefaults(sessionId: "s1");
+        final reconciled = await service.reconcileBackendPromptDefaults(sessionId: "s1");
 
+        expect(reconciled?.model, harnessModel);
         expect(plugin.sessionSelectionReads, ["backend-s1"]);
         final stored = (await sessionRepository.getCatalogSession(sessionId: "s1"))?.promptDefaults;
         expect(stored?.agent, "Build");
@@ -155,7 +176,7 @@ void main() {
         final subscription = service.promptDefaultsChanges.listen(published.add);
         addTearDown(subscription.cancel);
 
-        await service.reconcileBackendPromptDefaults(sessionId: "s1");
+        expect(await service.reconcileBackendPromptDefaults(sessionId: "s1"), isNull);
 
         expect(published, isEmpty);
       });

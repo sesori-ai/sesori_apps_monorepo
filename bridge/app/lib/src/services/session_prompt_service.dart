@@ -751,10 +751,12 @@ class SessionPromptService({
 
   /// Records the agent and model the backend reports for [sessionId] and
   /// publishes the stored prompt defaults, which keep the session's fast mode.
+  /// A report matching the stored defaults writes and publishes nothing, since
+  /// a backend can repeat its selection at every step of a turn.
   ///
   /// Publishes nothing when the write fails: a report without the stored fast
-  /// mode would switch it off on the client.
-  Future<void> recordBackendPromptDefaults({
+  /// mode would switch it off on the client. Returns what it published.
+  Future<SessionPromptDefaults?> recordBackendPromptDefaults({
     required String sessionId,
     required String? agent,
     required AgentModel? agentModel,
@@ -764,6 +766,8 @@ class SessionPromptService({
   }) async {
     final SessionPromptDefaults? stored;
     try {
+      final current = (await _sessionRepository.getCatalogSession(sessionId: sessionId))?.promptDefaults;
+      if (current != null && current.agent == agent && current.model == agentModel) return null;
       stored = await _sessionRepository.updatePromptDefaults(
         sessionId: sessionId,
         agent: agent,
@@ -771,10 +775,11 @@ class SessionPromptService({
       );
     } on Object catch (error, stackTrace) {
       Log.w("Failed to persist backend-originated prompt defaults for session $sessionId", error, stackTrace);
-      return;
+      return null;
     }
-    if (stored == null || !isCurrentSource()) return;
+    if (stored == null || !isCurrentSource()) return null;
     _promptDefaultsChangesController.add(SessionPromptDefaultsChange(sessionId: sessionId, promptDefaults: stored));
+    return stored;
   }
 
   /// Takes up the agent and model [sessionId]'s harness has selected, when
@@ -784,22 +789,22 @@ class SessionPromptService({
   ///
   /// A harness that has no model recorded for the session leaves the stored
   /// defaults alone. Never throws: a failure only keeps the stored defaults.
-  Future<void> reconcileBackendPromptDefaults({required String sessionId}) async {
+  /// Returns the defaults it published, or null when nothing changed.
+  Future<SessionPromptDefaults?> reconcileBackendPromptDefaults({required String sessionId}) async {
     try {
       final read = await _sessionRepository.readBackendSelection(sessionId: sessionId);
       final model = read?.model;
-      if (read == null || model == null) return;
+      if (read == null || model == null) return null;
       final stored = (await _sessionRepository.getCatalogSession(sessionId: sessionId))?.promptDefaults;
-      final agent = read.agent ?? stored?.agent;
-      if (stored != null && stored.agent == agent && stored.model == model) return;
-      await recordBackendPromptDefaults(
+      return await recordBackendPromptDefaults(
         sessionId: sessionId,
-        agent: agent,
+        agent: read.agent ?? stored?.agent,
         agentModel: model,
         isCurrentSource: read.isCurrent,
       );
     } on Object catch (error, stackTrace) {
       Log.w("Failed to reconcile prompt defaults of session $sessionId with its harness", error, stackTrace);
+      return null;
     }
   }
 
