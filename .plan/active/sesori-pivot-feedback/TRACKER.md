@@ -6,7 +6,7 @@
 | 2 | 🌿 Collapse instructions and skill bodies | in-progress |
 | 3 | ⚙️ Sesori's playbook and check-in goals | in-review (#3071) |
 | 4 | ⚙️ First run reads past sessions | pending (after 3) |
-| 5 | Talk tab | blocked: waiting on the user's answer |
+| 5 | 🌿 Rename Talk to Messages and open it from Sesori's chat | in-review (PR pending); no tab route param (Messages is already the first tab); several-agent folds open in place with per-agent links; phone only, desktop with step 10 |
 | 6 | Question pages that read well | investigating |
 | 7 | 🚧 Update and dismiss sent question pages: bridge | pending (after 2–4) |
 | 8 | ⚙️ Update and dismiss sent question pages: app | pending (after 7) |

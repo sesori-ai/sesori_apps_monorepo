@@ -34,7 +34,7 @@ class const SesoriAgentView({
 }
 
 enum _AgentTab() {
-  talk,
+  messages,
   work,
   skills,
 }
@@ -46,7 +46,7 @@ class const _AgentPage({required final String? name, required final VoidCallback
 }
 
 class _AgentPageState() extends State<_AgentPage> {
-  _AgentTab _tab = _AgentTab.talk;
+  _AgentTab _tab = _AgentTab.messages;
 
   @override
   Widget build(BuildContext context) {
@@ -78,7 +78,7 @@ class _AgentPageState() extends State<_AgentPage> {
             sliver: SliverToBoxAdapter(
               child: GlassSegmentedControl(
                 segments: [
-                  GlassSegment(label: loc.sesoriAgentTabTalk),
+                  GlassSegment(label: loc.sesoriAgentTabMessages),
                   GlassSegment(label: loc.sesoriAgentTabWork),
                   GlassSegment(label: loc.sesoriAgentTabSkills),
                 ],
@@ -99,7 +99,7 @@ class _AgentPageState() extends State<_AgentPage> {
               ),
               sliver: SliverToBoxAdapter(
                 child: switch (_tab) {
-                  _AgentTab.talk => _TalkTab(
+                  _AgentTab.messages => _MessagesTab(
                     loaded: state,
                     onAsk: () {
                       cubit.askSesori(text: loc.sesoriAskAboutDraft(state.agent.name));
@@ -148,9 +148,9 @@ class _AgentPageState() extends State<_AgentPage> {
   }
 }
 
-// Talk.
+// Messages.
 
-class const _TalkTab({required final AgentDetailLoaded loaded, required final VoidCallback onAsk})
+class const _MessagesTab({required final AgentDetailLoaded loaded, required final VoidCallback onAsk})
     extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -160,8 +160,15 @@ class const _TalkTab({required final AgentDetailLoaded loaded, required final Vo
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: PregoSpacing.sm),
+          child: Text(
+            loc.sesoriAgentMessagesSubtitle(agent.name),
+            style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textTertiary),
+          ),
+        ),
         if (messages.isEmpty)
-          _EmptyNote(text: loc.sesoriAgentTalkEmpty(agent.name))
+          _EmptyNote(text: loc.sesoriAgentMessagesEmpty(agent.name))
         else
           for (final message in messages)
             Padding(

@@ -147,7 +147,7 @@ MessagePart _messageAgent(String id, {ToolStatus status = ToolStatus.completed, 
   tool: "mcp__sesori_bridge__message_agent",
   state: ToolState(status: status, title: null, shellCommand: null, output: null, error: null),
   sesoriTool: "message_agent",
-  sesoriDetail: to == null ? null : SesoriToolDetail.messageAgent(agentId: to, agentName: to, preview: "to $to"),
+  sesoriDetail: to == null ? null : SesoriToolDetail.messageAgent(agentId: "$to-id", agentName: to, preview: "to $to"),
 );
 
 /// An agent's messages to Sesori, as the bridge's notice row.
@@ -167,7 +167,7 @@ MessageWithParts _agentNotice(
     time: null,
     notice: SesoriNotice.agentMessage(
       messageIds: [for (final (index, _) in texts.indexed) "$id-$index"],
-      agentId: agent,
+      agentId: "$agent-id",
       agentName: agent,
       direction: direction,
     ),
@@ -378,11 +378,15 @@ void main() {
       expect(_shape(transcript, "n2"), isEmpty);
       expect(_shape(transcript, "m2"), ["parts[x2]"]);
       final talk = _onlyTalk(transcript, "m1");
-      expect(talk.agentNames, ["SEO", "Billing"]);
+      expect(talk.agents, [(id: "SEO-id", name: "SEO"), (id: "Billing-id", name: "Billing")]);
       expect(talk.lines[2], isA<AgentTalkFromAgent>().having((line) => line.text, "text", "Done."));
       expect(
         talk.lines.first,
-        isA<AgentTalkFromSesori>().having((line) => line.message, "message", (agentName: "SEO", text: "to SEO")),
+        isA<AgentTalkFromSesori>().having((line) => line.message, "message", (
+          agentId: "SEO-id",
+          agentName: "SEO",
+          text: "to SEO",
+        )),
       );
       expect(transcript.endsInOpenGroup, isFalse);
     });

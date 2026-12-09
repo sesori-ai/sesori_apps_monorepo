@@ -111,9 +111,18 @@ Bridge only, prompt text.
 - Tests: first setup's guidance has the question with the scan suggested, `addProfile`'s has "Start fresh"
   suggested, and recovery's has neither.
 
-### 5. Talk tab (item 3)
+### 5. 🌿 Rename Talk to Messages and open it from Sesori's chat (item 3)
 
-Waiting on the user's answer. It gets scoped here when the answer arrives (it may split or drop).
+The user's answer:
+
+- The agent page's Talk tab becomes **Messages**, with the line "What Sesori and <agent> said to each other" at its
+  top.
+- In Sesori's chat on the phone, a folded "Sesori talked with X · N messages ›" line with one agent opens that
+  agent's page on its Messages tab. A fold with several agents still opens in place and ends with a link to each
+  agent's Messages tab. An ordinary session's chat keeps the in-place fold.
+- No full-session view.
+- Messages is already the page's first tab, so the route needs no tab parameter. Desktop wires the same links when
+  step 10 works in D1's panel, after pivot step 23.
 
 ### 6. Question pages that read well (item 6)
 
