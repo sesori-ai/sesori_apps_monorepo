@@ -7600,13 +7600,7 @@ abstract class AppLocalizations {
   /// **'Agents watch these and fix what comes up. Open one to turn on auto-merge or stop watching it.'**
   String get sesoriPullRequestsFooter;
 
-  /// Screen reader hint of a watched pull request row.
-  ///
-  /// In en, this message translates to:
-  /// **'Opens on GitHub'**
-  String get sesoriPullRequestOpenHint;
-
-  /// Screen reader hint of a pull request row on the PRs tab, which opens its detail card.
+  /// Screen reader hint of a pull request row on the PRs tab or an agent's Work tab, which opens its detail card.
   ///
   /// In en, this message translates to:
   /// **'Opens its details'**

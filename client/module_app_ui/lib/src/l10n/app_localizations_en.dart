@@ -4462,9 +4462,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Agents watch these and fix what comes up. Open one to turn on auto-merge or stop watching it.';
 
   @override
-  String get sesoriPullRequestOpenHint => 'Opens on GitHub';
-
-  @override
   String get sesoriPullRequestDetailsHint => 'Opens its details';
 
   @override

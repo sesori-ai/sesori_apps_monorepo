@@ -1,5 +1,6 @@
 import "dart:async";
 
+import "package:flutter_bloc/flutter_bloc.dart";
 import "package:go_router/go_router.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
@@ -44,23 +45,32 @@ Future<void> pushHandingOnReturnToChat({required BuildContext context, required 
   if ((toChat ?? false) && context.mounted) context.pop<SesoriReturnedToChat>(true);
 }
 
-/// One agent's page.
+/// One agent's page, with the pull requests cubit its pull request cards
+/// follow, since this route is outside Sesori's home.
 class const SesoriAgentScreen({super.key, required final String agentId, required final String? name})
     extends StatelessWidget {
   @override
-  Widget build(BuildContext context) => SesoriAgentView(
-    createCubit: () => AgentDetailCubit(
-      agentId: agentId,
+  Widget build(BuildContext context) => BlocProvider(
+    create: (_) => SesoriPullRequestsCubit(
       profileService: getIt<SesoriProfileService>(),
       agentsService: getIt<SesoriAgentsService>(),
-      sseEventTracker: getIt<SseEventTracker>(),
+      sessionRepository: getIt<SessionRepository>(),
       connectionService: getIt<ConnectionService>(),
-      composerDraftRepository: getIt<ComposerDraftRepository>(),
     ),
-    name: name,
-    // The page that opened it shows the chat.
-    onAskedSesori: () => context.pop<SesoriReturnedToChat>(true),
-    openExternalLink: openExternalLink,
+    child: SesoriAgentView(
+      createCubit: () => AgentDetailCubit(
+        agentId: agentId,
+        profileService: getIt<SesoriProfileService>(),
+        agentsService: getIt<SesoriAgentsService>(),
+        sseEventTracker: getIt<SseEventTracker>(),
+        connectionService: getIt<ConnectionService>(),
+        composerDraftRepository: getIt<ComposerDraftRepository>(),
+      ),
+      name: name,
+      // The page that opened it shows the chat.
+      onAskedSesori: () => context.pop<SesoriReturnedToChat>(true),
+      openExternalLink: openExternalLink,
+    ),
   );
 }
 
