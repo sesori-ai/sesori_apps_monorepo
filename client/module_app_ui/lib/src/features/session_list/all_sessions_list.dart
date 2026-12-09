@@ -1293,19 +1293,21 @@ class const _PointerFilterChip({
     return Material(
       color: selected ? prego.colors.pointerSelectionFill : Colors.transparent,
       borderRadius: shape,
-      child: InkWell(
-        mouseCursor: WidgetStateMouseCursor.clickable,
-        onTap: onPressed,
-        borderRadius: shape,
-        hoverColor: prego.colors.bgSecondaryHover.withValues(alpha: 0.5),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.md, vertical: PregoSpacing.xs),
-          child: Text(
-            label,
-            maxLines: 1,
-            style: prego.textTheme.textXs.medium.copyWith(
-              color: selected ? prego.colors.textPrimary : prego.colors.textSecondary,
-              fontFeatures: const [FontFeature.tabularFigures()],
+      child: SelectionContainer.disabled(
+        child: InkWell(
+          mouseCursor: WidgetStateMouseCursor.clickable,
+          onTap: onPressed,
+          borderRadius: shape,
+          hoverColor: prego.colors.bgSecondaryHover.withValues(alpha: 0.5),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.md, vertical: PregoSpacing.xs),
+            child: Text(
+              label,
+              maxLines: 1,
+              style: prego.textTheme.textXs.medium.copyWith(
+                color: selected ? prego.colors.textPrimary : prego.colors.textSecondary,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
           ),
         ),

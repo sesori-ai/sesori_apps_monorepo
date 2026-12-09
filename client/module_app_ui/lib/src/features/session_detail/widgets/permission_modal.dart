@@ -349,7 +349,7 @@ class const _DiffBlock({
 
     return Padding(
       padding: EdgeInsets.symmetric(vertical: padding),
-      child: SelectionArea(
+      child: PregoReadableSelectionArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [for (final (index, line) in diff.split("\n").indexed) row(index: index, line: line)],

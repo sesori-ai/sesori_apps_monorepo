@@ -444,16 +444,18 @@ class const _ModelEffortMenu({
             color: Colors.transparent,
             borderRadius: borderRadius,
             clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              mouseCursor: WidgetStateMouseCursor.clickable,
-              borderRadius: borderRadius,
-              onTap: toggle,
-              child: ModelEffortChip(
-                name: name,
-                level: level,
-                fast: false,
-                showsCaret: !readOnly,
-                surfaceStyle: surfaceStyle,
+            child: SelectionContainer.disabled(
+              child: InkWell(
+                mouseCursor: WidgetStateMouseCursor.clickable,
+                borderRadius: borderRadius,
+                onTap: toggle,
+                child: ModelEffortChip(
+                  name: name,
+                  level: level,
+                  fast: false,
+                  showsCaret: !readOnly,
+                  surfaceStyle: surfaceStyle,
+                ),
               ),
             ),
           ),

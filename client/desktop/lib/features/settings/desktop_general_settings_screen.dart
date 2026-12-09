@@ -206,29 +206,31 @@ class const _Segment({
   Widget build(BuildContext context) {
     final prego = context.prego;
     final radius = BorderRadius.circular(PregoRadius.sm);
-    return Semantics(
-      button: true,
-      selected: selected,
-      inMutuallyExclusiveGroup: true,
-      child: InkWell(
-        mouseCursor: WidgetStateMouseCursor.clickable,
-        onTap: onPressed,
-        borderRadius: radius,
-        child: Ink(
-          padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.md, vertical: PregoSpacing.xs),
-          decoration: BoxDecoration(
-            color: selected
-                ? (prego.colors.brightness == .dark ? const Color(0xFF45474C) : prego.colors.bgSurface1)
-                : null,
-            borderRadius: radius,
-            border: selected ? Border.all(color: prego.colors.borderSecondary) : null,
-          ),
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: prego.textTheme.textSm.medium.copyWith(
-              color: selected ? prego.colors.textPrimary : prego.colors.textSecondary,
+    return SelectionContainer.disabled(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        inMutuallyExclusiveGroup: true,
+        child: InkWell(
+          mouseCursor: WidgetStateMouseCursor.clickable,
+          onTap: onPressed,
+          borderRadius: radius,
+          child: Ink(
+            padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.md, vertical: PregoSpacing.xs),
+            decoration: BoxDecoration(
+              color: selected
+                  ? (prego.colors.brightness == .dark ? const Color(0xFF45474C) : prego.colors.bgSurface1)
+                  : null,
+              borderRadius: radius,
+              border: selected ? Border.all(color: prego.colors.borderSecondary) : null,
+            ),
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: prego.textTheme.textSm.medium.copyWith(
+                color: selected ? prego.colors.textPrimary : prego.colors.textSecondary,
+              ),
             ),
           ),
         ),

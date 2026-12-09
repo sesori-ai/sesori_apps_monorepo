@@ -806,22 +806,24 @@ class const _QuestionStep({
           height: 44,
           child: Material(
             color: Colors.transparent,
-            child: InkWell(
-              mouseCursor: WidgetStateMouseCursor.clickable,
-              customBorder: const CircleBorder(),
-              onTap: onTap,
-              child: Center(
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 150),
-                  width: 32,
-                  height: 32,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: backgroundColor,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: borderColor),
+            child: SelectionContainer.disabled(
+              child: InkWell(
+                mouseCursor: WidgetStateMouseCursor.clickable,
+                customBorder: const CircleBorder(),
+                onTap: onTap,
+                child: Center(
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 150),
+                    width: 32,
+                    height: 32,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: backgroundColor,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: borderColor),
+                    ),
+                    child: child,
                   ),
-                  child: child,
                 ),
               ),
             ),
@@ -966,28 +968,30 @@ class const _CustomAnswerTile({
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (!isFreeTextOnly)
-              InkWell(
-                mouseCursor: WidgetStateMouseCursor.clickable,
-                onTap: onTap,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  child: Row(
-                    children: [
-                      Icon(
-                        key: const Key("custom-answer-toggle"),
-                        isMultiple
-                            ? (isSelected ? TablerSolid.square_rounded_check : TablerRegular.square_rounded)
-                            : (isSelected ? TablerRegular.circle_dot : TablerRegular.circle),
-                        color: requestOptionMarkColor(prego: prego, isSelected: isSelected),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          loc.questionModalOther,
-                          style: prego.textTheme.textSm.bold.copyWith(fontWeight: .bold),
+              SelectionContainer.disabled(
+                child: InkWell(
+                  mouseCursor: WidgetStateMouseCursor.clickable,
+                  onTap: onTap,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    child: Row(
+                      children: [
+                        Icon(
+                          key: const Key("custom-answer-toggle"),
+                          isMultiple
+                              ? (isSelected ? TablerSolid.square_rounded_check : TablerRegular.square_rounded)
+                              : (isSelected ? TablerRegular.circle_dot : TablerRegular.circle),
+                          color: requestOptionMarkColor(prego: prego, isSelected: isSelected),
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            loc.questionModalOther,
+                            style: prego.textTheme.textSm.bold.copyWith(fontWeight: .bold),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

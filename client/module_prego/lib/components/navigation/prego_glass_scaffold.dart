@@ -724,11 +724,14 @@ class const _LargeTitleSliver({
               ? IgnorePointer(ignoring: opacity == 0, child: titleBuilder(context, titleBlock))
               : onTitleTap == null || opacity == 0
               ? titleBlock
-              : GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  excludeFromSemantics: true,
-                  onTap: onTitleTap,
-                  child: titleBlock,
+              : MouseRegion(
+                  cursor: SystemMouseCursors.click,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    excludeFromSemantics: true,
+                    onTap: onTitleTap,
+                    child: titleBlock,
+                  ),
                 );
           if (subtitle == null) return titleText;
 

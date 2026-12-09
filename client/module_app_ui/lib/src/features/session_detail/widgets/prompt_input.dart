@@ -2412,21 +2412,23 @@ class _PromptInputState() extends State<PromptInput> {
           Expanded(
             child: _buildVoiceAwareSlot(
               height: _actionButtonSize,
-              idle: MouseRegion(
-                cursor: SystemMouseCursors.text,
-                child: GestureDetector(
-                  key: PromptInput.startTypingKey,
-                  behavior: HitTestBehavior.opaque,
-                  onTap: _enterTypingMode,
-                  child: hintInCaption
-                      ? Semantics(label: _hintText(context), child: const SizedBox.expand())
-                      : Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: Padding(
-                            padding: const EdgeInsetsDirectional.only(start: PregoSpacing.xs),
-                            child: hint,
+              idle: SelectionContainer.disabled(
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.text,
+                  child: GestureDetector(
+                    key: PromptInput.startTypingKey,
+                    behavior: HitTestBehavior.opaque,
+                    onTap: _enterTypingMode,
+                    child: hintInCaption
+                        ? Semantics(label: _hintText(context), child: const SizedBox.expand())
+                        : Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: Padding(
+                              padding: const EdgeInsetsDirectional.only(start: PregoSpacing.xs),
+                              child: hint,
+                            ),
                           ),
-                        ),
+                  ),
                 ),
               ),
             ),

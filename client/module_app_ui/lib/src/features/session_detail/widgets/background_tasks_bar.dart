@@ -73,33 +73,35 @@ class _BackgroundTasksBarState() extends State<BackgroundTasksBar> {
               color: Colors.transparent,
               borderRadius: borderRadius,
               clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                mouseCursor: WidgetStateMouseCursor.clickable,
-                key: const ValueKey("sub_agents_pill"),
-                onTap: _overlayController.toggle,
-                child: SizedBox(
-                  height: 36,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      spacing: 4,
-                      children: [
-                        if (runningCount > 0) ...[
-                          // A spinner fills its box; a 14px Tabler glyph draws
-                          // about 12px, so this matches the icon beside it.
-                          const SizedBox.square(dimension: 12, child: PregoActivityIndicator(color: null)),
-                          Padding(
-                            padding: const EdgeInsetsDirectional.only(end: 2),
-                            child: Text(
-                              "$runningCount",
-                              style: prego.textTheme.textXs.medium.copyWith(color: prego.colors.textPrimary),
+              child: SelectionContainer.disabled(
+                child: InkWell(
+                  mouseCursor: WidgetStateMouseCursor.clickable,
+                  key: const ValueKey("sub_agents_pill"),
+                  onTap: _overlayController.toggle,
+                  child: SizedBox(
+                    height: 36,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 4,
+                        children: [
+                          if (runningCount > 0) ...[
+                            // A spinner fills its box; a 14px Tabler glyph draws
+                            // about 12px, so this matches the icon beside it.
+                            const SizedBox.square(dimension: 12, child: PregoActivityIndicator(color: null)),
+                            Padding(
+                              padding: const EdgeInsetsDirectional.only(end: 2),
+                              child: Text(
+                                "$runningCount",
+                                style: prego.textTheme.textXs.medium.copyWith(color: prego.colors.textPrimary),
+                              ),
                             ),
-                          ),
+                          ],
+                          Icon(TablerRegular.subtask, size: PregoIconSize.sm, color: totalForeground),
+                          Text("$count", style: prego.textTheme.textXs.medium.copyWith(color: totalForeground)),
                         ],
-                        Icon(TablerRegular.subtask, size: PregoIconSize.sm, color: totalForeground),
-                        Text("$count", style: prego.textTheme.textXs.medium.copyWith(color: totalForeground)),
-                      ],
+                      ),
                     ),
                   ),
                 ),

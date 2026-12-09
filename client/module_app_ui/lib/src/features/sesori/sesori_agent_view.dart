@@ -206,13 +206,15 @@ class const _MessagesTab({required final AgentDetailLoaded loaded, required fina
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Agents write Markdown; the speaker, escaped as plain text,
-                  // leads its first line.
-                  SesoriAgentMarkdown(
-                    data:
-                        "**${_escapeMarkdown(text: switch (message.direction) {
-                          SesoriMessageDirection.toAgent => sesoriName,
-                          SesoriMessageDirection.toSesori => agent.name,
-                        })}** · ${message.text}",
+                  // leads its first line. A message can be selected and copied.
+                  PregoReadableSelectionArea(
+                    child: SesoriAgentMarkdown(
+                      data:
+                          "**${_escapeMarkdown(text: switch (message.direction) {
+                            SesoriMessageDirection.toAgent => sesoriName,
+                            SesoriMessageDirection.toSesori => agent.name,
+                          })}** · ${message.text}",
+                    ),
                   ),
                   if (message.sentAt == null)
                     Padding(
@@ -393,37 +395,40 @@ class const _OpenItemCard({required final SesoriWorkItem item}) extends Stateles
         borderRadius: BorderRadius.circular(PregoRadius.x2l),
         border: Border.all(color: prego.colors.borderSecondary),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(item.name, style: prego.textTheme.textMd.bold.copyWith(color: prego.colors.textPrimary)),
-          if (summary != null) Text(summary, style: secondary),
-          if (item.subtasks.isNotEmpty) ...[
-            Text(loc.sesoriWorkSubtasksDone(done, item.subtasks.length), style: secondary),
-            const SizedBox(height: PregoSpacing.sm),
-            for (final subtask in item.subtasks)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: PregoSpacing.xxs),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      subtask.completedAt == null ? TablerRegular.square_rounded : TablerRegular.square_rounded_check,
-                      size: 18,
-                      color: prego.colors.textSecondary,
-                    ),
-                    const SizedBox(width: PregoSpacing.md),
-                    Expanded(
-                      child: Text(
-                        subtask.text,
-                        style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textPrimary),
+      // A work item's name, summary and steps can be selected and copied.
+      child: PregoReadableSelectionArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(item.name, style: prego.textTheme.textMd.bold.copyWith(color: prego.colors.textPrimary)),
+            if (summary != null) Text(summary, style: secondary),
+            if (item.subtasks.isNotEmpty) ...[
+              Text(loc.sesoriWorkSubtasksDone(done, item.subtasks.length), style: secondary),
+              const SizedBox(height: PregoSpacing.sm),
+              for (final subtask in item.subtasks)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: PregoSpacing.xxs),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        subtask.completedAt == null ? TablerRegular.square_rounded : TablerRegular.square_rounded_check,
+                        size: 18,
+                        color: prego.colors.textSecondary,
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: PregoSpacing.md),
+                      Expanded(
+                        child: Text(
+                          subtask.text,
+                          style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textPrimary),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

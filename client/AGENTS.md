@@ -196,6 +196,41 @@ Adding a desktop-specific feature follows the same shape inside
 service when orchestration is needed → cubit. `client/desktop` only wires the
 cubit into Flutter widgets and provides concrete platform adapters.
 
+## Pointer Cursor And Text Selection
+
+Every new widget follows these two rules:
+
+- **A tappable element shows the click cursor on desktop.** Material's
+  `InkWell` and `InkResponse` default to the arrow on desktop, so give each one
+  `mouseCursor: WidgetStateMouseCursor.clickable`; it falls back to the arrow
+  while disabled. A raw `GestureDetector` that taps sits in a
+  `MouseRegion(cursor: SystemMouseCursors.click)`, with
+  `SystemMouseCursors.basic` while it has no tap. Prefer the shared primitives (`PregoTappable`, Prego
+  buttons, `PregoGroupedRow`/surface tiles with `onTap`, composer chips), which
+  already do this. Scrims and dismiss layers keep the arrow.
+- **Read-only content text is selectable; controls are not.**
+  - Desktop: the router gives every routed page one
+    `PregoReadableSelectionArea(page: true)`, and so do pointer dialogs
+    (`showPregoModal`, `showPregoModalRoute`) and the Settings window, so their
+    text is selectable without per-widget wrapping. A click on blank space
+    clears the selection, the enclosing page's too when it lands on an island's blank space.
+    Controls stay out, or their label would be copied and
+    show the text cursor over the hand, and a disabled or loading control's
+    label stays out too: the shared tappable primitives and
+    Material buttons (through the Prego theme) wrap their label in
+    `SelectionContainer.disabled`, and every custom `InkWell` or tapping
+    `GestureDetector` around text does the same. The toolbar band is not
+    selectable, so a drag from it moves the window. A read-only card built on
+    `PregoTappable` opts its text in with `selectableWhenInert: true`, and a
+    custom row whose tap is optional wraps its label only while it has a tap. A feature with its own selection (the
+    chat transcript, side chat, question page, file preview) stands under
+    `SelectionContainer.disabled` as an island, never as a second area nested
+    in the page's.
+  - Mobile: only content where copying makes sense is selectable, such as
+    messages, To-do and page bodies, and detail text. Wrap it in
+    `PregoReadableSelectionArea`. Lists and controls never answer a long press
+    with a selection. On desktop such an area joins the page's area.
+
 ## Platform Abstraction
 
 If a mobile feature needs a platform capability not already abstracted:

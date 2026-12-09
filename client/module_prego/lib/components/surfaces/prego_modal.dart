@@ -153,7 +153,8 @@ Future<T?> _showDialogFrame<T>({
     barrierColor: Colors.black.withValues(alpha: Theme.of(context).brightness == Brightness.dark ? 0.55 : 0.14),
     barrierDismissible: isDismissible,
     animationStyle: prefersReducedMotion(context) ? AnimationStyle.noAnimation : null,
-    builder: builder,
+    // A pointer dialog's text is selectable as a desktop page's is.
+    builder: (context) => PregoReadableSelectionArea(page: true, child: builder(context)),
   );
 }
 

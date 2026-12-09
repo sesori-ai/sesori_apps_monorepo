@@ -159,7 +159,12 @@ class const PregoNavSubtitle({
       container: true,
       button: true,
       hint: action.semanticsHint,
-      child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: action.onTap, child: row),
+      child: SelectionContainer.disabled(
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: action.onTap, child: row),
+        ),
+      ),
     );
   }
 }

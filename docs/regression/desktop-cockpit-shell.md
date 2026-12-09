@@ -178,9 +178,10 @@ The main pane hosts one full-width routed page.
   the list ([pull request monitor](pull-request-monitor.md)).
 - Hovering a list row, or moving keyboard focus into it, swaps its time for Mark read/unread and Archive
   without changing the row's height; an archived row offers no Archive.
-- Every enabled control that acts on a click shows the hand cursor on hover: buttons, menu items, list
-  rows, tiles, switches, image previews and expand toggles. A disabled control keeps the arrow. Material
-  defaults to the arrow on desktop, so the Prego theme and each custom tap target opt in.
+- Every enabled control that acts on a click shows the hand cursor on hover, over its label too: buttons, icon
+  buttons, chips, cards, menu items, list rows, tiles, switches, image previews and expand toggles. A disabled
+  control, a read-only row, a scrim and blank space keep the arrow; selectable text shows the text cursor.
+  Material defaults to the arrow on desktop, so the Prego theme and each custom tap target opt in.
 - No page toolbar has a back arrow, so every toolbar starts its content at the same left edge.
   Cmd/Ctrl+[ returns a pushed page to its opener, including child-to-parent navigation, and does nothing
   on a page reached from the sidebar; New session reached directly goes back to the home. A session's title
@@ -385,6 +386,18 @@ The main pane hosts one full-width routed page.
   the chat's 360 plus the panel's minimum hides the panel for the moment without changing the saved choice, and
   the toggle shows disabled. The panel's saved layout is its own: width, hidden and tab, with an unknown stored
   tab opening Questions.
+- A routed page's text is selectable, as in desktop apps, and so is the text of a dialog, a sheet and the
+  Settings window: one selection area per route, so Select All and Copy never reach a page hidden under the
+  current one. A drag from a page's text selects it; a press elsewhere, as between rows, reaches what lies
+  below, and a click on blank space clears the selection, the page's around it too when the click is in a
+  Settings tab or between a transcript's messages. Copy keeps a line with a link chip whole. A disabled or loading button's label stays out of
+  the selection, while a read-only notice card's text is selectable. The toolbar band's title, title detail and
+  breadcrumb are not selectable, so a drag from anywhere in the band moves the window. Buttons, chips,
+  tappable rows and text fields stay out of the selection and keep their clicks, and typing in a field clears
+  the page's selection. The chat transcript, side chat, question page and file preview keep
+  their own selection, apart from the page's; an area inside a page, such as a To-do's text, joins it. Wheel
+  and trackpad scrolling, swipe actions and horizontal drags work as before. The sidebar is navigation, not
+  selectable text.
 - The saved layout is the sidebar's width and its collapse choice; a stored key the build does not know is
   ignored. Missing layout uses defaults. Failed reads/writes are logged; unavailable
   storage does not prevent navigation or in-memory layout changes.
@@ -526,8 +539,27 @@ Executed checks and outstanding native/live gaps are recorded in the step eviden
   (`sesori_pull_requests_cubit_test`); clamping, a restore that does not overwrite a pick made while it was
   pending, and failed reads and writes keeping the live layout (`desktop_side_panel_cubit_test`); the stored
   layout's round-trip (`desktop_instance_storage_test`).
+- Pointer and selection: the hand over an enabled button and a tappable row, the arrow over a disabled button
+  and a read-only row; a page area selecting text but not a button's, Material button's or row's label, their
+  clicks still landing, a nested area joining it and Copy keeping the page's text around it in order, an
+  island keeping its own selection and Cmd+C copying it after a held press, Cmd+A and Cmd+C, a right-click
+  selecting a word, a blank click clearing the selection while a button click keeps it and a blank click in an
+  island page or a transcript-like island clearing the page around it, Copy keeping a Text.rich line with an inline widget whole at any
+  width, a disabled button's label staying out with no text cursor, wheel and trackpad
+  scrolling, a horizontal drag keeping its drag, and a field taking focus and typing while clearing the
+  selection (`prego_page_selection_and_cursor_test`); the window drag from the toolbar band and from its title
+  under a page area, and a drag on page text selecting (`desktop_window_drag_area_test`); a session list
+  heading's action and a session row showing the hand and staying out of a copy
+  (`session_list_desktop_text_size_test`); the Calendar's chips showing the hand and still
+  filtering, with its duties selectable and its chips not (`sesori_agents_views_test`); a question page in a
+  page area keeping its own selection, links, options and fields (`question_page_screen_test`).
 
 ### Live macOS checks (L3)
+
+- Hover the Calendar's label chips, a session row and a toolbar button: each shows the hand. Drag across a
+  page's text and Copy it, then click blank space and see the selection clear; a click on a chip, button or row
+  still acts, and the toolbar band, its title included, still drags the window. Select and copy text in
+  Settings and in a dialog.
 
 - Right-click menus on sidebar sessions and on list rows: they open at the pointer without
   dimming the window, flip near the window's bottom edge, highlight the hovered row, and close on an outside
@@ -623,6 +655,9 @@ this computer after the user picked another one.
 - `client/desktop/lib/core/widgets/desktop_bridge_recovery_card.dart`
 - `client/desktop/lib/core/widgets/desktop_bridge_popover.dart`
 - `client/desktop/lib/core/routing/desktop_router.dart`
+- `client/module_prego/lib/components/prego_readable_selection_area.dart`
+- `client/module_prego/lib/interactions/prego_tappable.dart`
+- `client/module_prego/test/components/prego_page_selection_and_cursor_test.dart`
 - `client/desktop/test/core/routing/desktop_router_test.dart`
 - `client/module_app_ui/lib/src/features/session_list/archived_sessions_view.dart`
 - `client/module_app_ui/lib/src/platform/go_router_route_dispatcher.dart`

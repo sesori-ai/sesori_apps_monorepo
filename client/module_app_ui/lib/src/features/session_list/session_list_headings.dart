@@ -161,14 +161,19 @@ class const SessionListHeading({
                 (:final label, :final onTap)? => Semantics(
                   key: ValueKey(label),
                   button: true,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: onTap,
-                    child: AnimatedPadding(
-                      duration: duration,
-                      curve: transcriptMotionCurve,
-                      padding: padding,
-                      child: Text(label, style: style.copyWith(color: context.prego.colors.textBrandSecondary)),
+                  child: SelectionContainer.disabled(
+                    child: MouseRegion(
+                      cursor: SystemMouseCursors.click,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: onTap,
+                        child: AnimatedPadding(
+                          duration: duration,
+                          curve: transcriptMotionCurve,
+                          padding: padding,
+                          child: Text(label, style: style.copyWith(color: context.prego.colors.textBrandSecondary)),
+                        ),
+                      ),
                     ),
                   ),
                 ),

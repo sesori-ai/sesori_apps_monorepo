@@ -135,28 +135,32 @@ class const _LabelChip({
   Widget build(BuildContext context) {
     final prego = context.prego;
     final duration = context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200);
-    return Semantics(
-      selected: isSelected,
-      button: true,
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(PregoRadius.full),
-          child: AnimatedContainer(
-            duration: duration,
-            padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.xl, vertical: PregoSpacing.sm),
-            decoration: BoxDecoration(
-              color: isSelected ? prego.colors.bgBrandSolid : prego.colors.bgSurface3,
-              borderRadius: BorderRadius.circular(PregoRadius.full),
-              border: Border.all(color: isSelected ? prego.colors.bgBrandSolid : prego.colors.borderSecondary),
-            ),
-            child: AnimatedDefaultTextStyle(
+    // A chip is a control: a drag over the page selects around its label.
+    return SelectionContainer.disabled(
+      child: Semantics(
+        selected: isSelected,
+        button: true,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            mouseCursor: WidgetStateMouseCursor.clickable,
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(PregoRadius.full),
+            child: AnimatedContainer(
               duration: duration,
-              style: prego.textTheme.textSm.medium.copyWith(
-                color: isSelected ? prego.colors.textWhite : prego.colors.textPrimary,
+              padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.xl, vertical: PregoSpacing.sm),
+              decoration: BoxDecoration(
+                color: isSelected ? prego.colors.bgBrandSolid : prego.colors.bgSurface3,
+                borderRadius: BorderRadius.circular(PregoRadius.full),
+                border: Border.all(color: isSelected ? prego.colors.bgBrandSolid : prego.colors.borderSecondary),
               ),
-              child: Text(text),
+              child: AnimatedDefaultTextStyle(
+                duration: duration,
+                style: prego.textTheme.textSm.medium.copyWith(
+                  color: isSelected ? prego.colors.textWhite : prego.colors.textPrimary,
+                ),
+                child: Text(text),
+              ),
             ),
           ),
         ),

@@ -144,26 +144,29 @@ class const _Summary({required final ScheduledTask task, required final String? 
     final labels = ScheduledTaskFormatter(loc: loc, now: DateTime.now);
     return Padding(
       padding: const EdgeInsetsDirectional.only(top: PregoSpacing.md),
-      child: PregoGroupedRows(
-        children: [
-          PregoGroupedRow(
-            icon: task.definition.schedule is TaskScheduleOnce ? TablerRegular.clock : TablerRegular.repeat,
-            title: Text(loc.scheduledTaskWhen),
-            subtitle: Text(labels.schedule(task: task, deviceTimeZone: deviceTimeZone)),
-          ),
-          PregoGroupedRow(
-            icon: TablerRegular.calendar_time,
-            title: Text(loc.scheduledTaskNextRun),
-            subtitle: Text(labels.nextRun(task: task)),
-          ),
-          // Read-only: only an agent request the user allowed sets it.
-          if (task.command case final command?)
+      // The task's details, such as its command, can be selected and copied.
+      child: PregoReadableSelectionArea(
+        child: PregoGroupedRows(
+          children: [
             PregoGroupedRow(
-              icon: TablerRegular.terminal,
-              title: Text(loc.scheduledTaskCommand),
-              subtitle: Text(command, style: context.prego.textTheme.textSm.regular.monospace),
+              icon: task.definition.schedule is TaskScheduleOnce ? TablerRegular.clock : TablerRegular.repeat,
+              title: Text(loc.scheduledTaskWhen),
+              subtitle: Text(labels.schedule(task: task, deviceTimeZone: deviceTimeZone)),
             ),
-        ],
+            PregoGroupedRow(
+              icon: TablerRegular.calendar_time,
+              title: Text(loc.scheduledTaskNextRun),
+              subtitle: Text(labels.nextRun(task: task)),
+            ),
+            // Read-only: only an agent request the user allowed sets it.
+            if (task.command case final command?)
+              PregoGroupedRow(
+                icon: TablerRegular.terminal,
+                title: Text(loc.scheduledTaskCommand),
+                subtitle: Text(command, style: context.prego.textTheme.textSm.regular.monospace),
+              ),
+          ],
+        ),
       ),
     );
   }

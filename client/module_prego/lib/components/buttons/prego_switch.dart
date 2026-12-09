@@ -138,7 +138,7 @@ class _PregoSwitchState() extends State<PregoSwitch> with SingleTickerProviderSt
       enabled: !isDisabled,
       onTap: isDisabled ? null : _handleTap,
       child: MouseRegion(
-        cursor: isDisabled ? MouseCursor.defer : SystemMouseCursors.click,
+        cursor: isDisabled ? SystemMouseCursors.basic : SystemMouseCursors.click,
         child: GestureDetector(
           onTap: isDisabled ? null : _handleTap,
           behavior: HitTestBehavior.opaque,

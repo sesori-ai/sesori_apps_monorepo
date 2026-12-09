@@ -1,4 +1,6 @@
 import "package:bloc_test/bloc_test.dart";
+import "package:flutter/gestures.dart";
+import "package:flutter/rendering.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:mocktail/mocktail.dart";
@@ -192,6 +194,16 @@ void main() {
     await tester.tap(find.byKey(const Key("sesori-agent-ask")));
     verify(() => cubit.askSesori(text: "About SEO: ")).called(1);
     expect(asked, 1);
+
+    // A message is content to copy; the Ask button stays a control.
+    expect(
+      find.ancestor(of: find.textContaining("Rankings are up"), matching: find.byType(PregoReadableSelectionArea)),
+      findsOneWidget,
+    );
+    expect(
+      find.ancestor(of: find.byKey(const Key("sesori-agent-ask")), matching: find.byType(PregoReadableSelectionArea)),
+      findsNothing,
+    );
   });
 
   testWidgets("an agent's name reads as written beside its messages", (tester) async {
@@ -223,6 +235,10 @@ void main() {
 
     expect(find.byKey(const Key("sesori-agent-work-open")), findsOneWidget);
     expect(find.text("Fix the sitemap"), findsOneWidget);
+    expect(
+      find.ancestor(of: find.text("Fix the sitemap"), matching: find.byType(PregoReadableSelectionArea)),
+      findsOneWidget,
+    );
     expect(find.byKey(const Key("sesori-agent-duty-rankings")), findsOneWidget);
     expect(find.textContaining("Checks every 15 min"), findsOneWidget);
     expect(find.byKey(const Key("sesori-agent-done-done")).hitTestable(), findsNothing);
@@ -280,6 +296,57 @@ void main() {
     await tester.tap(find.byKey(const Key("sesori-calendar-label-Shop")));
     verify(() => cubit.selectLabel(label: "Shop")).called(1);
   });
+
+  testWidgets("on a desktop page the calendar's chips show the hand and still filter, and its duties are selectable", (
+    tester,
+  ) async {
+    final cubit = _MockCalendarCubit();
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    when(() => cubit.state).thenReturn(
+      CalendarState.loaded(
+        days: [
+          CalendarDay(
+            date: today.add(const Duration(days: 1)),
+            fires: [CalendarFire(duty: _daily, at: today.add(const Duration(days: 1, hours: 9)))],
+          ),
+        ],
+        checks: [_uptime],
+        agentNames: const {"seo": "SEO"},
+        labels: const ["Website", "Shop"],
+        label: null,
+      ),
+    );
+    // As the desktop shell shows every page: inside one page selection area.
+    await tester.pumpWidget(
+      _app(
+        child: PregoReadableSelectionArea(page: true, child: SesoriCalendarView(createCubit: () => cubit)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    final shop = tester.getCenter(find.byKey(const Key("sesori-calendar-label-Shop")));
+    await mouse.moveTo(shop);
+    await tester.pump();
+    expect(RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1), SystemMouseCursors.click);
+
+    await mouse.down(shop);
+    await mouse.up();
+    await tester.pump();
+    verify(() => cubit.selectLabel(label: "Shop")).called(1);
+
+    // The duties' text is the page's to select and copy; the chips are not.
+    final page = tester.state<PregoReadableSelectionAreaState>(find.byType(PregoReadableSelectionArea));
+    page.selectAll();
+    await tester.pump();
+    final selected = page.selectedText ?? "";
+    expect(selected, contains("Duty rankings"));
+    expect(selected, contains("Duty uptime"));
+    expect(selected, isNot(contains("Shop")));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
   testWidgets("a pull to refresh of the agents that fails while they show says so", (tester) async {
     final cubit = _MockAgentsCubit();
