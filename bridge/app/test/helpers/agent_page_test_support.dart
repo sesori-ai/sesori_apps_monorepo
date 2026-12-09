@@ -52,8 +52,12 @@ class RecordingSessionNotices() implements SessionNoticeService {
     return SessionNoticeOutcome.sent;
   }
 
-  /// How many times a [deliverDraft] build put its send off.
-  int waits = 0;
+  /// Each wait a [deliverDraft] build asked for, in order.
+  final List<Duration?> waitedFor = [];
+
+  /// When set, a [deliverDraft] send skips its onSent, as when recording it
+  /// failed after the send.
+  bool skipOnSent = false;
 
   /// How many of the next deliveries end dropped, before they build.
   int dropNext = 0;
@@ -76,12 +80,12 @@ class RecordingSessionNotices() implements SessionNoticeService {
         case SessionNoticeSend(:final notice):
           if (hold case final hold?) await hold;
           delivered.add((sessionId: sessionId, notice: notice, timing: timing));
-          await onSent?.call();
+          if (!skipOnSent) await onSent?.call();
           return SessionNoticeOutcome.sent;
         case SessionNoticeNothing():
           return SessionNoticeOutcome.nothingToSend;
-        case SessionNoticeWait():
-          waits++;
+        case SessionNoticeWait(:final atMost):
+          waitedFor.add(atMost);
       }
     }
   }

@@ -854,7 +854,7 @@ void main() {
   test("a takeover notice waits while the harness keeps its process, and goes out once it lets go", () async {
     plugin.releaseOutcomes.addAll([PluginSessionRelease.kept, PluginSessionRelease.kept]);
     final docs = await handOverPlain();
-    expect(notices.waits, 2);
+    expect(notices.waitedFor, hasLength(2));
     expect(plugin.releasedSessions, ["backend-plain", "backend-plain", "backend-plain"]);
     expect(notices.delivered.single.notice.summary, "Sesori made this conversation Docs");
     expect(await agents.pendingOpeningNotice(agentId: docs.id), isNull);
@@ -869,7 +869,11 @@ void main() {
     expect(notices.delivered.single.notice.summary, "Sesori made this conversation Docs");
     // The cap's tries, then the late release: kept once more, then released.
     expect(plugin.releasedSessions, hasLength(SesoriAgentService.openingNoticeReleaseIdles + 2));
-    expect(notices.waits, SesoriAgentService.openingNoticeReleaseIdles);
+    // The cap's waits are bounded by what is left of its time; the late
+    // release's by its retry.
+    expect(notices.waitedFor, hasLength(SesoriAgentService.openingNoticeReleaseIdles));
+    expect(notices.waitedFor, everyElement(isNotNull));
+    expect(notices.waitedFor.last, SesoriAgentService.lateReleaseRetry);
     expect(plugin.releaseOutcomes, isEmpty);
   });
 
@@ -893,6 +897,22 @@ void main() {
         "Start with the README.",
       ],
     );
+  });
+
+  test("an opening notice whose record failed is recorded again, so its messages still go out", () async {
+    notices.skipOnSent = true;
+    final docs = await handOverPlain();
+    expect(notices.delivered.single.notice.summary, "Sesori made this conversation Docs");
+    expect(await agents.pendingOpeningNotice(agentId: docs.id), isNull);
+
+    notices.skipOnSent = false;
+    await messages.messageAgent(
+      caller: const SesoriToolCaller(sessionId: "orchestrator-a"),
+      agentId: docs.id,
+      text: "Start with the README.",
+    );
+    await pumpEventQueue();
+    expect(notices.delivered.last.notice.summary, "Start with the README.");
   });
 
   test("a dropped opening notice is tried again while it waits", () async {

@@ -265,6 +265,7 @@ class SesoriAgentService({
       Log.i("Opening notice of agent ${agent.id}: ${outcome.name}");
       switch (outcome) {
         case SessionNoticeOutcome.sent:
+          await _confirmOpeningNoticeSent(agent: agent);
           // Messages wait while the notice does.
           unawaited(_messages.resumePending(agentId: agent.id));
           return;
@@ -283,6 +284,22 @@ class SesoriAgentService({
             return;
           }
       }
+    }
+  }
+
+  /// Clears [agent]'s opening-notice marker once its notice went out, when
+  /// recording that failed in the delivery, so its messages are not held
+  /// back until a restart.
+  Future<void> _confirmOpeningNoticeSent({required SesoriAgent agent}) async {
+    for (var attempt = 0; attempt < openingNoticeRetries; attempt++) {
+      try {
+        if (await _agents.pendingOpeningNotice(agentId: agent.id) == null) return;
+        await _agents.markOpeningNoticeSent(agentId: agent.id);
+        return;
+      } on Object catch (error, stackTrace) {
+        Log.w("Could not record the sent opening notice of agent ${agent.id}", error, stackTrace);
+      }
+      await Future<void>.delayed(openingNoticeRetryDelay * (1 << attempt));
     }
   }
 
@@ -355,14 +372,22 @@ class SesoriAgentService({
     return outcome;
   }
 
+  /// How often the late release of [_releaseAtTurnEnd] tries again while
+  /// the session stays quiet: work such as a background terminal can end
+  /// with no turn end to wake it.
+  static const Duration lateReleaseRetry = Duration(minutes: 1);
+
   /// Lets go of the harness process of [agent]'s session at the first turn
-  /// end where it holds no work, so its next turn lists Sesori's tools.
+  /// end, or quiet minute, where it holds no work, so its next turn lists
+  /// Sesori's tools. ponytail: tries each minute for as long as the work
+  /// lasts, which a dev server can make the session's lifetime; cap it if
+  /// that ever shows up in the logs.
   Future<void> _releaseAtTurnEnd({required SesoriAgent agent}) async {
     final outcome = await _notices.deliverDraft(
       sessionId: agent.sessionId,
       timing: SessionNoticeTiming.afterTurn,
       build: () async => switch (await _sessions.releaseSessionProcess(sessionId: agent.sessionId)) {
-        PluginSessionRelease.kept => const SessionNoticeWait(atMost: null),
+        PluginSessionRelease.kept => const SessionNoticeWait(atMost: lateReleaseRetry),
         PluginSessionRelease.released || PluginSessionRelease.notHeld => const SessionNoticeNothing(),
       },
       onSent: null,

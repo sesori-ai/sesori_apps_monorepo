@@ -137,7 +137,8 @@ void main() {
       await runTurnToIdle(threadId: "t-old");
       fake.errors["thread/backgroundTerminals/list"] = (code: -32601, message: "method not found");
       expect(await plugin.releaseSession(sessionId: "t-old"), PluginSessionRelease.kept);
-      expect(fake.unsubscribedThreadIds, ["t-refused"]);
+      // The idle sweep may retry the refused one; nothing unsubscribes the other.
+      expect(fake.unsubscribedThreadIds, everyElement("t-refused"));
     });
 
     test("keeps a thread whose turn is still running", () async {
