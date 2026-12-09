@@ -1,5 +1,6 @@
 import "dart:async";
 
+import "package:flutter/foundation.dart";
 import "package:flutter/services.dart" show LogicalKeyboardKey;
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:material_ui/material_ui.dart";
@@ -13,6 +14,7 @@ import "desktop_bridge_recovery_card.dart";
 import "desktop_command_palette.dart";
 import "desktop_connection_pill_slot.dart";
 import "desktop_title_line.dart";
+import "desktop_window_drag_area.dart";
 
 /// The signed-in [SessionScope] plus the cockpit's own layout owners.
 class const DesktopCockpitCubitProvider({super.key, required final Widget child}) extends StatelessWidget {
@@ -120,6 +122,8 @@ class const DesktopCockpitShell({
           ),
     ];
     void openPalette() => unawaited(showDesktopCommandPalette(context: context, commands: commands));
+    // macOS only: the window has no title bar of its own (see `FlutterWindowHost`).
+    final windowHost = defaultTargetPlatform == TargetPlatform.macOS ? getIt<WindowHost>() : null;
     final scaffold = Scaffold(
       body: Column(
         children: [
@@ -132,6 +136,23 @@ class const DesktopCockpitShell({
                 children: [
                   child,
                   const Positioned.fill(child: DesktopConnectionPillSlot()),
+                  // The title line's corner, which pages keep clear, zooms the window on a
+                  // double-click as a title bar does. Below the controls, so it only gets
+                  // the presses that miss them and never delays a button's tap.
+                  if (windowHost != null)
+                    PositionedDirectional(
+                      top: 0,
+                      start: 0,
+                      width: DesktopTitleLineInset.clearance,
+                      height: PregoTopNavigation.barHeight,
+                      child: DesktopWindowDragArea(
+                        key: const Key("desktop-title-zoom-strip"),
+                        windowHost: windowHost,
+                        height: PregoTopNavigation.barHeight,
+                        zoomOnDoubleClick: true,
+                        child: const SizedBox.expand(),
+                      ),
+                    ),
                   DesktopTitleLineControls(
                     onSwitchComputer: switchComputer,
                     onManageComputers: onManageComputers,

@@ -1,7 +1,9 @@
 import "dart:async";
 
 import "package:bloc_test/bloc_test.dart";
+import "package:flutter/foundation.dart";
 import "package:flutter/gestures.dart";
+import "package:flutter/services.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
@@ -9,6 +11,7 @@ import "package:mocktail/mocktail.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_desktop/core/widgets/desktop_connection_pill_slot.dart";
+import "package:sesori_desktop/core/widgets/desktop_title_line.dart";
 import "package:sesori_desktop/features/sesori/desktop_disconnected_pane.dart";
 import "package:sesori_desktop/features/sesori/desktop_sesori_screen.dart";
 import "package:sesori_desktop/features/sesori/desktop_sesori_side_panel.dart";
@@ -572,6 +575,11 @@ void main() {
     expect(find.byType(SesoriAgentView).hitTestable(), findsOneWidget);
     expect(chat.hitTestable(), findsNothing);
 
+    // Its bar starts past the title line's controls, which stay over the page.
+    final back = find.bySemanticsLabel("Back");
+    expect(tester.getRect(back).left, greaterThanOrEqualTo(DesktopTitleLineInset.clearance));
+    expect(tester.getRect(find.text("SEO")).left, greaterThan(tester.getRect(back).right));
+
     // Its Work tab's pull requests open their card there too.
     await tester.tap(find.text("Work"));
     await tester.pumpAndSettle();
@@ -579,6 +587,38 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key("sesori-pull-request-stop")), findsOneWidget);
   });
+
+  testWidgets(
+    "Cmd/Ctrl+B, which the sidebar answered to, and Option-Cmd/Ctrl+Alt+B both toggle the panel",
+    (tester) async {
+      await pumpPage(tester);
+      final command = defaultTargetPlatform == TargetPlatform.macOS
+          ? LogicalKeyboardKey.metaLeft
+          : LogicalKeyboardKey.controlLeft;
+      Future<void> press({required bool alt}) async {
+        await tester.sendKeyDownEvent(command);
+        if (alt) await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyB);
+        if (alt) await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+        await tester.sendKeyUpEvent(command);
+        await tester.pumpAndSettle();
+      }
+
+      // Somewhere in the chat holds the focus.
+      Focus.of(tester.element(find.text("Talk with SEO"))).requestFocus();
+      await tester.pump();
+      expect(
+        tester.widget<IconButton>(toggle).tooltip,
+        contains(command == LogicalKeyboardKey.metaLeft ? "⌘B" : "Ctrl+B"),
+      );
+
+      await press(alt: false);
+      expect(panel.hitTestable(), findsNothing);
+      await press(alt: true);
+      expect(panel.hitTestable(), findsOneWidget);
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.macOS, TargetPlatform.linux}),
+  );
 }
 
 const _dns = SesoriInboxTodo(

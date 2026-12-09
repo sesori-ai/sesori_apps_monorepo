@@ -275,13 +275,15 @@ class const DesktopSessionDetailView({
               sessionAutoContinuationMenuEntry(context: context, session: session),
           ];
     return DesktopPageToolbar(
-      breadcrumb: switch (session?.parentID) {
-        final parentSessionId? => (
+      breadcrumb: switch (session) {
+        Session(parentID: final parentSessionId?) => (
           label: loc.desktopSessionParentBreadcrumb,
           onPressed: () => onOpenParentSession(parentSessionId: parentSessionId),
         ),
-        // A top-level session's way back is Sesori's chat.
-        null => (label: _sesoriName, onPressed: onOpenSesori),
+        // Until the session loads, it may yet turn out to have a parent.
+        null when state is SessionDetailLoading => null,
+        // A top-level session's way back is Sesori's chat, as is a failed load's.
+        _ => (label: sesoriName, onPressed: onOpenSesori),
       },
       // The turning sparkle leads the title while the session works; a waiting question takes its place.
       status: isAwaitingInput || isBusy
@@ -341,7 +343,6 @@ class const DesktopSessionDetailView({
 }
 
 /// The product's name, which is not translated.
-const String _sesoriName = "Sesori";
 
 /// The header's icon actions: 32 pt boxes on the page's inset and 8 pt gaps.
 final ButtonStyle _headerIconStyle = IconButton.styleFrom(

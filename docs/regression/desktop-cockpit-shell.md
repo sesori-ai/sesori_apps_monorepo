@@ -387,7 +387,7 @@ The main pane hosts one full-width routed page.
   defaults to 360 and clamps to 280–560, a drag saves once on release, clicking the edge hides it, a drag far past
   the minimum hides it from the width it reached and it reopens at the width the drag began from. Hiding slides
   the panel whole past the trailing edge while the chat's trailing edge follows it frame by frame; the connection
-  pill moves aside with it. The toggle and Option-Cmd-B (Ctrl+Alt+B elsewhere) hide and show it, with a dot on the
+  pill moves aside with it. The toggle, Cmd-B and Option-Cmd-B (Ctrl+B and Ctrl+Alt+B elsewhere) hide and show it, with a dot on the
   toggle while hidden and questions or To-dos wait; picking a tab from elsewhere reveals it. A page narrower than
   the chat's 360 plus the panel's minimum hides the panel for the moment without changing the saved choice, and
   the toggle shows disabled. The panel's saved layout is its own: width, hidden and tab, with an unknown stored

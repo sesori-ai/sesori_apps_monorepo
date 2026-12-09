@@ -33,6 +33,7 @@ void main() {
   late _MockAuthGateCubit authGate;
   late _MockLocalBridgeStartupCubit startup;
   late SessionLaunchRepository launches;
+  late _MockWindowHost windowHost;
 
   setUpAll(() {
     registerFallbackValue(ComputerSwitchSource.menu);
@@ -43,6 +44,11 @@ void main() {
     view.physicalSize = const Size(1200, 600) * view.devicePixelRatio;
     addTearDown(view.resetPhysicalSize);
     launches = inMemorySessionLaunchRepository();
+    // macOS only: the shell's title-line corner moves and zooms the window.
+    windowHost = _MockWindowHost();
+    when(windowHost.startDragging).thenAnswer((_) async {});
+    when(windowHost.toggleZoom).thenAnswer((_) async {});
+    GetIt.instance.registerSingleton<WindowHost>(windowHost);
     bridgeControlCubit = _MockBridgeControlCubit();
     authGate = _MockAuthGateCubit();
     whenListen(authGate, const Stream<AuthGateState>.empty(), initialState: const AuthGateState.signedIn(user: null));
@@ -342,6 +348,37 @@ void main() {
     await _pressShortcut(tester: tester, key: LogicalKeyboardKey.comma);
     expect(settingsOpens, 2);
   }, variant: TargetPlatformVariant.desktop());
+
+  testWidgets(
+    "on macOS a double-click on the title line's corner zooms the window, and its buttons' taps aren't delayed",
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+    (tester) async {
+      var settingsOpens = 0;
+      await tester.pumpWidget(
+        app(
+          state: running,
+          child: shell(onOpenSettings: () => settingsOpens++),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final strip = find.byKey(const Key("desktop-title-zoom-strip"));
+      expect(tester.getRect(strip).width, DesktopTitleLineInset.clearance);
+
+      // Under the traffic lights, where nothing else takes a click.
+      final corner = tester.getTopLeft(strip) + const Offset(40, 46);
+      await tester.tapAt(corner);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tapAt(corner);
+      await tester.pumpAndSettle();
+      verify(windowHost.toggleZoom).called(1);
+
+      // A button on the strip answers its tap at once, with no double-tap wait.
+      await tester.tap(settingsButton);
+      await tester.pump();
+      expect(settingsOpens, 1);
+      verifyNever(windowHost.toggleZoom);
+    },
+  );
 
   testWidgets(
     "on macOS the title line's controls clear the traffic lights and a page toolbar clears the controls",
@@ -815,3 +852,5 @@ class _MockConnectionOverlayCubit() extends MockCubit<ConnectionOverlayState> im
 class _MockLocalBridgeStartupCubit() extends MockCubit<LocalBridgeStartupState> implements LocalBridgeStartupCubit;
 class _MockComputerSwitcherCubit() extends MockCubit<ComputerSwitcherState> implements ComputerSwitcherCubit;
 class _MockProjectListCubit() extends MockCubit<ProjectListState> implements ProjectListCubit;
+
+class _MockWindowHost() extends Mock implements WindowHost;

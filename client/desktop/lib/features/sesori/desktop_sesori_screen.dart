@@ -27,7 +27,6 @@ import "desktop_sesori_side_panel.dart";
 typedef DesktopSesoriChatBuilder = Widget Function({required String projectId, required String sessionId});
 
 /// The product's name, which is not translated.
-const String _sesoriName = "Sesori";
 
 /// Sesori's home on desktop: connecting a computer while none is connected,
 /// the first run on a computer without Sesori, then
@@ -231,7 +230,9 @@ class const DesktopSesoriView({
           }
 
           return CallbackShortcuts(
-            bindings: {if (chatState != null) _panelShortcut: togglePanel},
+            bindings: {
+              if (chatState != null) ...{_panelShortcut: togglePanel, _panelShortcutWithAlt: togglePanel},
+            },
             child: Column(
               children: [
                 // The toolbar stays while the page under it changes; only what it
@@ -280,8 +281,17 @@ class const DesktopSesoriView({
   }
 }
 
-/// Hides and shows the panel: Option-Cmd-B on macOS, Ctrl+Alt+B elsewhere.
-final _panelShortcut = SingleActivator(
+/// Hides and shows the panel: Cmd-B on macOS, Ctrl+B elsewhere, which the
+/// sidebar it replaced answered to.
+SingleActivator get _panelShortcut => SingleActivator(
+  LogicalKeyboardKey.keyB,
+  meta: defaultTargetPlatform == TargetPlatform.macOS,
+  control: defaultTargetPlatform != TargetPlatform.macOS,
+  includeRepeats: false,
+);
+
+/// The panel's first shortcut, Option-Cmd-B (Ctrl+Alt+B elsewhere), kept.
+SingleActivator get _panelShortcutWithAlt => SingleActivator(
   LogicalKeyboardKey.keyB,
   meta: defaultTargetPlatform == TargetPlatform.macOS,
   control: defaultTargetPlatform != TargetPlatform.macOS,
@@ -377,16 +387,19 @@ class _SesoriChatState() extends State<_SesoriChat> {
     final pullRequests = context.read<SesoriPullRequestsCubit>();
     navigator.push(
       MaterialPageRoute<void>(
-        builder: (_) => BlocProvider.value(
-          value: pullRequests,
-          child: SesoriAgentView(
-            createCubit: () => widget.panelContent.createAgentCubit(agentId: agentId),
-            name: agentName,
-            onAskedSesori: () {
-              navigator.pop();
-              _chatFocus.requestFocus();
-            },
-            openExternalLink: openDesktopExternalLink,
+        // The page runs under the title line, whose controls stay on top.
+        builder: (_) => DesktopTitleLineInset.clearPregoBar(
+          child: BlocProvider.value(
+            value: pullRequests,
+            child: SesoriAgentView(
+              createCubit: () => widget.panelContent.createAgentCubit(agentId: agentId),
+              name: agentName,
+              onAskedSesori: () {
+                navigator.pop();
+                _chatFocus.requestFocus();
+              },
+              openExternalLink: openDesktopExternalLink,
+            ),
           ),
         ),
       ),
@@ -671,7 +684,7 @@ class const _PlainTitle({super.key}) extends StatelessWidget {
     return Semantics(
       header: true,
       child: Text(
-        _sesoriName,
+        sesoriName,
         maxLines: 1,
         style: prego.textTheme.textMd.bold.copyWith(color: prego.colors.textPrimary),
       ),
@@ -791,7 +804,7 @@ class const _PanelToggle({
         // A page too narrow for the panel keeps it hidden.
         tooltip: autoHidden
             ? label
-            : loc.desktopShortcutHint(label, defaultTargetPlatform == TargetPlatform.macOS ? "⌥⌘B" : "Ctrl+Alt+B"),
+            : loc.desktopShortcutHint(label, defaultTargetPlatform == TargetPlatform.macOS ? "⌘B" : "Ctrl+B"),
         padding: EdgeInsets.zero,
         onPressed: autoHidden ? null : onPressed,
         icon: Stack(
@@ -842,7 +855,7 @@ class const DesktopSesoriNewProfileScreen({
         child: Column(
           children: [
             DesktopPageToolbar(
-              breadcrumb: (label: _sesoriName, onPressed: onBack),
+              breadcrumb: (label: sesoriName, onPressed: onBack),
               status: null,
               title: context.loc.sesoriNewProfile,
               titleDetail: null,

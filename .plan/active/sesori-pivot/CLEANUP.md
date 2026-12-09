@@ -194,11 +194,6 @@ Each entry: what it is, where it lives, and why it is still needed.
   `DesktopInstanceStorage`/`DesktopInstanceRepository`'s read and write). Its
   file, `desktop-instance/sidebar-layout`, stays on disk unread on upgraded
   installs; delete it with the other 1.x storage.
-- Step 31 removed the sidebar's top strip, the only place where a macOS
-  double-click zoomed the window. `DesktopWindowDragArea.zoomOnDoubleClick` and
-  its double-tap recognizer now have no `true` caller (only tests). Either put
-  zoom back on an empty title-line strip, or drop the flag, the recognizer and
-  their tests (open product question in step 31's report).
 - Step 28 removed the client's fork (the user approved it on 2026-12-09):
   "Fork from here", the session menu's Fork, the edit-unavailable dialog's
   fork button, their cubit, service, repository and API calls, the `session_forked`

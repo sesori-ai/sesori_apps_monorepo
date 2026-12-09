@@ -35,6 +35,14 @@ class const DesktopTitleLineInset({super.key, required final Widget child}) exte
     child: child,
   );
 
+  /// Starts the leading button of a [PregoTopNavigation] in [child] past the
+  /// title line's controls, for a phone-style page pushed inside the cockpit.
+  static Widget clearPregoBar({required Widget child}) => PregoTopNavigationShellLeading(
+    // The bar already pads its leading by PregoSpacing.xl.
+    leading: SizedBox(width: clearance - PregoSpacing.xl),
+    child: child,
+  );
+
   @override
   Widget build(BuildContext context) => Padding(
     padding: EdgeInsetsDirectional.only(start: clearance),

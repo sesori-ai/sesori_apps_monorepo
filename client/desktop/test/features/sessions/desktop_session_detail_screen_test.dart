@@ -726,6 +726,29 @@ void main() {
       expect(openedParents, isEmpty);
     });
 
+    testWidgets("a loading session shows no breadcrumb, since it may be a subtask; a failed one leads to Sesori", (
+      tester,
+    ) async {
+      final breadcrumb = find.byKey(const Key("desktop-page-breadcrumb"));
+      await pumpPage(
+        tester,
+        session: _session,
+        initialState: const SessionDetailState.loading(launchHandoff: null, seededComposer: null),
+      );
+      expect(find.byType(DesktopPageToolbar), findsOneWidget);
+      expect(breadcrumb, findsNothing);
+
+      await pumpPage(
+        tester,
+        session: _session,
+        initialState: const SessionDetailState.failed(reason: RemoteFailureReason.unknown),
+        pageKey: const Key("failed"),
+      );
+      expect(find.descendant(of: breadcrumb, matching: find.text("Sesori")), findsOneWidget);
+      await tester.tap(breadcrumb);
+      expect(sesoriOpens, 1);
+    });
+
     // The waiting amber, as on every waiting dot.
     for (final (brightness, amber) in [
       (Brightness.light, const Color(0xFFD98200)),
