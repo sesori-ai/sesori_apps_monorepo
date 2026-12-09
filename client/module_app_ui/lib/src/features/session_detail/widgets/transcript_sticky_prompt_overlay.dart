@@ -555,7 +555,8 @@ class RenderTranscriptStickyPrompts({
   required Color haloColor,
 
   /// The side the transcript's scrollbar runs down, which the halos leave
-  /// clear of presses, so its thumb stays draggable beside them.
+  /// clear, painting and taking no presses there, so its thumb shows and
+  /// stays draggable beside them.
   required EdgeInsets scrollbarTrack,
 
   /// Whether the rows fade out at the top edge, where a header rather than a
@@ -811,10 +812,11 @@ class RenderTranscriptStickyPrompts({
   /// The solid part of a pin's halo beyond its bubble: the halo's spread.
   static final double _haloSpread = pregoPageHaloShadow(color: const Color(0x00000000)).spreadRadius;
 
-  /// Where [pin]'s halo hides the rows: its bubble grown by [_haloSpread],
+  /// Where [pin]'s halo hides the rows: its bubble grown by [_haloSpread] as
+  /// far as the halo shows, so just the bubble while no halo paints, and
   /// short of the scrollbar's track.
   Rect _haloOf({required TranscriptPinnedPrompt pin, required RenderBox child}) => _bubbleOf(pin: pin, child: child)
-      .inflate(_haloSpread)
+      .inflate(_haloSpread * clampDouble(pin.elevation, 0, 1))
       .intersect(Rect.fromLTRB(_scrollbarTrack.left, 0, size.width - _scrollbarTrack.right, size.height));
 
   /// The front-most pin whose bubble, or the halo around it with [halo],
@@ -971,9 +973,28 @@ class RenderTranscriptStickyPrompts({
     };
     final shape = RRect.fromRectAndRadius(shown, Radius.circular(surface.radius));
     if (pin.elevation > 0) {
-      // Unclipped, so above the pin line it melts into the bar's fade.
+      // Unclipped above and below, so above the pin line it melts into the
+      // bar's fade, but kept off the scrollbar's track so the thumb shows.
       final halo = pregoPageHaloShadow(color: _haloColor.withValues(alpha: _haloColor.a * pin.elevation));
-      context.canvas.drawRRect(shape.shift(offset).inflate(halo.spreadRadius), halo.toPaint());
+      final haloShape = shape.shift(offset).inflate(halo.spreadRadius);
+      final canvas = context.canvas;
+      if (_scrollbarTrack == EdgeInsets.zero) {
+        canvas.drawRRect(haloShape, halo.toPaint());
+      } else {
+        final reach = haloShape.outerRect.inflate(transcriptStickyHaloReach);
+        canvas
+          ..save()
+          ..clipRect(
+            Rect.fromLTRB(
+              offset.dx + _scrollbarTrack.left,
+              reach.top,
+              offset.dx + size.width - _scrollbarTrack.right,
+              reach.bottom,
+            ),
+          )
+          ..drawRRect(haloShape, halo.toPaint())
+          ..restore();
+      }
     }
     context.canvas.drawRRect(shape.shift(offset), Paint()..color = fill);
     handle.layer = context.pushClipRRect(
