@@ -22,6 +22,9 @@ sealed class InboxState with _$InboxState {
     /// The To-dos that wait, most urgent first, then oldest first.
     required List<SesoriInboxTodo> openTodos,
 
+    /// The recently settled To-dos, newest first.
+    required List<SesoriInboxTodo> settledTodos,
+
     /// One-tap answers sent from the list, by page id, until the bridge takes
     /// them.
     required Map<String, InboxSend<String>> quickAnswers,
@@ -30,6 +33,12 @@ sealed class InboxState with _$InboxState {
     /// them.
     required Map<String, InboxSend<TodoOutcomeKind>> todoOutcomes,
   }) = InboxLoaded;
+}
+
+extension InboxLoadedTodos on InboxLoaded {
+  /// The To-do [id], open or recently settled, or null when neither list has it.
+  SesoriInboxTodo? todoById({required String id}) =>
+      [...openTodos, ...settledTodos].where((todo) => todo.id == id).firstOrNull;
 }
 
 /// The user's choice on one item: an option id for a one-tap answer, or a
@@ -48,7 +57,42 @@ sealed class InboxSend<T> with _$InboxSend<T> {
   const factory changed({required T choice}) = InboxSendChanged<T>;
 }
 
+/// What the user did with a To-do. Done and reject close it; refine sends it
+/// back to Sesori to change, and it stays open.
 enum TodoOutcomeKind() {
   done,
-  cantDo,
+
+  /// Sent on the wire as "can't do".
+  reject,
+
+  /// Sent on the wire as a question about the To-do.
+  refine,
+}
+
+/// What came of sending a To-do's outcome.
+enum TodoOutcomeResult() {
+  /// The bridge took the outcome.
+  sent,
+
+  /// Sesori, or another surface, closed the To-do first, so the outcome was
+  /// not taken. The lists show how it closed once reloaded.
+  alreadySettled,
+
+  /// The computer could not be reached, or answered in a way this app
+  /// doesn't know; the To-do waits, marked failed.
+  failed,
+}
+
+/// What came of sending a To-do back to Sesori to refine.
+enum TodoRefineResult() {
+  /// Sesori has the request.
+  sent,
+
+  /// The To-do was settled before the request reached the computer, so it
+  /// was not sent.
+  settled,
+
+  /// The computer could not be reached, or answered in a way this app
+  /// doesn't know; the To-do is marked failed.
+  failed,
 }

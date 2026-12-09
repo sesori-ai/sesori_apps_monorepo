@@ -22,6 +22,15 @@ MarkdownTapLinkCallback buildMarkdownLinkTapHandler({required ExternalLinkOpener
   };
 }
 
+/// One line of Markdown as plain text: without a leading list or heading
+/// marker, with links as their text, and without bold or code marks.
+// ponytail: covers the Markdown agents write in titles and first lines; a full Markdown-to-text pass if stray marks show.
+String markdownLinePlainText({required String line}) => line
+    .trim()
+    .replaceFirst(RegExp(r"^(#+|[-*+]|\d+[.)])\s+"), "")
+    .replaceAllMapped(RegExp(r"\[([^\]]*)\]\([^)]*\)"), (match) => match[1] ?? "")
+    .replaceAll(RegExp(r"\*\*|`"), "");
+
 /// Whether [uri] is a link that may open outside the app: a web page without
 /// credentials in it, or an email address.
 bool isAllowedExternalLinkUri({required Uri uri}) {

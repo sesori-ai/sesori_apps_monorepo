@@ -180,6 +180,7 @@ void main() {
       tester,
       wrap: (child) => SesoriChatActions(
         openAnsweredPages: ({required pageIds}) {},
+        openTodo: ({required todoId}) {},
         undoSkillShare: ({required skillId}) async => SkillShareUndo.undone,
         composerTakesKeyboard: true,
         child: child,
