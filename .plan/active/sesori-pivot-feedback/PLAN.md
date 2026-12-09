@@ -22,6 +22,8 @@ These are the user's first impressions from testing 2.0:
    people who don't use Sesori for programming.
 8. The user can't reject a whole page from the inbox. Session pages in 1.x have this as "Dismiss page", but inbox pages
    don't.
+9. The inbox's answered items are too prominent, and settled pages and To-dos stop at the newest 50
+   (`InboxService.settledLimit`), with no way to reach older ones.
 
 ## Current behavior
 
@@ -174,6 +176,26 @@ description (`question_page_question.dart` ~l.326, into the Prego option widget)
   - The confirm-on-discard behavior is kept.
   - Answered and history show "Rejected" with the note.
 - May split into 8.a and 8.b alongside step 7.
+
+### 8.c ⚙️ Inbox paging: bridge (item 9)
+
+- `/inbox` (or a sibling route) takes an optional cursor over the settled items (`settledAt` plus id) and a page
+  size.
+- The first page is 20 settled pages and 20 settled To-dos, with "older" cursors in the response.
+- A request without paging parameters keeps today's newest-50 answer, so a client that doesn't page is unaffected.
+- The response carries the total settled count for the "Answered · N" header.
+- No schema change beyond an index on `settledAt`, if one is missing.
+
+### 8.d ⚙️ Answered collapsed and paged: app (item 9)
+
+Stacks after pivot step 23, which is changing `sesori_inbox_views.dart`.
+
+- The Answered section is collapsed by default as "Answered · N ›". Its open/closed state persists per profile.
+- Expanded rows are quieter than waiting ones: muted, no priority color, and an outcome tag (Answered / Rejected /
+  Withdrawn, from steps 7–8).
+- "Show older" loads the next page. Settled To-dos work the same way.
+- Waiting items are unchanged.
+- Phone first. The desktop panel reuses these views after step 23; a desktop-only gap goes to step 10.
 
 ### 9. ⚙️ PRs on the phone (item 7)
 
