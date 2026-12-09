@@ -699,8 +699,8 @@ void main() {
   });
 
   for (final (action, message) in [
-    (PageAction.submit, "Couldn't send your answers, and Sesori updated this page. Check them before you send."),
-    (PageAction.dismiss, "Couldn't reject the page, and Sesori updated it. Check it before you try again."),
+    (PageAction.submit, "Couldn't send your answers, and this page was updated. Check them before you send."),
+    (PageAction.dismiss, "Couldn't reject the page, and it was updated. Check it before you try again."),
   ]) {
     testWidgets("a failed ${action.name} on a page Sesori changed meanwhile says both", (tester) async {
       await pumpScreen(

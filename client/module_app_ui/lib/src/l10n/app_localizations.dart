@@ -9184,16 +9184,16 @@ abstract class AppLocalizations {
   /// **'Couldn\'t reject the page. Try again.'**
   String get questionPageDismissFailed;
 
-  /// Shown when sending a question page's answers failed and Sesori also changed the page meanwhile; the page now shows the new version with the answers kept.
+  /// Shown when sending a question page's answers failed and the page also changed meanwhile; the page now shows the new version with the answers kept.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t send your answers, and Sesori updated this page. Check them before you send.'**
+  /// **'Couldn\'t send your answers, and this page was updated. Check them before you send.'**
   String get questionPageSubmitFailedChanged;
 
-  /// Shown when rejecting a question page failed and Sesori also changed the page meanwhile; the page now shows the new version.
+  /// Shown when rejecting a question page failed and the page also changed meanwhile; the page now shows the new version.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t reject the page, and Sesori updated it. Check it before you try again.'**
+  /// **'Couldn\'t reject the page, and it was updated. Check it before you try again.'**
   String get questionPageDismissFailedChanged;
 
   /// No description provided for @questionPageUnknownResult.
@@ -9205,7 +9205,7 @@ abstract class AppLocalizations {
   /// No description provided for @questionPageChanged.
   ///
   /// In en, this message translates to:
-  /// **'Sesori updated this page. Your answers are kept; check them before you send.'**
+  /// **'This page was updated. Your answers are kept; check them before you send.'**
   String get questionPageChanged;
 
   /// No description provided for @questionPageImageUnavailable.

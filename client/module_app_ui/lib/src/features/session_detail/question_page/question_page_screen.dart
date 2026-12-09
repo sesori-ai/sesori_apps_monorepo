@@ -915,8 +915,9 @@ class const _Bar({
         loc.questionPageAnsweredElsewhere,
         null,
       ),
+      // No outcome is known yet, so nothing suggests the answers were taken.
       PageReadOnly(reason: PageClosedElsewhere()) => (
-        TablerRegular.circle_check,
+        TablerRegular.info_circle,
         loc.questionPageClosedElsewhere,
         null,
       ),

@@ -5385,17 +5385,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get questionPageSubmitFailedChanged =>
-      'Couldn\'t send your answers, and Sesori updated this page. Check them before you send.';
+      'Couldn\'t send your answers, and this page was updated. Check them before you send.';
 
   @override
   String get questionPageDismissFailedChanged =>
-      'Couldn\'t reject the page, and Sesori updated it. Check it before you try again.';
+      'Couldn\'t reject the page, and it was updated. Check it before you try again.';
 
   @override
   String get questionPageUnknownResult => 'Sesori didn\'t understand the reply. Update the app and try again.';
 
   @override
-  String get questionPageChanged => 'Sesori updated this page. Your answers are kept; check them before you send.';
+  String get questionPageChanged => 'This page was updated. Your answers are kept; check them before you send.';
 
   @override
   String get questionPageImageUnavailable => 'Image unavailable';
