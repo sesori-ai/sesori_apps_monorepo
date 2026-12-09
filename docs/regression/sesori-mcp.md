@@ -281,13 +281,17 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   (null once that agent is gone) and UTC-millisecond times. `POST /inbox/page/open` stamps the first open;
   `POST /inbox/page/submit` takes `/page/submit`'s answers and note but allows unanswered required questions, refuses
   answers to unknown questions or options with `invalid`, and a second submit gets `alreadySettled`;
-  `POST /todo/settle` takes `done` with an optional note or `cantDo` with a required note, and the first settle wins.
-  Unknown ids answer 404.
+  `POST /todo/settle` takes `done` or `cantDo` (shown as Reject), each with an optional note of at most 4,000
+  characters (longer answers 400), and the first settle wins. `POST /todo/ask` (shown as Refine) takes an optional
+  message of at most 4,000 characters, which may be empty. Unknown ids answer 404.
+- The To-do detail shows one multi-line Note (optional) field above Done, Reject and Refine; each button sends the
+  note, Done stays one tap with it empty, and a note over 4,000 characters is pointed out before sending. Refine keeps
+  the To-do open with a Refining tag and clears the note; Done and Reject close it.
 - Filing, answering or settling an item sends the `sesori.inbox.counts` SSE event with the profile's waiting page
   and open To-do counts. Older apps skip the unknown event type.
 - Each answer or settle then tells the profile's orchestrator, resolved at that moment, in one
   `pagesAnswered{pageIds, todoIds}` notice carrying every answered page and settled To-do it has not heard yet: the
-  answers by page with their `for` agent tags, then the To-do outcomes and Can't do notes. It steers into Sesori's
+  answers by page with their `for` agent tags, then the To-do outcomes (done, rejected or sent back to refine) with their notes, or a line that none was left. It steers into Sesori's
   running turn where the harness can; on a harness that stops its turn, answers given during the turn arrive together
   once it ends. Items are stamped `notifiedAt` only after the send, so a dropped notice goes out with the next answer
   or at the next start, and a crash between the send and the stamp sends that notice again. Answers wait while the
