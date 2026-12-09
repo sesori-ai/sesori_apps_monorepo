@@ -20,8 +20,8 @@ These are the user's first impressions from testing 2.0:
 6. Question pages read like "a big blob of text, a single big paragraph with very little formatting".
 7. 2.0 dropped the `/pull-requests` screen with no replacement. Show watched PRs again, without surfacing them to
    people who don't use Sesori for programming.
-8. The user can't decline a question or stop a page early. "No answer" is ambiguous between "let's discuss" and
-   "I've answered enough".
+8. The user can't reject a whole page from the inbox. Session pages in 1.x have this as "Dismiss page", but inbox pages
+   don't.
 
 ## Current behavior
 
@@ -144,38 +144,35 @@ description (`question_page_question.dart` ~l.326, into the Prego option widget)
   - an answered page is refused.
 - New tool `dismiss_question_page`:
   - withdraws an unanswered page with a short reason;
-  - the page settles as dismissed and appears in Answered/history with that reason.
-  - This brings back a `dismissed` status, which step 11 of the pivot left out because nothing dismissed pages.
+  - the page settles as `withdrawn` and appears in Answered/history with that reason.
+  - This adds the settled statuses `withdrawn` and `rejected` (item 8), which step 11 of the pivot left out because nothing dismissed pages.
 - Both appear in the tool descriptions and in the playbook: when a page goes stale, or the user answered in chat,
   update or dismiss it rather than leaving it.
-- Wire: the inbox page summary gains the updated mark and the dismissed status with its reason. 2.0 is unreleased,
+- Wire: the inbox page summary gains the updated mark and the `withdrawn` and `rejected` statuses with their reason or note. 2.0 is unreleased,
   so there is no compatibility code.
-- Schema change for the dismissed reason and the updated timestamp.
-- **Item 8 (wire and notice side): rejected and skipped answers.** The answer model gains two outcomes beside a
-  normal answer:
-  - `rejected`, with an optional note. It comes from a built-in "None of these, let's discuss" choice on single- and
-    multiple-choice questions. Writers never add it.
-  - `skipped`. The page-level Skip submits what is answered and marks every unanswered question as skipped, even
-    required ones.
-- The answers notice (`PageAnswerTextBuilder`, shared by inbox and session pages) prints both distinctly. The page
-  tool descriptions explain how to handle them:
-  - rejected: build nothing on that question, and follow up in chat or with a revised page;
-  - skipped: decide with the suggested or default option, and don't ask again.
-- "No answer" disappears for submitted pages.
-- This applies to session pages (`send_page`) too, since they share the model and screen.
-- The step may split into 7.a (update and dismiss) and 7.b (rejected and skipped) to keep PRs reviewable.
+- Schema change for the withdraw reason or reject note and the updated timestamp.
+- **Item 8 (bridge side): the user rejects a page.**
+  - The inbox submit path accepts a reject with an optional note. No answers are applied.
+  - The page settles as `rejected`.
+  - Sesori gets a `rejected` notice carrying the note. The notice text and the page tool descriptions say: act on
+    none of the page's questions, follow up in chat if there is a note, otherwise treat it as "not now".
+  - It reuses the 1.x session-page dismiss behavior (`PendingPageCubit.dismiss`) and its route shape where they fit.
+  - Status names keep the two actions apart: Sesori's withdrawal is `withdrawn`, the user's reject is `rejected`.
+    Item 5's "dismissed" status is named `withdrawn`.
+- The step may split into 7.a (update and withdraw) and 7.b (reject) to keep PRs reviewable.
 
 ### 8. ⚙️ Update and dismiss sent question pages: app
 
 - Questions tab: an "Updated" mark on a page Sesori changed.
-- Answered: a dismissed page shows "Withdrawn · <reason>".
-- An open page that gets updated or dismissed reloads or closes with a note on the next lookup. It is not live,
+- Answered: a withdrawn page shows "Withdrawn · <reason>".
+- An open page that gets updated or withdrawn reloads or closes with a note on the next lookup. It is not live,
   matching how step 21 handles a page settled elsewhere.
 - **Item 8 (screen side):**
-  - Every single- and multiple-choice question ends with "None of these, let's discuss", visually distinct from the
-    writer's options, with an optional note field.
-  - The page has "Skip" next to Submit ("I've answered enough"). It bypasses required-question validation.
-  - Answered and history show rejected and skipped questions as such.
+  - `InboxQuestionPageSource` turns on `canDismiss`, which step 21 left off.
+  - The menu action is labelled **Reject page** and has an optional note field. Session pages get the same label
+    and note, so both read alike.
+  - The confirm-on-discard behavior is kept.
+  - Answered and history show "Rejected" with the note.
 - May split into 8.a and 8.b alongside step 7.
 
 ### 9. ⚙️ PRs on the phone (item 7)
@@ -235,7 +232,7 @@ Run the matrix below, record the results, and move the plan to `.plan/completed/
 
 - Steps 2–4: no new state, no wire change, no schema change. Steps 3–4 are prompt text, and step 2 adds one
   widget's local expanded flag.
-- Step 7: a dismissed status, its reason and an updated timestamp on the page row (persisted). These are the minimum
+- Step 7: the withdrawn and rejected statuses, a reason or note and an updated timestamp on the page row (persisted). These are the minimum
   for the user's ask.
 - Step 9: no new storage. It filters existing watches by the profile's sessions.
 - Deliberately not added:
