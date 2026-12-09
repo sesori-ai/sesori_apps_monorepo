@@ -9,6 +9,7 @@ import "package:theme_prego/interactions/prego_tappable.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../../extensions/build_context_x.dart";
+import "../../../widgets/markdown_styles.dart";
 import "../../sesori/sesori_chat_actions.dart";
 import "text_part_widget.dart";
 
@@ -247,7 +248,7 @@ Widget? sesoriNoticeRow({
     ),
     SesoriNoticeTodoQuestion(:final todoId, :final todoTitle, :final question) => card(
       icon: TablerRegular.help,
-      title: loc.sesoriNoticeTodoQuestion(todoTitle),
+      title: loc.sesoriNoticeTodoQuestion(markdownLinePlainText(line: todoTitle)),
       body: question,
       onTap: actions == null ? null : () => actions.openTodo(todoId: todoId),
     ),

@@ -80,9 +80,12 @@ void main() {
       await _pumpUntil(tester, () => !_shows(close), "the page to close");
 
       await tester.tap(find.byKey(const Key("sesori-tab-todos")).first);
-      final cantDo = find.byKey(const Key("sesori-todo-cant-$_todo"));
-      await _pumpUntil(tester, () => _shows(cantDo), "the open To-dos");
+      final row = find.byKey(const Key("sesori-todo-$_todo"));
+      await _pumpUntil(tester, () => _shows(row), "the open To-dos");
       await _step("todos");
+      await tester.tap(row);
+      final cantDo = find.byKey(const Key("sesori-todo-cant-$_todo"));
+      await _pumpUntil(tester, () => _shows(cantDo), "the To-do");
       await tester.tap(cantDo);
       await _pumpUntil(tester, () => _shows(find.byKey(const Key("sesori-cant-do-send"))), "the Can't do sheet");
       await tester.tap(find.byKey(const Key("sesori-cant-do-send")));

@@ -113,7 +113,6 @@ class DesktopSesoriSidePanelState() extends State<DesktopSesoriSidePanel> {
     builder: (_) => SesoriTodoPage(
       todo: todo,
       openExternalLink: openDesktopExternalLink,
-      onClose: () => _todosNavigator.currentState?.pop(),
     ),
   );
 
@@ -193,6 +192,11 @@ class DesktopSesoriSidePanelState() extends State<DesktopSesoriSidePanel> {
         selected == DesktopSidePanelTab.pullRequests;
     return MultiBlocListener(
       listeners: [
+        // A To-do left open from another profile would act on it: back to the list.
+        BlocListener<InboxCubit, InboxState>(
+          listenWhen: (_, current) => current is InboxLoading,
+          listener: (_, _) => _todosNavigator.currentState?.popUntil((route) => route.isFirst),
+        ),
         BlocListener<SesoriPullRequestsCubit, SesoriPullRequestsState>(
           listener: (_, state) {
             _notePullRequests(state: state);

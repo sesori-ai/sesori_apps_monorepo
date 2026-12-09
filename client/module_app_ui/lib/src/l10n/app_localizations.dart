@@ -9832,17 +9832,17 @@ abstract class AppLocalizations {
   /// **'Tell the agent why, so it can plan around it.'**
   String get sesoriTodoCantDoNoteRequired;
 
-  /// No description provided for @sesoriTodoCantDoSend.
+  /// No description provided for @sesoriTodoSheetSend.
   ///
   /// In en, this message translates to:
   /// **'Send'**
-  String get sesoriTodoCantDoSend;
+  String get sesoriTodoSheetSend;
 
-  /// No description provided for @sesoriTodoCantDoCancel.
+  /// No description provided for @sesoriTodoSheetCancel.
   ///
   /// In en, this message translates to:
   /// **'Cancel'**
-  String get sesoriTodoCantDoCancel;
+  String get sesoriTodoSheetCancel;
 
   /// Title of the sheet that shows one To-do.
   ///
@@ -9891,6 +9891,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This To-do is already closed.'**
   String get sesoriTodoAlreadyClosed;
+
+  /// Under a To-do left open while its profile changed or Sesori removed it; its actions are hidden.
+  ///
+  /// In en, this message translates to:
+  /// **'This To-do is no longer in this profile\'s To-dos.'**
+  String get sesoriTodoGone;
+
+  /// Under a To-do's disabled actions while the To-do lists load.
+  ///
+  /// In en, this message translates to:
+  /// **'Your To-dos are loading. Try again in a moment.'**
+  String get sesoriTodoReloading;
+
+  /// Alert after tapping a link whose address the app doesn't open, such as a local file or an unknown scheme.
+  ///
+  /// In en, this message translates to:
+  /// **'This link can\'t be opened'**
+  String get sesoriLinkCantOpen;
 
   /// Tag on a To-do the user asked Sesori about, while Sesori has not answered.
   ///

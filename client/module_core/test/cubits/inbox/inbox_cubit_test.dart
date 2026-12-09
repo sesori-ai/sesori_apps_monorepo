@@ -382,7 +382,13 @@ void main() {
       expect(loaded.todoOutcomes, {"high": const InboxSendFailed(choice: TodoOutcomeKind.cantDo)});
     });
 
-    test("an already settled To-do counts as settled", () async {
+    test("an already settled To-do counts as settled, and waits for the reload to show how it closed", () async {
+      final reload = Completer<ApiResponse<SesoriInbox>>();
+      var calls = 0;
+      when(() => inboxRepository.loadInbox(profileId: "main")).thenAnswer((_) {
+        calls++;
+        return calls == 1 ? Future.value(ApiResponse.success(inboxes["main"] ?? fail("missing"))) : reload.future;
+      });
       when(
         () => inboxRepository.settleTodo(
           todoId: "high",
@@ -391,9 +397,10 @@ void main() {
       ).thenAnswer((_) async => ApiResponse.success(const TodoSettleResult.alreadySettled()));
       final cubit = createCubit();
       await pumpEventQueue();
-      inboxes["main"] = SesoriInbox(pages: const [], todos: [_whenever]);
 
       expect(await cubit.cantDo(todoId: "high", note: "Done elsewhere"), isTrue);
+      final loaded = cubit.state as InboxLoaded;
+      expect(loaded.settledTodos.map((todo) => todo.id), ["withdrawn", "settled"]);
     });
 
     test("Ask shows the question on the open To-do once the bridge takes it", () async {

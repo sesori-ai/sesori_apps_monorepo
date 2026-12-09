@@ -5821,10 +5821,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriTodoCantDoNoteRequired => 'Tell the agent why, so it can plan around it.';
 
   @override
-  String get sesoriTodoCantDoSend => 'Send';
+  String get sesoriTodoSheetSend => 'Send';
 
   @override
-  String get sesoriTodoCantDoCancel => 'Cancel';
+  String get sesoriTodoSheetCancel => 'Cancel';
 
   @override
   String get sesoriTodoTitle => 'To-do';
@@ -5849,6 +5849,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sesoriTodoAlreadyClosed => 'This To-do is already closed.';
+
+  @override
+  String get sesoriTodoGone => 'This To-do is no longer in this profile\'s To-dos.';
+
+  @override
+  String get sesoriTodoReloading => 'Your To-dos are loading. Try again in a moment.';
+
+  @override
+  String get sesoriLinkCantOpen => 'This link can\'t be opened';
 
   @override
   String get sesoriTodoAskedTag => 'Asked';
