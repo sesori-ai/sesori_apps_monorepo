@@ -302,8 +302,6 @@ import 'package:sesori_dart_core/src/services/session_interaction_calculator.dar
     as _i414;
 import 'package:sesori_dart_core/src/services/session_launch_service.dart'
     as _i8;
-import 'package:sesori_dart_core/src/services/session_unseen_tracker.dart'
-    as _i28;
 import 'package:sesori_dart_core/src/services/session_viewing_service.dart'
     as _i18;
 import 'package:sesori_dart_core/src/services/sse_event_tracker.dart' as _i508;
@@ -529,12 +527,6 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i205.BridgeRepository>(
       () => _i205.BridgeRepository(api: gh<_i385.BridgeApi>()),
-    );
-    gh.lazySingleton<_i28.SessionUnseenTracker>(
-      () => _i28.SessionUnseenTracker(
-        connectionService: gh<_i369.ConnectionService>(),
-        failureReporter: gh<_i553.FailureReporter>(),
-      ),
     );
     gh.lazySingleton<_i843.LegacyNativeStorageMigrationService>(
       () => _i843.LegacyNativeStorageMigrationService(
@@ -923,7 +915,6 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i704.ProjectListService>(
       () => _i704.ProjectListService(repository: gh<_i80.ProjectRepository>()),
-      dispose: (i) => i.dispose(),
     );
     gh.lazySingleton<_i500.SesoriFunnelAnalyticsService>(
       () => _i500.SesoriFunnelAnalyticsService(
@@ -1004,6 +995,16 @@ extension GetItInjectableX on _i174.GetIt {
         filePreviews: gh<_i703.FilePreviewRepository>(),
       ),
     );
+    gh.factory<_i870.ProjectInventoryService>(
+      () => _i870.ProjectInventoryService(
+        connectionService: gh<_i369.ConnectionService>(),
+        sseEventTracker: gh<_i508.SseEventTracker>(),
+        projectListService: gh<_i704.ProjectListService>(),
+        registeredBridgesService: gh<_i699.RegisteredBridgesService>(),
+        productAnalyticsService: gh<_i204.ProductAnalyticsService>(),
+        catalogRescanService: gh<_i572.CatalogRescanService>(),
+      ),
+    );
     gh.factoryParam<_i954.InboxQuestionPageSource, String, String>(
       (profileId, pageId) => _i954.InboxQuestionPageSource(
         repository: gh<_i771.InboxRepository>(),
@@ -1020,18 +1021,6 @@ extension GetItInjectableX on _i174.GetIt {
         routeSource: gh<_i366.RouteSource>(),
         selectedComputerService: gh<_i370.SelectedComputerService>(),
         computerSwitchDispatcher: gh<_i433.ComputerSwitchDispatcher>(),
-      ),
-    );
-    gh.factory<_i870.ProjectInventoryService>(
-      () => _i870.ProjectInventoryService(
-        connectionService: gh<_i369.ConnectionService>(),
-        sseEventTracker: gh<_i508.SseEventTracker>(),
-        projectListService: gh<_i704.ProjectListService>(),
-        sessionUnseenTracker: gh<_i28.SessionUnseenTracker>(),
-        registeredBridgesService: gh<_i699.RegisteredBridgesService>(),
-        productAnalyticsService: gh<_i204.ProductAnalyticsService>(),
-        failureReporter: gh<_i553.FailureReporter>(),
-        catalogRescanService: gh<_i572.CatalogRescanService>(),
       ),
     );
     gh.lazySingleton<_i73.MessageThumbnailCacheService>(

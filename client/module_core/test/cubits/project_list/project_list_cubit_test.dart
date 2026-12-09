@@ -13,7 +13,6 @@ import "package:sesori_dart_core/src/foundation/models/product_analytics/product
 import "package:sesori_dart_core/src/repositories/models/analytics_delivery_result.dart";
 import "package:sesori_dart_core/src/services/models/product_analytics_state.dart";
 import "package:sesori_dart_core/src/services/models/project_list_state.dart";
-import "package:sesori_dart_core/src/services/models/session_activity_info.dart";
 import "package:sesori_dart_core/src/services/product_analytics_service.dart";
 import "package:sesori_dart_core/src/services/project_inventory_service.dart";
 import "package:sesori_dart_core/src/services/project_list_service.dart";
@@ -58,12 +57,9 @@ void main() {
     late MockConnectionService mockConnectionService;
     late MockSseEventTracker mockSseEventTracker;
     late MockRegisteredBridgesService mockRegisteredBridgesService;
-    late FakeSessionUnseenTracker fakeSessionUnseenTracker;
-    late MockFailureReporter mockFailureReporter;
     late _MockProductAnalyticsService mockProductAnalyticsService;
     late BehaviorSubject<ConnectionStatus> statusController;
     late BehaviorSubject<ProductAnalyticsState> analyticsStateController;
-    late Completer<ApiResponse<Projects>> projectFetchCompleter;
 
     setUp(() {
       fakeCatalogRescanService = FakeCatalogRescanService();
@@ -74,8 +70,6 @@ void main() {
       mockConnectionService = MockConnectionService();
       mockSseEventTracker = MockSseEventTracker();
       mockRegisteredBridgesService = MockRegisteredBridgesService();
-      fakeSessionUnseenTracker = FakeSessionUnseenTracker();
-      mockFailureReporter = MockFailureReporter();
       mockProductAnalyticsService = _MockProductAnalyticsService();
       statusController = BehaviorSubject<ConnectionStatus>.seeded(
         _connectedStatus,
@@ -91,16 +85,6 @@ void main() {
       // Default: a fresh account with no registered bridge (setup onboarding).
       when(() => mockRegisteredBridgesService.hasRegisteredBridges()).thenAnswer((_) async => false);
       when(() => mockRegisteredBridgesService.getRegisteredBridges()).thenAnswer((_) async => const []);
-      when(
-        () => mockFailureReporter.recordFailure(
-          error: any(named: "error"),
-          stackTrace: any(named: "stackTrace"),
-          uniqueIdentifier: any(named: "uniqueIdentifier"),
-          fatal: any(named: "fatal"),
-          reason: any(named: "reason"),
-          information: any(named: "information"),
-        ),
-      ).thenAnswer((_) async {});
       when(
         () => mockProductAnalyticsService.logEvent(
           event: any(named: "event"),
@@ -122,10 +106,8 @@ void main() {
         connectionService: mockConnectionService,
         sseEventTracker: mockSseEventTracker,
         projectListService: projectListService,
-        sessionUnseenTracker: fakeSessionUnseenTracker,
         registeredBridgesService: mockRegisteredBridgesService,
         productAnalyticsService: mockProductAnalyticsService,
-        failureReporter: mockFailureReporter,
         catalogRescanService: fakeCatalogRescanService,
       );
       addTearDown(inventory.dispose);
@@ -1279,261 +1261,9 @@ void main() {
       expect: () => <ProjectListState>[],
     );
 
-    blocTest<ProjectListCubit, ProjectListState>(
-      "running activity received after REST creates an activity-ordered prefix",
-      build: () {
-        when(() => mockProjectRepository.listProjects()).thenAnswer(
-          (_) async => ApiResponse.success(Projects(data: [projectA, projectB, projectC])),
-        );
-        return buildCubit();
-      },
-      act: (_) async {
-        await Future<void>.delayed(Duration.zero);
-        mockSseEventTracker.emitSessionActivity({
-          "A": {
-            "a": const SessionActivityInfo(
-              sending: null,
-              mainAgentRunning: true,
-              isRunning: true,
-              lastUserActivityAt: 20,
-              updatedAt: null,
-            ),
-          },
-          "C": {
-            "c": const SessionActivityInfo(
-              sending: null,
-              backgroundTaskCount: 1,
-              isRunning: true,
-              lastUserActivityAt: 10,
-              updatedAt: null,
-            ),
-          },
-        });
-        await Future<void>.delayed(Duration.zero);
-      },
-      skip: 1,
-      expect: () => [
-        isA<ProjectListLoaded>().having(
-          (state) => state.projects.map((project) => project.id).toList(),
-          "project order",
-          ["A", "C", "B"],
-        ),
-      ],
-    );
-
-    blocTest<ProjectListCubit, ProjectListState>(
-      "running activity received before REST is applied when projects arrive",
-      build: () {
-        mockSseEventTracker.emitSessionActivity({
-          "A": {
-            "a": const SessionActivityInfo(
-              sending: null,
-              mainAgentRunning: true,
-              isRunning: true,
-              lastUserActivityAt: 20,
-              updatedAt: null,
-            ),
-          },
-          "C": {
-            "c": const SessionActivityInfo(
-              sending: null,
-              backgroundTaskCount: 1,
-              isRunning: true,
-              lastUserActivityAt: 10,
-              updatedAt: null,
-            ),
-          },
-        });
-        when(() => mockProjectRepository.listProjects()).thenAnswer(
-          (_) async => ApiResponse.success(Projects(data: [projectA, projectB, projectC])),
-        );
-        return buildCubit();
-      },
-      expect: () => [
-        isA<ProjectListLoaded>().having(
-          (state) => state.projects.map((project) => project.id).toList(),
-          "project order",
-          ["A", "C", "B"],
-        ),
-      ],
-    );
-
-    test("live session marker reorders projects whose roots are already running", () async {
-      when(() => mockProjectRepository.listProjects()).thenAnswer(
-        (_) async => ApiResponse.success(Projects(data: [projectA, projectB])),
-      );
-      mockSseEventTracker.emitSessionActivity({
-        "A": {
-          "a": const SessionActivityInfo(
-            sending: null,
-            mainAgentRunning: true,
-            isRunning: true,
-            lastUserActivityAt: 20,
-            updatedAt: null,
-          ),
-        },
-        "B": {
-          "b": const SessionActivityInfo(
-            sending: null,
-            mainAgentRunning: true,
-            isRunning: true,
-            lastUserActivityAt: 10,
-            updatedAt: null,
-          ),
-        },
-      });
-
-      final cubit = buildCubit();
-      addTearDown(cubit.close);
-      await cubit.stream.firstWhere((state) => state is ProjectListLoaded);
-      expect((cubit.state as ProjectListLoaded).projects.map((project) => project.id), ["A", "B"]);
-
-      fakeSessionUnseenTracker.emitSessionUnseen({
-        "A": {"a": (unseen: false, lastUserActivityAt: 20)},
-        "B": {"b": (unseen: true, lastUserActivityAt: 30)},
-      });
-      await Future<void>.delayed(Duration.zero);
-
-      expect((cubit.state as ProjectListLoaded).projects.map((project) => project.id), ["B", "A"]);
-    });
-
     // =========================================================================
-    // Project timestamp updates (no fetch)
+    // Project timestamp updates
     // =========================================================================
-
-    blocTest<ProjectListCubit, ProjectListState>(
-      "projectTimestampUpdates: updates matching project timestamp and re-sorts",
-      build: () {
-        when(
-          () => mockProjectRepository.listProjects(),
-        ).thenAnswer(
-          (_) async => ApiResponse.success(
-            Projects(
-              data: [
-                testProjectSummary(id: "A", name: "Alpha"),
-                testProjectSummary(id: "B", name: "Bravo"),
-                testProjectSummary(id: "C", name: "Charlie"),
-              ],
-            ),
-          ),
-        );
-        return buildCubit();
-      },
-      act: (cubit) async {
-        await Future<void>.delayed(Duration.zero);
-        mockSseEventTracker.emitProjectTimestampUpdate({"B": 9999999999999});
-        await Future<void>.delayed(Duration.zero);
-      },
-      skip: 1,
-      expect: () => [
-        isA<ProjectListLoaded>().having(
-          (s) => s.projects.map((p) => p.id).toList(),
-          "projects order",
-          ["B", "A", "C"],
-        ),
-      ],
-      verify: (_) {
-        verify(() => mockProjectRepository.listProjects()).called(1);
-      },
-    );
-
-    blocTest<ProjectListCubit, ProjectListState>(
-      "projectTimestampUpdates: stale update cannot regress or reorder projects",
-      build: () {
-        when(
-          () => mockProjectRepository.listProjects(),
-        ).thenAnswer(
-          (_) async => ApiResponse.success(
-            const Projects(
-              data: [
-                ProjectSummary(
-                  id: "A",
-                  name: "Alpha",
-                  path: "/A",
-                  time: ProjectTime(created: 1000, updated: 3000),
-                ),
-                ProjectSummary(
-                  id: "B",
-                  name: "Bravo",
-                  path: "/B",
-                  time: ProjectTime(created: 1000, updated: 2000),
-                ),
-              ],
-            ),
-          ),
-        );
-        return buildCubit();
-      },
-      act: (cubit) async {
-        await Future<void>.delayed(Duration.zero);
-        mockSseEventTracker.emitProjectTimestampUpdate({"A": 1000});
-        await Future<void>.delayed(Duration.zero);
-      },
-      skip: 1,
-      expect: () => <ProjectListState>[],
-      verify: (cubit) {
-        final loaded = cubit.state as ProjectListLoaded;
-        expect(loaded.projects.map((project) => project.id), ["A", "B"]);
-        expect(loaded.projects.first.time?.updated, 3000);
-        verify(() => mockProjectRepository.listProjects()).called(1);
-      },
-    );
-
-    blocTest<ProjectListCubit, ProjectListState>(
-      "projectTimestampUpdates: event during initial fetch is merged before first loaded emit",
-      build: () {
-        projectFetchCompleter = Completer<ApiResponse<Projects>>();
-        when(() => mockProjectRepository.listProjects()).thenAnswer((_) => projectFetchCompleter.future);
-        addTearDown(() {
-          if (!projectFetchCompleter.isCompleted) {
-            projectFetchCompleter.complete(ApiResponse.success(const Projects(data: [])));
-          }
-        });
-        return buildCubit();
-      },
-      act: (cubit) async {
-        await Future<void>.delayed(Duration.zero);
-        verify(() => mockProjectRepository.listProjects()).called(1);
-        mockSseEventTracker.emitProjectTimestampUpdate({"B": 4000});
-        projectFetchCompleter.complete(
-          ApiResponse.success(
-            const Projects(
-              data: [
-                ProjectSummary(
-                  id: "A",
-                  name: "Alpha",
-                  path: "/A",
-                  time: ProjectTime(created: 1000, updated: 3000),
-                ),
-                ProjectSummary(
-                  id: "B",
-                  name: "Bravo",
-                  path: "/B",
-                  time: ProjectTime(created: 1000, updated: 2000),
-                ),
-              ],
-            ),
-          ),
-        );
-        await Future<void>.delayed(Duration.zero);
-      },
-      expect: () => [
-        isA<ProjectListLoaded>()
-            .having(
-              (state) => state.projects.map((project) => project.id).toList(),
-              "project order",
-              ["B", "A"],
-            )
-            .having(
-              (state) => state.projects.first.time?.updated,
-              "live timestamp",
-              4000,
-            ),
-      ],
-      verify: (_) {
-        verifyNoMoreInteractions(mockProjectRepository);
-      },
-    );
 
     test("projectTimestampUpdates: a project opened elsewhere is listed without a manual refresh", () async {
       final alpha = testProjectSummary(id: "A", name: "Alpha");
@@ -1542,9 +1272,6 @@ void main() {
       when(
         () => mockProjectRepository.listProjects(),
       ).thenAnswer((_) async => ApiResponse.success(Projects(data: bridgeProjects)));
-      final listedProjects = <List<ProjectSummary>>[];
-      final listedSubscription = projectListService.listedProjects.listen(listedProjects.add);
-      addTearDown(listedSubscription.cancel);
       final inventory = buildInventory();
       await inventory.stateStream.firstWhere((state) => state is ProjectListLoaded);
 
@@ -1557,8 +1284,6 @@ void main() {
       );
 
       verify(() => mockProjectRepository.listProjects()).called(2);
-      // The listed projects include the project from this snapshot.
-      expect(listedProjects.last.map((project) => project.id), containsAll(["A", "opened"]));
     });
 
     test("projectTimestampUpdates: an unlisted project re-reads the list only when it advances", () async {
@@ -1592,34 +1317,6 @@ void main() {
     });
 
     blocTest<ProjectListCubit, ProjectListState>(
-      "projectTimestampUpdates: ignores projects with null time",
-      build: () {
-        when(
-          () => mockProjectRepository.listProjects(),
-        ).thenAnswer(
-          (_) async => ApiResponse.success(
-            const Projects(
-              data: [
-                ProjectSummary(id: "A", name: "Alpha", path: "/A", time: null),
-              ],
-            ),
-          ),
-        );
-        return buildCubit();
-      },
-      act: (cubit) async {
-        await Future<void>.delayed(Duration.zero);
-        mockSseEventTracker.emitProjectTimestampUpdate({"A": 9999999999999});
-        await Future<void>.delayed(Duration.zero);
-      },
-      skip: 1,
-      expect: () => <ProjectListState>[],
-      verify: (_) {
-        verify(() => mockProjectRepository.listProjects()).called(1);
-      },
-    );
-
-    blocTest<ProjectListCubit, ProjectListState>(
       "projectTimestampUpdates: ignored when state is not ProjectListLoaded",
       build: () {
         final completer = Completer<ApiResponse<Projects>>();
@@ -1631,54 +1328,6 @@ void main() {
         await Future<void>.delayed(Duration.zero);
       },
       expect: () => <ProjectListState>[],
-    );
-
-    blocTest<ProjectListCubit, ProjectListState>(
-      "projectTimestampUpdates: sorts by updated desc then effective name then id",
-      build: () {
-        when(
-          () => mockProjectRepository.listProjects(),
-        ).thenAnswer(
-          (_) async => ApiResponse.success(
-            const Projects(
-              data: [
-                ProjectSummary(
-                  id: "B",
-                  name: "Bravo",
-                  time: ProjectTime(created: 1000, updated: 2000),
-                  path: "/B",
-                ),
-                ProjectSummary(
-                  id: "a",
-                  name: "alpha",
-                  time: ProjectTime(created: 1000, updated: 3000),
-                  path: "/a",
-                ),
-                ProjectSummary(
-                  id: "A",
-                  name: "Alpha",
-                  time: ProjectTime(created: 1000, updated: 3000),
-                  path: "/A",
-                ),
-              ],
-            ),
-          ),
-        );
-        return buildCubit();
-      },
-      act: (cubit) async {
-        await Future<void>.delayed(Duration.zero);
-        mockSseEventTracker.emitProjectTimestampUpdate({"B": 3000});
-        await Future<void>.delayed(Duration.zero);
-      },
-      skip: 1,
-      expect: () => [
-        isA<ProjectListLoaded>().having(
-          (s) => s.projects.map((p) => p.id).toList(),
-          "projects order",
-          ["A", "a", "B"],
-        ),
-      ],
     );
 
     blocTest<ProjectListCubit, ProjectListState>(

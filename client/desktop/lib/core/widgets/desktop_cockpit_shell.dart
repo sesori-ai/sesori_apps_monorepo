@@ -1,7 +1,5 @@
 import "dart:async";
-import "dart:math" as math;
 
-import "package:flutter/foundation.dart";
 import "package:flutter/services.dart" show LogicalKeyboardKey;
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:material_ui/material_ui.dart";
@@ -11,11 +9,10 @@ import "package:sesori_desktop_core/sesori_desktop_core.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../di/injection.dart";
+import "desktop_bridge_recovery_card.dart";
 import "desktop_command_palette.dart";
 import "desktop_connection_pill_slot.dart";
-import "desktop_panel_resize_handle.dart";
-import "desktop_sidebar.dart";
-import "desktop_sidebar_expansion.dart";
+import "desktop_title_line.dart";
 
 /// The signed-in [SessionScope] plus the cockpit's own layout owners.
 class const DesktopCockpitCubitProvider({super.key, required final Widget child}) extends StatelessWidget {
@@ -26,13 +23,12 @@ class const DesktopCockpitCubitProvider({super.key, required final Widget child}
     alertNavigatorKey: null,
     child: MultiBlocProvider(
       providers: [
-        BlocProvider(create: (_) => DesktopSidebarCubit(repository: getIt())),
         // Not lazy: Sesori's home is the first page, and its panel should not
         // move once the saved layout has been read.
         BlocProvider(lazy: false, create: (_) => DesktopSidePanelCubit(repository: getIt())),
         // Not lazy: besides naming the computer, it fetches the account's
-        // computers whenever the relay is reachable, which the sidebar's
-        // computer row relies on, as nothing else there loads the list.
+        // computers whenever the relay is reachable, which the title line's
+        // computer button relies on, as nothing else there loads the list.
         BlocProvider(
           lazy: false,
           create: (_) => BridgeIdentityCubit(
@@ -66,326 +62,96 @@ class const DesktopCockpitCubitProvider({super.key, required final Widget child}
   );
 }
 
-/// Product-shell navigation and supervision chrome around the desktop cockpit.
+/// Product-shell navigation and supervision chrome around the desktop cockpit:
+/// the computer and Settings on the title line, the command palette, and the
+/// bridge's recovery card under the page.
 class const DesktopCockpitShell({
   super.key,
 
   /// Whether Sesori's home is the page.
   required final bool onSesoriHome,
 
-  /// Opens Sesori's chat, the app's home.
-  required final VoidCallback onOpenSesori,
-
-  /// Opens the Computers page from the sidebar's computer menu.
+  /// Opens the Computers page from the computer menu.
   required final VoidCallback onManageComputers,
   required final VoidCallback onOpenBridgeSettings,
   required final VoidCallback onOpenSettings,
 
   /// Closes what the page has open, such as its Prompts screen, else leaves a
-  /// pushed page; a page reached from the sidebar has nowhere to go.
+  /// pushed page; Sesori's home has nowhere to go.
   required final VoidCallback onGoBack,
   required final Widget child,
 }) extends StatelessWidget {
-  static const double autoCollapseBreakpoint = 760;
-  static const double narrowWindowWidth = 1000;
-  static const double narrowSidebarWidth = 240;
-
-  @override
-  Widget build(BuildContext context) {
-    final sidebar = context.read<DesktopSidebarCubit>();
-    // macOS only: the window has no title bar of its own (see `FlutterWindowHost`).
-    final windowHost = defaultTargetPlatform == TargetPlatform.macOS ? getIt<WindowHost>() : null;
-    void switchComputer({required String bridgeId, required ComputerSwitchSource source}) =>
-        unawaited(getIt<ComputerSwitchDispatcher>().switchTo(bridgeId: bridgeId, source: source));
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final autoCollapsed = constraints.maxWidth < autoCollapseBreakpoint;
-        final loc = context.loc;
-        final computers = context.watch<ComputerSwitcherCubit>().state;
-        // Page-only commands stay with their page.
-        final commands = [
-          // An auto-collapsed sidebar cannot open, so it has no toggle.
-          if (!autoCollapsed)
-            DesktopCommand(
-              label: loc.desktopToggleSidebar,
-              icon: TablerRegular.layout_sidebar_left_collapse,
-              shortcut: desktopShortcut(key: LogicalKeyboardKey.keyB),
-              run: () => unawaited(sidebar.toggleCollapsed()),
-            ),
-          DesktopCommand(
-            label: loc.settingsTitle,
-            icon: TablerRegular.settings,
-            shortcut: desktopShortcut(key: LogicalKeyboardKey.comma),
-            run: onOpenSettings,
-          ),
-          DesktopCommand(
-            label: loc.desktopGoBack,
-            icon: TablerRegular.arrow_left,
-            shortcut: desktopShortcut(key: LogicalKeyboardKey.bracketLeft),
-            run: onGoBack,
-          ),
-          // The way to switch while the sidebar, and its computer row, is hidden.
-          for (final computer in computers.computers)
-            if (computer.id != computers.currentId)
-              DesktopCommand(
-                label: computers.isThisComputer(bridgeId: computer.id)
-                    ? loc.desktopSwitchToThisComputer
-                    : loc.desktopSwitchToComputer(computer.name),
-                detail: ComputerMenu.presenceLabel(context: context, computer: computer),
-                icon: ComputerMenu.platformIcon(platform: computer.platform),
-                shortcut: null,
-                run: () => switchComputer(bridgeId: computer.id, source: ComputerSwitchSource.commandPalette),
-              ),
-        ];
-        void openPalette() => unawaited(
-          showDesktopCommandPalette(context: context, commands: commands),
-        );
-        bool collapsed(BuildContext context) =>
-            context.select((DesktopSidebarCubit cubit) => cubit.state.collapsed) || autoCollapsed;
-        final content = RepositoryProvider(
-          create: (_) => DesktopTrailingPanelCover(),
-          dispose: (cover) => cover.dispose(),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              child,
-              const Positioned.fill(child: DesktopConnectionPillSlot()),
-            ],
-          ),
-        );
-        // The sidebar runs the window's full height, its edge a hairline that
-        // lights up under the pointer.
-        final row = Builder(
-          builder: (context) {
-            final saved = context.select((DesktopSidebarCubit cubit) => cubit.state.width);
-            // A window this small keeps more of itself for the page; the saved
-            // width returns with the room for it.
-            final width = constraints.maxWidth < narrowWindowWidth ? math.min(saved, narrowSidebarWidth) : saved;
-            return _SlidingLayout(
-              panelWidth: width,
-              panel: _SidebarPanel(
-                width: width,
-                resizeHandle: Builder(
-                  builder: (context) => collapsed(context)
-                      ? const SizedBox.shrink()
-                      : DesktopPanelResizeHandle(
-                          gestureKey: const Key("desktop-sidebar-resize"),
-                          tooltip: loc.desktopSidebarResize,
-                          side: DesktopPanelSide.start,
-                          width: width,
-                          savedWidth: saved,
-                          minWidth: DesktopSidebarCubit.minWidth,
-                          onResize: sidebar.resize,
-                          onResizeEnd: () => unawaited(sidebar.saveLayout()),
-                          onHideFromDrag: ({required reopenWidth}) =>
-                              unawaited(sidebar.collapseFromDrag(reopenWidth: reopenWidth)),
-                          onTap: () => unawaited(sidebar.toggleCollapsed()),
-                        ),
-                ),
-                child: DesktopSidebar(
-                  windowHost: windowHost,
-                  onSesoriHome: onSesoriHome,
-                  onOpenSesori: onOpenSesori,
-                  onOpenSearch: openPalette,
-                  onToggleCollapsed: () => unawaited(sidebar.toggleCollapsed()),
-                  onSwitchComputer: switchComputer,
-                  onManageComputers: onManageComputers,
-                  onOpenBridgeSettings: onOpenBridgeSettings,
-                  onOpenSettings: onOpenSettings,
-                ),
-              ),
-              page: content,
-              titleBar: Builder(
-                builder: (context) => _SidebarTitleBar(
-                  collapsed: collapsed(context),
-                  autoCollapsed: autoCollapsed,
-                  onPressed: () => unawaited(sidebar.toggleCollapsed()),
-                ),
-              ),
-            );
-          },
-        );
-        // Only the animation follows a toggle: the sidebar reads its expansion
-        // from it, so the panel's rows are not rebuilt to start one.
-        final scaffold = Scaffold(
-          body: Builder(
-            builder: (context) => DesktopExpansionAnimator(
-              target: collapsed(context) ? 0 : 1,
-              duration: DesktopExpansionAnimator.slideDuration(context: context, toShown: !collapsed(context)),
-              curve: DesktopExpansionAnimator.slideCurve,
-              builder: (expansion) => DesktopSidebarExpansion(expansion: expansion, child: row),
-            ),
-          ),
-        );
-        return CallbackShortcuts(
-          bindings: {
-            for (final command in commands) ?command.shortcut: command.run,
-            desktopShortcut(key: LogicalKeyboardKey.keyK): openPalette,
-          },
-          child: Focus(autofocus: true, child: scaffold),
-        );
-      },
-    );
-  }
-}
-
-/// The panel over the page. The panel moves by transform. The page's start edge
-/// follows it frame by frame, so nothing on the page jumps when a toggle begins,
-/// and because the transcript's column is capped, its text keeps its width and
-/// is not laid out again as the page widens.
-class const _SlidingLayout({
-  required final double panelWidth,
-  required final Widget panel,
-  required final Widget page,
-  required final Widget titleBar,
-}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final extent = panelWidth;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        DesktopSidebarExpansionBuilder(
-          expansion: DesktopSidebarExpansion.of(context),
-          builder: (expansion, page) => Padding(
-            padding: EdgeInsetsDirectional.only(start: extent * expansion),
-            child: page,
-          ),
-          child: page,
-        ),
-        PositionedDirectional(start: 0, top: 0, bottom: 0, child: panel),
-        titleBar,
-      ],
-    );
-  }
-}
-
-/// The full-height sidebar and the resize handle astride its edge. Collapsing
-/// slides both out past the window's edge (D9) while the page takes their room.
-class const _SidebarPanel({
-  required final double width,
-  required final Widget resizeHandle,
-  required final Widget child,
-}) extends StatelessWidget {
-  /// How far the handle reaches each side of the edge's middle.
-  static const double _handleReach = 4.5;
-
-  @override
-  Widget build(BuildContext context) {
-    final expansion = DesktopSidebarExpansion.of(context);
-    final prego = context.prego;
-    final extent = width + _handleReach;
-    final panel = SizedBox(
-      width: extent,
-      child: Stack(
-        children: [
-          PositionedDirectional(
-            start: 0,
-            top: 0,
-            bottom: 0,
-            width: width,
-            child: DecoratedBox(
-              key: const Key("desktop-cockpit-sidebar"),
-              position: DecorationPosition.foreground,
-              decoration: BoxDecoration(
-                border: BorderDirectional(end: BorderSide(color: prego.colors.borderSecondary)),
-              ),
-              child: Material(
-                color: prego.colors.pointerPanelFill,
-                child: child,
-              ),
-            ),
-          ),
-          PositionedDirectional(
-            start: width - 0.5 - _handleReach,
-            top: 0,
-            bottom: 0,
-            width: _handleReach * 2,
-            child: resizeHandle,
-          ),
-        ],
-      ),
-    );
-    final towardStart = Directionality.of(context) == TextDirection.rtl ? 1.0 : -1.0;
-    return DesktopSidebarExpansionSelector<bool>(
-      expansion: expansion,
-      select: (expansion) => expansion > 0,
-      // Hidden, it keeps its list and scroll offset but leaves the focus order
-      // and the screen reader.
-      builder: (context, shown) => Visibility(
-        visible: shown,
-        maintainState: true,
-        child: DesktopSidebarExpansionBuilder(
-          expansion: expansion,
-          builder: (expansion, panel) => Transform.translate(
-            offset: Offset(towardStart * extent * (1 - expansion), 0),
-            child: panel,
-          ),
-          child: panel,
-        ),
-      ),
-    );
-  }
-}
-
-/// The sidebar's toggle and the product's name, on the title line above both the
-/// sidebar and the page. They stay where they are as the sidebar slides, so the
-/// control stays under the pointer and the name never crosses the traffic lights.
-class const _SidebarTitleBar({
-  required final bool collapsed,
-  required final bool autoCollapsed,
-  required final VoidCallback onPressed,
-}) extends StatelessWidget {
-  static const String _productName = "Sesori";
-
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
-    final prego = context.prego;
-    const size = DesktopSidebarRestoreInset.buttonSize;
-    final label = collapsed ? loc.desktopSidebarExpand : loc.desktopSidebarCollapse;
-    return PositionedDirectional(
-      top: DesktopSidebarRestoreInset.titleLineCentre - size / 2,
-      start: DesktopSidebarRestoreInset.buttonStart,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: PregoSpacing.xs,
+    void switchComputer({required String bridgeId, required ComputerSwitchSource source}) =>
+        unawaited(getIt<ComputerSwitchDispatcher>().switchTo(bridgeId: bridgeId, source: source));
+    final computers = context.watch<ComputerSwitcherCubit>().state;
+    // Sesori's home explains a lost bridge itself, in the centre; every other
+    // page leaves it to the recovery card.
+    final showsRecovery = context.select(
+      (ProjectListCubit cubit) => cubit.state is! ProjectListBridgeDisconnected || !onSesoriHome,
+    );
+    // Page-only commands stay with their page.
+    final commands = [
+      DesktopCommand(
+        label: loc.settingsTitle,
+        icon: TablerRegular.settings,
+        shortcut: desktopShortcut(key: LogicalKeyboardKey.comma),
+        run: onOpenSettings,
+      ),
+      DesktopCommand(
+        label: loc.desktopGoBack,
+        icon: TablerRegular.arrow_left,
+        shortcut: desktopShortcut(key: LogicalKeyboardKey.bracketLeft),
+        run: onGoBack,
+      ),
+      // The keyboard's way to switch, besides the computer menu.
+      for (final computer in computers.computers)
+        if (computer.id != computers.currentId)
+          DesktopCommand(
+            label: computers.isThisComputer(bridgeId: computer.id)
+                ? loc.desktopSwitchToThisComputer
+                : loc.desktopSwitchToComputer(computer.name),
+            detail: ComputerMenu.presenceLabel(context: context, computer: computer),
+            icon: ComputerMenu.platformIcon(platform: computer.platform),
+            shortcut: null,
+            run: () => switchComputer(bridgeId: computer.id, source: ComputerSwitchSource.commandPalette),
+          ),
+    ];
+    void openPalette() => unawaited(showDesktopCommandPalette(context: context, commands: commands));
+    final scaffold = Scaffold(
+      body: Column(
         children: [
-          SizedBox.square(
-            dimension: size,
-            child: IconButton(
-              key: Key(collapsed ? "desktop-sidebar-restore" : "desktop-sidebar-toggle"),
-              // A window too narrow for the sidebar keeps it hidden.
-              tooltip: autoCollapsed
-                  ? label
-                  : loc.desktopShortcutHint(label, defaultTargetPlatform == TargetPlatform.macOS ? "⌘B" : "Ctrl+B"),
-              padding: EdgeInsets.zero,
-              onPressed: autoCollapsed ? null : onPressed,
-              icon: Transform.translate(
-                offset: DesktopSidebarRestoreInset.toggleGlyphNudge,
-                child: Icon(
-                  collapsed ? TablerLight.layout_sidebar_left_expand : TablerLight.layout_sidebar_left_collapse,
-                  size: 16,
-                  color: autoCollapsed ? prego.colors.textDisabled : null,
-                ),
+          Expanded(
+            child: RepositoryProvider(
+              create: (_) => DesktopTrailingPanelCover(),
+              dispose: (cover) => cover.dispose(),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  child,
+                  const Positioned.fill(child: DesktopConnectionPillSlot()),
+                  DesktopTitleLineControls(
+                    onSwitchComputer: switchComputer,
+                    onManageComputers: onManageComputers,
+                    onOpenBridgeSettings: onOpenBridgeSettings,
+                    onOpenSettings: onOpenSettings,
+                  ),
+                ],
               ),
             ),
           ),
-          // Decoration in the title bar: clicks reach the window drag beneath it.
-          IgnorePointer(
-            child: ExcludeSemantics(
-              child: Text(
-                _productName,
-                maxLines: 1,
-                style: prego.textTheme.textSm.medium.copyWith(
-                  color: collapsed ? prego.colors.textSecondary : prego.colors.textPrimary,
-                ),
-              ),
-            ),
-          ),
+          if (showsRecovery) const DesktopBridgeRecoveryCard(),
         ],
       ),
+    );
+    return CallbackShortcuts(
+      bindings: {
+        for (final command in commands) ?command.shortcut: command.run,
+        desktopShortcut(key: LogicalKeyboardKey.keyK): openPalette,
+      },
+      child: Focus(autofocus: true, child: scaffold),
     );
   }
 }

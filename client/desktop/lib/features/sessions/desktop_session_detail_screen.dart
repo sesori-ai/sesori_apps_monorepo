@@ -24,6 +24,9 @@ class const DesktopSessionDetailScreen({
   required final String? sessionTitle,
   required final bool readOnly,
 
+  /// Goes back to Sesori's chat from a top-level session's toolbar breadcrumb.
+  required final VoidCallback onOpenSesori,
+
   /// Returns a subtask to the session that started it, from the toolbar breadcrumb.
   required final void Function({required String parentSessionId}) onOpenParentSession,
   required final SessionDetailSessionOpener onOpenSession,
@@ -67,6 +70,7 @@ class const DesktopSessionDetailScreen({
               projectName: projectName,
               sessionTitle: sessionTitle,
               readOnly: readOnly,
+              onOpenSesori: onOpenSesori,
               onOpenParentSession: onOpenParentSession,
               onOpenSession: onOpenSession,
               onReturnToSession: onReturnToSession,
@@ -133,6 +137,9 @@ class const DesktopSessionDetailView({
   required final String? projectName,
   required final String? sessionTitle,
   required final bool readOnly,
+
+  /// Goes back to Sesori's chat from a top-level session's toolbar breadcrumb.
+  required final VoidCallback onOpenSesori,
 
   /// Returns a subtask to the session that started it, from the toolbar breadcrumb.
   required final void Function({required String parentSessionId}) onOpenParentSession,
@@ -273,7 +280,8 @@ class const DesktopSessionDetailView({
           label: loc.desktopSessionParentBreadcrumb,
           onPressed: () => onOpenParentSession(parentSessionId: parentSessionId),
         ),
-        null => null,
+        // A top-level session's way back is Sesori's chat.
+        null => (label: _sesoriName, onPressed: onOpenSesori),
       },
       // The turning sparkle leads the title while the session works; a waiting question takes its place.
       status: isAwaitingInput || isBusy
@@ -331,6 +339,9 @@ class const DesktopSessionDetailView({
     );
   }
 }
+
+/// The product's name, which is not translated.
+const String _sesoriName = "Sesori";
 
 /// The header's icon actions: 32 pt boxes on the page's inset and 8 pt gaps.
 final ButtonStyle _headerIconStyle = IconButton.styleFrom(

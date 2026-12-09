@@ -178,30 +178,6 @@ abstract class AppLocalizations {
   /// **'{label} ({shortcut})'**
   String desktopShortcutHint(String label, String shortcut);
 
-  /// Tooltip for switching desktop navigation to the compact project rail.
-  ///
-  /// In en, this message translates to:
-  /// **'Collapse sidebar'**
-  String get desktopSidebarCollapse;
-
-  /// Tooltip for restoring the expanded desktop navigation sidebar.
-  ///
-  /// In en, this message translates to:
-  /// **'Expand sidebar'**
-  String get desktopSidebarExpand;
-
-  /// Tooltip on the expanded desktop sidebar's edge.
-  ///
-  /// In en, this message translates to:
-  /// **'Drag to resize, click to collapse'**
-  String get desktopSidebarResize;
-
-  /// Desktop sidebar row that opens the command palette.
-  ///
-  /// In en, this message translates to:
-  /// **'Search'**
-  String get desktopSearch;
-
   /// Placeholder of the desktop command palette's search field.
   ///
   /// In en, this message translates to:
@@ -213,12 +189,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Commands'**
   String get desktopCommandPaletteCommands;
-
-  /// Desktop command palette command that collapses or expands the sidebar.
-  ///
-  /// In en, this message translates to:
-  /// **'Toggle sidebar'**
-  String get desktopToggleSidebar;
 
   /// Tooltip of the button that hides the panel of Questions, To-dos, Calendar and Agents beside Sesori's chat on desktop.
   ///
@@ -262,13 +232,7 @@ abstract class AppLocalizations {
   /// **'Clear search'**
   String get listSearchClear;
 
-  /// Confirmation after both desktop sidebar inventories refresh.
-  ///
-  /// In en, this message translates to:
-  /// **'Projects and sessions updated'**
-  String get desktopSidebarRefreshSuccess;
-
-  /// Sidebar recovery notice when another copy of this computer's own bridge (a second bridge process here, or a machine cloned from this one sharing its bridge id) holds its connection and can be taken over. Other computers never cause it.
+  /// Recovery card notice when another copy of this computer's own bridge (a second bridge process here, or a machine cloned from this one sharing its bridge id) holds its connection and can be taken over. Other computers never cause it.
   ///
   /// In en, this message translates to:
   /// **'Another copy of this computer\'s bridge is running, here or on a cloned machine.'**
@@ -280,7 +244,7 @@ abstract class AppLocalizations {
   /// **'Take over'**
   String get desktopBridgeTakeOver;
 
-  /// Sidebar notice for supervised bridge authentication recovery.
+  /// Recovery card notice for supervised bridge authentication recovery.
   ///
   /// In en, this message translates to:
   /// **'Your Sesori account is required before the local bridge can start.'**
@@ -292,7 +256,7 @@ abstract class AppLocalizations {
   /// **'Start bridge'**
   String get desktopBridgeStart;
 
-  /// Sidebar notice when automatic bridge crash recovery stops.
+  /// Recovery card notice when automatic bridge crash recovery stops.
   ///
   /// In en, this message translates to:
   /// **'The local bridge stopped after repeated crashes.'**

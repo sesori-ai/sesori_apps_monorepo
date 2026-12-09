@@ -98,7 +98,7 @@ const _child = Session(
   forkedFrom: null,
 );
 
-/// A child session: the sidebar inventory never holds one, the page does.
+/// A child session, which the page holds.
 const _session = Session(
   approvalOverride: null,
   autoContinuation: null,
@@ -288,6 +288,7 @@ void main() {
               sessionTitle: "Desktop session",
               hasToolbar: true,
               readOnly: false,
+              onOpenSesori: () {},
               onOpenParentSession: ({required parentSessionId}) {},
               onOpenSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) {},
               messageImageRepository: () {
@@ -417,6 +418,7 @@ void main() {
                 sessionTitle: "Desktop session",
                 hasToolbar: true,
                 readOnly: false,
+                onOpenSesori: () {},
                 onOpenParentSession: ({required parentSessionId}) {},
                 onOpenSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) =>
                     openedSession = (
@@ -466,6 +468,7 @@ void main() {
   group("page", () {
     late _MockSessionDetailCubit cubit;
     late List<String> openedParents;
+    late int sesoriOpens;
     late MockSideChatRepository sideChats;
     late List<SideChatCubit> createdSideChats;
     late _MockConnectionOverlayCubit overlay;
@@ -495,6 +498,7 @@ void main() {
       when(cubit.clearNotifications).thenReturn(null);
       when(() => cubit.composerDraft).thenReturn(ComposerDraft.typed(text: ""));
       openedParents = [];
+      sesoriOpens = 0;
       sideChats = MockSideChatRepository();
       when(
         () => sideChats.listSideChats(sessionId: any(named: "sessionId")),
@@ -523,6 +527,7 @@ void main() {
           sessionTitle: "Desktop session",
           hasToolbar: true,
           readOnly: readOnly,
+          onOpenSesori: () => sesoriOpens++,
           onOpenParentSession: ({required parentSessionId}) => openedParents.add(parentSessionId),
           onOpenSession: ({
             required projectId,
@@ -707,6 +712,18 @@ void main() {
 
       await tester.tap(breadcrumb);
       expect(openedParents, ["parent-1"]);
+      expect(sesoriOpens, 0);
+    });
+
+    testWidgets("a top-level session's breadcrumb goes back to Sesori", (tester) async {
+      await pumpPage(tester, session: _session.copyWith(parentID: null));
+
+      final breadcrumb = find.byKey(const Key("desktop-page-breadcrumb"));
+      expect(find.descendant(of: breadcrumb, matching: find.text("Sesori")), findsOneWidget);
+
+      await tester.tap(breadcrumb);
+      expect(sesoriOpens, 1);
+      expect(openedParents, isEmpty);
     });
 
     // The waiting amber, as on every waiting dot.

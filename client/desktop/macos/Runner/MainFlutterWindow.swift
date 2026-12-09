@@ -25,9 +25,9 @@ class MainFlutterWindow: NSWindow {
     DesktopFirebaseAnalyticsChannel.attach(messenger: messenger)
     appMenuChannel = FlutterMethodChannel(name: "sesori/app_menu", binaryMessenger: messenger)
 
-    // The sidebar panel runs to the window's top edge (the Dart side hides the
-    // title bar). An empty unified toolbar makes AppKit itself set the traffic
-    // lights lower and further in, onto that panel; nativeapi cannot move them.
+    // The page runs to the window's top edge (the Dart side hides the title
+    // bar). An empty unified toolbar makes AppKit itself set the traffic lights
+    // lower and further in, onto the title line; nativeapi cannot move them.
     let toolbar = NSToolbar()
     self.toolbar = toolbar
     self.toolbarStyle = .unified

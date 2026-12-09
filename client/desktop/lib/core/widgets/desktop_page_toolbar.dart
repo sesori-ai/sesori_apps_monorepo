@@ -1,8 +1,8 @@
 import "package:material_ui/material_ui.dart";
+import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "desktop_session_signals.dart";
-import "desktop_sidebar_expansion.dart";
 
 /// The page a toolbar's title sits under, such as the project that holds a
 /// session. Pressing it opens that page.
@@ -21,7 +21,7 @@ class const DesktopPageToolbar({
   /// Null on a page with nothing above it.
   required final DesktopBreadcrumb? breadcrumb,
 
-  /// Leads the title in the sidebar's status slot, such as a session waiting
+  /// Leads the title in a status slot, such as a session waiting
   /// for an answer; null leaves the title at the left edge.
   required final Widget? status,
   required final String title,
@@ -185,6 +185,8 @@ class const DesktopToolbarBand({super.key, required final Widget child}) extends
     ),
     // The band is the window's drag area: a drag on its title or breadcrumb
     // moves the window rather than selecting the text.
-    child: SelectionContainer.disabled(child: DesktopSidebarRestoreInset(child: child)),
+    child: SelectionContainer.disabled(
+      child: TopBarLeadingClearance.clear(context: context, child: child),
+    ),
   );
 }

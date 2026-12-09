@@ -16,11 +16,9 @@ import "../repositories/models/analytics_delivery_result.dart";
 import "catalog_rescan_service.dart";
 import "loaded_state_analytics_reporter.dart";
 import "models/project_list_state.dart";
-import "models/session_activity_info.dart";
 import "product_analytics_service.dart";
 import "project_list_service.dart";
 import "registered_bridges_service.dart";
-import "session_unseen_tracker.dart";
 import "sse_event_tracker.dart";
 
 @visibleForTesting
@@ -45,10 +43,8 @@ class ProjectInventoryService({
   required final ConnectionService _connectionService,
   required final SseEventTracker _sseEventTracker,
   required final ProjectListService _projectListService,
-  required final SessionUnseenTracker _sessionUnseenTracker,
   required final RegisteredBridgesService _registeredBridgesService,
   required final ProductAnalyticsService _productAnalyticsService,
-  required final FailureReporter _failureReporter,
   required final CatalogRescanService _catalogRescanService,
 }) {
   // Keep optimistic intents and completed reads visible before their callers resume.
@@ -65,17 +61,7 @@ class ProjectInventoryService({
     );
     unawaited(_loadInitialProjects());
 
-    // 1. Immediate session activity updates (no API call).
-    _subscriptions.add(
-      _sseEventTracker.sessionActivity.listen(_onSessionActivityUpdated),
-    );
-
-    // 1a. Immediate project timestamp updates from SSE events (no API call).
-    _subscriptions.add(
-      _sseEventTracker.projectTimestampUpdates.listen(_onProjectTimestampUpdated),
-    );
-
-    // 1a1. Projects opened elsewhere. The tracker's map is cumulative, so
+    // 1. Projects opened elsewhere. The tracker's map is cumulative, so
     //      pairwise() isolates the projects each update advanced; an unlisted
     //      entry left in the map does not re-read the list on every later
     //      update for some other project.
@@ -85,22 +71,17 @@ class ProjectInventoryService({
       ),
     );
 
-    // 1a2. A committed catalog import raises no list invalidation of its own.
+    // 2. A committed catalog import raises no list invalidation of its own.
     _subscriptions.add(_catalogRescanService.catalogChanged.listen((_) => _onCatalogChanged()));
 
-    // 1b. Session list-state updates reorder running projects (no API call).
-    _subscriptions.add(
-      _sessionUnseenTracker.sessionUnseen.listen((_) => _onSessionListStateUpdated()),
-    );
-
-    // 4. Connection reconnect: silent refresh when connection is restored.
+    // 3. Connection reconnect: silent refresh when connection is restored.
     //    skip(1) ignores the BehaviorSubject replay of the current status —
     //    we only want to react to actual transitions (e.g. disconnected → connected).
     _subscriptions.add(
       _connectionService.status.skip(1).listen(_onConnectionStatusChanged),
     );
 
-    // 5. Stale reconnect: refresh when the relay detects stale state.
+    // 4. Stale reconnect: refresh when the relay detects stale state.
     _subscriptions.add(
       _connectionService.dataMayBeStale.listen((_) => _onStaleReconnect()),
     );
@@ -166,64 +147,10 @@ class ProjectInventoryService({
     );
   }
 
-  void _onSessionActivityUpdated(Map<String, Map<String, SessionActivityInfo>> activityByProjectId) {
-    if (_state.isClosed) return;
-    if (state case final ProjectListLoaded loaded) {
-      _emitOrdered(loaded: loaded, projects: loaded.projects, activityByProjectId: activityByProjectId);
-    }
-  }
-
-  void _onSessionListStateUpdated() {
-    if (_state.isClosed) return;
-    if (state case final ProjectListLoaded loaded) {
-      _emitOrdered(
-        loaded: loaded,
-        projects: loaded.projects,
-        activityByProjectId: _sseEventTracker.currentSessionActivity,
-      );
-    }
-  }
-
-  void _onProjectTimestampUpdated(Map<String, int> timestampByProjectId) {
-    try {
-      if (_state.isClosed) return;
-      if (state case final ProjectListLoaded loaded) {
-        final merged = _projectListService.mergeTimestampUpdates(
-          projects: loaded.projects,
-          timestampByProjectId: timestampByProjectId,
-        );
-        if (!merged.changed) return;
-
-        _emitOrdered(
-          loaded: loaded,
-          projects: merged.projects,
-          activityByProjectId: _sseEventTracker.currentSessionActivity,
-        );
-      }
-    } catch (e, st) {
-      loge("Project timestamp update handler error", e, st);
-      unawaited(
-        _failureReporter
-            .recordFailure(
-              error: e,
-              stackTrace: st,
-              uniqueIdentifier: "project_list_timestamp_update",
-              fatal: false,
-              reason: "Failed to handle project timestamp update",
-              information: [timestampByProjectId.toString()],
-            )
-            .catchError((Object error, StackTrace stackTrace) {
-              loge("Failed to report project timestamp update error", error, stackTrace);
-            }),
-      );
-    }
-  }
-
-  /// The timestamp merge can only move listed projects. An update for a project
-  /// the list does not hold means the bridge opened, created or unhid it,
+  /// An activity update for a project the list does not hold means the bridge opened, created or unhid it,
   /// possibly on another surface, or that a hidden project saw activity. Read the
-  /// list again: it then holds the project, so its sessions can be listed.
-  /// Forced, so a read started before the bridge committed
+  /// list again, so the onboarding analytics see an empty inventory turn
+  /// non-empty without waiting for a reconnect. Forced, so a read started before the bridge committed
   /// the project cannot stand in for one started after.
   void _onProjectTimestampsAdvanced({required Map<String, int> previous, required Map<String, int> current}) {
     if (_state.isClosed) return;
@@ -538,21 +465,6 @@ class ProjectInventoryService({
     return refresh;
   }
 
-  void _emitOrdered({
-    required ProjectListLoaded loaded,
-    required List<ProjectSummary> projects,
-    required Map<String, Map<String, SessionActivityInfo>> activityByProjectId,
-  }) {
-    final ordered = _projectListService.orderProjects(
-      projects: projects,
-      activityByProjectId: activityByProjectId,
-      listStateByProjectId: _sessionUnseenTracker.currentSessionUnseen,
-    );
-    _emit(
-      state: loaded.copyWith(projects: ordered),
-    );
-  }
-
   Future<_ProjectFetchOutcome> _fetchProjects({
     required bool silent,
     required bool catalogRefresh,
@@ -592,22 +504,11 @@ class ProjectInventoryService({
 
       switch (projectResponse) {
         case SuccessResponse(data: Projects(data: final projects)):
-          final mergedProjects = _projectListService
-              .mergeTimestampUpdates(
-                projects: projects,
-                timestampByProjectId: _sseEventTracker.currentProjectTimestampUpdates,
-              )
-              .projects;
-          final sortedProjects = _projectListService.orderProjects(
-            projects: mergedProjects,
-            activityByProjectId: _sseEventTracker.currentSessionActivity,
-            listStateByProjectId: _sessionUnseenTracker.currentSessionUnseen,
-          );
           _emit(
-            state: ProjectListState.loaded(projects: sortedProjects),
+            state: ProjectListState.loaded(projects: projects),
           );
           _loadedStateAnalyticsReporter.reportLoaded(
-            isEmpty: sortedProjects.isEmpty,
+            isEmpty: projects.isEmpty,
             occurredAtUtc: DateTime.now().toUtc(),
           );
           _consumeCatalogChangesThrough(generation: catalogChangeGeneration);

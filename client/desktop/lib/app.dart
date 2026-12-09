@@ -13,8 +13,8 @@ import "package:theme_prego/module_prego.dart";
 import "core/di/injection.dart";
 import "core/routing/desktop_router.dart";
 import "core/widgets/desktop_escape_dismissal.dart";
-import "core/widgets/desktop_sidebar_expansion.dart";
 import "core/widgets/desktop_text_size_scope.dart";
+import "core/widgets/desktop_title_line.dart";
 import "core/widgets/desktop_window_brightness.dart";
 import "core/widgets/desktop_window_drag_area.dart";
 
@@ -190,7 +190,7 @@ class const _DesktopAppShell({required final bool hiddenLaunch}) extends Statele
           // macOS only: a route over the whole window, such as the image viewer,
           // runs under the traffic lights, which no safe area reports.
           final app = defaultTargetPlatform == TargetPlatform.macOS
-              ? TopBarLeadingClearance(wrap: DesktopSidebarRestoreInset.clearTrafficLights, child: effects)
+              ? TopBarLeadingClearance(wrap: DesktopTitleLineInset.clearTrafficLights, child: effects)
               : effects;
           return DesktopTextSizeScope(
             child: DesktopWindowBrightness(

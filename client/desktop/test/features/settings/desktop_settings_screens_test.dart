@@ -755,7 +755,7 @@ void main() {
     expect(find.byKey(const Key("desktop-settings-modal")), findsOneWidget);
   });
 
-  testWidgets("the window holds no Archived row on any tab, which the main window's sidebar holds", (tester) async {
+  testWidgets("the window holds no Archived row on any tab", (tester) async {
     await open(tester: tester, tab: DesktopSettingsTab.general);
     for (final tab in DesktopSettingsTab.values) {
       await select(tester: tester, tab: tab);

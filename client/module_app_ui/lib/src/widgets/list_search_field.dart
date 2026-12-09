@@ -72,7 +72,7 @@ class _ListSearchFieldState() extends State<ListSearchField> {
           ),
           filled: true,
           // A tint over whatever surface holds the field, so it reads on the
-          // near-white sidebar panel and the greyer pages alike. It is the
+          // near-white panels and the greyer pages alike. It is the
           // hover's tint, so a hover adds nothing.
           fillColor: prego.colors.bgGrayHover,
           hoverColor: Colors.transparent,

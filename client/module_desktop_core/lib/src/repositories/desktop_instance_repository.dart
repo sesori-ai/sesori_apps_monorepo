@@ -6,7 +6,6 @@ import "../foundation/bridge_process_desired_state.dart";
 import "../foundation/desktop_attention_preference.dart";
 import "../foundation/desktop_automatic_updates.dart";
 import "../foundation/desktop_side_panel_layout.dart";
-import "../foundation/desktop_sidebar_layout.dart";
 import "../foundation/desktop_text_size.dart";
 import "../foundation/platform/window_host.dart";
 
@@ -29,11 +28,6 @@ class DesktopInstanceRepository._create({
 
   Future<void> writeBridgeDesiredState({required BridgeProcessDesiredState state}) =>
       _storage.writeBridgeDesiredState(state: state);
-
-  Future<DesktopSidebarLayout> readSidebarLayout() => _storage.readSidebarLayout();
-
-  Future<void> writeSidebarLayout({required DesktopSidebarLayout layout}) =>
-      _storage.writeSidebarLayout(layout: layout);
 
   Future<DesktopSidePanelLayout> readSidePanelLayout() => _storage.readSidePanelLayout();
 

@@ -30,7 +30,7 @@ VoidCallback? _manageComputersFrom({required BuildContext context, required Home
     : null;
 
 /// The computer this account is paired with, in a single line, and the
-/// trigger of the computer menu, in the wide sidebar's footer (D10). Only the
+/// trigger of the computer menu, in Sesori's home header. Only the
 /// status dot changes with the state. Before any bridge is registered there is
 /// no computer to name, so the line says what setup is waiting for.
 ///

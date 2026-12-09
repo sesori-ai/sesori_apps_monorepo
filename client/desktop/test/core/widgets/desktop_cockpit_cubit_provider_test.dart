@@ -71,7 +71,6 @@ void main() {
       await getIt.unregister<SelectedComputerService>();
       await getIt.unregister<SessionLaunchService>();
       await getIt.unregister<ProjectInventoryService>();
-      await projects.dispose();
       await events.close();
     });
 

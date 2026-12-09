@@ -33,7 +33,7 @@ typedef DesktopSideChatPageBuilder = Widget Function(
 /// composer's Send and Stop stay in reach. With no composer it runs to the
 /// page's bottom.
 ///
-/// The panel slides in from the window's edge by transform, like the sidebar,
+/// The panel slides in from the window's edge by transform, like Sesori's panel,
 /// so the transcript neither moves nor reflows, and the page around it keeps
 /// taking clicks and scrolls. Escape (with the focus anywhere in the page) and
 /// the panel's close button close it. The panel belongs to its session's page,
@@ -69,7 +69,7 @@ const double _minHeightAboveComposer = 300;
 /// How far the panel travels to clear the window's edge, its shadow included.
 const double _travel = DesktopSideChatPanelHost.width + _inset + 48;
 
-// The sidebar's timing and curve, so the two panels move alike.
+// Sesori's panel's timing and curve, so the two panels move alike.
 const _openDuration = Duration(milliseconds: 200);
 const _closeDuration = Duration(milliseconds: 180);
 const _curve = Cubic(0.25, 0.55, 0.2, 1);
@@ -169,7 +169,7 @@ class _DesktopSideChatPanelHostState() extends State<DesktopSideChatPanelHost> w
   }
 
   void _slideTo({required bool shown}) {
-    // A keyboard shortcut is answered at once, as the sidebar's are.
+    // A keyboard shortcut is answered at once, as Sesori's panel's are.
     if (prefersReducedMotion(context) || pregoActivatedByKeyboard) {
       _slide.value = shown ? 1 : 0;
     } else if (shown) {

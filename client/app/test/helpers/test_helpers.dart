@@ -15,7 +15,6 @@ import "package:sesori_dart_core/testing.dart";
 
 import "package:sesori_mobile/core/di/injection.dart";
 import "package:sesori_mobile/features/sesori/sesori_home_screen.dart";
-import "package:sesori_shared/sesori_shared.dart" show FailureReporter;
 export "package:sesori_dart_core/testing.dart";
 
 // ---------------------------------------------------------------------------
@@ -129,10 +128,8 @@ void _registerListServices({
       connectionService: getIt<ConnectionService>(),
       sseEventTracker: getIt<SseEventTracker>(),
       projectListService: getIt<ProjectListService>(),
-      sessionUnseenTracker: getIt<SessionUnseenTracker>(),
       registeredBridgesService: getIt<RegisteredBridgesService>(),
       productAnalyticsService: getIt<ProductAnalyticsService>(),
-      failureReporter: getIt<FailureReporter>(),
       catalogRescanService: getIt<CatalogRescanService>(),
     ),
   );
