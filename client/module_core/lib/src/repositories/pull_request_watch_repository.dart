@@ -1,5 +1,6 @@
 import "package:injectable/injectable.dart";
 import "package:sesori_auth/sesori_auth.dart";
+import "package:sesori_shared/sesori_shared.dart";
 
 import "../api/pull_request_watch_api.dart";
 import "models/pull_request_watch_list_result.dart";
@@ -15,4 +16,12 @@ class PullRequestWatchRepository({required final PullRequestWatchApi _api}) {
     ErrorResponse(error: NonSuccessCodeError(errorCode: 404)) => const PullRequestWatchListBridgeOutdated(),
     ErrorResponse(:final error) => PullRequestWatchListFailure(error: error),
   };
+
+  /// The watches of Sesori profile [profileId]'s orchestrator and agents,
+  /// merged ones included.
+  Future<ApiResponse<List<PullRequestWatchListItem>>> listProfileWatches({required String profileId}) async =>
+      switch (await _api.listProfileWatches(profileId: profileId)) {
+        SuccessResponse(:final data) => ApiResponse.success(data.watches),
+        ErrorResponse(:final error) => ApiResponse.error(error),
+      };
 }

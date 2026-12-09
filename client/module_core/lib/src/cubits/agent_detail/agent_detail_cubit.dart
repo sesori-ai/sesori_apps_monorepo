@@ -6,6 +6,7 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../../capabilities/server_connection/connection_service.dart";
 import "../../capabilities/server_connection/models/connection_status.dart";
+import "../../capabilities/server_connection/models/sse_event.dart";
 import "../../logging/logging.dart";
 import "../../repositories/composer_draft_repository.dart";
 import "../../services/models/sesori_agent_activity.dart";
@@ -18,8 +19,9 @@ import "../../services/sse_event_tracker.dart";
 import "agent_detail_state.dart";
 
 /// The page of agent [_agentId] in the open profile. It loads again on every
-/// connect, when another profile opens, and each time a turn of the agent or
-/// of Sesori ends, since a turn is what changes its messages, work and skills.
+/// connect, when another profile opens, each time a turn of the agent or of
+/// Sesori ends, since a turn is what changes its messages, work and skills,
+/// and when a watched pull request changes.
 class AgentDetailCubit({
   required final String _agentId,
   required final SesoriProfileService _profileService,
@@ -31,6 +33,7 @@ class AgentDetailCubit({
   late final StreamSubscription<SesoriComputerState> _computerSubscription;
   late final StreamSubscription<Map<String, Map<String, SessionActivityInfo>>> _activitySubscription;
   late final StreamSubscription<ConnectionStatus> _statusSubscription;
+  late final StreamSubscription<SseEvent> _pullRequestsSubscription;
 
   /// The open profile's id, or null while the computer has none.
   String? _profileId;
@@ -48,6 +51,9 @@ class AgentDetailCubit({
     _statusSubscription = _connectionService.status
         .skip(1)
         .where((status) => status is ConnectionConnected)
+        .listen((_) => unawaited(_load()));
+    _pullRequestsSubscription = _connectionService.events
+        .where((event) => event.data is SesoriPullRequestWatchesChanged)
         .listen((_) => unawaited(_load()));
   }
 
@@ -110,7 +116,14 @@ class AgentDetailCubit({
       case SuccessResponse(data: SesoriAgentPageMissing()):
         emit(const AgentDetailState.missing());
       case SuccessResponse(
-        data: SesoriAgentPageFound(:final agent, :final messages, :final work, :final recurring, :final skills),
+        data: SesoriAgentPageFound(
+          :final agent,
+          :final messages,
+          :final work,
+          :final pullRequests,
+          :final recurring,
+          :final skills,
+        ),
       ):
         emit(
           AgentDetailState.loaded(
@@ -125,6 +138,7 @@ class AgentDetailCubit({
               for (final item in work)
                 if (item.completion != null) item,
             ],
+            pullRequests: pullRequests,
             recurring: recurring,
             skills: skills,
           ),
@@ -140,6 +154,7 @@ class AgentDetailCubit({
     await _computerSubscription.cancel();
     await _activitySubscription.cancel();
     await _statusSubscription.cancel();
+    await _pullRequestsSubscription.cancel();
     await super.close();
   }
 }

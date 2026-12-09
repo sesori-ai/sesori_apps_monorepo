@@ -5,14 +5,18 @@ import "package:sesori_shared/sesori_shared.dart";
 import "../logging/logging.dart";
 import "../repositories/agents_repository.dart";
 import "../repositories/calendar_repository.dart";
+import "../repositories/pull_request_watch_repository.dart";
 import "models/sesori_agent_loads.dart";
+import "models/sesori_pull_request.dart";
 
 /// Joins a profile's agents with its calendar for the agents list, an
-/// agent's page and the calendar, and with its skills for Settings.
+/// agent's page and the calendar, with its watched pull requests for its PRs
+/// and an agent's page, and with its skills for Settings.
 @lazySingleton
 class SesoriAgentsService({
   required final AgentsRepository _agentsRepository,
   required final CalendarRepository _calendarRepository,
+  required final PullRequestWatchRepository _pullRequestWatchRepository,
 }) {
   /// [profileId]'s agents with their next scheduled fires. Without the
   /// calendar the agents still load, only without next fires.
@@ -51,16 +55,25 @@ class SesoriAgentsService({
 
   /// [agentId]'s page in [profileId]. An agent missing from the roster is
   /// missing even when its other loads fail, since those answer 404 for it.
+  /// Without its pull requests the page still loads, only without them.
   Future<ApiResponse<SesoriAgentPage>> loadAgentPage({required String profileId, required String agentId}) async {
-    final (agents, messages, work, skills, calendar) = await (
+    final (agents, messages, work, skills, calendar, watches) = await (
       _agentsRepository.listAgents(profileId: profileId),
       _agentsRepository.loadMessages(agentId: agentId),
       _agentsRepository.loadWork(agentId: agentId),
       _agentsRepository.loadSkills(agentId: agentId),
       _calendarRepository.loadCalendar(profileId: profileId),
+      _pullRequestWatchRepository.listProfileWatches(profileId: profileId),
     ).wait;
     if (agents case SuccessResponse(data: final agents) when !agents.any((agent) => agent.id == agentId)) {
       return ApiResponse.success(const SesoriAgentPage.missing());
+    }
+    var profileWatches = const <PullRequestWatchListItem>[];
+    switch (watches) {
+      case SuccessResponse(:final data):
+        profileWatches = data;
+      case ErrorResponse(:final error):
+        logw("Could not load the pull requests of Sesori profile $profileId for agent $agentId", error);
     }
     return switch ((agents, messages, work, skills, calendar)) {
       (
@@ -73,6 +86,11 @@ class SesoriAgentsService({
         ApiResponse.success(
           SesoriAgentPage.found(
             agent: agents.firstWhere((agent) => agent.id == agentId),
+            pullRequests: [
+              for (final pullRequest in _ownedPullRequests(watches: profileWatches, agents: agents))
+                if (pullRequest.owner case SesoriPullRequestOwnerAgent(agentId: final owner) when owner == agentId)
+                  pullRequest,
+            ],
             messages: messages,
             work: work,
             recurring: [
@@ -87,6 +105,21 @@ class SesoriAgentsService({
       (_, _, ErrorResponse(:final error), _, _) ||
       (_, _, _, ErrorResponse(:final error), _) ||
       (_, _, _, _, ErrorResponse(:final error)) => ApiResponse.error(error),
+    };
+  }
+
+  /// The pull requests [profileId]'s orchestrator and agents watch, each
+  /// with who watches it.
+  Future<ApiResponse<List<SesoriPullRequest>>> loadPullRequests({required String profileId}) async {
+    final (watches, agents) = await (
+      _pullRequestWatchRepository.listProfileWatches(profileId: profileId),
+      _agentsRepository.listAgents(profileId: profileId),
+    ).wait;
+    return switch ((watches, agents)) {
+      (SuccessResponse(data: final watches), SuccessResponse(data: final agents)) => ApiResponse.success(
+        _ownedPullRequests(watches: watches, agents: agents),
+      ),
+      (ErrorResponse(:final error), _) || (_, ErrorResponse(:final error)) => ApiResponse.error(error),
     };
   }
 
@@ -106,6 +139,25 @@ class SesoriAgentsService({
       (ErrorResponse(:final error), _) || (_, ErrorResponse(:final error)) => ApiResponse.error(error),
     };
   }
+}
+
+/// [watches] with who watches each: the agent whose session it is, else
+/// Sesori, since the list holds only the profile's own sessions.
+List<SesoriPullRequest> _ownedPullRequests({
+  required List<PullRequestWatchListItem> watches,
+  required List<SesoriAgentSummary> agents,
+}) {
+  final agentsBySession = {for (final agent in agents) agent.sessionId: agent};
+  return [
+    for (final item in watches)
+      SesoriPullRequest(
+        watch: item.watch,
+        owner: switch (agentsBySession[item.sessionId]) {
+          final agent? => SesoriPullRequestOwner.agent(agentId: agent.id, name: agent.name),
+          null => const SesoriPullRequestOwner.sesori(),
+        },
+      ),
+  ];
 }
 
 /// When each agent's next scheduled duty fires, by agent id. A script duty's

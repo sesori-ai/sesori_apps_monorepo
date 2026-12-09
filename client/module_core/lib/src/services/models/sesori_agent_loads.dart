@@ -1,6 +1,8 @@
 import "package:freezed_annotation/freezed_annotation.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
+import "sesori_pull_request.dart";
+
 part "sesori_agent_loads.freezed.dart";
 
 /// A profile's agents, and when each one's next scheduled duty fires, in UTC
@@ -16,12 +18,13 @@ abstract class SesoriAgentRoster with _$SesoriAgentRoster {
 /// One agent's page, or that the profile has no such agent.
 @Freezed()
 sealed class SesoriAgentPage with _$SesoriAgentPage {
-  /// The agent with what it said, its work, the duties it owns and its
-  /// skills.
+  /// The agent with what it said, its work, the pull requests it watches, the
+  /// duties it owns and its skills.
   const factory found({
     required SesoriAgentSummary agent,
     required List<SesoriAgentMessage> messages,
     required List<SesoriWorkItem> work,
+    required List<SesoriPullRequest> pullRequests,
     required List<SesoriCalendarDuty> recurring,
     required SesoriAgentSkills skills,
   }) = SesoriAgentPageFound;

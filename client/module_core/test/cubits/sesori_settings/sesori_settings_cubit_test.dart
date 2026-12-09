@@ -59,6 +59,7 @@ void main() {
       agentsService: SesoriAgentsService(
         agentsRepository: agentsRepository,
         calendarRepository: MockCalendarRepository(),
+        pullRequestWatchRepository: MockPullRequestWatchRepository(),
       ),
       connectionService: connectionService,
     );

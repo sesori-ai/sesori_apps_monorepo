@@ -2,6 +2,7 @@ import "package:freezed_annotation/freezed_annotation.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../../services/models/sesori_agent_activity.dart";
+import "../../services/models/sesori_pull_request.dart";
 
 part "agent_detail_state.freezed.dart";
 
@@ -31,6 +32,9 @@ sealed class AgentDetailState with _$AgentDetailState {
 
     /// Its recently completed items, newest first.
     required List<SesoriWorkItem> doneItems,
+
+    /// The pull requests it watches, merged ones included.
+    required List<SesoriPullRequest> pullRequests,
 
     /// The duties that add items to its list, oldest first.
     required List<SesoriCalendarDuty> recurring,

@@ -925,12 +925,6 @@ extension GetItInjectableX on _i174.GetIt {
         bridgeSettingsApi: gh<_i415.BridgeSettingsApi>(),
       ),
     );
-    gh.lazySingleton<_i588.SesoriAgentsService>(
-      () => _i588.SesoriAgentsService(
-        agentsRepository: gh<_i322.AgentsRepository>(),
-        calendarRepository: gh<_i10.CalendarRepository>(),
-      ),
-    );
     gh.lazySingleton<_i74.NewSessionOptionsService>(
       () => _i74.NewSessionOptionsService(
         sessionRepository: gh<_i7.SessionRepository>(),
@@ -998,6 +992,13 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i177.NewSessionPluginService(
         pluginRepository: gh<_i337.PluginRepository>(),
         pluginPreferenceRepository: gh<_i594.PluginPreferenceRepository>(),
+      ),
+    );
+    gh.lazySingleton<_i588.SesoriAgentsService>(
+      () => _i588.SesoriAgentsService(
+        agentsRepository: gh<_i322.AgentsRepository>(),
+        calendarRepository: gh<_i10.CalendarRepository>(),
+        pullRequestWatchRepository: gh<_i403.PullRequestWatchRepository>(),
       ),
     );
     gh.lazySingleton<_i585.McpAuthenticationService>(
