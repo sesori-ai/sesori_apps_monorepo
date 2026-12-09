@@ -144,8 +144,6 @@ import 'package:sesori_dart_core/src/repositories/analytics_repository.dart'
     as _i274;
 import 'package:sesori_dart_core/src/repositories/appearance_store.dart'
     as _i209;
-import 'package:sesori_dart_core/src/repositories/archive_after_send_preference_storage.dart'
-    as _i95;
 import 'package:sesori_dart_core/src/repositories/attribution_repository.dart'
     as _i993;
 import 'package:sesori_dart_core/src/repositories/bridge_repository.dart'
@@ -318,8 +316,6 @@ import 'package:sesori_dart_core/src/services/session_interaction_calculator.dar
     as _i414;
 import 'package:sesori_dart_core/src/services/session_launch_service.dart'
     as _i8;
-import 'package:sesori_dart_core/src/services/session_send_tracker.dart'
-    as _i183;
 import 'package:sesori_dart_core/src/services/session_unseen_tracker.dart'
     as _i28;
 import 'package:sesori_dart_core/src/services/session_viewing_service.dart'
@@ -363,9 +359,6 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i414.SessionInteractionCalculator>(
       () => const _i414.SessionInteractionCalculator(),
-    );
-    gh.lazySingleton<_i183.SessionSendTracker>(
-      () => _i183.SessionSendTracker(),
     );
     gh.lazySingleton<_i176.VoiceApi>(
       () => _i176.VoiceApi(gh<_i442.AuthenticatedHttpApiClient>()),
@@ -515,11 +508,6 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i209.AppearanceStore>(
       () => _i209.AppearanceStore(persister: gh<_i903.PersisterRepository>()),
-    );
-    gh.lazySingleton<_i95.ArchiveAfterSendPreferenceStorage>(
-      () => _i95.ArchiveAfterSendPreferenceStorage(
-        persister: gh<_i903.PersisterRepository>(),
-      ),
     );
     gh.lazySingleton<_i901.ChatInputModeStore>(
       () =>
@@ -1020,6 +1008,14 @@ extension GetItInjectableX on _i174.GetIt {
         routeDispatcher: gh<_i951.RouteDispatcher>(),
       ),
     );
+    gh.lazySingleton<_i119.SessionActionService>(
+      () => _i119.SessionActionService(
+        sessionRepository: gh<_i7.SessionRepository>(),
+        sessionCleanupService: gh<_i692.SessionCleanupService>(),
+        sessionUnseenTracker: gh<_i28.SessionUnseenTracker>(),
+        failureReporter: gh<_i553.FailureReporter>(),
+      ),
+    );
     gh.lazySingleton<_i888.AnalyticsRouteListener>(
       () => _i888.AnalyticsRouteListener(
         routeSource: gh<_i366.RouteSource>(),
@@ -1032,18 +1028,6 @@ extension GetItInjectableX on _i174.GetIt {
         pluginRepository: gh<_i337.PluginRepository>(),
         managementService: gh<_i110.PluginManagementService>(),
         connectionService: gh<_i369.ConnectionService>(),
-      ),
-    );
-    gh.lazySingleton<_i119.SessionActionService>(
-      () => _i119.SessionActionService(
-        sessionRepository: gh<_i7.SessionRepository>(),
-        sessionCleanupService: gh<_i692.SessionCleanupService>(),
-        sessionUnseenTracker: gh<_i28.SessionUnseenTracker>(),
-        failureReporter: gh<_i553.FailureReporter>(),
-        selectedComputerService: gh<_i370.SelectedComputerService>(),
-        productAnalyticsService: gh<_i204.ProductAnalyticsService>(),
-        pluginRepository: gh<_i337.PluginRepository>(),
-        sendTracker: gh<_i183.SessionSendTracker>(),
       ),
     );
     gh.lazySingleton<_i8.SessionLaunchService>(

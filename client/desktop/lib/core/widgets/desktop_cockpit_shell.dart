@@ -24,7 +24,6 @@ class const DesktopCockpitCubitProvider({super.key, required final Widget child}
     createProjectInventory: getIt.call<ProjectInventoryService>,
     createSessionWindow: ({required mode, required projectInventory}) =>
         getIt<SessionWindowService>(param1: mode, param2: projectInventory),
-    sessionCleanupService: getIt<SessionCleanupService>(),
     sessionLaunchService: getIt<SessionLaunchService>(),
     connectionService: getIt<ConnectionService>(),
     pullRequestWatchRepository: getIt<PullRequestWatchRepository>(),

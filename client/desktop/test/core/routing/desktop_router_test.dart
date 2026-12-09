@@ -186,15 +186,6 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets("archiving the open session leaves its page for Sesori's home", (tester) async {
-    final router = _callbackRouter(initialRoute: _detail(readOnly: false));
-    addTearDown(router.dispose);
-    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
-    await tester.tap(find.text("archive open session"));
-    await tester.pumpAndSettle();
-    expect(router.state.uri.path, AppRouteDef.sesori.path);
-  });
-
   testWidgets("Cmd/Ctrl+[ returns a pushed child to its parent and does nothing on a direct page", (tester) async {
     final router = _callbackRouter(initialRoute: _detail(readOnly: true));
     addTearDown(router.dispose);
@@ -389,13 +380,6 @@ GoRouter _callbackRouter({required AppRoute initialRoute}) {
                             sessionId: "s",
                             sessionTitle: "A session",
                             readOnly: false,
-                          ),
-                        ),
-                        button(
-                          label: "archive open session",
-                          action: () => screen.sessionActions.onSessionArchived(
-                            context: context,
-                            sessionId: screen.sessionId,
                           ),
                         ),
                       ],

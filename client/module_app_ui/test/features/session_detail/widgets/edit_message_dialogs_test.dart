@@ -5,11 +5,7 @@ import "package:sesori_app_ui/src/features/session_detail/widgets/edit_message_d
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:theme_prego/module_prego.dart";
 
-Future<void> _show(
-  WidgetTester tester, {
-  required MessageEditRefusal refusal,
-  required VoidCallback? onFork,
-}) async {
+Future<void> _show(WidgetTester tester, {required MessageEditRefusal refusal}) async {
   await tester.pumpWidget(
     MaterialApp(
       theme: ThemeData(extensions: [PregoDesignSystem.light]),
@@ -18,7 +14,7 @@ Future<void> _show(
       home: Scaffold(
         body: Builder(
           builder: (context) => TextButton(
-            onPressed: () => showEditUnavailableDialog(context: context, refusal: refusal, onFork: onFork),
+            onPressed: () => showEditUnavailableDialog(context: context, refusal: refusal),
             child: const Text("Edit"),
           ),
         ),
@@ -30,32 +26,17 @@ Future<void> _show(
 }
 
 void main() {
-  const fork = Key("edit_unavailable_fork");
   const ok = Key("edit_unavailable_ok");
 
-  testWidgets("a follow-up sent mid-turn offers Fork, which closes the explanation and forks", (tester) async {
-    var forks = 0;
-    await _show(tester, refusal: MessageEditRefusal.sentMidTurn, onFork: () => forks++);
+  for (final refusal in MessageEditRefusal.values) {
+    testWidgets("${refusal.name} explains why and closes on OK", (tester) async {
+      await _show(tester, refusal: refusal);
 
-    expect(find.byKey(ok), findsOneWidget);
-    await tester.tap(find.byKey(fork));
-    await tester.pumpAndSettle();
+      expect(find.byKey(ok), findsOneWidget);
+      await tester.tap(find.byKey(ok));
+      await tester.pumpAndSettle();
 
-    expect(forks, 1);
-    expect(find.byKey(fork), findsNothing);
-  });
-
-  testWidgets("a follow-up sent mid-turn offers only OK where the session does not fork", (tester) async {
-    await _show(tester, refusal: MessageEditRefusal.sentMidTurn, onFork: null);
-
-    expect(find.byKey(ok), findsOneWidget);
-    expect(find.byKey(fork), findsNothing);
-  });
-
-  testWidgets("a command offers no Fork", (tester) async {
-    await _show(tester, refusal: MessageEditRefusal.command, onFork: () {});
-
-    expect(find.byKey(ok), findsOneWidget);
-    expect(find.byKey(fork), findsNothing);
-  });
+      expect(find.byKey(ok), findsNothing);
+    });
+  }
 }

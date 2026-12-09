@@ -93,6 +93,22 @@ void main() {
       expect(SesoriNotice.fromJson(notice.toJson()), notice);
     });
 
+    test("round-trips a todoQuestion notice", () {
+      const notice = SesoriNotice.todoQuestion(
+        todoId: "todo-a",
+        todoTitle: "Sign the contract",
+        question: "Which pen?",
+      );
+
+      expect(notice.toJson(), {
+        "kind": "todoQuestion",
+        "todoId": "todo-a",
+        "todoTitle": "Sign the contract",
+        "question": "Which pen?",
+      });
+      expect(SesoriNotice.fromJson(notice.toJson()), notice);
+    });
+
     test("round-trips a dutyFired notice", () {
       const notice = SesoriNotice.dutyFired(dutyName: "Daily audit", itemName: "Audit pricing", subtaskCount: 2);
       final json = jsonDecode(jsonEncode(notice)) as Map<String, dynamic>;

@@ -133,7 +133,6 @@ export "src/widgets/home_computer_button.dart";
 export "src/widgets/linked_computer_alerts.dart";
 export "src/widgets/markdown_styles.dart";
 export "src/widgets/other_computers_card.dart";
-export "src/widgets/pending_archive_alerts.dart";
 export "src/widgets/remote_failure_view.dart";
 export "src/widgets/rename_sheet.dart";
 export "src/widgets/sesori_background_widget.dart";

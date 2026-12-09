@@ -6,12 +6,10 @@ import "../cubits/new_session/new_session_cubit.dart";
 import "../cubits/new_session/new_session_purpose.dart";
 import "../cubits/scheduled_task_editor/scheduled_task_editor_cubit.dart";
 import "../cubits/session_detail/session_detail_cubit.dart";
-import "../cubits/session_list/session_actions_cubit.dart";
 import "../cubits/session_search/session_search_cubit.dart";
 import "../foundation/platform/device_time_zone_source.dart";
 import "../platform/lifecycle_source.dart";
 import "../platform/notification_canceller.dart";
-import "../repositories/archive_after_send_preference_storage.dart";
 import "../repositories/composer_draft_repository.dart";
 import "../repositories/dedicated_worktree_preference_store.dart";
 import "../repositories/permission_repository.dart";
@@ -30,7 +28,6 @@ import "../services/plugin_management_service.dart";
 import "../services/product_analytics_service.dart";
 import "../services/project_inventory_service.dart";
 import "../services/session_abort_service.dart";
-import "../services/session_action_service.dart";
 import "../services/session_approval_service.dart";
 import "../services/session_auto_continuation_service.dart";
 import "../services/session_detail_load_service.dart";
@@ -77,18 +74,7 @@ SessionDetailCubit createSessionDetailCubit({
     sessionLaunchService: locator<SessionLaunchService>(),
     fileReferenceOpenService: locator<FileReferenceOpenService>(),
     composerRestore: locator<MessageComposerRestoreService>(),
-    actionService: locator<SessionActionService>(),
     window: window,
-  );
-}
-
-/// The session actions a session page offers.
-SessionActionsCubit createSessionActionsCubit({required GetIt locator}) {
-  return SessionActionsCubit(
-    actionService: locator<SessionActionService>(),
-    abortService: locator<SessionAbortService>(),
-    feedbackPromptService: locator<FeedbackPromptService>(),
-    archiveAfterSendStorage: locator<ArchiveAfterSendPreferenceStorage>(),
   );
 }
 

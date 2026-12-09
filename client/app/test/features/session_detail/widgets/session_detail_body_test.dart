@@ -88,7 +88,6 @@ Widget _buildApp({
   PendingPageCubitFactory? createPendingPageCubit,
   SessionDetailPageChrome? pageChrome,
   SideChatOpener? openSideChat,
-  bool offersFork = true,
 }) {
   final imageClipboard = GetIt.instance<ImageClipboard>();
   final router = GoRouter(
@@ -135,7 +134,6 @@ Widget _buildApp({
             openExternalLink: ({required url, required mode}) async => false,
             openSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) {},
             child: SessionDetailBody(
-              offersFork: offersFork,
               projectId: "project-1",
               sessionId: "session-1",
               sessionTitle: "Session",
@@ -459,6 +457,43 @@ void main() {
     expect(find.byKey(const Key("session-auto-continuation-disable")), findsNothing);
   });
 
+  testWidgets("the glass bar menu opens a recurring task's past runs", (tester) async {
+    final state = _loadedState(pendingQuestions: const [], pendingPermissions: const []);
+    when(() => cubit.state).thenReturn(state);
+    whenListen(cubit, const Stream<SessionDetailState>.empty(), initialState: state);
+    final run = testConstSession.copyWith(
+      scheduledTask: const SessionScheduledTaskMark(
+        taskId: "task-1",
+        name: "Nightly triage",
+        kind: ScheduledTaskKind.recurring,
+      ),
+    );
+    final opened = <String>[];
+    final dispatcher = SessionListActionDispatcher(
+      openTaskRuns: ({required context, required taskId}) => opened.add(taskId),
+    );
+
+    await tester.pumpWidget(
+      _buildApp(
+        cubit: cubit,
+        menuEntriesBuilder: ({required context, required session, required isBusy}) =>
+            dispatcher.sessionMenuEntries(context: context, session: run, surfaceEntries: const []),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const Key("session-detail-more")));
+    await tester.pumpAndSettle();
+
+    expect(find.text("Rename"), findsNothing);
+    expect(find.text("Archive"), findsNothing);
+    expect(find.text("Delete"), findsNothing);
+    expect(find.text("Mark as unread"), findsNothing);
+    await tester.tap(find.text("Past runs"));
+    await tester.pumpAndSettle();
+
+    expect(opened, ["task-1"]);
+  });
+
   testWidgets("a child session exposes shell-provided read-only menu entries", (tester) async {
     final state = _loadedState(pendingQuestions: const [], pendingPermissions: const []).copyWith(
       session: testConstSession.copyWith(id: "child-session", parentID: "parent-session"),
@@ -470,7 +505,7 @@ void main() {
       _buildApp(
         cubit: cubit,
         readOnly: true,
-        menuEntriesBuilder: ({required context, required session, required isBusy, required canFork}) => [
+        menuEntriesBuilder: ({required context, required session, required isBusy}) => [
           PregoMenuItem(
             leadingIcon: TablerRegular.plug,
             title: "MCP",
@@ -7265,79 +7300,6 @@ void main() {
       expect(find.text("Retry"), findsNothing);
       await tester.tap(find.text("Remove"));
       verify(() => cubit.removeFailedSend()).called(1);
-    });
-  });
-
-  group("Fork from here", () {
-    MessageWithParts textMessage({required String id, required bool user, required String text}) => MessageWithParts(
-      info: user
-          ? Message.user(
-              invocation: null,
-              handoff: null,
-              promptId: null,
-              id: id,
-              sessionID: "session-1",
-              agent: null,
-              time: null,
-            )
-          : Message.assistant(
-              id: id,
-              sessionID: "session-1",
-              agent: null,
-              modelID: null,
-              providerID: null,
-              time: null,
-              notice: null,
-            ),
-      parts: [MessagePart.text(id: "$id-part", sessionID: "session-1", messageID: id, text: text)],
-    );
-
-    Future<void> pumpForkingSession(WidgetTester tester, {required bool offersFork}) async {
-      final state = _loadedState(
-        pendingQuestions: const [],
-        pendingPermissions: const [],
-        messages: [
-          textMessage(id: "prompt", user: true, text: "Fix the build"),
-          textMessage(id: "reply", user: false, text: "Fixed it"),
-        ],
-      ).copyWith(supportsFork: true);
-      when(() => cubit.state).thenReturn(state);
-      whenListen(cubit, const Stream<SessionDetailState>.empty(), initialState: state);
-      await tester.pumpWidget(
-        PregoInteractionScope(
-          mode: PregoInteractionMode.pointer,
-          child: _buildApp(cubit: cubit, offersFork: offersFork),
-        ),
-      );
-      await tester.pumpAndSettle();
-    }
-
-    Future<void> rightClick(WidgetTester tester, String text) async {
-      await tester.tapAt(tester.getCenter(find.text(text)), buttons: kSecondaryButton, kind: PointerDeviceKind.mouse);
-      await tester.pumpAndSettle();
-    }
-
-    testWidgets("a 1.x session page offers it on a prompt and a reply", (tester) async {
-      await pumpForkingSession(tester, offersFork: true);
-
-      await rightClick(tester, "Fix the build");
-      expect(find.text("Fork from here"), findsOneWidget);
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
-      await rightClick(tester, "Fixed it");
-      expect(find.text("Fork from here"), findsOneWidget);
-    });
-
-    testWidgets("Sesori's chat offers no fork, even when its harness forks", (tester) async {
-      await pumpForkingSession(tester, offersFork: false);
-
-      await rightClick(tester, "Fix the build");
-      expect(find.text("Copy"), findsWidgets);
-      expect(find.text("Fork from here"), findsNothing);
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
-      await rightClick(tester, "Fixed it");
-      expect(find.text("Fork from here"), findsNothing);
     });
   });
 

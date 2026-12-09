@@ -12,6 +12,7 @@ class FirebaseFeedbackPromptConfigSource({
 }) implements FeedbackPromptConfigSource {
   @override
   Future<FeedbackPromptConfigValues> fetchValues() async => (
+    enabled: await _remoteConfigClient.getBool(config: BoolRemoteConfig.feedbackPromptEnabled),
     interactionThreshold: await _remoteConfigClient.getInt(config: IntRemoteConfig.feedbackPromptInteractionThreshold),
     cooldownDays: await _remoteConfigClient.getInt(config: IntRemoteConfig.feedbackPromptCooldownDays),
   );

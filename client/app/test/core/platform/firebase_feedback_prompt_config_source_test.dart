@@ -28,25 +28,37 @@ void main() {
     when(() => remoteConfig.setDefaults(any())).thenAnswer((_) async {});
     when(() => remoteConfig.setConfigSettings(any())).thenAnswer((_) async {});
     when(() => remoteConfig.fetchAndActivate()).thenAnswer((_) async => true);
+    when(
+      () => remoteConfig.getValue(BoolRemoteConfig.feedbackPromptEnabled.key),
+    ).thenReturn(RemoteConfigValue("false".codeUnits, ValueSource.valueRemote));
     when(() => remoteConfig.getInt(IntRemoteConfig.feedbackPromptInteractionThreshold.key)).thenReturn(2);
     when(() => remoteConfig.getInt(IntRemoteConfig.feedbackPromptCooldownDays.key)).thenReturn(1);
   });
 
   test("fetches with a short timeout, then reads the activated values", () async {
-    expect(await source.fetchValues(), (interactionThreshold: 2, cooldownDays: 1));
+    expect(await source.fetchValues(), (enabled: false, interactionThreshold: 2, cooldownDays: 1));
 
     final settings = verify(() => remoteConfig.setConfigSettings(captureAny())).captured.single as RemoteConfigSettings;
     expect(settings.fetchTimeout, const Duration(seconds: 3));
     verifyInOrder([
       () => remoteConfig.fetchAndActivate(),
+      () => remoteConfig.getValue(BoolRemoteConfig.feedbackPromptEnabled.key),
       () => remoteConfig.getInt(IntRemoteConfig.feedbackPromptInteractionThreshold.key),
       () => remoteConfig.getInt(IntRemoteConfig.feedbackPromptCooldownDays.key),
     ]);
   });
 
+  test("reads the switch as on when the console leaves it blank", () async {
+    when(
+      () => remoteConfig.getValue(BoolRemoteConfig.feedbackPromptEnabled.key),
+    ).thenReturn(RemoteConfigValue("".codeUnits, ValueSource.valueRemote));
+
+    expect((await source.fetchValues()).enabled, isTrue);
+  });
+
   test("reads the values activated on an earlier launch when the fetch fails", () async {
     when(() => remoteConfig.fetchAndActivate()).thenThrow(StateError("offline"));
 
-    expect(await source.fetchValues(), (interactionThreshold: 2, cooldownDays: 1));
+    expect(await source.fetchValues(), (enabled: false, interactionThreshold: 2, cooldownDays: 1));
   });
 }

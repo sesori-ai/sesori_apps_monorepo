@@ -41,7 +41,7 @@ class const DesktopSessionDetailScreen({
   required final AppRouteDef expectedDetailRoute,
 
   /// False where the page around the session has its own toolbar, such as
-  /// Sesori's home around its chat, which also offers no Fork from here.
+  /// Sesori's home around its chat.
   required final bool hasToolbar,
 }) extends StatelessWidget {
   @override
@@ -55,11 +55,6 @@ class const DesktopSessionDetailScreen({
             sessionId: sessionId,
             projectId: projectId,
           ),
-        ),
-        // The toolbar's session actions run through the same dispatcher as a
-        // row's menu.
-        BlocProvider(
-          create: (context) => createSessionActionsCubit(locator: getIt),
         ),
       ],
       // The whole pane takes drops, for the composer inside it.
@@ -220,8 +215,6 @@ class const DesktopSessionDetailView({
                 headerBuilder: hasToolbar ? _buildToolbar : _noToolbar,
               ),
               menuEntriesBuilder: null,
-              // Only Sesori's chat drops the toolbar, and 2.0 forks nothing.
-              offersFork: hasToolbar,
             ),
             panel,
           ],
@@ -334,10 +327,7 @@ class const DesktopSessionDetailView({
                   ? const []
                   : sessionActions.sessionMenuEntries(
                       context: context,
-                      actions: context.read<SessionActionsCubit>(),
                       session: session,
-                      isRunning: isBusy,
-                      canFork: context.read<SessionActionsCubit>().canFork(session: session),
                       surfaceEntries: [
                         if (state.offersMcp)
                           PregoMenuItem(

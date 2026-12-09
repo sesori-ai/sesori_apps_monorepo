@@ -21,11 +21,6 @@ import "package:theme_prego/module_prego.dart";
 
 class _MockSessionDetailCubit() extends MockCubit<SessionDetailState> implements SessionDetailCubit;
 
-class _MockSessionActionsCubit() extends MockCubit<void> implements SessionActionsCubit {
-  @override
-  bool canFork({required Session session}) => false;
-}
-
 class _MockConnectionOverlayCubit() extends MockCubit<ConnectionOverlayState> implements ConnectionOverlayCubit;
 
 class _MockBridgeControlCubit() extends MockCubit<BridgeControlState> implements BridgeControlCubit;
@@ -70,10 +65,13 @@ class _MockComposerAttachmentDispatcher() extends Mock implements ComposerAttach
 class _MockSessionRepository() extends Mock implements SessionRepository;
 
 const _actions = SessionListActionDispatcher(
-  onSessionArchived: _archivedNothing,
-  openSession: _openNothing,
-  createSessionSearch: _searchNothing,
   openTaskRuns: _openNoTaskRuns,
+);
+
+const _recurringTask = SessionScheduledTaskMark(
+  taskId: "task-1",
+  name: "Nightly triage",
+  kind: ScheduledTaskKind.recurring,
 );
 
 const _question = SesoriQuestionAsked(
@@ -479,7 +477,6 @@ void main() {
 
   group("page", () {
     late _MockSessionDetailCubit cubit;
-    late _MockSessionActionsCubit actions;
     late List<String> openedParents;
     late MockSideChatRepository sideChats;
     late List<SideChatCubit> createdSideChats;
@@ -509,7 +506,6 @@ void main() {
       when(() => cubit.noticeStream).thenAnswer((_) => const Stream.empty());
       when(cubit.clearNotifications).thenReturn(null);
       when(() => cubit.composerDraft).thenReturn(ComposerDraft.typed(text: ""));
-      actions = _MockSessionActionsCubit();
       openedParents = [];
       sideChats = MockSideChatRepository();
       when(
@@ -589,7 +585,6 @@ void main() {
         MultiBlocProvider(
           providers: [
             BlocProvider<SessionDetailCubit>.value(value: cubit),
-            BlocProvider<SessionActionsCubit>.value(value: actions),
             // The shell's connection pill, over the page as in the cockpit.
             BlocProvider<ConnectionOverlayCubit>.value(value: overlay),
             BlocProvider<BridgeControlCubit>.value(value: bridge),
@@ -845,8 +840,8 @@ void main() {
     });
 
     testWidgets("leaves MCP out of the menu for a harness that answers no MCP for a session", (tester) async {
-      // A top-level session, so its menu still lists Merge into.
-      final root = _session.copyWith(parentID: null);
+      // A recurring task's run, so its menu still lists Past runs.
+      final root = _session.copyWith(parentID: null, scheduledTask: _recurringTask);
       await pumpPage(
         tester,
         session: root,
@@ -855,11 +850,13 @@ void main() {
       await tester.tap(find.byKey(const Key("desktop-session-page-more")));
       await tester.pumpAndSettle();
       expect(find.text("MCP"), findsNothing);
-      expect(find.text("Merge into…"), findsOneWidget);
+      expect(find.text("Past runs"), findsOneWidget);
     });
 
-    testWidgets("offers the session's remaining actions, without the session list's", (tester) async {
-      final root = _session.copyWith(parentID: null);
+    testWidgets("offers MCP and a recurring task's Past runs, and none of the removed session actions", (
+      tester,
+    ) async {
+      final root = _session.copyWith(parentID: null, scheduledTask: _recurringTask);
       await pumpPage(
         tester,
         session: root,
@@ -869,7 +866,10 @@ void main() {
       await tester.tap(find.byKey(const Key("desktop-session-page-more")));
       await tester.pumpAndSettle();
 
-      expect(find.text("Merge into…"), findsOneWidget);
+      expect(find.text("MCP"), findsOneWidget);
+      expect(find.text("Past runs"), findsOneWidget);
+      expect(find.text("Merge into…"), findsNothing);
+      expect(find.text("Fork"), findsNothing);
       expect(find.text("Rename"), findsNothing);
       expect(find.text("Archive"), findsNothing);
       expect(find.text("Delete"), findsNothing);
@@ -941,7 +941,7 @@ void main() {
         await tester.tap(find.byKey(const Key("desktop-session-page-more")));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
-        expect(find.text("Merge into…"), findsOneWidget);
+        expect(find.text("MCP"), findsOneWidget);
       });
 
       testWidgets("the panel's bottom edge follows the composer as a draft grows and folds", (tester) async {
@@ -1206,15 +1206,5 @@ void main() {
     });
   });
 }
-
-void _openNothing({required String projectId, required String projectName, required Session session}) {}
-
-SessionSearchCubit _searchNothing({
-  required SessionWindowService window,
-  required ProjectInventoryService projectInventory,
-  required String? excludedSessionId,
-}) => throw UnimplementedError("These tests do not send sessions");
-
-void _archivedNothing({required BuildContext context, required String sessionId}) {}
 
 void _openNoTaskRuns({required BuildContext context, required String taskId}) {}

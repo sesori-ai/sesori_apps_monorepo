@@ -330,7 +330,6 @@ List<RouteBase> _buildAppRoutes({required GlobalKey<NavigatorState> signedInNavi
           createProjectInventory: getIt.call<ProjectInventoryService>,
           createSessionWindow: ({required mode, required projectInventory}) =>
               getIt<SessionWindowService>(param1: mode, param2: projectInventory),
-          sessionCleanupService: getIt<SessionCleanupService>(),
           sessionLaunchService: getIt<SessionLaunchService>(),
           connectionService: getIt<ConnectionService>(),
           pullRequestWatchRepository: getIt<PullRequestWatchRepository>(),
@@ -559,17 +558,6 @@ ShellRoute buildHarnessSettingsRoute() {
   );
 }
 
-/// Leaves an archived session's page when that session is still the current
-/// location, back to Sesori's home.
-void closeArchivedSessionRoute({required BuildContext context, required String sessionId}) {
-  // Archiving can finish outside a route-local context. Inspect the current
-  // router location, including any navigation while the request was in flight.
-  // ignore: no_slop_linter/avoid_raw_go_router, reads current route state; navigation below uses the typed extension
-  final routeState = GoRouter.of(context).state;
-  if (routeState.pathParameters[sessionIdPathParam] != sessionId) return;
-  context.goRoute(const AppRoute.sesori());
-}
-
 /// Goes back to the session a page came from, such as a fork's origin: back
 /// when its page is the one below, so going there and back never piles pages
 /// up; otherwise [route], that session's page, opens over this one.
@@ -600,35 +588,9 @@ void returnToSessionRoute({
   }
 }
 
-/// Opens the session a send went into, from an alert that can outlive the
-/// page that sent.
-void openSentSession({required String projectId, required String projectName, required Session session}) {
-  final route = AppRoute.sessionDetail(
-    projectId: projectId,
-    projectName: projectName,
-    sessionId: session.id,
-    sessionTitle: session.title,
-    readOnly: false,
-  );
-  // ignore: no_slop_linter/avoid_raw_go_router, an alert's action has no route-local context
-  unawaited(appRouter.push<void>(route.buildPath()));
-}
-
 /// Opens a recurring task's page over the list or session it was asked from.
 void openTaskRuns({required BuildContext context, required String taskId}) =>
     unawaited(context.pushRoute<void>(AppRoute.scheduledTaskDetail(taskId: taskId)));
-
-/// The send sheet's session search.
-SessionSearchCubit createSendSessionSearch({
-  required SessionWindowService window,
-  required ProjectInventoryService projectInventory,
-  required String? excludedSessionId,
-}) => createSessionSearchCubit(
-  locator: getIt,
-  window: window,
-  projectInventory: projectInventory,
-  excludedSessionId: excludedSessionId,
-);
 
 HarnessSettingsChrome _harnessChrome({required HarnessSettingsPresentation presentation}) => switch (presentation) {
   HarnessSettingsPresentation.modal => HarnessSettingsChrome.modal,

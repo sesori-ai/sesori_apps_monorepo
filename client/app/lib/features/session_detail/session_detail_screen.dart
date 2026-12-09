@@ -103,10 +103,6 @@ class const _SessionDetailProviders({
             projectId: projectId,
           ),
         ),
-        // Lazy: only the live page's menu actions run on it.
-        BlocProvider(
-          create: (context) => createSessionActionsCubit(locator: getIt),
-        ),
       ],
       child: SessionDetailActivityOwner(
         routeSource: getIt<RouteSource>(),
@@ -120,11 +116,8 @@ class const _SessionDetailProviders({
   }
 }
 
-/// The open page's actions. A send that archives the session leaves its page.
+/// The open page's actions.
 const _sessionActions = SessionListActionDispatcher(
-  onSessionArchived: closeArchivedSessionRoute,
-  openSession: openSentSession,
-  createSessionSearch: createSendSessionSearch,
   openTaskRuns: openTaskRuns,
 );
 
@@ -250,10 +243,8 @@ class const _MobileSessionDetailBody({
             ? null
             : () => context.canPop() ? context.pop() : context.goRoute(const AppRoute.sesori()),
         pageChrome: pageChrome,
-        // Only Sesori's chat sits inside another page, and 2.0 forks nothing.
-        offersFork: pageChrome == null,
         // Read-only views retain read-only inventory without session mutations.
-        menuEntriesBuilder: ({required context, required session, required isBusy, required canFork}) {
+        menuEntriesBuilder: ({required context, required session, required isBusy}) {
           final pageEntries = [
             if (context.read<SessionDetailCubit>().state.offersMcp)
               PregoMenuItem(
@@ -277,25 +268,10 @@ class const _MobileSessionDetailBody({
                 },
               ),
           ];
-          // An archived session still forks, and offers nothing else.
-          final archived = context.read<SessionDetailCubit>().state.sessionArchived(session: session);
-          if (readOnly || archived || session.parentID != null) {
-            return [
-              ...pageEntries,
-              ?_sessionActions.forkMenuEntry(
-                context: context,
-                actions: context.read<SessionActionsCubit>(),
-                session: session,
-                canFork: canFork,
-              ),
-            ];
-          }
+          if (readOnly || session.parentID != null) return pageEntries;
           return _sessionActions.sessionMenuEntries(
             context: context,
-            actions: context.read<SessionActionsCubit>(),
             session: session,
-            isRunning: isBusy,
-            canFork: canFork,
             surfaceEntries: pageEntries,
           );
         },

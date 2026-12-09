@@ -108,14 +108,10 @@ void _registerListServices({
   }
   getIt.registerFactory<SessionActionService>(
     () => SessionActionService(
-      sendTracker: SessionSendTracker(),
       sessionRepository: getIt<SessionRepository>(),
       sessionCleanupService: getIt<SessionCleanupService>(),
       sessionUnseenTracker: getIt<SessionUnseenTracker>(),
       failureReporter: getIt<FailureReporter>(),
-      selectedComputerService: FakeSelectedComputerService(),
-      productAnalyticsService: getIt<ProductAnalyticsService>(),
-      pluginRepository: MockPluginRepository(),
     ),
   );
   // The session cubits count good interactions toward the rating sheet.
@@ -203,7 +199,6 @@ Widget testHome() {
     createProjectInventory: getIt.call<ProjectInventoryService>,
     createSessionWindow: ({required mode, required projectInventory}) =>
         getIt<SessionWindowService>(param1: mode, param2: projectInventory),
-    sessionCleanupService: SessionCleanupService(repository: MockSessionRepository()),
     sessionLaunchService: idleSessionLaunchService(),
     connectionService: getIt<ConnectionService>(),
     alertNavigatorKey: null,
