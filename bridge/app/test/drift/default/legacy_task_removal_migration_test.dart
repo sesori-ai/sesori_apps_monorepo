@@ -15,7 +15,7 @@ void main() {
         [id, id, "codex", 1, archivedAt],
       );
     }
-    for (final (id, completedAt) in [("daily", null), ("done", 40)]) {
+    for (final (id, completedAt) in [("daily", null), ("done", 40), ("kept", null)]) {
       raw.execute(
         "INSERT INTO scheduled_tasks (id, name, prompt_json, project_id, plugin_id, fast_mode, dedicated_worktree, "
         "schedule_json, time_zone, missed_run_policy, run_mode, auto_compact, approval_mode, enabled, completed_at, "
@@ -31,6 +31,12 @@ void main() {
     raw.execute(
       "INSERT INTO sesori_duties (id, profile_id, name, cadence_json, work_template_json, enabled, needs_reassignment, "
       "created_at, updated_at) VALUES ('duty-1', 'main', 'Adopted', '{}', '{\"command\":null}', 1, 1, 1, 1)",
+    );
+    // A duty of the same name survives on main, so main is not told about
+    // "Task kept"; work, which has no such duty, is.
+    raw.execute(
+      "INSERT INTO sesori_duties (id, profile_id, name, cadence_json, work_template_json, enabled, needs_reassignment, "
+      "created_at, updated_at) VALUES ('duty-2', 'main', 'Task kept', '{}', '{}', 1, 1, 1, 1)",
     );
     // Duties with a command were adopted from 1.x tasks: all go, and each joins
     // its profile's notice unless the profile is archived or the task is
@@ -58,7 +64,7 @@ void main() {
         (await database.customSelect("SELECT COUNT(*) AS c FROM $table").getSingle()).read<int>("c");
     expect(await count("scheduled_tasks"), 0);
     expect(await count("scheduled_task_runs"), 0);
-    expect(await count("sesori_duties"), 1);
+    expect(await count("sesori_duties"), 2);
     final removals = await database
         .customSelect(
           "SELECT profile_id, task_id, name, schedule_json, time_zone FROM legacy_task_removals "
@@ -80,6 +86,7 @@ void main() {
         ("main", "cmd-1", "Nightly build", '{"type":"weekly"}', "Europe/London"),
         ("main", "daily", "Task daily", '{"type":"daily"}', "Europe/Bucharest"),
         ("work", "daily", "Task daily", '{"type":"daily"}', "Europe/Bucharest"),
+        ("work", "kept", "Task kept", '{"type":"daily"}', "Europe/Bucharest"),
       ],
     );
   });

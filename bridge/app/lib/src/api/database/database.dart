@@ -12,6 +12,7 @@ import "../../foundation/data_directory_hardening.dart";
 import "converters/agent_model_converter.dart";
 import "converters/pending_page_converter.dart";
 import "daos/catalog_hydrations_dao.dart";
+import "daos/legacy_task_removal_dao.dart";
 import "daos/projects_dao.dart";
 import "daos/session_dao.dart";
 import "database.steps.dart";
@@ -484,43 +485,9 @@ class AppDatabase(super.e) extends _$AppDatabase {
       from39To40: (m, schema) => transaction(() async {
         // 2.0 drops the 1.x scheduled tasks: every one is deleted here, once,
         // and each active profile keeps the ones that had runs left until its
-        // orchestrator is told. Foreign keys are off while migrating, so the
-        // runs and the sessions' task links are cleared by hand.
+        // orchestrator is told.
         await m.createTable(schema.legacyTaskRemovals);
-        await customStatement("""
-            INSERT OR IGNORE INTO legacy_task_removals (profile_id, task_id, name, schedule_json, time_zone)
-            SELECT p.id, t.id, t.name, t.schedule_json, t.time_zone
-            FROM scheduled_tasks t CROSS JOIN sesori_profiles p
-            WHERE t.completed_at IS NULL AND p.archived_at IS NULL
-          """);
-        final untold = await customSelect(
-          "SELECT COUNT(*) AS c FROM scheduled_tasks WHERE completed_at IS NULL "
-          "AND NOT EXISTS (SELECT 1 FROM sesori_profiles WHERE archived_at IS NULL)",
-        ).getSingle();
-        if (untold.read<int>("c") case final count when count > 0) {
-          Log.i("Deleted $count 1.x scheduled tasks with no Sesori profile to tell");
-        }
-        // Duties with a command were only ever adopted from 1.x tasks, in
-        // internal builds; they go too and join the same notice, unless their
-        // task is already listed under the same name.
-        await customStatement(r"""
-            INSERT OR IGNORE INTO legacy_task_removals (profile_id, task_id, name, schedule_json, time_zone)
-            SELECT d.profile_id, d.id, d.name, json_extract(d.cadence_json, '$.schedule'),
-              json_extract(d.cadence_json, '$.timeZone')
-            FROM sesori_duties d JOIN sesori_profiles p ON p.id = d.profile_id
-            WHERE json_extract(d.work_template_json, '$.command') IS NOT NULL
-              AND json_extract(d.cadence_json, '$.schedule') IS NOT NULL
-              AND p.archived_at IS NULL
-              AND NOT EXISTS (
-                SELECT 1 FROM legacy_task_removals r WHERE r.profile_id = d.profile_id AND r.name = d.name
-              )
-          """);
-        await customStatement(
-          r"DELETE FROM sesori_duties WHERE json_extract(work_template_json, '$.command') IS NOT NULL",
-        );
-        await customStatement("UPDATE sessions_table SET scheduled_task_id = NULL WHERE scheduled_task_id IS NOT NULL");
-        await customStatement("DELETE FROM scheduled_task_runs");
-        await customStatement("DELETE FROM scheduled_tasks");
+        await LegacyTaskRemovalDao(database: this).removeLegacyTasks();
         // Only adopting 1.x tasks marked duties as needing an owner.
         await m.alterTable(TableMigration(schema.sesoriDuties));
       }),
