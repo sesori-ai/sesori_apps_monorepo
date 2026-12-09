@@ -791,109 +791,118 @@ class const _PageBody({
               SliverPadding(
                 padding: const EdgeInsets.all(PregoSpacing.xl),
                 sliver: SliverToBoxAdapter(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // The title is the page's largest, boldest text; the
-                      // intro and bodies are muted and the section headings
-                      // small labels, so each question is what the eye lands on.
-                      // The title and intro, and each section's heading and
-                      // body, are one selection, so one drag copies across them.
-                      PregoReadableSelectionArea(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Text(
-                              page.title,
-                              key: const Key("question-page-title"),
-                              style: prego.textTheme.textXl.bold.copyWith(color: prego.colors.textPrimary),
-                            ),
-                            if (intro != null) ...[
-                              const SizedBox(height: PregoSpacing.md),
-                              QuestionPageMarkdown(
-                                key: const Key("question-page-intro"),
-                                data: intro,
-                                textStyle: questionPageBodyStyle(prego: prego),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                      for (final (sectionIndex, section) in page.sections.indexed) ...[
-                        const SizedBox(height: PregoSpacing.x3l),
-                        if (section.heading != null || section.body != null)
+                  // One selection over the page's text, so a drag runs from one
+                  // body into the next; the options, fields and the rest stay
+                  // out of it.
+                  child: PregoReadableSelectionArea(
+                    child: PregoSelectionOnlyInNestedAreas(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // The title is the page's largest, boldest text; the
+                          // intro and bodies are muted and the section headings
+                          // small labels, so each question is what the eye lands on.
+                          // The title and intro, and each section's heading and
+                          // body, are selectable together.
                           PregoReadableSelectionArea(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                if (section.heading case final heading?) ...[
-                                  Text(
-                                    heading,
-                                    key: Key("question-page-section-heading-$sectionIndex"),
-                                    style: prego.textTheme.textSm.bold.copyWith(color: prego.colors.textTertiary),
-                                  ),
-                                  const SizedBox(height: PregoSpacing.sm),
-                                ],
-                                if (section.body case final body?) ...[
+                                Text(
+                                  page.title,
+                                  key: const Key("question-page-title"),
+                                  style: prego.textTheme.textXl.bold.copyWith(color: prego.colors.textPrimary),
+                                ),
+                                if (intro != null) ...[
+                                  const SizedBox(height: PregoSpacing.md),
                                   QuestionPageMarkdown(
-                                    data: body,
+                                    key: const Key("question-page-intro"),
+                                    data: intro,
                                     textStyle: questionPageBodyStyle(prego: prego),
                                   ),
-                                  const SizedBox(height: PregoSpacing.md),
                                 ],
                               ],
                             ),
                           ),
-                        for (final image in section.images) ...[
-                          QuestionPageImage(image: image, maxHeight: questionPageImageMaxHeight),
-                          const SizedBox(height: PregoSpacing.md),
-                        ],
-                        for (final (questionIndex, question) in section.questions.indexed) ...[
-                          const SizedBox(height: PregoSpacing.lg),
-                          QuestionPageQuestion(
-                            key: questionKeys[question.id] ??= GlobalKey(debugLabel: "question-page-${question.id}"),
-                            question: question,
-                            number: numbers[sectionIndex][questionIndex],
-                            answer: draft.answers[question.id],
-                            enabled: enabled,
-                            issue: switch ((flagged.contains(question.id), draft.answers[question.id]?.value)) {
-                              (false, _) => null,
-                              (true, null) => QuestionPageIssue.needsAnswer,
-                              (true, _) => QuestionPageIssue.refused,
-                            },
-                            answerController: answerField(question.id),
-                            noteController: noteField(question.id),
-                            showsNote: !readOnly || draft.answers[question.id]?.note != null,
+                          for (final (sectionIndex, section) in page.sections.indexed) ...[
+                            const SizedBox(height: PregoSpacing.x3l),
+                            if (section.heading != null || section.body != null)
+                              PregoReadableSelectionArea(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: [
+                                    if (section.heading case final heading?) ...[
+                                      Text(
+                                        heading,
+                                        key: Key("question-page-section-heading-$sectionIndex"),
+                                        style: prego.textTheme.textSm.bold.copyWith(color: prego.colors.textTertiary),
+                                      ),
+                                      const SizedBox(height: PregoSpacing.sm),
+                                    ],
+                                    if (section.body case final body?) ...[
+                                      QuestionPageMarkdown(
+                                        data: body,
+                                        textStyle: questionPageBodyStyle(prego: prego),
+                                      ),
+                                      const SizedBox(height: PregoSpacing.md),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            for (final image in section.images) ...[
+                              QuestionPageImage(image: image, maxHeight: questionPageImageMaxHeight),
+                              const SizedBox(height: PregoSpacing.md),
+                            ],
+                            for (final (questionIndex, question) in section.questions.indexed) ...[
+                              const SizedBox(height: PregoSpacing.lg),
+                              QuestionPageQuestion(
+                                key: questionKeys[question.id] ??= GlobalKey(
+                                  debugLabel: "question-page-${question.id}",
+                                ),
+                                question: question,
+                                number: numbers[sectionIndex][questionIndex],
+                                answer: draft.answers[question.id],
+                                enabled: enabled,
+                                issue: switch ((flagged.contains(question.id), draft.answers[question.id]?.value)) {
+                                  (false, _) => null,
+                                  (true, null) => QuestionPageIssue.needsAnswer,
+                                  (true, _) => QuestionPageIssue.refused,
+                                },
+                                answerController: answerField(question.id),
+                                noteController: noteField(question.id),
+                                showsNote: !readOnly || draft.answers[question.id]?.note != null,
+                              ),
+                            ],
+                          ],
+                          // A read-only page shows the closing note only when one was
+                          // written; a submitting page keeps it so nothing moves. It
+                          // folds away when the page settles while open.
+                          QuestionPageFold(
+                            shown: !readOnly || draft.note != null,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                const SizedBox(height: PregoSpacing.x4l),
+                                Text(
+                                  loc.questionPageClosingNoteTitle,
+                                  style: prego.textTheme.textMd.bold.copyWith(color: prego.colors.textPrimary),
+                                ),
+                                const SizedBox(height: PregoSpacing.md),
+                                QuestionPageTextField(
+                                  key: const Key("question-page-closing-note"),
+                                  controller: closingNote,
+                                  hint: loc.questionPageClosingNoteHint,
+                                  enabled: enabled,
+                                  isFlagged: false,
+                                  minLines: 2,
+                                  onChanged: (note) => cubit.setNote(note: note),
+                                ),
+                              ],
+                            ),
                           ),
                         ],
-                      ],
-                      // A read-only page shows the closing note only when one was
-                      // written; a submitting page keeps it so nothing moves. It
-                      // folds away when the page settles while open.
-                      QuestionPageFold(
-                        shown: !readOnly || draft.note != null,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            const SizedBox(height: PregoSpacing.x4l),
-                            Text(
-                              loc.questionPageClosingNoteTitle,
-                              style: prego.textTheme.textMd.bold.copyWith(color: prego.colors.textPrimary),
-                            ),
-                            const SizedBox(height: PregoSpacing.md),
-                            QuestionPageTextField(
-                              key: const Key("question-page-closing-note"),
-                              controller: closingNote,
-                              hint: loc.questionPageClosingNoteHint,
-                              enabled: enabled,
-                              isFlagged: false,
-                              minLines: 2,
-                              onChanged: (note) => cubit.setNote(note: note),
-                            ),
-                          ],
-                        ),
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),

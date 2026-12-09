@@ -274,30 +274,26 @@ void main() {
   testWidgets("the title, intro, headings and bodies are selectable, and options keep their tap", (tester) async {
     await pumpScreen(tester, state: editing(draft: PageDraft.empty));
 
-    SelectionArea areaOf(Finder text) =>
-        tester.widget<SelectionArea>(find.ancestor(of: text, matching: find.byType(SelectionArea)));
+    // The page has one area over all of it; selectable text also sits in an
+    // area nested in it, which the page's area alone does not select.
+    Finder areas(Finder text) => find.ancestor(of: text, matching: find.byType(PregoReadableSelectionArea));
+    PregoReadableSelectionArea nestedAreaOf(Finder text) => tester.widget(areas(text).first);
     final title = find.byKey(const Key("question-page-title"));
     final intro = find.textContaining("Fixture intro", findRichText: true);
     final heading = find.byKey(const Key("question-page-section-heading-0"));
     final sectionBody = find.textContaining("Fixture section", findRichText: true);
-    expect(areaOf(title), same(areaOf(intro)), reason: "one drag copies from the title into the intro");
-    expect(areaOf(heading), same(areaOf(sectionBody)), reason: "one drag copies from a heading into its body");
+    final questionBody = find.textContaining("Pick", findRichText: true);
+    for (final text in [title, intro, heading, sectionBody, questionBody]) {
+      expect(areas(text), findsNWidgets(2), reason: "selectable text sits in an area nested in the page's one");
+    }
+    expect(nestedAreaOf(title), same(nestedAreaOf(intro)));
+    expect(nestedAreaOf(heading), same(nestedAreaOf(sectionBody)));
     expect(
-      find.ancestor(
-        of: find.textContaining("Pick", findRichText: true),
-        matching: find.byType(SelectionArea),
-      ),
+      areas(find.textContaining("5% first", findRichText: true)),
       findsOneWidget,
-      reason: "a question's body is selectable",
+      reason: "an option's description is only under the page's area, so a tap on it picks the option",
     );
-    expect(
-      find.ancestor(
-        of: find.textContaining("5% first", findRichText: true),
-        matching: find.byType(SelectionArea),
-      ),
-      findsNothing,
-      reason: "a tap on an option's description picks the option",
-    );
+    expect(find.byType(PregoSelectionOnlyInNestedAreas), findsOneWidget);
   });
 
   for (final (scale, designSystem) in [
