@@ -529,7 +529,13 @@ These PRs are almost all deletions, and several are well over 1,500 lines (`sess
     - 28 Adapt: each agent's wake-ups show on its Work tab. 35 Adapt: the MCP inventory moves under Settings › Harnesses.
     - 31: an MCP sign-in becomes a special To-do that completes the OAuth in the app. How harness questions, permissions and forms in agent sessions reach the user is being asked again.
     - 22 (model/effort picker) is being asked again. Hold any removal that touches 22, or the forms part of 31.
-    - Step 25 merges only after the tool for sessions started outside Sesori (5). Step 27 (#3102) merges only after 1.x tasks are adopted as duties at every bridge start, so no task keeps running unseen.
+  - **Page 3/4 answers (2026-12-09):**
+    - Drop: 39, 40 (existing 1.x tasks are not migrated), 41, 42, 46 (the PR monitor is the only PR tracking), 47, 54.
+    - Keep: 43 (command tasks become script duties), 44, 45 (on the PRs entry), 49, 50, 52, 53, 55 (on Sesori's chat).
+    - 48 Adapt: the command palette indexes agents, profiles and panel tabs.
+    - 51: "restart when idle" goes. After "restart now", the bridge sends a continuation to every agent that was mid-turn (paused agents stay paused), and Sesori's own resume message names the agents that were resumed.
+    - Because 40 is Drop, step 27 has the bridge stop and delete every remaining 1.x task once on update. Each affected profile's orchestrator gets one notice listing them, and the setup-time adoption goes.
+    - Step 25 merges only after the tool for sessions started outside Sesori (5).
   - **First, and blocking release: 2.0 activation analytics.** Activation is defined by `session_created_with_message`, which 2.0 never sends, and 2.0 has no events of its own yet.
   - A tool for Sesori to retire an agent. The Agents screen already says Sesori retires agents.
   - Changing an agent's model after `create_agent`.
