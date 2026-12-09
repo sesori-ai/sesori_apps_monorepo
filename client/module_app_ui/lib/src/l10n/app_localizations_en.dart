@@ -5660,6 +5660,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriAgentRefreshFailed => 'Couldn\'t refresh this agent';
 
   @override
+  String get sesoriAgentsRefreshFailed => 'Couldn\'t refresh the agents';
+
+  @override
+  String get sesoriCalendarRefreshFailed => 'Couldn\'t refresh the calendar';
+
+  @override
   String get sesoriRefreshFailedReason => 'Your computer didn\'t answer. Showing what loaded last.';
 
   @override

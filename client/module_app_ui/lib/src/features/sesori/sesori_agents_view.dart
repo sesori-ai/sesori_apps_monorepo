@@ -33,6 +33,18 @@ class const _AgentsPage({
   required final void Function({required SesoriAgentSummary agent}) onOpenAgent,
   required final VoidCallback onOpenSesori,
 }) extends StatelessWidget {
+  /// A pull to refresh that fails while the page shows says so, and why.
+  Future<void> _refresh({required BuildContext context}) async {
+    final presenter = PregoPopupAlertPresenter.of(context);
+    final loc = context.loc;
+    if (await context.read<AgentsCubit>().refresh()) return;
+    presenter.show(
+      title: loc.sesoriAgentsRefreshFailed,
+      content: PregoPopupAlertContent(message: loc.sesoriRefreshFailedReason),
+      variant: PregoPopupAlertsNotificationsVariant.error,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
@@ -41,7 +53,7 @@ class const _AgentsPage({
     return PregoGlassScaffold(
       title: loc.sesoriAgents,
       titleKeptSuffix: null,
-      onRefresh: cubit.refresh,
+      onRefresh: () => _refresh(context: context),
       slivers: switch (state) {
         AgentsLoading() => const [
           SliverFillRemaining(hasScrollBody: false, child: Center(child: PregoActivityIndicator(color: null))),

@@ -40,6 +40,9 @@ class AgentsCubit({
   /// Bumped by every load, so only the newest one lands.
   int _loads = 0;
 
+  /// The newest load, whose outcome a load it replaced reports instead.
+  Future<bool>? _latest;
+
   /// The session activity last seen, to tell when a turn ends.
   late Map<String, Map<String, SessionActivityInfo>> _activity = _sseEventTracker.currentSessionActivity;
 
@@ -53,10 +56,12 @@ class AgentsCubit({
         .listen((_) => unawaited(_load()));
   }
 
-  /// Loads the list again, such as after a failed first load.
-  Future<void> refresh() async {
+  /// Loads the list again, such as after a failed first load. False when the
+  /// load failed while a list kept showing, for the page to say so; a failed
+  /// first load shows as [AgentsLoadFailed] instead.
+  Future<bool> refresh() {
     if (state is AgentsLoadFailed) emit(const AgentsState.loading());
-    await _load();
+    return _load();
   }
 
   void _onComputer(SesoriComputerState computer) {
@@ -77,6 +82,7 @@ class AgentsCubit({
     // its way belongs to the profile that closed.
     if (profile == null) {
       _loads++;
+      _latest = null;
       return;
     }
     unawaited(_load());
@@ -93,19 +99,27 @@ class AgentsCubit({
     if (activity.endsTurnOf(previous: previous, sessionIds: sessionIds)) unawaited(_load());
   }
 
-  Future<void> _load() async {
+  /// False when the load failed while a list kept showing.
+  Future<bool> _load() => _latest = _loadOnce();
+
+  Future<bool> _loadOnce() async {
     final profileId = _profile?.id;
-    if (profileId == null) return;
+    if (profileId == null) return true;
     final load = ++_loads;
     final roster = await _agentsService.loadRoster(profileId: profileId);
-    if (isClosed || load != _loads) return;
+    if (isClosed) return true;
+    // A newer load replaced this one; its outcome is the one that shows.
+    if (load != _loads) return await _latest ?? true;
     switch (roster) {
       case SuccessResponse(:final data):
         _roster = data;
         _emitLoaded();
+        return true;
       case ErrorResponse(:final error):
         logw("Could not load the agents of Sesori profile $profileId", error);
-        if (state is! AgentsLoaded) emit(const AgentsState.loadFailed());
+        if (state is AgentsLoaded) return false;
+        emit(const AgentsState.loadFailed());
+        return true;
     }
   }
 

@@ -280,4 +280,53 @@ void main() {
     await tester.tap(find.byKey(const Key("sesori-calendar-label-Shop")));
     verify(() => cubit.selectLabel(label: "Shop")).called(1);
   });
+
+  testWidgets("a pull to refresh of the agents that fails while they show says so", (tester) async {
+    final cubit = _MockAgentsCubit();
+    when(() => cubit.state).thenReturn(
+      AgentsState.loaded(
+        sesori: SesoriAgentActivity.idle(),
+        agents: [AgentsRow(agent: _seo, activity: SesoriAgentActivity.idle(), nextDueAt: null)],
+      ),
+    );
+    when(cubit.refresh).thenAnswer((_) async => false);
+    await tester.pumpWidget(
+      _app(
+        child: SesoriAgentsView(createCubit: () => cubit, onOpenAgent: ({required agent}) {}, onOpenSesori: () {}),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.fling(find.byType(CustomScrollView), const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+
+    verify(cubit.refresh).called(1);
+    expect(find.text("Couldn't refresh the agents"), findsOneWidget);
+    expect(find.text("Your computer didn't answer. Showing what loaded last."), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+  });
+
+  testWidgets("a pull to refresh of the calendar that fails while it shows says so", (tester) async {
+    final cubit = _MockCalendarCubit();
+    when(() => cubit.state).thenReturn(
+      CalendarState.loaded(
+        days: const [],
+        checks: [_uptime],
+        agentNames: const {"seo": "SEO"},
+        labels: const [],
+        label: null,
+      ),
+    );
+    when(cubit.refresh).thenAnswer((_) async => false);
+    await tester.pumpWidget(_app(child: SesoriCalendarView(createCubit: () => cubit)));
+    await tester.pumpAndSettle();
+
+    await tester.fling(find.byType(CustomScrollView), const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+
+    verify(cubit.refresh).called(1);
+    expect(find.text("Couldn't refresh the calendar"), findsOneWidget);
+    expect(find.text("Your computer didn't answer. Showing what loaded last."), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+  });
 }
