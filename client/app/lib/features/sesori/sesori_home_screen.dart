@@ -15,7 +15,7 @@ import "../../core/routing/app_router.dart";
 import "sesori_agents_screen.dart";
 
 /// Sesori's home: the first run on a computer without Sesori, then the chat
-/// with the open profile and its Questions and To-dos tabs.
+/// with the open profile and its Questions, To-dos and Pull requests tabs.
 ///
 /// [chatBuilder] builds the chat with a profile's orchestrator session; the
 /// router passes the session screen in, so this feature does not import it.
@@ -53,8 +53,17 @@ class const SesoriHomeScreen({
             connectionService: getIt<ConnectionService>(),
           ),
         ),
+        // The Pull requests tab, and whether the profile has any for it to
+        // show.
+        BlocProvider(
+          create: (_) => SesoriPullRequestsCubit(
+            profileService: getIt<SesoriProfileService>(),
+            agentsService: getIt<SesoriAgentsService>(),
+            connectionService: getIt<ConnectionService>(),
+          ),
+        ),
       ],
-      child: _SesoriHomeView(
+      child: SesoriHomeView(
         chatBuilder: chatBuilder,
         onSwitchComputer: onSwitchComputer,
         onManageComputers: onManageComputers,
@@ -65,7 +74,10 @@ class const SesoriHomeScreen({
 
 typedef SesoriChatBuilder = Widget Function({required String projectId, required String sessionId});
 
-class const _SesoriHomeView({
+/// Sesori's home below the cubits [SesoriHomeScreen] provides.
+@visibleForTesting
+class const SesoriHomeView({
+  super.key,
   required final SesoriChatBuilder chatBuilder,
   required final ComputerSwitchCallback onSwitchComputer,
   required final HomeAction onManageComputers,
@@ -264,6 +276,13 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
     final counts = widget.counts;
     final orchestrator = profile.orchestrator;
     final media = MediaQuery.of(context);
+    // The PRs tab shows once the profile has pull requests. While it is
+    // selected it stays, saying so when the last one ends, rather than
+    // moving the user to another tab; it goes once they leave it.
+    final showsPullRequests =
+        context.select<SesoriPullRequestsCubit, bool>((cubit) => cubit.state.showsTab) ||
+        _tab == SesoriTab.pullRequests;
+    final tab = _tab;
     // The tabs run under the floating tab bar, so they treat it as their
     // bottom safe area. The keyboard covers the bar; like the system's own
     // safe area, the padding shrinks as the keyboard grows, so the composer
@@ -304,9 +323,9 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
                     fit: StackFit.expand,
                     children: [
                       _TabPage(
-                        isSelected: _tab == SesoriTab.chat,
+                        isSelected: tab == SesoriTab.chat,
                         child: SessionDetailRouteVisibility(
-                          isVisible: _tab == SesoriTab.chat,
+                          isVisible: tab == SesoriTab.chat,
                           // A profile switch cross-fades to the other chat
                           // rather than cutting to it.
                           child: AnimatedSwitcher(
@@ -328,7 +347,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
                                     child: ExcludeSemantics(
                                       excluding: leaving,
                                       child: SessionDetailRouteVisibility(
-                                        isVisible: !leaving && _tab == SesoriTab.chat,
+                                        isVisible: !leaving && tab == SesoriTab.chat,
                                         child: child,
                                       ),
                                     ),
@@ -361,7 +380,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
                         ),
                       ),
                       _TabPage(
-                        isSelected: _tab == SesoriTab.questions,
+                        isSelected: tab == SesoriTab.questions,
                         child: SesoriQuestionsView(
                           onOpenPage: _openPage,
                           openExternalLink: openExternalLink,
@@ -369,8 +388,12 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
                         ),
                       ),
                       _TabPage(
-                        isSelected: _tab == SesoriTab.todos,
+                        isSelected: tab == SesoriTab.todos,
                         child: const SesoriTodosView(openExternalLink: openExternalLink, showsHeading: true),
+                      ),
+                      _TabPage(
+                        isSelected: tab == SesoriTab.pullRequests,
+                        child: const SesoriPullRequestsView(openExternalLink: openExternalLink),
                       ),
                     ],
                   ),
@@ -381,8 +404,9 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
                 right: 0,
                 bottom: 0,
                 child: SesoriTabBar(
-                  selected: _tab,
+                  selected: tab,
                   counts: counts,
+                  showsPullRequests: showsPullRequests,
                   onSelect: (tab) => _select(tab: tab),
                 ),
               ),

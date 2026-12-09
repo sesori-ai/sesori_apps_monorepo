@@ -6,11 +6,13 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../../capabilities/server_connection/connection_service.dart";
 import "../../capabilities/server_connection/models/connection_status.dart";
+import "../../capabilities/server_connection/models/sse_event.dart";
 import "../../logging/logging.dart";
 import "../../repositories/composer_draft_repository.dart";
 import "../../services/models/sesori_agent_activity.dart";
 import "../../services/models/sesori_agent_loads.dart";
 import "../../services/models/sesori_computer_state.dart";
+import "../../services/models/sesori_pull_request.dart";
 import "../../services/models/session_activity_info.dart";
 import "../../services/sesori_agents_service.dart";
 import "../../services/sesori_profile_service.dart";
@@ -18,8 +20,9 @@ import "../../services/sse_event_tracker.dart";
 import "agent_detail_state.dart";
 
 /// The page of agent [_agentId] in the open profile. It loads again on every
-/// connect, when another profile opens, and each time a turn of the agent or
-/// of Sesori ends, since a turn is what changes its messages, work and skills.
+/// connect, when another profile opens, each time a turn of the agent or of
+/// Sesori ends, since a turn is what changes its messages, work and skills,
+/// and when a watched pull request changes.
 class AgentDetailCubit({
   required final String _agentId,
   required final SesoriProfileService _profileService,
@@ -31,12 +34,17 @@ class AgentDetailCubit({
   late final StreamSubscription<SesoriComputerState> _computerSubscription;
   late final StreamSubscription<Map<String, Map<String, SessionActivityInfo>>> _activitySubscription;
   late final StreamSubscription<ConnectionStatus> _statusSubscription;
+  late final StreamSubscription<SseEvent> _pullRequestsSubscription;
 
   /// The open profile's id, or null while the computer has none.
   String? _profileId;
 
   /// Bumped by every load, so only the newest one lands.
   int _loads = 0;
+
+  /// Bumped by every load of the pull requests alone, and by every full load,
+  /// so an older list never replaces a newer one.
+  int _pullRequestLoads = 0;
 
   /// The session activity last seen, to tell when a turn ends.
   late Map<String, Map<String, SessionActivityInfo>> _activity = _sseEventTracker.currentSessionActivity;
@@ -49,12 +57,16 @@ class AgentDetailCubit({
         .skip(1)
         .where((status) => status is ConnectionConnected)
         .listen((_) => unawaited(_load()));
+    _pullRequestsSubscription = _connectionService.events
+        .where((event) => event.data is SesoriPullRequestWatchesChanged)
+        .listen((_) => unawaited(_loadPullRequests()));
   }
 
-  /// Loads the page again, such as after a failed first load.
-  Future<void> refresh() async {
+  /// Loads the page again, such as after a failed first load. A failed first
+  /// load shows as [AgentDetailLoadFailed], so it refreshes without a word.
+  Future<AgentDetailRefresh> refresh() {
     if (state is AgentDetailLoadFailed) emit(const AgentDetailState.loading());
-    await _load();
+    return _load();
   }
 
   /// Adds [text] to what Sesori's composer holds, for the user to finish and
@@ -100,18 +112,31 @@ class AgentDetailCubit({
     _ => null,
   };
 
-  Future<void> _load() async {
+  Future<AgentDetailRefresh> _load() async {
     final profileId = _profileId;
-    if (profileId == null) return;
+    if (profileId == null) return AgentDetailRefresh.refreshed;
     final load = ++_loads;
+    final pullRequestLoad = ++_pullRequestLoads;
     final page = await _agentsService.loadAgentPage(profileId: profileId, agentId: _agentId);
-    if (isClosed || load != _loads) return;
+    if (isClosed || load != _loads) return AgentDetailRefresh.refreshed;
+    final current = state;
     switch (page) {
       case SuccessResponse(data: SesoriAgentPageMissing()):
         emit(const AgentDetailState.missing());
+        return AgentDetailRefresh.refreshed;
       case SuccessResponse(
-        data: SesoriAgentPageFound(:final agent, :final messages, :final work, :final recurring, :final skills),
+        data: SesoriAgentPageFound(
+          :final agent,
+          :final messages,
+          :final work,
+          :final pullRequests,
+          :final recurring,
+          :final skills,
+        ),
       ):
+        if (pullRequests case ErrorResponse(:final error)) {
+          logw("Could not load the pull requests of Sesori's agent $_agentId", error);
+        }
         emit(
           AgentDetailState.loaded(
             agent: agent,
@@ -125,13 +150,51 @@ class AgentDetailCubit({
               for (final item in work)
                 if (item.completion != null) item,
             ],
+            // Pull requests that cannot load, or that a newer watch change
+            // already loaded, keep showing as they are.
+            pullRequests: switch ((pullRequests, current)) {
+              (_, AgentDetailLoaded(:final pullRequests)) when pullRequestLoad != _pullRequestLoads => pullRequests,
+              (SuccessResponse(:final data), _) => data,
+              (ErrorResponse(), AgentDetailLoaded(:final pullRequests)) => pullRequests,
+              (ErrorResponse(), _) => const [],
+            },
             recurring: recurring,
             skills: skills,
           ),
         );
+        return switch ((pullRequests, current)) {
+          (ErrorResponse(), AgentDetailLoaded()) => AgentDetailRefresh.pullRequestsFailed,
+          _ => AgentDetailRefresh.refreshed,
+        };
       case ErrorResponse(:final error):
         logw("Could not load Sesori's agent $_agentId", error);
-        if (state is! AgentDetailLoaded) emit(const AgentDetailState.loadFailed());
+        if (current is AgentDetailLoaded) return AgentDetailRefresh.failed;
+        emit(const AgentDetailState.loadFailed());
+        return AgentDetailRefresh.refreshed;
+    }
+  }
+
+  /// A watch changing touches only the pull requests, so only they load again.
+  Future<void> _loadPullRequests() async {
+    final profileId = _profileId;
+    if (profileId == null) return;
+    final load = ++_pullRequestLoads;
+    final response = await _agentsService.loadPullRequests(profileId: profileId);
+    final current = state;
+    if (isClosed || load != _pullRequestLoads || current is! AgentDetailLoaded) return;
+    switch (response) {
+      case SuccessResponse(data: final pullRequests):
+        emit(
+          current.copyWith(
+            pullRequests: [
+              for (final pullRequest in pullRequests)
+                if (pullRequest.owner case SesoriPullRequestOwnerAgent(:final agentId) when agentId == _agentId)
+                  pullRequest,
+            ],
+          ),
+        );
+      case ErrorResponse(:final error):
+        logw("Could not load the pull requests of Sesori's agent $_agentId", error);
     }
   }
 
@@ -140,6 +203,7 @@ class AgentDetailCubit({
     await _computerSubscription.cancel();
     await _activitySubscription.cancel();
     await _statusSubscription.cancel();
+    await _pullRequestsSubscription.cancel();
     await super.close();
   }
 }

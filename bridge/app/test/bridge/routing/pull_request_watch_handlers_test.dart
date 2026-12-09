@@ -86,6 +86,27 @@ void main() {
     expect(response.status, 200);
     expect(PullRequestWatchListResponse.fromJson(jsonDecodeMap(response.body ?? "")).watches.single.sessionId, "s1");
   });
+
+  test("the list route scopes the watches to the profile it names", () async {
+    final response = await GetPullRequestWatchesHandler(
+      sessionViews: const _Views(),
+    ).routeForTest(makeRequest("GET", "/pull-request-watches?profile=prof_1"));
+
+    expect(response.status, 200);
+    // The fake answers with the profile it was asked for as the session.
+    expect(
+      PullRequestWatchListResponse.fromJson(jsonDecodeMap(response.body ?? "")).watches.single.sessionId,
+      "prof_1",
+    );
+  });
+
+  test("the list route refuses an empty profile", () async {
+    final response = await GetPullRequestWatchesHandler(
+      sessionViews: const _Views(),
+    ).routeForTest(makeRequest("GET", "/pull-request-watches?profile="));
+
+    expect(response.status, 400);
+  });
 }
 
 class _Watches() implements PullRequestWatchService {
@@ -136,23 +157,24 @@ class const _Views() implements SessionViewService {
   );
 
   @override
-  Future<PullRequestWatchListResponse> pullRequestWatches() async => const PullRequestWatchListResponse(
-    watches: [
-      PullRequestWatchListItem(
-        sessionId: "s1",
-        sessionTitle: "Fix the build",
-        projectId: "/repo",
-        watch: SessionPullRequestWatch(
-          repository: "sesori/app",
-          number: 7,
-          title: "Fix the build",
-          url: "https://github.com/sesori/app/pull/7",
-          autoMerge: false,
-          status: PullRequestWatchStatus.needsYou(reasons: [PullRequestWatchNeed.ciFailing]),
-        ),
-      ),
-    ],
-  );
+  Future<PullRequestWatchListResponse> pullRequestWatches({required String? profileId}) async =>
+      PullRequestWatchListResponse(
+        watches: [
+          PullRequestWatchListItem(
+            sessionId: profileId ?? "s1",
+            sessionTitle: "Fix the build",
+            projectId: "/repo",
+            watch: const SessionPullRequestWatch(
+              repository: "sesori/app",
+              number: 7,
+              title: "Fix the build",
+              url: "https://github.com/sesori/app/pull/7",
+              autoMerge: false,
+              status: PullRequestWatchStatus.needsYou(reasons: [PullRequestWatchNeed.ciFailing]),
+            ),
+          ),
+        ],
+      );
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

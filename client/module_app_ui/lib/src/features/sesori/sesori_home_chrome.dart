@@ -1,3 +1,5 @@
+import "dart:math" as math;
+
 import "package:flutter/foundation.dart";
 import "package:liquid_glass_widgets/liquid_glass_widgets.dart";
 import "package:material_ui/material_ui.dart";
@@ -8,6 +10,7 @@ import "../../extensions/build_context_x.dart";
 import "../../l10n/app_localizations.dart";
 import "../../widgets/computer_menu.dart";
 import "../../widgets/home_computer_button.dart";
+import "../../widgets/regroup_hold.dart";
 import "../../widgets/settings_gear_button.dart";
 
 /// The tabs of Sesori's home.
@@ -15,6 +18,10 @@ enum SesoriTab() {
   chat,
   questions,
   todos,
+
+  /// Shows only once the profile has watched a pull request, so people who
+  /// don't use Sesori for code never see it.
+  pullRequests,
 }
 
 /// The header above every tab of Sesori's home: the open profile, which
@@ -151,7 +158,10 @@ class const _ProfileTitle({
 
 /// The floating glass tab bar of Sesori's home. Questions and To-dos carry a
 /// badge with how many wait for the user; the badge floats over its icon, so
-/// it never moves the labels as it comes, goes or grows.
+/// it never moves the labels as it comes, goes or grows. Pull requests is a
+/// tab only with [showsPullRequests]; the tab comes and goes only once
+/// nothing has touched the screen for a moment, so the tabs never shift
+/// under a finger.
 ///
 /// On iOS the pill floats over the home indicator, as the system's own tab
 /// bars do; on Android it sits above the navigation bar.
@@ -159,8 +169,9 @@ class const SesoriTabBar({
   super.key,
   required final SesoriTab selected,
   required final InboxCounts? counts,
+  required final bool showsPullRequests,
   required final ValueChanged<SesoriTab> onSelect,
-}) extends StatelessWidget {
+}) extends StatefulWidget {
   static const double _barHeight = 62;
   static const double _margin = 20;
 
@@ -171,18 +182,36 @@ class const SesoriTabBar({
       _barHeight + 2 * _margin + (_aboveSystemNavigation ? media.viewPadding.bottom : 0);
 
   @override
+  State<SesoriTabBar> createState() => _SesoriTabBarState();
+}
+
+class _SesoriTabBarState() extends State<SesoriTabBar> with RegroupHold<SesoriTabBar> {
+  /// Whether the bar last showed the Pull requests tab.
+  bool? _showsPullRequests;
+
+  @override
+  void regroup() => _showsPullRequests = null;
+
+  @override
   Widget build(BuildContext context) {
     final prego = context.prego;
     final colors = prego.colors;
     final loc = context.loc;
+    final showsPullRequests = _showsPullRequests ?? widget.showsPullRequests;
+    _showsPullRequests = showsPullRequests;
+    noteMisgrouped(misgrouped: showsPullRequests != widget.showsPullRequests);
+    final tabs = [
+      for (final tab in SesoriTab.values)
+        if (tab != SesoriTab.pullRequests || showsPullRequests) tab,
+    ];
     return SafeArea(
       top: false,
-      bottom: _aboveSystemNavigation,
+      bottom: SesoriTabBar._aboveSystemNavigation,
       child: GlassTabBar.bottom(
-        barHeight: _barHeight,
-        verticalPadding: _margin,
-        selectedIndex: selected.index,
-        onTabSelected: (index) => onSelect(SesoriTab.values[index]),
+        barHeight: SesoriTabBar._barHeight,
+        verticalPadding: SesoriTabBar._margin,
+        selectedIndex: math.max(0, tabs.indexOf(widget.selected)),
+        onTabSelected: (index) => widget.onSelect(tabs[index]),
         settings: LiquidGlassSettings(glassColor: colors.buttonGlassPrimaryBackground),
         iconSize: 24,
         selectedIconColor: colors.textPrimary,
@@ -191,14 +220,14 @@ class const SesoriTabBar({
         selectedLabelColor: colors.textPrimary,
         unselectedLabelColor: colors.textTertiary,
         tabs: [
-          for (final tab in SesoriTab.values)
+          for (final tab in tabs)
             _tab(
               loc: loc,
               tab: tab,
               count: switch (tab) {
-                SesoriTab.chat => 0,
-                SesoriTab.questions => counts?.questions ?? 0,
-                SesoriTab.todos => counts?.todos ?? 0,
+                SesoriTab.chat || SesoriTab.pullRequests => 0,
+                SesoriTab.questions => widget.counts?.questions ?? 0,
+                SesoriTab.todos => widget.counts?.todos ?? 0,
               },
             ),
         ],
@@ -211,6 +240,7 @@ class const SesoriTabBar({
       SesoriTab.chat => loc.sesoriTabChat,
       SesoriTab.questions => loc.sesoriTabQuestions,
       SesoriTab.todos => loc.sesoriTabTodos,
+      SesoriTab.pullRequests => loc.sesoriTabPullRequests,
     };
     return GlassTab(
       label: label,
@@ -221,6 +251,7 @@ class const SesoriTabBar({
           SesoriTab.chat => TablerRegular.message_circle,
           SesoriTab.questions => TablerRegular.help,
           SesoriTab.todos => TablerRegular.checklist,
+          SesoriTab.pullRequests => TablerRegular.git_pull_request,
         },
         count: count,
       ),

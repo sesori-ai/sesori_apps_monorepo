@@ -67,7 +67,8 @@ enum PullRequestWatchNeed() {
 }
 
 /// `GET /pull-request-watches`: every PR this bridge watches, for any
-/// session, merged ones included.
+/// session, merged ones included. `?profile=<id>` keeps only those of that
+/// Sesori profile's orchestrator and agents.
 @Freezed(fromJson: true, toJson: true)
 sealed class PullRequestWatchListResponse with _$PullRequestWatchListResponse {
   const factory({required List<PullRequestWatchListItem> watches}) = _PullRequestWatchListResponse;

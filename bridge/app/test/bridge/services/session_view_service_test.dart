@@ -100,7 +100,7 @@ void main() {
 
     SessionViewService viewsWithWatch() => SessionViewService(
       wakeUps: wakeUps,
-      sessions: FakeSessionRepository(plugin: FakeBridgePlugin()),
+      sessions: _CatalogSessions(),
       continuations: SessionContinuationRepository(
         dao: SessionContinuationDao(database: db),
         runtime: createAlwaysCurrentTestPluginRuntime(),
@@ -129,7 +129,7 @@ void main() {
       await settings.updateToolGroup(id: SesoriToolGroupIds.prMonitor, enabled: false);
 
       expect((await views.enrich(session: _session(id: "ses_watching"))).pullRequestWatches, isEmpty);
-      expect((await views.pullRequestWatches()).watches, isEmpty);
+      expect((await views.pullRequestWatches(profileId: null)).watches, isEmpty);
 
       await settings.updateToolGroup(id: SesoriToolGroupIds.prMonitor, enabled: true);
       await settings.updateAgentTools(enabled: false);
@@ -159,6 +159,34 @@ void main() {
 
       expect((await views.enrich(session: _session(id: "ses_sesori"))).pullRequestWatches, [watch]);
       expect((await views.enrich(session: _session(id: "ses_watching"))).pullRequestWatches, isEmpty);
+    });
+
+    test("a profile's list holds only the watches of its orchestrator and agents", () async {
+      final profiles = await loadTestSesoriProfiles(database: db);
+      final work = await profiles.createProfile(name: "Work", orchestratorPluginId: "fake");
+      final home = await profiles.createProfile(name: "Home", orchestratorPluginId: "fake");
+      await storeSession(sessionId: "ses_sesori", taskId: null);
+      await agents.addAgent(
+        profileId: work.id,
+        role: SesoriAgentRole.orchestrator,
+        name: "Sesori",
+        label: null,
+        sessionId: "ses_sesori",
+        pluginId: "fake",
+      );
+      final views = viewsWithWatch();
+
+      expect(
+        [for (final item in (await views.pullRequestWatches(profileId: work.id)).watches) item.sessionId],
+        [
+          "ses_sesori",
+        ],
+      );
+      expect((await views.pullRequestWatches(profileId: home.id)).watches, isEmpty);
+      expect(
+        [for (final item in (await views.pullRequestWatches(profileId: null)).watches) item.sessionId],
+        unorderedEquals(["ses_watching", "ses_sesori"]),
+      );
     });
   });
 
@@ -399,4 +427,12 @@ class const _Watches({required final Map<String, List<SessionPullRequestWatch>> 
 
   @override
   Object? noSuchMethod(Invocation invocation) => throw UnimplementedError(invocation.memberName.toString());
+}
+
+/// Finds every session in the catalog, so the watch list keeps them all.
+class _CatalogSessions() extends FakeSessionRepository {
+  this : super(plugin: FakeBridgePlugin());
+
+  @override
+  Future<Session?> getCatalogSession({required String sessionId}) async => _session(id: sessionId);
 }

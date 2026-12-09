@@ -7,6 +7,7 @@ import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../../core/di/injection.dart";
+import "../../core/external_link.dart";
 import "../../core/routing/app_router.dart";
 
 /// Whether a page above Sesori's chat closed to show the chat itself, such as
@@ -59,6 +60,7 @@ class const SesoriAgentScreen({super.key, required final String agentId, require
     name: name,
     // The page that opened it shows the chat.
     onAskedSesori: () => context.pop<SesoriReturnedToChat>(true),
+    openExternalLink: openExternalLink,
   );
 }
 

@@ -9268,6 +9268,12 @@ abstract class AppLocalizations {
   /// **'To-dos'**
   String get sesoriTabTodos;
 
+  /// Tab of Sesori's home with the profile's watched pull requests; shown only once it has any. Kept short for the tab bar.
+  ///
+  /// In en, this message translates to:
+  /// **'PRs'**
+  String get sesoriTabPullRequests;
+
   /// Screen reader label of a Sesori tab whose badge shows how many items wait for the user.
   ///
   /// In en, this message translates to:
@@ -9555,6 +9561,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t load the calendar.'**
   String get sesoriCalendarLoadFailed;
+
+  /// Title of the Pull requests tab on Sesori's home, which lists the pull requests Sesori and its agents watch, and the heading of an agent's pull requests on its Work tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Pull requests'**
+  String get sesoriPullRequests;
+
+  /// Pull requests page when its first load fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the pull requests.'**
+  String get sesoriPullRequestsLoadFailed;
+
+  /// Alert when a pull to refresh of the pull requests fails while the last list keeps showing.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t refresh the pull requests'**
+  String get sesoriPullRequestsRefreshFailed;
+
+  /// Alert when a pull to refresh of an agent's page fails while the last page keeps showing.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t refresh this agent'**
+  String get sesoriAgentRefreshFailed;
+
+  /// Why a pull to refresh on Sesori's pages failed, under its alert title.
+  ///
+  /// In en, this message translates to:
+  /// **'Your computer didn\'t answer. Showing what loaded last.'**
+  String get sesoriRefreshFailedReason;
+
+  /// Pull requests page once every watch has ended.
+  ///
+  /// In en, this message translates to:
+  /// **'No watched pull requests.'**
+  String get sesoriPullRequestsEmpty;
+
+  /// Heading of pull requests that are ready and that the user merges.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs you'**
+  String get sesoriPullRequestsNeedsYou;
+
+  /// Heading of open pull requests waiting on checks or review, or that an agent is fixing.
+  ///
+  /// In en, this message translates to:
+  /// **'In review'**
+  String get sesoriPullRequestsInReview;
+
+  /// Heading of pull requests that are ready and merge on their own.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready'**
+  String get sesoriPullRequestsReady;
+
+  /// Heading that folds or unfolds merged pull requests.
+  ///
+  /// In en, this message translates to:
+  /// **'Merged · {count}'**
+  String sesoriPullRequestsMerged(int count);
+
+  /// Note under the pull requests page.
+  ///
+  /// In en, this message translates to:
+  /// **'Agents watch these and fix what comes up. Ask Sesori in the chat to stop watching one or to merge it.'**
+  String get sesoriPullRequestsFooter;
+
+  /// Screen reader hint of a watched pull request row.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens on GitHub'**
+  String get sesoriPullRequestOpenHint;
 
   /// Short cadence of a duty that fires once.
   ///

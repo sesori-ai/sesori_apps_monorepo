@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:mocktail/mocktail.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
@@ -32,12 +34,38 @@ final _open = _item(id: "open", completion: null);
 final _done = _item(id: "done", completion: const SesoriWorkCompletion(completedAt: 5, note: null));
 final _seoDuty = calendarDuty(id: "monday", owner: "seo", nextDueAt: 10, label: null);
 
+const _seoWatch = SessionPullRequestWatch(
+  repository: "octo/site",
+  number: 4,
+  title: "Add the sitemap",
+  url: "https://github.com/octo/site/pull/4",
+  autoMerge: false,
+  status: PullRequestWatchStatus.waiting(),
+);
+const _sesoriWatch = SessionPullRequestWatch(
+  repository: "octo/site",
+  number: 5,
+  title: "Bump deps",
+  url: "https://github.com/octo/site/pull/5",
+  autoMerge: true,
+  status: PullRequestWatchStatus.ready(),
+);
+const _seoPullRequest = SesoriPullRequest(
+  watch: _seoWatch,
+  owner: SesoriPullRequestOwner.agent(agentId: "seo", name: "SEO"),
+);
+
+PullRequestWatchListItem _listed({required String sessionId, required SessionPullRequestWatch watch}) =>
+    PullRequestWatchListItem(sessionId: sessionId, sessionTitle: null, projectId: "scratch", watch: watch);
+
 const _skills = SesoriAgentSkills(instructions: "Keep reports short.", own: [], shared: []);
 
 void main() {
   late MockSesoriProfileService profileService;
   late MockAgentsRepository agentsRepository;
   late MockCalendarRepository calendarRepository;
+  late MockPullRequestWatchRepository pullRequestWatchRepository;
+  late PublishSubject<SseEvent> events;
   late MockSseEventTracker sseEventTracker;
   late MockConnectionService connectionService;
   late BehaviorSubject<SesoriComputerState> computer;
@@ -48,7 +76,11 @@ void main() {
     final cubit = AgentDetailCubit(
       agentId: "seo",
       profileService: profileService,
-      agentsService: SesoriAgentsService(agentsRepository: agentsRepository, calendarRepository: calendarRepository),
+      agentsService: SesoriAgentsService(
+        agentsRepository: agentsRepository,
+        calendarRepository: calendarRepository,
+        pullRequestWatchRepository: pullRequestWatchRepository,
+      ),
       sseEventTracker: sseEventTracker,
       connectionService: connectionService,
       composerDraftRepository: drafts,
@@ -61,6 +93,8 @@ void main() {
     profileService = MockSesoriProfileService();
     agentsRepository = MockAgentsRepository();
     calendarRepository = MockCalendarRepository();
+    pullRequestWatchRepository = MockPullRequestWatchRepository();
+    events = PublishSubject();
     sseEventTracker = MockSseEventTracker();
     connectionService = MockConnectionService();
     drafts = inMemoryComposerDraftRepository();
@@ -68,6 +102,13 @@ void main() {
     status = BehaviorSubject.seeded(connectedStatus());
     when(() => profileService.computer).thenAnswer((_) => computer.stream);
     when(() => connectionService.status).thenAnswer((_) => status.stream);
+    when(() => connectionService.events).thenAnswer((_) => events.stream);
+    when(() => pullRequestWatchRepository.listProfileWatches(profileId: any(named: "profileId"))).thenAnswer(
+      (_) async => ApiResponse.success([
+        _listed(sessionId: "seo-session", watch: _seoWatch),
+        _listed(sessionId: "sesori-session", watch: _sesoriWatch),
+      ]),
+    );
     when(() => agentsRepository.listAgents(profileId: "main")).thenAnswer((_) async => ApiResponse.success([_seo]));
     when(() => agentsRepository.listAgents(profileId: "work")).thenAnswer((_) async => ApiResponse.success([]));
     when(
@@ -93,6 +134,7 @@ void main() {
   tearDown(() async {
     await computer.close();
     await status.close();
+    await events.close();
     await sseEventTracker.onDispose();
   });
 
@@ -109,6 +151,7 @@ void main() {
         messages: const [_message],
         openItems: [_open],
         doneItems: [_done],
+        pullRequests: const [_seoPullRequest],
         recurring: [_seoDuty],
         skills: _skills,
       ),
@@ -192,5 +235,75 @@ void main() {
     status.add(connectedStatus());
     await pumpEventQueue();
     expect((cubit.state as AgentDetailLoaded).openItems, [_open]);
+  });
+
+  test("loads only the pull requests again when a watch changes, keeping them when that fails", () async {
+    final cubit = createCubit();
+    await pumpEventQueue();
+    clearInteractions(agentsRepository);
+
+    when(() => pullRequestWatchRepository.listProfileWatches(profileId: "main")).thenAnswer(
+      (_) async => ApiResponse.success([
+        _listed(
+          sessionId: "seo-session",
+          watch: _seoWatch.copyWith(status: const PullRequestWatchStatus.ready()),
+        ),
+      ]),
+    );
+    events.add(SseEvent(data: const SesoriSseEvent.pullRequestWatchesChanged()));
+    await pumpEventQueue();
+
+    verifyNever(() => agentsRepository.loadWork(agentId: "seo"));
+    expect((cubit.state as AgentDetailLoaded).pullRequests.single.watch.status, const PullRequestWatchStatus.ready());
+
+    when(
+      () => pullRequestWatchRepository.listProfileWatches(profileId: "main"),
+    ).thenAnswer((_) async => ApiResponse.error(GenericError()));
+    events.add(SseEvent(data: const SesoriSseEvent.pullRequestWatchesChanged()));
+    await pumpEventQueue();
+    expect((cubit.state as AgentDetailLoaded).pullRequests, hasLength(1));
+
+    // A pull to refresh keeps them too, and says they did not refresh.
+    expect(await cubit.refresh(), AgentDetailRefresh.pullRequestsFailed);
+    expect((cubit.state as AgentDetailLoaded).pullRequests, hasLength(1));
+
+    when(() => agentsRepository.loadWork(agentId: "seo")).thenAnswer((_) async => ApiResponse.error(GenericError()));
+    expect(await cubit.refresh(), AgentDetailRefresh.failed);
+  });
+
+  test("a first load without its pull requests shows the page without them", () async {
+    when(
+      () => pullRequestWatchRepository.listProfileWatches(profileId: "main"),
+    ).thenAnswer((_) async => ApiResponse.error(GenericError()));
+    final cubit = createCubit();
+    await pumpEventQueue();
+
+    expect((cubit.state as AgentDetailLoaded).pullRequests, isEmpty);
+    // Once the page shows, an empty list that cannot refresh says so too.
+    expect(await cubit.refresh(), AgentDetailRefresh.pullRequestsFailed);
+  });
+
+  test("a full load keeps the newer pull requests a watch change loaded while it ran", () async {
+    final cubit = createCubit();
+    await pumpEventQueue();
+    final skills = Completer<ApiResponse<SesoriAgentSkills>>();
+    when(() => agentsRepository.loadSkills(agentId: "seo")).thenAnswer((_) => skills.future);
+    final refreshed = cubit.refresh();
+    await pumpEventQueue();
+
+    when(() => pullRequestWatchRepository.listProfileWatches(profileId: "main")).thenAnswer(
+      (_) async => ApiResponse.success([
+        _listed(
+          sessionId: "seo-session",
+          watch: _seoWatch.copyWith(status: const PullRequestWatchStatus.ready()),
+        ),
+      ]),
+    );
+    events.add(SseEvent(data: const SesoriSseEvent.pullRequestWatchesChanged()));
+    await pumpEventQueue();
+    skills.complete(ApiResponse.success(_skills));
+    await refreshed;
+
+    expect((cubit.state as AgentDetailLoaded).pullRequests.single.watch.status, const PullRequestWatchStatus.ready());
   });
 }

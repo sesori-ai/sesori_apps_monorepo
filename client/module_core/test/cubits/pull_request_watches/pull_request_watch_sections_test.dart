@@ -31,8 +31,7 @@ final _today = DateTime(2026, 12, 8).millisecondsSinceEpoch;
 final _yesterday = DateTime(2026, 12, 7, 23).millisecondsSinceEpoch;
 
 List<String> _shape(List<PullRequestWatchSection> sections) => [
-  for (final section in sections)
-    "${section.group.name}: ${section.watches.map((item) => item.watch.number).join(", ")}",
+  for (final section in sections) "${section.group.name}: ${section.rows.map((item) => item.watch.number).join(", ")}",
 ];
 
 void main() {
@@ -98,9 +97,30 @@ void main() {
       "agentOnIt: 1, 4",
       "waiting: 3, 0",
     ]);
-    expect(next.first.watches.first.watch.status, _ready);
+    expect(next.first.rows.first.watch.status, _ready);
     expect(pullRequestWatchesMisgrouped(sections: shown), isFalse);
     expect(pullRequestWatchesMisgrouped(sections: next), isTrue, reason: "#1 is ready but under Agent on it");
+  });
+
+  test("a new row that joins its group out of order is out of place until the list regroups", () {
+    final shown = arrangePullRequestWatches(
+      watches: [_item(repository: "acme/a", number: 20, status: _waiting)],
+      sessionId: null,
+      now: _now,
+      shown: null,
+    );
+    final watches = [
+      _item(repository: "acme/a", number: 20, status: _waiting),
+      _item(repository: "acme/a", number: 10, status: _waiting),
+    ];
+
+    final held = arrangePullRequestWatches(watches: watches, sessionId: null, now: _now, shown: shown);
+
+    expect(_shape(held), ["waiting: 20, 10"]);
+    expect(pullRequestWatchesMisgrouped(sections: held), isTrue, reason: "both are Waiting, but #10 sorts first");
+    final regrouped = arrangePullRequestWatches(watches: watches, sessionId: null, now: _now, shown: null);
+    expect(_shape(regrouped), ["waiting: 10, 20"]);
+    expect(pullRequestWatchesMisgrouped(sections: regrouped), isFalse);
   });
 
   test("a session's list holds only that session's watches", () {

@@ -9,13 +9,17 @@ import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../extensions/build_context_x.dart";
+import "../../platform/external_link_opener.dart";
+import "../../widgets/regroup_hold.dart";
 import "../session_list/session_list_headings.dart";
 import "sesori_agent_parts.dart";
 import "sesori_collapsible_markdown.dart";
+import "sesori_pull_requests_view.dart";
 import "sesori_status_view.dart";
 
 /// An agent's page, read-only: what it and Sesori said to each other, its
-/// work and its skills. The user talks to Sesori about it, never to it.
+/// work and the pull requests it watches, and its skills. The user talks to
+/// Sesori about it, never to it.
 class const SesoriAgentView({
   super.key,
   required final AgentDetailCubit Function() createCubit,
@@ -26,11 +30,14 @@ class const SesoriAgentView({
   /// Goes back to Sesori's chat, whose composer now starts a question about
   /// the agent.
   required final VoidCallback onAskedSesori,
+
+  /// Opens a pull request the agent watches.
+  required final ExternalLinkOpener openExternalLink,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => BlocProvider(
     create: (_) => createCubit(),
-    child: _AgentPage(name: name, onAskedSesori: onAskedSesori),
+    child: _AgentPage(name: name, onAskedSesori: onAskedSesori, openExternalLink: openExternalLink),
   );
 }
 
@@ -40,14 +47,34 @@ enum _AgentTab() {
   skills,
 }
 
-class const _AgentPage({required final String? name, required final VoidCallback onAskedSesori})
-    extends StatefulWidget {
+class const _AgentPage({
+  required final String? name,
+  required final VoidCallback onAskedSesori,
+  required final ExternalLinkOpener openExternalLink,
+}) extends StatefulWidget {
   @override
   State<_AgentPage> createState() => _AgentPageState();
 }
 
 class _AgentPageState() extends State<_AgentPage> {
   _AgentTab _tab = _AgentTab.messages;
+
+  /// A pull to refresh that fails while the page shows says so, and why.
+  Future<void> _refresh() async {
+    final presenter = PregoPopupAlertPresenter.of(context);
+    final loc = context.loc;
+    final title = switch (await context.read<AgentDetailCubit>().refresh()) {
+      AgentDetailRefresh.refreshed => null,
+      AgentDetailRefresh.failed => loc.sesoriAgentRefreshFailed,
+      AgentDetailRefresh.pullRequestsFailed => loc.sesoriPullRequestsRefreshFailed,
+    };
+    if (title == null) return;
+    presenter.show(
+      title: title,
+      content: PregoPopupAlertContent(message: loc.sesoriRefreshFailedReason),
+      variant: PregoPopupAlertsNotificationsVariant.error,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -68,7 +95,7 @@ class _AgentPageState() extends State<_AgentPage> {
         ].join(" · "),
         _ => null,
       },
-      onRefresh: cubit.refresh,
+      onRefresh: _refresh,
       slivers: switch (state) {
         AgentDetailLoading() => const [
           SliverFillRemaining(hasScrollBody: false, child: Center(child: PregoActivityIndicator(color: null))),
@@ -108,7 +135,7 @@ class _AgentPageState() extends State<_AgentPage> {
                       widget.onAskedSesori();
                     },
                   ),
-                  _AgentTab.work => _WorkTab(loaded: state),
+                  _AgentTab.work => _WorkTab(loaded: state, openExternalLink: widget.openExternalLink),
                   _AgentTab.skills => _SkillsTab(loaded: state),
                 },
               ),
@@ -213,20 +240,43 @@ class const _MessagesTab({required final AgentDetailLoaded loaded, required fina
 
 // Work.
 
-class const _WorkTab({required final AgentDetailLoaded loaded}) extends StatefulWidget {
+class const _WorkTab({required final AgentDetailLoaded loaded, required final ExternalLinkOpener openExternalLink})
+    extends StatefulWidget {
   @override
   State<_WorkTab> createState() => _WorkTabState();
 }
 
-class _WorkTabState() extends State<_WorkTab> {
+class _WorkTabState() extends State<_WorkTab> with RegroupHold<_WorkTab> {
   bool _showsDone = false;
+
+  /// The pull requests' sections as this tab last showed them, so a watch
+  /// changing never moves a row under the user's finger.
+  List<SesoriPullRequestSection>? _shownPullRequests;
+
+  @override
+  void regroup() => _shownPullRequests = null;
 
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
     final prego = context.prego;
-    final AgentDetailLoaded(:openItems, :doneItems, :recurring) = widget.loaded;
-    if (openItems.isEmpty && doneItems.isEmpty && recurring.isEmpty) return _EmptyNote(text: loc.sesoriWorkEmpty);
+    final AgentDetailLoaded(:openItems, :doneItems, :recurring, :pullRequests) = widget.loaded;
+    // Arranged even when nothing shows, so pull requests that come back
+    // join their groups afresh rather than where they last were.
+    final sections = sesoriPullRequestSections(pullRequests: pullRequests, shown: _shownPullRequests);
+    _shownPullRequests = sections;
+    noteMisgrouped(misgrouped: sesoriPullRequestsMisgrouped(sections: sections));
+    if (openItems.isEmpty && doneItems.isEmpty && recurring.isEmpty && pullRequests.isEmpty) {
+      return _EmptyNote(text: loc.sesoriWorkEmpty);
+    }
+    final openPullRequests = [
+      for (final (:group, rows: grouped) in sections)
+        if (group != SesoriPullRequestGroup.merged) ...grouped,
+    ];
+    final mergedPullRequests = [
+      for (final (:group, rows: grouped) in sections)
+        if (group == SesoriPullRequestGroup.merged) ...grouped,
+    ];
     final secondary = prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -265,10 +315,30 @@ class _WorkTabState() extends State<_WorkTab> {
             ],
           ),
         ],
+        if (openPullRequests.isNotEmpty) ...[
+          SessionListHeading(
+            heading: loc.sesoriPullRequests,
+            isFirst: openItems.isEmpty && recurring.isEmpty,
+            action: null,
+            accent: null,
+          ),
+          SesoriPullRequestRows(
+            pullRequests: openPullRequests,
+            showsOwner: false,
+            openExternalLink: widget.openExternalLink,
+          ),
+        ],
+        if (mergedPullRequests.isNotEmpty)
+          SesoriMergedPullRequests(
+            merged: mergedPullRequests,
+            isFirst: openItems.isEmpty && recurring.isEmpty && openPullRequests.isEmpty,
+            showsOwner: false,
+            openExternalLink: widget.openExternalLink,
+          ),
         if (doneItems.isNotEmpty) ...[
           SessionListHeading(
             heading: loc.sesoriWorkDone(doneItems.length),
-            isFirst: openItems.isEmpty && recurring.isEmpty,
+            isFirst: openItems.isEmpty && recurring.isEmpty && pullRequests.isEmpty,
             action: (
               label: _showsDone ? loc.sesoriWorkHideDone : loc.sesoriWorkShowDone,
               onTap: () => setState(() => _showsDone = !_showsDone),

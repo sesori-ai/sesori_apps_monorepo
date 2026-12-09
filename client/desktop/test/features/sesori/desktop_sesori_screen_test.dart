@@ -92,6 +92,7 @@ void main() {
         messages: [],
         openItems: [],
         doneItems: [],
+        pullRequests: [],
         recurring: [],
         skills: SesoriAgentSkills(instructions: null, own: [], shared: []),
       ),

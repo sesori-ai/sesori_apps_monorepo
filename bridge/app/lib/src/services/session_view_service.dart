@@ -79,21 +79,29 @@ class const SessionViewService({
     ];
   }
 
-  /// Every PR this bridge watches, with its session. A watch whose session
-  /// is gone is left out.
-  Future<PullRequestWatchListResponse> pullRequestWatches() async => PullRequestWatchListResponse(
-    watches: [
-      for (final MapEntry(key: sessionId, value: watches) in (await _shownPullRequestWatches()).entries)
-        if (await _sessions.getCatalogSession(sessionId: sessionId) case final session?)
-          for (final watch in watches)
-            PullRequestWatchListItem(
-              sessionId: sessionId,
-              sessionTitle: session.title,
-              projectId: session.projectID,
-              watch: watch,
-            ),
-    ],
-  );
+  /// Every PR this bridge watches, with its session, or with a [profileId]
+  /// only those of that profile's orchestrator and agents. A watch whose
+  /// session is gone is left out.
+  Future<PullRequestWatchListResponse> pullRequestWatches({required String? profileId}) async {
+    final profileSessionIds = switch (profileId) {
+      null => null,
+      final profileId => {for (final member in await _agents.membersOfProfile(profileId: profileId)) member.sessionId},
+    };
+    return PullRequestWatchListResponse(
+      watches: [
+        for (final MapEntry(key: sessionId, value: watches) in (await _shownPullRequestWatches()).entries)
+          if (profileSessionIds?.contains(sessionId) ?? true)
+            if (await _sessions.getCatalogSession(sessionId: sessionId) case final session?)
+              for (final watch in watches)
+                PullRequestWatchListItem(
+                  sessionId: sessionId,
+                  sessionTitle: session.title,
+                  projectId: session.projectID,
+                  watch: watch,
+                ),
+      ],
+    );
+  }
 
   /// The stored watches by session. While the PR monitor is off, only those
   /// of Sesori's own sessions, which keep the group whatever the toggles say.
