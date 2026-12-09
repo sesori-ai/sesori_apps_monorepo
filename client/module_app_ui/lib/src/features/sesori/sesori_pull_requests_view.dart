@@ -52,7 +52,7 @@ class const SesoriPullRequestsView({super.key, required final ExternalLinkOpener
         Divider(height: 1, thickness: 1, color: prego.colors.borderSecondary),
         Expanded(
           child: CustomScrollView(
-            physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+            physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
             slivers: [
               PregoSliverRefreshControl(
                 onRefresh: () => _refresh(context: context),
