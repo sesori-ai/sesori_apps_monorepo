@@ -4468,6 +4468,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriPullRequestDetailsHint => 'Opens its details';
 
   @override
+  String get sesoriPullRequestNoLongerWatched => 'This pull request is no longer watched.';
+
+  @override
   String get sesoriCadenceOnce => 'once';
 
   @override

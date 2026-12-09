@@ -158,45 +158,191 @@ void main() {
           session: testSession(id: "seo-session").copyWith(pullRequestWatches: [seoWatch.copyWith(autoMerge: true)]),
         ),
       );
-      expect(await change, isA<PullRequestWatchAutoMergeUpdated>());
+      expect(await change, isA<SesoriAutoMergeChanged>());
       expect(shown(cubit, number: 4).watch.autoMerge, isTrue);
     });
 
-    test("a newer change owns the switch, and a failed one puts it back", () async {
+    void answerAutoMerge({
+      required String sessionId,
+      required int number,
+      required bool enabled,
+      required Future<PullRequestWatchAutoMergeResult> Function() answer,
+    }) => when(
+      () => sessionRepository.setPullRequestWatchAutoMerge(
+        sessionId: sessionId,
+        repository: "octo/site",
+        number: number,
+        enabled: enabled,
+      ),
+    ).thenAnswer((_) => answer());
+
+    PullRequestWatchAutoMergeUpdated updated({required String sessionId, required SessionPullRequestWatch watch}) =>
+        PullRequestWatchAutoMergeUpdated(
+          session: testSession(id: sessionId).copyWith(pullRequestWatches: [watch]),
+        );
+
+    test("an older change the bridge took still lands when a newer one fails, which reports itself", () async {
       final cubit = createCubit();
       await pumpEventQueue();
+      // Reloads the failure starts stay on their way, so only the answers move the switch.
+      when(
+        () => pullRequestWatchRepository.listProfileWatches(profileId: "main"),
+      ).thenAnswer((_) => Completer<ApiResponse<List<PullRequestWatchListItem>>>().future);
       final first = Completer<PullRequestWatchAutoMergeResult>();
-      when(
-        () => sessionRepository.setPullRequestWatchAutoMerge(
-          sessionId: "seo-session",
-          repository: "octo/site",
-          number: 4,
-          enabled: true,
-        ),
-      ).thenAnswer((_) => first.future);
-      when(
-        () => sessionRepository.setPullRequestWatchAutoMerge(
-          sessionId: "seo-session",
-          repository: "octo/site",
-          number: 4,
-          enabled: false,
-        ),
-      ).thenAnswer((_) async => PullRequestWatchAutoMergeFailure(error: GenericError()));
+      answerAutoMerge(sessionId: "seo-session", number: 4, enabled: true, answer: () => first.future);
+      answerAutoMerge(
+        sessionId: "seo-session",
+        number: 4,
+        enabled: false,
+        answer: () async => PullRequestWatchAutoMergeFailure(error: GenericError()),
+      );
 
       final on = cubit.setAutoMerge(pullRequest: shown(cubit, number: 4), enabled: true);
       final off = cubit.setAutoMerge(pullRequest: shown(cubit, number: 4), enabled: false);
-      expect(await off, isA<PullRequestWatchAutoMergeFailure>());
-      // The failed change settles the switch back where the bridge last listed it.
       expect(shown(cubit, number: 4).watch.autoMerge, isFalse);
 
-      // The older answer, landing last, moves nothing.
-      first.complete(
-        PullRequestWatchAutoMergeUpdated(
-          session: testSession(id: "seo-session").copyWith(pullRequestWatches: [seoWatch.copyWith(autoMerge: true)]),
+      first.complete(updated(sessionId: "seo-session", watch: seoWatch.copyWith(autoMerge: true)));
+      expect(await on, isA<SesoriAutoMergeReplaced>());
+      expect(await off, isA<SesoriAutoMergeFailed>());
+      // The bridge has it on, so the switch shows on.
+      expect(shown(cubit, number: 4).watch.autoMerge, isTrue);
+    });
+
+    test("a newer change waits for an older one, which stops sending once replaced", () async {
+      final cubit = createCubit();
+      await pumpEventQueue();
+      final first = Completer<PullRequestWatchAutoMergeResult>();
+      answerAutoMerge(sessionId: "sesori-session", number: 5, enabled: true, answer: () => first.future);
+      answerAutoMerge(
+        sessionId: "side-chat-session",
+        number: 5,
+        enabled: true,
+        answer: () async => updated(sessionId: "side-chat-session", watch: sesoriWatch.copyWith(autoMerge: true)),
+      );
+      for (final sessionId in ["side-chat-session", "sesori-session"]) {
+        answerAutoMerge(
+          sessionId: sessionId,
+          number: 5,
+          enabled: false,
+          answer: () async => updated(sessionId: sessionId, watch: sesoriWatch),
+        );
+      }
+
+      final on = cubit.setAutoMerge(pullRequest: shown(cubit, number: 5), enabled: true);
+      final off = cubit.setAutoMerge(pullRequest: shown(cubit, number: 5), enabled: false);
+      await pumpEventQueue();
+      verifyNever(
+        () => sessionRepository.setPullRequestWatchAutoMerge(
+          sessionId: any(named: "sessionId"),
+          repository: "octo/site",
+          number: 5,
+          enabled: false,
         ),
       );
-      await on;
-      expect(shown(cubit, number: 4).watch.autoMerge, isFalse);
+
+      first.complete(updated(sessionId: "sesori-session", watch: sesoriWatch.copyWith(autoMerge: true)));
+      expect(await on, isA<SesoriAutoMergeReplaced>());
+      expect(await off, isA<SesoriAutoMergeChanged>());
+      // The side chat never gets the older position, and both end off.
+      verifyNever(
+        () => sessionRepository.setPullRequestWatchAutoMerge(
+          sessionId: "side-chat-session",
+          repository: "octo/site",
+          number: 5,
+          enabled: true,
+        ),
+      );
+      for (final sessionId in ["sesori-session", "side-chat-session"]) {
+        verify(
+          () => sessionRepository.setPullRequestWatchAutoMerge(
+            sessionId: sessionId,
+            repository: "octo/site",
+            number: 5,
+            enabled: false,
+          ),
+        ).called(1);
+      }
+      expect(shown(cubit, number: 5).watch.autoMerge, isFalse);
+    });
+
+    test("an older change that fails while a newer one waits reports being replaced", () async {
+      final cubit = createCubit();
+      await pumpEventQueue();
+      final second = Completer<PullRequestWatchAutoMergeResult>();
+      answerAutoMerge(
+        sessionId: "seo-session",
+        number: 4,
+        enabled: true,
+        answer: () async => PullRequestWatchAutoMergeFailure(error: GenericError()),
+      );
+      answerAutoMerge(sessionId: "seo-session", number: 4, enabled: false, answer: () => second.future);
+
+      final on = cubit.setAutoMerge(pullRequest: shown(cubit, number: 4), enabled: true);
+      final off = cubit.setAutoMerge(pullRequest: shown(cubit, number: 4), enabled: false);
+      expect(await on, isA<SesoriAutoMergeReplaced>());
+      second.complete(updated(sessionId: "seo-session", watch: seoWatch));
+      expect(await off, isA<SesoriAutoMergeChanged>());
+    });
+
+    test("an answer from a session that no longer watches the pull request says so", () async {
+      final cubit = createCubit();
+      await pumpEventQueue();
+      answerAutoMerge(
+        sessionId: "seo-session",
+        number: 4,
+        enabled: true,
+        answer: () async => PullRequestWatchAutoMergeUpdated(session: testSession(id: "seo-session")),
+      );
+
+      expect(
+        await cubit.setAutoMerge(pullRequest: shown(cubit, number: 4), enabled: true),
+        isA<SesoriAutoMergeNotWatched>(),
+      );
+    });
+
+    test("a pull request shows auto-merge on, with that session's stage, when any owner session has it on", () async {
+      when(() => pullRequestWatchRepository.listProfileWatches(profileId: "main")).thenAnswer(
+        (_) async => ApiResponse.success([
+          _listed(
+            sessionId: "sesori-session",
+            watch: sesoriWatch.copyWith(
+              status: const PullRequestWatchStatus.needsYou(reasons: [PullRequestWatchNeed.readyWithoutAutoMerge]),
+            ),
+          ),
+          _listed(sessionId: "side-chat-session", watch: sesoriWatch.copyWith(autoMerge: true)),
+        ]),
+      );
+      final cubit = createCubit();
+      await pumpEventQueue();
+
+      expect(shown(cubit, number: 5).watch, sesoriWatch.copyWith(autoMerge: true));
+      expect(shown(cubit, number: 5).otherSessionIds, ["side-chat-session"]);
+    });
+
+    test("turning auto-merge on that stops partway shows it on, since a session has it", () async {
+      final cubit = createCubit();
+      await pumpEventQueue();
+      when(
+        () => pullRequestWatchRepository.listProfileWatches(profileId: "main"),
+      ).thenAnswer((_) => Completer<ApiResponse<List<PullRequestWatchListItem>>>().future);
+      answerAutoMerge(
+        sessionId: "sesori-session",
+        number: 5,
+        enabled: true,
+        answer: () async => updated(sessionId: "sesori-session", watch: sesoriWatch.copyWith(autoMerge: true)),
+      );
+      answerAutoMerge(
+        sessionId: "side-chat-session",
+        number: 5,
+        enabled: true,
+        answer: () async => PullRequestWatchAutoMergeFailure(error: GenericError()),
+      );
+
+      expect(
+        await cubit.setAutoMerge(pullRequest: shown(cubit, number: 5), enabled: true),
+        isA<SesoriAutoMergeFailed>(),
+      );
+      expect(shown(cubit, number: 5).watch.autoMerge, isTrue);
     });
 
     test("auto-merge changes on each of the owner's sessions watching the pull request", () async {
@@ -219,7 +365,7 @@ void main() {
 
       expect(
         await cubit.setAutoMerge(pullRequest: shown(cubit, number: 5), enabled: true),
-        isA<PullRequestWatchAutoMergeUpdated>(),
+        isA<SesoriAutoMergeChanged>(),
       );
       for (final sessionId in ["sesori-session", "side-chat-session"]) {
         verify(
@@ -251,7 +397,7 @@ void main() {
 
       final change = await cubit.setAutoMerge(pullRequest: shown(cubit, number: 5), enabled: true);
 
-      expect(change, isA<PullRequestWatchAutoMergeNotMerged>());
+      expect(change, isA<SesoriAutoMergeNotMerged>());
       expect(shown(cubit, number: 5).watch.autoMerge, isFalse);
       // The side chat's watch is left alone once the merge failed.
       verifyNever(
@@ -279,6 +425,31 @@ void main() {
       ).thenAnswer((_) async => ApiResponse.success(testSession(id: "seo-session")));
 
       expect(await cubit.stop(pullRequest: shown(cubit, number: 4)), isTrue);
+      expect([for (final row in (cubit.state as SesoriPullRequestsLoaded).pullRequests) row.watch.number], [5]);
+    });
+
+    test("a load asked for before a stop landed does not bring the stopped pull request back", () async {
+      final cubit = createCubit();
+      await pumpEventQueue();
+      final before = Completer<ApiResponse<List<PullRequestWatchListItem>>>();
+      when(() => pullRequestWatchRepository.listProfileWatches(profileId: "main")).thenAnswer((_) => before.future);
+      events.add(SseEvent(data: const SesoriSseEvent.pullRequestWatchesChanged()));
+      await pumpEventQueue();
+      when(
+        () => sessionRepository.stopPullRequestWatch(sessionId: "seo-session", repository: "octo/site", number: 4),
+      ).thenAnswer((_) async => ApiResponse.success(testSession(id: "seo-session")));
+      final after = [
+        _listed(sessionId: "sesori-session", watch: sesoriWatch),
+        _listed(sessionId: "side-chat-session", watch: sesoriWatch),
+      ];
+      when(
+        () => pullRequestWatchRepository.listProfileWatches(profileId: "main"),
+      ).thenAnswer((_) async => ApiResponse.success(after));
+
+      expect(await cubit.stop(pullRequest: shown(cubit, number: 4)), isTrue);
+      before.complete(ApiResponse.success([_listed(sessionId: "seo-session", watch: seoWatch), ...after]));
+      await pumpEventQueue();
+
       expect([for (final row in (cubit.state as SesoriPullRequestsLoaded).pullRequests) row.watch.number], [5]);
     });
 

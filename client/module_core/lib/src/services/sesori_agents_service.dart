@@ -151,7 +151,12 @@ List<SesoriPullRequest> _ownedPullRequests({
     final agent = agentsBySession[item.sessionId];
     listed.update(
       (agent?.id, item.watch.repository, item.watch.number),
-      (pullRequest) => pullRequest.copyWith(otherSessionIds: [...pullRequest.otherSessionIds, item.sessionId]),
+      // The bridge merges when any of them has auto-merge on, so the row
+      // shows such a session's watch, whose stage and reasons count it.
+      (pullRequest) => pullRequest.copyWith(
+        watch: item.watch.autoMerge && !pullRequest.watch.autoMerge ? item.watch : pullRequest.watch,
+        otherSessionIds: [...pullRequest.otherSessionIds, item.sessionId],
+      ),
       ifAbsent: () => SesoriPullRequest(
         watch: item.watch,
         owner: switch (agent) {

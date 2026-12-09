@@ -7612,6 +7612,12 @@ abstract class AppLocalizations {
   /// **'Opens its details'**
   String get sesoriPullRequestDetailsHint;
 
+  /// Shown in a pull request's detail card, and as an alert, once its watch has ended, so auto-merge can no longer change.
+  ///
+  /// In en, this message translates to:
+  /// **'This pull request is no longer watched.'**
+  String get sesoriPullRequestNoLongerWatched;
+
   /// Short cadence of a duty that fires once.
   ///
   /// In en, this message translates to:

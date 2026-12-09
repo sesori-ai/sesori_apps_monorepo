@@ -3,6 +3,7 @@ import "dart:async";
 import "package:bloc_test/bloc_test.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
+import "package:go_router/go_router.dart";
 import "package:material_ui/material_ui.dart";
 import "package:mocktail/mocktail.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
@@ -14,11 +15,13 @@ class _MockSesoriPullRequestsCubit() extends MockCubit<SesoriPullRequestsState> 
 
 class _MockAgentDetailCubit() extends MockCubit<AgentDetailState> implements AgentDetailCubit;
 
-Widget _app({required Widget child}) => MaterialApp(
+Widget _app({required Widget child}) => MaterialApp.router(
   theme: buildPregoThemeData(brightness: Brightness.light),
   localizationsDelegates: AppLocalizations.localizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
-  home: child,
+  routerConfig: GoRouter(
+    routes: [GoRoute(path: "/", builder: (_, _) => child)],
+  ),
 );
 
 const _seo = SesoriPullRequestOwner.agent(agentId: "seo", name: "SEO");
@@ -73,6 +76,8 @@ AgentDetailState _agentPage({required List<SesoriPullRequest> pullRequests}) => 
 );
 
 void main() {
+  setUpAll(() => registerFallbackValue(_toMerge));
+
   testWidgets("Pull requests groups them, tags each with who watches it, folds Merged and opens a row's card", (
     tester,
   ) async {
@@ -120,11 +125,124 @@ void main() {
     expect(opened, [Uri.parse("https://github.com/octo/site/pull/4")]);
   });
 
+  Future<StreamController<SesoriPullRequestsState>> openCard(
+    WidgetTester tester, {
+    required _MockSesoriPullRequestsCubit cubit,
+    required String title,
+  }) async {
+    final states = StreamController<SesoriPullRequestsState>();
+    addTearDown(states.close);
+    whenListen(cubit, states.stream, initialState: SesoriPullRequestsState.loaded(pullRequests: [_toMerge, _inReview]));
+    await tester.pumpWidget(
+      _app(
+        child: Scaffold(
+          body: BlocProvider<SesoriPullRequestsCubit>.value(
+            value: cubit,
+            child: SesoriPullRequestsView(openExternalLink: ({required url, required mode}) async => true),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(title));
+    await tester.pumpAndSettle();
+    return states;
+  }
+
+  testWidgets("a card whose watch ends shows it no longer watched and answers a tap on auto-merge", (tester) async {
+    final cubit = _MockSesoriPullRequestsCubit();
+    final states = await openCard(tester, cubit: cubit, title: "PR 1");
+
+    states.add(SesoriPullRequestsState.loaded(pullRequests: [_inReview]));
+    await tester.pumpAndSettle();
+    expect(find.text("This pull request is no longer watched."), findsOneWidget);
+    expect(find.byKey(const Key("sesori-pull-request-stop")), findsNothing);
+    expect(tester.widget<PregoSwitch>(find.byType(PregoSwitch)).onChanged, isNull);
+
+    await tester.tap(find.byKey(const Key("sesori-pull-request-auto-merge")));
+    await tester.pumpAndSettle();
+    verifyNever(
+      () => cubit.setAutoMerge(
+        pullRequest: any(named: "pullRequest"),
+        enabled: any(named: "enabled"),
+      ),
+    );
+    expect(find.text("This pull request is no longer watched."), findsNWidgets(2), reason: "the card and an alert");
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+  });
+
+  testWidgets("a card closes when another profile opens", (tester) async {
+    final cubit = _MockSesoriPullRequestsCubit();
+    final states = await openCard(tester, cubit: cubit, title: "PR 1");
+    expect(find.byKey(const Key("sesori-pull-request-stop")), findsOneWidget);
+
+    states.add(const SesoriPullRequestsState.loading(showedTab: true));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key("sesori-pull-request-stop")), findsNothing);
+  });
+
+  testWidgets("Stop watching stops the pull request as the card shows it now", (tester) async {
+    final cubit = _MockSesoriPullRequestsCubit();
+    when(() => cubit.stop(pullRequest: any(named: "pullRequest"))).thenAnswer((_) async => true);
+    final states = await openCard(tester, cubit: cubit, title: "PR 1");
+    // Another of the owner's sessions starts watching it while the card shows.
+    final joined = _toMerge.copyWith(otherSessionIds: const ["side-chat-session"]);
+    states.add(SesoriPullRequestsState.loaded(pullRequests: [joined, _inReview]));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key("sesori-pull-request-stop")));
+    await tester.pumpAndSettle();
+    verify(() => cubit.stop(pullRequest: joined)).called(1);
+  });
+
+  testWidgets("an empty list leaves out the footer about opening one", (tester) async {
+    final cubit = _MockSesoriPullRequestsCubit();
+    when(() => cubit.state).thenReturn(const SesoriPullRequestsState.loaded(pullRequests: []));
+    await tester.pumpWidget(
+      _app(
+        child: Scaffold(
+          body: BlocProvider<SesoriPullRequestsCubit>.value(
+            value: cubit,
+            child: SesoriPullRequestsView(openExternalLink: ({required url, required mode}) async => true),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining("Open one"), findsNothing);
+  });
+
+  testWidgets("a change a newer one replaced, or a watch that ended, answer as such", (tester) async {
+    final cubit = _MockSesoriPullRequestsCubit();
+    when(
+      () => cubit.setAutoMerge(pullRequest: _toMerge, enabled: true),
+    ).thenAnswer((_) async => const SesoriAutoMergeReplaced());
+    when(
+      () => cubit.setAutoMerge(pullRequest: _inReview, enabled: true),
+    ).thenAnswer((_) async => const SesoriAutoMergeNotWatched());
+    await openCard(tester, cubit: cubit, title: "PR 1");
+
+    await tester.tap(find.byKey(const Key("sesori-pull-request-auto-merge")));
+    await tester.pumpAndSettle();
+    expect(find.text("Could not change auto-merge. Reconnect and try again."), findsNothing);
+    expect(find.byType(PregoPopupAlertsNotifications), findsNothing);
+    await tester.tapAt(Offset.zero);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text("PR 2"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key("sesori-pull-request-auto-merge")));
+    await tester.pumpAndSettle();
+    expect(find.text("This pull request is no longer watched."), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+  });
+
   testWidgets("the card's auto-merge and Stop watching say why when they fail", (tester) async {
     final cubit = _MockSesoriPullRequestsCubit();
     when(() => cubit.state).thenReturn(SesoriPullRequestsState.loaded(pullRequests: [_toMerge]));
     when(() => cubit.setAutoMerge(pullRequest: _toMerge, enabled: true)).thenAnswer(
-      (_) async => const PullRequestWatchAutoMergeNotMerged(
+      (_) async => const SesoriAutoMergeNotMerged(
         reason: PullRequestMergeFailureReason.refused,
         detail: "At least 1 approving review is required.",
       ),

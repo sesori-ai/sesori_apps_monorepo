@@ -1,6 +1,7 @@
 import "dart:async";
 
 import "package:flutter_bloc/flutter_bloc.dart";
+import "package:go_router/go_router.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -14,7 +15,8 @@ import "../../widgets/pull_request_watch_look.dart";
 /// Shows [pullRequest]'s detail card over the Pull requests tab: its stage
 /// and every reason in full, Open on GitHub, the auto-merge switch and Stop
 /// watching. It follows the [SesoriPullRequestsCubit] above [context] while
-/// open, so a status or auto-merge change shows in place.
+/// open, so a status or auto-merge change shows in place, and closes when
+/// another profile opens.
 Future<void> showSesoriPullRequestDetail({
   required BuildContext context,
   required SesoriPullRequest pullRequest,
@@ -30,19 +32,27 @@ Future<void> showSesoriPullRequestDetail({
     title: watch.title,
     builder: (cardContext) => BlocProvider.value(
       value: cubit,
-      child: _SesoriPullRequestDetail(
-        initial: pullRequest,
-        onOpenOnGitHub: () => unawaited(
-          openExternalLink(url: Uri.parse(watch.url), mode: UrlLaunchMode.externalApp).then<void>((_) {}),
+      child: BlocListener<SesoriPullRequestsCubit, SesoriPullRequestsState>(
+        // Only a profile switch loads the list from scratch while it shows.
+        listenWhen: (_, current) => current is SesoriPullRequestsLoading,
+        listener: (_, _) => cardContext.pop(),
+        child: _SesoriPullRequestDetail(
+          initial: pullRequest,
+          onOpenOnGitHub: () => unawaited(
+            openExternalLink(url: Uri.parse(watch.url), mode: UrlLaunchMode.externalApp).then<void>((_) {}),
+          ),
+          onSetAutoMerge: ({required shown, required enabled}) => unawaited(
+            _setAutoMerge(cubit: cubit, presenter: presenter, loc: loc, pullRequest: shown, enabled: enabled),
+          ),
+          onStop: ({required shown}) {
+            cardContext.pop();
+            unawaited(_stop(cubit: cubit, presenter: presenter, loc: loc, pullRequest: shown));
+          },
+          onNotWatched: () => presenter.show(
+            title: loc.sesoriPullRequestNoLongerWatched,
+            variant: PregoPopupAlertsNotificationsVariant.info,
+          ),
         ),
-        onSetAutoMerge: ({required shown, required enabled}) => unawaited(
-          _setAutoMerge(cubit: cubit, presenter: presenter, loc: loc, pullRequest: shown, enabled: enabled),
-        ),
-        onStop: () {
-          // ignore: no_slop_linter/avoid_navigator_of, pops the pageless card route this function pushed
-          Navigator.of(cardContext).pop();
-          unawaited(_stop(cubit: cubit, presenter: presenter, loc: loc, pullRequest: pullRequest));
-        },
       ),
     ),
   );
@@ -56,11 +66,14 @@ Future<void> _setAutoMerge({
   required bool enabled,
 }) async {
   switch (await cubit.setAutoMerge(pullRequest: pullRequest, enabled: enabled)) {
-    case PullRequestWatchAutoMergeUpdated():
+    // A newer change of the switch answers for this one.
+    case SesoriAutoMergeChanged() || SesoriAutoMergeReplaced():
       return;
-    case PullRequestWatchAutoMergeFailure():
+    case SesoriAutoMergeNotWatched():
+      presenter.show(title: loc.sesoriPullRequestNoLongerWatched, variant: PregoPopupAlertsNotificationsVariant.info);
+    case SesoriAutoMergeFailed():
       presenter.show(title: loc.pullRequestWatchAutoMergeFailed, variant: PregoPopupAlertsNotificationsVariant.error);
-    case PullRequestWatchAutoMergeNotMerged(:final reason, :final detail):
+    case SesoriAutoMergeNotMerged(:final reason, :final detail):
       presenter.show(
         title: loc.pullRequestWatchMergeFailed,
         content: PregoPopupAlertContent(
@@ -93,7 +106,13 @@ class const _SesoriPullRequestDetail({
 
   /// Changes auto-merge of the pull request as the card [shown] it.
   required final void Function({required SesoriPullRequest shown, required bool enabled}) onSetAutoMerge,
-  required final VoidCallback onStop,
+
+  /// Stops watching the pull request as the card [shown] it, with every
+  /// session that watches it by now.
+  required final void Function({required SesoriPullRequest shown}) onStop,
+
+  /// Answers a tap on auto-merge once the watch has ended.
+  required final VoidCallback onNotWatched,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -102,13 +121,14 @@ class const _SesoriPullRequestDetail({
     final text = prego.textTheme;
     final loc = context.loc;
     final key = sesoriPullRequestKey(pullRequest: initial);
-    final pullRequest =
-        switch (context.watch<SesoriPullRequestsCubit>().state) {
-          SesoriPullRequestsLoaded(:final pullRequests) =>
-            pullRequests.where((listed) => sesoriPullRequestKey(pullRequest: listed) == key).firstOrNull,
-          SesoriPullRequestsLoading() || SesoriPullRequestsLoadFailed() => null,
-        } ??
-        initial;
+    // A loaded list without it means its watch ended meanwhile.
+    final listed = switch (context.watch<SesoriPullRequestsCubit>().state) {
+      SesoriPullRequestsLoaded(:final pullRequests) =>
+        pullRequests.where((listed) => sesoriPullRequestKey(pullRequest: listed) == key).firstOrNull,
+      SesoriPullRequestsLoading() || SesoriPullRequestsLoadFailed() => initial,
+    };
+    final watched = listed != null;
+    final pullRequest = listed ?? initial;
     final watch = pullRequest.watch;
     final stage = PullRequestWatchStage.of(status: watch.status);
     final look = pullRequestWatchLook(context: context, stage: stage);
@@ -227,26 +247,31 @@ class const _SesoriPullRequestDetail({
                 key: const Key("sesori-pull-request-auto-merge"),
                 icon: TablerRegular.arrows_join,
                 title: Text(loc.pullRequestWatchAutoMergeSwitch),
-                subtitle: Text(loc.pullRequestWatchAutoMergeDescription),
+                subtitle: Text(
+                  watched ? loc.pullRequestWatchAutoMergeDescription : loc.sesoriPullRequestNoLongerWatched,
+                ),
                 trailing: PregoSwitch(
                   value: watch.autoMerge,
-                  onChanged: (enabled) => onSetAutoMerge(shown: pullRequest, enabled: enabled),
+                  onChanged: watched ? (enabled) => onSetAutoMerge(shown: pullRequest, enabled: enabled) : null,
                 ),
-                onTap: () => onSetAutoMerge(shown: pullRequest, enabled: !watch.autoMerge),
+                onTap: watched ? () => onSetAutoMerge(shown: pullRequest, enabled: !watch.autoMerge) : onNotWatched,
               ),
           ],
         ),
-        const SizedBox(height: PregoSpacing.lg),
-        PregoGroupedRows(
-          children: [
-            PregoGroupedRow(
-              key: const Key("sesori-pull-request-stop"),
-              leading: Icon(TablerRegular.eye_off, size: 20, color: colors.textErrorPrimary),
-              title: Text(loc.pullRequestWatchStop, style: TextStyle(color: colors.textErrorPrimary)),
-              onTap: onStop,
-            ),
-          ],
-        ),
+        // An ended watch has nothing left to stop.
+        if (watched) ...[
+          const SizedBox(height: PregoSpacing.lg),
+          PregoGroupedRows(
+            children: [
+              PregoGroupedRow(
+                key: const Key("sesori-pull-request-stop"),
+                leading: Icon(TablerRegular.eye_off, size: 20, color: colors.textErrorPrimary),
+                title: Text(loc.pullRequestWatchStop, style: TextStyle(color: colors.textErrorPrimary)),
+                onTap: () => onStop(shown: pullRequest),
+              ),
+            ],
+          ),
+        ],
         const SizedBox(height: PregoSpacing.md),
       ],
     );

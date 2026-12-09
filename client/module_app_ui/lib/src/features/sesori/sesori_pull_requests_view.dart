@@ -102,15 +102,17 @@ class const SesoriPullRequestsView({super.key, required final ExternalLinkOpener
                             ),
                           ),
                         _PullRequestGroupsSliver(pullRequests: pullRequests, openExternalLink: openExternalLink),
-                        SliverToBoxAdapter(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: PregoSpacing.md,
-                              vertical: PregoSpacing.lg,
+                        // It speaks of rows to open, which an empty list has none of.
+                        if (pullRequests.isNotEmpty)
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: PregoSpacing.md,
+                                vertical: PregoSpacing.lg,
+                              ),
+                              child: Text(loc.sesoriPullRequestsFooter, style: secondary),
                             ),
-                            child: Text(loc.sesoriPullRequestsFooter, style: secondary),
                           ),
-                        ),
                       ],
                     ),
                   ),
