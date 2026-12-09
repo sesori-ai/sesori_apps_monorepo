@@ -24,6 +24,8 @@ These are the user's first impressions from testing 2.0:
    don't.
 9. The inbox's answered items are too prominent, and settled pages and To-dos stop at the newest 50
    (`InboxService.settledLimit`), with no way to reach older ones.
+10. (Item F) A To-do offers only "Mark done" or "Can't do". The user needs to ask a question so Sesori can refine it.
+    For example, a To-do to set up a store service account was filed, and the user had no way to ask how.
 
 ## Current behavior
 
@@ -205,6 +207,30 @@ Stacks after pivot step 23, which is changing `sesori_inbox_views.dart`.
 - "Show older" loads the next page. Settled To-dos work the same way.
 - Waiting items are unchanged.
 - Phone first. The desktop panel reuses these views after step 23; a desktop-only gap goes to step 10.
+
+### 8.e ⚙️ Ask, update and withdraw To-dos: bridge (item 10, F)
+
+Stacks after step 7 (#3085), which builds the same lifecycle for pages.
+
+- The inbox gains a third To-do action, **Ask**: a free-text question. It reaches the filer (Sesori) as a
+  `todoQuestion` notice carrying the question. The To-do stays open, and its open question is stored and returned on
+  the wire.
+- New tool `update_todo` (Sesori only): replaces or appends the details (for example step-by-step instructions),
+  with an optional short reply line. It marks the To-do updated and answers its open question. A settled To-do is
+  refused.
+- New tool `withdraw_todo` (Sesori only): mirrors `dismiss_question_page`. A waiting To-do settles as `withdrawn`
+  with a short reason, for To-dos that went stale or were replaced.
+- Tool descriptions and the playbook: write To-dos as step-by-step instructions with links by default; answer an Ask
+  with `update_todo`; withdraw a stale To-do instead of filing a second one.
+- Schema: the question, reply line, updated timestamp and withdraw reason. Wire fields carry no compatibility
+  defaults (2.0 is unreleased).
+
+### 8.f ⚙️ Ask, update and withdraw To-dos: app (item 10, F)
+
+- A To-do gets **Ask** next to Mark done and Can't do, with a text field.
+- While a question is open, the To-do shows "Asked · <question>". Once Sesori answers, the reply shows under the
+  question and the To-do is marked updated.
+- Answered/history shows "Withdrawn · <reason>" for a withdrawn To-do (shared with 8.d's outcome tags).
 
 ### 9. ⚙️ PRs on the phone (item 7)
 
