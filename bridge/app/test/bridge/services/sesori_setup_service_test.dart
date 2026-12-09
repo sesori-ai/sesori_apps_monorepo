@@ -25,6 +25,7 @@ import "package:sesori_bridge/src/services/legacy_task_adoption_service.dart";
 import "package:sesori_bridge/src/services/sesori_setup_service.dart";
 import "package:sesori_bridge/src/services/session_creation_service.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show PluginSessionHistoryStore;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
@@ -55,6 +56,12 @@ void main() {
     final lifecycle = await createSinglePluginLifecycleService(plugin: plugin);
     runtime = runtimeForLifecycleService(service: lifecycle) as TestPluginRuntime;
     runtime.sesoriToolsPluginIds.add(plugin.id);
+    runtime.historyStores = [
+      (
+        harnessName: "Claude Code",
+        store: const PluginSessionHistoryStore(path: "/home/user/.claude/projects", layout: "JSONL per session"),
+      ),
+    ];
     final sessions = singlePluginSessionRepository(
       plugin: plugin,
       sessionDao: db.sessionDao,
@@ -129,6 +136,7 @@ void main() {
       expect(notice.guidance, contains('mark "Learn from my past sessions" as recommended'));
       expect(notice.guidance, contains("Read no past session until the user picks the scan."));
       expect(notice.guidance, isNot(contains("added beside the user's others")));
+      expect(notice.guidance, contains("   - Claude Code: /home/user/.claude/projects (JSONL per session)\n"));
 
       final [profile] = (await service.state()).profiles;
       expect(profile.name, "Work");
@@ -314,6 +322,16 @@ void main() {
       expect(added, contains('single-choice question, "Learn from my past sessions" or "Start fresh"'));
       expect(added, contains('mark "Start fresh" as recommended'));
       expect(added, contains('This profile, "Home", is added beside the user\'s others'));
+      expect(added, contains('whose project folder fits "Home" by their folder alone, without opening the others'));
+    });
+
+    test("with no session history on this computer, the first run skips the question and starts fresh", () async {
+      runtime.historyStores = [];
+      await service.setUp(profileName: "Work", pluginId: "fake");
+
+      final guidance = notices.delivered.single.notice.guidance;
+      expect(guidance, contains("No harness on this computer keeps past sessions you can read"));
+      expect(guidance, isNot(contains("Learn from my past sessions")));
     });
 
     test("refuses a profile before setup, a blank name, and a harness that cannot serve it", () async {

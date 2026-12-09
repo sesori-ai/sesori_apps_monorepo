@@ -14,6 +14,7 @@ import "../repositories/sesori_agent_repository.dart";
 import "../repositories/sesori_profile_repository.dart";
 import "../repositories/session_repository.dart";
 import "../repositories/todo_repository.dart";
+import "../runtime/plugin_runtime.dart" show HarnessSessionHistoryStore;
 import "legacy_task_adoption_service.dart";
 import "plugin_lifecycle_service.dart";
 import "session_creation_service.dart";
@@ -64,36 +65,54 @@ class SesoriSetupService({
   static const _freshChoice = "Start fresh";
 
   /// The opening notice's guidance for a new profile's orchestrator: [_brief]
-  /// and the first run, which asks before it reads any past session. The
-  /// first profile is suggested the scan; a later one, [profileName], is
-  /// suggested a fresh start, and a scan there keeps to what its name covers.
-  static String _firstRunGuidance({required String profileName, required bool isFirstProfile}) {
-    final (suggested, scope) = isFirstProfile
-        ? (_learnChoice, "")
+  /// and the first run, which asks before it reads any of the past sessions
+  /// in [stores]. The first profile is suggested the scan; a later one,
+  /// [profileName], is suggested a fresh start, and a scan there keeps to
+  /// the sessions whose folder fits its name. With no store, there is
+  /// nothing to offer, so Sesori starts fresh.
+  static String _firstRunGuidance({
+    required String profileName,
+    required bool isFirstProfile,
+    required List<HarnessSessionHistoryStore> stores,
+  }) {
+    const startFresh =
+        'follow "How you work" in your brief (get_brief): ask what the user is working on and draft a success '
+        "definition per project.";
+    if (stores.isEmpty) {
+      return "$_brief\n\nThis is your first run. No harness on this computer keeps past sessions you can read, so "
+          "$startFresh";
+    }
+    final (suggested, scope, scanned, read) = isFirstProfile
+        ? (
+            _learnChoice,
+            "",
+            "about the first message of each agent session on this computer from the last 35 days",
+            "read about the first user message of each session from the last 35 days",
+          )
         : (
             _freshChoice,
-            'This profile, "$profileName", is added beside the user\'s others, so a scan reads only the sessions '
-                "whose work fits that name, and the page says so.\n",
+            'This profile, "$profileName", is added beside the user\'s others, so a scan keeps to its work.\n',
+            'only the agent sessions on this computer from the last 35 days whose folder fits "$profileName", and '
+                "about the first message of each",
+            'pick the sessions from the last 35 days whose project folder fits "$profileName" by their folder alone, '
+                "without opening the others, then read about the first user message of each",
           );
+    final storeLines = [
+      for (final (:harnessName, :store) in stores) "   - $harnessName: ${store.path} (${store.layout})\n",
+    ].join();
     return "$_brief\n\n"
         "This is your first run. Ask before you read anything: file one question page (file_question_page) with one "
         'single-choice question, "$_learnChoice" or "$_freshChoice", and mark "$suggested" as recommended. Read no '
         "past session until the user picks the scan.\n"
         "$scope"
         "Keep the page short: an intro of at most two short sentences and one idea per option description. Say what a "
-        "scan reads (about the first message of each agent session on this computer from the last 35 days) and that "
-        "it stays on this computer; the model provider behind your harness sees what you read, as in any session.\n\n"
-        'On "$_freshChoice", follow "How you work" in your brief (get_brief): ask what the user is working on and '
-        "draft a success definition per project.\n\n"
+        "scan reads ($scanned) and that it stays on this computer; the model provider behind your harness sees what "
+        "you read, as in any session.\n\n"
+        'On "$_freshChoice", $startFresh\n\n'
         'On "$_learnChoice":\n'
         "1. Say in one chat line that you are reading past sessions.\n"
-        "2. Through subagents, read about the first user message of each session from the last 35 days, in each of "
-        "these stores that exists (your own Sesori sessions are among them):\n"
-        "   - Claude Code: ~/.claude/projects/*/*.jsonl (\$CLAUDE_CONFIG_DIR/projects when set)\n"
-        "   - Codex: ~/.codex/sessions/** (\$CODEX_HOME/sessions when set)\n"
-        "   - OpenCode: the SQLite database ~/.local/share/opencode/opencode.db (\$XDG_DATA_HOME/opencode when set)\n"
-        "   - Pi: ~/.pi/agent/sessions/** (\$PI_CODING_AGENT_DIR/sessions when set)\n"
-        "   - Grok: ~/.grok/sessions/**\n"
+        "2. Through subagents, $read, in these stores (your own Sesori sessions are among them):\n"
+        "$storeLines"
         "3. Save a light index as the skill work-index (save_skill, passing its skill_id when you revise it): the "
         "projects with their folders, recurring work and open threads.\n"
         '4. Following "How you work", draft a success definition per main project.\n'
@@ -228,12 +247,17 @@ class SesoriSetupService({
     required SesoriProfile profile,
     required bool isFirstProfile,
     required SesoriEligibleHarness harness,
-  }) {
-    return _startOrchestrator(
+  }) async {
+    final stores = await _sessions.sessionHistoryStores();
+    await _startOrchestrator(
       profileId: profile.id,
       pluginId: harness.pluginId,
       summary: "Sesori now runs on ${harness.name}",
-      guidance: _firstRunGuidance(profileName: profile.name, isFirstProfile: isFirstProfile),
+      guidance: _firstRunGuidance(
+        profileName: profile.name,
+        isFirstProfile: isFirstProfile,
+        stores: stores,
+      ),
       detail: SesoriNotice.harnessSet(pluginId: harness.pluginId, harnessName: harness.name),
     );
   }

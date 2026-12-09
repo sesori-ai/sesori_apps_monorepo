@@ -497,6 +497,22 @@ void main() {
       expect(outcomes, [ProcessSpawnOutcome.failed]);
     });
   });
+
+  group("PiPluginDescriptor.sessionHistoryStore", () {
+    test("names the sessions folder under PI_CODING_AGENT_DIR, and nothing while it is missing", () async {
+      final agentDirectory = Directory.systemTemp.createTempSync("pi-history-");
+      addTearDown(() => agentDirectory.deleteSync(recursive: true));
+      final environment = {"PI_CODING_AGENT_DIR": agentDirectory.path};
+      const config = PluginConfig(values: {PiPluginDescriptor.binOption: null});
+      final descriptor = PiPluginDescriptor.production();
+
+      expect(await descriptor.sessionHistoryStore(config: config, environment: environment), isNull);
+
+      final sessions = Directory(p.join(agentDirectory.path, "sessions"))..createSync();
+      final store = await descriptor.sessionHistoryStore(config: config, environment: environment);
+      expect(store?.path, sessions.path);
+    });
+  });
 }
 
 PiPluginDescriptor _descriptor({required PiPluginFactory buildPlugin}) => PiPluginDescriptor(

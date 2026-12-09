@@ -173,6 +173,19 @@ final class const ClaudePluginDescriptor({
   ).readRootSessionActivity(sessionId: sessionId);
 
   @override
+  Future<PluginSessionHistoryStore?> sessionHistoryStore({
+    required PluginConfig config,
+    required Map<String, String> environment,
+  }) async {
+    final projects = ClaudeTranscriptApi(environment: environment).projectsDirectory;
+    if (projects == null || !io.Directory(projects).existsSync()) return null;
+    return PluginSessionHistoryStore(
+      path: projects,
+      layout: "one JSONL transcript per session, in a folder per project named after its path",
+    );
+  }
+
+  @override
   Future<PluginSetupStatus> inspectSetup({
     required PluginConfig config,
     required HostProcessService processes,

@@ -317,6 +317,19 @@ final class const PiPluginDescriptor({
     storageApi: PiSessionStorageApi(environment: environment),
   ).readSessionActivity(sessionId: sessionId, directory: directory);
 
+  @override
+  Future<PluginSessionHistoryStore?> sessionHistoryStore({
+    required PluginConfig config,
+    required Map<String, String> environment,
+  }) async {
+    final sessions = PiSessionStorageApi(environment: environment).sessionsRoot;
+    if (sessions == null || !io.Directory(sessions).existsSync()) return null;
+    return PluginSessionHistoryStore(
+      path: sessions,
+      layout: "one JSONL file per session, in a folder per project named after its path",
+    );
+  }
+
   HostProcessCommandExecutor _commandExecutor({required HostProcessService processes}) => HostProcessCommandExecutor(
     includeParentEnvironment: true,
     processes: processes,

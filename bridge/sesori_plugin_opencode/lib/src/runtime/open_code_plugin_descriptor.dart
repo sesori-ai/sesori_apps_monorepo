@@ -681,6 +681,23 @@ class const OpenCodePluginDescriptor({
     ).readSessionActivity(environment: environment, sessionId: sessionId);
   }
 
+  /// Attach mode reports nothing, like [readCatalogSnapshot].
+  @override
+  Future<PluginSessionHistoryStore?> sessionHistoryStore({
+    required PluginConfig config,
+    required Map<String, String> environment,
+  }) async {
+    if (config.flag(_OpenCodeConfigKey.noAutoStart)) return null;
+    final database = _productionCatalogRepository(config: config).existingDatabasePath(environment: environment);
+    if (database == null) return null;
+    return PluginSessionHistoryStore(
+      path: database,
+      layout:
+          "a SQLite database; the session table lists sessions with their folders, and the message and part "
+          "tables hold what was said",
+    );
+  }
+
   /// Resolves an existing OpenCode runtime (a recent-enough PATH install or the
   /// pinned managed runtime when already installed). Skipped in attach mode and when an
   /// explicit `--opencode-bin` is set (both already have their binary). The

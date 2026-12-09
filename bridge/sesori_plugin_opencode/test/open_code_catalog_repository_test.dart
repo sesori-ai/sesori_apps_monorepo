@@ -76,6 +76,28 @@ void main() {
       );
     });
 
+    test("locates the session database Sesori's first run reads, honoring OPENCODE_DB", () {
+      File(databasePath).writeAsStringSync("");
+      expect(
+        _repository().existingDatabasePath(environment: {"OPENCODE_DB": databasePath, "HOME": temporaryDirectory.path}),
+        databasePath,
+      );
+      expect(
+        _repository().existingDatabasePath(
+          environment: {"OPENCODE_DB": "${temporaryDirectory.path}/absent.db", "HOME": temporaryDirectory.path},
+        ),
+        isNull,
+      );
+      final defaultDatabase = File("${temporaryDirectory.path}/.local/share/opencode/opencode.db")
+        ..createSync(recursive: true);
+      expect(
+        _repository().existingDatabasePath(
+          environment: {"HOME": temporaryDirectory.path, "OPENCODE_DISABLE_CHANNEL_DB": "1"},
+        ),
+        defaultDatabase.path,
+      );
+    });
+
     test("reads every root and descendant without transcript tables or pagination", () async {
       final database = sqlite3.open(databasePath);
       _createSchema(database: database);

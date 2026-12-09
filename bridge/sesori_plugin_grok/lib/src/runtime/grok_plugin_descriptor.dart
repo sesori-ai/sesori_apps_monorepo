@@ -6,6 +6,7 @@ import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
     show CommandResult, HostProcessCommandExecutor, IoHostExecutableLocator, SemanticVersion, stripAnsi;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
+import "../api/grok_session_store_api.dart";
 import "../grok_binary.dart";
 import "../grok_identity.dart";
 import "../grok_plugin_impl.dart";
@@ -49,6 +50,21 @@ class const GrokPluginDescriptor() extends BridgePluginDescriptor {
 
   @override
   String get displayName => GrokPluginIdentity.displayName;
+
+  @override
+  Future<PluginSessionHistoryStore?> sessionHistoryStore({
+    required PluginConfig config,
+    required Map<String, String> environment,
+  }) async {
+    final sessions = GrokSessionStoreApi.forHome(environment: environment, pluginId: id).sessionsRoot;
+    if (sessions == null || !io.Directory(sessions).existsSync()) return null;
+    return PluginSessionHistoryStore(
+      path: sessions,
+      layout:
+          "a folder per session, in a folder per project named after its percent-encoded path; "
+          "summary.json describes it and chat_history.jsonl holds the conversation",
+    );
+  }
 
   @override
   PluginProjectOwnership get projectOwnership => PluginProjectOwnership.bridgeDerived;
