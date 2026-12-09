@@ -52,6 +52,7 @@ SesoriInboxPage _page({
   forAgent: null,
   createdAt: createdAt,
   openedAt: null,
+  updatedAt: null,
   state: state,
 );
 

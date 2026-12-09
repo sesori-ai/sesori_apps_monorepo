@@ -322,7 +322,9 @@ mixin _$SesoriInboxPage {
  SesoriInboxAgentTag? get forAgent;/// UTC milliseconds.
  int get createdAt;/// When the user first opened it, in UTC milliseconds. From then on Sesori
 /// can no longer add questions to it.
- int? get openedAt; SesoriInboxPageState get state;
+ int? get openedAt;/// When Sesori last replaced the page's content, in UTC milliseconds. Null
+/// for a page Sesori never updated.
+ int? get updatedAt; SesoriInboxPageState get state;
 /// Create a copy of SesoriInboxPage
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -336,20 +338,20 @@ $SesoriInboxPageCopyWith<SesoriInboxPage> get copyWith => _$SesoriInboxPageCopyW
 @override
 bool operator ==(Object other) {
   final _this = this as SesoriInboxPage;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriInboxPage&&(identical(other.page, _this.page) || other.page == _this.page)&&(identical(other.priority, _this.priority) || other.priority == _this.priority)&&(identical(other.forAgent, _this.forAgent) || other.forAgent == _this.forAgent)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.openedAt, _this.openedAt) || other.openedAt == _this.openedAt)&&(identical(other.state, _this.state) || other.state == _this.state));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriInboxPage&&(identical(other.page, _this.page) || other.page == _this.page)&&(identical(other.priority, _this.priority) || other.priority == _this.priority)&&(identical(other.forAgent, _this.forAgent) || other.forAgent == _this.forAgent)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.openedAt, _this.openedAt) || other.openedAt == _this.openedAt)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt)&&(identical(other.state, _this.state) || other.state == _this.state));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as SesoriInboxPage;
-  return Object.hash(runtimeType,_this.page,_this.priority,_this.forAgent,_this.createdAt,_this.openedAt,_this.state);
+  return Object.hash(runtimeType,_this.page,_this.priority,_this.forAgent,_this.createdAt,_this.openedAt,_this.updatedAt,_this.state);
 }
 
 @override
 String toString() {
   final _this = this as SesoriInboxPage;
-  return 'SesoriInboxPage(page: ${_this.page}, priority: ${_this.priority}, forAgent: ${_this.forAgent}, createdAt: ${_this.createdAt}, openedAt: ${_this.openedAt}, state: ${_this.state})';
+  return 'SesoriInboxPage(page: ${_this.page}, priority: ${_this.priority}, forAgent: ${_this.forAgent}, createdAt: ${_this.createdAt}, openedAt: ${_this.openedAt}, updatedAt: ${_this.updatedAt}, state: ${_this.state})';
 }
 
 
@@ -360,7 +362,7 @@ abstract mixin class $SesoriInboxPageCopyWith<$Res>  {
   factory $SesoriInboxPageCopyWith(SesoriInboxPage value, $Res Function(SesoriInboxPage) _then) = _$SesoriInboxPageCopyWithImpl;
 @useResult
 $Res call({
- PendingPage page,@JsonKey(unknownEnumValue: SesoriInboxPriority.unknown) SesoriInboxPriority priority, SesoriInboxAgentTag? forAgent, int createdAt, int? openedAt, SesoriInboxPageState state
+ PendingPage page,@JsonKey(unknownEnumValue: SesoriInboxPriority.unknown) SesoriInboxPriority priority, SesoriInboxAgentTag? forAgent, int createdAt, int? openedAt, int? updatedAt, SesoriInboxPageState state
 });
 
 
@@ -377,13 +379,14 @@ class _$SesoriInboxPageCopyWithImpl<$Res>
 
 /// Create a copy of SesoriInboxPage
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? page = null,Object? priority = null,Object? forAgent = freezed,Object? createdAt = null,Object? openedAt = freezed,Object? state = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? page = null,Object? priority = null,Object? forAgent = freezed,Object? createdAt = null,Object? openedAt = freezed,Object? updatedAt = freezed,Object? state = null,}) {
   return _then(SesoriInboxPage(
 page: null == page ? _self.page : page // ignore: cast_nullable_to_non_nullable
 as PendingPage,priority: null == priority ? _self.priority : priority // ignore: cast_nullable_to_non_nullable
 as SesoriInboxPriority,forAgent: freezed == forAgent ? _self.forAgent : forAgent // ignore: cast_nullable_to_non_nullable
 as SesoriInboxAgentTag?,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as int,openedAt: freezed == openedAt ? _self.openedAt : openedAt // ignore: cast_nullable_to_non_nullable
+as int?,updatedAt: freezed == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
 as int?,state: null == state ? _self.state : state // ignore: cast_nullable_to_non_nullable
 as SesoriInboxPageState,
   ));
@@ -418,7 +421,7 @@ $SesoriInboxPageStateCopyWith<$Res> get state {
 @JsonSerializable()
 
 class _SesoriInboxPage implements SesoriInboxPage {
-  const _SesoriInboxPage({required this.page, @JsonKey(unknownEnumValue: SesoriInboxPriority.unknown) required this.priority, required this.forAgent, required this.createdAt, required this.openedAt, required this.state});
+  const _SesoriInboxPage({required this.page, @JsonKey(unknownEnumValue: SesoriInboxPriority.unknown) required this.priority, required this.forAgent, required this.createdAt, required this.openedAt, required this.updatedAt, required this.state});
   factory _SesoriInboxPage.fromJson(Map<String, dynamic> json) => _$SesoriInboxPageFromJson(json);
 
 /// The page, shown with the same screen as an agent's page. Its
@@ -432,6 +435,9 @@ class _SesoriInboxPage implements SesoriInboxPage {
 /// When the user first opened it, in UTC milliseconds. From then on Sesori
 /// can no longer add questions to it.
 @override final  int? openedAt;
+/// When Sesori last replaced the page's content, in UTC milliseconds. Null
+/// for a page Sesori never updated.
+@override final  int? updatedAt;
 @override final  SesoriInboxPageState state;
 
 /// Create a copy of SesoriInboxPage
@@ -447,18 +453,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriInboxPage&&(identical(other.page, page) || other.page == page)&&(identical(other.priority, priority) || other.priority == priority)&&(identical(other.forAgent, forAgent) || other.forAgent == forAgent)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.openedAt, openedAt) || other.openedAt == openedAt)&&(identical(other.state, state) || other.state == state));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriInboxPage&&(identical(other.page, page) || other.page == page)&&(identical(other.priority, priority) || other.priority == priority)&&(identical(other.forAgent, forAgent) || other.forAgent == forAgent)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.openedAt, openedAt) || other.openedAt == openedAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.state, state) || other.state == state));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,page,priority,forAgent,createdAt,openedAt,state);
+    return Object.hash(runtimeType,page,priority,forAgent,createdAt,openedAt,updatedAt,state);
 }
 
 @override
 String toString() {
-    return 'SesoriInboxPage(page: $page, priority: $priority, forAgent: $forAgent, createdAt: $createdAt, openedAt: $openedAt, state: $state)';
+    return 'SesoriInboxPage(page: $page, priority: $priority, forAgent: $forAgent, createdAt: $createdAt, openedAt: $openedAt, updatedAt: $updatedAt, state: $state)';
 }
 
 
@@ -469,7 +475,7 @@ abstract mixin class _$SesoriInboxPageCopyWith<$Res> implements $SesoriInboxPage
   factory _$SesoriInboxPageCopyWith(_SesoriInboxPage value, $Res Function(_SesoriInboxPage) _then) = __$SesoriInboxPageCopyWithImpl;
 @override @useResult
 $Res call({
- PendingPage page,@JsonKey(unknownEnumValue: SesoriInboxPriority.unknown) SesoriInboxPriority priority, SesoriInboxAgentTag? forAgent, int createdAt, int? openedAt, SesoriInboxPageState state
+ PendingPage page,@JsonKey(unknownEnumValue: SesoriInboxPriority.unknown) SesoriInboxPriority priority, SesoriInboxAgentTag? forAgent, int createdAt, int? openedAt, int? updatedAt, SesoriInboxPageState state
 });
 
 
@@ -486,13 +492,14 @@ class __$SesoriInboxPageCopyWithImpl<$Res>
 
 /// Create a copy of SesoriInboxPage
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? page = null,Object? priority = null,Object? forAgent = freezed,Object? createdAt = null,Object? openedAt = freezed,Object? state = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? page = null,Object? priority = null,Object? forAgent = freezed,Object? createdAt = null,Object? openedAt = freezed,Object? updatedAt = freezed,Object? state = null,}) {
   return _then(_SesoriInboxPage(
 page: null == page ? _self.page : page // ignore: cast_nullable_to_non_nullable
 as PendingPage,priority: null == priority ? _self.priority : priority // ignore: cast_nullable_to_non_nullable
 as SesoriInboxPriority,forAgent: freezed == forAgent ? _self.forAgent : forAgent // ignore: cast_nullable_to_non_nullable
 as SesoriInboxAgentTag?,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as int,openedAt: freezed == openedAt ? _self.openedAt : openedAt // ignore: cast_nullable_to_non_nullable
+as int?,updatedAt: freezed == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
 as int?,state: null == state ? _self.state : state // ignore: cast_nullable_to_non_nullable
 as SesoriInboxPageState,
   ));
@@ -532,6 +539,14 @@ SesoriInboxPageState _$SesoriInboxPageStateFromJson(
           );
                 case 'answered':
           return SesoriInboxPageAnswered.fromJson(
+            json
+          );
+                case 'withdrawn':
+          return SesoriInboxPageWithdrawn.fromJson(
+            json
+          );
+                case 'rejected':
+          return SesoriInboxPageRejected.fromJson(
             json
           );
         
@@ -732,6 +747,162 @@ class _$SesoriInboxPageAnsweredCopyWithImpl<$Res>
   return _then(SesoriInboxPageAnswered(
 answers: null == answers ? _self._answers : answers // ignore: cast_nullable_to_non_nullable
 as List<PageAnswer>,note: freezed == note ? _self.note : note // ignore: cast_nullable_to_non_nullable
+as String?,settledAt: null == settledAt ? _self.settledAt : settledAt // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class SesoriInboxPageWithdrawn implements SesoriInboxPageState {
+  const SesoriInboxPageWithdrawn({required this.reason, required this.settledAt,  String? $type}): $type = $type ?? 'withdrawn';
+  factory SesoriInboxPageWithdrawn.fromJson(Map<String, dynamic> json) => _$SesoriInboxPageWithdrawnFromJson(json);
+
+ final  String reason;
+/// UTC milliseconds.
+ final  int settledAt;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+/// Create a copy of SesoriInboxPageState
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriInboxPageWithdrawnCopyWith<SesoriInboxPageWithdrawn> get copyWith => _$SesoriInboxPageWithdrawnCopyWithImpl<SesoriInboxPageWithdrawn>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriInboxPageWithdrawnToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriInboxPageWithdrawn&&(identical(other.reason, reason) || other.reason == reason)&&(identical(other.settledAt, settledAt) || other.settledAt == settledAt));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,reason,settledAt);
+}
+
+@override
+String toString() {
+    return 'SesoriInboxPageState.withdrawn(reason: $reason, settledAt: $settledAt)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriInboxPageWithdrawnCopyWith<$Res> implements $SesoriInboxPageStateCopyWith<$Res> {
+  factory $SesoriInboxPageWithdrawnCopyWith(SesoriInboxPageWithdrawn value, $Res Function(SesoriInboxPageWithdrawn) _then) = _$SesoriInboxPageWithdrawnCopyWithImpl;
+@useResult
+$Res call({
+ String reason, int settledAt
+});
+
+
+
+
+}
+/// @nodoc
+class _$SesoriInboxPageWithdrawnCopyWithImpl<$Res>
+    implements $SesoriInboxPageWithdrawnCopyWith<$Res> {
+  _$SesoriInboxPageWithdrawnCopyWithImpl(this._self, this._then);
+
+  final SesoriInboxPageWithdrawn _self;
+  final $Res Function(SesoriInboxPageWithdrawn) _then;
+
+/// Create a copy of SesoriInboxPageState
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? reason = null,Object? settledAt = null,}) {
+  return _then(SesoriInboxPageWithdrawn(
+reason: null == reason ? _self.reason : reason // ignore: cast_nullable_to_non_nullable
+as String,settledAt: null == settledAt ? _self.settledAt : settledAt // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class SesoriInboxPageRejected implements SesoriInboxPageState {
+  const SesoriInboxPageRejected({required this.note, required this.settledAt,  String? $type}): $type = $type ?? 'rejected';
+  factory SesoriInboxPageRejected.fromJson(Map<String, dynamic> json) => _$SesoriInboxPageRejectedFromJson(json);
+
+ final  String? note;
+/// UTC milliseconds.
+ final  int settledAt;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+/// Create a copy of SesoriInboxPageState
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriInboxPageRejectedCopyWith<SesoriInboxPageRejected> get copyWith => _$SesoriInboxPageRejectedCopyWithImpl<SesoriInboxPageRejected>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriInboxPageRejectedToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriInboxPageRejected&&(identical(other.note, note) || other.note == note)&&(identical(other.settledAt, settledAt) || other.settledAt == settledAt));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,note,settledAt);
+}
+
+@override
+String toString() {
+    return 'SesoriInboxPageState.rejected(note: $note, settledAt: $settledAt)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriInboxPageRejectedCopyWith<$Res> implements $SesoriInboxPageStateCopyWith<$Res> {
+  factory $SesoriInboxPageRejectedCopyWith(SesoriInboxPageRejected value, $Res Function(SesoriInboxPageRejected) _then) = _$SesoriInboxPageRejectedCopyWithImpl;
+@useResult
+$Res call({
+ String? note, int settledAt
+});
+
+
+
+
+}
+/// @nodoc
+class _$SesoriInboxPageRejectedCopyWithImpl<$Res>
+    implements $SesoriInboxPageRejectedCopyWith<$Res> {
+  _$SesoriInboxPageRejectedCopyWithImpl(this._self, this._then);
+
+  final SesoriInboxPageRejected _self;
+  final $Res Function(SesoriInboxPageRejected) _then;
+
+/// Create a copy of SesoriInboxPageState
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? note = freezed,Object? settledAt = null,}) {
+  return _then(SesoriInboxPageRejected(
+note: freezed == note ? _self.note : note // ignore: cast_nullable_to_non_nullable
 as String?,settledAt: null == settledAt ? _self.settledAt : settledAt // ignore: cast_nullable_to_non_nullable
 as int,
   ));
@@ -1526,6 +1697,150 @@ class __$SubmitInboxPageRequestCopyWithImpl<$Res>
 pageId: null == pageId ? _self.pageId : pageId // ignore: cast_nullable_to_non_nullable
 as String,answers: null == answers ? _self._answers : answers // ignore: cast_nullable_to_non_nullable
 as List<PageAnswer>,note: freezed == note ? _self.note : note // ignore: cast_nullable_to_non_nullable
+as String?,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
+mixin _$RejectInboxPageRequest {
+
+ String get pageId; String? get note;
+/// Create a copy of RejectInboxPageRequest
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$RejectInboxPageRequestCopyWith<RejectInboxPageRequest> get copyWith => _$RejectInboxPageRequestCopyWithImpl<RejectInboxPageRequest>(this as RejectInboxPageRequest, _$identity);
+
+  /// Serializes this RejectInboxPageRequest to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as RejectInboxPageRequest;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is RejectInboxPageRequest&&(identical(other.pageId, _this.pageId) || other.pageId == _this.pageId)&&(identical(other.note, _this.note) || other.note == _this.note));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as RejectInboxPageRequest;
+  return Object.hash(runtimeType,_this.pageId,_this.note);
+}
+
+@override
+String toString() {
+  final _this = this as RejectInboxPageRequest;
+  return 'RejectInboxPageRequest(pageId: ${_this.pageId}, note: ${_this.note})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $RejectInboxPageRequestCopyWith<$Res>  {
+  factory $RejectInboxPageRequestCopyWith(RejectInboxPageRequest value, $Res Function(RejectInboxPageRequest) _then) = _$RejectInboxPageRequestCopyWithImpl;
+@useResult
+$Res call({
+ String pageId, String? note
+});
+
+
+
+
+}
+/// @nodoc
+class _$RejectInboxPageRequestCopyWithImpl<$Res>
+    implements $RejectInboxPageRequestCopyWith<$Res> {
+  _$RejectInboxPageRequestCopyWithImpl(this._self, this._then);
+
+  final RejectInboxPageRequest _self;
+  final $Res Function(RejectInboxPageRequest) _then;
+
+/// Create a copy of RejectInboxPageRequest
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? pageId = null,Object? note = freezed,}) {
+  return _then(RejectInboxPageRequest(
+pageId: null == pageId ? _self.pageId : pageId // ignore: cast_nullable_to_non_nullable
+as String,note: freezed == note ? _self.note : note // ignore: cast_nullable_to_non_nullable
+as String?,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class _RejectInboxPageRequest implements RejectInboxPageRequest {
+  const _RejectInboxPageRequest({required this.pageId, required this.note});
+  factory _RejectInboxPageRequest.fromJson(Map<String, dynamic> json) => _$RejectInboxPageRequestFromJson(json);
+
+@override final  String pageId;
+@override final  String? note;
+
+/// Create a copy of RejectInboxPageRequest
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$RejectInboxPageRequestCopyWith<_RejectInboxPageRequest> get copyWith => __$RejectInboxPageRequestCopyWithImpl<_RejectInboxPageRequest>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$RejectInboxPageRequestToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _RejectInboxPageRequest&&(identical(other.pageId, pageId) || other.pageId == pageId)&&(identical(other.note, note) || other.note == note));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,pageId,note);
+}
+
+@override
+String toString() {
+    return 'RejectInboxPageRequest(pageId: $pageId, note: $note)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$RejectInboxPageRequestCopyWith<$Res> implements $RejectInboxPageRequestCopyWith<$Res> {
+  factory _$RejectInboxPageRequestCopyWith(_RejectInboxPageRequest value, $Res Function(_RejectInboxPageRequest) _then) = __$RejectInboxPageRequestCopyWithImpl;
+@override @useResult
+$Res call({
+ String pageId, String? note
+});
+
+
+
+
+}
+/// @nodoc
+class __$RejectInboxPageRequestCopyWithImpl<$Res>
+    implements _$RejectInboxPageRequestCopyWith<$Res> {
+  __$RejectInboxPageRequestCopyWithImpl(this._self, this._then);
+
+  final _RejectInboxPageRequest _self;
+  final $Res Function(_RejectInboxPageRequest) _then;
+
+/// Create a copy of RejectInboxPageRequest
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? pageId = null,Object? note = freezed,}) {
+  return _then(_RejectInboxPageRequest(
+pageId: null == pageId ? _self.pageId : pageId // ignore: cast_nullable_to_non_nullable
+as String,note: freezed == note ? _self.note : note // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }

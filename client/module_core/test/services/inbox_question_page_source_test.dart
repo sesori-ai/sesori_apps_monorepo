@@ -46,6 +46,7 @@ SesoriInboxPage _entry({required int? openedAt, required SesoriInboxPageState st
   forAgent: null,
   createdAt: 1,
   openedAt: openedAt,
+  updatedAt: null,
   state: state,
 );
 
@@ -91,6 +92,7 @@ void main() {
         forAgent: null,
         createdAt: 1,
         openedAt: 2,
+        updatedAt: null,
         state: SesoriInboxPageState.pending(),
       ),
     ];
@@ -112,6 +114,7 @@ void main() {
       pages: [
         _entry(
           openedAt: 2,
+          updatedAt: null,
           state: const SesoriInboxPageState.answered(answers: answers, note: "Go", settledAt: 3),
         ),
       ],

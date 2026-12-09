@@ -21,11 +21,20 @@ extension QuestionPageMapper on QuestionPage {
     forAgent: forAgent,
     createdAt: createdAt.millisecondsSinceEpoch,
     openedAt: openedAt?.millisecondsSinceEpoch,
+    updatedAt: updatedAt?.millisecondsSinceEpoch,
     state: switch (state) {
       QuestionPagePending() => const SesoriInboxPageState.pending(),
       QuestionPageAnswered(:final answers, :final settledAt) => SesoriInboxPageState.answered(
         answers: answers.answers,
         note: answers.note,
+        settledAt: settledAt.millisecondsSinceEpoch,
+      ),
+      QuestionPageWithdrawn(:final reason, :final settledAt) => SesoriInboxPageState.withdrawn(
+        reason: reason,
+        settledAt: settledAt.millisecondsSinceEpoch,
+      ),
+      QuestionPageRejected(:final note, :final settledAt) => SesoriInboxPageState.rejected(
+        note: note,
         settledAt: settledAt.millisecondsSinceEpoch,
       ),
     },

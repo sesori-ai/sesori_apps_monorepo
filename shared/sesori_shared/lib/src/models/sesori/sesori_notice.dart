@@ -77,9 +77,9 @@ sealed class SesoriNotice with _$SesoriNotice {
   /// a message from the user.
   const factory checkIn() = SesoriNoticeCheckIn;
 
-  /// The user answered the question pages [pageIds] and settled the To-dos
-  /// [todoIds] since Sesori last heard, oldest first. The summary line says
-  /// what the user did.
+  /// The user answered or rejected the question pages [pageIds] and settled
+  /// the To-dos [todoIds] since Sesori last heard, oldest first. The summary
+  /// line says what the user did.
   const factory pagesAnswered({required List<String> pageIds, required List<String> todoIds}) =
       SesoriNoticePagesAnswered;
 

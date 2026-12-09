@@ -74,7 +74,7 @@ class AppDatabase(super.e) extends _$AppDatabase {
   static const _readPoolSize = 4;
 
   @override
-  int get schemaVersion => 38;
+  int get schemaVersion => 39;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -471,6 +471,11 @@ class AppDatabase(super.e) extends _$AppDatabase {
         await m.createTable(schema.sesoriDuties);
         await m.createIndex(schema.idxSesoriDutiesNextDue);
         await m.createIndex(schema.idxSesoriDutiesProfile);
+      },
+      from38To39: (m, schema) async {
+        // A new nullable column: no page was updated before v39. The withdrawn
+        // and rejected statuses need no change, as the status is free text.
+        await m.addColumn(schema.sesoriQuestionPages, schema.sesoriQuestionPages.updatedAt);
       },
     ),
     beforeOpen: (details) async {

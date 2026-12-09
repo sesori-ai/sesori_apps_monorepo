@@ -217,6 +217,7 @@ import "routing/post_sesori_profile_handler.dart";
 import "routing/post_sesori_setup_handler.dart";
 import "routing/post_session_options_handler.dart";
 import "routing/read_file_preview_handler.dart";
+import "routing/reject_inbox_page_handler.dart";
 import "routing/reject_question_handler.dart";
 import "routing/rename_project_handler.dart";
 import "routing/rename_session_handler.dart";
@@ -1348,6 +1349,7 @@ class Orchestrator({
         GetInboxHandler(inbox: inboxService),
         OpenInboxPageHandler(inbox: inboxService),
         SubmitInboxPageHandler(inbox: inboxService),
+        RejectInboxPageHandler(inbox: inboxService),
         SettleTodoHandler(inbox: inboxService),
         GetBaseBranchHandler(projectRepository: projectRepository),
         SetBaseBranchHandler(projectRepository: projectRepository),

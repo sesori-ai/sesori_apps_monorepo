@@ -47,6 +47,7 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
       openedAt: null,
       settledAt: null,
       notifiedAt: null,
+      updatedAt: null,
     );
     await _dao.insertPage(row: row);
     return _fromRow(row: row);
@@ -62,23 +63,23 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
     return [for (final row in await _dao.listPending(profileId: profileId)) _fromRow(row: row)];
   }
 
-  /// [profileId]'s [limit] most recently answered pages, newest first.
+  /// [profileId]'s [limit] most recently settled pages, newest first.
   Future<List<QuestionPage>> settled({required String profileId, required int limit}) async {
     return [for (final row in await _dao.listSettled(profileId: profileId, limit: limit)) _fromRow(row: row)];
   }
 
   Future<int> countPending({required String profileId}) => _dao.countPending(profileId: profileId);
 
-  /// [profileId]'s answered pages its orchestrator has not been told about,
-  /// in the order they were answered.
+  /// [profileId]'s settled pages its orchestrator has not been told about,
+  /// in the order they settled.
   Future<List<QuestionPage>> unnotified({required String profileId}) async {
     return [for (final row in await _dao.listUnnotified(profileId: profileId)) _fromRow(row: row)];
   }
 
-  /// The profiles whose orchestrator has an answered page to hear about.
+  /// The profiles whose orchestrator has a settled page to hear about.
   Future<Set<String>> profileIdsWithUnnotified() async => {...await _dao.listUnnotifiedProfileIds()};
 
-  /// Records that the orchestrator was told about the answered pages [ids].
+  /// Records that the orchestrator was told about the settled pages [ids].
   Future<void> markNotified({required List<String> ids}) async {
     if (ids.isEmpty) return;
     await _dao.markNotified(ids: ids, notifiedAt: _clock.now().millisecondsSinceEpoch);
@@ -113,17 +114,82 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
     return _dao.markOpened(id: id, openedAt: _clock.now().millisecondsSinceEpoch);
   }
 
+  /// Replaces the title, intro and sections of the pending page [id], even
+  /// once opened, and marks it updated. Returns the page, or null when it is
+  /// missing or no longer pending.
+  Future<QuestionPage?> replace({
+    required String id,
+    required String title,
+    required String? intro,
+    required List<PageSection> sections,
+  }) {
+    return _dao.transaction(() async {
+      final row = await _dao.getPage(id: id);
+      if (row == null) return null;
+      final current = row.pageJson;
+      final replaced = await _dao.replacePendingPage(
+        id: id,
+        page: PendingPage(
+          id: current.id,
+          sessionId: current.sessionId,
+          displaySessionId: current.displaySessionId,
+          title: title,
+          intro: intro,
+          sections: sections,
+        ),
+        updatedAt: _clock.now().millisecondsSinceEpoch,
+      );
+      if (!replaced) return null;
+      return switch (await _dao.getPage(id: id)) {
+        final row? => _fromRow(row: row),
+        null => null,
+      };
+    });
+  }
+
   /// Answers the pending page [id] and returns it. Null when the page is
-  /// missing or already answered, so of concurrent submits only one wins.
+  /// missing or already settled, so of concurrent settles only one wins.
   Future<QuestionPage?> answer({
     required String id,
     required List<PageAnswer> answers,
     required String? note,
+  }) => _settle(
+    id: id,
+    status: SesoriQuestionPageStatus.answered,
+    outcome: QuestionPageAnswers(answers: answers, note: note).toJson(),
+    toldSesori: false,
+  );
+
+  /// Withdraws the pending page [id] for [reason], as Sesori asked. Sesori
+  /// needs no telling, so the page is stamped as told. Null like [answer].
+  Future<QuestionPage?> withdraw({required String id, required String reason}) => _settle(
+    id: id,
+    status: SesoriQuestionPageStatus.withdrawn,
+    outcome: QuestionPageWithdrawal(reason: reason).toJson(),
+    toldSesori: true,
+  );
+
+  /// The user rejected the whole pending page [id]. Null like [answer].
+  Future<QuestionPage?> reject({required String id, required String? note}) => _settle(
+    id: id,
+    status: SesoriQuestionPageStatus.rejected,
+    outcome: QuestionPageRejection(note: note).toJson(),
+    toldSesori: false,
+  );
+
+  Future<QuestionPage?> _settle({
+    required String id,
+    required SesoriQuestionPageStatus status,
+    required Map<String, dynamic> outcome,
+    required bool toldSesori,
   }) async {
-    final row = await _dao.answerPending(
+    final now = _clock.now().millisecondsSinceEpoch;
+    final row = await _dao.settlePending(
       id: id,
-      outcomeJson: jsonEncode(QuestionPageAnswers(answers: answers, note: note).toJson()),
-      settledAt: _clock.now().millisecondsSinceEpoch,
+      status: status,
+      outcomeJson: jsonEncode(outcome),
+      settledAt: now,
+      notifiedAt: toldSesori ? now : null,
     );
     return row == null ? null : _fromRow(row: row);
   }
@@ -139,15 +205,35 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
         final openedAt? => _time(openedAt),
         null => null,
       },
-      state: switch ((row.outcomeJson, row.settledAt)) {
-        (final json?, final settledAt?) => QuestionPageAnswered(
-          answers: QuestionPageAnswers.fromJson(jsonDecodeMap(json)),
-          settledAt: _time(settledAt),
-        ),
-        // The table's checks keep the outcome and settledAt null together.
-        _ => const QuestionPagePending(),
+      updatedAt: switch (row.updatedAt) {
+        final updatedAt? => _time(updatedAt),
+        null => null,
       },
+      state: _state(row: row),
     );
+  }
+
+  static QuestionPageState _state({required SesoriQuestionPageDto row}) {
+    final (outcomeJson, settledAtMilliseconds) = (row.outcomeJson, row.settledAt);
+    // The table's checks set both exactly when the page is not pending.
+    if (outcomeJson == null || settledAtMilliseconds == null) return const QuestionPagePending();
+    final json = jsonDecodeMap(outcomeJson);
+    final settledAt = _time(settledAtMilliseconds);
+    return switch (row.status) {
+      SesoriQuestionPageStatus.pending => const QuestionPagePending(),
+      SesoriQuestionPageStatus.answered => QuestionPageAnswered(
+        answers: QuestionPageAnswers.fromJson(json),
+        settledAt: settledAt,
+      ),
+      SesoriQuestionPageStatus.withdrawn => QuestionPageWithdrawn(
+        reason: QuestionPageWithdrawal.fromJson(json).reason,
+        settledAt: settledAt,
+      ),
+      SesoriQuestionPageStatus.rejected => QuestionPageRejected(
+        note: QuestionPageRejection.fromJson(json).note,
+        settledAt: settledAt,
+      ),
+    };
   }
 
   static DateTime _time(int milliseconds) => DateTime.fromMillisecondsSinceEpoch(milliseconds, isUtc: true);

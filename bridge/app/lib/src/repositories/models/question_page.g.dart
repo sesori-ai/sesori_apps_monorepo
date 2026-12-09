@@ -20,3 +20,17 @@ Map<String, dynamic> _$QuestionPageAnswersToJson(
   'answers': instance.answers.map((e) => e.toJson()).toList(),
   'note': ?instance.note,
 };
+
+_QuestionPageWithdrawal _$QuestionPageWithdrawalFromJson(Map json) =>
+    _QuestionPageWithdrawal(reason: json['reason'] as String);
+
+Map<String, dynamic> _$QuestionPageWithdrawalToJson(
+  _QuestionPageWithdrawal instance,
+) => <String, dynamic>{'reason': instance.reason};
+
+_QuestionPageRejection _$QuestionPageRejectionFromJson(Map json) =>
+    _QuestionPageRejection(note: json['note'] as String?);
+
+Map<String, dynamic> _$QuestionPageRejectionToJson(
+  _QuestionPageRejection instance,
+) => <String, dynamic>{'note': ?instance.note};

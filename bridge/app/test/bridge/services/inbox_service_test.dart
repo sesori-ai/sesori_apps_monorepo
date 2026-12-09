@@ -263,7 +263,7 @@ void main() {
     expect(await service.submitPage(pageId: "question-page-missing", answers: const [], note: null), isNull);
     await expectLater(
       addQuestion(pageId: pageId, questionId: "q3"),
-      throwsA(isA<InboxRefusedException>().having((e) => e.reason, "reason", InboxRefusal.pageAnswered)),
+      throwsA(isA<InboxRefusedException>().having((e) => e.reason, "reason", InboxRefusal.pageSettled)),
     );
 
     final page = (await service.inbox(profileId: seo.profileId)).pages.single;

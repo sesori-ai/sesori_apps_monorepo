@@ -23,7 +23,11 @@ enum InboxTool({
         "come back to you later as a Sesori notice. The user may submit with some questions unanswered. Until "
         "the user opens the page you can add questions with add_to_question_page, so collect related questions "
         "on one page instead of filing several. The page has the same sections, images, question kinds and "
-        "limits as send_page. $pageWritingGuide Only urgent pages notify the user's phone. Sesori only.",
+        "limits as send_page. $pageWritingGuide Only urgent pages notify the user's phone. When a page goes "
+        "stale, or the user answers it in chat, change it with update_question_page or withdraw it with "
+        "dismiss_question_page rather than leaving it waiting. The user may instead reject the whole page: then "
+        "act on none of its questions, follow up in chat on their note if they left one, and otherwise take it "
+        "as “not now”. Sesori only.",
     inputSchema: {
       "type": "object",
       "properties": {
@@ -49,10 +53,11 @@ enum InboxTool({
     wireName: "add_to_question_page",
     readOnly: false,
     description:
-        "Add sections and questions to a waiting question page. Refused once the user has opened or answered "
-        "it; then file a new page. The limits count the whole page, and question ids stay unique across it. "
-        "Find ids with list_question_pages. Write as for file_question_page: short sections, bullets over "
-        "paragraphs, one idea per option description. Sesori only.",
+        "Add sections and questions to a waiting question page. Refused once the user has opened the page (use "
+        "update_question_page instead) or once it is answered, rejected or withdrawn (file a new page). The "
+        "limits count the whole page, and question ids stay unique across it. Find ids with list_question_pages. "
+        "Write as for file_question_page: short sections, bullets over paragraphs, one idea per option "
+        "description. Sesori only.",
     inputSchema: {
       "type": "object",
       "properties": {
@@ -60,6 +65,49 @@ enum InboxTool({
         "sections": {"type": "array", "items": pageSectionSchema},
       },
       "required": ["page_id", "sections"],
+      "additionalProperties": false,
+    },
+  ),
+  updateQuestionPage(
+    wireName: "update_question_page",
+    readOnly: false,
+    description:
+        "Replace the title, intro and sections of a waiting question page, even after the user opened it: use it "
+        "when the page went stale. The user sees it marked updated. Keep a question's id to keep the user's draft "
+        "answer to it, and give a question whose meaning changed a new id. Refused once the page is answered, "
+        "rejected or withdrawn. Same sections, limits and writing as file_question_page. Find ids with "
+        "list_question_pages. Sesori only.",
+    inputSchema: {
+      "type": "object",
+      "properties": {
+        "page_id": {"type": "string"},
+        "title": {"type": "string"},
+        "intro": pageIntroSchema,
+        "sections": {"type": "array", "items": pageSectionSchema},
+      },
+      "required": ["page_id", "title", "sections"],
+      "additionalProperties": false,
+    },
+  ),
+  dismissQuestionPage(
+    wireName: "dismiss_question_page",
+    readOnly: false,
+    description:
+        "Withdraw a waiting question page the user no longer needs to answer, for example because it went stale "
+        "or the user answered it in chat. It leaves the user's Questions and shows as withdrawn, with your reason, "
+        "among the answered pages. Refused once the page is answered or rejected. Find ids with "
+        "list_question_pages. Sesori only.",
+    inputSchema: {
+      "type": "object",
+      "properties": {
+        "page_id": {"type": "string"},
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Shown to the user, up to 200 characters: one short line on why the page is withdrawn.",
+        },
+      },
+      "required": ["page_id", "reason"],
       "additionalProperties": false,
     },
   ),

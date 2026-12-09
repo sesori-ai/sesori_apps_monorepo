@@ -1301,6 +1301,112 @@ String toString() {
 
 
 /// @nodoc
+mixin _$UpdateQuestionPageArguments {
+
+@JsonKey(name: "page_id") String get pageId; String get title; String? get intro; List<PageSectionArgument> get sections;
+
+
+
+
+
+@override
+String toString() {
+  final _this = this as UpdateQuestionPageArguments;
+  return 'UpdateQuestionPageArguments(pageId: ${_this.pageId}, title: ${_this.title}, intro: ${_this.intro}, sections: ${_this.sections})';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+
+@JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+class _UpdateQuestionPageArguments implements UpdateQuestionPageArguments {
+  const _UpdateQuestionPageArguments({@JsonKey(name: "page_id") required this.pageId, required this.title, required this.intro, required  List<PageSectionArgument> sections}): _sections = sections;
+  factory _UpdateQuestionPageArguments.fromJson(Map<String, dynamic> json) => _$UpdateQuestionPageArgumentsFromJson(json);
+
+@override@JsonKey(name: "page_id") final  String pageId;
+@override final  String title;
+@override final  String? intro;
+ final  List<PageSectionArgument> _sections;
+@override List<PageSectionArgument> get sections {
+  if (_sections is EqualUnmodifiableListView) return _sections;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_sections);
+}
+
+
+
+
+
+
+
+@override
+String toString() {
+    return 'UpdateQuestionPageArguments(pageId: $pageId, title: $title, intro: $intro, sections: $sections)';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+mixin _$DismissQuestionPageArguments {
+
+@JsonKey(name: "page_id") String get pageId; String get reason;
+
+
+
+
+
+@override
+String toString() {
+  final _this = this as DismissQuestionPageArguments;
+  return 'DismissQuestionPageArguments(pageId: ${_this.pageId}, reason: ${_this.reason})';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+
+@JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+class _DismissQuestionPageArguments implements DismissQuestionPageArguments {
+  const _DismissQuestionPageArguments({@JsonKey(name: "page_id") required this.pageId, required this.reason});
+  factory _DismissQuestionPageArguments.fromJson(Map<String, dynamic> json) => _$DismissQuestionPageArgumentsFromJson(json);
+
+@override@JsonKey(name: "page_id") final  String pageId;
+@override final  String reason;
+
+
+
+
+
+
+@override
+String toString() {
+    return 'DismissQuestionPageArguments(pageId: $pageId, reason: $reason)';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
 mixin _$FileTodoArguments {
 
  String get title; String get details; SesoriInboxPriority get priority;@JsonKey(name: "for_agent") String? get forAgent;

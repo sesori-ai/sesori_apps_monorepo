@@ -59,6 +59,10 @@ sealed class SesoriInboxPage with _$SesoriInboxPage {
     /// When the user first opened it, in UTC milliseconds. From then on Sesori
     /// can no longer add questions to it.
     required int? openedAt,
+
+    /// When Sesori last replaced the page's content, in UTC milliseconds. Null
+    /// for a page Sesori never updated.
+    required int? updatedAt,
     required SesoriInboxPageState state,
   }) = _SesoriInboxPage;
 
@@ -78,6 +82,23 @@ sealed class SesoriInboxPageState with _$SesoriInboxPageState {
     /// UTC milliseconds.
     required int settledAt,
   }) = SesoriInboxPageAnswered;
+
+  /// Sesori took the page back, for [reason], before the user answered it.
+  const factory withdrawn({
+    required String reason,
+
+    /// UTC milliseconds.
+    required int settledAt,
+  }) = SesoriInboxPageWithdrawn;
+
+  /// The user rejected the whole page, with an optional [note]; none of its
+  /// questions were answered.
+  const factory rejected({
+    required String? note,
+
+    /// UTC milliseconds.
+    required int settledAt,
+  }) = SesoriInboxPageRejected;
 
   factory fromJson(Map<String, dynamic> json) => _$SesoriInboxPageStateFromJson(json);
 }
@@ -146,6 +167,16 @@ sealed class SubmitInboxPageRequest with _$SubmitInboxPageRequest {
   }) = _SubmitInboxPageRequest;
 
   factory fromJson(Map<String, dynamic> json) => _$SubmitInboxPageRequestFromJson(json);
+}
+
+/// `POST /inbox/page/reject`: the user rejected a whole page, with an
+/// optional [note], instead of answering it. Answered with a
+/// [PageSubmitResult]: accepted, or already settled.
+@Freezed(fromJson: true, toJson: true)
+sealed class RejectInboxPageRequest with _$RejectInboxPageRequest {
+  const factory({required String pageId, required String? note}) = _RejectInboxPageRequest;
+
+  factory fromJson(Map<String, dynamic> json) => _$RejectInboxPageRequestFromJson(json);
 }
 
 /// `POST /todo/settle`: the user did a To-do, or can't.

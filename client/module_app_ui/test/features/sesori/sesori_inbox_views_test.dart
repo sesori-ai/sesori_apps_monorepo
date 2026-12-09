@@ -33,6 +33,7 @@ SesoriInboxPage _page({
   forAgent: const SesoriInboxAgentTag(id: "billing", name: "Billing"),
   createdAt: DateTime.now().millisecondsSinceEpoch,
   openedAt: null,
+  updatedAt: null,
   state: state,
 );
 

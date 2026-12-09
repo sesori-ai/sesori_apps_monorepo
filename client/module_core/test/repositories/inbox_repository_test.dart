@@ -21,6 +21,7 @@ SesoriInboxPage _page({required String id, required SesoriInboxPageState state})
   forAgent: null,
   createdAt: 1,
   openedAt: null,
+  updatedAt: null,
   state: state,
 );
 

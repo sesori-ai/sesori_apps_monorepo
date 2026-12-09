@@ -8,6 +8,12 @@ import "sesori_profiles_table.dart";
 enum SesoriQuestionPageStatus() {
   pending,
   answered,
+
+  /// Sesori took the page back before the user answered it.
+  withdrawn,
+
+  /// The user rejected the whole page.
+  rejected,
 }
 
 /// The question pages Sesori filed for the user, per profile. They never
@@ -27,7 +33,9 @@ class SesoriQuestionPagesTable() extends Table {
   TextColumn get forAgentId => text().nullable().references(SesoriAgentsTable, #id, onDelete: KeyAction.setNull)();
   TextColumn get status => textEnum<SesoriQuestionPageStatus>()();
 
-  /// The answers, as JSON; set exactly when the page is answered.
+  /// How the page settled, as JSON whose shape [status] names: the answers,
+  /// Sesori's withdraw reason or the user's reject note. Set exactly when the
+  /// page settles.
   TextColumn get outcomeJson => text().nullable()();
 
   /// UTC milliseconds.
@@ -37,11 +45,16 @@ class SesoriQuestionPagesTable() extends Table {
   /// questions only before then.
   IntColumn get openedAt => integer().nullable()();
 
-  /// UTC milliseconds; set exactly when the page is answered.
+  /// UTC milliseconds; set exactly when the page settles.
   IntColumn get settledAt => integer().nullable()();
 
-  /// When Sesori was told the answers, in UTC milliseconds.
+  /// When Sesori was told how the page settled, in UTC milliseconds. A page
+  /// Sesori withdrew needs no telling, so it is stamped as it settles.
   IntColumn get notifiedAt => integer().nullable()();
+
+  /// When Sesori last replaced the page's content, in UTC milliseconds. Null
+  /// for a page it never updated.
+  IntColumn get updatedAt => integer().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};

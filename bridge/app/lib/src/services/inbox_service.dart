@@ -33,9 +33,12 @@ enum InboxRefusal() {
 
   /// The user has opened the page, so it takes no more questions.
   pageOpened,
-  pageAnswered,
+
+  /// The page is no longer waiting: answered, rejected or withdrawn.
+  pageSettled,
   titleTooLong,
   detailsTooLong,
+  reasonTooLong,
 }
 
 class const InboxRefusedException({required final InboxRefusal reason}) implements Exception {
@@ -84,6 +87,7 @@ class InboxService({
 }) {
   static const int maxTodoTitleLength = PageDraftService.maxTitleLength;
   static const int maxTodoDetailsLength = 16000;
+  static const int maxWithdrawReasonLength = PageDraftService.maxTitleLength;
 
   /// How many settled items of each kind [inbox] returns.
   static const int settledLimit = 50;
@@ -146,12 +150,8 @@ class InboxService({
     required String pageId,
     required List<PageSectionDraft> sections,
   }) async {
-    final orchestrator = await _orchestrator(caller: caller);
-    final page = await _pages.find(id: pageId);
-    if (page == null || page.profileId != orchestrator.profileId) {
-      throw const InboxRefusedException(reason: InboxRefusal.unknownPage);
-    }
-    _requireOpenForQuestions(page: page);
+    final page = await _ownPendingPage(caller: caller, pageId: pageId);
+    if (page.openedAt != null) throw const InboxRefusedException(reason: InboxRefusal.pageOpened);
     final PageComposed composed;
     switch (await _pageDrafts.composeMore(
       sessionId: page.page.sessionId,
@@ -179,13 +179,63 @@ class InboxService({
       case QuestionPageExtension.opened:
         refusal = InboxRefusal.pageOpened;
       case QuestionPageExtension.settled:
-        refusal = InboxRefusal.pageAnswered;
+        refusal = InboxRefusal.pageSettled;
       case QuestionPageExtension.missing:
         refusal = InboxRefusal.unknownPage;
     }
     // The user opened or answered the page while its images were copied.
     await _pageDrafts.discard(composed: composed);
     throw InboxRefusedException(reason: refusal);
+  }
+
+  /// Replaces the content of the calling orchestrator's page [pageId] with
+  /// [draft], even once the user opened it, and marks it updated. Refused
+  /// once the page settled. The user's app keeps its draft answers to the
+  /// questions whose ids survive.
+  Future<InboxPageWriteResult> updatePage({
+    required SesoriToolCaller caller,
+    required String pageId,
+    required PageDraft draft,
+  }) async {
+    final page = await _ownPendingPage(caller: caller, pageId: pageId);
+    final PageComposed composed;
+    switch (await _pageDrafts.compose(sessionId: page.page.sessionId, draft: draft)) {
+      case final PageDraftProblem problem:
+        return InboxPageDraftRejected(problem: problem);
+      case final PageComposed result:
+        composed = result;
+    }
+    final QuestionPage? updated;
+    try {
+      updated = await _pages.replace(id: pageId, title: draft.title, intro: draft.intro, sections: composed.sections);
+    } on Object {
+      await _pageDrafts.discard(composed: composed);
+      rethrow;
+    }
+    if (updated == null) {
+      // The user settled the page while its images were copied.
+      await _pageDrafts.discard(composed: composed);
+      throw const InboxRefusedException(reason: InboxRefusal.pageSettled);
+    }
+    Log.i("Sesori updated question page $pageId");
+    return InboxPageWritten(page: updated);
+  }
+
+  /// Withdraws the calling orchestrator's page [pageId] for [reason], before
+  /// the user answers it. Refused once the page settled.
+  Future<QuestionPage> withdrawPage({
+    required SesoriToolCaller caller,
+    required String pageId,
+    required String reason,
+  }) async {
+    if (reason.length > maxWithdrawReasonLength) throw const InboxRefusedException(reason: InboxRefusal.reasonTooLong);
+    await _ownPendingPage(caller: caller, pageId: pageId);
+    final withdrawn =
+        await _pages.withdraw(id: pageId, reason: reason) ??
+        (throw const InboxRefusedException(reason: InboxRefusal.pageSettled));
+    Log.i("Sesori withdrew question page $pageId");
+    await _emitCounts(profileId: withdrawn.profileId);
+    return withdrawn;
   }
 
   /// Files a To-do from the calling orchestrator.
@@ -259,7 +309,7 @@ class InboxService({
   }) async {
     final page = await _pages.find(id: pageId);
     if (page == null) return null;
-    if (page.state is QuestionPageAnswered) return const PageSubmitAlreadySettled();
+    if (page.state is! QuestionPagePending) return const PageSubmitAlreadySettled();
     final invalid = _validator.invalidQuestionIds(
       page: page.page,
       answers: answers,
@@ -272,6 +322,19 @@ class InboxService({
     await _emitCounts(profileId: answered.profileId);
     // The notice may wait for Sesori's turn to end; the submit does not.
     unawaited(deliverAnswers(profileId: answered.profileId));
+    return const PageSubmitAccepted();
+  }
+
+  /// The user rejected the whole page [pageId], with an optional [note]: no
+  /// answers are applied, and Sesori is told. Null when there is no such
+  /// page.
+  Future<PageSubmitResult?> rejectPage({required String pageId, required String? note}) async {
+    if (await _pages.find(id: pageId) == null) return null;
+    final rejected = await _pages.reject(id: pageId, note: note);
+    if (rejected == null) return const PageSubmitAlreadySettled();
+    Log.i("Question page $pageId was rejected");
+    await _emitCounts(profileId: rejected.profileId);
+    unawaited(deliverAnswers(profileId: rejected.profileId));
     return const PageSubmitAccepted();
   }
 
@@ -389,8 +452,14 @@ class InboxService({
     }
   }
 
-  static void _requireOpenForQuestions({required QuestionPage page}) {
-    if (page.state is QuestionPageAnswered) throw const InboxRefusedException(reason: InboxRefusal.pageAnswered);
-    if (page.openedAt != null) throw const InboxRefusedException(reason: InboxRefusal.pageOpened);
+  /// The calling orchestrator's page [pageId], while it still waits.
+  Future<QuestionPage> _ownPendingPage({required SesoriToolCaller caller, required String pageId}) async {
+    final orchestrator = await _orchestrator(caller: caller);
+    final page = await _pages.find(id: pageId);
+    if (page == null || page.profileId != orchestrator.profileId) {
+      throw const InboxRefusedException(reason: InboxRefusal.unknownPage);
+    }
+    if (page.state is! QuestionPagePending) throw const InboxRefusedException(reason: InboxRefusal.pageSettled);
+    return page;
   }
 }

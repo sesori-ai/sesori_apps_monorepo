@@ -517,6 +517,41 @@ _AddToQuestionPageArguments _$AddToQuestionPageArgumentsFromJson(Map json) =>
       return val;
     }, fieldKeyMap: const {'pageId': 'page_id'});
 
+_UpdateQuestionPageArguments _$UpdateQuestionPageArgumentsFromJson(Map json) =>
+    $checkedCreate('_UpdateQuestionPageArguments', json, ($checkedConvert) {
+      $checkKeys(
+        json,
+        allowedKeys: const ['page_id', 'title', 'intro', 'sections'],
+      );
+      final val = _UpdateQuestionPageArguments(
+        pageId: $checkedConvert('page_id', (v) => v as String),
+        title: $checkedConvert('title', (v) => v as String),
+        intro: $checkedConvert('intro', (v) => v as String?),
+        sections: $checkedConvert(
+          'sections',
+          (v) => (v as List<dynamic>)
+              .map(
+                (e) => PageSectionArgument.fromJson(
+                  Map<String, dynamic>.from(e as Map),
+                ),
+              )
+              .toList(),
+        ),
+      );
+      return val;
+    }, fieldKeyMap: const {'pageId': 'page_id'});
+
+_DismissQuestionPageArguments _$DismissQuestionPageArgumentsFromJson(
+  Map json,
+) => $checkedCreate('_DismissQuestionPageArguments', json, ($checkedConvert) {
+  $checkKeys(json, allowedKeys: const ['page_id', 'reason']);
+  final val = _DismissQuestionPageArguments(
+    pageId: $checkedConvert('page_id', (v) => v as String),
+    reason: $checkedConvert('reason', (v) => v as String),
+  );
+  return val;
+}, fieldKeyMap: const {'pageId': 'page_id'});
+
 _FileTodoArguments _$FileTodoArgumentsFromJson(Map json) =>
     $checkedCreate('_FileTodoArguments', json, ($checkedConvert) {
       $checkKeys(

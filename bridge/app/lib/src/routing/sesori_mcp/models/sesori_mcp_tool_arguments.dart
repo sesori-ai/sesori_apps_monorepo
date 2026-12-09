@@ -298,6 +298,30 @@ sealed class AddToQuestionPageArguments with _$AddToQuestionPageArguments {
 }
 
 @Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
+sealed class UpdateQuestionPageArguments with _$UpdateQuestionPageArguments {
+  @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+  const factory({
+    @JsonKey(name: "page_id") required String pageId,
+    required String title,
+    required String? intro,
+    required List<PageSectionArgument> sections,
+  }) = _UpdateQuestionPageArguments;
+
+  factory fromJson(Map<String, dynamic> json) => _$UpdateQuestionPageArgumentsFromJson(json);
+}
+
+@Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
+sealed class DismissQuestionPageArguments with _$DismissQuestionPageArguments {
+  @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+  const factory({
+    @JsonKey(name: "page_id") required String pageId,
+    required String reason,
+  }) = _DismissQuestionPageArguments;
+
+  factory fromJson(Map<String, dynamic> json) => _$DismissQuestionPageArgumentsFromJson(json);
+}
+
+@Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
 sealed class FileTodoArguments with _$FileTodoArguments {
   @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
   const factory({
