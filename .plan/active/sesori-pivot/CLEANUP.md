@@ -127,10 +127,10 @@ Each entry: what it is, where it lives, and why it is still needed.
   `supportsFork`/`forksMessages` in `SessionDetailLoadService`, the
   repository/API fork call and `SessionForkResult`. They are 1.x-only: in 2.0
   each agent has one conversation, so nothing in the Sesori screens or the
-  Sesori MCP tools forks. One leak: Sesori's own chat (`SesoriChatSession` on
-  the phone, the D1 Sesori page's `DesktopSessionDetailScreen` with
-  `hasToolbar: false`) reuses the 1.x transcript, so its "Fork from here" and
-  the edit dialog's fork button show there when the orchestrator's harness
-  forks; the session menu's Fork stays hidden because neither shows a header
-  menu. They go with the 1.x session screens in steps 25–31. The bridge fork
-  route is listed under Bridge.
+  Sesori MCP tools forks. Sesori's own chat (`SesoriChatSession` on the phone,
+  the D1 Sesori page's `DesktopSessionDetailScreen` with `hasToolbar: false`)
+  reuses the 1.x transcript, so it passes `SessionDetailBody.offersFork: false`
+  to hide "Fork from here" and the edit dialog's fork button; the session
+  menu's Fork stays hidden there because neither shows a header menu. They go,
+  with the `offersFork` flag, with the 1.x session screens in steps 25–31. The
+  bridge fork route is listed under Bridge.
