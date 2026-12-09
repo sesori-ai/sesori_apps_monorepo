@@ -135,6 +135,39 @@ void main() {
 
       expect(threadRepository.unsubscribeCount, 1);
     });
+
+    test("concurrent sends share one resume, and a release between them sends no unsubscribe", () async {
+      threadRepository.unsubscribeError = TimeoutException("no reply");
+      await service.releaseThread(threadId: "thread-id");
+      threadRepository.unsubscribeError = null;
+      final resumeGate = Completer<void>();
+      threadRepository.resumeGate = resumeGate.future;
+
+      final first = service.resumeThreadIfNeeded(threadId: "thread-id", force: false);
+      final second = service.resumeThreadIfNeeded(threadId: "thread-id", force: false);
+      await service.releaseThread(threadId: "thread-id");
+      resumeGate.complete();
+
+      expect(await first, isNotNull);
+      expect(await second, isNull);
+      expect(threadRepository.resumeCount, 2);
+      expect(threadRepository.unsubscribeCount, 1);
+    });
+
+    test("a resume with no answer leaves the thread releasable and resumes it again next turn", () async {
+      await service.releaseThread(threadId: "thread-id");
+      threadRepository.resumeError = TimeoutException("no reply");
+
+      await expectLater(
+        service.resumeThreadIfNeeded(threadId: "thread-id", force: false),
+        throwsA(isA<TimeoutException>()),
+      );
+
+      expect(service.releasableThreadIds, {"thread-id"});
+      threadRepository.resumeError = null;
+      await service.resumeThreadIfNeeded(threadId: "thread-id", force: false);
+      expect(threadRepository.resumeCount, 3);
+    });
   });
 
   group("askSideQuestion", () {
@@ -894,6 +927,7 @@ class _StubThreadRepository() extends CodexThreadRepository {
   CodexUnsubscribeResult unsubscribeResult = CodexUnsubscribeResult.unsubscribed;
   Object? unsubscribeError;
   Future<void>? resumeGate;
+  Object? resumeError;
   List<PluginPromptPart> lastParts = const [];
   String? lastModel;
   String? lastEffort;
@@ -924,6 +958,8 @@ class _StubThreadRepository() extends CodexThreadRepository {
   }) async {
     resumeCount += 1;
     await resumeGate;
+    final error = resumeError;
+    if (error != null) throw error;
     return CodexResumedThread(
       thread: CodexThreadRecord(
         id: threadId,

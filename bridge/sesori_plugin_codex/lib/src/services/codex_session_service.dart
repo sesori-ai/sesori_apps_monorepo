@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:path/path.dart" as p;
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
     show normalizeProjectDirectory, sesoriAgentInstructions;
@@ -72,9 +74,10 @@ class CodexSessionService({
   /// any released thread, and a later release retries the unsubscribe.
   final Set<String> _unconfirmedUnsubscribes = {};
 
-  /// Threads with a `thread/resume` in flight. A release waits for none of
-  /// them: it skips them, so the unsubscribe never races the resume.
-  final Set<String> _resumingThreads = {};
+  /// The `thread/resume` in flight per thread. A second caller shares it
+  /// instead of resuming again, and a release skips the thread, so the
+  /// unsubscribe never races the resume.
+  final Map<String, Future<CodexResumedThread>> _pendingResumes = {};
   final Map<String, String> _threadModels = {};
   final Set<String> _announcedSubAgentThreadIds = {};
   final Set<String> _deletedSubAgentThreadIds = {};
@@ -612,27 +615,47 @@ class CodexSessionService({
     required bool force,
   }) async {
     if (!force && _loadedThreads.contains(threadId)) return null;
-    _resumingThreads.add(threadId);
+    final pending = _pendingResumes[threadId];
+    if (pending != null) {
+      // The caller that started the resume applies what it reveals.
+      await pending;
+      return null;
+    }
+    final resume = _resumeThread(threadId: threadId);
+    _pendingResumes[threadId] = resume;
     try {
-      await _releasingThreads[threadId];
-      // The rollout's directory adds the thread's project config layers, whose
-      // developer_instructions the resume would otherwise replace.
-      final cwd = (await _catalogRepository.findSessionById(sessionId: threadId))?.cwd;
-      final sesoriMcp = _sesoriMcp.mint();
-      if (sesoriMcp != null) _sesoriMcp.bind(launch: sesoriMcp, backendSessionId: threadId);
-      await _loadSesoriSkills();
-      final resumed = await _connectedThreadRepository.resumeThread(
+      return await resume;
+    } finally {
+      _pendingResumes.removeWhere((id, entry) => id == threadId && identical(entry, resume));
+    }
+  }
+
+  Future<CodexResumedThread> _resumeThread({required String threadId}) async {
+    await _releasingThreads[threadId];
+    // The rollout's directory adds the thread's project config layers, whose
+    // developer_instructions the resume would otherwise replace.
+    final cwd = (await _catalogRepository.findSessionById(sessionId: threadId))?.cwd;
+    final sesoriMcp = _sesoriMcp.mint();
+    if (sesoriMcp != null) _sesoriMcp.bind(launch: sesoriMcp, backendSessionId: threadId);
+    await _loadSesoriSkills();
+    final repository = _connectedThreadRepository;
+    final CodexResumedThread resumed;
+    try {
+      resumed = await repository.resumeThread(
         threadId: threadId,
         developerInstructions: await _developerInstructions(cwd: cwd),
         sesoriMcp: sesoriMcp,
       );
-      _loadedThreads.add(threadId);
-      _unconfirmedUnsubscribes.remove(threadId);
-      _rememberThreadModel(threadId: threadId, model: resumed.thread.model);
-      return resumed;
-    } finally {
-      _resumingThreads.remove(threadId);
+    } on TimeoutException {
+      // Codex may still have applied the resume, so the thread may be
+      // subscribed: the next turn resumes it again, and a release retries.
+      if (identical(_threadRepository, repository)) _unconfirmedUnsubscribes.add(threadId);
+      rethrow;
     }
+    _loadedThreads.add(threadId);
+    _unconfirmedUnsubscribes.remove(threadId);
+    _rememberThreadModel(threadId: threadId, model: resumed.thread.model);
+    return resumed;
   }
 
   /// The native turn [beforeMessageId] opens in [threadId], for
@@ -998,7 +1021,7 @@ class CodexSessionService({
   /// skipped.
   Future<void> releaseThread({required String threadId}) async {
     final repository = _threadRepository;
-    if (repository == null || _resumingThreads.contains(threadId)) return;
+    if (repository == null || _pendingResumes.containsKey(threadId)) return;
     final wasLoaded = _loadedThreads.remove(threadId);
     final wasUnconfirmed = _unconfirmedUnsubscribes.remove(threadId);
     if (!wasLoaded && !wasUnconfirmed) return;
