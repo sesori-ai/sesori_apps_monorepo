@@ -14,10 +14,12 @@ class FeedbackPromptRepository({
   static const defaultInteractionThreshold = defaultFeedbackPromptInteractionThreshold;
   static const defaultCooldownDays = defaultFeedbackPromptCooldownDays;
 
-  /// The remote rule, with the defaults for any value that is missing or below one.
+  /// The remote rule: on unless the switch is off, with the defaults for any
+  /// value that is missing or below one.
   Future<FeedbackPromptConfig> readConfig() async {
     final values = await _configApi.fetchValues();
-    return FeedbackPromptConfig(
+    if (values.enabled == false) return const FeedbackPromptDisabled();
+    return FeedbackPromptEnabled(
       interactionThreshold: _atLeastOne(value: values.interactionThreshold, fallback: defaultInteractionThreshold),
       cooldown: Duration(
         days: _atLeastOne(value: values.cooldownDays, fallback: defaultCooldownDays),
