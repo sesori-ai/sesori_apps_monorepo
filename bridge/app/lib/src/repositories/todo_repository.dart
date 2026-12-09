@@ -17,6 +17,7 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
     required String profileId,
     required String title,
     required String details,
+    required String? summary,
     required SesoriInboxPriority priority,
     required String? forAgentId,
   }) async {
@@ -25,6 +26,7 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
       profileId: profileId,
       title: title,
       details: details,
+      summary: summary,
       priority: priority,
       forAgentId: forAgentId,
       status: SesoriTodoStatus.open,
@@ -32,6 +34,13 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
       createdAt: _clock.now().millisecondsSinceEpoch,
       settledAt: null,
       notifiedAt: null,
+      updatedAt: null,
+      question: null,
+      askedAt: null,
+      questionNotifiedAt: null,
+      answeredAt: null,
+      reply: null,
+      withdrawReason: null,
     );
     await _dao.insertTodo(row: row);
     return _fromRow(row: row);
@@ -80,10 +89,125 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
       id: id,
       status: status,
       note: note,
+      withdrawReason: null,
       settledAt: _clock.now().millisecondsSinceEpoch,
+      notifiedAt: null,
     );
     return row == null ? null : _fromRow(row: row);
   }
+
+  /// Withdraws the open To-do [id] for [reason], as Sesori asked. Sesori
+  /// needs no telling, so it is stamped as told. Null when it is missing or
+  /// already settled.
+  Future<Todo?> withdraw({required String id, required String reason}) async {
+    final now = _clock.now().millisecondsSinceEpoch;
+    final row = await _dao.settleOpen(
+      id: id,
+      status: SesoriTodoStatus.withdrawn,
+      note: null,
+      withdrawReason: reason,
+      settledAt: now,
+      notifiedAt: now,
+    );
+    return row == null ? null : _fromRow(row: row);
+  }
+
+  /// The user asked [question] about the open To-do [id]; it replaces any
+  /// earlier question and its answer. Null when the To-do is missing or
+  /// settled.
+  Future<Todo?> ask({required String id, required String question}) async {
+    final row = await _dao.askOpen(id: id, question: question, askedAt: _clock.now().millisecondsSinceEpoch);
+    return row == null ? null : _fromRow(row: row);
+  }
+
+  /// Changes the open To-do [id] in place and marks it updated: its details
+  /// by [details], its summary when [summary] is given, and answers its open
+  /// question, with [reply] when given. While a question is open the update
+  /// must name it by [questionRevision], so an answer Sesori wrote for an
+  /// earlier question leaves a newer one open; with none open it names none,
+  /// or the one already answered, but then appends nothing, so a retried
+  /// answer does not append twice.
+  /// The details stay within [maxDetailsLength]. All is checked against the
+  /// row this transaction writes, so concurrent updates cannot pass the
+  /// checks together. No earlier version is kept.
+  Future<TodoUpdateResult> update({
+    required String id,
+    required TodoDetailsChange? details,
+    required String? summary,
+    required String? reply,
+    required int? questionRevision,
+    required int maxDetailsLength,
+  }) {
+    return _dao.transaction(() async {
+      final row = await _dao.getTodo(id: id);
+      if (row == null || row.status != SesoriTodoStatus.open) {
+        return const TodoUpdateRefused(reason: TodoUpdateRefusal.notOpen);
+      }
+      final openRevision = row.answeredAt == null ? row.questionRevision : null;
+      if (reply != null && openRevision == null) {
+        return const TodoUpdateRefused(reason: TodoUpdateRefusal.noOpenQuestion);
+      }
+      switch ((openRevision, questionRevision)) {
+        case (final open?, final named) when named != open:
+          return const TodoUpdateRefused(reason: TodoUpdateRefusal.questionChanged);
+        // Naming the question already answered changes nothing about it.
+        case (null, final named?) when named != row.questionRevision:
+          return const TodoUpdateRefused(reason: TodoUpdateRefusal.questionNotOpen);
+        // A retried answer whose first try landed would append its text
+        // twice.
+        case (null, _?) when details is TodoDetailsAppended:
+          return const TodoUpdateRefused(reason: TodoUpdateRefusal.questionAnswered);
+        case _:
+          break;
+      }
+      final newDetails = switch (details) {
+        TodoDetailsReplaced(:final details) => details,
+        TodoDetailsAppended(:final text) => _appendDetails(details: row.details, text: text),
+        null => null,
+      };
+      if (newDetails != null && newDetails.length > maxDetailsLength) {
+        return const TodoUpdateRefused(reason: TodoUpdateRefusal.detailsTooLong);
+      }
+      final now = _clock.now().millisecondsSinceEpoch;
+      final written = await _dao.updateOpen(
+        id: id,
+        details: newDetails,
+        summary: summary,
+        updatedAt: now,
+        answeredAt: openRevision == null ? null : now,
+        reply: reply,
+      );
+      final updated = written ? await _dao.getTodo(id: id) : null;
+      return switch (updated) {
+        final updated? => TodoUpdated(todo: _fromRow(row: updated)),
+        null => const TodoUpdateRefused(reason: TodoUpdateRefusal.notOpen),
+      };
+    });
+  }
+
+  /// [profileId]'s open To-dos with a question Sesori has not heard yet,
+  /// oldest question first.
+  Future<List<Todo>> unnotifiedQuestions({required String profileId}) async {
+    return [for (final row in await _dao.listUnnotifiedQuestions(profileId: profileId)) _fromRow(row: row)];
+  }
+
+  /// The profiles whose orchestrator has a To-do question to hear about.
+  Future<Set<String>> profileIdsWithUnnotifiedQuestions() async => {
+    ...await _dao.listUnnotifiedQuestionProfileIds(),
+  };
+
+  /// Records that the orchestrator was told [question], unless the user has
+  /// asked a newer one since.
+  Future<void> markQuestionNotified({required String id, required TodoQuestion question}) async {
+    await _dao.markQuestionNotified(
+      id: id,
+      questionRevision: question.revision,
+      notifiedAt: _clock.now().millisecondsSinceEpoch,
+    );
+  }
+
+  /// [details] with [text] after it, separated by a blank line.
+  static String _appendDetails({required String details, required String text}) => "${details.trimRight()}\n\n$text";
 
   static Todo _fromRow({required SesoriTodoDto row}) {
     return Todo(
@@ -91,16 +215,43 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
       profileId: row.profileId,
       title: row.title,
       details: row.details,
+      summary: row.summary,
       priority: row.priority,
       forAgentId: row.forAgentId,
       createdAt: _time(row.createdAt),
-      state: switch ((row.status, row.note, row.settledAt)) {
-        (SesoriTodoStatus.done, final note, final settledAt?) => TodoDone(note: note, settledAt: _time(settledAt)),
-        (SesoriTodoStatus.cantDo, final note?, final settledAt?) => TodoCantDo(
+      updatedAt: switch (row.updatedAt) {
+        final updatedAt? => _time(updatedAt),
+        null => null,
+      },
+      question: switch ((row.question, row.askedAt, row.questionRevision, row.answeredAt)) {
+        (final text?, final askedAt?, final revision?, final answeredAt?) => TodoQuestionAnswered(
+          text: text,
+          askedAt: _time(askedAt),
+          revision: revision,
+          reply: row.reply,
+          answeredAt: _time(answeredAt),
+        ),
+        (final text?, final askedAt?, final revision?, null) => TodoQuestionOpen(
+          text: text,
+          askedAt: _time(askedAt),
+          revision: revision,
+        ),
+        // The table's checks set the question, its time and its revision
+        // together.
+        _ => null,
+      },
+      state: switch ((row.status, row.note, row.withdrawReason, row.settledAt)) {
+        (SesoriTodoStatus.done, final note, _, final settledAt?) => TodoDone(note: note, settledAt: _time(settledAt)),
+        (SesoriTodoStatus.cantDo, final note?, _, final settledAt?) => TodoCantDo(
           note: note,
           settledAt: _time(settledAt),
         ),
-        // The table's checks keep settled rows stamped and Can't do noted.
+        (SesoriTodoStatus.withdrawn, _, final reason?, final settledAt?) => TodoWithdrawn(
+          reason: reason,
+          settledAt: _time(settledAt),
+        ),
+        // The table's checks keep settled rows stamped and Can't do noted;
+        // the repository always withdraws with a reason.
         _ => const TodoOpen(),
       },
     );

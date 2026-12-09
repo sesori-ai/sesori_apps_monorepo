@@ -248,6 +248,8 @@ Widget? sesoriNoticeRow({
     SesoriNoticeAgentMessage() ||
     SesoriNoticeWorkChanged() ||
     SesoriNoticeQuestionGuidance() ||
+    // Its summary says what the user asked.
+    SesoriNoticeTodoQuestion() ||
     SesoriNoticeUnknown() => null,
   };
 }
