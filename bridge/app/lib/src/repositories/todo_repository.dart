@@ -124,7 +124,8 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
   /// by [details], its summary when [summary] is given, and answers its open
   /// question, with [reply] when given. While a question is open the update
   /// must name it by [questionRevision], so an answer Sesori wrote for an
-  /// earlier question leaves a newer one open; with none open it names none.
+  /// earlier question leaves a newer one open; with none open it names none,
+  /// or the one already answered.
   /// The details stay within [maxDetailsLength]. All is checked against the
   /// row this transaction writes, so concurrent updates cannot pass the
   /// checks together. No earlier version is kept.
@@ -145,7 +146,15 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
       if (reply != null && openRevision == null) {
         return const TodoUpdateRefused(reason: TodoUpdateRefusal.noOpenQuestion);
       }
-      if (questionRevision != openRevision) return const TodoUpdateRefused(reason: TodoUpdateRefusal.questionChanged);
+      switch ((openRevision, questionRevision)) {
+        case (final open?, final named) when named != open:
+          return const TodoUpdateRefused(reason: TodoUpdateRefusal.questionChanged);
+        // Naming the question already answered changes nothing about it.
+        case (null, final named?) when named != row.questionRevision:
+          return const TodoUpdateRefused(reason: TodoUpdateRefusal.questionNotOpen);
+        case _:
+          break;
+      }
       final newDetails = switch (details) {
         TodoDetailsReplaced(:final details) => details,
         TodoDetailsAppended(:final text) => _appendDetails(details: row.details, text: text),

@@ -724,10 +724,10 @@ void main() {
 
     // A reply needs a question to answer, and an update needs something to change.
     expect((await call("update_todo", {"todo_id": todoId, "reply": "Done below"})).text, contains("asked none"));
-    // Nor can it name a question when none is open.
+    // Nor can it name a question when none was asked.
     expect(
       (await call("update_todo", {"todo_id": todoId, "summary": "S", "question_revision": 1})).text,
-      contains("not the one you named"),
+      contains("No question is open on this To-do; omit question_revision."),
     );
     // Blank details from a strict-schema provider mean absent, not empty.
     final blank = await call("update_todo", {
@@ -1134,6 +1134,17 @@ void main() {
       expect(wire.state, const SesoriInboxTodoState.open());
       // An answered question takes no second reply.
       expect((await update({"reply": "Again", "question_revision": 2})).text, contains("already answered"));
+      // Naming the answered question again changes nothing about it; naming
+      // any other while none is open is refused.
+      final renamed = await update({"summary": "Console", "question_revision": 2});
+      expect(renamed, isA<SesoriToolSuccess>(), reason: renamed.text);
+      wire = (await service.inbox(profileId: seo.profileId)).todos.single;
+      expect(wire.summary, "Console");
+      expect(wire.question, isA<SesoriInboxTodoQuestionAnswered>().having((q) => q.reply, "reply", "Steps added"));
+      expect(
+        (await update({"summary": "Old", "question_revision": 1})).text,
+        contains("No question is open on this To-do"),
+      );
 
       // Asking again opens a new question, without the old reply.
       await service.askTodo(todoId: todo, question: "And the key?");

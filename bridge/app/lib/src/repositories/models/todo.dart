@@ -101,4 +101,8 @@ enum TodoUpdateRefusal() {
   /// The question the update names is not the open one: the user asked a
   /// newer one, or the update names none while one is open.
   questionChanged,
+
+  /// The update names a question, but none is open and it is not the one
+  /// already answered.
+  questionNotOpen,
 }

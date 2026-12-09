@@ -147,7 +147,9 @@ class InboxToolGroup({required final InboxService _inbox}) implements SesoriTool
           reply: reply,
           questionRevision: args.questionRevision,
         );
-        return SesoriToolSuccess(text: "Updated To-do ${todo.id} (“${todo.title}”). The user sees it marked updated.");
+        return SesoriToolSuccess(
+          text: "Updated To-do ${todo.id} (“${todo.title}”). The user sees it marked updated.",
+        );
       case InboxTool.withdrawTodo:
         final args = _arguments.parse(json: arguments, fromJson: WithdrawTodoArguments.fromJson);
         final todo = await _inbox.withdrawTodo(
@@ -155,7 +157,9 @@ class InboxToolGroup({required final InboxService _inbox}) implements SesoriTool
           todoId: args.todoId,
           reason: requiredToolText(value: args.reason, field: "reason"),
         );
-        return SesoriToolSuccess(text: "Withdrew To-do ${todo.id} (“${todo.title}”). The user sees it as withdrawn.");
+        return SesoriToolSuccess(
+          text: "Withdrew To-do ${todo.id} (“${todo.title}”). The user sees it as withdrawn.",
+        );
     }
   }
 
@@ -225,6 +229,7 @@ class InboxToolGroup({required final InboxService _inbox}) implements SesoriTool
       InboxRefusal.todoQuestionChanged =>
         "That To-do's open question is not the one you named: the user asked a newer one, or you named none while "
             "one is open. Nothing changed. Read it with list_todos and update again with its question_revision.",
+      InboxRefusal.todoQuestionNotOpen => "No question is open on this To-do; omit question_revision. Nothing changed.",
       InboxRefusal.summaryTooLong => "summary is longer than ${InboxService.maxTodoSummaryLength} characters.",
       InboxRefusal.replyTooLong => "reply is longer than ${InboxService.maxTodoReplyLength} characters.",
       // Only the user's ask route refuses a question; no tool takes one.

@@ -59,6 +59,9 @@ enum InboxRefusal() {
   /// The update does not name the To-do's open question: the user asked a
   /// newer one, or it names none while one is open.
   todoQuestionChanged,
+
+  /// The update names a question, but none about the To-do is open.
+  todoQuestionNotOpen,
   summaryTooLong,
   replyTooLong,
 
@@ -350,6 +353,7 @@ class InboxService({
           TodoUpdateRefusal.detailsTooLong => InboxRefusal.detailsTooLong,
           TodoUpdateRefusal.noOpenQuestion => InboxRefusal.noTodoQuestion,
           TodoUpdateRefusal.questionChanged => InboxRefusal.todoQuestionChanged,
+          TodoUpdateRefusal.questionNotOpen => InboxRefusal.todoQuestionNotOpen,
         },
       ),
     };
