@@ -1421,14 +1421,14 @@ abstract class AcpPlugin({
   /// included, is unchanged, Oh My Pi reuses the tool list it keeps on disk
   /// and Grok keeps the old server.
   ///
-  /// Keeps a session with a turn running or queued, or a sub-agent still
-  /// working. Holds nothing on a harness that takes no Sesori server, for a
+  /// Keeps a session with a turn running or queued, an autonomous turn, a
+  /// question waiting for an answer, or a sub-agent still working. Holds nothing on a harness that takes no Sesori server, for a
   /// session with neither residency nor launch, or for a resident one the
   /// agent can neither load nor resume.
   @override
   Future<PluginSessionRelease> releaseSession({required String sessionId}) async {
     if (_sesoriMcp == null) return PluginSessionRelease.notHeld;
-    if (hasPendingTurn(sessionId: sessionId) || childSessionTracker.hasActiveWorkForRoot(sessionId: sessionId)) {
+    if (_isSessionWorking(sessionId: sessionId) || childSessionTracker.hasActiveWorkForRoot(sessionId: sessionId)) {
       return PluginSessionRelease.kept;
     }
     if (_residentSessions.contains(sessionId)) {
@@ -1603,10 +1603,19 @@ abstract class AcpPlugin({
   /// each load owns its whole suppression window. Never throws for load
   /// failures — the turn proceeds and surfaces any error itself, except that
   /// an [unrestorableSessionMessage] is returned for the turn to fail with.
+  ///
+  /// A turn whose [releaseSession] reload fails fails too, rather than run on
+  /// the agent's old tool list; a transient failure loads again next turn.
   Future<String?> _ensureResident({required AcpStdioClient client, required String sessionId}) async {
-    if (_residentSessions.contains(sessionId) && !_sesoriReloads.contains(sessionId)) return null;
-    return await _loadResident(client: client, sessionId: sessionId);
+    final refreshing = _sesoriReloads.contains(sessionId);
+    if (_residentSessions.contains(sessionId) && !refreshing) return null;
+    final message = await _loadResident(client: client, sessionId: sessionId);
+    if (message != null || !refreshing || !_sesoriReloads.contains(sessionId)) return message;
+    return _sesoriReloadFailedMessage;
   }
+
+  static const String _sesoriReloadFailedMessage =
+      "The agent could not reload this session with Sesori's tools, so the message was not sent. Send it again.";
 
   /// Performs the resume `session/load` for [_ensureResident]. Marks the
   /// session resident only on success — or on a *permanently unsupported*
@@ -1614,13 +1623,16 @@ abstract class AcpPlugin({
   /// (timeout, RPC hiccup) is retried on the next turn instead of leaving the
   /// conversation unrecoverable until the agent respawns.
   Future<String?> _loadResident({required AcpStdioClient client, required String sessionId}) async {
+    // An agent that cannot reload a session cannot refresh its tools either:
+    // fail the turn [releaseSession] reloads for once, then carry on.
+    final refreshing = _sesoriReloads.contains(sessionId);
     final loadSupported = _initResult?.agentCapabilities.loadSession ?? false;
     final resumeSupported = _initResult?.agentCapabilities.resumeSession ?? false;
     if (!loadSupported && !resumeSupported) {
       // No way to re-activate a prior-run session — memoize residency so
       // turns proceed without re-checking.
       _markResident(sessionId: sessionId);
-      return null;
+      return refreshing ? _sesoriReloadFailedMessage : null;
     }
     // A prior-run session may not have been enumerated yet this run (e.g. a
     // prompt issued straight from a push notification), so its directory is
@@ -1660,6 +1672,7 @@ abstract class AcpPlugin({
         // the prompt surface any real error itself.
         Log.w("[$id] session/load unsupported (code ${error.code}); proceeding without resume-load", error, stack);
         _markResident(sessionId: sessionId);
+        if (refreshing) return _sesoriReloadFailedMessage;
       } else {
         // Transient agent error: stay non-resident so the next turn retries
         // the load instead of prompting a session the agent never loaded.
@@ -1684,6 +1697,7 @@ abstract class AcpPlugin({
   /// path: resident on success or on a permanently unsupported RPC; transient
   /// failures retry on the next turn.
   Future<String?> _resumeResident({required AcpStdioClient client, required String sessionId}) async {
+    final refreshing = _sesoriReloads.contains(sessionId);
     try {
       final result = await AcpAgentApi(client: client).resumeSession(
         sessionId: sessionId,
@@ -1701,6 +1715,7 @@ abstract class AcpPlugin({
       if (error.code == -32601 || error.code == -32602) {
         Log.w("[$id] session/resume unsupported (code ${error.code}); proceeding without resume", error, stack);
         _markResident(sessionId: sessionId);
+        if (refreshing) return _sesoriReloadFailedMessage;
       } else {
         Log.w("[$id] session/resume of $sessionId failed; will retry on next turn", error, stack);
         return unrestorableSessionMessage(error: error);

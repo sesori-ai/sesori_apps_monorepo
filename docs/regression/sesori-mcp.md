@@ -170,16 +170,20 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   reload, and its next turn (or live-process history read) `session/load`s it again on the same process with a freshly
   minted token, so the agent reconnects the session's servers and lists the tools anew. The new token is what triggers
   it: on a same-config load Oh My Pi reuses its on-disk tool cache and Grok keeps the old server. The old token stays
-  valid, bound to the same session, until the bridge stops. A session with a turn running or queued, or a sub-agent
-  still working, answers `kept`; a harness that takes no Sesori server (Antigravity, Cursor, DeepSeek, Hermes), an
+  valid, bound to the same session, until the bridge stops. If that reload fails, its turn fails with an error card
+  rather than run on the old tools; a transient failure loads again on the next turn, and an agent that rejects
+  `session/load` outright fails that one turn and then runs turns as before. A session with a turn running or queued,
+  an autonomous turn, a question waiting for an answer, or a sub-agent still working answers `kept`; a harness that takes no Sesori server (Antigravity, Cursor, DeepSeek, Hermes), an
   agent that can neither load nor resume a session, and a session the process never activated answer `notHeld`.
   OpenCode v2 lists Sesori's tools per folder on an unbound grant, which carries the agent tools when Sesori already
   had a profile as it was minted, and checks each call against its root session's own grant. So it answers `notHeld`
   unless the folder's socket was opened before the first profile existed (the upgrade path: a 1.x bridge with folders
   open sets Sesori up). Then it closes that socket and opens one on a fresh grant, after letting any connect in
-  flight settle so the folder never holds two sockets; it answers `released` once OpenCode has listed the new one,
-  and `kept` when the reconnect fails or times out. A Sesori tool call another session of that folder has in flight
-  during the swap fails. v1 takes no Sesori tools. A process that holds work (a turn, an abort, a ScheduleWakeup, a queued prompt, a background terminal), a
+  flight settle; activity during the swap waits for the new socket, so the folder never holds two. A folder whose
+  socket failed connects again at once instead of after its backoff. Either way it answers `released` once OpenCode
+  has listed the new socket, and `kept` when the reconnect fails or times out, or the session lookup fails; a session
+  OpenCode no longer has answers `notHeld`. A Sesori tool call another session of that folder has in flight during the
+  swap may fail. v1 takes no Sesori tools. A process that holds work (a turn, an abort, a ScheduleWakeup, a queued prompt, a background terminal), a
   refused Codex unsubscribe and a Codex before 0.140 (no background-terminal list) answer `kept`: the notice then
   waits and tries the release again at each of the session's idles. After 5 tries or 10 minutes, counted over every
   try of a dropped and retried delivery, it goes out anyway with a warning in the log, and the bridge releases the

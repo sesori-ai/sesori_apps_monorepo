@@ -260,6 +260,105 @@ void main() {
       expect(await plugin.releaseSession(sessionId: "s1"), PluginSessionRelease.kept);
     });
 
+    test(
+      "releasing keeps a session waiting on a question, or held by a finished sub-agent's autonomous turn",
+      () async {
+        plugin = buildPlugin(replaysOnLiveProcess: false);
+        await connect();
+        await create("s1");
+
+        live().emit({
+          "jsonrpc": "2.0",
+          "id": 99,
+          "method": "session/request_permission",
+          "params": {
+            "sessionId": "s1",
+            "toolCall": {"toolCallId": "tc-1", "title": "Run", "kind": "execute"},
+            "options": [
+              {"optionId": "opt-allow-once", "name": "Allow", "kind": "allow_once"},
+            ],
+          },
+        });
+        for (var i = 0; i < 20; i++) {
+          await Future<void>.delayed(Duration.zero);
+        }
+        expect(await plugin.releaseSession(sessionId: "s1"), PluginSessionRelease.kept);
+
+        plugin.childSessionTracker.spawn(
+          sessionId: "s2",
+          spawn: const AcpChildSpawn(
+            childSessionId: "c2",
+            description: "Thing",
+            agent: "worker",
+            prompt: "Do it",
+            isBackground: true,
+          ),
+          directory: "/repo",
+        );
+        plugin.childSessionTracker.finishAndHoldRoot(
+          childSessionId: "c2",
+          holdId: "wake-c2",
+          status: PluginToolStatus.completed,
+          output: null,
+          error: null,
+        );
+        expect(plugin.childSessionTracker.busyChildIds(sessionId: "s2"), isEmpty);
+        expect(await plugin.releaseSession(sessionId: "s2"), PluginSessionRelease.kept);
+      },
+    );
+
+    test(
+      "a failed reload fails the turn instead of running it on the old tools, and the next turn loads again",
+      () async {
+        plugin = buildPlugin(replaysOnLiveProcess: false);
+        await connect();
+        await create("s1");
+        expect(await plugin.releaseSession(sessionId: "s1"), PluginSessionRelease.released);
+
+        final first = prompt(sessionId: "s1", promptId: "prompt-1");
+        final load = await waitForFrame(live, "session/load");
+        live().emit({
+          "jsonrpc": "2.0",
+          "id": load["id"],
+          "error": {"code": -32000, "message": "busy"},
+        });
+        await first;
+        expect(live().written.where((frame) => frame["method"] == "session/prompt"), isEmpty);
+
+        final second = prompt(sessionId: "s1", promptId: "prompt-2");
+        for (var i = 0; i < 400 && live().written.where((f) => f["method"] == "session/load").length < 2; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+        }
+        final params = await respond(live, "session/load", {"sessionId": "s1"});
+        await respond(live, "session/prompt", {"stopReason": "end_turn"});
+        await second;
+
+        expect(params["mcpServers"], [httpServer("token-3")]);
+      },
+    );
+
+    test("an agent that rejects session/load fails the reload's turn once, then lets turns run", () async {
+      plugin = buildPlugin(replaysOnLiveProcess: false);
+      await connect();
+      await create("s1");
+      expect(await plugin.releaseSession(sessionId: "s1"), PluginSessionRelease.released);
+
+      final first = prompt(sessionId: "s1", promptId: "prompt-1");
+      final load = await waitForFrame(live, "session/load");
+      live().emit({
+        "jsonrpc": "2.0",
+        "id": load["id"],
+        "error": {"code": -32601, "message": "no"},
+      });
+      await first;
+      expect(live().written.where((frame) => frame["method"] == "session/prompt"), isEmpty);
+
+      final second = prompt(sessionId: "s1", promptId: "prompt-2");
+      await respond(live, "session/prompt", {"stopReason": "end_turn"});
+      await second;
+      expect(live().written.where((frame) => frame["method"] == "session/load"), hasLength(1));
+    });
+
     test("a harness that takes no Sesori server holds nothing to release", () async {
       plugin = buildPlugin(replaysOnLiveProcess: false, takesSesoriServer: false);
       await connect();

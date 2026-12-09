@@ -80,6 +80,31 @@ void main() {
       expect(fixture.bridgeTokens.last, "token-2");
     });
 
+    test("activity during the swap waits for the new socket instead of opening a third", () async {
+      access.agentTools = false;
+      await service.attach(directory: _directory);
+      access.agentTools = true;
+
+      final releasing = service.releaseFor(directory: _directory);
+      await Future<void>.delayed(Duration.zero);
+      service.touch(directory: _directory);
+      await service.attach(directory: _directory);
+
+      expect(await releasing, PluginSessionRelease.released);
+      expect(fixture.sockets, hasLength(2));
+      expect(fixture.bridgeTokens, ["token-1", "token-1", "token-2", "token-2"]);
+    });
+
+    test("connects a folder in retry backoff now, rather than letting the notice run without tools", () async {
+      fixture.refuseSockets = true;
+      await service.attach(directory: _directory);
+      expect(fixture.sockets, isEmpty);
+      fixture.refuseSockets = false;
+
+      expect(await service.releaseFor(directory: _directory), PluginSessionRelease.released);
+      expect(fixture.sockets, hasLength(1));
+    });
+
     test("keeps the session when the new socket cannot connect", () async {
       access.agentTools = false;
       await service.attach(directory: _directory);
@@ -130,9 +155,11 @@ void main() {
       access.agentTools = true;
 
       expect(await plugin(tools: null).releaseSession(sessionId: "ses_a"), PluginSessionRelease.notHeld);
-      fixture.failSessions = true;
+      fixture.failSessions = HttpStatus.internalServerError;
       expect(await plugin(tools: service).releaseSession(sessionId: "ses_a"), PluginSessionRelease.kept);
-      fixture.failSessions = false;
+      fixture.failSessions = HttpStatus.notFound;
+      expect(await plugin(tools: service).releaseSession(sessionId: "ses_a"), PluginSessionRelease.notHeld);
+      fixture.failSessions = null;
       expect(await plugin(tools: service).releaseSession(sessionId: "ses_a"), PluginSessionRelease.released);
       expect(fixture.sockets, hasLength(2));
     });
@@ -274,8 +301,8 @@ class _Fixture({required final HttpServer _server}) {
   /// Refuses new client-MCP sockets, as a stopped OpenCode would.
   bool refuseSockets = false;
 
-  /// Fails every session lookup.
-  bool failSessions = false;
+  /// The status every session lookup fails with, or null to answer it.
+  int? failSessions;
 
   /// Child session id to parent session id, as OpenCode reports them.
   final Map<String, String> parents = {};
@@ -339,8 +366,8 @@ class _Fixture({required final HttpServer _server}) {
       await request.response.close();
       return;
     }
-    if (request.uri.path.startsWith("/api/session/") && failSessions) {
-      request.response.statusCode = HttpStatus.internalServerError;
+    if (request.uri.path.startsWith("/api/session/") && failSessions != null) {
+      request.response.statusCode = failSessions ?? HttpStatus.internalServerError;
       await request.response.close();
       return;
     }

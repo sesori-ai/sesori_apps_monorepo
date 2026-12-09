@@ -59,10 +59,12 @@ class V2SesoriToolsService({
 
   /// For a takeover of a session in [directory]: a socket whose grant was
   /// minted before Sesori had a profile lists no agent tools, so this closes
-  /// it and opens one on a fresh grant. [PluginSessionRelease.released] once
-  /// OpenCode has listed the new one; [PluginSessionRelease.kept] when it has
-  /// not, so the takeover notice tries again; [PluginSessionRelease.notHeld]
-  /// when the folder has no such socket.
+  /// it and opens one on a fresh grant; a folder whose socket failed connects
+  /// again now rather than after its backoff. [PluginSessionRelease.released]
+  /// once OpenCode has listed the new socket; [PluginSessionRelease.kept] when
+  /// it has not, so the takeover notice tries again;
+  /// [PluginSessionRelease.notHeld] when the folder's socket already lists
+  /// the agent tools, or the folder has none.
   Future<PluginSessionRelease> releaseFor({required String directory}) async {
     final folder = _folders[directory];
     if (_disposed || folder == null) return PluginSessionRelease.notHeld;
@@ -72,14 +74,22 @@ class V2SesoriToolsService({
     if (!identical(_folders[directory], folder)) return PluginSessionRelease.notHeld;
     switch (folder.link) {
       case _Open(:final socket, :final carriesAgentTools) when !carriesAgentTools:
-        folder.link = _Closed(retryAt: DateTime.now());
+        // Activity during the close waits for the new socket instead of
+        // opening one beside the old.
+        final swapping = _Connecting(listed: Completer<void>());
+        folder.link = swapping;
         await socket.close();
+        if (identical(folder.link, swapping)) folder.link = _Closed(retryAt: DateTime.now());
+        swapping.listed.complete(attach(directory: directory));
+        await swapping.listed.future;
+      case _Closed():
+        folder.link = _Closed(retryAt: DateTime.now());
+        await attach(directory: directory);
       case _Connecting():
         return PluginSessionRelease.kept;
-      case _Open() || _Closed():
+      case _Open():
         return PluginSessionRelease.notHeld;
     }
-    await attach(directory: directory);
     return switch (_folders[directory]?.link) {
       _Open(:final listed, :final carriesAgentTools) when listed.isCompleted && carriesAgentTools =>
         PluginSessionRelease.released,

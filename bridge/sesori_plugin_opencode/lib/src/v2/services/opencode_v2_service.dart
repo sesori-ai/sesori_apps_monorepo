@@ -1,4 +1,4 @@
-import "dart:io" show Directory, FileSystemException;
+import "dart:io" show Directory, FileSystemException, HttpStatus;
 
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart" as shared;
@@ -214,8 +214,17 @@ class OpenCodeV2Service({
   Future<PluginSessionRelease> releaseSession({required String sessionId}) async {
     final tools = _sesoriTools;
     if (tools == null) return PluginSessionRelease.notHeld;
+    final String directory;
     try {
-      return await tools.releaseFor(directory: await _directory(sessionId: sessionId));
+      directory = await _directory(sessionId: sessionId);
+    } on Object catch (error, stackTrace) {
+      // A session OpenCode no longer has leaves nothing to wait for.
+      if (error case PluginOperationException(statusCode: HttpStatus.notFound)) return PluginSessionRelease.notHeld;
+      Log.w("OpenCode v2 could not find the folder of session $sessionId", error, stackTrace);
+      return PluginSessionRelease.kept;
+    }
+    try {
+      return await tools.releaseFor(directory: directory);
     } on Object catch (error, stackTrace) {
       Log.w("OpenCode v2 could not refresh the Sesori tools of session $sessionId", error, stackTrace);
       return PluginSessionRelease.kept;
