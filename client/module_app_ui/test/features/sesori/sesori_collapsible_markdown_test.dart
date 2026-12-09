@@ -33,6 +33,9 @@ void main() {
     final toggleHeight = tester.getSize(find.byKey(_toggle)).height;
     expect(_height(tester), lessThan(bodyHeight));
     expect(_height(tester) - toggleHeight, lessThan(bodyHeight / 2));
+    // The layout's decision reaches focus traversal on the next frame.
+    await tester.pump();
+    expect(Focus.of(tester.element(find.text("Show all"))).canRequestFocus, isTrue);
   });
 
   testWidgets("Show all expands the text in place and Show less collapses it again", (tester) async {
@@ -41,14 +44,21 @@ void main() {
 
     await tester.tap(find.byKey(_toggle));
     await tester.pump();
+    await tester.pump(SesoriCollapsibleMarkdown.toggleDuration ~/ 2);
 
+    // Mid-way, the height moves between the two rather than snapping.
+    final midway = _height(tester);
+    expect(midway, greaterThan(collapsed));
+    expect(midway, lessThan(tester.getSize(find.byType(SesoriAgentMarkdown)).height));
+
+    await tester.pumpAndSettle();
     expect(find.text("Show less"), findsOneWidget);
     final bodyHeight = tester.getSize(find.byType(SesoriAgentMarkdown)).height;
     final toggleHeight = tester.getSize(find.byKey(_toggle)).height;
     expect(_height(tester), bodyHeight + toggleHeight);
 
     await tester.tap(find.byKey(_toggle));
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     expect(find.text("Show all"), findsOneWidget);
     expect(_height(tester), collapsed);
@@ -64,6 +74,8 @@ void main() {
       expect(find.byKey(_toggle).hitTestable(), findsNothing);
       expect(find.text("Show all").hitTestable(), findsNothing);
       expect(_height(tester), tester.getSize(find.byType(SesoriAgentMarkdown)).height);
+      await tester.pump();
+      expect(Focus.of(tester.element(find.text("Show all"))).canRequestFocus, isFalse);
     });
   }
 }

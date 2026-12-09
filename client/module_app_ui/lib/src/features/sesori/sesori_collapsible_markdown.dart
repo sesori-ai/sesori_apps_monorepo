@@ -1,4 +1,5 @@
 import "package:flutter/rendering.dart";
+import "package:flutter/scheduler.dart";
 import "package:material_ui/material_ui.dart";
 import "package:theme_prego/module_prego.dart";
 
@@ -19,6 +20,9 @@ class const SesoriCollapsibleMarkdown({
   /// How many body lines show while collapsed.
   static const int collapsedLines = 3;
 
+  /// How long expanding or collapsing takes.
+  static const Duration toggleDuration = Duration(milliseconds: 250);
+
   @override
   State<SesoriCollapsibleMarkdown> createState() => _SesoriCollapsibleMarkdownState();
 }
@@ -26,28 +30,44 @@ class const SesoriCollapsibleMarkdown({
 class _SesoriCollapsibleMarkdownState() extends State<SesoriCollapsibleMarkdown> {
   bool _expanded = false;
 
+  /// Whether the text is too tall to show whole, as the last layout found.
+  /// Until it does, the button stays out of focus traversal, as it is hidden.
+  bool _overflows = false;
+
   @override
   Widget build(BuildContext context) {
     final prego = context.prego;
     final loc = context.loc;
-    return _Collapsible(
-      lineHeight: _bodyLineHeight(context: context, prego: prego),
-      expanded: _expanded,
-      fadeColor: widget.fadeColor,
-      body: SesoriAgentMarkdown(data: widget.data),
-      toggle: TextButton(
-        key: const ValueKey("sesori-collapsible.toggle"),
-        onPressed: () => setState(() => _expanded = !_expanded),
-        style: TextButton.styleFrom(
-          foregroundColor: prego.colors.textBrandPrimary,
-          padding: EdgeInsets.zero,
-          minimumSize: const Size(44, 32),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          alignment: AlignmentDirectional.centerStart,
-        ),
-        child: Text(
-          _expanded ? loc.sesoriShowLess : loc.sesoriShowAll,
-          style: prego.textTheme.textSm.medium.copyWith(color: prego.colors.textBrandPrimary),
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: _expanded ? 1 : 0),
+      duration: context.isReducedMotion ? Duration.zero : SesoriCollapsibleMarkdown.toggleDuration,
+      curve: Curves.easeInOutCubic,
+      builder: (context, expansion, toggle) => _Collapsible(
+        lineHeight: _bodyLineHeight(context: context, prego: prego),
+        expansion: expansion,
+        fadeColor: widget.fadeColor,
+        onOverflowsChanged: (overflows) {
+          if (mounted) setState(() => _overflows = overflows);
+        },
+        body: SesoriAgentMarkdown(data: widget.data),
+        toggle: toggle ?? const SizedBox.shrink(),
+      ),
+      child: ExcludeFocus(
+        excluding: !_overflows,
+        child: TextButton(
+          key: const ValueKey("sesori-collapsible.toggle"),
+          onPressed: () => setState(() => _expanded = !_expanded),
+          style: TextButton.styleFrom(
+            foregroundColor: prego.colors.textBrandPrimary,
+            padding: EdgeInsets.zero,
+            minimumSize: const Size(44, 32),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            alignment: AlignmentDirectional.centerStart,
+          ),
+          child: Text(
+            _expanded ? loc.sesoriShowLess : loc.sesoriShowAll,
+            style: prego.textTheme.textSm.medium.copyWith(color: prego.colors.textBrandPrimary),
+          ),
         ),
       ),
     );
@@ -75,15 +95,17 @@ enum _Slot() {
   toggle,
 }
 
-/// [body] whole over [toggle] when [expanded], else clipped half a line below
-/// its first [SesoriCollapsibleMarkdown.collapsedLines] lines of
-/// [lineHeight], that half line faded into [fadeColor], over [toggle]. A body that
-/// fits shows whole, without [toggle]. Both are decided in one layout, so the
-/// text has its final height from its first frame.
+/// [body] over [toggle], shown from its collapsed height at [expansion] 0 to
+/// whole at 1. Collapsed, it is clipped half a line below its first
+/// [SesoriCollapsibleMarkdown.collapsedLines] lines of [lineHeight], that half
+/// line faded into [fadeColor]. A body that fits shows whole, without
+/// [toggle]. Both are decided in one layout, so the text has its final height
+/// from its first frame; [onOverflowsChanged] hears the decision after it.
 class const _Collapsible({
   required final double lineHeight,
-  required final bool expanded,
+  required final double expansion,
   required final Color fadeColor,
+  required final ValueChanged<bool> onOverflowsChanged,
   required final Widget body,
   required final Widget toggle,
 }) extends SlottedMultiChildRenderObjectWidget<_Slot, RenderBox> {
@@ -97,29 +119,42 @@ class const _Collapsible({
   };
 
   @override
-  _RenderCollapsible createRenderObject(BuildContext context) =>
-      _RenderCollapsible(lineHeight: lineHeight, expanded: expanded, fadeColor: fadeColor);
+  _RenderCollapsible createRenderObject(BuildContext context) => _RenderCollapsible(
+    lineHeight: lineHeight,
+    expansion: expansion,
+    fadeColor: fadeColor,
+    onOverflowsChanged: onOverflowsChanged,
+  );
 
   @override
   void updateRenderObject(BuildContext context, _RenderCollapsible renderObject) {
     renderObject
       ..lineHeight = lineHeight
-      ..expanded = expanded
-      ..fadeColor = fadeColor;
+      ..expansion = expansion
+      ..fadeColor = fadeColor
+      ..onOverflowsChanged = onOverflowsChanged;
   }
 }
 
-class _RenderCollapsible({required double lineHeight, required bool expanded, required Color fadeColor})
-    extends RenderBox
-    with SlottedContainerRenderObjectMixin<_Slot, RenderBox> {
+class _RenderCollapsible({
+  required double lineHeight,
+  required double expansion,
+  required Color fadeColor,
+
+  /// Hears, after the frame, when a layout changes whether the body fits.
+  required var ValueChanged<bool> onOverflowsChanged,
+}) extends RenderBox with SlottedContainerRenderObjectMixin<_Slot, RenderBox> {
   double _lineHeight = lineHeight;
-  bool _expanded = expanded;
+  double _expansion = expansion;
   Color _fadeColor = fadeColor;
 
   final LayerHandle<ClipRectLayer> _clip = LayerHandle();
 
   /// Whether the body is too tall to show whole, from the last layout.
   bool _overflows = false;
+
+  /// What [onOverflowsChanged] last heard.
+  bool _reportedOverflows = false;
 
   double get lineHeight => _lineHeight;
   set lineHeight(double value) {
@@ -128,18 +163,10 @@ class _RenderCollapsible({required double lineHeight, required bool expanded, re
     markNeedsLayout();
   }
 
-  /// The shown lines plus the faded top half of the next one.
-  double get _collapsedHeight => _lineHeight * (SesoriCollapsibleMarkdown.collapsedLines + 0.5);
-
-  /// The tallest body that shows whole: one line more than the shown ones,
-  /// which leaves room for the gaps between short paragraphs. Collapsing
-  /// anything shorter would hide less than "Show all" takes.
-  double get _fitsHeight => _lineHeight * (SesoriCollapsibleMarkdown.collapsedLines + 1) + 1;
-
-  bool get expanded => _expanded;
-  set expanded(bool value) {
-    if (value == _expanded) return;
-    _expanded = value;
+  double get expansion => _expansion;
+  set expansion(double value) {
+    if (value == _expansion) return;
+    _expansion = value;
     markNeedsLayout();
   }
 
@@ -150,13 +177,25 @@ class _RenderCollapsible({required double lineHeight, required bool expanded, re
     markNeedsPaint();
   }
 
+  /// The shown lines plus the faded top half of the next one.
+  double get _collapsedHeight => _lineHeight * (SesoriCollapsibleMarkdown.collapsedLines + 0.5);
+
+  /// The tallest body that shows whole: one line more than the shown ones,
+  /// which leaves room for the gaps between short paragraphs. Collapsing
+  /// anything shorter would hide less than "Show all" takes.
+  double get _fitsHeight => _lineHeight * (SesoriCollapsibleMarkdown.collapsedLines + 1) + 1;
+
   RenderBox? get _body => childForSlot(_Slot.body);
   RenderBox? get _toggle => childForSlot(_Slot.toggle);
 
-  bool get _clipped => _overflows && !_expanded;
+  bool get _clipped => _overflows && _expansion < 1;
 
   /// The height of the body that shows.
-  double get _shown => _clipped ? _collapsedHeight : (_body?.size.height ?? 0);
+  double get _shown {
+    final full = _body?.size.height ?? 0;
+    if (!_clipped) return full;
+    return _collapsedHeight + (full - _collapsedHeight) * _expansion;
+  }
 
   @override
   void dispose() {
@@ -186,6 +225,11 @@ class _RenderCollapsible({required double lineHeight, required bool expanded, re
       }
     }
     size = constraints.constrain(Size(width, height));
+    if (_overflows != _reportedOverflows) {
+      _reportedOverflows = _overflows;
+      final overflows = _overflows;
+      SchedulerBinding.instance.addPostFrameCallback((_) => onOverflowsChanged(overflows));
+    }
   }
 
   @override
@@ -193,24 +237,29 @@ class _RenderCollapsible({required double lineHeight, required bool expanded, re
     final body = _body;
     if (body != null) {
       if (_clipped) {
+        final shown = _shown;
         _clip.layer = context.pushClipRect(
           needsCompositing,
           offset,
-          Offset.zero & Size(size.width, _collapsedHeight),
+          Offset.zero & Size(size.width, shown),
           (context, offset) => context.paintChild(body, offset),
           oldLayer: _clip.layer,
         );
         // Fades the half line under the shown ones out, so the text reads as
-        // going on.
+        // going on, and fades the fade itself out as the text expands.
         final fadeHeight = _lineHeight / 2;
-        final rect = Rect.fromLTWH(offset.dx, offset.dy + _collapsedHeight - fadeHeight, size.width, fadeHeight);
+        final rect = Rect.fromLTWH(offset.dx, offset.dy + shown - fadeHeight, size.width, fadeHeight);
+        final opacity = 1 - _expansion;
         context.canvas.drawRect(
           rect,
           Paint()
             ..shader = LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [_fadeColor.withValues(alpha: 0), _fadeColor],
+              colors: [
+                _fadeColor.withValues(alpha: 0),
+                _fadeColor.withValues(alpha: _fadeColor.a * opacity),
+              ],
             ).createShader(rect),
         );
       } else {
@@ -225,16 +274,17 @@ class _RenderCollapsible({required double lineHeight, required bool expanded, re
   @override
   bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
     final toggle = _toggle;
+    final shown = _shown;
     if (toggle != null && _overflows) {
       final hit = result.addWithPaintOffset(
-        offset: Offset(0, _shown),
+        offset: Offset(0, shown),
         position: position,
         hitTest: (result, transformed) => toggle.hitTest(result, position: transformed),
       );
       if (hit) return true;
     }
     final body = _body;
-    if (body == null || position.dy > _shown) return false;
+    if (body == null || position.dy > shown) return false;
     return body.hitTest(result, position: position);
   }
 
