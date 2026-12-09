@@ -200,11 +200,10 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   duty cannot be made is logged and stays a running scheduled task while the others are adopted; a failed adoption
   leaves every task a running scheduled task and setup goes on; every start adopts again, and so does every change to
   the tasks, so a task a v1.16 app makes after setup becomes a duty as soon as it is stored. A second adoption finds
-  nothing left, and a task an earlier build already adopted and turned off is deleted without a second duty only when one
-  adopted duty matches it on all of: creation instant equal to the task's last change, schedule and time zone, and
-  prompt (the duty may be renamed; each duty vouches for one task). A paused task that merely shares that instant with
-  an unrelated duty gets its own duty first; one whose duty was rescheduled or reworded, or that the user turned back on
-  since, is adopted again, a duplicate rather than a loss. A task whose savepoint failed is never mistaken for adopted, so a retry adopts it. Until a profile exists the tasks keep running as 1.x tasks. After the brief, and again at every start,
+  nothing left. A task is deleted only in the savepoint that makes its own duty; nothing else counts as adopted, so a
+  paused task sharing its instant, schedule, prompt or command with any other duty still gets its own, and a task an
+  earlier build adopted and only turned off is adopted again, off: a duplicate rather than a loss. A task whose
+  savepoint failed stays a task, so a retry adopts it. Until a profile exists the tasks keep running as 1.x tasks. After the brief, and again at every start,
   Sesori gets one after-turn `reassignDuties{dutyIds}` notice per profile with an orchestrator, listing every duty still
   marked and asking it to give each to the right agent; the marks clear only once it is sent, so a drop, a crash before
   the stamp, or a missing orchestrator sends it at a later start. Retries go to the first profile that is not archived; a

@@ -538,97 +538,58 @@ void main() {
     expect(await duties.ofProfile(profileId: second.id), hasLength(3));
   });
 
-  test("a task an earlier build turned off is deleted without a second duty, even with its duty renamed", () async {
+  /// A duty as an earlier build adopted it: made at [at], with [details] as
+  /// its prompt and [command] run before each fire.
+  Future<void> addEarlierDuty({
+    required String name,
+    required String details,
+    required WorkCommand? command,
+    required DateTime at,
+  }) => duties.create(
+    profileId: profileId,
+    ownerAgentId: null,
+    name: name,
+    label: null,
+    cadence: const DutyCadence.scheduled(schedule: _daily, timeZone: "Europe/Bucharest"),
+    template: WorkTemplate(
+      name: name,
+      summary: "Was a scheduled task: ran in /work/app with claude, a new session each run.",
+      details: details,
+      subtasks: const [],
+      command: command,
+    ),
+    enabled: true,
+    nextDueAt: DateTime.utc(2026, 12, 8, 7),
+    needsReassignment: false,
+    now: at,
+  );
+
+  test("a task an earlier build turned off is adopted again, off, as nothing links it to a duty", () async {
     final adoptedAt = setUpAt.add(const Duration(minutes: 1));
-    final turnedOff = await addTask(
-      name: "Review",
-      approvalMode: TaskApprovalMode.approveAll,
-      createdAt: setUpAt.subtract(const Duration(days: 2)),
-    );
-    await tasks.setEnabled(taskId: turnedOff.id, enabled: false, nextDueAt: null, now: adoptedAt);
-    final turnedBackOn = await addTask(
-      name: "Deploy",
-      approvalMode: TaskApprovalMode.approveAll,
-      createdAt: setUpAt.subtract(const Duration(days: 1)),
-    );
-    await tasks.setEnabled(taskId: turnedBackOn.id, enabled: false, nextDueAt: null, now: adoptedAt);
-    // The user turned it back on in a v1.16 app, so nothing ties it to its
-    // duty any more: it is adopted again, a duplicate rather than a loss.
-    await tasks.setEnabled(
-      taskId: turnedBackOn.id,
-      enabled: true,
-      nextDueAt: DateTime.utc(2026, 12, 8, 7),
-      now: adoptedAt.add(const Duration(hours: 1)),
-    );
-    for (final (name, details) in [("Daily review (renamed)", "Review."), ("Deploy", "Deploy.")]) {
-      await duties.create(
-        profileId: profileId,
-        ownerAgentId: null,
+    for (final name in ["Review", "Deploy"]) {
+      final turnedOff = await addTask(
         name: name,
-        label: null,
-        cadence: const DutyCadence.scheduled(schedule: _daily, timeZone: "Europe/Bucharest"),
-        template: WorkTemplate(
-          name: "Earlier",
-          summary: "Was a scheduled task: ran in /work/app with claude, a new session each run.",
-          details: details,
-          subtasks: const [],
-          command: null,
-        ),
-        enabled: true,
-        nextDueAt: DateTime.utc(2026, 12, 8, 7),
-        needsReassignment: false,
-        now: adoptedAt,
+        approvalMode: TaskApprovalMode.approveAll,
+        createdAt: setUpAt.subtract(const Duration(days: 1)),
       );
+      await tasks.setEnabled(taskId: turnedOff.id, enabled: false, nextDueAt: null, now: adoptedAt);
+      await addEarlierDuty(name: name, details: "$name.", command: null, at: adoptedAt);
     }
-    // Made since in a v1.16 app, then paused: never adopted.
-    final paused = await addTask(
-      name: "Review",
-      approvalMode: TaskApprovalMode.approveAll,
-      createdAt: adoptedAt.add(const Duration(hours: 2)),
-    );
-    await tasks.setEnabled(
-      taskId: paused.id,
-      enabled: false,
-      nextDueAt: null,
-      now: adoptedAt.add(const Duration(hours: 3)),
-    );
 
     expect(await service.adoptPending(), isTrue);
-    expect(await tasks.listUncompleted(), isEmpty);
+    expect(await tasks.listUncompleted(), isEmpty, reason: "each went in the savepoint that made its own duty");
     final adopted = await duties.ofProfile(profileId: profileId);
-    expect(adopted, hasLength(4), reason: "the paused and the turned-back-on tasks became duties");
-    expect(adopted.where((duty) => !duty.enabled).map((duty) => duty.name), ["Review"]);
-    expect(adopted.where((duty) => duty.name == "Deploy"), hasLength(2));
+    expect(adopted.map((duty) => duty.name), unorderedEquals(["Review", "Deploy", "Review", "Deploy"]));
+    expect(adopted.where((duty) => !duty.enabled).map((duty) => duty.name), unorderedEquals(["Review", "Deploy"]));
     expect(await service.adoptPending(), isFalse);
   });
 
-  test("a paused task that only shares its instant with other duties gets its own duty before it goes", () async {
+  test("a paused task that shares its instant, schedule and prompt with other duties gets its own duty", () async {
     final at = setUpAt.add(const Duration(minutes: 1));
-    // A duty the user made, and one an earlier build adopted from another
-    // task, both at the instant a never-adopted task was paused.
-    for (final (summary, details) in [
-      (null, "Review."),
-      ("Was a scheduled task: ran in /work/app with claude, a new session each run.", "Something else."),
-    ]) {
-      await duties.create(
-        profileId: profileId,
-        ownerAgentId: null,
-        name: "Unrelated",
-        label: null,
-        cadence: const DutyCadence.scheduled(schedule: _daily, timeZone: "Europe/Bucharest"),
-        template: WorkTemplate(
-          name: "Unrelated",
-          summary: summary,
-          details: details,
-          subtasks: const [],
-          command: null,
-        ),
-        enabled: true,
-        nextDueAt: DateTime.utc(2026, 12, 8, 7),
-        needsReassignment: false,
-        now: at,
-      );
-    }
+    // A duty the user made, and one alike in every copied field, both at the
+    // instant a never-adopted task was paused.
+    await addEarlierDuty(name: "Unrelated", details: "Review.", command: null, at: at);
+    await addEarlierDuty(name: "Review", details: "Review.", command: null, at: at);
     final paused = await addTask(
       name: "Review",
       approvalMode: TaskApprovalMode.approveAll,
@@ -638,41 +599,41 @@ void main() {
 
     expect(await service.adoptPending(), isTrue);
     expect(await tasks.listUncompleted(), isEmpty);
-    final review = (await duties.ofProfile(profileId: profileId)).where((duty) => duty.name == "Review").single;
-    expect(review.enabled, isFalse);
-    expect(review.template.details, "Review.");
+    final own = (await duties.ofProfile(profileId: profileId)).where((duty) => duty.needsReassignment).single;
+    expect(own.name, "Review");
+    expect(own.enabled, isFalse);
+    expect(own.template.details, "Review.");
   });
 
-  test("a task whose earlier duty was reworded since is adopted again rather than lost", () async {
-    final adoptedAt = setUpAt.add(const Duration(minutes: 1));
-    final turnedOff = await addTask(
-      name: "Review",
-      approvalMode: TaskApprovalMode.approveAll,
-      createdAt: setUpAt.subtract(const Duration(days: 1)),
+  test("a paused task in another project, alike but for its command, gets its own duty with its command", () async {
+    final at = setUpAt.add(const Duration(minutes: 1));
+    await db.projectsDao.insertProjectsIfMissing(projectIds: ["/work/other"]);
+    await addEarlierDuty(
+      name: "Report",
+      details: "Report the output.",
+      command: const WorkCommand(command: "make report", workingDirectory: "/work/app"),
+      at: at,
     );
-    await tasks.setEnabled(taskId: turnedOff.id, enabled: false, nextDueAt: null, now: adoptedAt);
-    await duties.create(
-      profileId: profileId,
-      ownerAgentId: null,
-      name: "Review",
-      label: null,
-      cadence: const DutyCadence.scheduled(schedule: _daily, timeZone: "Europe/Bucharest"),
-      template: const WorkTemplate(
-        name: "Review",
-        summary: "Was a scheduled task: ran in /work/app with claude, a new session each run.",
-        details: "Review, and be thorough.",
-        subtasks: [],
-        command: null,
+    final paused = await tasks.create(
+      definition: _definition(
+        name: "Report",
+        prompt: const ScheduledTaskPrompt.text(text: "Report the output."),
+        runMode: const TaskRunMode.newSession(),
+        projectId: "/work/other",
+        model: null,
+        approvalMode: TaskApprovalMode.approveAll,
       ),
-      enabled: true,
+      command: "make other-report",
       nextDueAt: DateTime.utc(2026, 12, 8, 7),
-      needsReassignment: false,
-      now: adoptedAt,
+      now: setUpAt.subtract(const Duration(days: 1)),
     );
+    await tasks.setEnabled(taskId: paused.id, enabled: false, nextDueAt: null, now: at);
 
     expect(await service.adoptPending(), isTrue);
     expect(await tasks.listUncompleted(), isEmpty);
-    expect(await duties.ofProfile(profileId: profileId), hasLength(2));
+    final own = (await duties.ofProfile(profileId: profileId)).where((duty) => duty.needsReassignment).single;
+    expect(own.enabled, isFalse);
+    expect(own.template.command, const WorkCommand(command: "make other-report", workingDirectory: "/work/other"));
   });
 
   test("an overdue task that skips missed times starts at its next time from now", () async {

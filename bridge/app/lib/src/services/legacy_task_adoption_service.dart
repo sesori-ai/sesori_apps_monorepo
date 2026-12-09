@@ -80,7 +80,7 @@ class LegacyTaskAdoptionService({
       Log.e("Could not adopt the scheduled tasks as duties", error, stackTrace);
       return 0;
     }
-    if (adopted.count + adopted.alreadyAdopted > 0) {
+    if (adopted.count > 0) {
       // The adoption is stored either way; apps catch up at their next list.
       try {
         await _taskService.announceRemoved(targetSessionIds: adopted.targetSessionIds);
@@ -98,12 +98,14 @@ class LegacyTaskAdoptionService({
   /// duty's work runs without asking; the summary says why, for Sesori and
   /// the user to decide. One a v1.16 app made after setup is adopted as it
   /// is, since a duty follows 2.0's approval rule. One whose command was lost
-  /// with its project is adopted off. A task an earlier build already
-  /// adopted, which it only turned off, is deleted without a second duty.
-  /// Each task lands in its own savepoint, so one that fails is logged and
-  /// stays a task while the rest are adopted.
+  /// with its project is adopted off. Each task lands in its own savepoint,
+  /// with its duty made and the task deleted together, so one that fails is
+  /// logged and stays a task while the rest are adopted, and a task is never
+  /// deleted without its own duty. Nothing else counts as adopted: a task an
+  /// earlier build adopted and only turned off is adopted again, off, a
+  /// duplicate rather than a loss.
   Future<_Adopted> _adoptAll({required String? preferredProfileId}) async {
-    const nothing = (count: 0, alreadyAdopted: 0, targetSessionIds: <String>{});
+    const nothing = (count: 0, targetSessionIds: <String>{});
     final profiles = await _profiles.listProfiles();
     final active = [
       for (final profile in profiles)
@@ -114,30 +116,14 @@ class LegacyTaskAdoptionService({
     final tasks = await _tasks.listUncompleted();
     if (tasks.isEmpty) return nothing;
     final setUpAt = profiles.map((profile) => profile.createdAt).reduce((a, b) => a.isBefore(b) ? a : b);
-    // The duties an earlier build may have adopted a task into, each of
-    // which stands for at most one task.
-    final adoptedBefore = [
-      for (final listed in profiles)
-        for (final duty in await _duties.ofProfile(profileId: listed.id))
-          if (duty.template.summary?.startsWith("$_origin: ") ?? false) duty,
-    ];
     final now = _clock.now();
     var count = 0;
-    var alreadyAdopted = 0;
     final targetSessionIds = <String>{};
     for (final task in tasks) {
       final definition = task.definition;
       final name = _unframed(
         text: _cut(text: definition.name.trim(), max: DutyService.maxNameLength),
       );
-      final duty = _dutyAdoptedBefore(task: task, duties: adoptedBefore);
-      if (duty != null) {
-        adoptedBefore.remove(duty);
-        await _tasks.delete(taskId: task.id);
-        if (task.targetSessionId case final sessionId?) targetSessionIds.add(sessionId);
-        alreadyAdopted++;
-        continue;
-      }
       try {
         await _duties.transaction(
           action: () => _adoptOne(task: task, name: name, profileId: profile.id, setUpAt: setUpAt, now: now),
@@ -149,35 +135,8 @@ class LegacyTaskAdoptionService({
       if (task.targetSessionId case final sessionId?) targetSessionIds.add(sessionId);
       count++;
     }
-    Log.i(
-      "Adopted $count scheduled tasks as duties of Sesori profile ${profile.id}; "
-      "deleted $alreadyAdopted adopted before",
-    );
-    return (count: count, alreadyAdopted: alreadyAdopted, targetSessionIds: targetSessionIds);
-  }
-
-  /// The duty an earlier build made of [task], if [duties] holds one.
-  ///
-  /// That build turned each task it adopted off, stamping the task and its
-  /// duty with the same instant, and gave the duty the task's schedule and
-  /// prompt. A duty must match on all of them, so an unrelated duty made at
-  /// the same instant never passes for the task's own. A task whose duty was
-  /// since rescheduled or reworded, or that the user turned back on in a
-  /// v1.16 app, no longer matches and is adopted again, off if it is off: a
-  /// rare duplicate, never a lost task.
-  static SesoriDuty? _dutyAdoptedBefore({required ScheduledTaskRecord task, required List<SesoriDuty> duties}) {
-    if (task.enabled) return null;
-    final definition = task.definition;
-    final cadence = DutyCadence.scheduled(schedule: definition.schedule, timeZone: definition.timeZone);
-    final details = switch (_promptText(prompt: definition.prompt)) {
-      final text? => _cut(text: text, max: WorkListService.maxDetailsLength),
-      null => null,
-    };
-    return duties
-        .where(
-          (duty) => duty.createdAt == task.updatedAt && duty.cadence == cadence && duty.template.details == details,
-        )
-        .firstOrNull;
+    Log.i("Adopted $count scheduled tasks as duties of Sesori profile ${profile.id}");
+    return (count: count, targetSessionIds: targetSessionIds);
   }
 
   Future<void> _adoptOne({
@@ -392,4 +351,4 @@ class LegacyTaskAdoptionService({
   }
 }
 
-typedef _Adopted = ({int count, int alreadyAdopted, Set<String> targetSessionIds});
+typedef _Adopted = ({int count, Set<String> targetSessionIds});
