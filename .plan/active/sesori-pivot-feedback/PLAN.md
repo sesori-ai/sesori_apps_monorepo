@@ -78,9 +78,14 @@ Bridge only, prompt text.
 Bridge only, prompt text.
 
 - `_startFirstOrchestrator`'s guidance becomes `_brief` plus a first-run section. Recovery keeps the bare `_brief`.
-  Steps for Sesori:
-  1. Say in one chat line that it is reading past sessions on this computer to learn what the user works on.
-  2. With subagents, read the local session histories of the last ~35 days, about the first user message of each
+  By the user's decision, nothing is read without a yes. Steps for Sesori:
+  1. Ask first, on a question page with one single-choice question. The choices are "Learn from my past sessions"
+     and "Start fresh". The page says what gets read and that it stays on the computer. For the first profile,
+     "Learn from my past sessions" is suggested. For a second or later profile, "Start fresh" is suggested, and the
+     guidance carries which case applies. Sesori reads nothing until the answer is the scan option. With "Start
+     fresh", it goes straight to the playbook: it asks what the user is working on and drafts success definitions.
+  2. On "Learn from my past sessions", say in one chat line that it is reading past sessions, then, with subagents,
+     read the local session histories of the last ~35 days, about the first user message of each
      session:
      - Claude Code: `~/.claude/projects/*/*.jsonl`
      - Codex: `~/.codex/sessions/**`
@@ -96,9 +101,11 @@ Bridge only, prompt text.
      suggests a team of agents, their duties, and the success definitions, and asks what's unclear.
 - Everything stays on the computer: nothing is uploaded to Sesori's servers. The harness's model provider does see
   what Sesori reads, as in any session. The first-run text says so.
-- `addProfile` gets the same first run, limited to what the new profile's name suggests. The guidance passes the
-  profile name in.
-- Tests: the guidance for first setup and `addProfile` contains the first-run section. Recovery's does not.
+- `addProfile` gets the same question, with "Start fresh" suggested. A scan there is limited to what the new
+  profile's name suggests, and the guidance passes the profile name in. `_startFirstOrchestrator` takes whether this
+  is the first profile.
+- Tests: first setup's guidance has the question with the scan suggested, `addProfile`'s has "Start fresh"
+  suggested, and recovery's has neither.
 
 ### 5. Talk tab (item 3)
 
@@ -119,8 +126,10 @@ Run the matrix below, record the results, and move the plan to `.plan/completed/
 - **Highest level:** live end to end on a local bridge (sesori-local-testing skill), with a fresh dev profile on the
   Claude Code harness:
   - `get_brief` returns the playbook.
-  - First setup triggers the reading line, a `work-index` skill and a question page with a suggested team and
-    success definitions. No agent or duty is created before that page is answered.
+  - First setup files the scan-or-fresh page, and nothing is read before it is answered.
+  - Choosing "Learn from my past sessions" leads to the reading line, a `work-index` skill, and a page with a
+    suggested team and success definitions. No agent or duty is created before that page is answered.
+  - A second profile suggests "Start fresh".
   - A forced check-in names a gap against a success skill.
 - **Skills tab:** a headless iOS simulator only (assigned device), with long instructions, a long skill body and
   short text.
