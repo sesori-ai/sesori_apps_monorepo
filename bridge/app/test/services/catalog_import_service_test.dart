@@ -112,6 +112,83 @@ void main() {
       await completed;
     });
 
+    test("rescanAll rescans every harness that can import and completes when they end", () async {
+      final releaseImport = Completer<void>();
+      final repository = _FakeCatalogImportRepository(
+        completion: null,
+        hydrationGate: null,
+        releaseImport: releaseImport,
+        importError: null,
+        eligiblePluginIds: null,
+        importEligiblePluginIds: null,
+      );
+      final service = createService(
+        repository: repository,
+        policy: CatalogEmptyHydrationPolicy.complete,
+      );
+      addTearDown(service.dispose);
+
+      var finished = false;
+      final rescan = service.rescanAll().then((_) => finished = true);
+      await repository.importStarted.future;
+      expect(repository.lastControl?.rescanRequested, isTrue);
+      expect(finished, isFalse);
+
+      releaseImport.complete();
+      await rescan;
+      expect(repository.importCalls, 1);
+    });
+
+    test("rescanAll scans a harness again after the import it found running", () async {
+      final releaseImport = Completer<void>();
+      final repository = _FakeCatalogImportRepository(
+        completion: null,
+        hydrationGate: null,
+        releaseImport: releaseImport,
+        importError: null,
+        eligiblePluginIds: null,
+        importEligiblePluginIds: null,
+      );
+      final service = createService(
+        repository: repository,
+        policy: CatalogEmptyHydrationPolicy.complete,
+      );
+      addTearDown(service.dispose);
+
+      service.start(pluginId: "selected", trigger: CatalogImportTrigger.rescan);
+      await repository.importStarted.future;
+      final rescan = service.rescanAll();
+      releaseImport.complete();
+      await rescan;
+      expect(repository.importCalls, 2);
+    });
+
+    test("rescanAll skips a harness turned off while its running import ends", () async {
+      final releaseImport = Completer<void>();
+      final eligiblePluginIds = <String>{"selected"};
+      final repository = _FakeCatalogImportRepository(
+        completion: null,
+        hydrationGate: null,
+        releaseImport: releaseImport,
+        importError: null,
+        eligiblePluginIds: eligiblePluginIds,
+        importEligiblePluginIds: null,
+      );
+      final service = createService(
+        repository: repository,
+        policy: CatalogEmptyHydrationPolicy.complete,
+      );
+      addTearDown(service.dispose);
+
+      service.start(pluginId: "selected", trigger: CatalogImportTrigger.rescan);
+      await repository.importStarted.future;
+      final rescan = service.rescanAll();
+      eligiblePluginIds.clear();
+      releaseImport.complete();
+      await rescan;
+      expect(repository.importCalls, 1);
+    });
+
     test("cancellation produces a truthful terminal status", () async {
       final releaseImport = Completer<void>();
       final repository = _FakeCatalogImportRepository(
