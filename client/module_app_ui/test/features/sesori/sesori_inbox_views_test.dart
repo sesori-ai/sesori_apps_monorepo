@@ -322,7 +322,10 @@ void main() {
       question: const SesoriInboxTodoQuestion.asked(question: "Which project?", askedAt: 2),
       updatedAt: 3,
     );
-    final unsummarised = _dns.copyWith(id: "steps", details: "\n## Open the registrar\nThen add it");
+    final unsummarised = _dns.copyWith(
+      id: "steps",
+      details: "\n## Open the [registrar](https://example.com) for **blog** `CNAME`\nThen add it",
+    );
     when(() => cubit.state).thenReturn(
       InboxState.loaded(
         waitingPages: const [],
@@ -352,7 +355,7 @@ void main() {
     expect(find.text("Add a DNS record: blog CNAME"), findsNWidgets(5));
     expect(find.text("Open Cloudflare"), findsNWidgets(3), reason: "the details' first line stands in for a summary");
     expect(find.text("Turn on billing"), findsOneWidget);
-    expect(find.text("Open the registrar"), findsOneWidget, reason: "without its heading marker");
+    expect(find.text("Open the registrar for blog CNAME"), findsOneWidget, reason: "as plain text");
     expect(find.text("Open the console"), findsNothing, reason: "the list leaves the details out");
     expect(find.text("Asked"), findsOneWidget);
     expect(find.text("Updated"), findsOneWidget);

@@ -512,7 +512,8 @@ class const _TodoRow({required final SesoriInboxTodo todo, required final VoidCa
               outcome,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: prego.textTheme.textSm.medium.copyWith(color: prego.colors.textTertiary),
+              // The subtitle's size, set apart as who closed it.
+              style: TextStyle(fontWeight: FontWeight.w500, color: prego.colors.textTertiary),
             )
           else
             Padding(
@@ -549,12 +550,17 @@ class const _TodoTags({required final SesoriInboxTodo todo}) extends StatelessWi
 }
 
 /// [todo]'s one-line summary: Sesori's own, or the first line of its details
-/// without its Markdown list or heading marker.
+/// as plain text, without its list or heading marker, link targets, bold or
+/// code marks.
 String _todoSummary({required SesoriInboxTodo todo}) {
   final summary = todo.summary?.trim();
   if (summary != null && summary.isNotEmpty) return summary;
   final line = todo.details.split("\n").map((line) => line.trim()).where((line) => line.isNotEmpty).firstOrNull;
-  return (line ?? "").replaceFirst(RegExp(r"^(#+|[-*+]|\d+[.)])\s+"), "");
+  // ponytail: covers the Markdown Sesori writes in steps; a full Markdown-to-text pass if rows show stray marks.
+  return (line ?? "")
+      .replaceFirst(RegExp(r"^(#+|[-*+]|\d+[.)])\s+"), "")
+      .replaceAllMapped(RegExp(r"\[([^\]]*)\]\([^)]*\)"), (match) => match[1] ?? "")
+      .replaceAll(RegExp(r"\*\*|`"), "");
 }
 
 /// Who closed [todo] and how, or null while it is open.
@@ -652,11 +658,14 @@ class const SesoriTodoDetail({
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: _TodoTags(todo: todo),
-            ),
-            const SizedBox(height: PregoSpacing.md),
+            // A closed To-do says who closed it below instead.
+            if (outcome == null) ...[
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: _TodoTags(todo: todo),
+              ),
+              const SizedBox(height: PregoSpacing.md),
+            ],
             QuestionPageMarkdown(
               data: todo.title,
               textStyle: prego.textTheme.textLg.bold.copyWith(color: prego.colors.textPrimary),
