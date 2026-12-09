@@ -73,17 +73,34 @@ class const QuestionPageMarkdown({super.key, required final String data, require
   }
 }
 
-/// The chat's style sheet, with its text and inline spans set in [textStyle]
-/// when given, so one run of text keeps one size.
+/// The chat's style sheet, with its text, inline spans, headings and blocks
+/// set in [textStyle] when given, so one run of text keeps one size. Inline
+/// code keeps the chat's ratio to its text.
 MarkdownStyleSheet _styleSheet({required PregoDesignSystem prego, required TextStyle? textStyle}) {
   final chat = buildChatMessageMarkdownStyleSheet(prego: prego);
   if (textStyle == null) return chat;
+  final bold = textStyle.copyWith(fontWeight: chat.strong?.fontWeight);
+  final codeSize = switch ((textStyle.fontSize, chat.p?.fontSize)) {
+    (final size?, final chatSize?) => size * prego.textTheme.inlineCodeSize / chatSize,
+    _ => textStyle.fontSize,
+  };
   return chat.copyWith(
     p: textStyle,
     listBullet: textStyle,
+    blockquote: textStyle,
+    checkbox: textStyle,
+    tableHead: bold,
+    tableBody: textStyle,
+    h1: bold,
+    h2: bold,
+    h3: bold,
+    h4: bold,
+    h5: bold,
+    h6: bold,
+    code: chat.code?.copyWith(fontSize: codeSize),
     a: textStyle.copyWith(color: chat.a?.color),
     em: textStyle.copyWith(fontStyle: FontStyle.italic),
-    strong: textStyle.copyWith(fontWeight: chat.strong?.fontWeight),
+    strong: bold,
     del: textStyle.copyWith(decoration: TextDecoration.lineThrough),
   );
 }
