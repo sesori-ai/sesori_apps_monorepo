@@ -173,69 +173,83 @@ class const QuestionPageQuestion({
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // The number hangs before the title, so a long title wraps under
-        // itself rather than under its number.
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              number,
-              key: Key("question-page-number-${question.id}"),
-              style: titleStyle.copyWith(color: prego.colors.textBrandSecondary),
-            ),
-            const SizedBox(width: PregoSpacing.sm),
-            Expanded(
-              child: Wrap(
-                spacing: PregoSpacing.md,
-                crossAxisAlignment: WrapCrossAlignment.center,
+        // The number, title and body are selectable together, so a selection
+        // across questions copies each one whole; the Required tag and the
+        // reason stay out, as the options below do, which are tap targets.
+        PregoReadableSelectionArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // The number hangs before the title, so a long title wraps under
+              // itself rather than under its number.
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    question.title,
-                    key: Key("question-page-question-title-${question.id}"),
-                    style: titleStyle.copyWith(color: prego.colors.textPrimary),
+                    number,
+                    key: Key("question-page-number-${question.id}"),
+                    style: titleStyle.copyWith(color: prego.colors.textBrandSecondary),
                   ),
-                  if (question.isRequired)
-                    Text(
-                      loc.questionPageRequired,
-                      style: prego.textTheme.textXs.medium.copyWith(color: prego.colors.textTertiary),
+                  const SizedBox(width: PregoSpacing.sm),
+                  Expanded(
+                    child: Wrap(
+                      spacing: PregoSpacing.md,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          question.title,
+                          key: Key("question-page-question-title-${question.id}"),
+                          style: titleStyle.copyWith(color: prego.colors.textPrimary),
+                        ),
+                        if (question.isRequired)
+                          SelectionContainer.disabled(
+                            child: Text(
+                              loc.questionPageRequired,
+                              style: prego.textTheme.textXs.medium.copyWith(color: prego.colors.textTertiary),
+                            ),
+                          ),
+                      ],
                     ),
+                  ),
                 ],
               ),
-            ),
-          ],
-        ),
-        // The reason grows in below the title, so the question it explains
-        // stays where Submit scrolled it.
-        AnimatedSize(
-          duration: context.isReducedMotion ? Duration.zero : _issueDuration,
-          curve: Curves.easeOutCubic,
-          alignment: Alignment.topCenter,
-          child: switch (issue) {
-            final issue? => Padding(
-              padding: const EdgeInsetsDirectional.only(top: PregoSpacing.xs),
-              child: Semantics(
-                liveRegion: true,
-                child: Text(
-                  switch (issue) {
-                    QuestionPageIssue.needsAnswer => loc.questionPageNeedsAnswer,
-                    QuestionPageIssue.refused => loc.questionPageAnswerRefused,
-                  },
-                  key: Key("question-page-issue-${question.id}"),
-                  style: prego.textTheme.textXs.regular.copyWith(color: prego.colors.textErrorPrimary),
-                ),
+              // The reason grows in below the title, so the question it explains
+              // stays where Submit scrolled it.
+              AnimatedSize(
+                duration: context.isReducedMotion ? Duration.zero : _issueDuration,
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.topCenter,
+                child: switch (issue) {
+                  final issue? => Padding(
+                    padding: const EdgeInsetsDirectional.only(top: PregoSpacing.xs),
+                    child: Semantics(
+                      liveRegion: true,
+                      child: SelectionContainer.disabled(
+                        child: Text(
+                          switch (issue) {
+                            QuestionPageIssue.needsAnswer => loc.questionPageNeedsAnswer,
+                            QuestionPageIssue.refused => loc.questionPageAnswerRefused,
+                          },
+                          key: Key("question-page-issue-${question.id}"),
+                          style: prego.textTheme.textXs.regular.copyWith(color: prego.colors.textErrorPrimary),
+                        ),
+                      ),
+                    ),
+                  ),
+                  null => const SizedBox(width: double.infinity),
+                },
               ),
-            ),
-            null => const SizedBox(width: double.infinity),
-          },
-        ),
-        if (body != null) ...[
-          const SizedBox(height: PregoSpacing.sm),
-          QuestionPageMarkdown(
-            key: Key("question-page-body-${question.id}"),
-            data: body,
-            textStyle: questionPageBodyStyle(prego: prego),
+              if (body != null) ...[
+                const SizedBox(height: PregoSpacing.sm),
+                QuestionPageMarkdown(
+                  key: Key("question-page-body-${question.id}"),
+                  data: body,
+                  textStyle: questionPageBodyStyle(prego: prego),
+                ),
+              ],
+            ],
           ),
-        ],
+        ),
         for (final image in question.images) ...[
           const SizedBox(height: PregoSpacing.md),
           QuestionPageImage(image: image, maxHeight: questionPageImageMaxHeight),

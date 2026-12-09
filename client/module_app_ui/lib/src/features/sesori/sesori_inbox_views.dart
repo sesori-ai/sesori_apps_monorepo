@@ -380,6 +380,7 @@ class const _QuestionCard({
         null => null,
       },
       actions: actions,
+      selectsText: false,
       notice: switch (send) {
         InboxSendFailed() => loc.sesoriInboxSendFailed,
         InboxSendChanged() => loc.sesoriInboxQuestionChanged,
@@ -478,6 +479,9 @@ class const _TodoCard({required final SesoriInboxTodo todo, required final Inbox
         textStyle: _titleStyle(prego: context.prego),
       ),
       details: todo.details,
+      // A To-do often holds text to reuse, such as a draft to send, so its
+      // text can be selected and copied.
+      selectsText: true,
       actions: [
         PregoButtonsSolid(
           key: Key("sesori-todo-done-${todo.id}"),
@@ -623,6 +627,8 @@ TextStyle _titleStyle({required PregoDesignSystem prego}) =>
 
 /// One waiting item: its priority and [meta] line, [title], Markdown
 /// [details], then [actions]. An urgent one stands out with a heavier edge.
+/// When [selectsText], the title and details can be selected and copied; a
+/// card that opens on a tap keeps the tap instead.
 class const _InboxCard({
   super.key,
   required final SesoriInboxPriority priority,
@@ -630,6 +636,7 @@ class const _InboxCard({
   required final Widget title,
   required final String? details,
   required final List<Widget> actions,
+  required final bool selectsText,
 
   /// Why the last action did not go through, shown under the actions.
   required final String? notice,
@@ -642,6 +649,16 @@ class const _InboxCard({
     final details = this.details;
     final notice = this.notice;
     final urgent = priority == SesoriInboxPriority.urgent;
+    final text = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        title,
+        if (details != null && details.trim().isNotEmpty) ...[
+          const SizedBox(height: PregoSpacing.xs),
+          QuestionPageMarkdown(data: details, textStyle: null),
+        ],
+      ],
+    );
     return Material(
       color: prego.colors.bgSurface3,
       clipBehavior: Clip.antiAlias,
@@ -676,11 +693,7 @@ class const _InboxCard({
                 ],
               ),
               const SizedBox(height: PregoSpacing.sm),
-              title,
-              if (details != null && details.trim().isNotEmpty) ...[
-                const SizedBox(height: PregoSpacing.xs),
-                QuestionPageMarkdown(data: details, textStyle: null),
-              ],
+              if (selectsText) PregoReadableSelectionArea(child: text) else text,
               const SizedBox(height: PregoSpacing.lg),
               Wrap(spacing: PregoSpacing.md, runSpacing: PregoSpacing.md, children: actions),
               AnimatedSize(

@@ -209,6 +209,58 @@ void main() {
     expect(opened, [Uri.parse("https://example.com/draft")]);
   });
 
+  testWidgets("a To-do's text can be selected, and a link in it still opens", (tester) async {
+    const draft = SesoriInboxTodo(
+      id: "email",
+      title: "Send the launch email",
+      details: "Hi team, the launch is on.\n\n[the notes](https://example.com/notes)",
+      summary: null,
+      priority: SesoriInboxPriority.normal,
+      forAgent: null,
+      createdAt: 1,
+      updatedAt: null,
+      question: null,
+      state: SesoriInboxTodoState.open(),
+    );
+    when(() => cubit.state).thenReturn(
+      const InboxState.loaded(
+        waitingPages: [],
+        answeredPages: [],
+        openTodos: [draft],
+        quickAnswers: {},
+        todoOutcomes: {},
+      ),
+    );
+    final opened = <Uri>[];
+    await pump(
+      tester,
+      child: SesoriTodosView(
+        openExternalLink: ({required url, required mode}) async {
+          opened.add(url);
+          return true;
+        },
+        showsHeading: true,
+      ),
+    );
+
+    final details = find.textContaining("Hi team, the launch is on.", findRichText: true);
+    final area = tester.state<PregoReadableSelectionAreaState>(
+      find.ancestor(of: details, matching: find.byType(PregoReadableSelectionArea)),
+    );
+    expect(
+      find.ancestor(of: find.text("Send the launch email", findRichText: true), matching: find.byWidget(area.widget)),
+      findsOneWidget,
+      reason: "the title selects with the details",
+    );
+    await tester.longPress(details);
+    await tester.pumpAndSettle();
+    expect(area.selectedText, isNotEmpty, reason: "a long press selects the details");
+    expect(find.text("Copy"), findsOneWidget);
+
+    await tester.tap(find.textContaining("the notes", findRichText: true));
+    expect(opened, [Uri.parse("https://example.com/notes")]);
+  });
+
   testWidgets("a page with more to read than its card shows opens instead of answering in one tap", (tester) async {
     final described = _page(
       id: "tone",
