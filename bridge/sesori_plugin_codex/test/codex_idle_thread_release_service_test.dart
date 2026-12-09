@@ -281,6 +281,13 @@ void main() {
       expect(fake.sentThreadIdsFor(method: "thread/resume", connection: 2), ["t-reconnect"]);
     });
 
+    test("releases a thread Codex already unloaded", () async {
+      fake.errors["thread/backgroundTerminals/list"] = (code: -32600, message: "thread not found: t-gone");
+      await runTurn(threadId: "t-gone");
+
+      await _eventually(condition: () => fake.unsubscribedThreadIds.contains("t-gone"));
+    });
+
     test("stops releasing, once, on a Codex without the background-command list", () async {
       fake.errors["thread/backgroundTerminals/list"] = (code: -32601, message: "method not found");
       await runTurn(threadId: "t-old-1");

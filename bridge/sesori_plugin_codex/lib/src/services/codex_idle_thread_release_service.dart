@@ -79,7 +79,7 @@ class CodexIdleThreadReleaseService({
   }
 
   void _sweep({required bool Function({required String threadId}) holdsWork}) {
-    final loaded = _sessionService.loadedThreadIds;
+    final loaded = _sessionService.releasableThreadIds;
     _lastActivity.removeWhere((threadId, _) => !loaded.contains(threadId));
     for (final threadId in loaded) {
       if (_releasing.contains(threadId) || _sessionService.rootSessionId(sessionId: threadId) != null) continue;

@@ -10,6 +10,7 @@ import "package:codex_plugin/src/codex_config_reader.dart";
 import "package:codex_plugin/src/codex_metadata_repository.dart";
 import "package:codex_plugin/src/models/codex_collaboration_mode.dart";
 import "package:codex_plugin/src/models/codex_replay_tool_disposition.dart";
+import "package:codex_plugin/src/models/codex_unsubscribe_result.dart";
 import "package:codex_plugin/src/repositories/codex_catalog_repository.dart";
 import "package:codex_plugin/src/repositories/codex_message_repository.dart";
 import "package:codex_plugin/src/repositories/codex_model_repository.dart";
@@ -53,6 +54,53 @@ void main() {
 
     expect(firstRepository.resumeCount, 1);
     expect(secondRepository.resumeCount, 1);
+  });
+
+  group("releaseThread", () {
+    late CodexSessionService service;
+    late _StubThreadRepository threadRepository;
+
+    setUp(() async {
+      service = _newService();
+      threadRepository = _StubThreadRepository();
+      service.attachAppServerRepositories(
+        threadRepository: threadRepository,
+        modelRepository: _StubModelRepository(),
+        skillRepository: _StubSkillRepository(),
+      );
+      await service.resumeThreadIfNeeded(threadId: "thread-id", force: false);
+    });
+
+    test("keeps a thread loaded when Codex refuses the unsubscribe", () async {
+      threadRepository.unsubscribeResult = CodexUnsubscribeResult.refused;
+
+      await service.releaseThread(threadId: "thread-id");
+
+      expect(await service.resumeThreadIfNeeded(threadId: "thread-id", force: false), isNull);
+      expect(threadRepository.resumeCount, 1);
+      expect(service.releasableThreadIds, {"thread-id"});
+    });
+
+    test("resumes afresh and retries when the unsubscribe gets no answer", () async {
+      threadRepository.unsubscribeError = TimeoutException("no reply");
+
+      await service.releaseThread(threadId: "thread-id");
+
+      expect(service.releasableThreadIds, {"thread-id"});
+      threadRepository.unsubscribeError = null;
+      await service.releaseThread(threadId: "thread-id");
+      expect(threadRepository.unsubscribeCount, 2);
+      expect(service.releasableThreadIds, isEmpty);
+    });
+
+    test("resumes a thread whose unsubscribe got no answer on its next turn", () async {
+      threadRepository.unsubscribeError = TimeoutException("no reply");
+      await service.releaseThread(threadId: "thread-id");
+
+      await service.resumeThreadIfNeeded(threadId: "thread-id", force: false);
+
+      expect(threadRepository.resumeCount, 2);
+    });
   });
 
   group("askSideQuestion", () {
@@ -808,6 +856,9 @@ class _StubThreadRepository() extends CodexThreadRepository {
 
   int resumeCount = 0;
   int compactCount = 0;
+  int unsubscribeCount = 0;
+  CodexUnsubscribeResult unsubscribeResult = CodexUnsubscribeResult.unsubscribed;
+  Object? unsubscribeError;
   List<PluginPromptPart> lastParts = const [];
   String? lastModel;
   String? lastEffort;
@@ -817,6 +868,14 @@ class _StubThreadRepository() extends CodexThreadRepository {
 
   @override
   Future<String?> readDeveloperInstructions({required String? cwd}) async => null;
+
+  @override
+  Future<CodexUnsubscribeResult> unsubscribeThread({required String threadId}) async {
+    unsubscribeCount += 1;
+    final error = unsubscribeError;
+    if (error != null) throw error;
+    return unsubscribeResult;
+  }
 
   @override
   Future<CodexResumedThread> resumeThread({

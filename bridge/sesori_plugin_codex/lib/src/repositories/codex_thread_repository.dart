@@ -15,6 +15,7 @@ import "../models/codex_background_terminals.dart";
 import "../models/codex_collaboration_mode.dart";
 import "../models/codex_fork_refusal.dart";
 import "../models/codex_rewind_refusal.dart";
+import "../models/codex_unsubscribe_result.dart";
 import "mappers/codex_side_answer_mapper.dart";
 import "models/codex_model_provider_exception.dart";
 import "models/codex_resumed_thread.dart";
@@ -312,10 +313,17 @@ class CodexThreadRepository({
     request: () => _appServerApi.archiveThread(threadId: threadId),
   );
 
-  Future<void> unsubscribeThread({required String threadId}) => _request(
-    operation: "thread/unsubscribe",
-    request: () => _appServerApi.unsubscribeThread(threadId: threadId),
-  );
+  /// Throws when the outcome is unknown, such as on a timeout: Codex may
+  /// still have processed the request.
+  Future<CodexUnsubscribeResult> unsubscribeThread({required String threadId}) async {
+    try {
+      await _appServerApi.unsubscribeThread(threadId: threadId);
+      return CodexUnsubscribeResult.unsubscribed;
+    } on CodexRpcException catch (error, stackTrace) {
+      Log.w("[codex] thread/unsubscribe refused for $threadId", error, stackTrace);
+      return CodexUnsubscribeResult.refused;
+    }
+  }
 
   /// Whether a command [threadId]'s turns started still runs in the
   /// background.
@@ -330,6 +338,8 @@ class CodexThreadRepository({
       if (error.code == -32601 || error.message.contains("unknown variant")) {
         return CodexBackgroundTerminals.unsupported;
       }
+      // An unloaded thread runs nothing: Codex answers "thread not found".
+      if (_isThreadNotFound(error: error)) return CodexBackgroundTerminals.none;
       Error.throwWithStackTrace(_operationException(operation: operation, error: error), stackTrace);
     }
   }
