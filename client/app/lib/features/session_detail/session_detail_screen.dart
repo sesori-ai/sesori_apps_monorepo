@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:go_router/go_router.dart";
 import "package:material_ui/material_ui.dart";
@@ -10,6 +12,7 @@ import "../../core/di/injection.dart";
 import "../../core/external_link.dart";
 import "../../core/routing/app_router.dart";
 import "../../core/routing/imperative_pane_route.dart";
+import "../sesori/sesori_agents_screen.dart" show SesoriReturnedToChat;
 import "widgets/session_detail_composer_controls.dart";
 
 class const SessionDetailScreen({
@@ -69,15 +72,21 @@ class const SesoriChatSession({
       sessionId: sessionId,
       projectId: projectId,
       expectedDetailRoute: AppRouteDef.sesori,
-      child: _MobileSessionDetailBody(
-        auditView: false,
-        onBack: null,
-        projectId: projectId,
-        projectName: null,
-        sessionId: sessionId,
-        sessionTitle: null,
-        readOnly: false,
-        pageChrome: _chrome,
+      // Its Ask Sesori closes back onto this chat, so its result has nothing
+      // left to do.
+      child: SesoriAgentLinks(
+        openAgentMessages: ({required agentId, required agentName}) =>
+            unawaited(context.pushRoute<SesoriReturnedToChat>(AppRoute.sesoriAgent(agentId: agentId, name: agentName))),
+        child: _MobileSessionDetailBody(
+          auditView: false,
+          onBack: null,
+          projectId: projectId,
+          projectName: null,
+          sessionId: sessionId,
+          sessionTitle: null,
+          readOnly: false,
+          pageChrome: _chrome,
+        ),
       ),
     );
   }

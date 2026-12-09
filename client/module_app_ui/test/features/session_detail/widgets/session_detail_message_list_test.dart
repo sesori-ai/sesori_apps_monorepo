@@ -1891,7 +1891,7 @@ void main() {
     );
     SesoriNotice fromAgent(String name, {required int count}) => SesoriNotice.agentMessage(
       messageIds: [for (var index = 0; index < count; index++) "$name-$index"],
-      agentId: name,
+      agentId: name.toLowerCase(),
       agentName: name,
       direction: SesoriMessageDirection.toSesori,
     );
@@ -1951,6 +1951,183 @@ void main() {
       expect(find.textContaining("Sesori · Check /pricing.", findRichText: true), findsOneWidget);
       expect(find.textContaining("SEO · Reverted.", findRichText: true), findsOneWidget);
       expect(find.textContaining("Billing · Needs a tax ID.", findRichText: true), findsOneWidget);
+    });
+
+    testWidgets("in Sesori's chat, a talk with one agent opens that agent's Messages tab", (tester) async {
+      final opened = <(String, String)>[];
+      await tester.pumpWidget(
+        SesoriAgentLinks(
+          openAgentMessages: ({required agentId, required agentName}) => opened.add((agentId, agentName)),
+          child: _SessionDetailMessageListHarness(
+            initialMessages: [
+              sesoriRow(
+                "turn",
+                notice: null,
+                parts: [
+                  sesoriTool(
+                    "ask",
+                    name: "message_agent",
+                    detail: const SesoriToolDetail.messageAgent(
+                      agentId: "seo",
+                      agentName: "SEO",
+                      preview: "Check /pricing.",
+                    ),
+                  ),
+                ],
+              ),
+              sesoriRow("seo", notice: fromAgent("SEO", count: 1), parts: [text("seo", "Dropped 4.")]),
+            ],
+            initialStreamingText: const {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(AgentTalkRow.toggleKey), findsNothing);
+      await tester.tap(find.byKey(AgentTalkRow.openKey));
+      await tester.pumpAndSettle();
+
+      expect(opened, [("seo", "SEO")]);
+      expect(find.textContaining("SEO · Dropped 4.", findRichText: true), findsNothing);
+    });
+
+    testWidgets("in Sesori's chat, a talk with a recipient not yet known opens in place", (tester) async {
+      final opened = <String>[];
+      await tester.pumpWidget(
+        SesoriAgentLinks(
+          openAgentMessages: ({required agentId, required agentName}) => opened.add(agentId),
+          child: _SessionDetailMessageListHarness(
+            initialMessages: [
+              sesoriRow("seo", notice: fromAgent("SEO", count: 1), parts: [text("seo", "Dropped 4.")]),
+              sesoriRow(
+                "turn",
+                notice: null,
+                parts: const [
+                  MessagePart.tool(
+                    id: "ask",
+                    sessionID: "session-1",
+                    messageID: "turn",
+                    tool: "mcp__sesori_bridge__message_agent",
+                    state: ToolState(
+                      status: ToolStatus.running,
+                      title: null,
+                      shellCommand: null,
+                      output: null,
+                      error: null,
+                    ),
+                    sesoriTool: "message_agent",
+                    sesoriDetail: null,
+                  ),
+                ],
+              ),
+            ],
+            initialStreamingText: const {},
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.byKey(AgentTalkRow.openKey), findsNothing);
+      expect(find.byKey(AgentTalkRow.toggleKey), findsOneWidget);
+      expect(opened, isEmpty);
+    });
+
+    testWidgets("in Sesori's chat, an open talk stays open when its recipient becomes known", (tester) async {
+      final seo = sesoriRow("seo", notice: fromAgent("SEO", count: 1), parts: [text("seo", "Dropped 4.")]);
+      await tester.pumpWidget(
+        SesoriAgentLinks(
+          openAgentMessages: ({required agentId, required agentName}) {},
+          child: _SessionDetailMessageListHarness(
+            initialMessages: [
+              seo,
+              sesoriRow(
+                "turn",
+                notice: null,
+                parts: const [
+                  MessagePart.tool(
+                    id: "ask",
+                    sessionID: "session-1",
+                    messageID: "turn",
+                    tool: "mcp__sesori_bridge__message_agent",
+                    state: ToolState(
+                      status: ToolStatus.running,
+                      title: null,
+                      shellCommand: null,
+                      output: null,
+                      error: null,
+                    ),
+                    sesoriTool: "message_agent",
+                    sesoriDetail: null,
+                  ),
+                ],
+              ),
+            ],
+            initialStreamingText: const {},
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(AgentTalkRow.toggleKey));
+      // The running call's step keeps animating, so pump past the opening.
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.textContaining("SEO · Dropped 4.", findRichText: true), findsOneWidget);
+
+      tester
+          .state<_SessionDetailMessageListHarnessState>(find.byType(_SessionDetailMessageListHarness))
+          .replaceMessages([
+            seo,
+            sesoriRow(
+              "turn",
+              notice: null,
+              parts: [
+                sesoriTool(
+                  "ask",
+                  name: "message_agent",
+                  detail: const SesoriToolDetail.messageAgent(
+                    agentId: "seo",
+                    agentName: "SEO",
+                    preview: "Check /pricing.",
+                  ),
+                ),
+              ],
+            ),
+          ]);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(AgentTalkRow.openKey), findsNothing);
+      expect(find.textContaining("SEO · Dropped 4.", findRichText: true), findsOneWidget);
+      expect(find.textContaining("Sesori · Check /pricing.", findRichText: true), findsOneWidget);
+
+      await tester.tap(find.byKey(AgentTalkRow.toggleKey));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(AgentTalkRow.openKey), findsOneWidget);
+      expect(find.textContaining("SEO · Dropped 4.", findRichText: true), findsNothing);
+    });
+
+    testWidgets("in Sesori's chat, a talk with several agents opens in place with a link to each", (tester) async {
+      final opened = <String>[];
+      await tester.pumpWidget(
+        SesoriAgentLinks(
+          openAgentMessages: ({required agentId, required agentName}) => opened.add(agentId),
+          child: _SessionDetailMessageListHarness(
+            initialMessages: [
+              sesoriRow("seo", notice: fromAgent("SEO", count: 1), parts: [text("seo", "Dropped 4.")]),
+              sesoriRow("billing", notice: fromAgent("Billing", count: 1), parts: [text("billing", "Needs a tax ID.")]),
+            ],
+            initialStreamingText: const {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(AgentTalkRow.openKey), findsNothing);
+      await tester.tap(find.byKey(AgentTalkRow.toggleKey));
+      await tester.pumpAndSettle();
+      expect(find.text("SEO's messages"), findsOneWidget);
+      await tester.tap(find.text("Billing's messages"));
+
+      expect(opened, ["billing"]);
     });
 
     testWidgets("a failed message to an agent says it was not sent, even with its text", (tester) async {

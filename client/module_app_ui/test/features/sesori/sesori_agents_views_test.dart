@@ -165,7 +165,7 @@ void main() {
     expect(openedSesori, 1);
   });
 
-  testWidgets("an agent's Talk tab shows the exchange and asks Sesori about the agent", (tester) async {
+  testWidgets("an agent's page opens on its Messages tab, which shows the exchange and asks Sesori", (tester) async {
     final cubit = _MockAgentDetailCubit();
     when(() => cubit.state).thenReturn(_page);
     var asked = 0;
@@ -181,6 +181,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(find.text("Messages"), findsOneWidget);
+    expect(find.text("Talk"), findsNothing);
+    expect(find.text("What Sesori and SEO said to each other"), findsOneWidget);
     expect(find.textContaining("Check the rankings"), findsOneWidget);
     expect(find.textContaining("Rankings are up"), findsOneWidget);
     expect(find.text("Not delivered yet"), findsOneWidget);

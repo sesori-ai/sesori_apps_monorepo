@@ -1512,6 +1512,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String sesoriTalkOpenAgent(String name) {
+    return '$name\'s messages';
+  }
+
+  @override
   String get sesoriTalkSesori => 'Sesori';
 
   @override
@@ -5481,7 +5486,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get sesoriAgentTabTalk => 'Talk';
+  String get sesoriAgentTabMessages => 'Messages';
 
   @override
   String get sesoriAgentTabWork => 'Work';
@@ -5499,7 +5504,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriAgentMissingBody => 'Sesori may have retired it.';
 
   @override
-  String sesoriAgentTalkEmpty(String name) {
+  String sesoriAgentMessagesSubtitle(String name) {
+    return 'What Sesori and $name said to each other';
+  }
+
+  @override
+  String sesoriAgentMessagesEmpty(String name) {
     return '$name and Sesori haven\'t talked yet.';
   }
 

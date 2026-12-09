@@ -37,6 +37,7 @@ class const SideChatMergedRow({
           color: null,
           trailing: null,
         ),
+        onOpenChanged: null,
         panelContentKey: const ValueKey("summary"),
         panel: Padding(
           padding: EdgeInsetsDirectional.only(top: prego.spacing.xs),
