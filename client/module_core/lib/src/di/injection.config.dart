@@ -1067,7 +1067,6 @@ extension GetItInjectableX on _i174.GetIt {
         failureReporter: gh<_i553.FailureReporter>(),
         selectedComputerService: gh<_i370.SelectedComputerService>(),
         productAnalyticsService: gh<_i204.ProductAnalyticsService>(),
-        pluginRepository: gh<_i337.PluginRepository>(),
         sendTracker: gh<_i183.SessionSendTracker>(),
       ),
     );

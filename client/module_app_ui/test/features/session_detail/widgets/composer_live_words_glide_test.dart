@@ -1167,7 +1167,6 @@ Future<void Function(SessionDetailLoaded Function(SessionDetailLoaded sent) next
                   builder: (context, state) {
                     final loaded = state is SessionDetailLoaded ? state : initial;
                     return SessionDetailLoadedView.interactive(
-                      offersFork: true,
                       projectId: "project-1",
                       sessionId: "session-1",
                       state: loaded,

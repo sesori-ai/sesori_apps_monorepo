@@ -82,7 +82,6 @@ final class DeferredProductAnalyticsCandidates {
     SideQuestionAskedEvent() ||
     ScheduledTaskSavedEvent() ||
     SessionMessageEditedEvent() ||
-    SessionForkedEvent() ||
     SessionSentToSessionEvent() ||
     QuestionPageFinishedEvent() ||
     DesktopRestartRequestedEvent() => DeferredProductAnalyticsRetention(candidates: this, retained: false),

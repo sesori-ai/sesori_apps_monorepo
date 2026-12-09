@@ -322,14 +322,6 @@ void main() {
         params: const {"harness": "pi", "outcome": "unconfirmed"},
       ),
       (
-        event: const ProductAnalyticsEvent.sessionForked(
-          harness: AnalyticsHarness.codex,
-          outcome: AnalyticsSessionForkOutcome.branchPointUnavailable,
-        ),
-        name: "session_forked",
-        params: const {"harness": "codex", "outcome": "branch_point_unavailable"},
-      ),
-      (
         event: const ProductAnalyticsEvent.questionPageFinished(
           outcome: AnalyticsQuestionPageOutcome.dismissed,
           questionCount: AnalyticsQuestionCountBucket.twoToFive,
@@ -354,8 +346,8 @@ void main() {
       ),
     ];
 
-    test("covers all 34 event names the desktop sends", () {
-      expect(sentEvents.map((event) => event.name).toSet(), hasLength(34));
+    test("covers all 33 event names the desktop sends", () {
+      expect(sentEvents.map((event) => event.name).toSet(), hasLength(33));
     });
 
     for (final sent in sentEvents) {
@@ -533,10 +525,6 @@ void main() {
       (
         client: AnalyticsSessionSendOutcome.values.map((value) => value.wireValue),
         contract: const {"sent", "refused_busy", "refused_other", "failed", "unsupported", "unconfirmed"},
-      ),
-      (
-        client: AnalyticsSessionForkOutcome.values.map((value) => value.wireValue),
-        contract: const {"succeeded", "branch_point_unavailable", "refused", "failed"},
       ),
       (
         client: AnalyticsScheduledTaskAction.values.map((value) => value.wireValue),

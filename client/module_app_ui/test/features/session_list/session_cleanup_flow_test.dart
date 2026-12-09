@@ -176,7 +176,6 @@ void main() {
                       actions: actions,
                       session: target,
                       isRunning: false,
-                      canFork: false,
                       readEntry: const SessionReadMenuNone(),
                       archivesAlongside: const [],
                       surfaceEntries: [
@@ -254,7 +253,6 @@ void main() {
                     actions: actions,
                     session: worktreeSession,
                     isRunning: false,
-                    canFork: false,
                     readEntry: const SessionReadMenuNone(),
                     archivesAlongside: const [],
                     surfaceEntries: const [],

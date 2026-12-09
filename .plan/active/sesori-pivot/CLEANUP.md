@@ -11,7 +11,11 @@ Each entry: what it is, where it lives, and why it is still needed.
 - Project routes, catalog import and the project glossary: v1.16 apps list and
   open projects through them.
 - Fork, send-to-session, pins, new-session defaults, session search and the
-  prompt index: v1.16 session list and composer features.
+  prompt index: v1.16 session list and composer features. Fork lost its last
+  caller in this app in step 28 but v1.16 apps still call it: the
+  `/session/fork` route, `SessionForkService`, the plugins' fork APIs and
+  `SessionBranchingOperation.fork`, and the shared `ForkSessionRequest`,
+  `ForkPoint` and fork-only `SessionBranchErrorCode`s.
 - The `tasks` Sesori tool group and `ScheduledTaskAgentService`: non-pivot
   sessions and v1.16 apps still create and run 1.x scheduled tasks.
 - `ScheduledTaskTimerListener`'s 1.x task pass (`ScheduledTaskRunService.runDue`):
@@ -113,25 +117,19 @@ Each entry: what it is, where it lives, and why it is still needed.
   `DesktopSidebarCubit`'s restore, resize and hide-from-drag logic. When the
   1.x sidebar goes (step 31), rename the file and helpers to
   `desktop_expansion*` and drop whichever cubit no longer has a panel.
-- The 1.x session screens' fork entry points: the transcript's "Fork from
-  here" (`UserMessageCard`'s menu and agent replies, through
-  `SessionDetailMessageList.onForkMessage` and `SessionDetailLoadedView`'s
-  `runSessionFork` call), the edit-unavailable dialog's "Fork from here"
-  (`showEditUnavailableDialog`), the session menu's "Fork"
-  (`SessionListActionDispatcher.forkMenuEntry`/`sessionMenuEntries` and its
-  `runSessionFork` call, offered by the 1.x session list, the phone's session
-  page header and `DesktopSessionDetailScreen`'s toolbar), and
-  `session_fork_flow.dart` itself. Behind them in `client/module_core`:
-  `SessionActionsCubit.canFork`/`forkSession`, `SessionActionService`'s fork
-  capability refresh and `forkSession`, `SessionDetailCubit.forkSession`,
-  `SessionDetailState.supportsFork` (filled from the load snapshot) and its
-  `forksMessages` getter, the
-  repository/API fork call and `SessionForkResult`. They are 1.x-only: in 2.0
-  each agent has one conversation, so nothing in the Sesori screens or the
-  Sesori MCP tools forks. Sesori's own chat (`SesoriChatSession` on the phone,
-  the D1 Sesori page's `DesktopSessionDetailScreen` with `hasToolbar: false`)
-  reuses the 1.x transcript, so it passes `SessionDetailBody.offersFork: false`
-  to hide "Fork from here" and the edit dialog's fork button; the session
-  menu's Fork stays hidden there because neither shows a header menu. They go,
-  with the `offersFork` flag, with the 1.x session screens in steps 25–31. The
-  bridge fork route is listed under Bridge.
+- Step 28 removed the client's fork (the user approved it on 2026-12-09):
+  "Fork from here", the session menu's Fork, the edit-unavailable dialog's
+  fork button, their cubit, service, repository and API calls, the `session_forked`
+  event, `SessionDetailState.supportsFork`/`forksMessages` and
+  `SessionDetailBody.offersFork`. What it kept, because v1.16 apps still fork
+  through the bridge and their forks still show here: the transcript's
+  "Forked from" line (`ForkedFromRow`, `SessionDetailMessageList.forkedFrom`
+  and `onOpenForkOrigin`, `openForkOrigin`, the `transcriptForkedFrom*`
+  strings), going back to a fork's origin (`onReturnToSession` on the phone
+  and desktop session pages, `SessionDetailPresentationScope`, the routers'
+  return-to-origin branches), and cutting titles before
+  `sessionForkTitleSuffix` (`PregoKeptSuffixText` in `SessionTile`, the
+  session picker, the send sheet, the desktop toolbar and command palette).
+  Sesori's chat is never a fork, so these go with the 1.x session screens
+  (steps 25–31) once nothing lists forked sessions. The auth server keeps
+  accepting `session_forked` from v1.16 apps until they are gone.

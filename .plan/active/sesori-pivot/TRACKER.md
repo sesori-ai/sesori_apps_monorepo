@@ -34,7 +34,7 @@ Status values: `pending`, `in-progress`, `done`, `blocked`. Step details live in
 | 25 | Remove sessions and New session | pending. Hold: don't start until the user has tested the new flow on a build from main after steps 23 and 24 merge, and said go. Check: once only Sesori's home opens Settings, Ask Sesori on an agent's page opened from Settings lands on the Chat tab (from the 1.x openers it lands on that opener). |
 | 26 | Remove projects | pending |
 | 27 | Remove scheduled tasks | pending |
-| 28 | Remove fork and send-to-session | pending |
+| 28 | Remove fork and send-to-session | in review, fork only (approved 2026-12-09). Send-to-session is held pending the user's decision. Deviations: kept the display of forks v1.16 apps make (the "Forked from" line, going back to the origin, ` (fork)` kept in cut titles) and the bridge fork route, logged in CLEANUP.md; the client's `session_forked` event goes with Fork. |
 | 29 | Remove search and prompts | pending |
 | 30 | Remove the PR screen and archived sessions | pending |
 | 31 | Remove desktop leftovers | pending |

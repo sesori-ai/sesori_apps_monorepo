@@ -25,7 +25,6 @@ import "retry_error_message_card.dart";
 import "scroll_follow_tracker.dart";
 import "sent_bubble_landing.dart";
 import "sesori_notice_card.dart";
-import "session_fork_flow.dart";
 import "session_launch_submission_view.dart";
 import "side_chat_merged_row.dart";
 import "system_message_card.dart";
@@ -151,19 +150,9 @@ class const SessionDetailMessageList({
   required final void Function({required Offset focalPoint}) onPinchIn,
 
   /// Edit and resend on a user message, with why it cannot be edited, or null
-  /// when it can, and the message's Fork from here, or null where it offers
-  /// none. Null when the session offers no edit.
-  required final void Function({
-    required MessageWithParts message,
-    required MessageEditRefusal? refusal,
-    required VoidCallback? onFork,
-  })?
+  /// when it can. Null when the session offers no edit.
+  required final void Function({required MessageWithParts message, required MessageEditRefusal? refusal})?
   onEditMessage,
-
-  /// "Fork from here" at [point]. [ownMessage] is the user message it was
-  /// asked from, whose text and attachments go to the fork's composer, or
-  /// null for an agent reply. Null when the session offers no fork.
-  required final void Function({required ForkPoint point, required MessageWithParts? ownMessage})? onForkMessage,
 
   /// Where this session was forked from, shown above its oldest message once
   /// that is loaded, or null when it is not a fork.
@@ -480,7 +469,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
   SessionPromptIndexEntry? _unloadedPin;
 
   /// The rendered messages' turns, as the last build split them.
-  TranscriptTurns _turns = const TranscriptTurns(turns: [], turnIndexByMessageId: {}, finalReplyIds: {});
+  TranscriptTurns _turns = const TranscriptTurns(turns: [], turnIndexByMessageId: {});
 
   /// The Interrupted line the last build rendered, which the rows it builds
   /// read.
@@ -2085,16 +2074,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
   }) => TranscriptMessageMenu(
     spotlight: PregoMenuSpotlight.listRow,
     copyText: AssistantMessageCard.markdownOf(blocks: blocks, streamingText: streamingText),
-    actions: [
-      if ((widget.onForkMessage, _turns.replyForkPoint(messageId: messageId, working: widget.isBusy)) case (
-        final onFork?,
-        final point?,
-      ))
-        forkFromHereMenuItem(
-          context: context,
-          onTap: () => onFork(point: point, ownMessage: null),
-        ),
-    ],
+    actions: const [],
     builder: (context, selectionArea) => AssistantMessageCard(
       projectId: widget.projectId,
       blocks: blocks,
@@ -2109,13 +2089,6 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
   /// A user message's bubble, registered where it is so its pin can stand in
   /// for it.
   Widget _userMessage({required MessageWithParts message, required Duration? outlineFade}) {
-    final onFork = switch ((
-      widget.onForkMessage,
-      _turns.userMessageForkPoint(messageId: message.info.id, working: widget.isBusy),
-    )) {
-      (final onFork?, final point?) => () => onFork(point: point, ownMessage: message),
-      _ => null,
-    };
     return TranscriptPromptSlot(
       openerId: message.info.id,
       registry: _promptSlots,
@@ -2136,10 +2109,8 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
               messageId: message.info.id,
               shape: _messageShape(messageId: message.info.id),
             ),
-            onFork: onFork,
           ),
         },
-        onFork: onFork,
       ),
     );
   }
