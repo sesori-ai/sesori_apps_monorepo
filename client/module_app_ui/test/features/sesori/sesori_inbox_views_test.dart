@@ -243,16 +243,19 @@ void main() {
       ),
     );
 
-    for (final text in ["Send the launch email", "Hi team, the launch is on."]) {
-      expect(
-        find.ancestor(
-          of: find.textContaining(text, findRichText: true),
-          matching: find.byType(SelectionArea),
-        ),
-        findsOneWidget,
-        reason: "the To-do's title and details are selectable",
-      );
-    }
+    final details = find.textContaining("Hi team, the launch is on.", findRichText: true);
+    final area = tester.state<PregoReadableSelectionAreaState>(
+      find.ancestor(of: details, matching: find.byType(PregoReadableSelectionArea)),
+    );
+    expect(
+      find.ancestor(of: find.text("Send the launch email", findRichText: true), matching: find.byWidget(area.widget)),
+      findsOneWidget,
+      reason: "the title selects with the details",
+    );
+    await tester.longPress(details);
+    await tester.pumpAndSettle();
+    expect(area.selectedText, isNotEmpty, reason: "a long press selects the details");
+    expect(find.text("Copy"), findsOneWidget);
 
     await tester.tap(find.textContaining("the notes", findRichText: true));
     expect(opened, [Uri.parse("https://example.com/notes")]);

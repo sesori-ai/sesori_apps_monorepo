@@ -97,6 +97,24 @@ class PregoReadableSelectionAreaState() extends State<PregoReadableSelectionArea
   }
 
   @override
+  void initState() {
+    super.initState();
+    _focusNode.addListener(_clearWhenFocusMovesIn);
+  }
+
+  /// Clears the selection when the focus moves to something inside the area,
+  /// as to a text field the user then types in. The region clears it only
+  /// when the focus leaves the area, and a field inside keeps it there.
+  void _clearWhenFocusMovesIn() {
+    final primary = FocusManager.instance.primaryFocus;
+    if (primary == null || primary == _focusNode || !primary.ancestors.contains(_focusNode)) return;
+    final region = _selectionArea.currentState?.selectableRegion;
+    if (region == null) return;
+    region.hideToolbar();
+    region.clearSelection();
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     // Where the outer area's selection does not reach, under a
@@ -122,7 +140,9 @@ class PregoReadableSelectionAreaState() extends State<PregoReadableSelectionArea
   void dispose() {
     _outer?._selectionDelegate.nested.remove(_selectionDelegate);
     _selectionDelegate.dispose();
-    _focusNode.dispose();
+    _focusNode
+      ..removeListener(_clearWhenFocusMovesIn)
+      ..dispose();
     super.dispose();
   }
 
