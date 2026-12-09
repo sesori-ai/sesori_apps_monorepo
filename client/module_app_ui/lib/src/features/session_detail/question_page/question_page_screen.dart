@@ -977,45 +977,46 @@ class const _Bar({
     };
     final Widget content;
     if (settled case (final icon, final label, final detail)) {
-      content = SelectionContainer.disabled(
-        child: MouseRegion(
-          cursor: detail == null ? SystemMouseCursors.basic : SystemMouseCursors.click,
-          child: GestureDetector(
-            key: const ValueKey("settled"),
-            behavior: HitTestBehavior.opaque,
-            onTap: switch (detail) {
-              final detail? => () {
-                final topInset = MediaQuery.paddingOf(context).top;
-                unawaited(
-                  showPregoModalRoute<void>(
-                    context: context,
-                    builder: (_) => _OutcomeSheet(topInset: topInset, title: detail.title, text: detail.text),
-                  ),
-                );
-              },
-              null => null,
+      final row = MouseRegion(
+        cursor: detail == null ? SystemMouseCursors.basic : SystemMouseCursors.click,
+        child: GestureDetector(
+          key: const ValueKey("settled"),
+          behavior: HitTestBehavior.opaque,
+          onTap: switch (detail) {
+            final detail? => () {
+              final topInset = MediaQuery.paddingOf(context).top;
+              unawaited(
+                showPregoModalRoute<void>(
+                  context: context,
+                  builder: (_) => _OutcomeSheet(topInset: topInset, title: detail.title, text: detail.text),
+                ),
+              );
             },
-            child: Semantics(
-              button: detail != null,
-              child: Row(
-                children: [
-                  Icon(icon, size: PregoIconSize.md, color: prego.colors.textSecondary),
-                  const SizedBox(width: PregoSpacing.md),
-                  Expanded(
-                    child: Text(
-                      label,
-                      key: const Key("question-page-settled"),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: prego.textTheme.textSm.medium.copyWith(color: prego.colors.textSecondary),
-                    ),
+            null => null,
+          },
+          child: Semantics(
+            button: detail != null,
+            child: Row(
+              children: [
+                Icon(icon, size: PregoIconSize.md, color: prego.colors.textSecondary),
+                const SizedBox(width: PregoSpacing.md),
+                Expanded(
+                  child: Text(
+                    label,
+                    key: const Key("question-page-settled"),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: prego.textTheme.textSm.medium.copyWith(color: prego.colors.textSecondary),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
       );
+      // Without an outcome to open, the row is text to select; with one, it is
+      // a control, whose label stays out of the selection.
+      content = detail == null ? row : SelectionContainer.disabled(child: row);
     } else {
       final problem = _problem(state: state, loc: loc);
       content = Row(

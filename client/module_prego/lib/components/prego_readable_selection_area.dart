@@ -120,6 +120,13 @@ class PregoReadableSelectionAreaState() extends State<PregoReadableSelectionArea
     _clearSelection();
   }
 
+  /// A click on blank space clears this page's selection and, as an island
+  /// such as a Settings tab under the window's area, the page's around it.
+  void _clearPage() {
+    _clearSelection();
+    context.getInheritedWidgetOfExactType<_OuterSelectionAreaScope>()?.area._clearPage();
+  }
+
   void _clearSelection() {
     final region = _selectionArea.currentState?.selectableRegion;
     if (region == null) return;
@@ -195,7 +202,7 @@ class PregoReadableSelectionAreaState() extends State<PregoReadableSelectionArea
       child: _GesturesOnlyOnNestedAreas(
         nested: _selectionDelegate.nested,
         content: _content,
-        onBlankClick: widget.page ? _clearSelection : null,
+        onBlankClick: widget.page ? _clearPage : null,
         child: selectionArea,
       ),
     );
@@ -301,35 +308,38 @@ class _RenderGesturesOnlyOnNestedAreas({
     // Where nothing is hit, as beside a dialog, the press goes on to what lies
     // under the area, such as the dialog's barrier.
     if (!hit) return false;
-    if (_selects(entries: result.path.skip(before))) {
-      for (var node = box.parent; node != null && node != this; node = node.parent) {
-        if (node is RenderBox) result.add(BoxHitTestEntry(node, position));
-      }
-    } else {
-      _lastHitBlank = true;
+    switch (_pressOn(entries: result.path.skip(before))) {
+      case _Press.selects:
+        for (var node = box.parent; node != null && node != this; node = node.parent) {
+          if (node is RenderBox) result.add(BoxHitTestEntry(node, position));
+        }
+      case _Press.blank:
+        _lastHitBlank = true;
+      // The island's own blank click clears this page too.
+      case _Press.island:
     }
     result.add(BoxHitTestEntry(this, position));
     return true;
   }
 
-  /// Whether a press on [entries] is this area's to select: it lands on a
-  /// nested area or, on a page, on text a selection reaches, and on no other
-  /// outermost area, whose text is that area's.
-  bool _selects({required Iterable<HitTestEntry> entries}) {
-    var selects = false;
+  /// What a press on [entries] is: this area's to select when it lands on a
+  /// nested area or, on a page, on text a selection reaches; another outermost
+  /// area's, an island's, when it lands in one; blank otherwise.
+  _Press _pressOn({required Iterable<HitTestEntry> entries}) {
+    var press = _Press.blank;
     for (final entry in entries) {
       switch (entry.target) {
         case _RenderGesturesOnlyOnNestedAreas():
-          return false;
+          return _Press.island;
         case RenderMetaData(:final metaData) when identical(metaData, _nestedAreaMark):
-          selects = true;
+          press = _Press.selects;
         // A control's label under a [SelectionContainer.disabled] has no
         // registrar.
         case RenderParagraph(:final registrar) when _page && registrar != null:
-          selects = true;
+          press = _Press.selects;
       }
     }
-    return selects;
+    return press;
   }
 
   @override
@@ -342,6 +352,12 @@ class _RenderGesturesOnlyOnNestedAreas({
     _blankClick.dispose();
     super.dispose();
   }
+}
+
+enum _Press() {
+  selects,
+  blank,
+  island,
 }
 
 /// Keeps [child] out of the selection of the [PregoReadableSelectionArea]
@@ -646,9 +662,13 @@ class _ReadableSelectionContainerDelegate({required bool preserveEmptyLines}) ex
   List<({Selectable selectable, String text})> _partsOf({required Selectable selectable}) => switch (selectable) {
     State(widget: SelectionContainer(delegate: final _ReadableSelectionContainerDelegate area)) =>
       area._selectedParts(),
-    State(widget: SelectionContainer(delegate: final MultiSelectableSelectionContainerDelegate container)) => [
-      for (final child in container.selectables) ..._partsOf(selectable: child),
-    ],
+    // A Text's own container, a static one around its inline widgets, copies
+    // as one piece, so a soft wrap or a chip in a line adds no break. Others,
+    // such as a scrollable's, split into their texts, as does any holding a
+    // nested area, whose text keeps its place.
+    State(widget: SelectionContainer(delegate: final MultiSelectableSelectionContainerDelegate container))
+        when container is! StaticSelectionContainerDelegate || _holdsArea(container: container) =>
+      [for (final child in container.selectables) ..._partsOf(selectable: child)],
     _ => [
       if (selectable.getSelectedContent() case final SelectedContent content)
         if (_selectedText(selectable: selectable, content: content) case final text?
@@ -658,6 +678,16 @@ class _ReadableSelectionContainerDelegate({required bool preserveEmptyLines}) ex
           (selectable: selectable, text: text),
     ],
   };
+
+  static bool _holdsArea({required MultiSelectableSelectionContainerDelegate container}) => container.selectables.any(
+    (selectable) => switch (selectable) {
+      State(widget: SelectionContainer(delegate: _ReadableSelectionContainerDelegate())) => true,
+      State(widget: SelectionContainer(delegate: final MultiSelectableSelectionContainerDelegate inner)) => _holdsArea(
+        container: inner,
+      ),
+      _ => false,
+    },
+  );
 
   SelectedContent? _join({required List<({Selectable selectable, String text})> parts}) {
     if (parts.isEmpty) return null;

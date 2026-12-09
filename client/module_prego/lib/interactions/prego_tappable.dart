@@ -66,6 +66,7 @@ class PregoTappable extends StatelessWidget {
     required this.borderRadius,
     this.useSuperellipse = false,
     this.overlayInset = 0.0,
+    this.selectableWhenInert = false,
   }) : _builders = _SimpleBuilders(
          child: child,
          containerBuilder: containerBuilder,
@@ -83,6 +84,7 @@ class PregoTappable extends StatelessWidget {
     required this.borderRadius,
     this.useSuperellipse = false,
     this.overlayInset = 0.0,
+    this.selectableWhenInert = false,
   }) : _builders = _StateAwareBuilders(
          childBuilder: childBuilder,
          containerBuilder: containerBuilder,
@@ -110,6 +112,11 @@ class PregoTappable extends StatelessWidget {
   /// Set this to your border width to restrict the overlay to the background fill.
   final double overlayInset;
 
+  /// Whether the content is text a page selects while [onTap] is null, as a
+  /// read-only card's is. A control's label, even a disabled or loading
+  /// button's, stays out of the selection.
+  final bool selectableWhenInert;
+
   @override
   Widget build(BuildContext context) {
     // Unwrap sealed builders into unified types.
@@ -124,11 +131,11 @@ class PregoTappable extends StatelessWidget {
         containerBuilder = ccb;
     }
     // A control's label is no text to select: a drag over it in a selection
-    // area selects around it, and the tap stays the control's. Without a tap
-    // the content is plain content, which a page selects.
+    // area selects around it, and the tap stays the control's. A read-only
+    // card opts in to its text being selected while it has no tap.
     Widget childBuilder({required Set<WidgetState> state}) {
       final content = contentBuilder(state: state);
-      return this.onTap == null ? content : SelectionContainer.disabled(child: content);
+      return selectableWhenInert && this.onTap == null ? content : SelectionContainer.disabled(child: content);
     }
 
     final resolvedOverlayColor =
@@ -691,7 +698,7 @@ class _IosTappableState()
     );
     // An iPad pointer shows the hand over an enabled control, as on desktop.
     return MouseRegion(
-      cursor: widget.onTap == null ? SystemMouseCursors.basic : SystemMouseCursors.click,
+      cursor: widget.onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
       child: tappable,
     );
   }

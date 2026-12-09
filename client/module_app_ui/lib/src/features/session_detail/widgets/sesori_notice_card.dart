@@ -54,6 +54,7 @@ class const SesoriNoticeCard({
     );
     final card = PregoTappable(
       onTap: onTap,
+      selectableWhenInert: true,
       borderRadius: borderRadius,
       containerBuilder: (Widget child) => DecoratedBox(
         decoration: BoxDecoration(

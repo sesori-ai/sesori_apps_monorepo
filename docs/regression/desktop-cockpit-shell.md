@@ -389,7 +389,9 @@ The main pane hosts one full-width routed page.
 - A routed page's text is selectable, as in desktop apps, and so is the text of a dialog, a sheet and the
   Settings window: one selection area per route, so Select All and Copy never reach a page hidden under the
   current one. A drag from a page's text selects it; a press elsewhere, as between rows, reaches what lies
-  below, and a click on blank space clears the selection. The toolbar band's title, title detail and
+  below, and a click on blank space clears the selection, the page's around it too when the click is in a
+  Settings tab. Copy keeps a line with a link chip whole. A disabled or loading button's label stays out of
+  the selection, while a read-only notice card's text is selectable. The toolbar band's title, title detail and
   breadcrumb are not selectable, so a drag from anywhere in the band moves the window. Buttons, chips,
   tappable rows and text fields stay out of the selection and keep their clicks, and typing in a field clears
   the page's selection. The chat transcript, side chat, question page and file preview keep
@@ -541,7 +543,9 @@ Executed checks and outstanding native/live gaps are recorded in the step eviden
   and a read-only row; a page area selecting text but not a button's, Material button's or row's label, their
   clicks still landing, a nested area joining it and Copy keeping the page's text around it in order, an
   island keeping its own selection and Cmd+C copying it after a held press, Cmd+A and Cmd+C, a right-click
-  selecting a word, a blank click clearing the selection while a button click keeps it, wheel and trackpad
+  selecting a word, a blank click clearing the selection while a button click keeps it and an island page's
+  blank click clearing the page around it, Copy keeping a Text.rich line with an inline widget whole at any
+  width, a disabled button's label staying out with no text cursor, wheel and trackpad
   scrolling, a horizontal drag keeping its drag, and a field taking focus and typing while clearing the
   selection (`prego_page_selection_and_cursor_test`); the window drag from the toolbar band and from its title
   under a page area, and a drag on page text selecting (`desktop_window_drag_area_test`); a session list

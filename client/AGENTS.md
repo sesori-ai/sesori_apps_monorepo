@@ -213,12 +213,16 @@ Every new widget follows these two rules:
     `PregoReadableSelectionArea(page: true)`, and so do pointer dialogs
     (`showPregoModal`, `showPregoModalRoute`) and the Settings window, so their
     text is selectable without per-widget wrapping. A click on blank space
-    clears the selection. Controls stay out, or their label would be copied and
-    show the text cursor over the hand: the shared tappable primitives and
+    clears the selection, the enclosing page's too when it lands in an island.
+    Controls stay out, or their label would be copied and
+    show the text cursor over the hand, and a disabled or loading control's
+    label stays out too: the shared tappable primitives and
     Material buttons (through the Prego theme) wrap their label in
     `SelectionContainer.disabled`, and every custom `InkWell` or tapping
     `GestureDetector` around text does the same. The toolbar band is not
-    selectable, so a drag from it moves the window. A feature with its own selection (the
+    selectable, so a drag from it moves the window. A read-only card built on
+    `PregoTappable` opts its text in with `selectableWhenInert: true`, and a
+    custom row whose tap is optional wraps its label only while it has a tap. A feature with its own selection (the
     chat transcript, side chat, question page, file preview) stands under
     `SelectionContainer.disabled` as an island, never as a second area nested
     in the page's.
