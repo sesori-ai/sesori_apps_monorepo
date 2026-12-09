@@ -159,9 +159,9 @@ void main() {
     ).thenAnswer((_) async => ApiResponse.error(GenericError()));
     final cubit = createCubit();
     await pumpEventQueue();
-    expect(cubit.state, const SesoriPullRequestsState.loadFailed());
-    // The PRs tab shows, so its Retry is reachable.
-    expect(cubit.state.showsTab, isTrue);
+    // A profile never seen with pull requests gets no PRs tab from a failure.
+    expect(cubit.state, const SesoriPullRequestsState.loadFailed(showedTab: false));
+    expect(cubit.state.showsTab, isFalse);
 
     when(() => agentsRepository.listAgents(profileId: "main")).thenAnswer((_) async => ApiResponse.success([]));
     expect(await cubit.refresh(), isTrue);
@@ -184,6 +184,21 @@ void main() {
     await pumpEventQueue();
     expect(cubit.state, const SesoriPullRequestsState.loaded(pullRequests: []));
     expect(cubit.state.showsTab, isFalse);
+  });
+
+  test("a failed load keeps the PRs tab only where it already showed", () async {
+    when(() => agentsRepository.listAgents(profileId: "work")).thenAnswer((_) async => ApiResponse.success([]));
+    when(
+      () => pullRequestWatchRepository.listProfileWatches(profileId: "work"),
+    ).thenAnswer((_) async => ApiResponse.error(GenericError()));
+    final cubit = createCubit();
+    await pumpEventQueue();
+
+    computer.add(readyComputer(profile: workProfile));
+    await pumpEventQueue();
+
+    expect(cubit.state, const SesoriPullRequestsState.loadFailed(showedTab: true));
+    expect(cubit.state.showsTab, isTrue);
   });
 
   test("groups pull requests by where they stand, merged newest first", () {

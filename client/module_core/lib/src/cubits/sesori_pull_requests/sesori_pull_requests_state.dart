@@ -12,8 +12,9 @@ sealed class SesoriPullRequestsState with _$SesoriPullRequestsState {
   const factory loading({required bool showedTab}) = SesoriPullRequestsLoading;
 
   /// The first load failed; a list already shown stays through later
-  /// failures.
-  const factory loadFailed() = SesoriPullRequestsLoadFailed;
+  /// failures. [showedTab] carries over like [loading]'s, so a profile
+  /// never seen with pull requests doesn't get the tab from a failure.
+  const factory loadFailed({required bool showedTab}) = SesoriPullRequestsLoadFailed;
 
   /// Merged ones included, so an empty list means the profile has never
   /// had a watched pull request that is still kept.
@@ -21,11 +22,11 @@ sealed class SesoriPullRequestsState with _$SesoriPullRequestsState {
 }
 
 extension SesoriPullRequestsTab on SesoriPullRequestsState {
-  /// Whether home offers a PRs tab: once the profile has pull requests, and
-  /// after a failed load, so its Retry stays reachable.
+  /// Whether home offers a PRs tab: once the profile has pull requests.
+  /// Loading and failing keep what showed before, so a failure leaves the
+  /// tab, and its Retry, only where it already was.
   bool get showsTab => switch (this) {
-    SesoriPullRequestsLoading(:final showedTab) => showedTab,
-    SesoriPullRequestsLoadFailed() => true,
+    SesoriPullRequestsLoading(:final showedTab) || SesoriPullRequestsLoadFailed(:final showedTab) => showedTab,
     SesoriPullRequestsLoaded(:final pullRequests) => pullRequests.isNotEmpty,
   };
 }
