@@ -3750,7 +3750,7 @@
   "sesoriTodoAskRequired": "Write your question first.",
   "sesoriTodoAlreadyClosed": "This To-do is already closed.",
   "sesoriTodoTextTooLong": "Keep it to 4,000 characters or fewer.",
-  "@sesoriTodoTextTooLong": {"description": "Under a Can't do note or a question longer than the computer accepts."},
+  "@sesoriTodoTextTooLong": {"description": "Under a Can't do note or a question longer than the app sends (4,000 characters, the computer's limit on a question)."},
   "sesoriTodoLoadFailed": "Couldn't load your To-dos, so this one can't be changed yet.",
   "@sesoriTodoLoadFailed": {"description": "Beside Retry under a To-do's disabled actions when the To-do lists failed to load."},
   "sesoriTodoGone": "This To-do is no longer in this profile's To-dos.",

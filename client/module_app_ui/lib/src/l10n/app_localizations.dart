@@ -9652,7 +9652,7 @@ abstract class AppLocalizations {
   /// **'This To-do is already closed.'**
   String get sesoriTodoAlreadyClosed;
 
-  /// Under a Can't do note or a question longer than the computer accepts.
+  /// Under a Can't do note or a question longer than the app sends (4,000 characters, the computer's limit on a question).
   ///
   /// In en, this message translates to:
   /// **'Keep it to 4,000 characters or fewer.'**

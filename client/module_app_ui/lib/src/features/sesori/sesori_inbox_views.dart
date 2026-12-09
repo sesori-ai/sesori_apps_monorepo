@@ -821,14 +821,26 @@ class const SesoriTodoDetail({
 
   Future<void> _markDone({required BuildContext context}) async {
     final route = ModalRoute.of(context);
-    if (await context.read<InboxCubit>().markDone(todoId: todo.id)) _closeRoute(route: route);
+    final alerts = PregoPopupAlertPresenter.of(context);
+    final loc = context.loc;
+    switch (await context.read<InboxCubit>().markDone(todoId: todo.id)) {
+      case TodoOutcomeResult.sent:
+        _closeRoute(route: route);
+      case TodoOutcomeResult.alreadySettled:
+        _showAlreadyClosed(alerts: alerts, loc: loc);
+      // The To-do says so under its actions.
+      case TodoOutcomeResult.failed:
+        break;
+    }
   }
 
   Future<void> _cantDo({required BuildContext context}) async {
     final route = ModalRoute.of(context);
     final cubit = context.read<InboxCubit>();
+    final alerts = PregoPopupAlertPresenter.of(context);
     final loc = context.loc;
-    final sent = await showPregoModal<bool>(
+    var sent = false;
+    await showPregoModal<bool>(
       context: context,
       title: loc.sesoriTodoCantDoTitle,
       builder: (_) => _TextSheet(
@@ -838,12 +850,30 @@ class const SesoriTodoDetail({
         hint: loc.sesoriTodoCantDoHint,
         required: loc.sesoriTodoCantDoNoteRequired,
         sendLabel: loc.sesoriTodoSheetSend,
-        onSend: ({required text}) async =>
-            await cubit.cantDo(todoId: todo.id, note: text) ? null : loc.sesoriInboxSendFailed,
+        onSend: ({required text}) async => switch (await cubit.cantDo(todoId: todo.id, note: text)) {
+          TodoOutcomeResult.sent => () {
+            sent = true;
+            return null;
+          }(),
+          // The note can't reach a closed To-do: the sheet closes onto how it
+          // closed, and says why.
+          TodoOutcomeResult.alreadySettled => () {
+            _showAlreadyClosed(alerts: alerts, loc: loc);
+            return null;
+          }(),
+          TodoOutcomeResult.failed => loc.sesoriInboxSendFailed,
+        },
       ),
     );
-    if (sent ?? false) _closeRoute(route: route);
+    if (sent) _closeRoute(route: route);
   }
+
+  static void _showAlreadyClosed({required PregoPopupAlertPresenter alerts, required AppLocalizations loc}) =>
+      alerts.show(
+        title: loc.sesoriTodoAlreadyClosed,
+        content: const PregoPopupAlertContent(),
+        variant: PregoPopupAlertsNotificationsVariant.info,
+      );
 
   Future<void> _ask({required BuildContext context}) {
     final cubit = context.read<InboxCubit>();
@@ -864,11 +894,7 @@ class const SesoriTodoDetail({
           // Nothing is left to ask about: the sheet closes onto the To-do's
           // outcome, and says why.
           TodoAskResult.settled => () {
-            alerts.show(
-              title: loc.sesoriTodoAlreadyClosed,
-              content: const PregoPopupAlertContent(),
-              variant: PregoPopupAlertsNotificationsVariant.info,
-            );
+            _showAlreadyClosed(alerts: alerts, loc: loc);
             return null;
           }(),
           TodoAskResult.failed => loc.sesoriInboxSendFailed,
@@ -907,8 +933,10 @@ class const _TextSheet({
   State<_TextSheet> createState() => _TextSheetState();
 }
 
-/// The bridge's limit on a Can't do note and on a question, in UTF-16 units
-/// once trimmed, as Dart counts [String.length].
+/// The longest Can't do note or question this app sends, in UTF-16 units
+/// once trimmed, as Dart counts [String.length]. The bridge refuses a longer
+/// question; it doesn't limit a Can't do note, so there this is the app's own
+/// cap, kept the same so the sheet behaves alike.
 const _maxTextLength = 4000;
 
 class _TextSheetState() extends State<_TextSheet> {

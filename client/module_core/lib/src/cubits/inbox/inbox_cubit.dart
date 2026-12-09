@@ -134,26 +134,24 @@ class InboxCubit({
     unawaited(_load());
   }
 
-  /// Marks To-do [todoId] done. Returns whether the bridge took it, or
-  /// already had an outcome for it.
-  Future<bool> markDone({required String todoId}) =>
+  /// Marks To-do [todoId] done.
+  Future<TodoOutcomeResult> markDone({required String todoId}) =>
       _settle(todoId: todoId, outcome: const SesoriTodoOutcome.done(note: null), kind: TodoOutcomeKind.done);
 
-  /// Tells Sesori the user can't do To-do [todoId], and why. Returns whether
-  /// the bridge took it, or already had an outcome for it.
-  Future<bool> cantDo({required String todoId, required String note}) => _settle(
+  /// Tells Sesori the user can't do To-do [todoId], and why.
+  Future<TodoOutcomeResult> cantDo({required String todoId, required String note}) => _settle(
     todoId: todoId,
     outcome: SesoriTodoOutcome.cantDo(note: note),
     kind: TodoOutcomeKind.cantDo,
   );
 
-  Future<bool> _settle({
+  Future<TodoOutcomeResult> _settle({
     required String todoId,
     required SesoriTodoOutcome outcome,
     required TodoOutcomeKind kind,
   }) async {
     final current = state;
-    if (current is! InboxLoaded || current.todoOutcomes[todoId] is InboxSending) return false;
+    if (current is! InboxLoaded || current.todoOutcomes[todoId] is InboxSending) return TodoOutcomeResult.failed;
     emit(
       current.copyWith(
         todoOutcomes: {
@@ -163,63 +161,70 @@ class InboxCubit({
       ),
     );
     final response = await _inboxRepository.settleTodo(todoId: todoId, outcome: outcome);
-    if (isClosed) return false;
-    final settled = switch (response) {
-      SuccessResponse(data: TodoSettleAccepted() || TodoSettleAlreadySettled()) => true,
-      SuccessResponse(data: TodoSettleUnknown()) => false,
-      ErrorResponse() => false,
-    };
-    if (settled) {
-      final settledAt = DateTime.now().millisecondsSinceEpoch;
-      _update(
-        change: (loaded) {
-          // A reload that landed first may already hold it as settled; it shows once.
-          final settledOthers = [
-            for (final todo in loaded.settledTodos)
-              if (todo.id != todoId) todo,
-          ];
-          return loaded.copyWith(
-            openTodos: [
-              for (final todo in loaded.openTodos)
+    if (isClosed) return TodoOutcomeResult.failed;
+    switch (response) {
+      case SuccessResponse(data: TodoSettleAccepted()):
+        final settledAt = DateTime.now().millisecondsSinceEpoch;
+        _update(
+          change: (loaded) {
+            // A reload that landed first may already hold it as settled; it shows once.
+            final settledOthers = [
+              for (final todo in loaded.settledTodos)
                 if (todo.id != todoId) todo,
-            ],
-            settledTodos: switch ((response, outcome, loaded.todoById(id: todoId))) {
-              (SuccessResponse(data: TodoSettleAccepted()), SesoriTodoDone(:final note), final todo?) => [
-                todo.copyWith(
-                  state: SesoriInboxTodoState.done(note: note, settledAt: settledAt),
-                ),
-                ...settledOthers,
+            ];
+            return loaded.copyWith(
+              openTodos: [
+                for (final todo in loaded.openTodos)
+                  if (todo.id != todoId) todo,
               ],
-              (SuccessResponse(data: TodoSettleAccepted()), SesoriTodoCantDo(:final note), final todo?) => [
-                todo.copyWith(
-                  state: SesoriInboxTodoState.cantDo(note: note, settledAt: settledAt),
-                ),
-                ...settledOthers,
-              ],
-              // Settled on another surface, its outcome comes with the next load.
-              _ => loaded.settledTodos,
-            },
-            todoOutcomes: _without(map: loaded.todoOutcomes, id: todoId),
-          );
-        },
-      );
-    } else {
-      if (response case ErrorResponse(:final error)) {
-        logw("Could not settle Sesori's To-do $todoId", error);
-      } else {
-        logw("Sesori's To-do $todoId was settled with a result this app doesn't know");
-      }
-      _update(
-        change: (loaded) => loaded.copyWith(
-          todoOutcomes: {
-            ...loaded.todoOutcomes,
-            todoId: InboxSendFailed(choice: kind),
+              settledTodos: switch ((outcome, loaded.todoById(id: todoId))) {
+                (SesoriTodoDone(:final note), final todo?) => [
+                  todo.copyWith(
+                    state: SesoriInboxTodoState.done(note: note, settledAt: settledAt),
+                  ),
+                  ...settledOthers,
+                ],
+                (SesoriTodoCantDo(:final note), final todo?) => [
+                  todo.copyWith(
+                    state: SesoriInboxTodoState.cantDo(note: note, settledAt: settledAt),
+                  ),
+                  ...settledOthers,
+                ],
+                _ => loaded.settledTodos,
+              },
+              todoOutcomes: _without(map: loaded.todoOutcomes, id: todoId),
+            );
           },
-        ),
-      );
+        );
+        unawaited(_load());
+        return TodoOutcomeResult.sent;
+      case SuccessResponse(data: TodoSettleAlreadySettled()):
+        // Sesori, or another surface, closed it first. The To-do stays as it
+        // is, its outcome waiting, until the reload brings how it closed.
+        logi("Sesori's To-do $todoId was already settled when the user's outcome reached it");
+        await _load();
+        if (isClosed) return TodoOutcomeResult.alreadySettled;
+        _update(
+          change: (loaded) => loaded.copyWith(
+            todoOutcomes: _without(map: loaded.todoOutcomes, id: todoId),
+          ),
+        );
+        return TodoOutcomeResult.alreadySettled;
+      case SuccessResponse(data: TodoSettleUnknown()):
+        logw("Sesori's To-do $todoId was settled with a result this app doesn't know");
+      case ErrorResponse(:final error):
+        logw("Could not settle Sesori's To-do $todoId", error);
     }
+    _update(
+      change: (loaded) => loaded.copyWith(
+        todoOutcomes: {
+          ...loaded.todoOutcomes,
+          todoId: InboxSendFailed(choice: kind),
+        },
+      ),
+    );
     unawaited(_load());
-    return settled;
+    return TodoOutcomeResult.failed;
   }
 
   /// Asks Sesori [question] about the open To-do [todoId]. It replaces any
@@ -240,11 +245,16 @@ class InboxCubit({
           change: (loaded) => loaded.copyWith(
             openTodos: [
               for (final todo in loaded.openTodos)
-                todo.id == todoId
-                    ? todo.copyWith(
-                        question: SesoriInboxTodoQuestion.asked(question: question, askedAt: askedAt),
-                      )
-                    : todo,
+                switch (todo) {
+                  SesoriInboxTodo(:final id) when id != todoId => todo,
+                  // A reload that landed first may already hold Sesori's answer to it.
+                  SesoriInboxTodo(question: SesoriInboxTodoQuestionAnswered(question: final answered))
+                      when answered == question =>
+                    todo,
+                  _ => todo.copyWith(
+                    question: SesoriInboxTodoQuestion.asked(question: question, askedAt: askedAt),
+                  ),
+                },
             ],
           ),
         );

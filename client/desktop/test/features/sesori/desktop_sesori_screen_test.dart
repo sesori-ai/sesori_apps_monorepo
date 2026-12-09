@@ -415,30 +415,7 @@ void main() {
   });
 
   testWidgets("a To-do opens within the To-dos tab, from its row or from a card in the chat", (tester) async {
-    const dns = SesoriInboxTodo(
-      id: "dns",
-      title: "Add a DNS record",
-      details: "Open Cloudflare",
-      summary: null,
-      priority: SesoriInboxPriority.high,
-      forAgent: null,
-      createdAt: 1,
-      updatedAt: null,
-      question: SesoriInboxTodoQuestion.asked(question: "Which zone?", askedAt: 2),
-      state: SesoriInboxTodoState.open(),
-    );
-    whenListen(
-      inbox,
-      const Stream<InboxState>.empty(),
-      initialState: const InboxState.loaded(
-        waitingPages: [],
-        answeredPages: [],
-        openTodos: [dns],
-        settledTodos: [],
-        quickAnswers: {},
-        todoOutcomes: {},
-      ),
-    );
+    whenListen(inbox, const Stream<InboxState>.empty(), initialState: _withDns);
     await pumpPage(tester);
     await tester.tap(find.byKey(const Key("desktop-sesori-tab-todos")));
     await tester.pumpAndSettle();
@@ -455,6 +432,41 @@ void main() {
     expect(find.byType(SesoriTodosView, skipOffstage: false), findsOneWidget);
   });
 
+  testWidgets("a card in the chat opens its To-do in the To-dos tab before the tab was ever shown", (tester) async {
+    whenListen(inbox, const Stream<InboxState>.empty(), initialState: _withDns);
+    await pumpPage(tester);
+    expect(find.byType(SesoriTodosView, skipOffstage: false), findsNothing, reason: "the tab is not built yet");
+
+    await tester.tap(find.byKey(const Key("asked-about-dns")));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: panel, matching: find.byType(SesoriTodoPage)).hitTestable(), findsOneWidget);
+    expect(find.byType(SesoriTodosView, skipOffstage: false), findsOneWidget, reason: "the list waits behind it");
+  });
+
+  testWidgets("a profile switch takes the To-dos tab back to its list", (tester) async {
+    final inboxStates = StreamController<InboxState>();
+    addTearDown(inboxStates.close);
+    whenListen(inbox, inboxStates.stream, initialState: _withDns);
+    await pumpPage(tester);
+    await tester.tap(find.byKey(const Key("asked-about-dns")));
+    await tester.pumpAndSettle();
+    expect(find.byType(SesoriTodoPage), findsOneWidget);
+
+    inboxStates.add(const InboxState.loading());
+    await tester.pumpAndSettle();
+    expect(find.byType(SesoriTodoPage, skipOffstage: false), findsNothing);
+    expect(find.descendant(of: panel, matching: find.byType(SesoriTodosView)).hitTestable(), findsOneWidget);
+  });
+
+  testWidgets("a page too narrow for the panel opens a card's To-do over the chat", (tester) async {
+    whenListen(inbox, const Stream<InboxState>.empty(), initialState: _withDns);
+    await pumpPage(tester, width: 600);
+    await tester.tap(find.byKey(const Key("asked-about-dns")));
+    await tester.pumpAndSettle();
+    expect(find.byType(SesoriTodoDetail).hitTestable(), findsOneWidget);
+    expect(find.byType(SesoriTodoPage), findsNothing, reason: "not in the hidden panel");
+  });
+
   testWidgets("a page too narrow for the panel opens the agent's page over the chat", (tester) async {
     await pumpPage(tester, width: 600);
     await tester.tap(find.byKey(const Key("talk-with-seo")));
@@ -463,6 +475,28 @@ void main() {
     expect(chat.hitTestable(), findsNothing);
   });
 }
+
+const _dns = SesoriInboxTodo(
+  id: "dns",
+  title: "Add a DNS record",
+  details: "Open Cloudflare",
+  summary: null,
+  priority: SesoriInboxPriority.high,
+  forAgent: null,
+  createdAt: 1,
+  updatedAt: null,
+  question: SesoriInboxTodoQuestion.asked(question: "Which zone?", askedAt: 2),
+  state: SesoriInboxTodoState.open(),
+);
+
+const _withDns = InboxState.loaded(
+  waitingPages: [],
+  answeredPages: [],
+  openTodos: [_dns],
+  settledTodos: [],
+  quickAnswers: {},
+  todoOutcomes: {},
+);
 
 const _pullRequest = SesoriPullRequest(
   watch: SessionPullRequestWatch(

@@ -62,6 +62,20 @@ enum TodoOutcomeKind() {
   cantDo,
 }
 
+/// What came of sending a To-do's outcome.
+enum TodoOutcomeResult() {
+  /// The bridge took the outcome.
+  sent,
+
+  /// Sesori, or another surface, closed the To-do first, so the outcome was
+  /// not taken. The lists show how it closed once reloaded.
+  alreadySettled,
+
+  /// The computer could not be reached, or answered in a way this app
+  /// doesn't know; the To-do waits, marked failed.
+  failed,
+}
+
 /// What came of asking Sesori about a To-do.
 enum TodoAskResult() {
   /// Sesori has the question.
