@@ -535,6 +535,13 @@ These PRs are almost all deletions, and several are well over 1,500 lines (`sess
     - 48 Adapt: the command palette indexes agents, profiles and panel tabs.
     - 51: "restart when idle" goes. After "restart now", the bridge sends a continuation to every agent that was mid-turn (paused agents stay paused), and Sesori's own resume message names the agents that were resumed.
     - Because 40 is Drop, step 27 has the bridge stop and delete every remaining 1.x task once on update. Each affected profile's orchestrator gets one notice listing them, and the setup-time adoption goes.
+  - **Page 4/4 answers (2026-12-09):**
+    - Q2 No: sessions outside Sesori get no Sesori MCP tools. 58 (the master and per-group toggles), 72 (`tasks`), 73 (`pages`/send_page) and 74 (the 1.x `wake_ups` group) go. Sesori's and agents' own tools are unaffected, and so is the hand-off tool for feature 5.
+    - 56: the YOLO setting goes. Claude Code agents run in its auto mode, and so does any harness with an equivalent. Whatever auto mode refuses reaches the user from the phone, by the same path the 31 forms answer picks. Other harnesses fully auto-approve, by launch flag where possible, otherwise through the bridge. This is its own step.
+    - 57 Adapt: always warm the open profile's orchestrator harness; the toggle goes. 59 Keep, with a switch in app settings to turn it off.
+    - Keep: 60, 61, 62, 66, 68, 69, 71, 75, and 76 (feedback prompt and founder call, disabled for now through Remote Config).
+    - Drop: 63, 67, and 70 once the 1.x clients are gone.
+    - Adapt: 64 ("AI interaction" also covers Sesori's urgent questions and To-dos), 65 (the completion push reads "Sesori replied"), 77 (2.0 events and a new activation definition before release).
     - Step 25 merges only after the tool for sessions started outside Sesori (5).
   - **First, and blocking release: 2.0 activation analytics.** Activation is defined by `session_created_with_message`, which 2.0 never sends, and 2.0 has no events of its own yet.
   - A tool for Sesori to retire an agent. The Agents screen already says Sesori retires agents.
