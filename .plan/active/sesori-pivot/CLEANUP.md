@@ -13,23 +13,26 @@ Each entry: what it is, where it lives, and why it is still needed.
 - Fork, send-to-session, pins, new-session defaults, session search and the
   prompt index: v1.16 session list and composer features.
 - The `tasks` Sesori tool group and `ScheduledTaskAgentService`: non-pivot
-  sessions and v1.16 apps still create and run 1.x scheduled tasks.
+  sessions and v1.16 apps still create and run 1.x scheduled tasks. Q2 and 72 (PLAN.md, Later phases) move
+  its removal into the removal series.
 - `ScheduledTaskTimerListener`'s 1.x task pass (`ScheduledTaskRunService.runDue`):
   duties share the timer, so only that pass goes with the scheduled tasks; the
   timer and `ScheduledTaskOccurrenceCalculator` stay for duties.
 - Adopting pre-pivot tasks (`LegacyTaskAdoptionService`, its `resumePending()` call in `_recoverSesori()`, the
   `reassignDuties` notice, `sesori_duties.needsReassignment`, `ScheduledTaskService.announceTurnedOff`, and
   `WorkTemplate.command`, which only adopted duties carry): setup turns every 1.x task that still has runs left into
-  a duty, so this goes once no computer still sets Sesori up with 1.x tasks left. Tasks a v1.16 app creates after setup stay 1.x tasks run by `ScheduledTaskRunService` and are never adopted;
+  a duty. Feature 40 (PLAN.md, Later phases) removes this in step 27. Tasks a v1.16 app creates after setup stay 1.x tasks run by `ScheduledTaskRunService` and are never adopted;
   a v1.16 app can also resume an adopted task, which then runs as a task beside its duty.
 - `send_page` and marker pages (`interactionKind: page`) in `agent_pages`:
-  non-pivot sessions still ask through them.
+  non-pivot sessions still ask through them. Q2 and 73 (PLAN.md, Later phases) move the `pages` group's removal
+  into the removal series.
 - `marksOfSessions`: still marks 1.x scheduled-task sessions.
 - The toggle-based grant for non-pivot sessions (the `agent-tools` master
   switch and per-group toggles narrowing `SesoriMcpAccessService.groupsFor`,
   and `mint` adding the groups that are on to every launch): 1.x sessions
   still get their tools from the settings toggles. `SesoriToolGroupIds.toggled`
-  (the groups with a switch, unlike `agents`) goes with them.
+  (the groups with a switch, unlike `agents`) goes with them. Q2 and 58 (PLAN.md, Later phases) move this into
+  the removal series.
 - Push paths that only serve user-visible sessions (`CompletionPushListener`'s
   per-session completion and immediate question/permission pushes, gated by role
   for Sesori's sessions): 1.x sessions the user drives directly still push.
