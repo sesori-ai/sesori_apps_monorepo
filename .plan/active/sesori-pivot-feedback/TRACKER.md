@@ -10,7 +10,7 @@
 | 6 | Question pages that read well | 6a done (#3077): option descriptions render Markdown on question pages only, the harness question sheet keeps plain text (no page link handler there); also lists in styled Markdown runs take the run's size. 6b in-review (#3079, stacked on #3077): hierarchy option A (re-weight only), as the user picked; section headings also sit closer to their content (gap md to sm) |
 | 7 | 🚧 Update and dismiss sent question pages: bridge | pending (after 2–4) |
 | 8 | ⚙️ Update and dismiss sent question pages: app | pending (after 7) |
-| 9 | ⚙️ PRs on the phone | pending |
+| 9 | ⚙️ PRs on the phone | in-review: kept `GET /pull-request-watches` and added `?profile=<id>` (same response shape); agent tags are joined on the client; the 1.x auto-merge and stop-watching actions are dropped (a row opens GitHub, and the footer says to ask Sesori); merged PRs are folded; the desktop agent page's Work tab gets the PR section through the shared view |
 | 10 | 🌿 PRs on desktop | pending (after pivot step 23) |
 | 11 | 🌱 Regression docs | pending |
 | 12 | 🌱 Verify and retire | pending |
