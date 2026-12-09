@@ -484,6 +484,8 @@ void main() {
           "file_question_page",
           "list_question_pages",
           "add_to_question_page",
+          "update_question_page",
+          "dismiss_question_page",
           "file_todo",
           "list_duties",
           "create_duty",

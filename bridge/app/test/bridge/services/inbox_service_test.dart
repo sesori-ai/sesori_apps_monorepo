@@ -7,12 +7,14 @@ import "package:sesori_bridge/src/api/database/daos/agent_pages_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_question_page_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_todo_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
+import "package:sesori_bridge/src/repositories/models/question_page.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/todo.dart";
 import "package:sesori_bridge/src/repositories/question_page_repository.dart";
 import "package:sesori_bridge/src/repositories/todo_repository.dart";
 import "package:sesori_bridge/src/routing/get_inbox_handler.dart";
 import "package:sesori_bridge/src/routing/open_inbox_page_handler.dart";
+import "package:sesori_bridge/src/routing/reject_inbox_page_handler.dart";
 import "package:sesori_bridge/src/routing/request_handler.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/inbox/inbox_tool_group.dart";
 import "package:sesori_bridge/src/routing/settle_todo_handler.dart";
@@ -272,6 +274,92 @@ void main() {
     expect(counts.last, isA<InboxCounts>().having((c) => c.questions, "questions", 0));
   });
 
+  test("Sesori updates a waiting page even once opened, until it settles", () async {
+    final pageId = await filePage(questions: [_question(id: "q1", isRequired: true)]);
+    await service.openPage(pageId: pageId);
+    final opened = (await service.inbox(profileId: seo.profileId)).pages.single;
+    expect(opened.updatedAt, isNull);
+
+    Future<InboxPageWriteResult> update({required List<String> questionIds, SesoriToolCaller caller = _orchestrator}) {
+      return service.updatePage(
+        caller: caller,
+        pageId: pageId,
+        draft: PageDraft(
+          title: "Launch, revised",
+          intro: "Plans changed.",
+          sections: [
+            _section(questions: [for (final id in questionIds) _question(id: id, isRequired: false)]),
+          ],
+        ),
+      );
+    }
+
+    expect(await update(questionIds: ["q1", "q1"]), isA<InboxPageDraftRejected>());
+    expect(await update(questionIds: ["q1", "q2"]), isA<InboxPageWritten>());
+    final updated = (await service.inbox(profileId: seo.profileId)).pages.single;
+    expect(updated.page.title, "Launch, revised");
+    expect(updated.page.intro, "Plans changed.");
+    expect([for (final question in updated.page.sections.single.questions) question.id], ["q1", "q2"]);
+    expect(updated.openedAt, opened.openedAt);
+    expect(updated.updatedAt, isNotNull);
+    expect(updated.state, const SesoriInboxPageState.pending());
+
+    await expectLater(
+      update(
+        questionIds: ["q1"],
+        caller: const SesoriToolCaller(sessionId: "seo"),
+      ),
+      throwsA(isA<InboxRefusedException>().having((e) => e.reason, "reason", InboxRefusal.orchestratorOnly)),
+    );
+    await expectLater(
+      update(
+        questionIds: ["q1"],
+        caller: const SesoriToolCaller(sessionId: "orchestrator-b"),
+      ),
+      throwsA(isA<InboxRefusedException>().having((e) => e.reason, "reason", InboxRefusal.unknownPage)),
+    );
+    expect(
+      await service.submitPage(
+        pageId: pageId,
+        answers: [_answer(questionId: "q2")],
+        note: null,
+      ),
+      const PageSubmitResult.accepted(),
+    );
+    await expectLater(
+      update(questionIds: ["q1"]),
+      throwsA(isA<InboxRefusedException>().having((e) => e.reason, "reason", InboxRefusal.pageSettled)),
+    );
+  });
+
+  test("Sesori withdraws a waiting page with a reason, and is not told about it", () async {
+    final pageId = await filePage(questions: [_question(id: "q1", isRequired: true)]);
+
+    await expectLater(
+      service.withdrawPage(caller: _orchestrator, pageId: pageId, reason: "x" * 201),
+      throwsA(isA<InboxRefusedException>().having((e) => e.reason, "reason", InboxRefusal.reasonTooLong)),
+    );
+    final withdrawn = await service.withdrawPage(caller: _orchestrator, pageId: pageId, reason: "Answered in chat");
+    expect(withdrawn.state, isA<QuestionPageWithdrawn>().having((s) => s.reason, "reason", "Answered in chat"));
+
+    final page = (await service.inbox(profileId: seo.profileId)).pages.single;
+    expect(page.state, isA<SesoriInboxPageWithdrawn>().having((s) => s.reason, "reason", "Answered in chat"));
+    expect(await service.pendingPages(caller: _orchestrator), isEmpty);
+    expect(
+      await service.submitPage(pageId: pageId, answers: const [], note: null),
+      const PageSubmitResult.alreadySettled(),
+    );
+    expect(await service.rejectPage(pageId: pageId, note: null), const PageSubmitResult.alreadySettled());
+    await expectLater(
+      service.withdrawPage(caller: _orchestrator, pageId: pageId, reason: "Again"),
+      throwsA(isA<InboxRefusedException>().having((e) => e.reason, "reason", InboxRefusal.pageSettled)),
+    );
+    await pumpEventQueue();
+    expect(counts.last, isA<InboxCounts>().having((c) => c.questions, "questions", 0));
+    await service.resumePending();
+    expect(notices.sent, isEmpty);
+  });
+
   test("To-dos settle as done or can't do, once", () async {
     Future<String> fileTodo(String title) async {
       final todo = await service.fileTodo(
@@ -383,6 +471,31 @@ void main() {
     expect(refused, isA<SesoriToolFailure>());
     expect(refused.text, contains("opened that page"));
 
+    final updated = await call("update_question_page", {
+      "page_id": pageId,
+      "title": "Launch, revised",
+      "sections": [
+        {
+          "questions": [
+            {"id": "q1", "title": "When exactly?", "kind": "text"},
+          ],
+        },
+      ],
+    });
+    expect(updated, isA<SesoriToolSuccess>(), reason: updated.text);
+    expect((await call("list_question_pages", {})).text, contains("“Launch, revised”, urgent, 1 questions, opened"));
+    expect((await call("list_question_pages", {})).text, endsWith(", updated"));
+
+    await expectLater(
+      call("dismiss_question_page", {"page_id": pageId, "reason": " "}),
+      throwsA(isA<InvalidToolArguments>()),
+    );
+    final dismissed = await call("dismiss_question_page", {"page_id": pageId, "reason": "Answered in chat"});
+    expect(dismissed, isA<SesoriToolSuccess>(), reason: dismissed.text);
+    expect((await call("list_question_pages", {})).text, "No question page is waiting for the user.");
+    final again = await call("dismiss_question_page", {"page_id": pageId, "reason": "Answered in chat"});
+    expect(again.text, contains("no longer waits"));
+
     final todo = await call("file_todo", {"title": "Sign", "details": "The contract"});
     expect(todo, isA<SesoriToolSuccess>(), reason: todo.text);
     final fromAgent = await call("file_todo", {"title": "Sign", "details": "The contract"}, sessionId: "seo");
@@ -427,6 +540,14 @@ void main() {
       PageSubmitResult.fromJson(jsonDecode(submitted.body ?? "") as Map<String, dynamic>),
       const PageSubmitAccepted(),
     );
+
+    final reject = RejectInboxPageHandler(inbox: service);
+    final rejected = await post(reject, "/inbox/page/reject", {"pageId": pageId, "note": "Not now"});
+    expect(
+      PageSubmitResult.fromJson(jsonDecode(rejected.body ?? "") as Map<String, dynamic>),
+      const PageSubmitAlreadySettled(),
+    );
+    expect((await post(reject, "/inbox/page/reject", {"pageId": "question-page-missing", "note": null})).status, 404);
 
     final settle = SettleTodoHandler(inbox: service);
     final noNote = await post(settle, "/todo/settle", {
@@ -535,6 +656,59 @@ void main() {
       expect(detailOf(index: 1), SesoriNotice.pagesAnswered(pageIds: const [], todoIds: [later]));
       expect(notices.sent[1].notice.summary, "You did “Renew the domain”.");
       expect(notices.sent[1].notice.guidance, contains("To-do “Renew the domain” (id: $later): done; note: “Paid”"));
+    });
+
+    test("a rejected page applies no answers and tells Sesori to act on none of it", () async {
+      final withNote = await filePage(
+        questions: [_question(id: "q1", isRequired: true)],
+        forAgentId: seo.id,
+      );
+      final withoutNote = await filePage(questions: [_question(id: "q1", isRequired: true)]);
+      final turnEnds = Completer<void>();
+      notices.turnEnds = turnEnds.future;
+
+      expect(
+        await service.rejectPage(pageId: withNote, note: "Wrong project"),
+        const PageSubmitResult.accepted(),
+      );
+      expect(await service.rejectPage(pageId: withoutNote, note: null), const PageSubmitResult.accepted());
+      expect(await service.rejectPage(pageId: withNote, note: null), const PageSubmitResult.alreadySettled());
+      expect(await service.rejectPage(pageId: "question-page-missing", note: null), isNull);
+      expect(
+        await service.submitPage(
+          pageId: withNote,
+          answers: [_answer(questionId: "q1")],
+          note: null,
+        ),
+        const PageSubmitResult.alreadySettled(),
+      );
+
+      final states = {
+        for (final page in (await service.inbox(profileId: seo.profileId)).pages) page.page.id: page.state,
+      };
+      expect(states[withNote], isA<SesoriInboxPageRejected>().having((s) => s.note, "note", "Wrong project"));
+      expect(states[withoutNote], isA<SesoriInboxPageRejected>().having((s) => s.note, "note", isNull));
+
+      turnEnds.complete();
+      await pumpEventQueue();
+      final sent = notices.sent.single.notice;
+      expect(sent.detail, SesoriNotice.pagesAnswered(pageIds: [withNote, withoutNote], todoIds: const []));
+      expect(sent.summary, "You rejected “Launch” and “Launch”.");
+      expect(
+        sent.guidance,
+        contains(
+          "Question page “Launch” (id: $withNote), for “SEO” (agent id: ${seo.id}): the user rejected the whole "
+          "page; act on none of its questions. Their note: “Wrong project”. Follow up on it with the user in chat.",
+        ),
+      );
+      expect(
+        sent.guidance,
+        contains(
+          "Question page “Launch” (id: $withoutNote): the user rejected the whole page without a note; act on none "
+          "of its questions and take it as “not now”.",
+        ),
+      );
+      expect(sent.guidance, isNot(contains("- q1")));
     });
 
     test("a dropped delivery is sent again with the next answer", () async {
