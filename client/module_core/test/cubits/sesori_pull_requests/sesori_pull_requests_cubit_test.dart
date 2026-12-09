@@ -453,6 +453,41 @@ void main() {
       expect([for (final row in (cubit.state as SesoriPullRequestsLoaded).pullRequests) row.watch.number], [5]);
     });
 
+    test("a session that starts watching while a stop is on its way keeps the pull request listed", () async {
+      final cubit = createCubit();
+      await pumpEventQueue();
+      final answer = Completer<ApiResponse<Session>>();
+      when(
+        () => sessionRepository.stopPullRequestWatch(sessionId: "sesori-session", repository: "octo/site", number: 5),
+      ).thenAnswer((_) => answer.future);
+      when(
+        () =>
+            sessionRepository.stopPullRequestWatch(sessionId: "side-chat-session", repository: "octo/site", number: 5),
+      ).thenAnswer((_) async => ApiResponse.success(testSession(id: "side-chat-session")));
+      final stop = cubit.stop(pullRequest: shown(cubit, number: 5));
+
+      // A reload shows another of Sesori's sessions watching it before the stop answers.
+      final listed = [
+        _listed(sessionId: "seo-session", watch: seoWatch),
+        _listed(sessionId: "sesori-session", watch: sesoriWatch),
+        _listed(sessionId: "side-chat-session", watch: sesoriWatch),
+        _listed(sessionId: "later-session", watch: sesoriWatch),
+      ];
+      when(
+        () => pullRequestWatchRepository.listProfileWatches(profileId: "main"),
+      ).thenAnswer((_) async => ApiResponse.success(listed));
+      events.add(SseEvent(data: const SesoriSseEvent.pullRequestWatchesChanged()));
+      await pumpEventQueue();
+      // The bridge has ended the two stopped watches by the time it answers.
+      listed.removeRange(1, 3);
+      answer.complete(ApiResponse.success(testSession(id: "sesori-session")));
+
+      expect(await stop, isTrue);
+      final row = shown(cubit, number: 5);
+      expect(row.sessionId, "later-session");
+      expect(row.otherSessionIds, isEmpty);
+    });
+
     test("stopping hides the pull request at once, once, and stops each of the owner's sessions", () async {
       final cubit = createCubit();
       await pumpEventQueue();

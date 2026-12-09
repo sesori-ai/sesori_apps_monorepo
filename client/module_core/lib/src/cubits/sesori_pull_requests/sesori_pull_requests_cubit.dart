@@ -273,16 +273,29 @@ class SesoriPullRequestsCubit({
     // A profile switch meanwhile already left this list behind.
     if (isClosed || profileChanges != _profileChanges) return stopped;
     _stopping.remove(key);
+    // Sessions that started watching it after the stop was sent still do.
+    var kept = false;
     if (stopped) {
-      _pullRequests = [
-        for (final listed in _pullRequests)
-          if (sesoriPullRequestKey(pullRequest: listed) != key) listed,
-      ];
+      final sent = {sessionId, ...otherSessionIds};
+      final remaining = <SesoriPullRequest>[];
+      for (final listed in _pullRequests) {
+        if (sesoriPullRequestKey(pullRequest: listed) != key) {
+          remaining.add(listed);
+          continue;
+        }
+        final left = [listed.sessionId, ...listed.otherSessionIds].where((id) => !sent.contains(id)).toList();
+        if (left case [final first, ...final rest]) {
+          kept = true;
+          remaining.add(listed.copyWith(sessionId: first, otherSessionIds: rest));
+        }
+      }
+      _pullRequests = remaining;
     }
-    // A refused stop may have ended some sessions' watches, which a reload
-    // shows. A load asked for before the stop landed would bring the row
-    // back, so a newer one replaces it.
-    if (!stopped || _landed != _loads) unawaited(_load());
+    // A refused stop may have ended some sessions' watches, and a kept row
+    // shows a stopped session's watch, which a reload sets right. A load
+    // asked for before the stop landed would bring the row back, so a newer
+    // one replaces it.
+    if (!stopped || kept || _landed != _loads) unawaited(_load());
     _emitChanged();
     return stopped;
   }
