@@ -285,8 +285,8 @@ void main() {
     final cubit = _MockAgentsCubit();
     when(() => cubit.state).thenReturn(
       const AgentsState.loaded(
-        sesori: const SesoriAgentActivity.idle(),
-        agents: [const AgentsRow(agent: _seo, activity: const SesoriAgentActivity.idle(), nextDueAt: null)],
+        sesori: SesoriAgentActivity.idle(),
+        agents: [AgentsRow(agent: _seo, activity: SesoriAgentActivity.idle(), nextDueAt: null)],
       ),
     );
     when(cubit.refresh).thenAnswer((_) async => false);
