@@ -303,8 +303,7 @@ origin:
   history is backfilled once it is created.
 - A fork title too long for its line is cut before ` (fork)`, which stays
   whole: in the phone session header, the session list row, the desktop
-  toolbar and breadcrumb, the command palette, the session picker and the
-  send-to-session sheet. Screen readers still read the whole title.
+  toolbar and breadcrumb and the command palette. Screen readers still read the whole title.
 - Archiving or deleting either session protects the shared worktree like any
   other sharing sessions.
 - An archived origin whose dedicated worktree was removed gets it back at the

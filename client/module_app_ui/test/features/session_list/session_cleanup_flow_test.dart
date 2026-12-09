@@ -37,8 +37,6 @@ void main() {
       onSessionArchived: ({required context, required sessionId}) => archived.add(sessionId),
       onSessionDeleted: null,
       onSessionMarkedUnread: null,
-      openSession: _openNothing,
-      createSessionSearch: _searchNothing,
       openTaskRuns: _openNoTaskRuns,
     );
     await tester.pumpWidget(
@@ -154,8 +152,6 @@ void main() {
       onSessionArchived: null,
       onSessionDeleted: null,
       onSessionMarkedUnread: null,
-      openSession: _openNothing,
-      createSessionSearch: _searchNothing,
       openTaskRuns: _openNoTaskRuns,
     );
 
@@ -234,8 +230,6 @@ void main() {
       onSessionArchived: null,
       onSessionDeleted: null,
       onSessionMarkedUnread: null,
-      openSession: _openNothing,
-      createSessionSearch: _searchNothing,
       openTaskRuns: _openNoTaskRuns,
     );
     late List<String> titles;
@@ -323,8 +317,6 @@ void main() {
         onSessionArchived: null,
         onSessionDeleted: null,
         onSessionMarkedUnread: null,
-        openSession: _openNothing,
-        createSessionSearch: _searchNothing,
         openTaskRuns: _openNoTaskRuns,
       );
       await tester.pumpWidget(
@@ -534,13 +526,5 @@ void main() {
     });
   });
 }
-
-void _openNothing({required String projectId, required String projectName, required shared.Session session}) {}
-
-SessionSearchCubit _searchNothing({
-  required SessionWindowService window,
-  required ProjectInventoryService projectInventory,
-  required String? excludedSessionId,
-}) => throw UnimplementedError("These tests do not send sessions");
 
 void _openNoTaskRuns({required BuildContext context, required String taskId}) {}

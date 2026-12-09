@@ -468,14 +468,10 @@ state.
   Primary buttons are the inverse pill on both apps. The
   "Jump to latest" pill is neutral. Text fields show no required-field asterisk,
   and their placeholders are tertiary.
-- The phone's open root session page offers the row's actions from a menu in its glass bar: Rename, Mark as unread, Merge into…, Archive and Delete, from the shared
+- The phone's open root session page offers the row's actions from a menu in its glass bar: Rename, Mark as unread, Archive and Delete, from the shared
   dispatcher. Mark as unread always sends unread, whatever local state says.
   Archive, Delete and Mark as unread return to the session list. A sub-agent's page offers no row actions,
   and the read-only archived view offers none of those.
-- Every live root session offers "Merge into…" after Mark as read or unread and before Archive,
-  in the phone's row menu and session page menu and in the desktop sidebar's row menu and session page menu,
-  all from the shared dispatcher. Archived and sub-agent sessions don't offer it. See
-  [Session sending](session-sending.md).
 - Beside the centred title, the phone's session bar carries only Back, Prompts and that menu, so the
   title keeps the rest of the row at 320 px and under large text scaling. It shows no
   busy spinner; the transcript, the composer and the sub-agents bar report the session's progress. The

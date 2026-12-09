@@ -7,7 +7,14 @@ across harnesses. The source's own agent writes a handoff summary in a normal
 turn. The bridge saves the source's whole transcript as a Markdown file for
 the target, then prompts the target with the summary and the file's path. The
 source's turn folds into a one-line marker; the target shows the handoff as a
-card. Optionally the source is archived once the target accepts.
+card.
+
+The app no longer starts a merge: Sesori 2.0 step 28 removed the "Merge into…"
+menu entry, its sheet, picker, alerts and the archive-after-merge switch. The
+bridge backend stays for the planned `merge_agent` and `move_agent` tools and
+for v1.16 apps, which still send. The app still shows what a merge leaves
+behind: the source marker, the target card and the source row while the bridge
+reports a send.
 
 Clients send through `POST /session/send-to-session`. It is one long request
 that answers once the target has accepted the handoff prompt, or with a
@@ -18,89 +25,11 @@ the file and what a prompt to a running target does.
 
 ## Required Behavior
 
-### Menu entry
-
-- "Merge into…" is in the shared session menu, after Mark as read
-  or unread and before Archive. That menu backs four surfaces: the phone's
-  session row and session page, and the desktop sidebar row and session page.
-- Only a live root session offers it. Archived and sub-agent sessions don't.
-
-### Busy source
-
-- A source that is running gets no sheet. A warning alert says "“<source>” is
-  still working. Merge it when it finishes." and offers Stop for 8 s. Stop stops
-  the source; a stop that fails shows "Couldn't stop “<source>”". The user then
-  opens the menu again to merge.
-
-### Merge sheet
-
-- "Merge into another session" opens as a bottom sheet under touch and a
-  dialog under a pointer. It holds an "Into" row ("Choose a session" until one
-  is picked), an "Archive this session after merging" switch and a Merge
-  button that stays disabled until a target is picked.
-- The switch is on by default and remembers its last value for the next send.
-  It is read before the sheet opens, so it never flips while the sheet slides
-  in.
-- With the switch on, sending a pinned source first asks the archive
-  confirmation for a pinned session. Cancel keeps the sheet open with its
-  choice. The archive after the send then asks nothing more.
-- Leaving the sheet sends nothing.
-
-### Session picker
-
-- The "Into" row opens "Choose a session": a popover under a pointer or on a
-  wide layout, otherwise a bottom sheet at 70 % height that keeps its search
-  field still while matches narrow. Each opening starts with a blank search.
-- With a blank search it lists the newest sessions of every project. Typing
-  in "Search sessions" filters the loaded rows at once, then shows the
-  bridge's answer. "No sessions match" shows when nothing does.
-- The source never lists. Each row shows the session's title over its project
-  name, with the project's path only when two listed projects share a name. A
-  "No project" session names none; a row left with only its title keeps the
-  others' height, its title centred.
-- A running session adds what a merge does to it, from its plugin's declared
-  busy-prompt handling: "Running" where the prompt steers into the running
-  turn, and "Running: merging stops its current turn" where it stops the turn.
-  A bridge that could not list its plugins shows "Running" for every running
-  session.
-
-### Sending and its outcome
-
-- Merge closes the sheet and shows a loading alert: "Merging into “<target>”.
-  “<source>” is writing a summary first." The outcome replaces it when the
-  bridge answers, whichever page the user is on by then.
-- Sent: "Merged into “<target>”" with Open, which opens the target in its
-  project. With the archive switch on, the alert reads "Merged into
-  “<target>”. Archived “<source>”." and offers Open and Undo for the
-  five-second Undo window.
-- A bridge without the route (its route-not-found 404) shows "Update Sesori on
-  this computer to merge sessions." with the bridge-update action.
-- No answer (the 16-minute request timeout or a dropped connection after the
-  request went out, typically a phone left in the background while the source
-  writes) is not a final answer yet. The bridge finishes the send regardless,
-  so the app reads the newest messages of both sessions every 10 s, failing
-  quietly while it is offline, for up to 15 minutes:
-  - The target holding a handoff prompt from the source written after the
-    source's newest request for the target, with that request still marked
-    sent, shows the Sent alert (an earlier send's prompt doesn't count)
-    above, and archives the source when the switch was on, as a direct answer
-    would.
-  - The source's newest request for the target marked not sent shows
-    "Couldn't merge “<source>”"; the reason was in the lost answer.
-  - When neither shows in time, "Couldn't confirm the merge. Check
-    “<target>”." with Open. Nothing is archived. Only one of these outcomes
-    ever shows for a send.
-  - Moving to another computer meanwhile stops the reads and shows nothing.
-- A refusal shows its own error text (below). Any other failure shows
-  "Couldn't merge “<source>”". Neither archives anything.
-- When the app has switched to another computer before the answer, nothing
-  shows.
-- Analytics: see [Analytics](analytics.md) (`session_sent_to_session`).
-
 ### Refusals
 
 The bridge answers a send that did not happen with 409 and a
-`SendToSessionErrorResponse` code; a missing session answers 404.
+`SendToSessionErrorResponse` code; a missing session answers 404. "Shown" is
+what the v1.16 app shows.
 
 | Code | Shown | When |
 |---|---|---|
@@ -191,12 +120,11 @@ The bridge answers a send that did not happen with 409 and a
   meta line cross-fades to "Merging into “<target>”…" ("Session" for an untitled
   target, as in the alerts) and back when the send ends. Waiting for input
   still wins over sending.
-- The sending device shows it from the request until its answer, including
-  while it reads back an answer it lost. Every other device shows it while the
-  source is active, from the bridge's projects summary: each active session
-  carries `sending` (the target's title) while the bridge runs a send from it,
-  and the bridge sends a fresh summary when a send starts and ends. A bridge
-  that predates the field omits it, and the row then shows as running only.
+- The row shows it while the source is active, from the bridge's projects
+  summary: each active session carries `sending` (the target's title) while
+  the bridge runs a send from it, and the bridge sends a fresh summary when a
+  send starts and ends. A bridge that predates the field omits it, and the row
+  then shows as running only.
 - The row keeps its height and the title its place; only the mark and the
   meta line's words cross-fade.
 - When the row goes quiet, the merge arrow or sparkle fades out where it stands
@@ -224,15 +152,6 @@ The bridge answers a send that did not happen with 409 and a
 - A source that was archived opens read-only. One that was deleted answers
   the tap with "Couldn't open that session".
 
-### Archive after sending
-
-- With the switch on, the app archives the source once the target accepts the
-  handoff (Sent only), through the app's pending archive. It takes the same
-  five-second Undo window as Archive, removes a dedicated worktree as Archive
-  does, and a page open on the source closes. The window belongs to the app
-  shell, so leaving the page neither cancels nor loses it. See
-  [Session archiving and deletion](session-archiving-and-deletion.md).
-
 ### Transcript file
 
 - The file is saved at
@@ -255,28 +174,20 @@ The bridge answers a send that did not happen with 409 and a
 | Level | Additional coverage |
 |---|---|
 | L1 Smoke | Not included. |
-| L2 Routine | Automated bridge tests: `session_send_service_test` (the source listed as sending until the send ends, also while a second send is refused, and marked in the projects summary; refusals before anything is sent, readiness, the summary split and earlier summary exchanges left out, stop, error, timeout and shutdown failures, the not-sent stamp before and after the echo, the request's marker held until its stored message replaces it, stale source and target options, a target archived during the summary, the transcript removed after a target refusal, a failed transcript write, no text in the log), `session_prompt_service_test` (the stale-option correction), `omp_session_options_service_test` and `omp_plugin_test` (OMP refusing a stale model, mode or thinking level before accepting the send), `cursor_plugin_test` (Cursor refusing the same before accepting the send, and failing the turn when it rejects an option it still lists), `hermes_session_options_service_test` (Hermes refusing a stale model before accepting the send), `deepseek_session_options_test` (DeepSeek refusing a stale model or reasoning level, or a stale model against the session's own list), `send_to_session_handler_test`, `session_transcript_markdown_builder_test`, `prompt_stamp_tracker_test`, `session_repository_test` (the held request listed until released), `orchestrator_emit_bridge_event_test` (a request marked while its update waits goes out stamped), `chat_history_capture_test` (the marked request announced with its text) and `message_handoff_test`. `sesori_sse_event_test` (`sending` on an active session, and its absence from an older bridge). Automated client tests: `sse_event_tracker_test` and `all_sessions_cubit_test` (the bridge's send reaching the row, this device's own send first), `session_send_flow_test` (the archive switch, Open and Undo, the pinned question, leaving the page mid-send), `session_tile_states_test` (the sending row swapping its mark and words in place), `send_session_sheet_test` and `session_search_cubit_test` (the source excluded, Running labels, same-named projects), `transcript_handoffs_test` and `handoff_rows_test` (marker height and Open, folding, an earlier request no longer written once a newer one is queued, card Show all opening the summary sheet or dialog without moving the card, its From link and selectable path, Esc and drag closing), `session_detail_bridge_queue_test` (a bridge-owned request never restored to the composer), `pending_archive_alerts_test` and `archive_after_send_preference_storage_test`. |
-| L3 Release | On a headless iOS simulator against a local bridge: send from a session's menu into a session of another harness; check the loading and Sent alerts, Open, the source marker without a jump when the turn ends, the summary sheet, and the target card with Show all opening the summary sheet. Repeat with the archive switch on and use Undo. |
-| L4 Extended | Every installed harness as a target, through `POST /session/send-to-session`: ask the target for a detail only the transcript file holds, in Ask mode, and record whether it reads the file and whether it asks (see `docs/HARNESS_CAPABILITIES.md`). A busy source and Stop; Stop during the summary; a running steer target and a running stopTurn target; a pinned source with the switch on; a bridge without the route. |
+| L2 Routine | Automated bridge tests: `session_send_service_test` (the source listed as sending until the send ends, also while a second send is refused, and marked in the projects summary; refusals before anything is sent, readiness, the summary split and earlier summary exchanges left out, stop, error, timeout and shutdown failures, the not-sent stamp before and after the echo, the request's marker held until its stored message replaces it, stale source and target options, a target archived during the summary, the transcript removed after a target refusal, a failed transcript write, no text in the log), `session_prompt_service_test` (the stale-option correction), `omp_session_options_service_test` and `omp_plugin_test` (OMP refusing a stale model, mode or thinking level before accepting the send), `cursor_plugin_test` (Cursor refusing the same before accepting the send, and failing the turn when it rejects an option it still lists), `hermes_session_options_service_test` (Hermes refusing a stale model before accepting the send), `deepseek_session_options_test` (DeepSeek refusing a stale model or reasoning level, or a stale model against the session's own list), `send_to_session_handler_test`, `session_transcript_markdown_builder_test`, `prompt_stamp_tracker_test`, `session_repository_test` (the held request listed until released), `orchestrator_emit_bridge_event_test` (a request marked while its update waits goes out stamped), `chat_history_capture_test` (the marked request announced with its text) and `message_handoff_test`. `sesori_sse_event_test` (`sending` on an active session, and its absence from an older bridge). Automated client tests: `sse_event_tracker_test` and `all_sessions_cubit_test` (the bridge's send reaching the row), `session_tile_states_test` (the sending row swapping its mark and words in place), `transcript_handoffs_test` and `handoff_rows_test` (marker height and Open, folding, an earlier request no longer written once a newer one is queued, card Show all opening the summary sheet or dialog without moving the card, its From link and selectable path, Esc and drag closing), `session_detail_bridge_queue_test` (a bridge-owned request never restored to the composer). |
+| L3 Release | On a headless iOS simulator against a local bridge, send through `POST /session/send-to-session` into a session of another harness; check the source row while the summary is written, the source marker without a jump when the turn ends, the summary sheet, and the target card with Show all opening the summary sheet. |
+| L4 Extended | Every installed harness as a target, through `POST /session/send-to-session`: ask the target for a detail only the transcript file holds, in Ask mode, and record whether it reads the file and whether it asks (see `docs/HARNESS_CAPABILITIES.md`). A busy source; Stop during the summary; a running steer target and a running stopTurn target. |
 | L5 Full | No additional coverage. |
 
 ## Exploration Guidance
 
 Try an untitled source and target, a source with attachments and sub-agents,
-a long summary, a target in another project with the same name, and a target
-that starts running while the sheet is open. Stop the source during the
-summary, archive the target mid-send, and quit the app while a send is in
-flight.
+a long summary and a target in another project with the same name. Stop the
+source during the summary, archive the target mid-send, and quit the app while
+a send is in flight.
 
 ## Failure Signals
 
-- The menu entry shows on an archived or sub-agent session, or is missing on
-  one of the four surfaces.
-- The picker lists the source, a running row's label disagrees with what a
-  send does to it, or a "No project" row says "No project" or leaves a gap
-  under its title.
-- The sheet's switch flips while it opens, or forgets its last value.
-- A pinned source is archived without the confirmation, or asked twice.
 - The summary request or reply shows as messages in the source, or the marker
   changes height when the turn ends.
 - Sending shows a "Working…" row before the marker, or the transcript jumps as
@@ -288,24 +199,17 @@ flight.
   after a refusal.
 - The transcript includes an earlier send's summary exchange, or transcript
   or summary text shows in the bridge log.
-- The source is archived after a refusal, a failure or an unconfirmed send.
 - A transcript file outlives a deleted target, or is gone while an archived
   target still names it.
 - Show all moves or resizes the card, or the collapsed card shows clipped glyphs between its fade and Show all.
-- The source's row keeps its sparkle while a send is in flight (on the
-  sending device, or on another device while the source writes), keeps
-  "Merging into …" after the send ends, or changes height as it swaps.
+- The source's row keeps its sparkle while the source writes its summary,
+  keeps "Merging into …" after the send ends, or changes height as it swaps.
 
 ## Known Limitations
 
 - The target's agent treats the handoff as a prompt. Every harness checked
   started on the summary's next steps at once, editing files, rather than
   waiting for the user.
-- The loading alert closes after the default 3 s, while the summary can take
-  minutes; nothing shows between it and the outcome alert, apart from the
-  source's marker on its own page.
-- The archive after sending runs in the app. If the app closes before the
-  bridge answers, the send completes and the source stays unarchived.
 - The summary request stays in the harness's own transcript and terminal UI;
   only Sesori folds it.
 - An ACP harness that rejects an option its last catalog still lists, or
@@ -318,22 +222,12 @@ flight.
 
 ## Sources
 
-- `client/module_app_ui/lib/src/features/session_list/session_list_action_dispatcher.dart`
-- `client/module_app_ui/lib/src/features/session_list/session_send_flow.dart`
-- `client/module_app_ui/lib/src/features/session_list/send_session_sheet.dart`
-- `client/module_app_ui/lib/src/features/session_picker/session_picker.dart`
 - `client/module_app_ui/lib/src/features/session_detail/widgets/handoff_marker_row.dart`
 - `client/module_app_ui/lib/src/features/session_detail/widgets/handoff_card.dart`
 - `client/module_app_ui/lib/src/features/session_detail/widgets/handoff_session_link.dart`
-- `client/module_app_ui/lib/src/widgets/pending_archive_alerts.dart`
 - `client/module_core/lib/src/cubits/session_detail/transcript_handoffs.dart`
-- `client/module_core/lib/src/cubits/session_search/session_search_cubit.dart`
-- `client/module_core/lib/src/cubits/pending_session_archive/pending_session_archive_cubit.dart`
-- `client/module_core/lib/src/repositories/archive_after_send_preference_storage.dart`
-- `client/module_core/lib/src/repositories/session_repository.dart`
-- `client/module_core/lib/src/repositories/models/send_to_session_result.dart`
-- `client/module_core/lib/src/services/session_action_service.dart`
-- `client/module_core/lib/src/api/session_api.dart`
+- `client/module_core/lib/src/cubits/all_sessions/all_sessions_cubit.dart`
+- `client/module_app_ui/lib/src/features/session_list/session_tile.dart`
 - `bridge/app/lib/src/routing/send_to_session_handler.dart`
 - `bridge/app/lib/src/services/session_send_service.dart`
 - `bridge/app/lib/src/services/session_prompt_service.dart`

@@ -152,7 +152,6 @@ class DesktopProductAnalyticsDeliveryService({
     SideQuestionAskedEvent() ||
     VoiceTranscriptionCompletedEvent() ||
     SessionMessageEditedEvent() ||
-    SessionSentToSessionEvent() ||
     ScheduledTaskSavedEvent() ||
     QuestionPageFinishedEvent() => event.parameters,
   };

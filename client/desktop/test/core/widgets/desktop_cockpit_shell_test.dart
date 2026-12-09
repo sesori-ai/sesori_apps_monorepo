@@ -232,7 +232,6 @@ void main() {
             ),
             BlocProvider(
               create: (_) => sessions = AllSessionsCubit(
-                sessionSendTracker: SessionSendTracker(),
                 window: window,
                 projectInventory: projectInventory,
                 filterTracker: filterTracker,
@@ -1976,8 +1975,6 @@ const _sessionActions = SessionListActionDispatcher(
   onSessionArchived: null,
   onSessionDeleted: _deleted,
   onSessionMarkedUnread: null,
-  openSession: _openNothing,
-  createSessionSearch: _searchNothing,
   openTaskRuns: _openNoTaskRuns,
 );
 void _deleted({required BuildContext context, required String sessionId}) {}
@@ -2029,13 +2026,5 @@ class _MockSessionWindowService() extends Mock implements SessionWindowService;
 class _MockFilterTracker() extends Mock implements SessionListFilterTracker;
 
 class _MockRepository() extends Mock implements DesktopInstanceRepository;
-
-void _openNothing({required String projectId, required String projectName, required Session session}) {}
-
-SessionSearchCubit _searchNothing({
-  required SessionWindowService window,
-  required ProjectInventoryService projectInventory,
-  required String? excludedSessionId,
-}) => throw UnimplementedError("These tests do not send sessions");
 
 void _openNoTaskRuns({required BuildContext context, required String taskId}) {}

@@ -16,6 +16,16 @@ Each entry: what it is, where it lives, and why it is still needed.
   `/session/fork` route, `SessionForkService`, the plugins' fork APIs and
   `SessionBranchingOperation.fork`, and the shared `ForkSessionRequest`,
   `ForkPoint` and fork-only `SessionBranchErrorCode`s.
+- Send-to-session's summary-and-merge backend, kept for merge_agent/move_agent
+  (the planned tools that merge agent A into agent B and move an agent to
+  another profile), and for v1.16 apps, which still send. Step 28 removed its
+  last caller in this app. Kept: `POST /session/send-to-session`
+  (`send_to_session_handler.dart`), `SessionSendService`, the transcript
+  Markdown builder and `~/.sesori/transcripts/`, the handoff prompt stamps,
+  the projects summary's `sending`, and the shared `SendToSessionRequest`,
+  `SendToSessionErrorResponse` and `MessageHandoff`. When the agent tools land,
+  reuse this backend instead of the route; delete the route once no supported
+  app calls it.
 - The `tasks` Sesori tool group and `ScheduledTaskAgentService`: non-pivot
   sessions and v1.16 apps still create and run 1.x scheduled tasks.
 - `ScheduledTaskTimerListener`'s 1.x task pass (`ScheduledTaskRunService.runDue`):
@@ -129,7 +139,26 @@ Each entry: what it is, where it lives, and why it is still needed.
   and desktop session pages, `SessionDetailPresentationScope`, the routers'
   return-to-origin branches), and cutting titles before
   `sessionForkTitleSuffix` (`PregoKeptSuffixText` in `SessionTile`, the
-  session picker, the send sheet, the desktop toolbar and command palette).
+  desktop toolbar and command palette).
   Sesori's chat is never a fork, so these go with the 1.x session screens
   (steps 25–31) once nothing lists forked sessions. The auth server keeps
   accepting `session_forked` from v1.16 apps until they are gone.
+- Step 28 also removed the client's send-to-session (the user approved it on
+  2026-12-09): the menu's "Merge into…", the merge sheet and session picker,
+  the busy-source Stop alert, the sent and refusal alerts, the
+  archive-after-merge switch (`ArchiveAfterSendPreferenceStorage`,
+  `BoolPreferenceKey.archiveAfterSend`), `SessionSendTracker`, the cubit,
+  service, repository and API calls, `SendToSessionResult` and the
+  `session_sent_to_session` event. What it kept, because the full agent
+  transcript view (feature 15) and the bridge's merges still need them: the
+  handoff marker and card in transcripts (`transcript_handoffs.dart`,
+  `HandoffMarkerRow`, `HandoffCard`, the "Handoff summary" sheet,
+  `handoff_session_link.dart`), and the session row's "Merging into …" state
+  from the bridge's `sending` (`SessionSending`, `SseEventTracker`'s
+  `ActiveSessionSending` mapping, `AllSessionsRow.sending`, `sessionListSending`).
+  Those go with the 1.x session screens unless the transcript view reuses
+  them. Left for step 29 (search): `SessionSearchCubit`'s
+  `excludedSessionId`, `RunningTarget` and its plugin listing only served the
+  merge picker. The saved `send_session_archive_after_v1` preference stays on
+  disk unread. The auth server keeps accepting `session_sent_to_session` from
+  v1.16 apps until they are gone.

@@ -134,8 +134,6 @@ const _sessionActions = SessionListActionDispatcher(
   onSessionArchived: closeDeletedSessionRoute,
   onSessionDeleted: closeDeletedSessionRoute,
   onSessionMarkedUnread: _leaveMarkedUnreadSession,
-  openSession: openSentSession,
-  createSessionSearch: createSendSessionSearch,
   openTaskRuns: openTaskRuns,
 );
 
