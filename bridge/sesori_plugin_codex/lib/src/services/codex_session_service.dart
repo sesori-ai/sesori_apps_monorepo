@@ -634,6 +634,8 @@ class CodexSessionService({
   }
 
   Future<CodexResumedThread> _resumeThread({required String threadId}) async {
+    // A reconnect while this awaits leaves it to the new connection's callers.
+    final repository = _connectedThreadRepository;
     await _releasingThreads[threadId];
     // The rollout's directory adds the thread's project config layers, whose
     // developer_instructions the resume would otherwise replace.
@@ -641,12 +643,13 @@ class CodexSessionService({
     final sesoriMcp = _sesoriMcp.mint();
     if (sesoriMcp != null) _sesoriMcp.bind(launch: sesoriMcp, backendSessionId: threadId);
     await _loadSesoriSkills();
-    final repository = _connectedThreadRepository;
+    final developerInstructions = await _developerInstructions(cwd: cwd);
+    _throwIfReconnected(repository: repository);
     final CodexResumedThread resumed;
     try {
       resumed = await repository.resumeThread(
         threadId: threadId,
-        developerInstructions: await _developerInstructions(cwd: cwd),
+        developerInstructions: developerInstructions,
         sesoriMcp: sesoriMcp,
       );
     } on TimeoutException {
@@ -658,10 +661,17 @@ class CodexSessionService({
       }
       rethrow;
     }
+    _throwIfReconnected(repository: repository);
     _loadedThreads.add(threadId);
     _unconfirmedUnsubscribes.remove(threadId);
     _rememberThreadModel(threadId: threadId, model: resumed.thread.model);
     return resumed;
+  }
+
+  void _throwIfReconnected({required CodexThreadRepository repository}) {
+    if (!identical(_threadRepository, repository)) {
+      throw StateError("codex app-server connection closed before thread/resume finished");
+    }
   }
 
   /// The native turn [beforeMessageId] opens in [threadId], for

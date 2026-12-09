@@ -25,6 +25,7 @@ import "package:codex_plugin/src/repositories/mappers/codex_session_mapper.dart"
 import "package:codex_plugin/src/repositories/mappers/codex_user_content_mapper.dart";
 import "package:codex_plugin/src/repositories/models/codex_resumed_thread.dart";
 import "package:codex_plugin/src/repositories/models/codex_session_deletion.dart";
+import "package:codex_plugin/src/repositories/models/codex_session_record.dart";
 import "package:codex_plugin/src/repositories/models/codex_thread_record.dart";
 import "package:codex_plugin/src/services/codex_idle_thread_release_service.dart";
 import "package:codex_plugin/src/services/codex_session_service.dart";
@@ -56,6 +57,30 @@ void main() {
 
     expect(firstRepository.resumeCount, 1);
     expect(secondRepository.resumeCount, 1);
+  });
+
+  test("a resume a reconnect overtook sends no thread/resume on the new connection", () async {
+    final lookupGate = Completer<void>();
+    final service = _newService(catalogRepository: _HeldLookupCatalogRepository(lookupGate: lookupGate.future));
+    service.attachAppServerRepositories(
+      threadRepository: _StubThreadRepository(),
+      modelRepository: _StubModelRepository(),
+      skillRepository: _StubSkillRepository(),
+    );
+    final stale = service.resumeThreadIfNeeded(threadId: "thread-id", force: false);
+
+    service.detachAppServerRepositories();
+    final newRepository = _StubThreadRepository();
+    service.attachAppServerRepositories(
+      threadRepository: newRepository,
+      modelRepository: _StubModelRepository(),
+      skillRepository: _StubSkillRepository(),
+    );
+    lookupGate.complete();
+
+    await expectLater(stale, throwsA(isA<StateError>()));
+    expect(newRepository.resumeCount, 0);
+    expect(service.releasableThreadIds, isEmpty);
   });
 
   group("releaseThread", () {
@@ -815,6 +840,16 @@ class _DelayedToolOutcomeRepository() extends CodexToolOutcomeRepository {
     readStarted.complete();
     await allowRead.future;
     return const {};
+  }
+}
+
+class _HeldLookupCatalogRepository({required final Future<void> lookupGate}) extends CodexCatalogRepository {
+  this : super(rolloutApi: CodexRolloutApi(environment: const {}));
+
+  @override
+  Future<CodexSessionRecord?> findSessionById({required String sessionId}) async {
+    await lookupGate;
+    return null;
   }
 }
 
