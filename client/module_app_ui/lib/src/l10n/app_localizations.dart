@@ -9592,6 +9592,18 @@ abstract class AppLocalizations {
   /// **'Couldn\'t refresh this agent'**
   String get sesoriAgentRefreshFailed;
 
+  /// Alert when a pull to refresh of the agents list fails while the last list keeps showing.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t refresh the agents'**
+  String get sesoriAgentsRefreshFailed;
+
+  /// Alert when a pull to refresh of the calendar fails while the last calendar keeps showing.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t refresh the calendar'**
+  String get sesoriCalendarRefreshFailed;
+
   /// Why a pull to refresh on Sesori's pages failed, under its alert title.
   ///
   /// In en, this message translates to:

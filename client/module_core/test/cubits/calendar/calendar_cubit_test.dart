@@ -173,7 +173,14 @@ void main() {
     when(
       () => agentsRepository.listAgents(profileId: any(named: "profileId")),
     ).thenAnswer((_) async => ApiResponse.success([]));
-    await cubit.refresh();
+    expect(await cubit.refresh(), isTrue);
+    expect(cubit.state, isA<CalendarLoaded>());
+
+    // A pull to refresh that fails while the calendar shows says so, and keeps it.
+    when(
+      () => agentsRepository.listAgents(profileId: any(named: "profileId")),
+    ).thenAnswer((_) async => ApiResponse.error(GenericError()));
+    expect(await cubit.refresh(), isFalse);
     expect(cubit.state, isA<CalendarLoaded>());
   });
 
