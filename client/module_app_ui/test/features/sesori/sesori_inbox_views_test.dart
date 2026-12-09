@@ -372,6 +372,7 @@ void main() {
         waitingPages: [updated, _compare],
         answeredPages: [rejected, quiet, withdrawn],
         openTodos: const [],
+        settledTodos: const [],
         quickAnswers: const {},
         todoOutcomes: const {},
       ),
@@ -600,6 +601,20 @@ void main() {
     await tester.tap(find.byKey(const Key("sesori-todo-done-dns")), warnIfMissed: false);
     await tester.pumpAndSettle();
     verifyNever(() => cubit.markDone(todoId: any(named: "todoId")));
+  });
+
+  testWidgets("when the lists fail to load, a To-do's actions wait and it offers Retry", (tester) async {
+    when(() => cubit.state).thenReturn(const InboxState.loadFailed());
+    when(() => cubit.refresh()).thenAnswer((_) async {});
+    await pumpDetail(tester, todo: _dns);
+
+    expect(find.byKey(const Key("sesori-todo-load-failed")), findsOneWidget);
+    expect(find.byKey(const Key("sesori-todo-loading")), findsNothing);
+    await tester.tap(find.byKey(const Key("sesori-todo-done-dns")), warnIfMissed: false);
+    await tester.tap(find.byKey(const Key("sesori-todo-retry")));
+    await tester.pumpAndSettle();
+    verifyNever(() => cubit.markDone(todoId: any(named: "todoId")));
+    verify(() => cubit.refresh()).called(1);
   });
 
   testWidgets("a link the app won't open answers the tap", (tester) async {

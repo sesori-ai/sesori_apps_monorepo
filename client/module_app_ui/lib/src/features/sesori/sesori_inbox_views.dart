@@ -648,7 +648,8 @@ class const SesoriTodoDetail({
         final todo? => (todo, loaded.todoOutcomes[todo.id], null),
         null => (this.todo, null, _Blocked.gone),
       },
-      InboxLoading() || InboxLoadFailed() => (this.todo, null, _Blocked.loading),
+      InboxLoading() => (this.todo, null, _Blocked.loading),
+      InboxLoadFailed() => (this.todo, null, _Blocked.failed),
     };
     final outcome = _todoOutcome(todo: todo, loc: loc);
     final question = todo.question;
@@ -779,6 +780,28 @@ class const SesoriTodoDetail({
                     padding: const EdgeInsets.only(top: PregoSpacing.md),
                     child: Text(loc.sesoriTodoReloading, key: const Key("sesori-todo-loading"), style: secondaryStyle),
                   ),
+                  // The list's Retry is behind the sheet: the To-do offers its own.
+                  (_, _Blocked.failed) => Padding(
+                    padding: const EdgeInsets.only(top: PregoSpacing.md),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            loc.sesoriTodoLoadFailed,
+                            key: const Key("sesori-todo-load-failed"),
+                            style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textErrorPrimary),
+                          ),
+                        ),
+                        PregoButtonsSolid(
+                          key: const Key("sesori-todo-retry"),
+                          label: loc.sesoriRetry,
+                          hierarchy: PregoButtonsSolidHierarchy.secondary,
+                          size: PregoButtonsSolidSize.sm,
+                          onPressed: () => unawaited(context.read<InboxCubit>().refresh()),
+                        ),
+                      ],
+                    ),
+                  ),
                   _ => const SizedBox(width: double.infinity),
                 },
               ),
@@ -857,8 +880,11 @@ class const SesoriTodoDetail({
 
 /// Why a To-do's actions are out of reach.
 enum _Blocked() {
-  /// The To-do lists are loading, or failed to.
+  /// The To-do lists are loading.
   loading,
+
+  /// The To-do lists failed to load.
+  failed,
 
   /// The lists no longer hold the To-do.
   gone,

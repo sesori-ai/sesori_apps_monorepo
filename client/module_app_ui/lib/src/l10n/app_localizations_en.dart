@@ -5699,6 +5699,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriTodoTextTooLong => 'Keep it to 4,000 characters or fewer.';
 
   @override
+  String get sesoriTodoLoadFailed => 'Couldn\'t load your To-dos, so this one can\'t be changed yet.';
+
+  @override
   String get sesoriTodoGone => 'This To-do is no longer in this profile\'s To-dos.';
 
   @override

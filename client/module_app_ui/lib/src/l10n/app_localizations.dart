@@ -9658,6 +9658,12 @@ abstract class AppLocalizations {
   /// **'Keep it to 4,000 characters or fewer.'**
   String get sesoriTodoTextTooLong;
 
+  /// Beside Retry under a To-do's disabled actions when the To-do lists failed to load.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load your To-dos, so this one can\'t be changed yet.'**
+  String get sesoriTodoLoadFailed;
+
   /// Under a To-do left open while its profile changed or Sesori removed it; its actions are hidden.
   ///
   /// In en, this message translates to:
