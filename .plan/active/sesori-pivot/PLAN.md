@@ -542,6 +542,21 @@ These PRs are almost all deletions, and several are well over 1,500 lines (`sess
     - Keep: 60, 61, 62, 66, 68, 69, 71, 75, and 76 (feedback prompt and founder call, disabled for now through Remote Config).
     - Drop: 63, 67, and 70 once the 1.x clients are gone.
     - Adapt: 64 ("AI interaction" also covers Sesori's urgent questions and To-dos), 65 (the completion push reads "Sesori replied"), 77 (2.0 events and a new activation definition before release).
+  - **Follow-up answers (2026-12-09):**
+    - 22: Sesori's chat composer gets a model and effort picker, as in 1.x. Agents' models change both by a Sesori tool (`update_agent`) and by a picker on the agent page.
+    - 31: harness questions, permissions and forms in agent sessions go to Sesori first. It answers them itself or turns them into an inbox page. What auto mode refuses (56) takes the same path.
+    - Every feature is decided except 15, which waits until the user has seen the new Work screen.
+  - **Remaining work, in order** (rough; each becomes its own plan step when it starts):
+    1. Steps 25–33 as planned. Fold in the approved removals that have no step yet: 30, 32, 37, 38, 46, 47, 56's setting, 57's toggle, 58 with the outside-session MCP groups 72–74, and 63. 70 waits for the 1.x clients to go.
+    2. 2.0 activation analytics (77), which blocks release.
+    3. Harness questions, permissions and forms routed to Sesori (31), with auto mode for Claude Code and its equivalents, and auto-approve for the other harnesses (56).
+    4. Agent control: Stop turn and Pause/Resume on the agent page, `pause_agent`, and refusal of messages to paused agents (25b).
+    5. Models: the picker in Sesori's composer, `update_agent` and the agent-page picker (22).
+    6. Agent tools: `retire_agent` (10), `merge_agent` and `move_agent` (12).
+    7. MCP sign-in as a To-do completed in the app (31).
+    8. After "restart now", agents that were mid-turn continue (51).
+    9. Small adaptations: wake-ups on the Work tab (28), the MCP inventory under Settings › Harnesses (35), each computer's waiting count (18), command palette indexing (48), always warming the harness (57), the keep-awake switch (59), the push labels (64, 65) and hiding the command picker (23).
+    10. Direct agent-to-agent messages, then the PR format as a shared skill.
     - Step 25 merges only after the tool for sessions started outside Sesori (5).
   - **First, and blocking release: 2.0 activation analytics.** Activation is defined by `session_created_with_message`, which 2.0 never sends, and 2.0 has no events of its own yet.
   - A tool for Sesori to retire an agent. The Agents screen already says Sesori retires agents.
