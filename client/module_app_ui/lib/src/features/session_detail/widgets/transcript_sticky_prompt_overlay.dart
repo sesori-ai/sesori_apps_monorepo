@@ -826,27 +826,34 @@ class RenderTranscriptStickyPrompts({
     ).inflate(_haloSpread).contains(position);
   }
 
-  /// The front-most pin whose bubble, or the halo around it with [halo],
-  /// holds [position].
-  TranscriptPinnedPrompt? _pinAt({required Offset position, required bool halo}) {
+  /// The front-most pin whose halo, or bubble while no halo paints, holds
+  /// [position].
+  TranscriptPinnedPrompt? _pinAt({required Offset position}) {
     for (final pin in _layout.pinned.reversed) {
       final child = _childFor(openerId: pin.openerId);
       if (child == null || !child.hasSize) continue;
-      final holds = halo
-          ? _haloHolds(pin: pin, child: child, position: position)
-          : _bubbleOf(pin: pin, child: child).contains(position);
-      if (holds) return pin;
+      if (_haloHolds(pin: pin, child: child, position: position)) return pin;
     }
     return null;
   }
 
+  /// The pin whose bubble was pressed at [position]: only the front-most pin
+  /// claiming it, so a press on its halo never reaches a pin it covers.
+  TranscriptPinnedPrompt? _pressedPin({required Offset position}) {
+    final pin = _pinAt(position: position);
+    if (pin == null) return null;
+    final child = _childFor(openerId: pin.openerId);
+    if (child == null || !child.hasSize) return null;
+    return _bubbleOf(pin: pin, child: child).contains(position) ? pin : null;
+  }
+
   @override
   bool hitTest(BoxHitTestResult result, {required Offset position}) {
-    if (_pinAt(position: position, halo: true) == null) return false;
+    if (_pinAt(position: position) == null) return false;
     // The pressed copy first, so its prompt's menu takes a long-press or a
     // right-click before the message under the pin can. A press on the
     // bubble's padding counts as one on its copy.
-    if (_pinAt(position: position, halo: false) case final pin?) {
+    if (_pressedPin(position: position) case final pin?) {
       if (_childFor(openerId: pin.openerId) case final child? when child.hasSize) {
         final content = _contentOf(
           pin: pin,
@@ -874,7 +881,7 @@ class RenderTranscriptStickyPrompts({
   @override
   void handleEvent(PointerEvent event, BoxHitTestEntry entry) {
     if (event is! PointerDownEvent) return;
-    _tapTarget = _pinAt(position: entry.localPosition, halo: false)?.openerId;
+    _tapTarget = _pressedPin(position: entry.localPosition)?.openerId;
     _tap.addPointer(event);
     _longPress.addPointer(event);
     _secondaryClick.addPointer(event);

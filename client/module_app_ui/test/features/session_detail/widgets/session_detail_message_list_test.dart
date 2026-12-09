@@ -7007,6 +7007,24 @@ void main() {
       expect(claims(tester, Offset(bubble.center.dx, bubble.bottom + 12)), isTrue);
     });
 
+    testWidgets("a tap on the front pin's halo never reaches the pin it covers", (tester) async {
+      // u8 just past the pin line, so its faint halo reaches up over the end
+      // of u7's pin, pushed out the gap above it.
+      await pinAtElevation(tester, elevation: 0.05);
+      final offset = _position(tester).pixels;
+      final front = pinnedBubble(tester, "u8");
+      final behind = pinnedBubble(tester, "u7");
+      final covered = behind.intersect(front.inflate(14));
+      expect(covered.height, greaterThan(2), reason: "u8's halo must cover the end of u7's pin");
+
+      await tester.tapAt(Offset(covered.center.dx, covered.top + 1));
+      await tester.pumpAndSettle();
+
+      expect(_position(tester).pixels, offset, reason: "the press glides to neither pin");
+      expect(pinOf(tester, "u7"), isNotNull);
+      expect(pinOf(tester, "u8"), isNotNull);
+    });
+
     testWidgets("a drag that starts on the pin still scrolls the rows beneath", (tester) async {
       await _pumpTurns(tester, messages: shortTurns);
       await _scrollRowTo(tester, rowId: "a8-0", top: _topInset - 100);
