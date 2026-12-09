@@ -144,8 +144,9 @@ enum PullRequestMonitorTool({
     readOnly: false,
     description:
         "Change the PR monitor's settings on this computer, only when the user asks: whether PRs watched without "
-        "choosing auto_merge get auto-merge, for every repository or one, and the report timings. Timings apply to "
-        "every watch from its next poll; the auto-merge default applies to watches started afterwards. Turning "
+        "choosing auto_merge get auto-merge, for every repository or one, the report timings, and which accounts' "
+        "prefixed replies count as answers. Timings and reply logins apply to every watch from its next poll; the "
+        "auto-merge default applies to watches started afterwards. Turning "
         "auto-merge on by default asks the user to allow it, and the result says whether it waits for their "
         "answer. pr_watch_status shows the current settings.",
     inputSchema: {
@@ -181,6 +182,14 @@ enum PullRequestMonitorTool({
           "description":
               "5 to 240, or 0 for none: how long an open PR stays still before this session is "
               "reminded of it. Default 25.",
+        },
+        "reply_logins": {
+          "type": "array",
+          "items": {"type": "string"},
+          "description":
+              "GitHub logins whose replies starting with [Sesori reply] count as answers, besides the local "
+              "account; a GitHub App is name[bot]. Replaces the list; an empty list leaves it unchanged. "
+              "Default: sesori-bot[bot].",
         },
       },
       "additionalProperties": false,

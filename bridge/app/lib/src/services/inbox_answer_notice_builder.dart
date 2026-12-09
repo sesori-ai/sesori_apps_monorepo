@@ -7,7 +7,7 @@ import "page_answer_text_builder.dart";
 
 /// What a profile's orchestrator is told once the user answered or rejected
 /// question pages or settled To-dos, one notice for everything it has not
-/// heard yet, and once the user asked about a To-do.
+/// heard yet, and once the user sent a To-do back to refine.
 class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text}) {
   static const String _intro =
       "The user acted on items in the inbox. Everything here is for you. An item tagged “for” an agent was filed "
@@ -64,7 +64,7 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
         if (rejectedPages.isNotEmpty)
           "You rejected ${quotedTitles(titles: [for (final entry in rejectedPages) entry.page.page.title])}.",
         if (done.isNotEmpty) "You did ${quotedTitles(titles: [for (final entry in done) entry.todo.title])}.",
-        if (cantDo.isNotEmpty) "You can't do ${quotedTitles(titles: [for (final entry in cantDo) entry.todo.title])}.",
+        if (cantDo.isNotEmpty) "You rejected ${quotedTitles(titles: [for (final entry in cantDo) entry.todo.title])}.",
       ].join(" "),
       guidance: [
         _intro,
@@ -89,10 +89,14 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
             null => "${todoItem(todo: todo)}: Done, the user finished it.",
           },
         for (final (:todo, :note) in cantDo)
-          _cantDoLine(
-            item: todoItem(todo: todo),
-            note: _text.userText(text: note),
-          ),
+          switch (note.trim()) {
+            "" =>
+              "${todoItem(todo: todo)}: Rejected, the user closed it without doing it and left no note; take it as "
+                  "cancelled.",
+            final note =>
+              "${todoItem(todo: todo)}: Rejected, the user closed it without doing it; take it as cancelled. Their "
+                  "note: ${_text.userText(text: note)}",
+          },
         "Act on each item as its line says, and acknowledge them in one short line.",
       ].join("\n"),
       reference: null,
@@ -109,30 +113,34 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
     );
   }
 
-  /// The user asked [question] about the open [todo]. [agentName] names the
-  /// agent it is for, if any.
+  /// The user sent the open [todo] back to refine, with [question] holding
+  /// their optional note. [agentName] names the agent it is for, if any.
   SessionNotice question({required Todo todo, required TodoQuestion question, required String? agentName}) {
     final tag = switch ((todo.forAgentId, agentName)) {
       (final agentId?, final name?) => ", for ${_text.plainText(text: name)} (agent id: $agentId)",
       _ => "",
     };
+    final note = question.text.trim();
+    final noteLine = switch (note) {
+      "" => "They left no note: make it clearer and easier to do.",
+      _ => "Their note: ${_text.userText(text: note)}",
+    };
     return SessionNotice(
-      summary:
-          "You asked about ${_text.markdownQuoted(text: todo.title)}: ${_text.markdownQuoted(text: question.text)}",
+      summary: switch (note) {
+        "" => "You sent ${_text.markdownQuoted(text: todo.title)} back to refine.",
+        _ => "You sent ${_text.markdownQuoted(text: todo.title)} back to refine: ${_text.markdownQuoted(text: note)}",
+      },
       guidance:
-          "The user asked a question about To-do ${_text.plainText(text: todo.title)} (id: ${todo.id})$tag. It "
-          "stays open and waits for your answer.\n"
-          "Their question: ${_text.userText(text: question.text)}\n"
-          "Answer with update_todo, with question_revision ${question.revision}: put what they need in its "
+          "The user sent To-do ${_text.plainText(text: todo.title)} (id: ${todo.id})$tag back for you to refine: "
+          "change or clarify it. It stays open and waits for your update.\n"
+          "$noteLine\n"
+          "Refine it with update_todo, with question_revision ${question.revision}: put what they need in its "
           "details (step-by-step instructions with links, replaced or appended) and add a short reply line. If "
           "you need an agent to find the answer, ask it with message_agent first. If the To-do no longer makes sense, withdraw it with withdraw_todo.",
       reference: null,
       detail: SesoriNotice.todoQuestion(todoId: todo.id, todoTitle: todo.title, question: question.text),
     );
   }
-
-  static String _cantDoLine({required String item, required String note}) =>
-      "$item: Can't do, the user closed it without doing it; take it as cancelled. Their note: $note";
 
   /// `a`, `a and b`, or `a, b and c`.
   static String _listing({required List<String> items}) => switch (items) {

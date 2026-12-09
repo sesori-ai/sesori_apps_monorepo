@@ -1888,9 +1888,11 @@ void main() {
     Widget withActions({
       required Widget child,
       List<List<String>>? opened,
+      List<String>? openedTodos,
       Future<SkillShareUndo> Function({required String skillId})? undo,
     }) => SesoriChatActions(
       openAnsweredPages: ({required pageIds}) => opened?.add(pageIds),
+      openTodo: ({required todoId}) => openedTodos?.add(todoId),
       undoSkillShare: undo ?? ({required skillId}) async => SkillShareUndo.undone,
       composerTakesKeyboard: false,
       child: child,
@@ -2154,9 +2156,11 @@ void main() {
 
     testWidgets("notices show as cards and dividers, and answered pages open from the shell", (tester) async {
       final opened = <List<String>>[];
+      final openedTodos = <String>[];
       await tester.pumpWidget(
         withActions(
           opened: opened,
+          openedTodos: openedTodos,
           child: _SessionDetailMessageListHarness(
             initialMessages: [
               sesoriRow(
@@ -2188,6 +2192,11 @@ void main() {
                 notice: const SesoriNotice.pagesAnswered(pageIds: ["p1"], todoIds: []),
                 parts: [text("answers", "You answered “Tax ID”.")],
               ),
+              sesoriRow(
+                "ask",
+                notice: const SesoriNotice.todoQuestion(todoId: "t1", todoTitle: "Add DNS", question: "Which zone?"),
+                parts: [text("ask", "You asked about “Add DNS”: Which zone?")],
+              ),
             ],
             initialStreamingText: const {},
           ),
@@ -2210,6 +2219,10 @@ void main() {
       expect(opened, [
         ["p1"],
       ]);
+
+      await tester.tap(find.text("You sent “Add DNS” back to refine"));
+      expect(openedTodos, ["t1"]);
+      expect(find.textContaining("Which zone?", findRichText: true), findsOneWidget);
     });
 
     testWidgets("a shared skill offers Undo only where the shell can take it back", (tester) async {

@@ -13,13 +13,19 @@ import "package:sesori_tool_pr_monitor/src/repositories/pull_request_snapshot_re
 class FakeSnapshots() implements PullRequestSnapshotRepository {
   final Queue<Object> _next = Queue<Object>();
   final List<PullRequestTarget> fetches = [];
+  List<String>? lastReplyLogins;
   Object? _last;
 
   void enqueue(Object snapshotOrError) => _next.add(snapshotOrError);
 
   @override
-  Future<PullRequestSnapshot> fetchSnapshot({required PullRequestTarget target, required String selfLogin}) async {
+  Future<PullRequestSnapshot> fetchSnapshot({
+    required PullRequestTarget target,
+    required String selfLogin,
+    required List<String> replyLogins,
+  }) async {
     fetches.add(target);
+    lastReplyLogins = replyLogins;
     final answer = _next.isEmpty ? _last : _last = _next.removeFirst();
     return switch (answer) {
       final PullRequestSnapshot snapshot => snapshot,

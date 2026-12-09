@@ -3,6 +3,9 @@ import "package:freezed_annotation/freezed_annotation.dart";
 part "pull_request_monitor_config.freezed.dart";
 part "pull_request_monitor_config.g.dart";
 
+/// The Sesori Bot GitHub App that agents reply as.
+const String sesoriBotLogin = "sesori-bot[bot]";
+
 /// The PR monitor's settings on this computer, set with
 /// `configure_pr_monitor`.
 @freezed
@@ -25,6 +28,12 @@ sealed class const PullRequestMonitorConfig._() with _$PullRequestMonitorConfig 
     /// How long an open PR stays still before its watchers are reminded of
     /// it; null sends no reminders.
     required int? idleReminderMinutes,
+
+    /// GitHub logins, besides the local account, whose prefixed replies
+    /// count as answers, lowercased in REST form (`name[bot]` for an app).
+    // COMPATIBILITY 2026-12-09 (v2.0.0): settings saved before this field lack it.
+    // Remove the JSON default once every saved config has been rewritten with the field.
+    @JsonKey(defaultValue: <String>[sesoriBotLogin]) required List<String> replyLogins,
   }) = _PullRequestMonitorConfig;
 
   /// The plugin's timings, with auto-merge off everywhere.
@@ -34,6 +43,7 @@ sealed class const PullRequestMonitorConfig._() with _$PullRequestMonitorConfig 
     quietMinutes: 2,
     ciWaitMinutes: 30,
     idleReminderMinutes: 25,
+    replyLogins: [sesoriBotLogin],
   );
 
   factory fromJson(Map<String, dynamic> json) => _$PullRequestMonitorConfigFromJson(json);

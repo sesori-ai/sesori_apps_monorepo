@@ -5,7 +5,7 @@ import "package:flutter_bloc/flutter_bloc.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
-import "package:sesori_shared/sesori_shared.dart" show SesoriInboxPage, SesoriProfileSummary;
+import "package:sesori_shared/sesori_shared.dart" show SesoriInboxPage, SesoriInboxTodo, SesoriProfileSummary;
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
@@ -298,6 +298,16 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
     showQuestions: () => _select(tab: SesoriTab.questions),
   );
 
+  void _openTodo({required SesoriInboxTodo todo}) =>
+      unawaited(showSesoriTodo(context: context, todo: todo, openExternalLink: openExternalLink));
+
+  void _openTodoById({required String todoId}) => openInboxTodo(
+    inbox: context.read<InboxCubit>().state,
+    todoId: todoId,
+    openTodo: _openTodo,
+    showTodos: () => _select(tab: SesoriTab.todos),
+  );
+
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
@@ -399,6 +409,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
                                       key: ValueKey(orchestrator.sessionId),
                                       child: SesoriChatActions(
                                         openAnsweredPages: _openAnswered,
+                                        openTodo: _openTodoById,
                                         undoSkillShare: context.read<SesoriHomeCubit>().undoSkillShare,
                                         // Focusing would raise the keyboard over the chat.
                                         composerTakesKeyboard: false,
@@ -421,7 +432,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
                         ),
                         _TabPage(
                           isSelected: tab == SesoriTab.todos,
-                          child: const SesoriTodosView(openExternalLink: openExternalLink, showsHeading: true),
+                          child: SesoriTodosView(onOpenTodo: _openTodo, showsHeading: true),
                         ),
                         _TabPage(
                           isSelected: tab == SesoriTab.pullRequests,

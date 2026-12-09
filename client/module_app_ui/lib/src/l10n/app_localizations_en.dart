@@ -1573,6 +1573,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriNoticePagesAnswered => 'Your answers went to Sesori';
 
   @override
+  String sesoriNoticeTodoQuestion(String title) {
+    return 'You sent “$title” back to refine';
+  }
+
+  @override
   String get sesoriNoticeDutyScriptFailing => 'A duty\'s script keeps failing';
 
   @override
@@ -5646,25 +5651,81 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriTodoDone => 'Done';
 
   @override
-  String get sesoriTodoCantDo => 'Can\'t do';
+  String get sesoriTodoReject => 'Reject';
 
   @override
-  String get sesoriTodoCantDoTitle => 'Can\'t do this?';
+  String get sesoriTodoRefine => 'Refine';
 
   @override
-  String get sesoriTodoCantDoLabel => 'Why not?';
+  String get sesoriTodoNoteLabel => 'Note (optional)';
 
   @override
-  String get sesoriTodoCantDoHint => 'The agent reads this to plan around it';
+  String get sesoriTodoNoteHint => 'Anything Sesori should know, or what should change';
 
   @override
-  String get sesoriTodoCantDoNoteRequired => 'Tell the agent why, so it can plan around it.';
+  String get sesoriTodoNoteHelp => 'Each button sends your note. Refine sends the To-do back to Sesori to change it.';
 
   @override
-  String get sesoriTodoCantDoSend => 'Send';
+  String get sesoriTodoTitle => 'To-do';
 
   @override
-  String get sesoriTodoCantDoCancel => 'Cancel';
+  String get sesoriTodosHistory => 'Closed';
+
+  @override
+  String get sesoriTodoAlreadyClosed => 'This To-do is already closed.';
+
+  @override
+  String get sesoriTodoTextTooLong => 'Keep it to 4,000 characters or fewer.';
+
+  @override
+  String get sesoriTodoLoadFailed => 'Couldn\'t load your To-dos, so this one can\'t be changed yet.';
+
+  @override
+  String get sesoriTodoGone => 'This To-do is no longer in this profile\'s To-dos.';
+
+  @override
+  String get sesoriTodoReloading => 'Your To-dos are loading. Try again in a moment.';
+
+  @override
+  String get sesoriLinkCantOpen => 'This link can\'t be opened';
+
+  @override
+  String get sesoriTodoRefiningTag => 'Refining';
+
+  @override
+  String get sesoriTodoRefineSent => 'You asked Sesori to refine this';
+
+  @override
+  String sesoriTodoRefineSentNote(String note) {
+    return 'Refine · $note';
+  }
+
+  @override
+  String get sesoriTodoUpdatedTag => 'Updated';
+
+  @override
+  String get sesoriTodoAnsweredNoReply => 'Sesori updated the To-do.';
+
+  @override
+  String get sesoriTodoOutcomeDone => 'Done';
+
+  @override
+  String sesoriTodoOutcomeDoneNote(String note) {
+    return 'Done · $note';
+  }
+
+  @override
+  String get sesoriTodoOutcomeRejected => 'Rejected';
+
+  @override
+  String sesoriTodoOutcomeRejectedNote(String note) {
+    return 'Rejected · $note';
+  }
+
+  @override
+  String sesoriTodoOutcomeWithdrawn(String reason) {
+    return 'Withdrawn by Sesori · $reason';
+  }
 
   @override
   String get sesoriConnecting => 'Waiting for your computer…';

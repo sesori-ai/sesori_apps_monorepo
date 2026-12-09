@@ -15,6 +15,11 @@ _PullRequestMonitorConfig _$PullRequestMonitorConfigFromJson(Map json) =>
       quietMinutes: (json['quietMinutes'] as num).toInt(),
       ciWaitMinutes: (json['ciWaitMinutes'] as num).toInt(),
       idleReminderMinutes: (json['idleReminderMinutes'] as num?)?.toInt(),
+      replyLogins:
+          (json['replyLogins'] as List<dynamic>?)
+              ?.map((e) => e as String)
+              .toList() ??
+          ['sesori-bot[bot]'],
     );
 
 Map<String, dynamic> _$PullRequestMonitorConfigToJson(
@@ -25,4 +30,5 @@ Map<String, dynamic> _$PullRequestMonitorConfigToJson(
   'quietMinutes': instance.quietMinutes,
   'ciWaitMinutes': instance.ciWaitMinutes,
   'idleReminderMinutes': ?instance.idleReminderMinutes,
+  'replyLogins': instance.replyLogins,
 };

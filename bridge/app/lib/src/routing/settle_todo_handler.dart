@@ -4,8 +4,8 @@ import "../repositories/mappers/inbox_mapper.dart";
 import "../services/inbox_service.dart";
 import "request_handler.dart";
 
-/// Handles `POST /todo/settle`: the user did a To-do, or can't. The first
-/// settle wins.
+/// Handles `POST /todo/settle`: the user did a To-do, or rejected it, with
+/// an optional note. The first settle wins.
 class SettleTodoHandler({required final InboxService _inbox})
     extends BodyRequestHandler<SettleTodoRequest, TodoSettleResult> {
   this
@@ -21,13 +21,21 @@ class SettleTodoHandler({required final InboxService _inbox})
     required SettleTodoRequest body,
   }) async {
     requireNonEmpty(request: request, value: body.todoId, label: "To-do id");
-    if (body.outcome case SesoriTodoCantDo(:final note)) {
-      requireNonEmpty(request: request, value: note, label: "note");
-    }
     final outcome =
         body.outcome.toTodoOutcome() ??
         (throw buildErrorResponse(request: request, status: 400, message: "unknown outcome"));
-    return switch (await _inbox.settleTodo(todoId: body.todoId, outcome: outcome)) {
+    final TodoSettleResult? result;
+    try {
+      result = await _inbox.settleTodo(todoId: body.todoId, outcome: outcome);
+    } on InboxRefusedException catch (error) {
+      if (error.reason != InboxRefusal.noteTooLong) rethrow;
+      throw buildErrorResponse(
+        request: request,
+        status: 400,
+        message: "note is longer than ${InboxService.maxTodoNoteLength} characters.",
+      );
+    }
+    return switch (result) {
       final result? => result,
       null => throw buildErrorResponse(request: request, status: 404, message: "To-do not found."),
     };

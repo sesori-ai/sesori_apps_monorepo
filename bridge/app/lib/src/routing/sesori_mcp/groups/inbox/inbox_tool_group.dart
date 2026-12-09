@@ -5,6 +5,7 @@ import "../../../../repositories/models/question_page.dart";
 import "../../../../repositories/models/sesori_tool_group_ids.dart";
 import "../../../../repositories/models/todo.dart";
 import "../../../../services/inbox_service.dart";
+import "../../../../services/page_answer_text_builder.dart";
 import "../../models/sesori_mcp_tool_arguments.dart";
 import "../pages/page_draft_arguments_mapper.dart";
 import "inbox_tool.dart";
@@ -12,6 +13,7 @@ import "inbox_tool.dart";
 /// Question pages and To-dos Sesori's orchestrator files for the user.
 class InboxToolGroup({required final InboxService _inbox}) implements SesoriToolGroup {
   static const PageDraftArgumentsMapper _drafts = PageDraftArgumentsMapper();
+  static const PageAnswerTextBuilder _text = PageAnswerTextBuilder();
   static final SesoriToolArgumentParser _arguments = SesoriToolArgumentParser(
     nestedPlaces: PageDraftArgumentsMapper.nestedPlaces,
     kindFields: const {},
@@ -192,8 +194,13 @@ class InboxToolGroup({required final InboxService _inbox}) implements SesoriTool
 
   static String _todoLine({required Todo todo}) {
     final question = switch (todo.question) {
-      TodoQuestionOpen(:final text, :final revision) =>
-        ", the user asks: “$text” (answer with update_todo, question_revision $revision)",
+      TodoQuestionOpen(:final text, :final revision) => switch (text.trim()) {
+        "" => ", the user sent it back to refine, with no note (refine with update_todo, question_revision $revision)",
+        // On one line, so a multi-line note can't break the one-line-per-To-do list.
+        final note =>
+          ", the user sent it back to refine: ${_text.userText(text: note)} (refine with update_todo, "
+              "question_revision $revision)",
+      },
       TodoQuestionAnswered() || null => "",
     };
     final updated = todo.updatedAt == null ? "" : ", changed by you since filing";
@@ -221,22 +228,23 @@ class InboxToolGroup({required final InboxService _inbox}) implements SesoriTool
       InboxRefusal.noteTooLong => "note is longer than ${InboxService.maxRejectNoteLength} characters.",
       InboxRefusal.unknownTodo => "Your profile has no To-do of that id. Find ids with list_todos.",
       InboxRefusal.todoSettled =>
-        "That To-do no longer waits: the user did it or can't, or it was withdrawn. File a new one with file_todo "
+        "That To-do no longer waits: the user did it or rejected it, or it was withdrawn. File a new one with file_todo "
             "if the user still needs to do something.",
       InboxRefusal.noTodoQuestion =>
-        "No question about that To-do waits for an answer: the user asked none, or you already answered it. Put "
+        "No refine request on that To-do waits for an answer: the user sent none, or you already answered it. Put "
             "what they need in its details instead.",
       InboxRefusal.todoQuestionChanged =>
-        "That To-do's open question is not the one you named: the user asked a newer one, or you named none while "
-            "one is open. Nothing changed. Read it with list_todos and update again with its question_revision.",
-      InboxRefusal.todoQuestionNotOpen => "No question is open on this To-do; omit question_revision. Nothing changed.",
+        "That To-do's open refine request is not the one you named: the user sent a newer one, or you named none "
+            "while one is open. Nothing changed. Read it with list_todos and update again with its question_revision.",
+      InboxRefusal.todoQuestionNotOpen =>
+        "No refine request is open on this To-do; omit question_revision. Nothing changed.",
       InboxRefusal.todoQuestionAnswered =>
-        "That question is already answered, so an earlier update_todo already made its change; this append was not "
+        "That refine request is already answered, so an earlier update_todo already made its change; this append was not "
             "repeated. Check the To-do with list_todos, and omit question_revision to add more.",
       InboxRefusal.summaryTooLong => "summary is longer than ${InboxService.maxTodoSummaryLength} characters.",
       InboxRefusal.replyTooLong => "reply is longer than ${InboxService.maxTodoReplyLength} characters.",
-      // Only the user's ask route refuses a question; no tool takes one.
-      InboxRefusal.questionTooLong => "question is longer than ${InboxService.maxTodoQuestionLength} characters.",
+      // Only the user's refine route refuses a message; no tool takes one.
+      InboxRefusal.questionTooLong => "message is longer than ${InboxService.maxTodoQuestionLength} characters.",
     };
   }
 }
