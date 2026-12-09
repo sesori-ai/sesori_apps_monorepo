@@ -13,8 +13,4 @@ class ProjectRepository({required final ProjectApi _api}) {
   Future<ApiResponse<Project>> getProject({required String projectId}) {
     return _api.getProject(projectId: projectId);
   }
-
-  Future<ApiResponse<SessionListResponse>> listSessions({required String projectId}) {
-    return _api.listSessions(projectId: projectId);
-  }
 }

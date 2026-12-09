@@ -1,6 +1,5 @@
 import "package:mocktail/mocktail.dart";
 import "package:sesori_auth/sesori_auth.dart";
-import "package:sesori_dart_core/src/api/client/relay_http_client.dart";
 import "package:sesori_dart_core/src/api/project_api.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
@@ -57,34 +56,6 @@ void main() {
         () => client.getDecodedInBackground<Projects>(
           path: "/projects",
           fromJson: any(named: "fromJson"),
-        ),
-      ).called(1);
-    });
-  });
-
-  group("listSessions", () {
-    test("posts the whole-project request to /sessions and decodes it in the background", () async {
-      const sessions = SessionListResponse(items: []);
-      when(
-        () => client.postDecodedInBackground<SessionListResponse>(
-          path: "/sessions",
-          fromJson: any(named: "fromJson"),
-          body: any(named: "body"),
-          sensitiveResponse: false,
-          timeout: RelayHttpApiClient.defaultRequestTimeout,
-        ),
-      ).thenAnswer((_) async => ApiResponse.success(sessions));
-
-      final response = await api.listSessions(projectId: "project-1");
-
-      expect(response, ApiResponse<SessionListResponse>.success(sessions));
-      verify(
-        () => client.postDecodedInBackground<SessionListResponse>(
-          path: "/sessions",
-          fromJson: any(named: "fromJson"),
-          body: const SessionListRequest(projectId: "project-1", start: null, limit: null),
-          sensitiveResponse: false,
-          timeout: RelayHttpApiClient.defaultRequestTimeout,
         ),
       ).called(1);
     });

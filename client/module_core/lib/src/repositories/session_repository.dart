@@ -15,8 +15,6 @@ import "models/session_abort_rejected_exception.dart";
 import "models/session_cleanup_rejection.dart";
 import "models/session_messages_through_result.dart";
 import "models/session_options_repository_result.dart";
-import "models/session_page_result.dart";
-import "models/session_pin_result.dart";
 import "models/session_prompt_index_result.dart";
 import "models/session_prompt_search_result.dart";
 import "models/session_rewind_result.dart";
@@ -52,10 +50,6 @@ class SessionRepository({
         stackTrace,
       );
     }
-  }
-
-  Future<ApiResponse<Session>> renameSession({required String sessionId, required String title}) {
-    return _api.renameSession(sessionId: sessionId, title: title);
   }
 
   Future<ApiResponse<Session>> setAutoContinuation({required String sessionId, required bool enabled}) {
@@ -122,22 +116,6 @@ class SessionRepository({
 
   Future<ApiResponse<SuccessEmptyResponse>> stopAcceptingEdits({required String sessionId}) {
     return _api.stopAcceptingEdits(sessionId: sessionId);
-  }
-
-  Future<SessionPinResult> setPinned({required String sessionId, required bool pinned}) async {
-    final response = await _api.setPinned(sessionId: sessionId, pinned: pinned);
-    return switch (response) {
-      SuccessResponse(:final data) => SessionPinUpdated(session: data),
-      // COMPATIBILITY 2026-11-14 (v1.14.0): a bridge without the
-      // /session/pinned route answers with the router's route-not-found 404.
-      // Remove once no supported bridge predates the route.
-      ErrorResponse(:final error) when _isMissingRoute(error: error) => const SessionPinUnsupported(),
-      ErrorResponse(:final error) => SessionPinFailure(error: error),
-    };
-  }
-
-  Future<ApiResponse<MoveSessionPinResponse>> movePin({required String sessionId, required String? afterSessionId}) {
-    return _api.movePin(sessionId: sessionId, afterSessionId: afterSessionId);
   }
 
   Future<ApiResponse<void>> deleteSession({
@@ -244,18 +222,6 @@ class SessionRepository({
       // bridge predates the route.
       ErrorResponse(:final error) when _isMissingRoute(error: error) => const SessionPromptIndexUnsupported(),
       ErrorResponse(:final error) => SessionPromptIndexFailure(error: error),
-    };
-  }
-
-  Future<SessionPageResult> getSessionPage({required SessionPageRequest request}) async {
-    final response = await _api.getSessionPage(request: request);
-    return switch (response) {
-      SuccessResponse(:final data) => SessionPageLoaded(page: data),
-      // COMPATIBILITY 2026-10-28 (v1.10.2): a bridge without the
-      // /sessions/page route answers with the router's route-not-found 404.
-      // Remove once no supported bridge predates the route.
-      ErrorResponse(:final error) when _isMissingRoute(error: error) => const SessionPageUnsupported(),
-      ErrorResponse(:final error) => SessionPageFailure(error: error),
     };
   }
 

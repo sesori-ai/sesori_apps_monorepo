@@ -3,13 +3,9 @@ import "package:flutter/services.dart" show LogicalKeyboardKey;
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
-import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_desktop_core/sesori_desktop_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/module_prego.dart";
-
-import "../di/injection.dart";
-import "desktop_sidebar.dart";
 
 /// One app-wide command: the palette lists it and the cockpit binds its
 /// shortcut, when it has one.
@@ -39,18 +35,13 @@ String desktopShortcutLabel({required SingleActivator shortcut}) {
   return defaultTargetPlatform == TargetPlatform.macOS ? "⌘$key" : "Ctrl+$key";
 }
 
-/// Opens the palette over [commands] and the sessions of every project. The
-/// commands are those that stand now; the sessions come from a
-/// [SessionSearchCubit] and sit last, so its later answers only change rows
-/// below the ones already read. A pick closes the palette, then acts.
+/// Opens the palette over [commands], those that stand now. A pick closes the
+/// palette, then acts.
 Future<void> showDesktopCommandPalette({
   required BuildContext context,
   required List<DesktopCommand> commands,
-  required SidebarSessionOpenedCallback onOpenSession,
 }) {
-  // The dialog's route sits above the session scope, so its owners are read here.
-  final window = context.read<SessionWindowService>();
-  final projectInventory = context.read<ProjectInventoryService>();
+  // The dialog's route sits above the auth gate, so its cubit is read here.
   final authGate = context.read<AuthGateCubit>();
   // ignore: no_slop_linter/avoid_raw_modal_presenters, a desktop-only Spotlight-style command palette overlay, not a sheet or dialog
   return showDialog<void>(
@@ -71,26 +62,10 @@ Future<void> showDesktopCommandPalette({
         bloc: authGate,
         listenWhen: (_, state) => state is AuthGateSignedOut,
         listener: (_, _) => close(),
-        child: BlocProvider(
-          create: (_) => createSessionSearchCubit(
-            locator: getIt,
-            window: window,
-            projectInventory: projectInventory,
-            excludedSessionId: null,
-          ),
-          child: _CommandPalette(
-            commands: commands,
-            onClose: close,
-            onPickCommand: (command) => pick(command.run),
-            onPickSession: (match) => pick(
-              () => onOpenSession(
-                context: context,
-                project: match.project,
-                displayName: desktopProjectDisplayName(context: context, project: match.project),
-                session: match.session,
-              ),
-            ),
-          ),
+        child: _CommandPalette(
+          commands: commands,
+          onClose: close,
+          onPickCommand: (command) => pick(command.run),
         ),
       );
     },
@@ -101,7 +76,6 @@ class const _CommandPalette({
   required final List<DesktopCommand> commands,
   required final VoidCallback onClose,
   required final ValueChanged<DesktopCommand> onPickCommand,
-  required final ValueChanged<SessionSearchMatch> onPickSession,
 }) extends StatefulWidget {
   @override
   State<_CommandPalette> createState() => _CommandPaletteState();
@@ -138,55 +112,29 @@ class _CommandPaletteState() extends State<_CommandPalette> {
                 borderRadius: BorderRadius.circular(PregoRadius.lg),
                 side: BorderSide(color: prego.colors.borderSecondary, width: 0.5),
               ),
-              // An answer that changes nothing keeps the rows, and with them
-              // the highlight.
-              child: BlocBuilder<SessionSearchCubit, SessionSearchState>(
-                buildWhen: (previous, current) =>
-                    !identical(previous.matches, current.matches) ||
-                    (current.matches.isEmpty && previous.isSearching != current.isSearching),
-                builder: (context, search) => PregoPickerSearchList(
-                  searchHint: loc.desktopCommandPaletteHint,
-                  onQueryChanged: (query) {
-                    setState(() => _query = query);
-                    context.read<SessionSearchCubit>().setQuery(query: query);
-                  },
-                  rows: [
-                    if (commands.isNotEmpty) PregoPickerSearchHeading(text: loc.desktopCommandPaletteCommands),
-                    for (final command in commands)
-                      PregoPickerSearchOption(
-                        isSelected: false,
-                        onPick: () => widget.onPickCommand(command),
-                        child: _PaletteRow(
-                          icon: command.icon,
-                          title: command.label,
-                          keptSuffix: null,
-                          detail: command.detail,
-                          trailing: switch (command.shortcut) {
-                            final shortcut? => desktopShortcutLabel(shortcut: shortcut),
-                            null => null,
-                          },
-                          query: _query,
-                        ),
+              child: PregoPickerSearchList(
+                searchHint: loc.desktopCommandPaletteHint,
+                onQueryChanged: (query) => setState(() => _query = query),
+                rows: [
+                  if (commands.isNotEmpty) PregoPickerSearchHeading(text: loc.desktopCommandPaletteCommands),
+                  for (final command in commands)
+                    PregoPickerSearchOption(
+                      isSelected: false,
+                      onPick: () => widget.onPickCommand(command),
+                      child: _PaletteRow(
+                        icon: command.icon,
+                        title: command.label,
+                        detail: command.detail,
+                        trailing: switch (command.shortcut) {
+                          final shortcut? => desktopShortcutLabel(shortcut: shortcut),
+                          null => null,
+                        },
+                        query: _query,
                       ),
-                    if (search.matches.isNotEmpty) PregoPickerSearchHeading(text: loc.sessionListTitle),
-                    for (final match in search.matches)
-                      PregoPickerSearchOption(
-                        isSelected: false,
-                        onPick: () => widget.onPickSession(match),
-                        child: _PaletteRow(
-                          icon: TablerRegular.message,
-                          title: match.session.title ?? loc.sessionListUntitled,
-                          keptSuffix: sessionForkTitleSuffix,
-                          detail: desktopProjectDisplayName(context: context, project: match.project),
-                          trailing: null,
-                          query: _query,
-                        ),
-                      ),
-                  ],
-                  // Until the bridge answers, nothing matching yet is not "no matches".
-                  emptyText: search.isSearching ? null : loc.listSearchNoMatches,
-                  onClose: widget.onClose,
-                ),
+                    ),
+                ],
+                emptyText: loc.listSearchNoMatches,
+                onClose: widget.onClose,
               ),
             ),
           ),
@@ -199,10 +147,6 @@ class _CommandPaletteState() extends State<_CommandPalette> {
 class const _PaletteRow({
   required final IconData icon,
   required final String title,
-
-  /// Kept whole when a long [title] ending with it is cut (see
-  /// [PregoKeptSuffixText]); null cuts the title at its end.
-  required final String? keptSuffix,
   required final String? detail,
   required final String? trailing,
   required final String query,
@@ -241,27 +185,7 @@ class const _PaletteRow({
         Icon(icon, size: PregoIconSize.sm, color: prego.colors.textSecondary),
         const SizedBox(width: PregoSpacing.sm),
         Expanded(
-          child: switch (PregoKeptSuffixText.split(text: title, keptSuffix: keptSuffix)) {
-            (:final base, suffix: _) => Semantics(
-              label: title,
-              excludeSemantics: true,
-              child: Row(
-                children: [
-                  Flexible(
-                    child: Text.rich(
-                      titleSpan(from: 0, to: base.length),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      // As wide as the cut text, so the suffix follows the ellipsis directly.
-                      textWidthBasis: TextWidthBasis.longestLine,
-                    ),
-                  ),
-                  Text.rich(titleSpan(from: base.length, to: title.length), maxLines: 1),
-                ],
-              ),
-            ),
-            null => Text.rich(titleSpan(from: 0, to: title.length), maxLines: 1, overflow: TextOverflow.ellipsis),
-          },
+          child: Text.rich(titleSpan(from: 0, to: title.length), maxLines: 1, overflow: TextOverflow.ellipsis),
         ),
         if (detail case final detail?)
           ConstrainedBox(

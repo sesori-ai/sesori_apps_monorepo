@@ -50,7 +50,6 @@ class const DesktopSessionDetailScreen({
         BlocProvider<SessionDetailCubit>(
           create: (context) => createSessionDetailCubit(
             locator: getIt,
-            window: context.read<SessionWindowService>(),
             sessionId: sessionId,
             projectId: projectId,
           ),

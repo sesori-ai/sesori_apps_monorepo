@@ -205,7 +205,7 @@ abstract class AppLocalizations {
   /// Placeholder of the desktop command palette's search field.
   ///
   /// In en, this message translates to:
-  /// **'Search sessions, projects and commands'**
+  /// **'Search commands'**
   String get desktopCommandPaletteHint;
 
   /// Desktop command palette heading over the app-wide commands.
@@ -2493,12 +2493,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'System updates'**
   String get notificationCategorySystemUpdate;
-
-  /// No description provided for @sessionListTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Sessions'**
-  String get sessionListTitle;
 
   /// No description provided for @sessionListUntitled.
   ///

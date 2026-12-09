@@ -70,7 +70,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopSearch => 'Search';
 
   @override
-  String get desktopCommandPaletteHint => 'Search sessions, projects and commands';
+  String get desktopCommandPaletteHint => 'Search commands';
 
   @override
   String get desktopCommandPaletteCommands => 'Commands';
@@ -1330,9 +1330,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notificationCategorySystemUpdate => 'System updates';
-
-  @override
-  String get sessionListTitle => 'Sessions';
 
   @override
   String get sessionListUntitled => 'Untitled session';

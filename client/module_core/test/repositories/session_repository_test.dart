@@ -10,8 +10,6 @@ import "package:sesori_dart_core/src/repositories/models/pull_request_watch_auto
 import "package:sesori_dart_core/src/repositories/models/session_abort_not_accepted_exception.dart";
 import "package:sesori_dart_core/src/repositories/models/session_messages_through_result.dart";
 import "package:sesori_dart_core/src/repositories/models/session_options_repository_result.dart";
-import "package:sesori_dart_core/src/repositories/models/session_page_result.dart";
-import "package:sesori_dart_core/src/repositories/models/session_pin_result.dart";
 import "package:sesori_dart_core/src/repositories/models/session_prompt_index_result.dart";
 import "package:sesori_dart_core/src/repositories/models/session_prompt_search_result.dart";
 import "package:sesori_dart_core/src/repositories/models/session_rewind_result.dart";
@@ -810,80 +808,6 @@ void main() {
 
       expect(unsupported, isA<SessionPromptIndexUnsupported>());
       expect(failed, isA<SessionPromptIndexFailure>());
-    });
-  });
-
-  group("getSessionPage", () {
-    const request = SessionPageRequest(
-      mode: SessionPageMode.active,
-      projectId: null,
-      query: null,
-      filter: SessionPageFilter.all,
-      cursor: null,
-      limit: 200,
-    );
-
-    Future<SessionPageResult> pageFor({required ApiResponse<SessionPageResponse> response}) {
-      final api = MockSessionApi();
-      when(() => api.getSessionPage(request: request)).thenAnswer((_) async => response);
-      return SessionRepository(api: api).getSessionPage(request: request);
-    }
-
-    test("passes the page through", () async {
-      const page = SessionPageResponse(
-        items: [],
-        nextCursor: null,
-        counts: SessionPageCounts(all: 0, allFolded: null, running: 0, unread: 0),
-      );
-
-      final result = await pageFor(response: ApiResponse.success(page));
-
-      expect(result, isA<SessionPageLoaded>().having((value) => value.page, "page", page));
-    });
-
-    test("only the router's missing-route 404 reads as unsupported", () async {
-      final unsupported = await pageFor(
-        response: ApiResponse.error(
-          ApiError.nonSuccessCode(errorCode: 404, rawErrorString: "no handler found for POST /sessions/page"),
-        ),
-      );
-      final failed = await pageFor(
-        response: ApiResponse.error(ApiError.nonSuccessCode(errorCode: 400, rawErrorString: "invalid cursor")),
-      );
-
-      expect(unsupported, isA<SessionPageUnsupported>());
-      expect(failed, isA<SessionPageFailure>());
-    });
-  });
-
-  group("setPinned", () {
-    Future<SessionPinResult> pinFor({required ApiResponse<Session> response}) {
-      final api = MockSessionApi();
-      when(() => api.setPinned(sessionId: "s1", pinned: true)).thenAnswer((_) async => response);
-      return SessionRepository(api: api).setPinned(sessionId: "s1", pinned: true);
-    }
-
-    test("passes the pinned session through", () async {
-      final session = testSession(id: "s1", pinOrder: 1);
-
-      final result = await pinFor(response: ApiResponse.success(session));
-
-      expect(result, isA<SessionPinUpdated>().having((value) => value.session, "session", session));
-    });
-
-    test("only the router's missing-route 404 reads as unsupported", () async {
-      final unsupported = await pinFor(
-        response: ApiResponse.error(
-          ApiError.nonSuccessCode(errorCode: 404, rawErrorString: "no handler found for PATCH /session/pinned"),
-        ),
-      );
-      // The route's own not-found, for a session it cannot pin.
-      final failed = await pinFor(
-        response: ApiResponse.error(ApiError.nonSuccessCode(errorCode: 404, rawErrorString: "session not found")),
-      );
-
-      expect(unsupported, isA<SessionPinUnsupported>());
-      expect(failed, isA<SessionPinFailure>());
     });
   });
 

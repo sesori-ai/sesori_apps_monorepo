@@ -22,8 +22,6 @@ class const DesktopCockpitCubitProvider({super.key, required final Widget child}
   @override
   Widget build(BuildContext context) => SessionScope(
     createProjectInventory: getIt.call<ProjectInventoryService>,
-    createSessionWindow: ({required mode, required projectInventory}) =>
-        getIt<SessionWindowService>(param1: mode, param2: projectInventory),
     sessionLaunchService: getIt<SessionLaunchService>(),
     connectionService: getIt<ConnectionService>(),
     pullRequestWatchRepository: getIt<PullRequestWatchRepository>(),
@@ -77,7 +75,6 @@ class const DesktopCockpitShell({
 
   /// Whether Sesori's home is the page.
   required final bool onSesoriHome,
-  required final SidebarSessionOpenedCallback onOpenSession,
 
   /// Opens Sesori's chat, the app's home.
   required final VoidCallback onOpenSesori,
@@ -155,11 +152,7 @@ class const DesktopCockpitShell({
               ),
         ];
         void openPalette() => unawaited(
-          showDesktopCommandPalette(
-            context: context,
-            commands: commands,
-            onOpenSession: onOpenSession,
-          ),
+          showDesktopCommandPalette(context: context, commands: commands),
         );
         bool collapsed(BuildContext context) =>
             context.select((DesktopSidebarCubit cubit) => cubit.state.collapsed) || autoCollapsed;

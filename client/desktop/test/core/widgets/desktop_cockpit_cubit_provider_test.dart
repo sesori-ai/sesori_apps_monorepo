@@ -14,21 +14,17 @@ import "package:sesori_shared/sesori_shared.dart";
 
 class _MockProjectInventoryService() extends Mock implements ProjectInventoryService;
 
-class _MockSessionWindowService() extends Mock implements SessionWindowService;
-
 class _MockDesktopInstanceRepository() extends Mock implements DesktopInstanceRepository;
 
 void main() {
   setUpAll(registerCoreFallbackValues);
 
-  testWidgets("cockpits own the project inventory and the sessions window, and dispose their scopes", (tester) async {
+  testWidgets("cockpits own the project inventory and dispose their scopes", (tester) async {
     final repository = MockProjectRepository();
     final connection = MockConnectionService();
     final events = StreamController<SseEvent>.broadcast(sync: true);
     final projects = ProjectListService(repository: repository);
     final projectInstances = <ProjectInventoryService>[];
-    final windows = <SessionWindowService>[];
-    final closedWindows = <SessionWindowService>[];
     final closedProjects = <ProjectInventoryService>[];
     when(() => connection.events).thenAnswer((_) => events.stream);
     final statuses = BehaviorSubject<ConnectionStatus>.seeded(const ConnectionStatus.disconnected());
@@ -70,16 +66,7 @@ void main() {
     final instance = _MockDesktopInstanceRepository();
     when(instance.readSidePanelLayout).thenAnswer((_) async => const DesktopSidePanelLayout());
     getIt.registerSingleton<DesktopInstanceRepository>(instance);
-    getIt.registerFactoryParam<SessionWindowService, AllSessionsMode, ProjectInventoryService>((mode, project) {
-      expect(mode, AllSessionsMode.active);
-      expect(project, same(projectInstances.last));
-      final window = _MockSessionWindowService();
-      when(window.dispose).thenAnswer((_) async => closedWindows.add(window));
-      windows.add(window);
-      return window;
-    });
     addTearDown(() async {
-      await getIt.unregister<SessionWindowService>();
       await getIt.unregister<DesktopInstanceRepository>();
       await getIt.unregister<SessionCleanupService>();
       await getIt.unregister<RegisteredBridgesService>();
@@ -97,17 +84,14 @@ void main() {
     final child = Builder(
       builder: (context) {
         context.read<ProjectListCubit>();
-        context.read<SessionWindowService>();
         return const SizedBox.shrink();
       },
     );
     await tester.pumpWidget(DesktopCockpitCubitProvider(child: child));
     await tester.pump();
     expect(projectInstances, hasLength(1));
-    expect(windows, hasLength(1));
     final context = tester.element(find.byType(SizedBox));
     expect(context.read<ProjectInventoryService>(), same(projectInstances.single));
-    expect(context.read<SessionWindowService>(), same(windows.single));
     final projectConsumer = context.read<ProjectListCubit>();
 
     await tester.pumpWidget(const SizedBox.shrink());
@@ -116,18 +100,15 @@ void main() {
     await tester.pump();
     expect(projectConsumer.isClosed, isTrue);
     expect(events.hasListener, isFalse);
-    expect(closedWindows, windows);
     expect(closedProjects, projectInstances);
 
     await tester.pumpWidget(DesktopCockpitCubitProvider(child: child));
     expect(projectInstances, hasLength(2));
-    expect(windows, hasLength(2));
     expect(projectInstances.last, isNot(same(projectInstances.first)));
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.runAsync(() async {});
     await tester.pump();
     expect(closedProjects, projectInstances);
-    expect(closedWindows, windows);
     expect(events.hasListener, isFalse);
   });
 }

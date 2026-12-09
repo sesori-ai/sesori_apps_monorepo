@@ -32,18 +32,8 @@ void main() {
   late _MockProjectListCubit projects;
   late _MockComputerSwitcherCubit computerSwitcher;
   late _MockPullRequestWatchListCubit pullRequests;
-  late _MockProjectInventoryService projectInventory;
-  late _MockSessionWindowService window;
-
-  /// The window's loaded rows, and every session its bridge searches.
-  late List<Session> loadedSessions;
-  late List<Session> bridgeSessions;
-
-  /// Why the window failed to load, or null while it loads [loadedSessions].
-  late RemoteFailureReason? windowFailure;
   late _MockRepository repository;
   late DesktopSidebarCubit sidebar;
-  late MockSseEventTracker activity;
   late _MockWindowHost windowHost;
   late _MockAuthGateCubit authGate;
   late _MockLocalBridgeStartupCubit startup;
@@ -52,7 +42,6 @@ void main() {
   setUpAll(() {
     registerFallbackValue(const DesktopSidebarLayout());
     registerFallbackValue(ComputerSwitchSource.menu);
-    registerFallbackValue((projectId: null, query: null, filter: SessionListQuickFilter.all));
   });
   tearDown(GetIt.instance.reset);
   setUp(() {
@@ -84,75 +73,6 @@ void main() {
       const Stream<ProjectListState>.empty(),
       initialState: const ProjectListState.loaded(projects: [_sesori]),
     );
-    // The inventories behind the mocked cubits, as the shared list reads them.
-    projectInventory = _MockProjectInventoryService();
-    when(() => projectInventory.state).thenAnswer((_) => projects.state);
-    when(() => projectInventory.stateStream).thenAnswer((_) => projects.stream.shareValueSeeded(projects.state));
-    // Loaded and empty: a loading list shimmers for as long as it waits.
-    loadedSessions = const [];
-    bridgeSessions = const [];
-    windowFailure = null;
-    List<Session> newestMatches({required Iterable<Session> sessions, required String query, required int limit}) =>
-        (matchTitles(
-          items: sessions,
-          titleOf: (session) => session.title,
-          query: query,
-        )..sort((a, b) => (b.time?.updated ?? 0).compareTo(a.time?.updated ?? 0))).take(limit).toList();
-    window = _MockSessionWindowService();
-    when(() => window.mode).thenReturn(AllSessionsMode.active);
-    // The window narrows its rows to the project the list selects.
-    String? windowProjectId;
-    when(() => window.select(key: any(named: "key"))).thenAnswer(
-      (invocation) => windowProjectId = (invocation.namedArguments[#key] as SessionWindowKey).projectId,
-    );
-    when(() => window.key).thenAnswer(
-      (_) => (projectId: windowProjectId, query: null, filter: SessionListQuickFilter.all),
-    );
-    when(window.reload).thenAnswer((_) async => true);
-    when(() => window.state).thenAnswer(
-      (_) => const Stream<SessionWindowState>.empty().shareValueSeeded(switch (windowFailure) {
-        final reason? => SessionWindowFailed(reason: reason),
-        null => SessionWindowLoaded(
-          sessions: [
-            for (final session in loadedSessions)
-              if (windowProjectId == null || session.projectID == windowProjectId) session,
-          ],
-          counts: SessionPageCounts(all: loadedSessions.length, allFolded: null, running: 0, unread: 0),
-          nextCursor: null,
-          loadMore: SessionWindowLoadMore.idle,
-          awaitingAnswer: false,
-        ),
-      }),
-    );
-    when(
-      () => window.searchLoaded(
-        query: any(named: "query"),
-        earlier: any(named: "earlier"),
-        limit: any(named: "limit"),
-      ),
-    ).thenAnswer((invocation) {
-      final earlier = invocation.namedArguments[#earlier] as List<Session>;
-      final loadedIds = {for (final session in loadedSessions) session.id};
-      return newestMatches(
-        sessions: [...loadedSessions, ...earlier.where((session) => !loadedIds.contains(session.id))],
-        query: invocation.namedArguments[#query] as String,
-        limit: invocation.namedArguments[#limit] as int,
-      );
-    });
-    when(
-      () => window.search(
-        query: any(named: "query"),
-        limit: any(named: "limit"),
-      ),
-    ).thenAnswer(
-      (invocation) async => SessionWindowSearchMatches(
-        sessions: newestMatches(
-          sessions: bridgeSessions,
-          query: invocation.namedArguments[#query] as String,
-          limit: invocation.namedArguments[#limit] as int,
-        ),
-      ),
-    );
     computerSwitcher = _MockComputerSwitcherCubit();
     pullRequests = _MockPullRequestWatchListCubit();
     whenListen(
@@ -165,11 +85,6 @@ void main() {
       const Stream<ComputerSwitcherState>.empty(),
       initialState: const ComputerSwitcherState(computers: [], targetId: null, localId: null),
     );
-    activity = MockSseEventTracker();
-    // The palette's session search reads both.
-    GetIt.instance
-      ..registerSingleton<SseEventTracker>(activity)
-      ..registerSingleton<PluginRepository>(stubbedPluginRepository());
     repository = _MockRepository();
     when(repository.readSidebarLayout).thenAnswer((_) async => const DesktopSidebarLayout());
     when(() => repository.writeSidebarLayout(layout: any(named: "layout"))).thenAnswer((_) async {});
@@ -211,8 +126,6 @@ void main() {
             BlocProvider<ProjectListCubit>.value(value: projects),
             BlocProvider<ComputerSwitcherCubit>.value(value: computerSwitcher),
             BlocProvider<PullRequestWatchListCubit>.value(value: pullRequests),
-            RepositoryProvider<ProjectInventoryService>.value(value: projectInventory),
-            RepositoryProvider<SessionWindowService>.value(value: window),
             RepositoryProvider.value(value: launchService),
             BlocProvider(create: (_) => SessionLaunchCubit(launchService: launchService)),
             BlocProvider<DesktopSidebarCubit>(create: (_) => sidebar = DesktopSidebarCubit(repository: repository)),
@@ -221,7 +134,6 @@ void main() {
               child ??
               DesktopCockpitShell(
                 onSesoriHome: onSesoriHome,
-                onOpenSession: _openSession,
                 onOpenSesori: _noOp,
                 onManageComputers: _noOp,
                 onOpenBridgeSettings: _noOp,
@@ -238,21 +150,6 @@ void main() {
         ),
       ),
     );
-  }
-
-  /// Two projects with one recent session each.
-  void seedTwoProjects() {
-    whenListen(
-      projects,
-      const Stream<ProjectListState>.empty(),
-      initialState: const ProjectListState.loaded(
-        projects: [_sesori, _landing],
-      ),
-    );
-    loadedSessions = [
-      testSession(id: "s1", title: "Fix the build", updatedAt: 2),
-      testSession(id: "s2", title: "Write docs", updatedAt: 1).copyWith(projectID: "project-2"),
-    ];
   }
 
   final running = _state(processState: const BridgeProcessRunning(pid: 42));
@@ -423,7 +320,6 @@ void main() {
         state: running,
         child: DesktopCockpitShell(
           onSesoriHome: true,
-          onOpenSession: _openSession,
           onOpenSesori: _noOp,
           onManageComputers: _noOp,
           onOpenBridgeSettings: _noOp,
@@ -495,7 +391,6 @@ void main() {
         state: running,
         child: const DesktopCockpitShell(
           onSesoriHome: true,
-          onOpenSession: _openSession,
           onOpenSesori: _noOp,
           onManageComputers: _noOp,
           onOpenBridgeSettings: _noOp,
@@ -555,7 +450,6 @@ void main() {
         state: running,
         child: DesktopCockpitShell(
           onSesoriHome: true,
-          onOpenSession: _openSession,
           onOpenSesori: _noOp,
           onManageComputers: _noOp,
           onOpenBridgeSettings: _noOp,
@@ -658,7 +552,6 @@ void main() {
         state: running,
         child: DesktopCockpitShell(
           onSesoriHome: true,
-          onOpenSession: _openSession,
           onOpenSesori: _noOp,
           onManageComputers: _noOp,
           onOpenBridgeSettings: () => bridgeOpens++,
@@ -1190,15 +1083,9 @@ void main() {
     tester.view.physicalSize = const Size(1200, 800);
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    final build = testSession(id: "s1", title: "Fix the build", updatedAt: 2);
-    final docs = testSession(id: "s2", title: "Write docs", updatedAt: 1);
-    final untitled = testSession(id: "s3", title: null, updatedAt: 0);
     final auth = StreamController<AuthGateState>();
     addTearDown(auth.close);
     whenListen(authGate, auth.stream, initialState: const AuthGateState.signedIn(user: null));
-    loadedSessions = [build, docs, untitled];
-    bridgeSessions = loadedSessions;
-    final opened = <String>[];
     var backs = 0;
     var pullRequestOpens = 0;
     await tester.pumpWidget(
@@ -1208,8 +1095,6 @@ void main() {
           state: running,
           child: DesktopCockpitShell(
             onSesoriHome: true,
-            onOpenSession: ({required context, required project, required displayName, required session}) =>
-                opened.add(session.id),
             onOpenSesori: _noOp,
             onManageComputers: _noOp,
             onOpenBridgeSettings: _noOp,
@@ -1243,30 +1128,17 @@ void main() {
     expect(inPalette("New session"), findsNothing);
     expect(inPalette("Toggle sidebar"), findsOneWidget);
     expect(find.descendant(of: palette, matching: find.text(macOS ? "⌘B" : "Ctrl+B")), findsOneWidget);
-    // Sessions follow recency and name their project.
-    expect(
-      tester.getTopLeft(inPalette("Fix the build")).dy,
-      lessThan(tester.getTopLeft(inPalette("Write docs")).dy),
-    );
-    expect(find.descendant(of: palette, matching: find.text("Fix the build")), findsOneWidget);
-    expect(find.descendant(of: palette, matching: find.text("Sesori Desktop")), findsWidgets);
+    // Commands only: the palette searches no sessions.
+    expect(find.descendant(of: palette, matching: find.text("Sessions")), findsNothing);
+    expect(find.descendant(of: palette, matching: find.text("Search commands")), findsOneWidget);
 
-    await type("BUILD");
-    expect(inPalette("Fix the build"), findsOneWidget);
-    expect(inPalette("Write docs"), findsNothing);
-    expect(inPalette("Toggle sidebar"), findsNothing);
+    await type("SIDEBAR");
+    expect(inPalette("Toggle sidebar"), findsOneWidget);
+    expect(inPalette("Go back"), findsNothing);
     await type("nothing like it");
-    // Not before the bridge has answered too.
-    expect(find.descendant(of: palette, matching: find.text("No matches")), findsNothing);
-    await tester.pump(SessionSearchCubit.searchDelay);
-    await tester.pumpAndSettle();
     expect(find.descendant(of: palette, matching: find.text("No matches")), findsOneWidget);
-
-    // Enter picks the first match: the session opens and the palette closes.
-    await type("docs");
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
-    expect(opened, ["s2"]);
     expect(palette, findsNothing);
 
     // The sidebar row opens it too; Enter runs the first command, Toggle sidebar.
@@ -1306,68 +1178,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(palette, findsNothing);
   }, variant: TargetPlatformVariant.desktop());
-
-  testWidgets("the command palette shows loaded matches at once and adds the bridge's below them", (tester) async {
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(1200, 800);
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    seedTwoProjects();
-    final build = testSession(id: "s1", title: "Fix the build", updatedAt: 100);
-    // Fill the empty palette's 20 newest, so the typed answer brings a row
-    // the bridge's blank answer did not.
-    final notes = [
-      for (var index = 0; index < 20; index++)
-        testSession(id: "n$index", title: "Note $index", updatedAt: 50 - index).copyWith(projectID: "project-2"),
-    ];
-    final docs = testSession(id: "s2", title: "Write docs", updatedAt: 1).copyWith(projectID: "project-2");
-    loadedSessions = [build];
-    bridgeSessions = [build, ...notes, docs];
-    await tester.pumpWidget(
-      PregoInteractionScope(
-        mode: PregoInteractionMode.pointer,
-        child: app(state: running),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.byKey(const Key("desktop-sidebar-search")));
-    await tester.pump();
-    final palette = find.byKey(const Key("desktop-command-palette"));
-    Finder inPalette(String text) => find.descendant(of: palette, matching: find.textContaining(text));
-    // Before typing: the loaded rows at once, then the bridge's newest of
-    // every project below them.
-    expect(inPalette("Fix the build"), findsOneWidget);
-    expect(inPalette("Note 0"), findsNothing);
-    final blankBuildTop = tester.getTopLeft(inPalette("Fix the build")).dy;
-    await tester.pumpAndSettle();
-    expect(tester.getTopLeft(inPalette("Fix the build")).dy, blankBuildTop);
-    // The bridge's rows start below the fold, under the commands.
-    final paletteList = find.descendant(
-      of: palette,
-      matching: find.byWidgetPredicate((widget) => widget is Scrollable && widget.axisDirection == AxisDirection.down),
-    );
-    final note = find.descendant(of: palette, matching: find.text("Note 0"));
-    await tester.scrollUntilVisible(note, 40, scrollable: paletteList);
-    expect(note, findsOneWidget);
-    expect(tester.getTopLeft(note).dy, greaterThan(tester.getTopLeft(inPalette("Fix the build")).dy));
-    await tester.drag(paletteList, const Offset(0, 1000));
-    await tester.pumpAndSettle();
-    expect(find.descendant(of: palette, matching: find.text("Landing page")), findsWidgets);
-
-    await tester.enterText(find.descendant(of: palette, matching: find.byType(TextField)), "i");
-    await tester.pump();
-    expect(inPalette("Fix the build"), findsOneWidget);
-    expect(inPalette("Write docs"), findsNothing);
-    final buildTop = tester.getTopLeft(inPalette("Fix the build")).dy;
-
-    await tester.pump(SessionSearchCubit.searchDelay);
-    await tester.pumpAndSettle();
-    expect(find.descendant(of: palette, matching: find.text("Write docs")), findsOneWidget);
-    expect(find.descendant(of: palette, matching: find.text("Landing page")), findsWidgets);
-    expect(tester.getTopLeft(inPalette("Fix the build")).dy, buildTop);
-    expect(tester.getTopLeft(inPalette("Write docs")).dy, greaterThan(buildTop));
-  }, variant: TargetPlatformVariant.desktop());
 }
 
 BridgeControlState _state({
@@ -1398,14 +1208,7 @@ const _bundleRepairMessage =
     "If this persists, reinstall the matching desktop download.";
 
 const _sesori = ProjectSummary(id: "project-1", name: "Sesori Desktop", path: "/work/sesori", time: null);
-const _landing = ProjectSummary(id: "project-2", name: "Landing page", path: "/work/landing", time: null);
 
-void _openSession({
-  required BuildContext context,
-  required ProjectSummary project,
-  required String displayName,
-  required Session session,
-}) {}
 BridgeSummary _computer({required String id, required String name, required BridgeRegistrationStatus status}) =>
     BridgeSummary(
       id: id,
@@ -1435,9 +1238,5 @@ class _MockConnectionOverlayCubit() extends MockCubit<ConnectionOverlayState> im
 class _MockLocalBridgeStartupCubit() extends MockCubit<LocalBridgeStartupState> implements LocalBridgeStartupCubit;
 class _MockComputerSwitcherCubit() extends MockCubit<ComputerSwitcherState> implements ComputerSwitcherCubit;
 class _MockProjectListCubit() extends MockCubit<ProjectListState> implements ProjectListCubit;
-
-class _MockProjectInventoryService() extends Mock implements ProjectInventoryService;
-
-class _MockSessionWindowService() extends Mock implements SessionWindowService;
 
 class _MockRepository() extends Mock implements DesktopInstanceRepository;

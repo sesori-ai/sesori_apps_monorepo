@@ -11,13 +11,6 @@ import "desktop_bridge_popover.dart";
 import "desktop_bridge_recovery_card.dart";
 import "desktop_window_drag_area.dart";
 
-typedef SidebarSessionOpenedCallback = void Function({
-  required BuildContext context,
-  required ProjectSummary project,
-  required String displayName,
-  required Session session,
-});
-
 /// Desktop navigation frame: Sesori, Search and Pull requests,
 /// above the computer and Settings.
 class const DesktopSidebar({
@@ -384,8 +377,3 @@ const double _navIconSize = 16;
 
 /// A selected navigation row's fill.
 Color desktopSidebarSelectedFill(PregoColors colors) => colors.pointerSelectionFill;
-
-/// The sidebar's name for [project]: its stored name, else its directory.
-String desktopProjectDisplayName({required BuildContext context, required ProjectSummary project}) {
-  return projectDisplayName(loc: context.loc, project: project);
-}

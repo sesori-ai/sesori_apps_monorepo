@@ -256,8 +256,6 @@ import 'package:sesori_dart_core/src/services/message_composer_restore_service.d
     as _i72;
 import 'package:sesori_dart_core/src/services/message_thumbnail_cache_service.dart'
     as _i73;
-import 'package:sesori_dart_core/src/services/models/all_sessions_mode.dart'
-    as _i208;
 import 'package:sesori_dart_core/src/services/new_session_selection_tracker.dart'
     as _i913;
 import 'package:sesori_dart_core/src/services/notification_preferences_service.dart'
@@ -312,8 +310,6 @@ import 'package:sesori_dart_core/src/services/session_unseen_tracker.dart'
     as _i28;
 import 'package:sesori_dart_core/src/services/session_viewing_service.dart'
     as _i18;
-import 'package:sesori_dart_core/src/services/session_window_service.dart'
-    as _i206;
 import 'package:sesori_dart_core/src/services/sse_event_tracker.dart' as _i508;
 import 'package:sesori_dart_core/src/services/voice_transcription_service.dart'
     as _i680;
@@ -1011,23 +1007,6 @@ extension GetItInjectableX on _i174.GetIt {
         authSession: gh<_i442.AuthSession>(),
       ),
       dispose: (i) => i.dispose(),
-    );
-    gh.factoryParam<
-      _i206.SessionWindowService,
-      _i208.AllSessionsMode,
-      _i870.ProjectInventoryService
-    >(
-      (mode, projectInventory) => _i206.SessionWindowService(
-        mode: mode,
-        projectInventory: projectInventory,
-        sessionRepository: gh<_i7.SessionRepository>(),
-        projectRepository: gh<_i80.ProjectRepository>(),
-        connectionService: gh<_i369.ConnectionService>(),
-        sseEventTracker: gh<_i508.SseEventTracker>(),
-        sessionUnseenTracker: gh<_i28.SessionUnseenTracker>(),
-        productAnalyticsService: gh<_i204.ProductAnalyticsService>(),
-        catalogRescanService: gh<_i572.CatalogRescanService>(),
-      ),
     );
     gh.lazySingleton<_i1033.BridgeSettingsService>(
       () => _i1033.BridgeSettingsService(

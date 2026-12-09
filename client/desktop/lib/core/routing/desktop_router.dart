@@ -52,16 +52,6 @@ List<RouteBase> buildDesktopRoutes() => <RouteBase>[
           // scope from inside their providers.
           builder: (context) => DesktopCockpitShell(
             onSesoriHome: state.uri.path == AppRouteDef.sesori.path,
-            onOpenSession: ({required context, required project, required displayName, required session}) => _goRoute(
-              context: context,
-              route: AppRoute.sessionDetail(
-                projectId: project.id,
-                projectName: displayName,
-                sessionId: session.id,
-                sessionTitle: session.title,
-                readOnly: session.time?.archived != null,
-              ),
-            ),
             onOpenSesori: () => _goRoute(context: context, route: const AppRoute.sesori()),
             onManageComputers: () => unawaited(
               showDesktopComputersSettings(

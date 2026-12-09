@@ -18,19 +18,4 @@ class ProjectApi({required final RelayHttpApiClient _client}) {
       fromJson: Project.fromJson,
     );
   }
-
-  Future<ApiResponse<SessionListResponse>> listSessions({required String projectId}) {
-    // A project can hold thousands of sessions; decode off the UI isolate.
-    return _client.postDecodedInBackground(
-      path: "/sessions",
-      fromJson: SessionListResponse.fromJson,
-      body: SessionListRequest(
-        projectId: projectId,
-        start: null,
-        limit: null,
-      ),
-      sensitiveResponse: false,
-      timeout: RelayHttpApiClient.defaultRequestTimeout,
-    );
-  }
 }

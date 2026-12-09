@@ -307,14 +307,6 @@ class SessionApi({required final RelayHttpApiClient _client}) {
     return response;
   }
 
-  Future<ApiResponse<Session>> renameSession({required String sessionId, required String title}) {
-    return _client.patch(
-      "/session/title",
-      fromJson: Session.fromJson,
-      body: RenameSessionRequest(sessionId: sessionId, title: title),
-    );
-  }
-
   Future<ApiResponse<Session>> setAutoContinuation({required String sessionId, required bool enabled}) {
     return _client.patch(
       "/session/auto-continuation",
@@ -397,22 +389,6 @@ class SessionApi({required final RelayHttpApiClient _client}) {
       "/session/stop-accepting-edits",
       fromJson: SuccessEmptyResponse.fromJson,
       body: SessionIdRequest(sessionId: sessionId),
-    );
-  }
-
-  Future<ApiResponse<Session>> setPinned({required String sessionId, required bool pinned}) {
-    return _client.patch(
-      "/session/pinned",
-      fromJson: Session.fromJson,
-      body: SetSessionPinnedRequest(sessionId: sessionId, pinned: pinned),
-    );
-  }
-
-  Future<ApiResponse<MoveSessionPinResponse>> movePin({required String sessionId, required String? afterSessionId}) {
-    return _client.patch(
-      "/session/pin-position",
-      fromJson: MoveSessionPinResponse.fromJson,
-      body: MoveSessionPinRequest(sessionId: sessionId, afterSessionId: afterSessionId),
     );
   }
 
@@ -561,19 +537,6 @@ class SessionApi({required final RelayHttpApiClient _client}) {
         storedOnly: storedOnly,
         toolOutputDelivery: ToolOutputDelivery.onExpand,
       ),
-      sensitiveResponse: false,
-      timeout: RelayHttpApiClient.defaultRequestTimeout,
-    );
-  }
-
-  /// One page of root sessions across the bridge's visible projects, with the
-  /// counts behind each chip. A bridge that predates the route answers 404.
-  Future<ApiResponse<SessionPageResponse>> getSessionPage({required SessionPageRequest request}) {
-    // A page can hold a thousand sessions; decode off the UI isolate.
-    return _client.postDecodedInBackground(
-      path: "/sessions/page",
-      fromJson: SessionPageResponse.fromJson,
-      body: request,
       sensitiveResponse: false,
       timeout: RelayHttpApiClient.defaultRequestTimeout,
     );
