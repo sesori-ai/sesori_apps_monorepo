@@ -248,6 +248,8 @@ class InboxCubit({
       ),
     );
     final question = note.trim();
+    // The request it replaces, so an answer to that one never passes for one to this.
+    final previous = current.todoById(id: todoId)?.question;
     final response = await _inboxRepository.askTodo(todoId: todoId, question: question);
     if (isClosed) return TodoRefineResult.failed;
     final result = switch (response) {
@@ -276,9 +278,10 @@ class InboxCubit({
               for (final todo in loaded.openTodos)
                 switch (todo) {
                   SesoriInboxTodo(:final id) when id != todoId => todo,
-                  // A reload that landed first may already hold Sesori's answer to it.
-                  SesoriInboxTodo(question: SesoriInboxTodoQuestionAnswered(question: final answered))
-                      when answered == question =>
+                  // A reload that landed first may already hold Sesori's answer to it:
+                  // an answer the To-do didn't have before this request.
+                  SesoriInboxTodo(question: final SesoriInboxTodoQuestionAnswered answered)
+                      when answered.question == question && answered != previous =>
                     todo,
                   _ => todo.copyWith(
                     question: SesoriInboxTodoQuestion.asked(question: question, askedAt: askedAt),

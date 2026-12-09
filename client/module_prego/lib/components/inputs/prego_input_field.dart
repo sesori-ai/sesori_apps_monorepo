@@ -10,7 +10,6 @@ library;
 import "package:flutter/services.dart";
 import "package:material_ui/material_ui.dart";
 
-import "../../interactions/prego_interaction_scope.dart";
 import "../../theme/prego_theme.dart";
 
 /// Horizontal padding inside the field. Between [PregoSpacing.lg] and
@@ -104,15 +103,7 @@ class const PregoInputField({
     final labelStyle = prego.textTheme.textSm.medium.copyWith(color: colors.textSecondary);
     final label = this.label;
     final multiline = maxLines > 1;
-    // ignore: no_slop_linter/avoid_interaction_mode_reads, pending: metrics
-    final pointer = PregoInteractionScope.of(context) == PregoInteractionMode.pointer;
-    // Matches PregoButtonsSolid: a pill under a finger, a rounded rectangle
-    // under a pointer. A pill can't hold several lines.
-    final radius = switch ((pointer, multiline)) {
-      (true, _) => PregoRadius.md,
-      (false, true) => PregoRadius.lg,
-      (false, false) => PregoRadius.full,
-    };
+    final radius = multiline ? PregoRadius.lg : PregoRadius.full;
 
     return Column(
       mainAxisSize: MainAxisSize.min,

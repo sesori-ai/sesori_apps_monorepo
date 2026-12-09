@@ -538,8 +538,8 @@ class const _TodoRow({required final SesoriInboxTodo todo, required final VoidCa
   }
 }
 
-/// An open To-do's priority, who waits on it, and whether the user asked
-/// about it or Sesori changed it.
+/// An open To-do's priority, who waits on it, and whether it is back with
+/// Sesori to refine or Sesori changed it.
 class const _TodoTags({required final SesoriInboxTodo todo}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -552,8 +552,11 @@ class const _TodoTags({required final SesoriInboxTodo todo}) extends StatelessWi
       children: [
         _PriorityTag(priority: todo.priority),
         if (agent != null) PregoTag(label: loc.sesoriTodoFor(agent.name)),
-        if (todo.question is SesoriInboxTodoQuestionAsked) PregoTag(label: loc.sesoriTodoRefiningTag),
-        if (todo.updatedAt != null) PregoTag(label: loc.sesoriTodoUpdatedTag),
+        // While it is back with Sesori, an earlier change is beside the point.
+        if (todo.question is SesoriInboxTodoQuestionAsked)
+          PregoTag(label: loc.sesoriTodoRefiningTag)
+        else if (todo.updatedAt != null)
+          PregoTag(label: loc.sesoriTodoUpdatedTag),
       ],
     );
   }

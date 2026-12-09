@@ -131,7 +131,7 @@ void main() {
       return border.borderRadius.topLeft.x;
     }
 
-    testWidgets("a one-line field is a pill under a finger and a rounded rectangle under a pointer", (tester) async {
+    testWidgets("a one-line field is a pill under a finger and under a pointer", (tester) async {
       await tester.pumpWidget(_harness(PregoInputField(controller: controller, label: "Name")));
       expect(radiusOf(tester), PregoRadius.full);
 
@@ -143,12 +143,17 @@ void main() {
           ),
         ),
       );
-      expect(radiusOf(tester), PregoRadius.md);
+      expect(radiusOf(tester), PregoRadius.full);
     });
 
     testWidgets("a multi-line field is a rounded rectangle that grows with its text", (tester) async {
       await tester.pumpWidget(
-        _harness(PregoInputField(controller: controller, label: null, minLines: 2, maxLines: 6)),
+        _harness(
+          PregoInteractionScope(
+            mode: PregoInteractionMode.pointer,
+            child: PregoInputField(controller: controller, label: null, minLines: 2, maxLines: 6),
+          ),
+        ),
       );
       expect(radiusOf(tester), PregoRadius.lg);
       final field = tester.widget<TextField>(find.byType(TextField));

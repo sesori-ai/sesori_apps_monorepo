@@ -5,6 +5,7 @@ import "../../../../repositories/models/question_page.dart";
 import "../../../../repositories/models/sesori_tool_group_ids.dart";
 import "../../../../repositories/models/todo.dart";
 import "../../../../services/inbox_service.dart";
+import "../../../../services/page_answer_text_builder.dart";
 import "../../models/sesori_mcp_tool_arguments.dart";
 import "../pages/page_draft_arguments_mapper.dart";
 import "inbox_tool.dart";
@@ -12,6 +13,7 @@ import "inbox_tool.dart";
 /// Question pages and To-dos Sesori's orchestrator files for the user.
 class InboxToolGroup({required final InboxService _inbox}) implements SesoriToolGroup {
   static const PageDraftArgumentsMapper _drafts = PageDraftArgumentsMapper();
+  static const PageAnswerTextBuilder _text = PageAnswerTextBuilder();
   static final SesoriToolArgumentParser _arguments = SesoriToolArgumentParser(
     nestedPlaces: PageDraftArgumentsMapper.nestedPlaces,
     kindFields: const {},
@@ -194,8 +196,10 @@ class InboxToolGroup({required final InboxService _inbox}) implements SesoriTool
     final question = switch (todo.question) {
       TodoQuestionOpen(:final text, :final revision) => switch (text.trim()) {
         "" => ", the user sent it back to refine, with no note (refine with update_todo, question_revision $revision)",
+        // On one line, so a multi-line note can't break the one-line-per-To-do list.
         final note =>
-          ", the user sent it back to refine: “$note” (refine with update_todo, question_revision $revision)",
+          ", the user sent it back to refine: ${_text.userText(text: note)} (refine with update_todo, "
+              "question_revision $revision)",
       },
       TodoQuestionAnswered() || null => "",
     };

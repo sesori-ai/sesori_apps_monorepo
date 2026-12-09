@@ -829,6 +829,45 @@ void main() {
     expect(resultOf(await post({"todoId": todo.id, "question": "And now?"})), const TodoSettleAlreadySettled());
   });
 
+  test("a note at the cap is taken, counted once trimmed", () async {
+    Future<String> file() async => (await service.fileTodo(
+      caller: _orchestrator,
+      title: "Sign",
+      details: "",
+      summary: null,
+      priority: SesoriInboxPriority.normal,
+      forAgentId: null,
+    )).id;
+    final settle = SettleTodoHandler(inbox: service);
+    final ask = AskTodoHandler(inbox: service);
+    Future<int> post(RequestHandlerBase handler, String path, Map<String, Object?> body) async =>
+        (await handler.routeForTest(makeRequest("POST", path, body: jsonEncode(body)))).status;
+    const cap = InboxService.maxTodoNoteLength;
+    // Exactly the cap, padding included, and the cap with padding beyond it.
+    final atCap = " ${"x" * (cap - 2)}\n";
+    final padded = "  ${"x" * cap}\n ";
+
+    final refined = await file();
+    expect(await post(ask, "/todo/ask", {"todoId": refined, "question": atCap}), 200);
+    expect(await post(ask, "/todo/ask", {"todoId": refined, "question": padded}), 200);
+    for (final (type, note) in [("done", atCap), ("done", padded), ("cantDo", atCap), ("cantDo", padded)]) {
+      final todo = await file();
+      final status = await post(settle, "/todo/settle", {
+        "todoId": todo,
+        "outcome": {"type": type, "note": note},
+      });
+      expect(status, 200, reason: "$type with ${note.length} characters");
+    }
+    final notes = [
+      for (final todo in (await service.inbox(profileId: seo.profileId)).todos)
+        switch (todo.state) {
+          SesoriInboxTodoDone(:final String note) || SesoriInboxTodoCantDo(:final String note) => note,
+          _ => null,
+        },
+    ].nonNulls;
+    expect(notes.map((note) => note.length), unorderedEquals([cap - 2, cap, cap - 2, cap]));
+  });
+
   test("the inbox routes read, open, submit and settle", () async {
     final pageId = await filePage(questions: [_question(id: "q1", isRequired: true)]);
     final todo = await service.fileTodo(
@@ -1158,10 +1197,11 @@ void main() {
       final group = InboxToolGroup(inbox: service);
       Future<SesoriToolResult> update(Map<String, Object?> arguments) =>
           group.call(tool: "update_todo", caller: _orchestrator, arguments: {"todo_id": todo, ...arguments});
+      // The multi-line note stays on the To-do's one line.
       expect(
         (await group.call(tool: "list_todos", caller: _orchestrator, arguments: {})).text,
         contains(
-          "the user sent it back to refine: “Where\nis the console?” (refine with update_todo, question_revision 2)",
+          "the user sent it back to refine: “Where / is the console?” (refine with update_todo, question_revision 2)",
         ),
       );
       // While a question is open, an update must name it: one naming none, or

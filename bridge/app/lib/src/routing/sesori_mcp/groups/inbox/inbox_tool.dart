@@ -197,7 +197,7 @@ enum InboxTool({
     description:
         "Withdraw a waiting To-do the user no longer needs to do, for example because it went stale or a new one "
         "replaces it. It leaves the user's To-dos and shows as withdrawn, with your reason, among the settled ones. "
-        "Refused once the To-do is done or rejected. Find ids with list_todos. Sesori only.",
+        "Refused once the To-do is done, rejected or withdrawn. Find ids with list_todos. Sesori only.",
     inputSchema: {
       "type": "object",
       "properties": {

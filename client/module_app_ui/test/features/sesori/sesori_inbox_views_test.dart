@@ -477,7 +477,7 @@ void main() {
     expect(find.text("Open the registrar for blog CNAME"), findsOneWidget, reason: "as plain text");
     expect(find.text("Open the console"), findsNothing, reason: "the list leaves the details out");
     expect(find.text("Refining"), findsOneWidget);
-    expect(find.text("Updated"), findsOneWidget);
+    expect(find.text("Updated"), findsNothing, reason: "a To-do back with Sesori shows only Refining");
     expect(find.text("for SEO"), findsNWidgets(3));
     expect(find.byKey(const Key("sesori-todo-done-dns")), findsNothing, reason: "the list has no actions");
     expect(find.text("Closed"), findsOneWidget);
@@ -734,7 +734,7 @@ void main() {
 
   final note = find.byKey(const Key("sesori-todo-note"));
 
-  testWidgets("Done, Reject and Refine each send the optional note, and Done is one tap without one", (
+  testWidgets("the detail shows the optional note above its actions, and Done is one tap without one", (
     tester,
   ) async {
     when(
@@ -759,6 +759,22 @@ void main() {
     await tester.tap(find.byKey(const Key("sesori-todo-done-dns")));
     await tester.pumpAndSettle();
     verify(() => cubit.markDone(todoId: "dns", note: "")).called(1);
+    expect(detail, findsNothing);
+  });
+
+  testWidgets("Done sends the note and closes once sent", (tester) async {
+    when(
+      () => cubit.markDone(
+        todoId: "dns",
+        note: any(named: "note"),
+      ),
+    ).thenAnswer((_) async => TodoOutcomeResult.sent);
+    await pumpDetail(tester, todo: _dns);
+
+    await tester.enterText(note, " Added it at 9 ");
+    await tester.tap(find.byKey(const Key("sesori-todo-done-dns")));
+    await tester.pumpAndSettle();
+    verify(() => cubit.markDone(todoId: "dns", note: "Added it at 9")).called(1);
     expect(detail, findsNothing);
   });
 

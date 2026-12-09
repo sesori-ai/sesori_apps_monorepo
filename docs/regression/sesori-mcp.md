@@ -291,11 +291,14 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   and open To-do counts. Older apps skip the unknown event type.
 - Each answer or settle then tells the profile's orchestrator, resolved at that moment, in one
   `pagesAnswered{pageIds, todoIds}` notice carrying every answered page and settled To-do it has not heard yet: the
-  answers by page with their `for` agent tags, then the To-do outcomes (done, rejected or sent back to refine) with their notes, or a line that none was left. It steers into Sesori's
-  running turn where the harness can; on a harness that stops its turn, answers given during the turn arrive together
-  once it ends. Items are stamped `notifiedAt` only after the send, so a dropped notice goes out with the next answer
-  or at the next start, and a crash between the send and the stamp sends that notice again. Answers wait while the
-  profile has no orchestrator and reach the recovered one at the next start.
+  answers by page with their `for` agent tags, then the To-do outcomes (done or rejected) with their notes, or a line
+  that none was left. It steers into Sesori's running turn where the harness can; on a harness that stops its turn,
+  answers given during the turn arrive together once it ends. Items are stamped `notifiedAt` only after the send, so a
+  dropped notice goes out with the next answer or at the next start, and a crash between the send and the stamp sends
+  that notice again. Answers wait while the profile has no orchestrator and reach the recovered one at the next start.
+- Refine is not an outcome: the To-do stays open and Sesori gets its own `todoQuestion{todoId, todoTitle, question}`
+  notice, "You sent “<title>” back to refine", quoting the note or saying none was left, with the `question_revision`
+  to name in `update_todo`.
 - An urgent page or To-do sends one push titled `Sesori · <profile>` with the item title, event type
   `inbox_urgent`, collapsed per item; other priorities never push. A v1.16 app decodes the type as `unknown` and a tap
   just opens the app.

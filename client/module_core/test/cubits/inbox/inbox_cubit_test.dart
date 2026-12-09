@@ -521,6 +521,32 @@ void main() {
       expect(high.question, answer);
     });
 
+    test("Refine again after Sesori answered the same request shows it waiting, not the old answer", () async {
+      const earlier = SesoriInboxTodoQuestion.answered(question: "", askedAt: 1, reply: "Clearer now", answeredAt: 2);
+      final first = SesoriInbox(
+        pages: const [],
+        todos: [
+          _whenever,
+          _high.copyWith(question: earlier),
+        ],
+      );
+      final reload = Completer<ApiResponse<SesoriInbox>>();
+      var calls = 0;
+      when(() => inboxRepository.loadInbox(profileId: "main")).thenAnswer((_) {
+        calls++;
+        return calls == 1 ? Future.value(ApiResponse.success(first)) : reload.future;
+      });
+      when(
+        () => inboxRepository.askTodo(todoId: "high", question: ""),
+      ).thenAnswer((_) async => ApiResponse.success(const TodoSettleResult.accepted()));
+      final cubit = createCubit();
+      await pumpEventQueue();
+
+      expect(await cubit.refine(todoId: "high", note: ""), TodoRefineResult.sent);
+      final high = (cubit.state as InboxLoaded).openTodos.firstWhere((todo) => todo.id == "high");
+      expect(high.question, isA<SesoriInboxTodoQuestionAsked>().having((q) => q.question, "question", ""));
+    });
+
     test("Refine on a To-do settled meanwhile reports it settled, and a failure marks it failed", () async {
       when(
         () => inboxRepository.askTodo(
