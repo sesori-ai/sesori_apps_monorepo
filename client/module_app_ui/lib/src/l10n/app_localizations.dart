@@ -9133,7 +9133,7 @@ abstract class AppLocalizations {
   /// No description provided for @questionPageChanged.
   ///
   /// In en, this message translates to:
-  /// **'Sesori changed this page while you had it open. Check your answers and send again.'**
+  /// **'Sesori updated this page while you had it open. Your answers are kept; check them and send again.'**
   String get questionPageChanged;
 
   /// No description provided for @questionPageImageUnavailable.

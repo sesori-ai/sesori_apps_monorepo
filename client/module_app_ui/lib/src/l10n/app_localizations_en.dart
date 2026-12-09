@@ -5351,7 +5351,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get questionPageChanged =>
-      'Sesori changed this page while you had it open. Check your answers and send again.';
+      'Sesori updated this page while you had it open. Your answers are kept; check them and send again.';
 
   @override
   String get questionPageImageUnavailable => 'Image unavailable';
