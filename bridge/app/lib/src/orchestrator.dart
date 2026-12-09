@@ -1878,8 +1878,13 @@ class OrchestratorSession._({
     // off; the notice below asks the orchestrator to give them owners.
     await _legacyTaskAdoptionService.adoptPending();
     await Future.wait([
-      _sesoriAgentService.resumeOpeningNotices(agentId: null),
-      _sesoriMessageService.resumePending(agentId: null),
+      // Opening notices first, so no message reaches an agent that does not
+      // know who it is yet. ponytail: messages wait for every waiting notice,
+      // which only a crash between a handover and its notice leaves; order
+      // per agent if that ever delays messages noticeably.
+      _sesoriAgentService
+          .resumeOpeningNotices(agentId: null)
+          .then((_) => _sesoriMessageService.resumePending(agentId: null)),
       _workListService.resumePending(agentId: null),
       _inboxService.resumePending(),
       _legacyTaskAdoptionService.resumePending(),

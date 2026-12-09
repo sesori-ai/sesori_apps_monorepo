@@ -810,9 +810,13 @@ void main() {
     notices.hold = null;
     await service.resumeOpeningNotices(agentId: null);
     expect(notices.delivered.single.notice.summary, "Sesori made this conversation Docs");
+    // Once by the cut-off delivery, once more by the one at startup.
+    expect(plugin.releasedSessions, ["backend-plain", "backend-plain"]);
     expect(await agents.agentsAwaitingOpeningNotice(), isEmpty);
     await service.resumeOpeningNotices(agentId: null);
+    await service.resumeOpeningNotices(agentId: waiting.id);
     expect(notices.delivered, hasLength(1));
+    expect(plugin.releasedSessions, hasLength(2));
   });
 
   test("a paused agent gets its opening notice once it is resumed", () async {

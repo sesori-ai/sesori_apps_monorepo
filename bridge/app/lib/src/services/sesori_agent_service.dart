@@ -225,7 +225,8 @@ class SesoriAgentService({
         agents = await _agents.agentsAwaitingOpeningNotice();
       } else {
         final agent = await _agents.agentById(agentId: agentId);
-        agents = agent == null ? const [] : [agent];
+        final pending = agent == null ? null : await _agents.pendingOpeningNotice(agentId: agentId);
+        agents = agent == null || pending == null ? const [] : [agent];
       }
       await Future.wait([for (final agent in agents) _deliverOpeningNotice(agent: agent)]);
     } on Object catch (error, stackTrace) {
@@ -314,8 +315,11 @@ class SesoriAgentService({
     }
     if (agent.pause == null) throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.notPaused);
     await _agents.setPause(agentId: agent.id, pause: null);
-    unawaited(resumeOpeningNotices(agentId: agent.id));
-    unawaited(_messages.resumePending(agentId: agent.id));
+    // The opening notice first: a message must not reach an agent that does
+    // not know who it is yet.
+    unawaited(
+      resumeOpeningNotices(agentId: agent.id).then((_) => _messages.resumePending(agentId: agent.id)),
+    );
     unawaited(_work.resumePending(agentId: agent.id));
     return agent;
   }

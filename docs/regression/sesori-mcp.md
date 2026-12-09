@@ -658,7 +658,9 @@ task to its start and compare it with the app's view of the session. Use fixture
 - On the ACP harnesses (Oh My Pi, Grok, GitHub Copilot) and OpenCode, a session the bridge already drove before the
   handover keeps the tool list it fetched then, without the agent tools: `releaseSession` is a no-op there (ACP keeps
   every session in one shared agent process; OpenCode lists tools per folder), and the MCP server advertises
-  `listChanged: false` with no stream to push `notifications/tools/list_changed`.
+  `listChanged: false` with no stream to push `notifications/tools/list_changed`. On Claude Code, Pi and Codex a
+  process that holds work when the takeover notice goes out (a pending ScheduleWakeup, a queued prompt, a background
+  terminal) is kept, and the notice still goes out on it with the old tool list; it relists once that process ends.
 
 ## Harness Scope
 
