@@ -5252,6 +5252,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get questionPageWithdrawnTitle => 'Withdrawn by Sesori';
+
+  @override
+  String get questionPageOutcomeClose => 'Close';
+
+  @override
   String questionPageWithdrawn(String reason) {
     return 'Withdrawn by Sesori · $reason';
   }

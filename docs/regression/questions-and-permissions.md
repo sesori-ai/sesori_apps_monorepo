@@ -409,15 +409,15 @@ for a sub-agent's page.
   Every other outcome keeps the page open with its reason: a failed or invalid
   Submit, one refused because the page settled elsewhere, and an archived
   session's refusal.
-- Reject page settles the page as dismissed through `/question/reject`; it takes no note, because the agent's
-  reject carries none, and the page then reads "Rejected". Once
+- Reject page rejects the page through `/question/reject` (stored as the `dismissed` wire state); it takes no
+  note, because the agent's reject carries none, and the page then reads "Rejected". Once
   the bridge accepts it, the page slides down at once as it was, like an
   accepted Submit, and the "You closed … without answering" line confirms it.
-  A dismiss refused because the page settled elsewhere keeps the page open,
+  A reject refused because the page settled elsewhere keeps the page open,
   read-only. On a page with a pick, a typed answer or any note, Reject page
   first asks "Reject without sending your answers?" in a floating sheet whose
   question wraps rather than being cut, with Cancel and a destructive Reject;
-  Cancel leaves everything as it was. An untouched page dismisses in one tap. Close, Escape, Android back and a tap on the dimmed
+  Cancel leaves everything as it was. An untouched page is rejected in one tap. Close, Escape, Android back and a tap on the dimmed
   area only hide the page, so they never ask.
 - The first submit or dismiss on any surface wins. A page open on another
   surface turns read-only with that surface's own picks and "Answered on
@@ -432,7 +432,7 @@ for a sub-agent's page.
   page that is open when the session is archived, Submit and dismiss get the
   archived refusal (409). The app then looks the page up, the lookup reports it
   missing, and the page drops its draft and shows "This page is no longer
-  available." without a failure line. Answered and dismissed pages of an archived session still reopen
+  available." without a failure line. Answered and rejected pages of an archived session still reopen
   read-only from their transcript line.
 - An accepted Submit adds one Sesori Automation line, "You answered “Title”.",
   to the session that shows the page. A dismissal adds "You closed “Title”

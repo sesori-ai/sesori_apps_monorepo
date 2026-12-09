@@ -850,16 +850,28 @@ void main() {
     verify(() => cubit.dismiss(note: null)).called(1);
   });
 
-  for (final (reason, label) in [
-    (const PageRejected(note: "Not now"), "Rejected · Not now"),
-    (const PageWithdrawn(reason: "Answered in chat"), "Withdrawn by Sesori · Answered in chat"),
+  for (final (reason, label, full) in [
+    (const PageRejected(note: "Not now"), "Rejected · Not now", "Not now"),
+    (const PageWithdrawn(reason: "Answered in chat"), "Withdrawn by Sesori · Answered in chat", "Answered in chat"),
   ]) {
-    testWidgets("a page settled as ${reason.runtimeType} says so with its note or reason", (tester) async {
+    testWidgets("a page settled as ${reason.runtimeType} says so, and a tap shows the note or reason in full", (
+      tester,
+    ) async {
       await pumpScreen(
         tester,
         state: PageReadOnly(page: _questionsPage, draft: PageDraft.empty, reason: reason),
       );
       expect(find.text(label), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key("question-page-settled")));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<SelectableText>(find.byKey(const Key("question-page-outcome-text"))).data,
+        full,
+      );
+      await tester.tap(find.byKey(const Key("question-page-outcome-close")));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key("question-page-outcome-text")), findsNothing);
     });
   }
 

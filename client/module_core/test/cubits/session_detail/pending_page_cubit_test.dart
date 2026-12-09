@@ -590,6 +590,14 @@ void main() {
       expect((cubit.state as PageReadOnly).reason, isA<PageWithdrawn>());
     });
 
+    test("an already settled reject whose lookup has not caught up reads as rejected", () async {
+      source.outcome = const PageSubmitResult.alreadySettled();
+      final cubit = createNoted();
+      await editing(cubit);
+      await cubit.dismiss(note: null);
+      expect((cubit.state as PageReadOnly).reason, isA<PageRejected>());
+    });
+
     test("a reject reply this app doesn't know keeps the page editable with its draft", () async {
       source.outcome = const PageSubmitResult.unknown();
       final cubit = createNoted();

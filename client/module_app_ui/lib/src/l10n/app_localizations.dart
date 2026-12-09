@@ -8980,6 +8980,18 @@ abstract class AppLocalizations {
   /// **'Keep the note to {max} characters or fewer ({length} now)'**
   String questionPageRejectNoteTooLong(int max, int length);
 
+  /// Title of the sheet that shows in full why Sesori took a question page back. 'Sesori' is the product name.
+  ///
+  /// In en, this message translates to:
+  /// **'Withdrawn by Sesori'**
+  String get questionPageWithdrawnTitle;
+
+  /// Closes the sheet that shows a settled question page's full rejection note or withdrawal reason.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get questionPageOutcomeClose;
+
   /// How a question page settled when Sesori took it back before the user answered. 'Sesori' is the product name; the placeholder is Sesori's short reason.
   ///
   /// In en, this message translates to:

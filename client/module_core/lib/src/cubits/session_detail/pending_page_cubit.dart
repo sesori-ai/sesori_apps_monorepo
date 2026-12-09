@@ -104,7 +104,7 @@ class PendingPageCubit({
         case PageSubmitAccepted():
           _settleHere(from: current, action: PageAction.submit);
         case PageSubmitAlreadySettled():
-          await _settledElsewhere(from: current);
+          await _settledElsewhere(from: current, fallback: const PageAnsweredElsewhere());
         case PageSubmitInvalid(:final questionIds):
           emit(
             _editing(
@@ -143,7 +143,7 @@ class PendingPageCubit({
         case PageSubmitAccepted():
           _settleHere(from: current, action: PageAction.dismiss);
         case PageSubmitAlreadySettled():
-          await _settledElsewhere(from: current);
+          await _settledElsewhere(from: current, fallback: const PageRejected(note: null));
         // A reject names no questions, so neither is an answer the reject
         // route gives: the app is older than the bridge, as with an unknown
         // reply. The page stays editable with its draft.
@@ -227,9 +227,9 @@ class PendingPageCubit({
 
   /// The bridge refused the submit or reject because the page settled
   /// elsewhere: look it up to show how, since it may have been answered,
-  /// rejected or withdrawn. Without a settled lookup, it reads as answered
-  /// elsewhere.
-  Future<void> _settledElsewhere({required PageEditing from}) async {
+  /// rejected or withdrawn. Without a settled lookup, it reads as [fallback]:
+  /// what the refused action was doing.
+  Future<void> _settledElsewhere({required PageEditing from, required PageReadOnlyReason fallback}) async {
     try {
       final response = await _source.lookup();
       if (isClosed) return;
@@ -252,7 +252,7 @@ class PendingPageCubit({
       if (isClosed) return;
       logw("Failed to look page ${_source.pageId} up after it settled elsewhere", error);
     }
-    _settle(page: from.page, draft: from.draft, reason: const PageAnsweredElsewhere());
+    _settle(page: from.page, draft: from.draft, reason: fallback);
   }
 
   /// A reconnect may have missed the page settling, so an open page asks again.
