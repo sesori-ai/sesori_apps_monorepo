@@ -8,6 +8,7 @@ import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../core/widgets/desktop_connection_pill_slot.dart";
+import "../../core/widgets/desktop_expansion.dart";
 import "../../core/widgets/desktop_page_toolbar.dart";
 
 /// Makes the cubit of one opening of a session's side-chat panel.
@@ -69,17 +70,13 @@ const double _minHeightAboveComposer = 300;
 /// How far the panel travels to clear the window's edge, its shadow included.
 const double _travel = DesktopSideChatPanelHost.width + _inset + 48;
 
-// Sesori's panel's timing and curve, so the two panels move alike.
-const _openDuration = Duration(milliseconds: 200);
-const _closeDuration = Duration(milliseconds: 180);
-const _curve = Cubic(0.25, 0.55, 0.2, 1);
-
 /// One opening of the panel. Its cubit lives until the panel has slid away.
 typedef _Opening = ({Key key, String pluginId, SideChatCubit Function() createCubit});
 
 class _DesktopSideChatPanelHostState() extends State<DesktopSideChatPanelHost> with SingleTickerProviderStateMixin {
   late final AnimationController _slide = AnimationController(vsync: this)..addStatusListener(_onSlideStatus);
-  late final Animation<double> _shown = CurvedAnimation(parent: _slide, curve: _curve)..addListener(_coverPage);
+  late final Animation<double> _shown = CurvedAnimation(parent: _slide, curve: DesktopExpansionAnimator.slideCurve)
+    ..addListener(_coverPage);
   late final DesktopTrailingPanelCover _cover;
 
   /// Whether the page is on top, and so the one the pill keeps clear of.
@@ -169,13 +166,14 @@ class _DesktopSideChatPanelHostState() extends State<DesktopSideChatPanelHost> w
   }
 
   void _slideTo({required bool shown}) {
-    // A keyboard shortcut is answered at once, as Sesori's panel's are.
-    if (prefersReducedMotion(context) || pregoActivatedByKeyboard) {
+    // Sesori's panel's timing, so the two panels move alike.
+    final duration = DesktopExpansionAnimator.slideDuration(context: context, toShown: shown);
+    if (duration == Duration.zero) {
       _slide.value = shown ? 1 : 0;
     } else if (shown) {
-      _slide.animateTo(1, duration: _openDuration);
+      _slide.animateTo(1, duration: duration);
     } else {
-      _slide.animateBack(0, duration: _closeDuration);
+      _slide.animateBack(0, duration: duration);
     }
   }
 
