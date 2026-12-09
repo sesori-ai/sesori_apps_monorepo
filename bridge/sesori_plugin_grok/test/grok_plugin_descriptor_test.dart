@@ -15,6 +15,20 @@ void main() {
       values: {GrokPluginDescriptor.binOption: GrokBinary.defaultBinary},
     );
 
+    test("names the sessions folder under the home directory, and nothing while it is missing", () async {
+      final home = Directory.systemTemp.createTempSync("grok-history-");
+      addTearDown(() => home.deleteSync(recursive: true));
+      final environment = {"HOME": home.path};
+      const descriptor = GrokPluginDescriptor();
+
+      expect(await descriptor.sessionHistoryStore(config: config, environment: environment), isNull);
+
+      final sessions = Directory("${home.path}/.grok/sessions")..createSync(recursive: true);
+      final store = await descriptor.sessionHistoryStore(config: config, environment: environment);
+      expect(store?.path, sessions.path);
+      expect(store?.layout, contains("updates.jsonl holds the conversation"));
+    });
+
     test("pins direct-CLI identity and capability facts", () {
       const descriptor = GrokPluginDescriptor();
       expect(descriptor.id, "grok");

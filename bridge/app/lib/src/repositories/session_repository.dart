@@ -1107,6 +1107,10 @@ class SessionRepository({
   /// `agent-tools` setting is on.
   bool sesoriToolsSupported({required String pluginId}) => _runtime.injectsSesoriTools(pluginId: pluginId);
 
+  /// Where each harness keeps its session history on this computer, for
+  /// Sesori's first-run scan.
+  Future<List<HarnessSessionHistoryStore>> sessionHistoryStores() => _runtime.sessionHistoryStores();
+
   /// Whether [pluginId]'s history may be imported while a session runs a turn.
   bool replaysHistoryDuringTurn({required String pluginId}) => _runtime.replaysHistoryDuringTurn(pluginId: pluginId);
 

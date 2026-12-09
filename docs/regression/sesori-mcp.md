@@ -107,6 +107,22 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   through its existing `skill_id`, keep proposing the agents, duties and work that close the gap, propose new agents
   and duties on a question page and create them only once the user approves (work for existing agents needs no
   approval), and ask about priorities, constraints and deadlines instead of guessing.
+- A new profile's orchestrator (first setup and `addProfile`) gets an opening notice whose guidance is the role line
+  plus a first run. Sesori files one question page with one single-choice question, "Learn from my past sessions" or
+  "Start fresh", that says what a scan reads and that it stays on this computer (the harness's model provider sees
+  what is read, as in any session), and it reads nothing before the user picks the scan. First setup suggests the
+  scan; a later profile suggests "Start fresh", and its scan picks only the sessions whose project folder fits the
+  profile's name, by folder alone, before reading any. "Start fresh" goes straight to the playbook. The scan posts one
+  chat line, reads through subagents about the first user message of each session from the last 35 days, saves a
+  `work-index` skill (projects with folders, recurring work, open threads), drafts a success definition per main
+  project, and files one page proposing a team, its duties and those definitions; no agent or duty exists before the
+  user approves. The stores come from each harness's descriptor (`sessionHistoryStore`), resolved as the harness
+  resolves them and listed with their absolute paths only when they exist: Claude Code's `projects` folder
+  (`CLAUDE_CONFIG_DIR`), Codex's `sessions` (`CODEX_HOME`), OpenCode's database (`OPENCODE_DB`, `XDG_DATA_HOME`, none
+  in attach mode or for a custom channel's binary), Pi's `sessions` (`PI_CODING_AGENT_SESSION_DIR`,
+  `PI_CODING_AGENT_DIR`, the agent settings' `sessionDir`; its layout tells Sesori to check each project's
+  `.pi/settings.json` for a `sessionDir` of its own) and Grok's `~/.grok/sessions`. With no store, the first run skips the question and starts
+  fresh. A recovered orchestrator's notice has no first run.
 - Skills live at `<home>/.sesori/profiles/<profile>/learning/skills/<id>/SKILL.md`: YAML frontmatter (name,
   description, `scope: everyone|sesori|agent`, `agents`, `learnedBy`, `createdAt`) and the text, 8 KB at most. The id
   is a slug of the name, unique per profile; a file that does not parse is skipped. An `everyone` skill loads for the

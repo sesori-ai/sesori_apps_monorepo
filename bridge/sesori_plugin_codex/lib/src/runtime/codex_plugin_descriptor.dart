@@ -232,6 +232,19 @@ class const CodexPluginDescriptor({
     rolloutApi: CodexRolloutApi(environment: environment),
   ).readSessionActivity(sessionId: sessionId);
 
+  @override
+  Future<PluginSessionHistoryStore?> sessionHistoryStore({
+    required PluginConfig config,
+    required Map<String, String> environment,
+  }) async {
+    final sessions = CodexRolloutApi(environment: environment).sessionsDirectory;
+    if (sessions == null || !io.Directory(sessions).existsSync()) return null;
+    return PluginSessionHistoryStore(
+      path: sessions,
+      layout: "one JSONL rollout per session under YYYY/MM/DD folders; its first line holds the session's folder",
+    );
+  }
+
   String? _explicitBin({required PluginConfig config}) {
     final value = config.value("bin")?.trim();
     if (value == null || value.isEmpty || value == "codex") return null;
