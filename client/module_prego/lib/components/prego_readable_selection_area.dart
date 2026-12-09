@@ -322,24 +322,27 @@ class _RenderGesturesOnlyOnNestedAreas({
     return true;
   }
 
-  /// What a press on [entries] is: this area's to select when it lands on a
-  /// nested area or, on a page, on text a selection reaches; another outermost
-  /// area's, an island's, when it lands in one; blank otherwise.
+  /// What a press on [entries], deepest first, is: this area's to select when
+  /// it lands on a nested area or, on a page, on text a selection reaches;
+  /// another outermost area's, an island's, when it lands on that area's text
+  /// or the island is a page, which clears this one on its own blank click;
+  /// blank otherwise, as between a transcript's messages.
   _Press _pressOn({required Iterable<HitTestEntry> entries}) {
-    var press = _Press.blank;
+    var onNested = false;
+    var onText = false;
     for (final entry in entries) {
       switch (entry.target) {
-        case _RenderGesturesOnlyOnNestedAreas():
-          return _Press.island;
+        case final _RenderGesturesOnlyOnNestedAreas island:
+          return onNested || onText || island._page ? _Press.island : _Press.blank;
         case RenderMetaData(:final metaData) when identical(metaData, _nestedAreaMark):
-          press = _Press.selects;
+          onNested = true;
         // A control's label under a [SelectionContainer.disabled] has no
         // registrar.
-        case RenderParagraph(:final registrar) when _page && registrar != null:
-          press = _Press.selects;
+        case RenderParagraph(:final registrar) when registrar != null:
+          onText = true;
       }
     }
-    return press;
+    return onNested || (_page && onText) ? _Press.selects : _Press.blank;
   }
 
   @override

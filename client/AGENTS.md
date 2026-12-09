@@ -213,7 +213,7 @@ Every new widget follows these two rules:
     `PregoReadableSelectionArea(page: true)`, and so do pointer dialogs
     (`showPregoModal`, `showPregoModalRoute`) and the Settings window, so their
     text is selectable without per-widget wrapping. A click on blank space
-    clears the selection, the enclosing page's too when it lands in an island.
+    clears the selection, the enclosing page's too when it lands on an island's blank space.
     Controls stay out, or their label would be copied and
     show the text cursor over the hand, and a disabled or loading control's
     label stays out too: the shared tappable primitives and

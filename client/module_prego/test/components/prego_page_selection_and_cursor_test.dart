@@ -595,54 +595,61 @@ void main() {
       expect(await _copyAll(tester: tester), "Page text");
     }, variant: desktop);
 
-    testWidgets("a click on an island page's blank space clears the page around it too", (tester) async {
-      await tester.pumpWidget(
-        _harness(
-          child: const PregoReadableSelectionArea(
-            page: true,
-            child: SizedBox(
-              width: 400,
-              height: 300,
-              child: Column(
-                children: [
-                  Text("Selectable words on the page", key: Key("text")),
-                  // A Settings tab page, under the window's area.
-                  Expanded(
-                    child: SelectionContainer.disabled(
-                      child: PregoReadableSelectionArea(
-                        page: true,
-                        child: Column(
-                          children: [
-                            Text("Island words"),
-                            Expanded(
-                              child: ColoredBox(
-                                color: Color(0x00000000),
-                                child: SizedBox.expand(key: Key("blank")),
-                              ),
+    // A Settings tab page, or a transcript, under the window's area.
+    for (final islandPage in [true, false]) {
+      // A transcript's messages are areas nested in its own.
+      testWidgets("a click on blank space in an island${islandPage ? " page" : ""} clears the page around it too", (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          _harness(
+            child: PregoReadableSelectionArea(
+              page: true,
+              child: SizedBox(
+                width: 400,
+                height: 300,
+                child: Column(
+                  children: [
+                    const Text("Selectable words on the page", key: Key("text")),
+                    Expanded(
+                      child: SelectionContainer.disabled(
+                        child: PregoReadableSelectionArea(
+                          page: islandPage,
+                          child: const PregoSelectionOnlyInNestedAreas(
+                            child: Column(
+                              children: [
+                                PregoReadableSelectionArea(child: Text("Island words")),
+                                Expanded(
+                                  child: ColoredBox(
+                                    color: Color(0x00000000),
+                                    child: SizedBox.expand(key: Key("blank")),
+                                  ),
+                                ),
+                              ],
                             ),
-                          ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-      );
-      await tester.pump();
-      final mouse = await _mouse(tester: tester);
-      await _mouseDrag(
-        tester: tester,
-        from: tester.getTopLeft(find.byKey(const Key("text"))) + const Offset(2, 8),
-        by: const Offset(120, 0),
-      );
-      expect(_selectedText(tester: tester), isNotEmpty);
+        );
+        await tester.pump();
+        final mouse = await _mouse(tester: tester);
+        await _mouseDrag(
+          tester: tester,
+          from: tester.getTopLeft(find.byKey(const Key("text"))) + const Offset(2, 8),
+          by: const Offset(120, 0),
+        );
+        expect(_selectedText(tester: tester), isNotEmpty);
 
-      await _click(tester: tester, mouse: mouse, finder: find.byKey(const Key("blank")));
-      expect(_selectedText(tester: tester), isEmpty);
-    }, variant: desktop);
+        await _click(tester: tester, mouse: mouse, finder: find.byKey(const Key("blank")));
+        expect(_selectedText(tester: tester), isEmpty);
+      }, variant: desktop);
+    }
 
     testWidgets("a horizontal drag handler on the page keeps its drag", (tester) async {
       var dragged = 0.0;
