@@ -532,6 +532,7 @@ These PRs are almost all deletions, and several are well over 1,500 lines (`sess
   - Enforced across check-ins, wake-ups and turns.
   - Replaces the count cap.
 - **Remove 1.x-only code** with a separate plan driven by `CLEANUP.md`.
+- **Agents message each other directly** (user, 2026-12-09), after steps 25-33: an agent-to-agent message tool. Each message shows in both agents' Messages tabs and in Sesori's feed, so the user and Sesori still see everything.
 - **Change an agent's or Sesori's harness through a compressed handoff.** History shows "Harness changed to X", earlier history stays visible, and it works when the old harness is down.
   - Reuse only `SessionSendService`'s transcript saving and delivery. Write the summary in a one-off compress session on the *new* harness.
   - Source: `chat_history.db` from the last compaction onward. Use the old plugin's history only to fill gaps (`syncedAt` null).
