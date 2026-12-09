@@ -51,8 +51,9 @@ class SesoriPullRequestsCubit({
   /// load failed while a list kept showing, for the page to say so; a failed
   /// first load shows as [SesoriPullRequestsLoadFailed] instead.
   Future<bool> refresh() {
-    if (state case SesoriPullRequestsLoadFailed(:final showedTab))
+    if (state case SesoriPullRequestsLoadFailed(:final showedTab)) {
       emit(SesoriPullRequestsState.loading(showedTab: showedTab));
+    }
     return _load();
   }
 
