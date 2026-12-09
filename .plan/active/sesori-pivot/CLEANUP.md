@@ -151,7 +151,7 @@ Each entry: what it is, where it lives, and why it is still needed.
   `BoolPreferenceKey.archiveAfterSend`), `SessionSendTracker`, the cubit,
   service, repository and API calls, `SendToSessionResult` and the
   `session_sent_to_session` event. What it kept, because the full agent
-  transcript view (feature 15) and the bridge's merges still need them: the
+  transcript view (deferred) and the bridge's merges still need them: the
   handoff marker and card in transcripts (`transcript_handoffs.dart`,
   `HandoffMarkerRow`, `HandoffCard`, the "Handoff summary" sheet,
   `handoff_session_link.dart`), and the session row's "Merging into …" state
