@@ -16,6 +16,9 @@ class ProjectListCubit({required final ProjectInventoryService _inventoryService
 
   Future<void> reconnectBridge() => _inventoryService.reconnectBridge();
 
+  /// Reloads the projects if their last load failed.
+  Future<void> refreshIfFailed() => _inventoryService.refreshIfFailed();
+
   void reportNeedHelpMenuOpened({required OnboardingSurface surface}) =>
       _inventoryService.reportNeedHelpMenuOpened(surface: surface);
 

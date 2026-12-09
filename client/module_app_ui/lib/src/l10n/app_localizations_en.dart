@@ -2550,9 +2550,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get voiceRecordingLimitReached => 'Recording limit reached (15 minutes)';
 
   @override
-  String get hide => 'Hide';
-
-  @override
   String get questionReplyFailed => 'Failed to send answer. Please try again.';
 
   @override
@@ -2574,9 +2571,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String permissionBannerMultiple(int count) {
     return '$count pending permission requests';
   }
-
-  @override
-  String get rename => 'Rename';
 
   @override
   String get renameSave => 'Save';
@@ -3096,7 +3090,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get harnessesStatusRunning => 'Running';
 
   @override
-  String get projectPickerNoProject => 'No project';
+  String get projectNoProjectName => 'No project';
 
   @override
   String get archivedSessionsToday => 'Today';

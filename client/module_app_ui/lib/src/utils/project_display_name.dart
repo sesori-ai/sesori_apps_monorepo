@@ -6,6 +6,6 @@ import "../l10n/app_localizations.dart";
 /// folderless sessions, otherwise its [projectOwnName], the one a session
 /// list's search matches.
 String projectDisplayName({required AppLocalizations loc, required ProjectSummary project}) {
-  if (project.kind == ProjectKind.scratch) return loc.projectPickerNoProject;
+  if (project.kind == ProjectKind.scratch) return loc.projectNoProjectName;
   return projectOwnName(project: project) ?? loc.projectListDefaultName;
 }

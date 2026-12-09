@@ -4384,12 +4384,6 @@ abstract class AppLocalizations {
   /// **'Recording limit reached (15 minutes)'**
   String get voiceRecordingLimitReached;
 
-  /// Label on the swipe-revealed hide button of a project row. Kept short — the button is a compact pill.
-  ///
-  /// In en, this message translates to:
-  /// **'Hide'**
-  String get hide;
-
   /// No description provided for @questionReplyFailed.
   ///
   /// In en, this message translates to:
@@ -4431,12 +4425,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count} pending permission requests'**
   String permissionBannerMultiple(int count);
-
-  /// No description provided for @rename.
-  ///
-  /// In en, this message translates to:
-  /// **'Rename'**
-  String get rename;
 
   /// No description provided for @renameSave.
   ///
@@ -5278,11 +5266,11 @@ abstract class AppLocalizations {
   /// **'Running'**
   String get harnessesStatusRunning;
 
-  /// Name of the project that holds sessions started without a project folder: the button pinned below the project pickers' lists, the new-session project chip, and the home's title while filtered to it.
+  /// Name of the project that holds sessions started without a project folder, as the pull request list and the desktop sidebar show it.
   ///
   /// In en, this message translates to:
   /// **'No project'**
-  String get projectPickerNoProject;
+  String get projectNoProjectName;
 
   /// Date heading shared by regular and archived session lists.
   ///

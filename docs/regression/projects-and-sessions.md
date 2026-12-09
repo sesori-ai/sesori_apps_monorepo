@@ -7,8 +7,9 @@
 >
 > Step 26 removed projects from the app: the project picker, Add project (folder browser, new folder, Git setup),
 > project rename and hide, and Settings › Projects on phone and desktop. The bridge's project and filesystem routes
-> stay for v1.16 apps, and the app still loads the project inventory for the session page, desktop search and the
-> pull request list.
+> stay for v1.16 apps, and the app still loads the project inventory for the home's computer status, the session
+> page, desktop search and the pull request list. Treat the opening, renaming, hiding and adding of projects
+> described below as 1.x only; step 32 rewrites them.
 
 ## Capability
 
@@ -1222,21 +1223,13 @@ session in the same folder. Delete the disposable scratch sessions afterwards.
   `bridge/app/lib/src/services/catalog_import_service.dart`, and catalog and
   session handlers in `bridge/app/lib/src/routing/`
 - Contract: `bridge/sesori_plugin_interface/lib/src/bridge_plugin.dart`
-- Client presentation and scanning: `client/module_app_ui/lib/src/features/home/`,
-  `client/app/lib/features/home/`,
-  `client/module_app_ui/lib/src/features/project_list/`,
-  `client/module_app_ui/lib/src/features/session_list/`,
+- Client presentation and scanning: `client/module_app_ui/lib/src/features/session_list/`,
   `client/module_app_ui/lib/src/features/session_detail/`,
-  `client/module_app_ui/lib/src/features/new_session/`,
-  `client/module_app_ui/lib/src/widgets/session_sidebar/`,
-  `client/desktop/lib/features/new_session/`,
   `client/desktop/lib/features/sessions/`,
-  `client/module_app_ui/lib/src/widgets/catalog_scan_row.dart`,
   `client/module_core/lib/src/services/catalog_rescan_service.dart`,
   `client/module_core/lib/src/services/project_inventory_service.dart`,
   `client/module_core/lib/src/cubits/project_inventory/project_list_cubit.dart`,
   `client/module_core/lib/src/services/session_window_service.dart`,
-  `client/module_core/lib/src/cubits/all_sessions/`,
   `client/module_prego/lib/components/lists/prego_animated_sliver_list.dart`, and
   `client/module_prego/lib/components/navigation/prego_sliver_refresh_control.dart`
 - Session pages and shared rules: `bridge/app/lib/src/routing/get_session_page_handler.dart`,
@@ -1268,8 +1261,6 @@ session in the same folder. Delete the disposable scratch sessions afterwards.
   `client/module_core/test/services/session_action_service_test.dart`,
   `client/module_prego/test/interactions/prego_swipe_actions_test.dart`,
   `client/module_prego/test/components/prego_sliver_refresh_control_test.dart`,
-  `client/module_app_ui/test/widgets/catalog_scan_row_test.dart`,
-  `client/module_app_ui/test/features/project_list/add_project_dialog_test.dart`,
   `client/module_app_ui/test/features/session_list/`,
   `shared/sesori_shared/test/search/title_matcher_test.dart`,
   `bridge/app/test/bridge/routing/get_session_page_handler_test.dart`,
@@ -1279,15 +1270,9 @@ session in the same folder. Delete the disposable scratch sessions afterwards.
   `bridge/app/test/drift/default/session_pin_order_migration_test.dart`,
   `shared/sesori_shared/test/models/session_pin_order_calculator_test.dart`,
   `client/module_core/test/services/session_window_service_test.dart`,
-  `client/module_core/test/cubits/all_sessions/all_sessions_cubit_test.dart`,
   `client/module_prego/test/components/prego_animated_sliver_list_test.dart`,
-  `client/module_app_ui/test/features/project_list/project_path_labels_test.dart`,
-  `client/app/test/features/home/home_catalog_scan_test.dart`,
-  `client/app/test/features/home/bridge_offline_view_test.dart`,
-  `client/module_app_ui/test/widgets/other_computers_card_test.dart`,
-  `client/desktop/test/core/routing/desktop_router_test.dart`,
-  `client/desktop/test/features/new_session/desktop_new_session_screen_test.dart`, and
-  `client/desktop/test/features/home/desktop_home_pane_test.dart`
+  `client/module_app_ui/test/widgets/other_computers_card_test.dart`, and
+  `client/desktop/test/core/routing/desktop_router_test.dart`
 - Client row swipe behavior:
   `client/module_prego/lib/interactions/prego_swipe_actions.dart`
 - Plans (discovery only): `.plan/completed/multi-plugin-release-prep`,

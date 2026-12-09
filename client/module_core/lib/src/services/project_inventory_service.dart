@@ -26,6 +26,12 @@ import "sse_event_tracker.dart";
 @visibleForTesting
 const initialProjectLoadConnectionWaitTimeout = Duration(seconds: 15);
 
+/// The waits before each automatic reload after a load fails while the bridge
+/// stays reachable. No project screen offers a retry any more, so without these
+/// the list stays failed until the connection changes.
+@visibleForTesting
+const failedLoadRetryDelays = [Duration(seconds: 2), Duration(seconds: 10), Duration(seconds: 30)];
+
 enum _ProjectFetchOutcome() {
   applied,
   failed,
@@ -247,6 +253,8 @@ class ProjectInventoryService({
   void _onConnectionStatusChanged(ConnectionStatus status) {
     logd("[ProjectList] connection status: ${status.runtimeType}");
     if (_state.isClosed) return;
+    // A connection change drives its own reload, which starts the retries over.
+    _cancelFailedLoadRetries();
     if (_targetChange.changed(status: status)) {
       // Another computer: supersede reads from the previous one and load the
       // new list exactly as a first load does, waiting for its connection.
@@ -432,6 +440,37 @@ class ProjectInventoryService({
     }
   }
 
+  /// The pending automatic reload after a failed load, and how many have run.
+  Timer? _failedLoadRetry;
+  int _failedLoadRetryCount = 0;
+
+  /// Reloads after [failedLoadRetryDelays]'s next wait, if the list is still
+  /// failed then; after the last one the list stays failed until the connection
+  /// changes or someone refreshes.
+  void _scheduleFailedLoadRetry() {
+    _failedLoadRetry?.cancel();
+    final delay = failedLoadRetryDelays.elementAtOrNull(_failedLoadRetryCount);
+    if (delay == null) return;
+    _failedLoadRetryCount++;
+    _failedLoadRetry = Timer(delay, () {
+      _failedLoadRetry = null;
+      if (_state.isClosed || state is! ProjectListFailed) return;
+      unawaited(_fetchProjects(silent: false, catalogRefresh: false));
+    });
+  }
+
+  void _cancelFailedLoadRetries() {
+    _failedLoadRetry?.cancel();
+    _failedLoadRetry = null;
+    _failedLoadRetryCount = 0;
+  }
+
+  /// Reloads a failed list now; does nothing otherwise.
+  Future<void> refreshIfFailed() async {
+    if (state is! ProjectListFailed) return;
+    await refreshProjects();
+  }
+
   /// In-flight silent refresh, used for coalescing.
   Future<_ProjectFetchOutcome>? _activeRefresh;
 
@@ -560,6 +599,7 @@ class ProjectInventoryService({
             occurredAtUtc: DateTime.now().toUtc(),
           );
           _consumeCatalogChangesThrough(generation: catalogChangeGeneration);
+          _cancelFailedLoadRetries();
           didApplySnapshot = true;
           return _ProjectFetchOutcome.applied;
 
@@ -593,6 +633,7 @@ class ProjectInventoryService({
             loge("Project list load failed", error);
             _loadedStateAnalyticsReporter.clearCurrentOccurrence();
             _emit(state: ProjectListState.failed(reason: error.remoteFailureReason));
+            _scheduleFailedLoadRetry();
           }
           return _ProjectFetchOutcome.failed;
       }
@@ -666,6 +707,7 @@ class ProjectInventoryService({
   void _emit({required ProjectListState state}) => _state.add(state);
 
   Future<void> dispose() async {
+    _failedLoadRetry?.cancel();
     await _state.close();
     await _subscriptions.dispose();
     await _loadedStateAnalyticsReporter.close();

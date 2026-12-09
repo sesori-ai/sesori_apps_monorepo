@@ -1,6 +1,7 @@
 import "dart:async";
 
 import "package:bloc_test/bloc_test.dart";
+import "package:fake_async/fake_async.dart";
 import "package:mocktail/mocktail.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_auth/sesori_auth.dart";
@@ -634,6 +635,83 @@ void main() {
         isA<ProjectListFailed>(),
       ],
     );
+
+    test("a failed load retries on its own with growing waits, then stops", () {
+      fakeAsync((async) {
+        when(() => mockProjectRepository.listProjects()).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+        final inventory = buildInventory();
+        async.flushMicrotasks();
+        verify(() => mockProjectRepository.listProjects()).called(1);
+
+        for (final delay in failedLoadRetryDelays) {
+          async.elapse(delay - const Duration(milliseconds: 1));
+          verifyNever(() => mockProjectRepository.listProjects());
+          async.elapse(const Duration(milliseconds: 1));
+          verify(() => mockProjectRepository.listProjects()).called(1);
+          expect(inventory.state, isA<ProjectListFailed>());
+        }
+
+        async.elapse(const Duration(hours: 1));
+        verifyNever(() => mockProjectRepository.listProjects());
+      });
+    });
+
+    test("an automatic retry that succeeds loads the list", () {
+      fakeAsync((async) {
+        var calls = 0;
+        when(() => mockProjectRepository.listProjects()).thenAnswer(
+          (_) async =>
+              ++calls == 1 ? ApiResponse.error(ApiError.generic()) : ApiResponse.success(Projects(data: [projectA])),
+        );
+        final inventory = buildInventory();
+        async.flushMicrotasks();
+        expect(inventory.state, isA<ProjectListFailed>());
+
+        async.elapse(failedLoadRetryDelays.first);
+        expect(inventory.state, isA<ProjectListLoaded>());
+        async.elapse(const Duration(hours: 1));
+        expect(calls, 2);
+      });
+    });
+
+    test("a connection change cancels the pending retry and reloads by itself", () {
+      fakeAsync((async) {
+        var calls = 0;
+        when(() => mockProjectRepository.listProjects()).thenAnswer(
+          (_) async =>
+              ++calls == 1 ? ApiResponse.error(ApiError.generic()) : ApiResponse.success(Projects(data: [projectA])),
+        );
+        final inventory = buildInventory();
+        async.flushMicrotasks();
+        expect(inventory.state, isA<ProjectListFailed>());
+
+        statusController.add(const ConnectionStatus.reconnecting(config: _connectionConfig));
+        async.elapse(const Duration(hours: 1));
+        expect(calls, 1);
+
+        statusController.add(_connectedStatus);
+        async.flushMicrotasks();
+        expect(calls, 2);
+        expect(inventory.state, isA<ProjectListLoaded>());
+      });
+    });
+
+    test("refreshIfFailed reloads a failed list and leaves a loaded one alone", () async {
+      var calls = 0;
+      when(() => mockProjectRepository.listProjects()).thenAnswer(
+        (_) async =>
+            ++calls == 1 ? ApiResponse.error(ApiError.generic()) : ApiResponse.success(Projects(data: [projectA])),
+      );
+      final cubit = buildCubit();
+      addTearDown(cubit.close);
+      await pumpEventQueue();
+      expect(cubit.state, isA<ProjectListFailed>());
+
+      await cubit.refreshIfFailed();
+      expect(cubit.state, isA<ProjectListLoaded>());
+      await cubit.refreshIfFailed();
+      expect(calls, 2);
+    });
 
     // -------------------------------------------------------------------------
     // Bridge-disconnected onboarding

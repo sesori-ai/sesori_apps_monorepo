@@ -1148,23 +1148,17 @@ startup-extension file failure, retry once the filesystem is usable.
   `shared/sesori_shared/lib/src/models/sesori/session_options_error_response.dart`
 - Client: `client/module_core/lib/src/services/session_selection_calculator.dart`
   (the single owner of selection reconciliation),
-  `client/module_core/lib/src/services/new_session_options_service.dart`,
   `client/module_core/lib/src/services/fast_mode_toggle_calculator.dart`,
   `client/module_core/lib/src/services/model_orbits_calculator.dart`,
   `client/module_core/lib/src/utils/model_filter/default_model_selector.dart`,
   `client/module_app_ui/lib/src/features/session_detail/widgets/model_effort/`,
   `client/module_app_ui/lib/src/features/session_detail/widgets/agent_model_buttons.dart`,
-  `client/module_core/lib/src/services/session_detail_load_service.dart`,
-  `client/module_core/lib/src/cubits/session_detail/session_detail_cubit.dart`,
-  `client/module_app_ui/lib/src/features/new_session/`,
-  `client/app/lib/features/new_session/new_session_screen.dart`, and
-  `client/desktop/lib/features/new_session/desktop_new_session_screen.dart`
+  `client/module_core/lib/src/services/session_detail_load_service.dart`, and
+  `client/module_core/lib/src/cubits/session_detail/session_detail_cubit.dart`
 - Client tests: `client/module_app_ui/test/features/session_detail/widgets/agent_model_buttons_test.dart`,
   `client/module_app_ui/test/features/session_detail/widgets/model_effort/`,
   `client/module_core/test/services/model_orbits_calculator_test.dart`,
   `client/module_core/test/utils/model_filter/default_model_selector_test.dart`,
-  `client/app/test/features/new_session/new_session_screen_test.dart`,
-  `client/desktop/test/features/new_session/desktop_new_session_screen_test.dart`,
   `client/desktop/test/core/routing/desktop_router_test.dart`, and, for read-only run details,
   `client/app/test/features/session_detail/widgets/session_detail_body_test.dart`,
   `client/desktop/test/features/sessions/desktop_session_detail_screen_test.dart` and

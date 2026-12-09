@@ -1861,10 +1861,6 @@
   "voiceErrorSavedRecordingMissing": "The saved recording is no longer available. Record again or type instead.",
   "voiceErrorNotAuthenticated": "Sign in to use voice input",
   "voiceRecordingLimitReached": "Recording limit reached (15 minutes)",
-  "hide": "Hide",
-  "@hide": {
-    "description": "Label on the swipe-revealed hide button of a project row. Kept short — the button is a compact pill."
-  },
   "questionReplyFailed": "Failed to send answer. Please try again.",
   "questionRejectFailed": "Failed to reject question. Please try again.",
   "permissionReplyFailed": "Failed to send permission response. Please try again.",
@@ -1879,7 +1875,6 @@
       }
     }
   },
-  "rename": "Rename",
   "renameSave": "Save",
   "sessionDetailArchivedNotice": "This session is archived and read-only.",
   "sessionDetailCannotContinueTitle": "Can't continue this session",
@@ -2220,8 +2215,8 @@
   "harnessesForceRestartAction": "Force restart",
   "harnessesStatusIdle": "Idle",
   "harnessesStatusRunning": "Running",
-  "projectPickerNoProject": "No project",
-  "@projectPickerNoProject": {"description": "Name of the project that holds sessions started without a project folder: the button pinned below the project pickers' lists, the new-session project chip, and the home's title while filtered to it."},
+  "projectNoProjectName": "No project",
+  "@projectNoProjectName": {"description": "Name of the project that holds sessions started without a project folder, as the pull request list and the desktop sidebar show it."},
   "archivedSessionsToday": "Today",
   "@archivedSessionsToday": {"description": "Date heading shared by regular and archived session lists."},
   "archivedSessionsYesterday": "Yesterday",

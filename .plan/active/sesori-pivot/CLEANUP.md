@@ -202,22 +202,25 @@ Each entry: what it is, where it lives, and why it is still needed.
   28–31).
 - `SessionLaunchService`, `SessionLaunchCubit` and `SessionLaunchFailureAlerts`
   (`client/module_core` `services/session_launch_service.dart` and
-  `cubits/session_launch`, with `NewSessionSelectionTracker`,
+  `cubits/session_launch`, `client/module_app_ui`
+  `widgets/session_launch_failure_alerts.dart`, with `NewSessionSelectionTracker`,
   `NewSessionBackendScope` and `NewSessionSubmissionSnapshot`, whose writers
   `recordAgent`, `recordFastMode`, `recordModel`, `recordPlugin`,
   `recordVariant`, `applyBackendScopeTransition`,
   `NewSessionBackendScope.transitionToDiscovered` and
   `NewSessionSubmissionSnapshot.withFollowUps` now have only tests): step 26 removed
   New session's view and cubit, the project picker and their options and
-  plugin services, so nothing starts a launch any more. They still sit in shared
-  wiring (`SessionScope` and `SessionDetailCubit`, which follows a launch into
-  its session page), so they go with the 1.x session pages.
+  plugin services, so no caller starts a new launch any more. They still have
+  production callers: `SessionScope` provides the cubit and the alerts, and
+  `SessionDetailCubit` still reads the service's launch handoff and follow-ups
+  for its session page. They go with the 1.x session pages.
 - The project inventory (`ProjectInventoryService`, `ProjectListService`,
   `ProjectListCubit`, `ProjectRepository`/`ProjectApi`'s list, get and session
   calls, `ProjectListState`): step 26 removed every project screen, but the
   inventory still feeds the session window and desktop search (steps 29 and
-  31), the pull request list (step 30), voice transcription's project lookup
-  and the computer status above. `projectDisplayName`
+  31), the pull request list (step 30) and the computer status above, and
+  voice transcription still looks a project up through `ProjectRepository`
+  directly. `projectDisplayName`
   (`client/module_app_ui/lib/src/utils/project_display_name.dart`) still names
   a project, or "No project", in the pull request list and the desktop
   sidebar. Remove them when those screens go.
