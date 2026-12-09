@@ -270,6 +270,57 @@ void main() {
     verify(() => cubit.submit()).called(1);
   });
 
+  for (final (scale, designSystem) in [
+    ("phone", PregoDesignSystem.light),
+    ("desktop", PregoDesignSystem.desktopLight),
+  ]) {
+    testWidgets("on the $scale scale the title leads, questions anchor, and the rest is muted", (tester) async {
+      whenListen(cubit, states.stream, initialState: editing(draft: PageDraft.empty));
+      await tester.pumpWidget(
+        _scoped(
+          createPendingPageCubit: ({required requestId, required sessionId}) => cubit,
+          child: Theme(
+            data: ThemeData(extensions: [designSystem]),
+            child: BlocProvider<PendingPageCubit>.value(
+              value: cubit,
+              child: QuestionPageScreen(title: null, source: null, onClose: () {}, onSettledHere: () {}),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final colors = designSystem.colors;
+      final title = tester.widget<Text>(find.byKey(const Key("question-page-title"))).style;
+      final question = tester.widget<Text>(find.byKey(const Key("question-page-question-title-plan"))).style;
+      final heading = tester.widget<Text>(find.byKey(const Key("question-page-section-heading-0"))).style;
+      final intro = _styleOfText(tester, scope: find.byKey(const Key("question-page-intro")), text: "Fixture intro");
+      final body = _styleOfText(tester, scope: find.byKey(const Key("question-page-body-plan")), text: "Pick ");
+      double sizeOf({required TextStyle? style}) => style?.fontSize ?? 0;
+
+      expect(title?.fontWeight, designSystem.textTheme.textXl.bold.fontWeight);
+      expect(
+        sizeOf(style: title),
+        greaterThan(sizeOf(style: question)),
+        reason: "the title is the largest text",
+      );
+      expect(heading?.color, colors.textTertiary);
+      expect(
+        sizeOf(style: heading),
+        lessThan(sizeOf(style: question)),
+        reason: "a section heading is a small label",
+      );
+      for (final (name, style) in [("intro", intro), ("question body", body)]) {
+        expect(style?.color, colors.textSecondary, reason: "the $name is muted");
+        expect(
+          sizeOf(style: style),
+          lessThan(sizeOf(style: question)),
+          reason: "the $name never outranks a question title",
+        );
+      }
+    });
+  }
+
   testWidgets("an option's description renders Markdown; its link opens and any other tap picks", (tester) async {
     const page = PendingPage(
       id: "page-1",
@@ -1250,4 +1301,25 @@ List<TextSpan> _textSpans(InlineSpan span) {
     return true;
   });
   return spans;
+}
+
+/// The style the span starting with [text] inside [scope] is drawn in, with
+/// what it inherits from its parent spans.
+TextStyle? _styleOfText(WidgetTester tester, {required Finder scope, required String text}) {
+  TextStyle? find_(InlineSpan span, TextStyle? inherited) {
+    final style = inherited?.merge(span.style) ?? span.style;
+    if (span is! TextSpan) return null;
+    if (span.text?.startsWith(text) ?? false) return style;
+    for (final child in span.children ?? const <InlineSpan>[]) {
+      final found = find_(child, style);
+      if (found != null) return found;
+    }
+    return null;
+  }
+
+  for (final richText in tester.widgetList<RichText>(find.descendant(of: scope, matching: find.byType(RichText)))) {
+    final found = find_(richText.text, null);
+    if (found != null) return found;
+  }
+  return null;
 }
