@@ -116,11 +116,6 @@ class const _SessionDetailProviders({
   }
 }
 
-/// The open page's actions.
-const _sessionActions = SessionListActionDispatcher(
-  openTaskRuns: openTaskRuns,
-);
-
 void _openSideChat({
   required BuildContext context,
   required String sessionId,
@@ -244,37 +239,29 @@ class const _MobileSessionDetailBody({
             : () => context.canPop() ? context.pop() : context.goRoute(const AppRoute.sesori()),
         pageChrome: pageChrome,
         // Read-only views retain read-only inventory without session mutations.
-        menuEntriesBuilder: ({required context, required session, required isBusy}) {
-          final pageEntries = [
-            if (context.read<SessionDetailCubit>().state.offersMcp)
-              PregoMenuItem(
-                leadingIcon: TablerRegular.plug,
-                title: context.loc.mcpMenuLabel,
-                subtitle: null,
-                isSelected: false,
-                shortcutLabel: null,
-                onTap: () async {
-                  final state = context.read<SessionDetailCubit>().state;
-                  await showMcpInventory(
-                    context: context,
-                    request: McpInventoryRequest(
-                      pluginId: session.pluginId,
-                      scope: McpSessionScope(sessionId: session.id),
-                    ),
-                    createService: getIt.call<McpService>,
-                    authenticationService: getIt.call<McpAuthenticationService>,
-                    mutationsAllowed: !readOnly && session.parentID == null && !state.sessionArchived(session: session),
-                  );
-                },
-              ),
-          ];
-          if (readOnly || session.parentID != null) return pageEntries;
-          return _sessionActions.sessionMenuEntries(
-            context: context,
-            session: session,
-            surfaceEntries: pageEntries,
-          );
-        },
+        menuEntriesBuilder: ({required context, required session, required isBusy}) => [
+          if (context.read<SessionDetailCubit>().state.offersMcp)
+            PregoMenuItem(
+              leadingIcon: TablerRegular.plug,
+              title: context.loc.mcpMenuLabel,
+              subtitle: null,
+              isSelected: false,
+              shortcutLabel: null,
+              onTap: () async {
+                final state = context.read<SessionDetailCubit>().state;
+                await showMcpInventory(
+                  context: context,
+                  request: McpInventoryRequest(
+                    pluginId: session.pluginId,
+                    scope: McpSessionScope(sessionId: session.id),
+                  ),
+                  createService: getIt.call<McpService>,
+                  authenticationService: getIt.call<McpAuthenticationService>,
+                  mutationsAllowed: !readOnly && session.parentID == null && !state.sessionArchived(session: session),
+                );
+              },
+            ),
+        ],
         bottomControlsBuilder: ({required context, required projectId, required sessionId, required source}) =>
             MobileSessionDetailComposerControls(
               projectId: projectId,

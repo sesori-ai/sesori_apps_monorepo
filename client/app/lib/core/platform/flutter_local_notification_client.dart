@@ -123,11 +123,7 @@ class FlutterLocalNotificationClient({required final FlutterLocalNotificationsPl
         projectId: tapEvent.projectId,
         sessionId: tapEvent.sessionId,
         sessionTitle: tapEvent.sessionTitle,
-        taskId: tapEvent.taskId,
       );
-      if (target == null) {
-        return null;
-      }
 
       return NotificationOpenRequest(target: target, accountId: tapEvent.accountId, bridgeId: tapEvent.bridgeId);
     } catch (error, stackTrace) {
@@ -151,7 +147,6 @@ class FlutterLocalNotificationClient({required final FlutterLocalNotificationsPl
     required String? sessionId,
     required String? projectId,
     required String? sessionTitle,
-    required String? taskId,
     required String? accountId,
     required String? bridgeId,
   }) async {
@@ -173,7 +168,6 @@ class FlutterLocalNotificationClient({required final FlutterLocalNotificationsPl
         sessionId: sessionId,
         projectId: projectId,
         sessionTitle: sessionTitle,
-        taskId: taskId,
         accountId: accountId,
         bridgeId: bridgeId,
       ).toJson(),

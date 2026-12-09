@@ -9,7 +9,6 @@ import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../../features/login/login_screen.dart";
-import "../../features/scheduled_tasks/scheduled_tasks_screen.dart";
 import "../../features/sesori/onboarding/bridge_onboarding.dart";
 import "../../features/sesori/sesori_agents_screen.dart";
 import "../../features/sesori/sesori_home_screen.dart";
@@ -131,12 +130,6 @@ extension on AppRoute {
       AppRouteSettingsProjects() => const ProjectsSettingsScreen(),
       AppRouteSettingsCheckIns() => const CheckInsSettingsScreen(),
       AppRouteSettingsSkills() => const SkillsSettingsScreen(),
-      AppRouteScheduledTasks() => const ScheduledTasksScreen(),
-      AppRouteScheduledTaskDetail(:final taskId) => ScheduledTaskDetailScreen(
-        key: ValueKey("scheduled-task-detail-$taskId"),
-        taskId: taskId,
-      ),
-      AppRouteScheduledTaskEditor(:final taskId) => ScheduledTaskEditorScreen(taskId: taskId),
       AppRouteSessionDetail(
         :final projectId,
         :final projectName,
@@ -409,15 +402,6 @@ List<RouteBase> _buildSignedInRoutes() {
         ),
       ],
     ),
-    AppRouteDef.scheduledTasks.toGoRoute(
-      routes: [
-        GoRoute(
-          path: ":$taskIdPathParam",
-          builder: (context, state) => AppRouteDef.scheduledTaskDetail._buildScreen(context: context, state: state),
-        ),
-      ],
-    ),
-    AppRouteDef.scheduledTaskEditor.toGoRoute(),
     buildHarnessSettingsRoute(),
     AppRouteDef.settings.toGoRoute(
       routes: [
@@ -587,10 +571,6 @@ void returnToSessionRoute({
     unawaited(context.pushRoute<void>(route));
   }
 }
-
-/// Opens a recurring task's page over the list or session it was asked from.
-void openTaskRuns({required BuildContext context, required String taskId}) =>
-    unawaited(context.pushRoute<void>(AppRoute.scheduledTaskDetail(taskId: taskId)));
 
 HarnessSettingsChrome _harnessChrome({required HarnessSettingsPresentation presentation}) => switch (presentation) {
   HarnessSettingsPresentation.modal => HarnessSettingsChrome.modal,

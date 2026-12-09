@@ -13,8 +13,8 @@ import "../../repositories/models/pull_request_watch_auto_merge_result.dart";
 import "../../repositories/models/pull_request_watch_list_result.dart";
 import "../../repositories/pull_request_watch_repository.dart";
 import "../../repositories/session_repository.dart";
-import "../scheduled_tasks/scheduled_task_refresh.dart";
 import "pull_request_watch_list_state.dart";
+import "refresh_dispatcher.dart";
 
 /// The current computer's watched pull requests, for the home button, the
 /// list and the desktop row. It reloads whenever the bridge says they changed,
@@ -39,7 +39,7 @@ class PullRequestWatchListCubit({
 
   // Serializes loads, and retries a failed one a few times: the bridge only
   // announces changes, so a missed load could otherwise stay stale.
-  late final ScheduledTaskRefreshDispatcher _queue = ScheduledTaskRefreshDispatcher(refresh: _load);
+  late final RefreshDispatcher _queue = RefreshDispatcher(refresh: _load);
 
   /// Auto-merge positions sent but not yet answered. They override
   /// [_watches], so a reload that lands meanwhile does not flick the mark

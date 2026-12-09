@@ -111,10 +111,10 @@ class ScheduledTaskService({
     await _announceTarget(sessionId: targetSessionId);
   }
 
-  /// Tells apps that tasks were turned off outside this service, as Sesori's
-  /// setup does when it adopts them; [targetSessionIds] are the sessions
-  /// their same-session runs continued, whose marks change.
-  Future<void> announceTurnedOff({required Set<String> targetSessionIds}) async {
+  /// Tells apps that tasks were removed outside this service, as Sesori does
+  /// when it adopts them as duties; [targetSessionIds] are the sessions their
+  /// same-session runs continued, whose marks change.
+  Future<void> announceRemoved({required Set<String> targetSessionIds}) async {
     _changes.add(null);
     for (final sessionId in targetSessionIds) {
       await _mutations.armingUpdated(sessionId: sessionId);

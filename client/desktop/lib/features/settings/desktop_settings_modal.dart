@@ -576,8 +576,6 @@ class const _DesktopBridgeSettingsPage({
                   description: loc.desktopSettingsConnectedBridgeDescription,
                   onOpenHarnesses: onOpenHarnesses,
                   onOpenProjects: null,
-                  // The main window's sidebar holds Archived and Scheduled.
-                  onOpenScheduled: null,
                   onSwitchComputer: onSwitchComputer,
                   onManageComputers: onManageComputers,
                 ),

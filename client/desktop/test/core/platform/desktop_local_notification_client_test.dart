@@ -171,7 +171,6 @@ void main() {
       sessionId: "session-1",
       projectId: "project-1",
       sessionTitle: "Session title",
-      taskId: null,
       accountId: "user-1",
       bridgeId: null,
     );
@@ -225,13 +224,12 @@ void main() {
     expect(request.accountId, "user-1");
   });
 
-  test("opens the task a task-only payload names", () {
+  test("a payload that names no session opens Sesori's home", () {
     final request = client.notificationOpenFromPayloadForTesting(
       payload: jsonEncode(<String, dynamic>{"taskId": "stk_1", "accountId": "user-1"}),
     );
 
-    expect(request?.target, const NotificationOpenTarget.task(taskId: "stk_1"));
-    expect(request?.accountId, "user-1");
+    expect(request?.target, const NotificationOpenTarget.home());
   });
 
   test("rejects malformed and incomplete notification payloads", () {

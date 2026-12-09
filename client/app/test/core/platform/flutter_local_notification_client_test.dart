@@ -167,7 +167,6 @@ void main() {
         sessionId: sessionId,
         projectId: null,
         sessionTitle: null,
-        taskId: null,
         accountId: null,
         bridgeId: null,
       );
@@ -193,7 +192,6 @@ void main() {
         sessionId: null,
         projectId: null,
         sessionTitle: null,
-        taskId: null,
         accountId: null,
         bridgeId: null,
       );
@@ -205,7 +203,6 @@ void main() {
         sessionId: null,
         projectId: null,
         sessionTitle: null,
-        taskId: null,
         accountId: null,
         bridgeId: null,
       );
@@ -234,7 +231,6 @@ void main() {
         sessionId: "s1",
         projectId: "p1",
         sessionTitle: "Session Title",
-        taskId: null,
         accountId: null,
         bridgeId: "br_workstation",
       );
@@ -258,7 +254,7 @@ void main() {
       expect(decoded["bridgeId"], equals("br_workstation"));
     });
 
-    test("opens the task a shown task notification names", () async {
+    test("a shown notification that names no session opens Sesori's home", () async {
       stubPluginShow();
 
       await client.show(
@@ -268,7 +264,6 @@ void main() {
         sessionId: null,
         projectId: null,
         sessionTitle: null,
-        taskId: "stk_1",
         accountId: null,
         bridgeId: "br_workstation",
       );
@@ -286,9 +281,7 @@ void main() {
 
       final request = client.notificationOpenFromPayloadForTesting(payload: payload);
 
-      if (request == null) fail("payload did not open a task");
-      expect(request.target, const NotificationOpenTarget.task(taskId: "stk_1"));
-      expect(request.bridgeId, equals("br_workstation"));
+      expect(request?.target, const NotificationOpenTarget.home());
     });
   });
 
@@ -298,7 +291,6 @@ void main() {
         sessionId: "ses_1",
         projectId: "proj_1",
         sessionTitle: "Title",
-        taskId: null,
         accountId: null,
         bridgeId: null,
       );

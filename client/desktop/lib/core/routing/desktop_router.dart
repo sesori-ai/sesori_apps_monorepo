@@ -7,11 +7,9 @@ import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../features/auth_gate/auth_gate.dart";
-import "../../features/scheduled_tasks/desktop_scheduled_task_editor_screen.dart";
 import "../../features/sesori/desktop_sesori_screen.dart";
 import "../../features/sessions/desktop_session_detail_screen.dart";
 import "../../features/settings/desktop_settings_modal.dart";
-import "../di/injection.dart";
 import "../external_link.dart";
 import "../widgets/desktop_cockpit_shell.dart";
 import "../widgets/desktop_sidebar_expansion.dart";
@@ -35,10 +33,6 @@ void scheduleDesktopRouterReady() {
     }
   });
 }
-
-const _desktopSessionActions = SessionListActionDispatcher(
-  openTaskRuns: _openTaskRuns,
-);
 
 /// One routed main pane beside the sidebar, under a single authenticated shell.
 /// The sidebar's shared list stays mounted across main-pane navigation.
@@ -77,9 +71,7 @@ List<RouteBase> buildDesktopRoutes() => <RouteBase>[
             ),
             onOpenBridgeSettings: () => _openSettings(context: context, initialTab: DesktopSettingsTab.bridge),
             onOpenSettings: () => _openSettings(context: context, initialTab: DesktopSettingsTab.general),
-            onOpenScheduled: () => _openPage(context: context, route: const AppRoute.scheduledTasks()),
             onOpenPullRequests: () => _openPage(context: context, route: const AppRoute.pullRequests()),
-            onNewTask: () => _pushRoute(context: context, route: const AppRoute.scheduledTaskEditor(taskId: null)),
             onGoBack: () => _goBack(context: context),
             // A route over the page, such as a file preview, keeps its top bar
             // clear of what a hidden sidebar leaves in the corner, as pages do.
@@ -126,7 +118,6 @@ List<RouteBase> buildDesktopRoutes() => <RouteBase>[
                 ),
             onOpenHarnessSettings: () => _openHarnessSettings(context: context),
             onOpenBridgeSettings: () => _openSettings(context: context, initialTab: DesktopSettingsTab.bridge),
-            sessionActions: _desktopSessionActions,
             expectedDetailRoute: AppRouteDef.sesori,
             hasToolbar: false,
           ),
@@ -141,23 +132,6 @@ List<RouteBase> buildDesktopRoutes() => <RouteBase>[
         builder: (BuildContext context, GoRouterState state) => DesktopSesoriNewProfileScreen(
           onBack: () => _popRouteOrGo(context: context, fallback: const AppRoute.sesori()),
           onOpenHarnessSettings: () => showDesktopHarnessSettings(context: context, onLogoutCompleted: _goDesktopHome),
-        ),
-      ),
-      GoRoute(
-        path: AppRouteDef.scheduledTasks.path,
-        builder: (BuildContext context, GoRouterState state) => ScheduledTasksView(
-          createCubit: () => ScheduledTasksCubit(
-            repository: getIt<ScheduledTaskRepository>(),
-            connectionService: getIt<ConnectionService>(),
-            timeZoneSource: getIt<DeviceTimeZoneSource>(),
-          ),
-          exit: ScheduledPageExit.close,
-          onExit: () => _popRouteOrGo(context: context, fallback: const AppRoute.sesori()),
-          onOpenTask: ({required taskId}) => _pushRoute(
-            context: context,
-            route: AppRoute.scheduledTaskDetail(taskId: taskId),
-          ),
-          onNewTask: () => _pushRoute(context: context, route: const AppRoute.scheduledTaskEditor(taskId: null)),
         ),
       ),
       GoRoute(
@@ -177,52 +151,6 @@ List<RouteBase> buildDesktopRoutes() => <RouteBase>[
                 ),
               ),
         ),
-      ),
-      GoRoute(
-        path: AppRouteDef.scheduledTaskEditor.path,
-        builder: (BuildContext context, GoRouterState state) {
-          final route = AppRouteScheduledTaskEditor.fromParams(queryParams: state.uri.queryParameters);
-          void leave() => _popRouteOrGo(context: context, fallback: const AppRoute.scheduledTasks());
-          return DesktopScheduledTaskEditorScreen(
-            key: ValueKey("scheduled-task-editor-${route.taskId}"),
-            taskId: route.taskId,
-            onBack: leave,
-            onSaved: leave,
-            onOpenHarnessSettings: () => _openHarnessSettings(context: context),
-          );
-        },
-      ),
-      GoRoute(
-        path: AppRouteDef.scheduledTaskDetail.path,
-        builder: (BuildContext context, GoRouterState state) {
-          final route = AppRouteScheduledTaskDetail.fromParams(pathParams: state.pathParameters);
-          void leave() => _popRouteOrGo(context: context, fallback: const AppRoute.scheduledTasks());
-          return ScheduledTaskDetailView(
-            key: ValueKey("scheduled-task-detail-${route.taskId}"),
-            createCubit: () => ScheduledTaskDetailCubit(
-              repository: getIt<ScheduledTaskRepository>(),
-              connectionService: getIt<ConnectionService>(),
-              timeZoneSource: getIt<DeviceTimeZoneSource>(),
-              taskId: route.taskId,
-            ),
-            onBack: leave,
-            onDeleted: leave,
-            onEdit: () => _pushRoute(
-              context: context,
-              route: AppRoute.scheduledTaskEditor(taskId: route.taskId),
-            ),
-            onOpenSession: ({required projectId, required projectName, required sessionId}) => _pushRoute(
-              context: context,
-              route: AppRoute.sessionDetail(
-                projectId: projectId,
-                projectName: projectName,
-                sessionId: sessionId,
-                sessionTitle: null,
-                readOnly: false,
-              ),
-            ),
-          );
-        },
       ),
       GoRoute(
         path: AppRouteDef.sessionDetail.path,
@@ -268,7 +196,6 @@ List<RouteBase> buildDesktopRoutes() => <RouteBase>[
             },
             onOpenHarnessSettings: () => _openHarnessSettings(context: context),
             onOpenBridgeSettings: () => _openSettings(context: context, initialTab: DesktopSettingsTab.bridge),
-            sessionActions: _desktopSessionActions,
             expectedDetailRoute: AppRouteDef.sessionDetail,
             hasToolbar: true,
             onOpenSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) =>
@@ -346,7 +273,7 @@ void _openHarnessSettings({required BuildContext context}) {
   );
 }
 
-/// Pushes a page such as Scheduled or a task's page over the current page,
+/// Pushes a page such as Pull requests over the current page,
 /// which its close returns to. Already on that page, it keeps the one page.
 void _openPage({required BuildContext context, required AppRoute route}) {
   // ignore: no_slop_linter/avoid_raw_go_router, desktop router's typed route boundary
@@ -355,12 +282,6 @@ void _openPage({required BuildContext context, required AppRoute route}) {
   // ignore: no_slop_linter/avoid_raw_go_router, desktop router's typed route boundary
   unawaited(router.push<void>(route.buildPath()));
 }
-
-/// Opens a recurring task's page in the main pane.
-void _openTaskRuns({required BuildContext context, required String taskId}) => _openPage(
-  context: context,
-  route: AppRoute.scheduledTaskDetail(taskId: taskId),
-);
 
 void _goDesktopHome() {
   // ignore: no_slop_linter/avoid_raw_go_router, desktop router's typed route boundary

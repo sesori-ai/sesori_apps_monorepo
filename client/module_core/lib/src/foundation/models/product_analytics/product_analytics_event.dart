@@ -33,9 +33,6 @@ enum AnalyticsScreen({required final String wireValue}) {
   sessions(wireValue: "sessions"),
   newSession(wireValue: "new_session"),
   sessionDetail(wireValue: "session_detail"),
-  scheduledTasks(wireValue: "scheduled_tasks"),
-  scheduledTaskDetail(wireValue: "scheduled_task_detail"),
-  scheduledTaskEditor(wireValue: "scheduled_task_editor"),
 }
 
 enum AnalyticsInputMode({required final String wireValue}) {
@@ -262,36 +259,6 @@ enum AnalyticsSideQuestionOutcome({required final String wireValue}) {
   failed(wireValue: "failed"),
 }
 
-/// Whether a saved scheduled task was new or an edit.
-enum AnalyticsScheduledTaskAction({required final String wireValue}) {
-  created(wireValue: "created"),
-  edited(wireValue: "edited"),
-}
-
-/// A scheduled task's repeat preset.
-enum AnalyticsScheduledTaskRepeat({required final String wireValue}) {
-  once(wireValue: "once"),
-  daily(wireValue: "daily"),
-  weekdays(wireValue: "weekdays"),
-  weekly(wireValue: "weekly"),
-  everyHours(wireValue: "every_hours"),
-}
-
-enum AnalyticsScheduledTaskRunMode({required final String wireValue}) {
-  newSession(wireValue: "new_session"),
-  sameSession(wireValue: "same_session"),
-}
-
-enum AnalyticsScheduledTaskApprovalMode({required final String wireValue}) {
-  ask(wireValue: "ask"),
-  approveAll(wireValue: "approve_all"),
-}
-
-enum AnalyticsScheduledTaskMissedRunPolicy({required final String wireValue}) {
-  runWhenBack(wireValue: "run_when_back"),
-  waitForNext(wireValue: "wait_for_next"),
-}
-
 /// When the user asked Sesori Desktop to restart into its update.
 enum AnalyticsDesktopRestartTiming({required final String wireValue}) {
   now(wireValue: "now"),
@@ -409,14 +376,6 @@ sealed class const ProductAnalyticsEvent() {
     required AnalyticsHarness harness,
     required AnalyticsSideQuestionOutcome outcome,
   }) = SideQuestionAskedEvent;
-  const factory scheduledTaskSaved({
-    required AnalyticsScheduledTaskAction action,
-    required AnalyticsScheduledTaskRepeat repeat,
-    required AnalyticsScheduledTaskRunMode runMode,
-    required AnalyticsScheduledTaskApprovalMode approvalMode,
-    required AnalyticsScheduledTaskMissedRunPolicy? missedRunPolicy,
-    required bool? autoCompact,
-  }) = ScheduledTaskSavedEvent;
   const factory sessionMessageEdited({
     required AnalyticsHarness harness,
     required AnalyticsMessageEditOutcome outcome,
@@ -815,75 +774,6 @@ final class const SideQuestionAskedEvent({
 
   @override
   Map<String, String> get parameters => {"harness": harness.wireValue, "outcome": outcome.wireValue};
-}
-
-/// The bridge accepted a new or edited scheduled task. The prompt, name,
-/// project, harness and times stay off the wire.
-final class const ScheduledTaskSavedEvent({
-  required final AnalyticsScheduledTaskAction action,
-  required final AnalyticsScheduledTaskRepeat repeat,
-  required final AnalyticsScheduledTaskRunMode runMode,
-  required final AnalyticsScheduledTaskApprovalMode approvalMode,
-
-  /// Null for a one-off task, which runs when the bridge is back whatever
-  /// its policy.
-  required final AnalyticsScheduledTaskMissedRunPolicy? missedRunPolicy,
-
-  /// Null for a new-session task, which has nothing to compact.
-  required final bool? autoCompact,
-}) extends ProductAnalyticsEvent {
-  /// The event for [definition], or null when it holds a part from a newer
-  /// peer, which this app never saves.
-  static ScheduledTaskSavedEvent? of({
-    required AnalyticsScheduledTaskAction action,
-    required ScheduledTaskDefinition definition,
-  }) {
-    final repeat = switch (definition.schedule) {
-      TaskScheduleOnce() => AnalyticsScheduledTaskRepeat.once,
-      TaskScheduleDaily() => AnalyticsScheduledTaskRepeat.daily,
-      TaskScheduleWeekdays() => AnalyticsScheduledTaskRepeat.weekdays,
-      TaskScheduleWeekly() => AnalyticsScheduledTaskRepeat.weekly,
-      TaskScheduleEveryHours() => AnalyticsScheduledTaskRepeat.everyHours,
-      TaskScheduleUnknown() => null,
-    };
-    final approvalMode = switch (definition.approvalMode) {
-      TaskApprovalMode.ask => AnalyticsScheduledTaskApprovalMode.ask,
-      TaskApprovalMode.approveAll => AnalyticsScheduledTaskApprovalMode.approveAll,
-      TaskApprovalMode.unknown => null,
-    };
-    final missedRunPolicy = switch (definition.missedRunPolicy) {
-      TaskMissedRunPolicy.runWhenBack => AnalyticsScheduledTaskMissedRunPolicy.runWhenBack,
-      TaskMissedRunPolicy.waitForNext => AnalyticsScheduledTaskMissedRunPolicy.waitForNext,
-      TaskMissedRunPolicy.unknown => null,
-    };
-    final (runMode, autoCompact) = switch (definition.runMode) {
-      TaskRunModeNewSession() => (AnalyticsScheduledTaskRunMode.newSession, null),
-      TaskRunModeSameSession(:final autoCompact) => (AnalyticsScheduledTaskRunMode.sameSession, autoCompact),
-      TaskRunModeUnknown() => (null, null),
-    };
-    if (repeat == null || approvalMode == null || missedRunPolicy == null || runMode == null) return null;
-    return ScheduledTaskSavedEvent(
-      action: action,
-      repeat: repeat,
-      runMode: runMode,
-      approvalMode: approvalMode,
-      missedRunPolicy: repeat == AnalyticsScheduledTaskRepeat.once ? null : missedRunPolicy,
-      autoCompact: autoCompact,
-    );
-  }
-
-  @override
-  String get wireName => "scheduled_task_saved";
-
-  @override
-  Map<String, String> get parameters => {
-    "action": action.wireValue,
-    "repeat_kind": repeat.wireValue,
-    "run_mode": runMode.wireValue,
-    "approval_mode": approvalMode.wireValue,
-    if (missedRunPolicy case final missedRunPolicy?) "missed_run_policy": missedRunPolicy.wireValue,
-    if (autoCompact case final autoCompact?) "auto_compact": autoCompact.toString(),
-  };
 }
 
 /// The bridge answered an edit and resend of an earlier message. The text,

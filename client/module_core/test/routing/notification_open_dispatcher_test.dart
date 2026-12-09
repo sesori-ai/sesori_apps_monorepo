@@ -358,7 +358,6 @@ class FakeLocalNotificationClient() implements LocalNotificationClient {
     required String? sessionId,
     required String? projectId,
     required String? sessionTitle,
-    required String? taskId,
     required String? accountId,
     required String? bridgeId,
   }) async {}

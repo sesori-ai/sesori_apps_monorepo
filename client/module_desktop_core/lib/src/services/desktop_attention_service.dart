@@ -415,7 +415,6 @@ class DesktopAttentionService({
         sessionId: session.id,
         projectId: session.projectID,
         sessionTitle: session.title,
-        taskId: null,
         accountId: authState.user.id,
         // The desktop opens attention notifications on the computer it views.
         bridgeId: null,

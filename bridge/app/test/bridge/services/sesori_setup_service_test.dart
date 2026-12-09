@@ -638,8 +638,9 @@ class _LegacyTasks({required final _Notices _notices}) implements LegacyTaskAdop
   final List<({String call, int briefsSent})> calls = [];
 
   @override
-  Future<void> adopt({required String profileId}) async {
+  Future<int> adopt({required String profileId}) async {
     calls.add((call: "adopt $profileId", briefsSent: _notices.delivered.length));
+    return 0;
   }
 
   @override

@@ -458,43 +458,6 @@ void main() {
     expect(find.byKey(const Key("session-auto-continuation-disable")), findsNothing);
   });
 
-  testWidgets("the glass bar menu opens a recurring task's past runs", (tester) async {
-    final state = _loadedState(pendingQuestions: const [], pendingPermissions: const []);
-    when(() => cubit.state).thenReturn(state);
-    whenListen(cubit, const Stream<SessionDetailState>.empty(), initialState: state);
-    final run = testConstSession.copyWith(
-      scheduledTask: const SessionScheduledTaskMark(
-        taskId: "task-1",
-        name: "Nightly triage",
-        kind: ScheduledTaskKind.recurring,
-      ),
-    );
-    final opened = <String>[];
-    final dispatcher = SessionListActionDispatcher(
-      openTaskRuns: ({required context, required taskId}) => opened.add(taskId),
-    );
-
-    await tester.pumpWidget(
-      _buildApp(
-        cubit: cubit,
-        menuEntriesBuilder: ({required context, required session, required isBusy}) =>
-            dispatcher.sessionMenuEntries(context: context, session: run, surfaceEntries: const []),
-      ),
-    );
-    await tester.pump();
-    await tester.tap(find.byKey(const Key("session-detail-more")));
-    await tester.pumpAndSettle();
-
-    expect(find.text("Rename"), findsNothing);
-    expect(find.text("Archive"), findsNothing);
-    expect(find.text("Delete"), findsNothing);
-    expect(find.text("Mark as unread"), findsNothing);
-    await tester.tap(find.text("Past runs"));
-    await tester.pumpAndSettle();
-
-    expect(opened, ["task-1"]);
-  });
-
   testWidgets("a child session exposes shell-provided read-only menu entries", (tester) async {
     final state = _loadedState(pendingQuestions: const [], pendingPermissions: const []).copyWith(
       session: testConstSession.copyWith(id: "child-session", parentID: "parent-session"),

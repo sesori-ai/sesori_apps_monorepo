@@ -156,9 +156,6 @@ void main() {
       AppRouteDef.settingsProjects: "/settings/projects",
       AppRouteDef.settingsCheckIns: "/settings/check-ins",
       AppRouteDef.settingsSkills: "/settings/skills",
-      AppRouteDef.scheduledTasks: "/scheduled-tasks",
-      AppRouteDef.scheduledTaskDetail: "/scheduled-tasks/t1",
-      AppRouteDef.scheduledTaskEditor: "/scheduled-task-editor",
       AppRouteDef.pullRequests: "/pull-requests",
       AppRouteDef.sessionDetail: "/sessions/p1/s1",
     };

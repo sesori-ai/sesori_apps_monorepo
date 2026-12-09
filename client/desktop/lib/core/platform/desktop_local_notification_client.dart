@@ -96,10 +96,9 @@ class DesktopLocalNotificationClient({required final FlutterLocalNotificationsPl
         projectId: tapEvent.projectId,
         sessionId: tapEvent.sessionId,
         sessionTitle: tapEvent.sessionTitle,
-        taskId: tapEvent.taskId,
       );
       final accountId = tapEvent.accountId;
-      if (target == null || accountId == null) {
+      if (accountId == null) {
         return null;
       }
       return NotificationOpenRequest(target: target, accountId: accountId, bridgeId: tapEvent.bridgeId);
@@ -124,7 +123,6 @@ class DesktopLocalNotificationClient({required final FlutterLocalNotificationsPl
     required String? sessionId,
     required String? projectId,
     required String? sessionTitle,
-    required String? taskId,
     required String? accountId,
     required String? bridgeId,
   }) async {
@@ -136,7 +134,6 @@ class DesktopLocalNotificationClient({required final FlutterLocalNotificationsPl
         sessionId: sessionId,
         projectId: projectId,
         sessionTitle: sessionTitle,
-        taskId: taskId,
         accountId: accountId,
         bridgeId: bridgeId,
       ).toJson(),

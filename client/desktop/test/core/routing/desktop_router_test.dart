@@ -21,9 +21,6 @@ void main() {
     for (final def in [
       AppRouteDef.sesori,
       AppRouteDef.sesoriNewProfile,
-      AppRouteDef.scheduledTasks,
-      AppRouteDef.scheduledTaskDetail,
-      AppRouteDef.scheduledTaskEditor,
       AppRouteDef.pullRequests,
       AppRouteDef.sessionDetail,
     ]) {

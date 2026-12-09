@@ -226,9 +226,7 @@ void main() {
                 onManageComputers: _noOp,
                 onOpenBridgeSettings: _noOp,
                 onOpenSettings: _noOp,
-                onOpenScheduled: _noOp,
                 onOpenPullRequests: _noOp,
-                onNewTask: _noOp,
                 onGoBack: _noOp,
                 child: GestureDetector(
                   key: const Key("cockpit-content"),
@@ -432,9 +430,7 @@ void main() {
           onManageComputers: _noOp,
           onOpenBridgeSettings: _noOp,
           onOpenSettings: _noOp,
-          onOpenScheduled: _noOp,
           onOpenPullRequests: _noOp,
-          onNewTask: _noOp,
           onGoBack: _noOp,
           child: SizedBox.expand(
             key: const Key("cockpit-content"),
@@ -506,9 +502,7 @@ void main() {
           onManageComputers: _noOp,
           onOpenBridgeSettings: _noOp,
           onOpenSettings: _noOp,
-          onOpenScheduled: _noOp,
           onOpenPullRequests: _noOp,
-          onNewTask: _noOp,
           onGoBack: _noOp,
           child: DesktopPageToolbar(
             breadcrumb: null,
@@ -556,10 +550,7 @@ void main() {
     expect(restore, findsNothing);
   }, variant: const TargetPlatformVariant({TargetPlatform.linux, TargetPlatform.macOS}));
 
-  testWidgets("Scheduled and Pull requests are the rows under Search, not footer buttons, and open their pages", (
-    tester,
-  ) async {
-    var scheduledOpens = 0;
+  testWidgets("Pull requests is the row under Search, not a footer button, and opens its page", (tester) async {
     var pullRequestOpens = 0;
     await tester.pumpWidget(
       app(
@@ -571,9 +562,7 @@ void main() {
           onManageComputers: _noOp,
           onOpenBridgeSettings: _noOp,
           onOpenSettings: _noOp,
-          onOpenScheduled: () => scheduledOpens++,
           onOpenPullRequests: () => pullRequestOpens++,
-          onNewTask: _noOp,
           onGoBack: _noOp,
           child: const SizedBox.expand(key: Key("cockpit-content")),
         ),
@@ -581,13 +570,9 @@ void main() {
     );
     await tester.pumpAndSettle();
     final search = find.byKey(const Key("desktop-sidebar-search"));
-    final scheduled = find.byKey(const Key("desktop-sidebar-scheduled"));
-    expect(find.descendant(of: scheduled, matching: find.text("Scheduled")), findsOneWidget);
-    expect(tester.getTopLeft(scheduled), tester.getBottomLeft(search));
-    expect(tester.getSize(scheduled), tester.getSize(search));
     final pullRequestsRow = find.byKey(const Key("desktop-sidebar-pull-requests"));
     expect(find.descendant(of: pullRequestsRow, matching: find.text("Pull requests")), findsOneWidget);
-    expect(tester.getTopLeft(pullRequestsRow), tester.getBottomLeft(scheduled));
+    expect(tester.getTopLeft(pullRequestsRow), tester.getBottomLeft(search));
     expect(tester.getSize(pullRequestsRow), tester.getSize(search));
     final footer = find.byKey(const Key("desktop-sidebar-footer"));
     expect(find.descendant(of: footer, matching: find.byIcon(TablerLight.calendar_time)), findsNothing);
@@ -595,8 +580,6 @@ void main() {
     expect(find.text("New session"), findsNothing);
     expect(find.text("Archived sessions"), findsNothing);
 
-    await tester.tap(scheduled);
-    expect(scheduledOpens, 1);
     await tester.tap(pullRequestsRow);
     expect(pullRequestOpens, 1);
   });
@@ -682,9 +665,7 @@ void main() {
           onManageComputers: _noOp,
           onOpenBridgeSettings: () => bridgeOpens++,
           onOpenSettings: () => settingsOpens++,
-          onOpenScheduled: _noOp,
           onOpenPullRequests: _noOp,
-          onNewTask: _noOp,
           onGoBack: _noOp,
           child: const SizedBox.shrink(),
         ),
@@ -1221,8 +1202,6 @@ void main() {
     bridgeSessions = loadedSessions;
     final opened = <String>[];
     var backs = 0;
-    var newTasks = 0;
-    var scheduledOpens = 0;
     var pullRequestOpens = 0;
     await tester.pumpWidget(
       PregoInteractionScope(
@@ -1237,9 +1216,7 @@ void main() {
             onManageComputers: _noOp,
             onOpenBridgeSettings: _noOp,
             onOpenSettings: _noOp,
-            onOpenScheduled: () => scheduledOpens++,
             onOpenPullRequests: () => pullRequestOpens++,
-            onNewTask: () => newTasks++,
             onGoBack: () => backs++,
             child: const SizedBox.expand(),
           ),
@@ -1316,20 +1293,6 @@ void main() {
     expect(backs, 1);
     await press(LogicalKeyboardKey.bracketLeft);
     expect(backs, 2);
-
-    // Scheduled and New task run from the palette too.
-    await press(LogicalKeyboardKey.keyK);
-    await type("scheduled");
-    expect(inPalette("Scheduled"), findsOneWidget);
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pumpAndSettle();
-    expect(scheduledOpens, 1);
-    await press(LogicalKeyboardKey.keyK);
-    await type("new task");
-    expect(inPalette("New task"), findsOneWidget);
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pumpAndSettle();
-    expect(newTasks, 1);
 
     // Pull requests too, for a window too narrow to show the sidebar.
     await press(LogicalKeyboardKey.keyK);

@@ -52,7 +52,6 @@ void main() {
     when(() => composer.canSubmit).thenReturn(true);
     when(() => composer.composerPresentation).thenReturn(const NewSessionComposerReady());
     when(() => composer.composerDraft).thenReturn(ComposerDraft.typed(text: "next idea"));
-    when(() => composer.offersAttachments).thenReturn(true);
     when(() => composer.initialAttachments).thenReturn(initialAttachments);
     when(() => composer.composerDraftIdentity).thenReturn(ComposerDraftRepository.newSessionIdentity);
     return composer;

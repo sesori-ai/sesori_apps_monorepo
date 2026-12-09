@@ -37,12 +37,13 @@ Each entry: what it is, where it lives, and why it is still needed.
 - `ScheduledTaskTimerListener`'s 1.x task pass (`ScheduledTaskRunService.runDue`):
   duties share the timer, so only that pass goes with the scheduled tasks; the
   timer and `ScheduledTaskOccurrenceCalculator` stay for duties.
-- Adopting pre-pivot tasks (`LegacyTaskAdoptionService`, its `resumePending()` call in `_recoverSesori()`, the
-  `reassignDuties` notice, `sesori_duties.needsReassignment`, `ScheduledTaskService.announceTurnedOff`, and
-  `WorkTemplate.command`, which only adopted duties carry): setup turns every 1.x task that still has runs left into
-  a duty. Feature 40 (PLAN.md, Later phases) makes the bridge retry this at every start while a profile exists,
-  adopt tasks created after setup too, and move each task rather than leave it running beside its duty. This goes at
-  1.x end of support, once no 1.x app can create tasks.
+- The 1.x task runner (`ScheduledTaskRunService`, `ScheduledTaskService`, the `scheduled_tasks` and
+  `scheduled_task_runs` tables) and its bridge routes: a computer still on the 1.x app has no profile, and its tasks
+  keep running as 1.x tasks until 1.x end of support (70).
+- Adopting 1.x tasks (`LegacyTaskAdoptionService`, called by setup, at every start from `_recoverSesori()` and on
+  every `ScheduledTaskService.changes` event; the `reassignDuties` notice, `sesori_duties.needsReassignment`,
+  `ScheduledTaskService.announceRemoved`, and `WorkTemplate.command` with `DutyService`'s command runner, which only
+  adopted duties use): goes with the 1.x runner at 1.x end of support (70), once no 1.x app can create tasks. Feature 40 is done by step 27.
 - `send_page` and marker pages (`interactionKind: page`) in `agent_pages`:
   non-pivot sessions still ask through them on computers with no profile. The `pages` group switches off for a
   computer at Sesori setup (Q2 and 73, PLAN.md Later phases) and goes at 1.x end of support (70).
@@ -53,11 +54,18 @@ Each entry: what it is, where it lives, and why it is still needed.
   still get their tools from the settings toggles. `SesoriToolGroupIds.toggled`
   (the groups with a switch, unlike `agents`) goes with them. Q2 and 58 (PLAN.md, Later phases) switch this off
   for a computer at Sesori setup; the code goes at 1.x end of support (70).
+- Bridge routes that lost their last caller in the new app (step 27): the
+  scheduled-task routes `GET /scheduled-tasks` and `POST /scheduled-task/runs`,
+  `/scheduled-task/create`, `/scheduled-task/update`, `/scheduled-task/enabled`,
+  `/scheduled-task/delete` and `/scheduled-task/run-now`. v1.16 apps still list,
+  edit and run 1.x tasks through them. The scheduled-task can't-start push
+  (`scheduled_task_run_failed`, with its `taskId`) also has no target in the new
+  app, which ignores the id and opens Sesori's home.
 - Session routes whose last caller in the new app went with step 25 (the
   session list, its archived list, rename, pin and pin order, archive,
   unarchive, delete, mark seen/unread, catalog import and rescan): v1.16 apps
-  still call them. New-session launch and its defaults keep a caller in the
-  1.x scheduled-task editor until step 27 removes it.
+  still call them. New-session launch and its defaults lost their last caller
+  when step 27 removed the 1.x scheduled-task editor.
 - Push paths that only serve user-visible sessions (`CompletionPushListener`'s
   per-session completion and immediate question/permission pushes, gated by role
   for Sesori's sessions): 1.x sessions the user drives directly still push.
@@ -84,8 +92,7 @@ Each entry: what it is, where it lives, and why it is still needed.
   removal plan starts. Known ones: `SideChatMergeSupport.bridgeUpdateRequired`,
   `SideQuestionAvailability.bridgeUpdateRequired`, the file-preview "update the
   bridge" result, the add-project dialog's update hint, the pull-request
-  watch list's unsupported-bridge state, and the scheduled-task older-bridge
-  results. Under the gate a
+  watch list's unsupported-bridge state. Under the gate a
   2.0 screen never meets a pre-2.0 bridge, so only the 1.x screens show them,
   and they go once steps 25–31 remove those screens. The shared
   `bridge_update_sheet.dart` stays: the gate's "Update Sesori on this
@@ -110,11 +117,13 @@ Each entry: what it is, where it lives, and why it is still needed.
   together with `PendingPageCubit`'s dismiss and `showQuestionPage`. The
   shared `requiresAnswers` gate stays for `InboxQuestionPageSource` and
   `showInboxQuestionPage`.
-- `ScheduledTaskFormatter` (`client/module_app_ui/lib/src/features/scheduled_tasks/`)
-  serves the 1.x scheduled-task screens, and also the Agents page and
-  Calendar (`sesori_agent_parts.dart`), whose duty cadences reuse its
-  `draftSchedule`. When step 27 removes the 1.x scheduled-task screens,
-  keep the formatter or move it next to `sesori_agent_parts.dart`.
+- `SessionScheduledMark` (with its `fromTask` and `legacyTask` task marks) and `SessionScheduledMarkCalculator`
+  (`client/module_core/lib/src/services/`) lost their last reader when step 25 removed the 1.x session list's tiles;
+  only their own test still uses them. Remove them.
+- The duty formatter's l10n keys keep their 1.x names (`scheduledTaskDaily`,
+  `scheduledTaskWeekly`, `scheduledTaskInZone`, `scheduledTaskNewerApp` and
+  the other `scheduledTask*` keys `DutyScheduleFormatter` and
+  `sesori_agent_parts.dart` read). Rename them to `duty*` when convenient.
 - Desktop step 23 leaves 1.x ways in and out of Sesori's page: the 1.x
   sidebar's "Sesori" row (`desktop-sidebar-sesori`, `onOpenSesori` on
   `DesktopSidebar` and `DesktopCockpitShell`), which goes with the 1.x
@@ -183,17 +192,18 @@ Each entry: what it is, where it lives, and why it is still needed.
   `SessionLaunchCubit` and `SessionLaunchFailureAlerts` (`client/module_app_ui`
   `features/new_session` and `features/project_picker`, `client/module_core`
   `cubits/new_session` and `cubits/session_launch`): step 25 removed New
-  session, but the 1.x scheduled-task editor still embeds `NewSessionView`.
-  They go once step 27 (PR #3102) removes that editor.
+  session, and step 27 removed the 1.x scheduled-task editor that still
+  embedded `NewSessionView`, so they have no screen left. They still sit in
+  shared wiring (`SessionScope`, `cubit_composition.dart`, the desktop cockpit
+  shell and `SessionDetailCubit`), so they need their own removal pass.
 - `AnalyticsScreen.newSession` and the `new_session` screen wire value stay in
   the analytics enum so the warehouse keeps decoding past events; no route
   reports it any more.
 - `session_list_headings.dart`, `session_date_label.dart` and the
   `session_list` folder name in `client/module_app_ui` outlive the session
   list: the headings and date labels serve Sesori's agent, inbox, calendar and
-  pull-request views, the scheduled-task list, detail and editor, and the pull
-  request watch list, and `SessionListActionDispatcher` (down to the Past runs
-  entry) serves the session pages. Move them to a shared home and rename the
+  pull-request views and the pull request watch list. (`SessionListActionDispatcher`
+  went with step 27, which took its last entry, Past runs.) Move them to a shared home and rename the
   folder; they are not removed with the 1.x session screens.
 - The desktop command palette's cross-project session search is the only
   sidebar or search way left on desktop to reopen an older 1.x session after

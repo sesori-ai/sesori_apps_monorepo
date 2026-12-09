@@ -117,9 +117,6 @@ void main() {
       AppRouteDef.settingsCheckIns,
       AppRouteDef.settingsSkills,
       AppRouteDef.sessionDetail,
-      AppRouteDef.scheduledTasks,
-      AppRouteDef.scheduledTaskDetail,
-      AppRouteDef.scheduledTaskEditor,
       AppRouteDef.pullRequests,
     ];
     for (final route in sequence) {
@@ -140,9 +137,6 @@ void main() {
         AnalyticsScreen.settingsProfile,
         AnalyticsScreen.settings,
         AnalyticsScreen.sessionDetail,
-        AnalyticsScreen.scheduledTasks,
-        AnalyticsScreen.scheduledTaskDetail,
-        AnalyticsScreen.scheduledTaskEditor,
         AnalyticsScreen.sessions,
       ],
     );

@@ -118,69 +118,33 @@ as String?,
 /// @nodoc
 
 
-class NotificationOpenTask implements NotificationOpenTarget {
-  const NotificationOpenTask({required this.taskId});
+class NotificationOpenHome implements NotificationOpenTarget {
+  const NotificationOpenHome();
   
 
- final  String taskId;
 
-/// Create a copy of NotificationOpenTarget
-/// with the given fields replaced by the non-null parameter values.
-@JsonKey(includeFromJson: false, includeToJson: false)
-@pragma('vm:prefer-inline')
-$NotificationOpenTaskCopyWith<NotificationOpenTask> get copyWith => _$NotificationOpenTaskCopyWithImpl<NotificationOpenTask>(this, _$identity);
+
 
 
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is NotificationOpenTask&&(identical(other.taskId, taskId) || other.taskId == taskId));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is NotificationOpenHome);
 }
 
 
 @override
-int get hashCode {
-    return Object.hash(runtimeType,taskId);
-}
+int get hashCode => runtimeType.hashCode;
 
 @override
 String toString() {
-    return 'NotificationOpenTarget.task(taskId: $taskId)';
+    return 'NotificationOpenTarget.home()';
 }
 
 
 }
 
-/// @nodoc
-abstract mixin class $NotificationOpenTaskCopyWith<$Res> implements $NotificationOpenTargetCopyWith<$Res> {
-  factory $NotificationOpenTaskCopyWith(NotificationOpenTask value, $Res Function(NotificationOpenTask) _then) = _$NotificationOpenTaskCopyWithImpl;
-@useResult
-$Res call({
- String taskId
-});
 
 
-
-
-}
-/// @nodoc
-class _$NotificationOpenTaskCopyWithImpl<$Res>
-    implements $NotificationOpenTaskCopyWith<$Res> {
-  _$NotificationOpenTaskCopyWithImpl(this._self, this._then);
-
-  final NotificationOpenTask _self;
-  final $Res Function(NotificationOpenTask) _then;
-
-/// Create a copy of NotificationOpenTarget
-/// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? taskId = null,}) {
-  return _then(NotificationOpenTask(
-taskId: null == taskId ? _self.taskId : taskId // ignore: cast_nullable_to_non_nullable
-as String,
-  ));
-}
-
-
-}
 
 // dart format on

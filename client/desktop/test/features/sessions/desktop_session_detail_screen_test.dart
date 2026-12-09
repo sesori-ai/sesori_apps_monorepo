@@ -64,16 +64,6 @@ class _MockComposerAttachmentDispatcher() extends Mock implements ComposerAttach
 
 class _MockSessionRepository() extends Mock implements SessionRepository;
 
-const _actions = SessionListActionDispatcher(
-  openTaskRuns: _openNoTaskRuns,
-);
-
-const _recurringTask = SessionScheduledTaskMark(
-  taskId: "task-1",
-  name: "Nightly triage",
-  kind: ScheduledTaskKind.recurring,
-);
-
 const _question = SesoriQuestionAsked(
   id: "question-1",
   sessionID: "session-1",
@@ -296,7 +286,6 @@ void main() {
               projectName: null,
               sessionId: "session-1",
               sessionTitle: "Desktop session",
-              sessionActions: _actions,
               hasToolbar: true,
               readOnly: false,
               onOpenParentSession: ({required parentSessionId}) {},
@@ -426,7 +415,6 @@ void main() {
                 projectName: null,
                 sessionId: "session-1",
                 sessionTitle: "Desktop session",
-                sessionActions: _actions,
                 hasToolbar: true,
                 readOnly: false,
                 onOpenParentSession: ({required parentSessionId}) {},
@@ -533,7 +521,6 @@ void main() {
           projectName: null,
           sessionId: "session-1",
           sessionTitle: "Desktop session",
-          sessionActions: _actions,
           hasToolbar: true,
           readOnly: readOnly,
           onOpenParentSession: ({required parentSessionId}) => openedParents.add(parentSessionId),
@@ -840,8 +827,8 @@ void main() {
     });
 
     testWidgets("leaves MCP out of the menu for a harness that answers no MCP for a session", (tester) async {
-      // A recurring task's run, so its menu still lists Past runs.
-      final root = _session.copyWith(parentID: null, scheduledTask: _recurringTask);
+      // An editable root, so its menu still lists auto continuation.
+      final root = _session.copyWith(parentID: null);
       await pumpPage(
         tester,
         session: root,
@@ -850,7 +837,7 @@ void main() {
       await tester.tap(find.byKey(const Key("desktop-session-page-more")));
       await tester.pumpAndSettle();
       expect(find.text("MCP"), findsNothing);
-      expect(find.text("Past runs"), findsOneWidget);
+      expect(find.byKey(const Key("session-auto-continuation-toggle")), findsOneWidget);
     });
 
     testWidgets("has no More button when the page has nothing to offer", (tester) async {
@@ -864,10 +851,8 @@ void main() {
       expect(find.byKey(const Key("desktop-session-page-more")), findsNothing);
     });
 
-    testWidgets("offers MCP and a recurring task's Past runs, and none of the removed session actions", (
-      tester,
-    ) async {
-      final root = _session.copyWith(parentID: null, scheduledTask: _recurringTask);
+    testWidgets("offers MCP, and none of the removed session actions", (tester) async {
+      final root = _session.copyWith(parentID: null);
       await pumpPage(
         tester,
         session: root,
@@ -878,7 +863,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text("MCP"), findsOneWidget);
-      expect(find.text("Past runs"), findsOneWidget);
+      expect(find.text("Past runs"), findsNothing);
       expect(find.text("Merge into…"), findsNothing);
       expect(find.text("Fork"), findsNothing);
       expect(find.text("Rename"), findsNothing);
@@ -1217,5 +1202,3 @@ void main() {
     });
   });
 }
-
-void _openNoTaskRuns({required BuildContext context, required String taskId}) {}

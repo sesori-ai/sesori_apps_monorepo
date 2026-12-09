@@ -18,7 +18,7 @@ typedef SidebarSessionOpenedCallback = void Function({
   required Session session,
 });
 
-/// Desktop navigation frame: Sesori, Search, Scheduled and Pull requests,
+/// Desktop navigation frame: Sesori, Search and Pull requests,
 /// above the computer and Settings.
 class const DesktopSidebar({
   super.key,
@@ -33,7 +33,6 @@ class const DesktopSidebar({
   /// Opens Sesori's chat, the app's home.
   required final VoidCallback onOpenSesori,
   required final VoidCallback onOpenSearch,
-  required final VoidCallback onOpenScheduled,
   required final VoidCallback onOpenPullRequests,
   required final VoidCallback onToggleCollapsed,
   required final ComputerSwitchCallback onSwitchComputer,
@@ -71,14 +70,6 @@ class const DesktopSidebar({
               status: null,
               shortcut: defaultTargetPlatform == TargetPlatform.macOS ? "⌘K" : "Ctrl+K",
               onPressed: onOpenSearch,
-            ),
-            _SidebarButton(
-              key: const Key("desktop-sidebar-scheduled"),
-              label: loc.scheduledTasksTitle,
-              icon: const Icon(TablerLight.calendar_time, size: _navIconSize),
-              status: null,
-              shortcut: null,
-              onPressed: onOpenScheduled,
             ),
             _PullRequestsButton(onPressed: onOpenPullRequests),
             const Spacer(),

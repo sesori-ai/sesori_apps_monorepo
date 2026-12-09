@@ -65,9 +65,9 @@ Desktop does not use Singular; the bridge is excluded, and the warehouse is exte
 - Pinning or unpinning a session reports `session_pin_changed` with `pinned` (`true`, `false`) only after the bridge
   answers the updated session, never the session or its title. A refused, failed or unsupported pin reports nothing.
 - The desktop sends `computer_switched`, `computer_managed`, `session_pin_changed`, `side_question_asked`,
-  `harness_install_finished`, `transcript_prompts_opened`, `voice_transcription_completed`, `session_message_edited`,
-  `scheduled_task_saved` and `question_page_finished` to the auth server with the same pinned parameters as the
-  phone. It never sends the desktop-link, CEO-call or Desktop-restart events, which only the phone sends.
+  `harness_install_finished`, `transcript_prompts_opened`, `voice_transcription_completed`, `session_message_edited`
+  and `question_page_finished` to the auth server with the same pinned parameters as the phone. It never sends the
+  desktop-link, CEO-call or Desktop-restart events, which only the phone sends.
 - A side question reports `side_question_asked` once per ask, when the bridge's result arrives, even if the side chat
   has closed meanwhile. It carries the session's pinned `harness` and an `outcome`: `answered` when the bridge stored
   an answer, `no_answer` when the model gave no usable one or repeated its running reply, `unavailable` for any other
@@ -93,14 +93,7 @@ Desktop does not use Singular; the bridge is excluded, and the warehouse is exte
   for unanswered required questions, one the bridge finds already settled or invalid, a failed request, and a page
   settled on another device report nothing. It never carries the page's title, text, images, answers, notes or ids.
   Reporting reads it from the raw export: adoption is read as finished pages and the share answered versus dismissed.
-- Saving a scheduled task reports `scheduled_task_saved` once per save the bridge accepted, with `action` (`created`,
-  `edited`), `repeat_kind` (`once`, `daily`, `weekdays`, `weekly`, `every_hours`), `run_mode` (`new_session`,
-  `same_session`), `approval_mode` (`ask`, `approve_all`), `missed_run_policy` (`run_when_back`, `wait_for_next`)
-  only for a repeating task (Once omits it), and `auto_compact` only for a same-session task. It never carries the prompt, name, project, harness, model or times, and a
-  refused or failed save reports nothing. The Scheduled page, a task's page and the task editor report
-  `scheduled_tasks`, `scheduled_task_detail` and `scheduled_task_editor`; the desktop Pull requests page reports
-  `sessions`, as Archived does. Run outcomes are not tracked.
-  See [Scheduled tasks](scheduled-tasks.md).
+- The desktop Pull requests page reports `sessions`, as Archived does.
 - The CEO call invitation reports `founder_call_shown` and `founder_call_declined` with `surface`
   `computer_connected_sheet`, and `founder_call_link_opened` with `computer_connected_sheet` or `settings`; see
   [founder call](founder-call.md).
@@ -215,7 +208,6 @@ account against a real property.
 - `session_message_edited` fires for an edit the app never sent, or carries anything beyond `harness` and `outcome`.
 - `question_page_finished` fires for a Submit or dismiss the bridge didn't confirm, fires twice for one page on one
   surface, or carries anything beyond `outcome`, `question_count` and `has_images`.
-- `scheduled_task_saved` fires for a refused or failed save, or carries anything beyond its pinned parameters.
 - `prompt_files_sent` fires for a failed, locally queued or image-only prompt, fires twice for one accepted prompt, or
   carries anything beyond its two pinned parameters.
 - A delayed Remote Config response holds the native splash or first product frame; automatic screen reporting is

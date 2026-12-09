@@ -1074,6 +1074,8 @@ class Orchestrator({
       agents: _sesoriAgents,
       sessions: sessionRepository,
       notices: sessionNoticeService,
+      profiles: _sesoriProfiles,
+      calculator: scheduledTaskOccurrenceCalculator,
       clock: clock,
     );
     final questionPageRepository = QuestionPageRepository(
@@ -1806,6 +1808,9 @@ class OrchestratorSession._({
     _sessionAbortService.abortFailedSessions
         .listen((sessionId) => _completionListener.clearPendingAbort(sessionId: sessionId))
         .addTo(_subscriptions);
+    // A v1.16 app can still make tasks once Sesori is set up; each becomes a
+    // duty as soon as it is stored.
+    _legacyTaskAdoptionService.adoptOnChanges().addTo(_subscriptions);
     _completionListener.start();
     _scheduledTaskFailurePushListener.start();
     _inboxPushListener.start();
@@ -1867,6 +1872,9 @@ class OrchestratorSession._({
     } on Object catch (error, stackTrace) {
       Log.w("Could not recover Sesori's orchestrators", error, stackTrace);
     }
+    // Tasks a failed adoption left, or a v1.16 app made while this bridge was
+    // off; the notice below asks the orchestrator to give them owners.
+    await _legacyTaskAdoptionService.adoptPending();
     await Future.wait([
       _sesoriMessageService.resumePending(agentId: null),
       _workListService.resumePending(agentId: null),

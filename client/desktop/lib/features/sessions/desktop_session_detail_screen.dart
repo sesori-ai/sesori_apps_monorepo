@@ -35,7 +35,6 @@ class const DesktopSessionDetailScreen({
   required final SessionDetailSessionReturner onReturnToSession,
   required final VoidCallback onOpenHarnessSettings,
   required final VoidCallback onOpenBridgeSettings,
-  required final SessionListActionDispatcher sessionActions,
 
   /// The route that shows the session, such as Sesori's home for its chat.
   required final AppRouteDef expectedDetailRoute,
@@ -76,7 +75,6 @@ class const DesktopSessionDetailScreen({
               onReturnToSession: onReturnToSession,
               onOpenHarnessSettings: onOpenHarnessSettings,
               onOpenBridgeSettings: onOpenBridgeSettings,
-              sessionActions: sessionActions,
               hasToolbar: hasToolbar,
               messageImageRepository: getIt.get<MessageImageRepository>,
               imageSaver: getIt.get<ImageSaver>,
@@ -147,7 +145,6 @@ class const DesktopSessionDetailView({
   required final SessionDetailSessionReturner onReturnToSession,
   required final VoidCallback onOpenHarnessSettings,
   required final VoidCallback onOpenBridgeSettings,
-  required final SessionListActionDispatcher sessionActions,
 
   /// False where the page around the session has its own toolbar.
   required final bool hasToolbar,
@@ -247,36 +244,32 @@ class const DesktopSessionDetailView({
     };
     List<PregoMenuEntry> menuEntries() => session == null
         ? const []
-        : sessionActions.sessionMenuEntries(
-            context: context,
-            session: session,
-            surfaceEntries: [
-              if (state.offersMcp)
-                PregoMenuItem(
-                  leadingIcon: TablerRegular.plug,
-                  title: loc.mcpMenuLabel,
-                  subtitle: null,
-                  isSelected: false,
-                  shortcutLabel: null,
-                  onTap: () => showMcpInventory(
-                    context: context,
-                    request: McpInventoryRequest(
-                      pluginId: session.pluginId,
-                      scope: McpSessionScope(sessionId: session.id),
-                    ),
-                    createService: getIt.call<McpService>,
-                    authenticationService: getIt.call<McpAuthenticationService>,
-                    mutationsAllowed:
-                        !readOnly &&
-                        session.parentID == null &&
-                        session.time?.archived == null &&
-                        !(state is SessionDetailLoaded && state.isArchived),
+        : [
+            if (state.offersMcp)
+              PregoMenuItem(
+                leadingIcon: TablerRegular.plug,
+                title: loc.mcpMenuLabel,
+                subtitle: null,
+                isSelected: false,
+                shortcutLabel: null,
+                onTap: () => showMcpInventory(
+                  context: context,
+                  request: McpInventoryRequest(
+                    pluginId: session.pluginId,
+                    scope: McpSessionScope(sessionId: session.id),
                   ),
+                  createService: getIt.call<McpService>,
+                  authenticationService: getIt.call<McpAuthenticationService>,
+                  mutationsAllowed:
+                      !readOnly &&
+                      session.parentID == null &&
+                      session.time?.archived == null &&
+                      !(state is SessionDetailLoaded && state.isArchived),
                 ),
-              if (!readOnly && session.time?.archived == null && !(state is SessionDetailLoaded && state.isArchived))
-                sessionAutoContinuationMenuEntry(context: context, session: session),
-            ],
-          );
+              ),
+            if (!readOnly && session.time?.archived == null && !(state is SessionDetailLoaded && state.isArchived))
+              sessionAutoContinuationMenuEntry(context: context, session: session),
+          ];
     return DesktopPageToolbar(
       breadcrumb: switch (session?.parentID) {
         final parentSessionId? => (
