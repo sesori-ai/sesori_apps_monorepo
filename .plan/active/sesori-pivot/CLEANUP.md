@@ -267,7 +267,7 @@ Each entry: what it is, where it lives, and why it is still needed.
   fake, `SessionListItemState`, `ProjectListService.orderProjects`,
   `mergeTimestampUpdates` and `listedProjects`, the inventory's session-activity
   and timestamp-merge handlers), so the list is sorted only by updated time,
-  then name. Its re-read on activity from an unlisted project
+  then name, then ID. Its re-read on activity from an unlisted project
   (`_onProjectTimestampsAdvanced`, fed by `SseEventTracker`'s
   `projectTimestampUpdates`) now only lets the analytics see an empty inventory
   turn non-empty; remove it, and the tracker's project-timestamp streams that

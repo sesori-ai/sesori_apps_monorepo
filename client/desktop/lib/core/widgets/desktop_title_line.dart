@@ -168,7 +168,7 @@ class const _ComputerButton({
                   bottom: -2,
                   // Keyed so a change of colour crossfades.
                   child: AnimatedSwitcher(
-                    duration: _statusFade,
+                    duration: context.isReducedMotion ? Duration.zero : _statusFade,
                     child: DecoratedBox(
                       key: ValueKey(dot),
                       decoration: BoxDecoration(

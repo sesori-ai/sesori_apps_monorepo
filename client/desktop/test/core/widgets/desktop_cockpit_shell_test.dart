@@ -232,6 +232,25 @@ void main() {
       expect(computerTooltip(tester), startsWith("gpu-box, "));
     });
 
+    testWidgets("with reduced motion, a switch changes the status dot's colour at once", (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(reduceMotion: true);
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      final states = StreamController<ComputerSwitcherState>();
+      addTearDown(states.close);
+      whenListen(
+        computerSwitcher,
+        states.stream,
+        initialState: ComputerSwitcherState(computers: [local, gpu], targetId: local.id, localId: local.id),
+      );
+      await tester.pumpWidget(app(state: running));
+      await tester.pumpAndSettle();
+
+      states.add(ComputerSwitcherState(computers: [local, gpu], targetId: gpu.id, localId: local.id));
+      await tester.pump();
+      await tester.pump();
+      expect(statusDots, findsOneWidget);
+    });
+
     testWidgets("its menu switches computers above this computer's bridge controls", (tester) async {
       seedComputers(computers: [local, studio, gpu], targetId: studio.id, localId: local.id);
       await tester.pumpWidget(app(state: running));
