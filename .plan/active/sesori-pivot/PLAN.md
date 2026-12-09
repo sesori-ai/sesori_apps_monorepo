@@ -305,7 +305,8 @@ Side chats (`side_chat`) are **kept**.
   - The original task is disabled.
 - `DutyService.resumePending()` sends one after-turn `reassignDuties{dutyIds}` notice and clears the flags in `onSent`.
 - Tasks a v1.16 app creates after setup stay 1.x tasks (ledger). Changed by Sesori decision (a), 2026-12-09 (step 27): they are now
-  adopted as enabled duties on every task change; tasks from before setup keep this step's rule.
+  adopted on every task change, enabled whatever their approval mode (still off if paused or their command's
+  folder is gone); tasks from before setup keep this step's rule.
 - *Verify:*
   - Fixture with new-session, same-session and command tasks.
   - No duties exist before setup.
