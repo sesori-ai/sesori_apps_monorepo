@@ -77,11 +77,15 @@ stored or sent to the bridge.
   message, except below. A tap on
   the bubble glides back to that message, whose bubble grows back to full height
   as it lands at the top edge, which stops following like any jump; with
-  reduced motion it jumps there instead. A tap, long-press or right-click on
-  the halo beside the bubble does nothing, never opening the hidden reply's
-  menu, following its links or pressing its controls, and a drag or a wheel
-  that starts anywhere on the halo still scrolls. Beyond the halo the rows take
-  presses as usual. On desktop the halo leaves the scrollbar's track free. Screen readers find the bubble as a button labelled with the prompt's
+  reduced motion it jumps there instead. While the halo shows, faint or full,
+  its press area is the bubble's rounded shape grown by the halo's 14 px solid
+  spread; the blur beyond that is visual only. A tap, long-press or
+  right-click in that area beside the bubble does nothing, never opening the
+  hidden reply's menu, following its links or pressing its controls, and a drag
+  or a wheel that starts there still scrolls. Outside it, the blur and the
+  rounded corners included, the rows take presses as usual, and with no halo
+  only the bubble takes them. On desktop the halo, painted and pressed, leaves
+  the scrollbar's track free. Screen readers find the bubble as a button labelled with the prompt's
   words as the row renders them — emphasis markers, backticks, table pipes and
   link targets resolved, not read out as source; an image named as the row names
   it, by its alt text or by the same generic name the mention falls back to; and
@@ -288,8 +292,9 @@ Touch and trackpad cases run per platform (iOS, Android, macOS).
     leaving only at the screen's edges;
   - taking over exactly where it covers its bubble, its halo unclipped by the
     pin line;
-  - once compacted, its halo hugging the bubble, the same width and corner
-    radius, never a full-width band;
+  - once compacted, its halo hugging the bubble: the bubble's rounded shape
+    grown by a 14 px solid spread plus a visual-only blur, never a full-width
+    band;
   - compacted to three lines at a narrow width and at a large text scale, while
     a short prompt pins whole;
   - under a pointer in 620 and 960 px columns, a prompt with an image compacted
@@ -319,8 +324,11 @@ Touch and trackpad cases run per platform (iOS, Android, macOS).
 - A tap on the pinned bubble glides to its prompt, never turning back, and lands
   with the pin grown to full height; with reduced motion it jumps instead; its
   semantics button does the same, also when that prompt is not built; a tap
-  beside the bubble, on its halo, does nothing, a long-press or right-click
-  there opens no hidden reply's menu, and a drag on the halo still scrolls.
+  beside the bubble within the halo's 14 px solid spread does nothing, a
+  long-press or right-click there opens no hidden reply's menu, and a drag
+  from there still scrolls; a press on the blur beyond, past the rounded
+  corners, in the scrollbar's track, or beside a pin with no halo reaches the
+  rows, and a faint halo claims its whole solid spread.
 - The Prompts screen's list: rows, indentation, day headers and the "No date"
   group, the untimed case, the count and empty rows, the row semantics, and
   both entry buttons.
@@ -489,9 +497,10 @@ answer, and on a trackpad while text streams.
   it or has it clipped at the pin line, or a tap beside the bubble jumps. Under
   a pointer the pin shrinks to one line, so an attached image shows as a strip.
   The halo spans the row's width instead of hugging the bubble, or takes a
-  different corner radius from it. A long-press or right-click on the halo
-  opens the hidden reply's menu, or a tap there follows its link or presses its
-  control.
+  different corner radius from it. A long-press or right-click within the
+  halo's 14 px solid spread opens the hidden reply's menu, or a tap there
+  follows its link or presses its control; or a press on the blur beyond, past
+  the rounded corners, or beside a pin with no halo never reaches the rows.
 - A tap on the pinned bubble jumps instead of gliding, or glides under reduced
   motion; the pinned bubble fetches a remote image, or a press on a control
   in it acts instead of gliding; a scroll that pins a long pasted prompt

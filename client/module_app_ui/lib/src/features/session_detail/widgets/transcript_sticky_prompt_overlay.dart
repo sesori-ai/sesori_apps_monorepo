@@ -812,12 +812,19 @@ class RenderTranscriptStickyPrompts({
   /// The solid part of a pin's halo beyond its bubble: the halo's spread.
   static final double _haloSpread = pregoPageHaloShadow(color: const Color(0x00000000)).spreadRadius;
 
-  /// Where [pin]'s halo hides the rows: its bubble grown by [_haloSpread] as
-  /// far as the halo shows, so just the bubble while no halo paints, and
-  /// short of the scrollbar's track.
-  Rect _haloOf({required TranscriptPinnedPrompt pin, required RenderBox child}) => _bubbleOf(pin: pin, child: child)
-      .inflate(_haloSpread * clampDouble(pin.elevation, 0, 1))
-      .intersect(Rect.fromLTRB(_scrollbarTrack.left, 0, size.width - _scrollbarTrack.right, size.height));
+  /// Whether [pin]'s halo, or its bubble while no halo paints, holds
+  /// [position]. A painted halo, faint or full, claims its whole solid part:
+  /// the bubble's shape grown by [_haloSpread], short of the scrollbar's
+  /// track. Its blur beyond that only shows.
+  bool _haloHolds({required TranscriptPinnedPrompt pin, required RenderBox child, required Offset position}) {
+    final bubble = _bubbleOf(pin: pin, child: child);
+    if (pin.elevation <= 0) return bubble.contains(position);
+    if (position.dx < _scrollbarTrack.left || position.dx >= size.width - _scrollbarTrack.right) return false;
+    return RRect.fromRectAndRadius(
+      bubble,
+      Radius.circular(_surfaceOf(child: child).radius),
+    ).inflate(_haloSpread).contains(position);
+  }
 
   /// The front-most pin whose bubble, or the halo around it with [halo],
   /// holds [position].
@@ -825,8 +832,10 @@ class RenderTranscriptStickyPrompts({
     for (final pin in _layout.pinned.reversed) {
       final child = _childFor(openerId: pin.openerId);
       if (child == null || !child.hasSize) continue;
-      final rect = halo ? _haloOf(pin: pin, child: child) : _bubbleOf(pin: pin, child: child);
-      if (rect.contains(position)) return pin;
+      final holds = halo
+          ? _haloHolds(pin: pin, child: child, position: position)
+          : _bubbleOf(pin: pin, child: child).contains(position);
+      if (holds) return pin;
     }
     return null;
   }

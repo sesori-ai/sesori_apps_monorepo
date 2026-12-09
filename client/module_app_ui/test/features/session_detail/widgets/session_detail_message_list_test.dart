@@ -6955,27 +6955,56 @@ void main() {
       );
     });
 
-    testWidgets("a pin with no halo claims no press beside its bubble", (tester) async {
+    /// Whether the pins claim a press at [point].
+    bool claims(WidgetTester tester, Offset point) =>
+        tester.hitTestOnBinding(point).path.any((entry) => entry.target is RenderTranscriptStickyPrompts);
+
+    /// Pins u8 with its halo at [elevation]: its bubble's top on the pin line,
+    /// where the pin takes over with no rows under it yet, then scrolled on
+    /// over the 28 px its halo grows in. The list grows upwards from its
+    /// newest row.
+    Future<TranscriptPinnedPrompt> pinAtElevation(WidgetTester tester, {required double elevation}) async {
       await _pumpTurns(tester, messages: wideTurns);
       await _scrollRowTo(tester, rowId: "u8", top: _topInset);
-      // Settles the bubble's top on the pin line, where the pin takes over with
-      // no rows under it yet. The list grows upwards from its newest row.
       final position = _position(tester);
-      position.jumpTo(position.pixels + pinTop - ownBubble(tester, "u8").top);
+      position.jumpTo(position.pixels + pinTop - ownBubble(tester, "u8").top - elevation * 28);
       await tester.pumpAndSettle();
       final pin = pinOf(tester, "u8") ?? fail("u8 is not pinned");
-      expect(pin.elevation, 0);
+      expect(pin.elevation, moreOrLessEquals(elevation));
+      return pin;
+    }
+
+    testWidgets("a pin with no halo claims no press beside its bubble", (tester) async {
+      await pinAtElevation(tester, elevation: 0);
       final bubble = pinnedBubble(tester, "u8");
 
-      for (final point in [
-        Offset(bubble.center.dx, bubble.bottom + 8),
-        Offset(bubble.left - 8, bubble.center.dy),
-      ]) {
-        final path = tester.hitTestOnBinding(point).path;
-        expect(path.any((entry) => entry.target is RenderTranscriptStickyPrompts), isFalse, reason: "at $point");
+      for (final point in [Offset(bubble.center.dx, bubble.bottom + 8), Offset(bubble.left - 8, bubble.center.dy)]) {
+        expect(claims(tester, point), isFalse, reason: "at $point");
       }
-      final onBubble = tester.hitTestOnBinding(bubble.center).path;
-      expect(onBubble.any((entry) => entry.target is RenderTranscriptStickyPrompts), isTrue);
+      expect(claims(tester, bubble.center), isTrue);
+    });
+
+    testWidgets("a faint halo claims its whole solid spread, and its blur none", (tester) async {
+      await pinAtElevation(tester, elevation: 0.5);
+      final bubble = pinnedBubble(tester, "u8");
+
+      expect(claims(tester, Offset(bubble.left - 10, bubble.center.dy)), isTrue);
+      expect(claims(tester, Offset(bubble.center.dx, bubble.bottom + 10)), isTrue);
+      expect(claims(tester, Offset(bubble.left - 20, bubble.center.dy)), isFalse);
+      expect(claims(tester, Offset(bubble.center.dx, bubble.bottom + 20)), isFalse);
+    });
+
+    testWidgets("the halo claims presses within its rounded corners only", (tester) async {
+      await _pumpTurns(tester, messages: wideTurns);
+      await _scrollRowTo(tester, rowId: "a8-0", top: _topInset - 100);
+      expect(pinOf(tester, "u8")?.elevation, 1);
+      final bubble = pinnedBubble(tester, "u8");
+
+      // Inside the halo's square box, outside its rounded corner.
+      expect(claims(tester, Offset(bubble.left - 12, bubble.bottom + 12)), isFalse);
+      // On its straight edges, the whole spread.
+      expect(claims(tester, Offset(bubble.left - 12, bubble.center.dy)), isTrue);
+      expect(claims(tester, Offset(bubble.center.dx, bubble.bottom + 12)), isTrue);
     });
 
     testWidgets("a drag that starts on the pin still scrolls the rows beneath", (tester) async {
