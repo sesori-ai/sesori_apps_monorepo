@@ -35,4 +35,11 @@ class InboxApi({required final RelayHttpApiClient _client}) {
     body: request,
     timeout: const Duration(seconds: 30),
   );
+
+  Future<ApiResponse<TodoSettleResult>> askTodo({required AskTodoRequest request}) => _client.postWithTimeout(
+    "/todo/ask",
+    fromJson: TodoSettleResult.fromJson,
+    body: request,
+    timeout: const Duration(seconds: 30),
+  );
 }

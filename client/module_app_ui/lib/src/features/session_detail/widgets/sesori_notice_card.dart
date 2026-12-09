@@ -9,6 +9,7 @@ import "package:theme_prego/interactions/prego_tappable.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../../extensions/build_context_x.dart";
+import "../../../widgets/markdown_styles.dart";
 import "../../sesori/sesori_chat_actions.dart";
 import "text_part_widget.dart";
 
@@ -245,11 +246,16 @@ Widget? sesoriNoticeRow({
       body: [summary, if (lastLines.isNotEmpty) _codeBlock(lines: lastLines)].join("\n\n"),
       onTap: null,
     ),
+    SesoriNoticeTodoQuestion(:final todoId, :final todoTitle, :final question) => card(
+      icon: TablerRegular.help,
+      title: loc.sesoriNoticeTodoQuestion(markdownLinePlainText(line: todoTitle)),
+      // The wire's question is the user's optional refine note.
+      body: question.trim().isEmpty ? null : question,
+      onTap: actions == null ? null : () => actions.openTodo(todoId: todoId),
+    ),
     SesoriNoticeAgentMessage() ||
     SesoriNoticeWorkChanged() ||
     SesoriNoticeQuestionGuidance() ||
-    // Its summary says what the user asked.
-    SesoriNoticeTodoQuestion() ||
     SesoriNoticeUnknown() => null,
   };
 }

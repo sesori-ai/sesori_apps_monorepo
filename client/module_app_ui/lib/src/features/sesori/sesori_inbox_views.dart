@@ -48,11 +48,11 @@ class const SesoriQuestionsView({
   }
 }
 
-/// The To-dos tab: work only the user can do, most urgent first. Each is
-/// settled from its card, as Done or as Can't do with a reason.
+/// The To-dos tab: work only the user can do, most urgent first, then what
+/// was closed lately. Each row opens the To-do through [onOpenTodo].
 class const SesoriTodosView({
   super.key,
-  required final ExternalLinkOpener openExternalLink,
+  required final void Function({required SesoriInboxTodo todo}) onOpenTodo,
 
   /// As [SesoriQuestionsView.showsHeading].
   required final bool showsHeading,
@@ -60,17 +60,14 @@ class const SesoriTodosView({
   @override
   Widget build(BuildContext context) {
     final state = context.watch<InboxCubit>().state;
-    return QuestionPageLinks(
-      onTapLink: buildMarkdownLinkTapHandler(openExternalLink: openExternalLink),
-      child: _InboxTab(
-        title: showsHeading ? context.loc.sesoriTodosTitle : null,
-        openCount: switch (state) {
-          InboxLoaded(:final openTodos) => openTodos.length,
-          InboxLoading() || InboxLoadFailed() => null,
-        },
-        state: state,
-        loaded: (loaded) => _TodoList(loaded: loaded),
-      ),
+    return _InboxTab(
+      title: showsHeading ? context.loc.sesoriTodosTitle : null,
+      openCount: switch (state) {
+        InboxLoaded(:final openTodos) => openTodos.length,
+        InboxLoading() || InboxLoadFailed() => null,
+      },
+      state: state,
+      loaded: (loaded) => _TodoList(loaded: loaded, onOpenTodo: onOpenTodo),
     );
   }
 }
@@ -442,178 +439,523 @@ String _answerSummary({required PendingPage page, required List<PageAnswer> answ
 
 // To-dos.
 
-class const _TodoList({required final InboxLoaded loaded}) extends StatelessWidget {
+sealed class const _TodoEntry();
+
+final class const _OpenTodoEntry({required final SesoriInboxTodo todo}) extends _TodoEntry;
+
+/// Stands where the open To-dos were while closed ones show below.
+final class const _NoneOpenEntry() extends _TodoEntry;
+
+final class const _HistoryHeadingEntry() extends _TodoEntry;
+
+final class const _ClosedTodoEntry({required final SesoriInboxTodo todo}) extends _TodoEntry;
+
+class const _TodoList({
+  required final InboxLoaded loaded,
+  required final void Function({required SesoriInboxTodo todo}) onOpenTodo,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final InboxLoaded(:openTodos, :todoOutcomes) = loaded;
-    return _InboxList<SesoriInboxTodo>(
-      entries: openTodos,
-      empty: context.loc.sesoriTodosEmpty,
-      entryKey: (todo) => ValueKey(todo.id),
-      entryBuilder: (context, index, todo) => Padding(
-        padding: const EdgeInsets.only(bottom: PregoSpacing.lg),
-        child: _TodoCard(todo: todo, outcome: todoOutcomes[todo.id]),
-      ),
+    final loc = context.loc;
+    final InboxLoaded(:openTodos, :settledTodos) = loaded;
+    final entries = <_TodoEntry>[
+      for (final todo in openTodos) _OpenTodoEntry(todo: todo),
+      if (openTodos.isEmpty && settledTodos.isNotEmpty) const _NoneOpenEntry(),
+      if (settledTodos.isNotEmpty) const _HistoryHeadingEntry(),
+      for (final todo in settledTodos) _ClosedTodoEntry(todo: todo),
+    ];
+    return _InboxList<_TodoEntry>(
+      entries: entries,
+      empty: loc.sesoriTodosEmpty,
+      // A To-do closing is a new row under Closed.
+      entryKey: (entry) => switch (entry) {
+        _OpenTodoEntry(:final todo) => ValueKey("open-${todo.id}"),
+        _NoneOpenEntry() => const ValueKey("none-open"),
+        _HistoryHeadingEntry() => const ValueKey("history-heading"),
+        _ClosedTodoEntry(:final todo) => ValueKey("closed-${todo.id}"),
+      },
+      entryBuilder: (context, index, entry) => switch (entry) {
+        _OpenTodoEntry(:final todo) || _ClosedTodoEntry(:final todo) => PregoGroupedRowPosition(
+          // Open and closed rows each make a card.
+          isLast: index == entries.length - 1 || entries[index + 1].runtimeType != entry.runtimeType,
+          child: _TodoRow(
+            todo: todo,
+            onTap: () => onOpenTodo(todo: todo),
+          ),
+        ),
+        _NoneOpenEntry() => Padding(
+          padding: const EdgeInsets.symmetric(vertical: PregoSpacing.lg),
+          child: Text(
+            loc.sesoriTodosEmpty,
+            textAlign: TextAlign.center,
+            style: context.prego.textTheme.textSm.regular.copyWith(color: context.prego.colors.textSecondary),
+          ),
+        ),
+        _HistoryHeadingEntry() => SessionListHeading(
+          heading: loc.sesoriTodosHistory,
+          isFirst: index == 0,
+          action: null,
+          accent: null,
+        ),
+      },
     );
   }
 }
 
-class const _TodoCard({required final SesoriInboxTodo todo, required final InboxSend<TodoOutcomeKind>? outcome})
-    extends StatelessWidget {
+/// A To-do in a list: its title, a one-line summary and its tags, or for a
+/// closed one who closed it. The row opens the To-do.
+class const _TodoRow({required final SesoriInboxTodo todo, required final VoidCallback onTap}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final prego = context.prego;
+    final summary = _todoSummary(todo: todo);
+    final outcome = _todoOutcome(todo: todo, loc: context.loc);
+    return PregoGroupedRow(
+      key: Key("sesori-todo-${todo.id}"),
+      title: Text(markdownLinePlainText(line: todo.title), maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (summary.isNotEmpty) Text(summary, maxLines: 1, overflow: TextOverflow.ellipsis),
+          if (outcome != null)
+            Text(
+              outcome,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              // The subtitle's size, set apart as who closed it.
+              style: TextStyle(fontWeight: FontWeight.w500, color: prego.colors.textTertiary),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.only(top: PregoSpacing.xs),
+              child: _TodoTags(todo: todo),
+            ),
+        ],
+      ),
+      trailing: const Icon(TablerRegular.chevron_right),
+      onTap: onTap,
+    );
+  }
+}
+
+/// An open To-do's priority, who waits on it, and whether it is back with
+/// Sesori to refine or Sesori changed it.
+class const _TodoTags({required final SesoriInboxTodo todo}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
     final agent = todo.forAgent;
-    final outcome = this.outcome;
-    final sending = switch (outcome) {
-      InboxSending(:final choice) => choice,
-      InboxSendFailed() || InboxSendChanged() || null => null,
-    };
-    return _InboxCard(
-      key: Key("sesori-todo-${todo.id}"),
-      priority: todo.priority,
-      meta: agent == null ? null : loc.sesoriTodoFor(agent.name),
-      title: QuestionPageMarkdown(
-        data: todo.title,
-        textStyle: _titleStyle(prego: context.prego),
+    return Wrap(
+      spacing: PregoSpacing.xs,
+      runSpacing: PregoSpacing.xs,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        _PriorityTag(priority: todo.priority),
+        if (agent != null) PregoTag(label: loc.sesoriTodoFor(agent.name)),
+        // While it is back with Sesori, an earlier change is beside the point.
+        if (todo.question is SesoriInboxTodoQuestionAsked)
+          PregoTag(label: loc.sesoriTodoRefiningTag)
+        else if (todo.updatedAt != null)
+          PregoTag(label: loc.sesoriTodoUpdatedTag),
+      ],
+    );
+  }
+}
+
+/// [todo]'s one-line summary: Sesori's own, or the first line of its details
+/// as plain text, without its list or heading marker, link targets, bold or
+/// code marks.
+String _todoSummary({required SesoriInboxTodo todo}) {
+  final summary = todo.summary?.trim();
+  if (summary != null && summary.isNotEmpty) return summary;
+  final line = todo.details.split("\n").map((line) => line.trim()).where((line) => line.isNotEmpty).firstOrNull;
+  return markdownLinePlainText(line: line ?? "");
+}
+
+/// Who closed [todo] and how, or null while it is open.
+String? _todoOutcome({required SesoriInboxTodo todo, required AppLocalizations loc}) => switch (todo.state) {
+  SesoriInboxTodoDone(:final note) => switch (note?.trim()) {
+    final note? when note.isNotEmpty => loc.sesoriTodoOutcomeDoneNote(note),
+    _ => loc.sesoriTodoOutcomeDone,
+  },
+  // The wire's "can't do" is the user's rejection; its note may be empty.
+  SesoriInboxTodoCantDo(:final note) => switch (note.trim()) {
+    "" => loc.sesoriTodoOutcomeRejected,
+    final note => loc.sesoriTodoOutcomeRejectedNote(note),
+  },
+  SesoriInboxTodoWithdrawn(:final reason) => loc.sesoriTodoOutcomeWithdrawn(reason),
+  SesoriInboxTodoOpen() || SesoriInboxTodoUnknown() => null,
+};
+
+/// Shows [todo] in a sheet on touch and a dialog under a pointer, with the
+/// [InboxCubit] above [context].
+Future<void> showSesoriTodo({
+  required BuildContext context,
+  required SesoriInboxTodo todo,
+  required ExternalLinkOpener openExternalLink,
+}) {
+  final cubit = context.read<InboxCubit>();
+  return showPregoModal<void>(
+    context: context,
+    title: context.loc.sesoriTodoTitle,
+    bodySize: PregoBottomSheetBodySize.seventyPercent,
+    builder: (_) => BlocProvider.value(
+      value: cubit,
+      child: SingleChildScrollView(
+        child: SesoriTodoDetail(todo: todo, openExternalLink: openExternalLink),
       ),
-      details: todo.details,
-      actions: [
-        PregoButtonsSolid(
-          key: Key("sesori-todo-done-${todo.id}"),
-          label: loc.sesoriTodoDone,
-          hierarchy: PregoButtonsSolidHierarchy.secondary,
-          size: PregoButtonsSolidSize.sm,
-          isLoading: sending == TodoOutcomeKind.done,
-          onPressed: sending != null ? null : () => unawaited(context.read<InboxCubit>().markDone(todoId: todo.id)),
-        ),
-        PregoButtonsSolid(
-          key: Key("sesori-todo-cant-${todo.id}"),
-          label: loc.sesoriTodoCantDo,
-          hierarchy: PregoButtonsSolidHierarchy.secondary,
-          size: PregoButtonsSolidSize.sm,
-          isLoading: sending == TodoOutcomeKind.cantDo,
-          onPressed: sending != null ? null : () => unawaited(_cantDo(context: context)),
+    ),
+  );
+}
+
+/// A To-do as its own page, for a panel that stacks pages, with the
+/// [InboxCubit] above it.
+class const SesoriTodoPage({
+  super.key,
+  required final SesoriInboxTodo todo,
+  required final ExternalLinkOpener openExternalLink,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return PregoGlassScaffold(
+      title: context.loc.sesoriTodoTitle,
+      titleKeptSuffix: null,
+      titleMode: PregoTopNavigationTitleMode.inline,
+      slivers: [
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(0, PregoSpacing.lg, 0, MediaQuery.paddingOf(context).bottom),
+          sliver: SliverToBoxAdapter(
+            child: SesoriTodoDetail(todo: todo, openExternalLink: openExternalLink),
+          ),
         ),
       ],
-      // A To-do has no content Sesori changes, so only a failure has a notice.
-      notice: outcome is InboxSendFailed ? loc.sesoriInboxSendFailed : null,
-      onTap: null,
-    );
-  }
-
-  Future<void> _cantDo({required BuildContext context}) {
-    final cubit = context.read<InboxCubit>();
-    return showPregoModal<void>(
-      context: context,
-      title: context.loc.sesoriTodoCantDoTitle,
-      builder: (_) => _CantDoSheet(
-        onSend: ({required note}) => cubit.cantDo(todoId: todo.id, note: note),
-      ),
     );
   }
 }
 
-/// Asks why the user can't do a To-do; the agent needs the reason, so an
-/// empty one is pointed out rather than sent. Closes once the bridge has it.
-class const _CantDoSheet({required final Future<bool> Function({required String note}) onSend}) extends StatefulWidget {
+/// One To-do in full: its tags, title, Markdown details with tappable
+/// links, the user's refine request and Sesori's reply, then, while it is
+/// open, an optional note and Done, Reject and Refine, which each send the
+/// note; or who closed it. It follows the [InboxCubit]'s copy of [todo], and
+/// closes its own route once the user closed the To-do.
+class const SesoriTodoDetail({
+  super.key,
+  required final SesoriInboxTodo todo,
+  required final ExternalLinkOpener openExternalLink,
+}) extends StatefulWidget {
   @override
-  State<_CantDoSheet> createState() => _CantDoSheetState();
+  State<SesoriTodoDetail> createState() => _SesoriTodoDetailState();
 }
 
-class _CantDoSheetState() extends State<_CantDoSheet> {
+/// The longest note this app sends with a To-do's outcome, in UTF-16 units
+/// once trimmed, as Dart counts [String.length]. The bridge refuses a longer
+/// one.
+const _maxNoteLength = 4000;
+
+class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
   final _formKey = GlobalKey<FormState>();
-  final _controller = TextEditingController();
-  bool _sending = false;
-  bool _failed = false;
+  final _note = TextEditingController();
 
   @override
   void dispose() {
-    _controller.dispose();
+    _note.dispose();
     super.dispose();
-  }
-
-  Future<void> _send() async {
-    if (_sending) return;
-    if (!(_formKey.currentState?.validate() ?? false)) return;
-    setState(() {
-      _sending = true;
-      _failed = false;
-    });
-    final sent = await widget.onSend(note: _controller.text.trim());
-    if (!mounted) return;
-    if (sent) {
-      Navigator.of(context).pop();
-    } else {
-      setState(() {
-        _sending = false;
-        _failed = true;
-      });
-    }
   }
 
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
     final prego = context.prego;
-    return Padding(
-      padding: const EdgeInsetsDirectional.only(bottom: PregoSpacing.xl),
-      child: Form(
-        key: _formKey,
+    final state = context.watch<InboxCubit>().state;
+    // Until the lists load, and once they no longer hold it (another profile
+    // opened, or Sesori removed it), the To-do shows as it opened without
+    // its actions' effect: the reason replaces or disables them.
+    final (todo, send, blocked) = switch (state) {
+      final InboxLoaded loaded => switch (loaded.todoById(id: widget.todo.id)) {
+        final todo? => (todo, loaded.todoOutcomes[todo.id], null),
+        null => (widget.todo, null, _Blocked.gone),
+      },
+      InboxLoading() => (widget.todo, null, _Blocked.loading),
+      InboxLoadFailed() => (widget.todo, null, _Blocked.failed),
+    };
+    final outcome = _todoOutcome(todo: todo, loc: loc);
+    final question = todo.question;
+    final sending = switch (send) {
+      InboxSending(:final choice) => choice,
+      InboxSendFailed() || InboxSendChanged() || null => null,
+    };
+    final secondaryStyle = prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary);
+    return QuestionPageLinks(
+      onTapLink: (text, href, title) {
+        final uri = Uri.tryParse(href ?? "");
+        if (uri != null && isAllowedExternalLinkUri(uri: uri)) {
+          return buildMarkdownLinkTapHandler(openExternalLink: widget.openExternalLink)(text, href, title);
+        }
+        // A tap on a link the app won't open still answers.
+        PregoPopupAlertPresenter.of(context).show(
+          title: loc.sesoriLinkCantOpen,
+          content: const PregoPopupAlertContent(),
+          variant: PregoPopupAlertsNotificationsVariant.error,
+        );
+      },
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, 0, PregoSpacing.xl, PregoSpacing.xl),
         child: Column(
-          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            PregoInputField(
-              key: const Key("sesori-cant-do-note"),
-              controller: _controller,
-              label: loc.sesoriTodoCantDoLabel,
-              hintText: loc.sesoriTodoCantDoHint,
-              enabled: !_sending,
-              autofocus: true,
-              textCapitalization: TextCapitalization.sentences,
-              textInputAction: TextInputAction.send,
-              validator: (value) => (value ?? "").trim().isEmpty ? loc.sesoriTodoCantDoNoteRequired : null,
-              onSubmitted: (_) => unawaited(_send()),
+            // A closed To-do says who closed it below instead.
+            if (outcome == null) ...[
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: _TodoTags(todo: todo),
+              ),
+              const SizedBox(height: PregoSpacing.md),
+            ],
+            // A To-do often holds text to reuse, such as a draft to send, so
+            // its title and details can be selected and copied.
+            PregoReadableSelectionArea(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  QuestionPageMarkdown(
+                    data: todo.title,
+                    textStyle: prego.textTheme.textLg.bold.copyWith(color: prego.colors.textPrimary),
+                  ),
+                  if (todo.details.trim().isNotEmpty) ...[
+                    const SizedBox(height: PregoSpacing.md),
+                    QuestionPageMarkdown(data: todo.details, textStyle: null),
+                  ],
+                ],
+              ),
             ),
-            AnimatedSize(
-              duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200),
-              curve: Curves.easeOutCubic,
-              alignment: Alignment.topCenter,
-              child: _failed
-                  ? Padding(
-                      padding: const EdgeInsets.only(top: PregoSpacing.md),
-                      child: Text(
-                        loc.sesoriInboxSendFailed,
-                        style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textErrorPrimary),
+            if (question
+                case SesoriInboxTodoQuestionAsked(question: final asked) ||
+                    SesoriInboxTodoQuestionAnswered(question: final asked)) ...[
+              const SizedBox(height: PregoSpacing.lg),
+              DecoratedBox(
+                key: const Key("sesori-todo-question"),
+                decoration: BoxDecoration(
+                  color: prego.colors.bgSurface3,
+                  border: Border.all(color: prego.colors.borderSecondary),
+                  borderRadius: BorderRadius.circular(PregoRadius.lg),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(PregoSpacing.lg),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: PregoSpacing.sm,
+                    children: [
+                      Text(
+                        switch (asked.trim()) {
+                          "" => loc.sesoriTodoRefineSent,
+                          final note => loc.sesoriTodoRefineSentNote(note),
+                        },
+                        style: prego.textTheme.textSm.medium.copyWith(color: prego.colors.textSecondary),
                       ),
-                    )
-                  : const SizedBox(width: double.infinity),
-            ),
-            const SizedBox(height: PregoSpacing.x2l),
-            PregoSheetActions(
-              secondary: PregoButtonsSolid(
-                label: loc.sesoriTodoCantDoCancel,
-                hierarchy: PregoButtonsSolidHierarchy.secondary,
-                size: PregoButtonsSolidSize.lg,
-                fullWidth: true,
-                onPressed: _sending ? null : () => Navigator.of(context).pop(),
+                      if (question case SesoriInboxTodoQuestionAnswered(:final reply))
+                        switch (reply?.trim()) {
+                          final reply? when reply.isNotEmpty => QuestionPageMarkdown(data: reply, textStyle: null),
+                          _ => Text(loc.sesoriTodoAnsweredNoReply, style: secondaryStyle),
+                        },
+                    ],
+                  ),
+                ),
               ),
-              primary: PregoButtonsSolid(
-                key: const Key("sesori-cant-do-send"),
-                label: loc.sesoriTodoCantDoSend,
-                hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
-                size: PregoButtonsSolidSize.lg,
-                fullWidth: true,
-                isLoading: _sending,
-                onPressed: () => unawaited(_send()),
+            ],
+            if (outcome != null) ...[
+              const SizedBox(height: PregoSpacing.lg),
+              Text(
+                outcome,
+                key: const Key("sesori-todo-outcome"),
+                style: prego.textTheme.textSm.medium.copyWith(color: prego.colors.textSecondary),
               ),
-            ),
+            ] else if (blocked == _Blocked.gone) ...[
+              const SizedBox(height: PregoSpacing.lg),
+              Text(loc.sesoriTodoGone, key: const Key("sesori-todo-gone"), style: secondaryStyle),
+            ] else if (todo.state is SesoriInboxTodoOpen) ...[
+              const SizedBox(height: PregoSpacing.x2l),
+              Form(
+                key: _formKey,
+                child: PregoInputField(
+                  key: const Key("sesori-todo-note"),
+                  controller: _note,
+                  label: loc.sesoriTodoNoteLabel,
+                  hintText: loc.sesoriTodoNoteHint,
+                  enabled: sending == null,
+                  minLines: 2,
+                  maxLines: 6,
+                  textCapitalization: TextCapitalization.sentences,
+                  validator: (value) => switch ((value ?? "").trim()) {
+                    // The bridge refuses longer, so retrying could never succeed.
+                    final text when text.length > _maxNoteLength => loc.sesoriTodoTextTooLong,
+                    _ => null,
+                  },
+                ),
+              ),
+              const SizedBox(height: PregoSpacing.sm),
+              Text(
+                loc.sesoriTodoNoteHelp,
+                style: prego.textTheme.textXs.regular.copyWith(color: prego.colors.textTertiary),
+              ),
+              const SizedBox(height: PregoSpacing.xl),
+              Wrap(
+                spacing: PregoSpacing.md,
+                runSpacing: PregoSpacing.md,
+                children: [
+                  PregoButtonsSolid(
+                    key: Key("sesori-todo-done-${todo.id}"),
+                    label: loc.sesoriTodoDone,
+                    hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
+                    size: PregoButtonsSolidSize.md,
+                    isLoading: sending == TodoOutcomeKind.done,
+                    onPressed: sending != null || blocked != null ? null : () => unawaited(_markDone(context: context)),
+                  ),
+                  PregoButtonsSolid(
+                    key: Key("sesori-todo-reject-${todo.id}"),
+                    label: loc.sesoriTodoReject,
+                    hierarchy: PregoButtonsSolidHierarchy.secondary,
+                    size: PregoButtonsSolidSize.md,
+                    isLoading: sending == TodoOutcomeKind.reject,
+                    onPressed: sending != null || blocked != null ? null : () => unawaited(_reject(context: context)),
+                  ),
+                  PregoButtonsSolid(
+                    key: Key("sesori-todo-refine-${todo.id}"),
+                    label: loc.sesoriTodoRefine,
+                    hierarchy: PregoButtonsSolidHierarchy.secondary,
+                    size: PregoButtonsSolidSize.md,
+                    isLoading: sending == TodoOutcomeKind.refine,
+                    onPressed: sending != null || blocked != null ? null : () => unawaited(_refine(context: context)),
+                  ),
+                ],
+              ),
+              AnimatedSize(
+                duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200),
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.topCenter,
+                child: switch ((send, blocked)) {
+                  (InboxSendFailed(), _) => Padding(
+                    padding: const EdgeInsets.only(top: PregoSpacing.md),
+                    child: Text(
+                      loc.sesoriInboxSendFailed,
+                      style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textErrorPrimary),
+                    ),
+                  ),
+                  (_, _Blocked.loading) => Padding(
+                    padding: const EdgeInsets.only(top: PregoSpacing.md),
+                    child: Text(loc.sesoriTodoReloading, key: const Key("sesori-todo-loading"), style: secondaryStyle),
+                  ),
+                  // The list's Retry is behind the sheet: the To-do offers its own.
+                  (_, _Blocked.failed) => Padding(
+                    padding: const EdgeInsets.only(top: PregoSpacing.md),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            loc.sesoriTodoLoadFailed,
+                            key: const Key("sesori-todo-load-failed"),
+                            style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textErrorPrimary),
+                          ),
+                        ),
+                        PregoButtonsSolid(
+                          key: const Key("sesori-todo-retry"),
+                          label: loc.sesoriRetry,
+                          hierarchy: PregoButtonsSolidHierarchy.secondary,
+                          size: PregoButtonsSolidSize.sm,
+                          onPressed: () => unawaited(context.read<InboxCubit>().refresh()),
+                        ),
+                      ],
+                    ),
+                  ),
+                  _ => const SizedBox(width: double.infinity),
+                },
+              ),
+            ],
           ],
         ),
       ),
     );
   }
+
+  /// Closes the route this To-do shows in, unless it already went: the user
+  /// dismissed it, or another To-do replaced it, while the outcome was on its
+  /// way.
+  static void _closeRoute({required ModalRoute<Object?>? route}) {
+    if (route != null && route.isActive) route.navigator?.removeRoute(route);
+  }
+
+  /// The note to send, or null when it is too long: the field says why.
+  String? _checkedNote() => (_formKey.currentState?.validate() ?? false) ? _note.text.trim() : null;
+
+  Future<void> _markDone({required BuildContext context}) async {
+    final note = _checkedNote();
+    if (note == null) return;
+    final route = ModalRoute.of(context);
+    final alerts = PregoPopupAlertPresenter.of(context);
+    final loc = context.loc;
+    switch (await context.read<InboxCubit>().markDone(todoId: widget.todo.id, note: note)) {
+      case TodoOutcomeResult.sent:
+        _closeRoute(route: route);
+      case TodoOutcomeResult.alreadySettled:
+        _showAlreadyClosed(alerts: alerts, loc: loc);
+      // The To-do says so under its actions.
+      case TodoOutcomeResult.failed:
+        break;
+    }
+  }
+
+  Future<void> _reject({required BuildContext context}) async {
+    final note = _checkedNote();
+    if (note == null) return;
+    final route = ModalRoute.of(context);
+    final alerts = PregoPopupAlertPresenter.of(context);
+    final loc = context.loc;
+    switch (await context.read<InboxCubit>().reject(todoId: widget.todo.id, note: note)) {
+      case TodoOutcomeResult.sent:
+        _closeRoute(route: route);
+      case TodoOutcomeResult.alreadySettled:
+        _showAlreadyClosed(alerts: alerts, loc: loc);
+      // The To-do says so under its actions.
+      case TodoOutcomeResult.failed:
+        break;
+    }
+  }
+
+  Future<void> _refine({required BuildContext context}) async {
+    final note = _checkedNote();
+    if (note == null) return;
+    final alerts = PregoPopupAlertPresenter.of(context);
+    final loc = context.loc;
+    switch (await context.read<InboxCubit>().refine(todoId: widget.todo.id, note: note)) {
+      // The To-do stays open and shows the request; the note went with it.
+      case TodoRefineResult.sent:
+        if (mounted) _note.clear();
+      // Nothing is left to refine: the To-do shows how it closed.
+      case TodoRefineResult.settled:
+        _showAlreadyClosed(alerts: alerts, loc: loc);
+      // The To-do says so under its actions, and keeps the note to retry.
+      case TodoRefineResult.failed:
+        break;
+    }
+  }
+
+  static void _showAlreadyClosed({required PregoPopupAlertPresenter alerts, required AppLocalizations loc}) =>
+      alerts.show(
+        title: loc.sesoriTodoAlreadyClosed,
+        content: const PregoPopupAlertContent(),
+        variant: PregoPopupAlertsNotificationsVariant.info,
+      );
+}
+
+/// Why a To-do's actions are out of reach.
+enum _Blocked() {
+  /// The To-do lists are loading.
+  loading,
+
+  /// The To-do lists failed to load.
+  failed,
+
+  /// The lists no longer hold the To-do.
+  gone,
 }
 
 // Shared card.

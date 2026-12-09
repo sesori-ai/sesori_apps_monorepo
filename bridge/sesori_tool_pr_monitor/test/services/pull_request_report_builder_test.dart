@@ -18,6 +18,8 @@ String report({required PullRequestSnapshot snapshot, required PullRequestSnapsh
   opening: PullRequestReportOpening.ongoing,
 );
 
+const _prefixedReply = "a prefixed reply from the local GitHub account or a configured reply login";
+
 void main() {
   test("reports locate pending unprefixed local-account follow-ups as human feedback", () {
     final reply = agentReply(id: "thread-1-comment-1", at: "2026-08-03T11:00:00Z");
@@ -195,7 +197,7 @@ void main() {
         "- [comment:inline] 1 unresolved thread; 0 threads received new relevant comments since last flush",
         "- [comment:issue] 0 total (0 new since last flush)",
         '- Ready: NO — label "agent-ready" is absent.',
-        "- Automatic readiness blocked by: 1 review thread awaits a prefixed reply from the local GitHub account.",
+        "- Automatic readiness blocked by: 1 review thread awaits $_prefixedReply.",
         nextStep,
         "- Labels: bug",
       ].join("\n"),

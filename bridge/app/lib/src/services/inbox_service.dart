@@ -43,13 +43,14 @@ enum InboxRefusal() {
   detailsTooLong,
   reasonTooLong,
 
-  /// The user's reject note is too long.
+  /// The user's note on a rejected page, or on a To-do they marked done or
+  /// rejected, is too long.
   noteTooLong,
 
   /// The caller's profile has no To-do of that id.
   unknownTodo,
 
-  /// The To-do is no longer open: done, can't do or withdrawn.
+  /// The To-do is no longer open: done, rejected or withdrawn.
   todoSettled,
 
   /// A reply was given, but no question about the To-do is open: the user
@@ -69,7 +70,7 @@ enum InboxRefusal() {
   summaryTooLong,
   replyTooLong,
 
-  /// The user's question is too long.
+  /// The user's refine message is too long.
   questionTooLong,
 }
 
@@ -124,6 +125,10 @@ class InboxService({
   static const int maxTodoSummaryLength = PageDraftService.maxTitleLength;
   static const int maxTodoReplyLength = 500;
   static const int maxTodoQuestionLength = 4000;
+
+  /// The longest note the user can send with a To-do's outcome, done or
+  /// rejected, once trimmed; the same as a refine message.
+  static const int maxTodoNoteLength = maxTodoQuestionLength;
 
   /// How many settled items of each kind [inbox] returns.
   static const int settledLimit = 50;
@@ -476,11 +481,25 @@ class InboxService({
     return const PageSubmitAccepted();
   }
 
-  /// The user did To-do [todoId], or can't. Null when there is no such
-  /// To-do.
+  /// The user did To-do [todoId], or rejected it, with an optional note of at
+  /// most [maxTodoNoteLength] characters once trimmed. A blank note counts as
+  /// none; a rejection without one keeps an empty note. Null when there is no
+  /// such To-do.
   Future<TodoSettleResult?> settleTodo({required String todoId, required TodoOutcome outcome}) async {
+    final trimmed = switch (outcome) {
+      TodoOutcomeDone(:final note) => switch (note?.trim()) {
+        final note? when note.isNotEmpty => TodoOutcomeDone(note: note),
+        _ => const TodoOutcomeDone(note: null),
+      },
+      TodoOutcomeCantDo(:final note) => TodoOutcomeCantDo(note: note.trim()),
+    };
+    final note = switch (trimmed) {
+      TodoOutcomeDone(:final note) => note ?? "",
+      TodoOutcomeCantDo(:final note) => note,
+    };
+    if (note.length > maxTodoNoteLength) throw const InboxRefusedException(reason: InboxRefusal.noteTooLong);
     if (await _todos.find(id: todoId) == null) return null;
-    final settled = await _todos.settle(id: todoId, outcome: outcome);
+    final settled = await _todos.settle(id: todoId, outcome: trimmed);
     if (settled == null) return const TodoSettleAlreadySettled();
     Log.i("To-do $todoId was settled");
     await _emitCounts(profileId: settled.profileId);
@@ -488,9 +507,10 @@ class InboxService({
     return const TodoSettleAccepted();
   }
 
-  /// The user asked [question] about the open To-do [todoId], once trimmed
-  /// at most [maxTodoQuestionLength] characters. It replaces any earlier
-  /// question, and Sesori is told. Null when there is no such To-do.
+  /// The user sent the open To-do [todoId] back to Sesori to refine, with
+  /// [question] as their optional message, once trimmed at most
+  /// [maxTodoQuestionLength] characters and possibly empty. It replaces any
+  /// earlier request, and Sesori is told. Null when there is no such To-do.
   Future<TodoSettleResult?> askTodo({required String todoId, required String question}) async {
     final trimmed = question.trim();
     if (trimmed.length > maxTodoQuestionLength) {
@@ -499,7 +519,7 @@ class InboxService({
     if (await _todos.find(id: todoId) == null) return null;
     final asked = await _todos.ask(id: todoId, question: trimmed);
     if (asked == null) return const TodoSettleAlreadySettled();
-    Log.i("The user asked about To-do $todoId");
+    Log.i("The user sent To-do $todoId back to refine");
     // Count listeners also reload open inboxes, which then show the question.
     await _emitCounts(profileId: asked.profileId);
     unawaited(deliverQuestions(profileId: asked.profileId));
