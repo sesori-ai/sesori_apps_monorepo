@@ -69,7 +69,7 @@ class _$NotificationOpenTargetCopyWithImpl<$Res>
 /// Create a copy of NotificationOpenTarget
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? projectId = null,Object? sessionId = null,Object? sessionTitle = freezed,}) {
-  return _then(NotificationOpenTarget.session(
+  return _then(NotificationOpenTarget(
 projectId: null == projectId ? _self.projectId : projectId // ignore: cast_nullable_to_non_nullable
 as String,sessionId: null == sessionId ? _self.sessionId : sessionId // ignore: cast_nullable_to_non_nullable
 as String,sessionTitle: freezed == sessionTitle ? _self.sessionTitle : sessionTitle // ignore: cast_nullable_to_non_nullable
@@ -84,8 +84,8 @@ as String?,
 /// @nodoc
 
 
-class NotificationOpenSession implements NotificationOpenTarget {
-  const NotificationOpenSession({required this.projectId, required this.sessionId, required this.sessionTitle});
+class _NotificationOpenTarget implements NotificationOpenTarget {
+  const _NotificationOpenTarget({required this.projectId, required this.sessionId, required this.sessionTitle});
   
 
 @override final  String projectId;
@@ -96,13 +96,13 @@ class NotificationOpenSession implements NotificationOpenTarget {
 /// with the given fields replaced by the non-null parameter values.
 @override @JsonKey(includeFromJson: false, includeToJson: false)
 @pragma('vm:prefer-inline')
-$NotificationOpenSessionCopyWith<NotificationOpenSession> get copyWith => _$NotificationOpenSessionCopyWithImpl<NotificationOpenSession>(this, _$identity);
+_$NotificationOpenTargetCopyWith<_NotificationOpenTarget> get copyWith => __$NotificationOpenTargetCopyWithImpl<_NotificationOpenTarget>(this, _$identity);
 
 
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is NotificationOpenSession&&(identical(other.projectId, projectId) || other.projectId == projectId)&&(identical(other.sessionId, sessionId) || other.sessionId == sessionId)&&(identical(other.sessionTitle, sessionTitle) || other.sessionTitle == sessionTitle));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _NotificationOpenTarget&&(identical(other.projectId, projectId) || other.projectId == projectId)&&(identical(other.sessionId, sessionId) || other.sessionId == sessionId)&&(identical(other.sessionTitle, sessionTitle) || other.sessionTitle == sessionTitle));
 }
 
 
@@ -113,15 +113,15 @@ int get hashCode {
 
 @override
 String toString() {
-    return 'NotificationOpenTarget.session(projectId: $projectId, sessionId: $sessionId, sessionTitle: $sessionTitle)';
+    return 'NotificationOpenTarget(projectId: $projectId, sessionId: $sessionId, sessionTitle: $sessionTitle)';
 }
 
 
 }
 
 /// @nodoc
-abstract mixin class $NotificationOpenSessionCopyWith<$Res> implements $NotificationOpenTargetCopyWith<$Res> {
-  factory $NotificationOpenSessionCopyWith(NotificationOpenSession value, $Res Function(NotificationOpenSession) _then) = _$NotificationOpenSessionCopyWithImpl;
+abstract mixin class _$NotificationOpenTargetCopyWith<$Res> implements $NotificationOpenTargetCopyWith<$Res> {
+  factory _$NotificationOpenTargetCopyWith(_NotificationOpenTarget value, $Res Function(_NotificationOpenTarget) _then) = __$NotificationOpenTargetCopyWithImpl;
 @override @useResult
 $Res call({
  String projectId, String sessionId, String? sessionTitle
@@ -132,17 +132,17 @@ $Res call({
 
 }
 /// @nodoc
-class _$NotificationOpenSessionCopyWithImpl<$Res>
-    implements $NotificationOpenSessionCopyWith<$Res> {
-  _$NotificationOpenSessionCopyWithImpl(this._self, this._then);
+class __$NotificationOpenTargetCopyWithImpl<$Res>
+    implements _$NotificationOpenTargetCopyWith<$Res> {
+  __$NotificationOpenTargetCopyWithImpl(this._self, this._then);
 
-  final NotificationOpenSession _self;
-  final $Res Function(NotificationOpenSession) _then;
+  final _NotificationOpenTarget _self;
+  final $Res Function(_NotificationOpenTarget) _then;
 
 /// Create a copy of NotificationOpenTarget
 /// with the given fields replaced by the non-null parameter values.
 @override @pragma('vm:prefer-inline') $Res call({Object? projectId = null,Object? sessionId = null,Object? sessionTitle = freezed,}) {
-  return _then(NotificationOpenSession(
+  return _then(_NotificationOpenTarget(
 projectId: null == projectId ? _self.projectId : projectId // ignore: cast_nullable_to_non_nullable
 as String,sessionId: null == sessionId ? _self.sessionId : sessionId // ignore: cast_nullable_to_non_nullable
 as String,sessionTitle: freezed == sessionTitle ? _self.sessionTitle : sessionTitle // ignore: cast_nullable_to_non_nullable

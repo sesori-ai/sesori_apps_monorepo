@@ -129,7 +129,7 @@ void main() {
     final first = await client.getInitialNotificationOpen();
     expect(
       first?.target,
-      const NotificationOpenTarget.session(
+      const NotificationOpenTarget(
         projectId: "project-1",
         sessionId: "session-1",
         sessionTitle: "Session title",
@@ -215,7 +215,7 @@ void main() {
     final request = await open;
     expect(
       request.target,
-      const NotificationOpenTarget.session(
+      const NotificationOpenTarget(
         projectId: "project-1",
         sessionId: "session-1",
         sessionTitle: "Session title",

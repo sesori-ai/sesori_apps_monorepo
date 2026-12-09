@@ -22,19 +22,17 @@ void openNotificationTarget({
     final location? when keepIfAlreadyShown => Uri.parse(location),
     _ => null,
   };
-  switch (request.target) {
-    case NotificationOpenSession(:final projectId, :final sessionId, :final sessionTitle):
-      final sessionDetail = AppRouteSessionDetail(
-        projectId: projectId,
-        projectName: null,
-        sessionId: sessionId,
-        sessionTitle: sessionTitle,
-        readOnly: false,
-        fromLaunch: false,
-      );
-      if (location != null && sessionDetail.showsEditableLocation(location: location)) return;
-      routeDispatcher.replaceStack(
-        stack: RouteStack(paths: [routeDispatcher.homePath, sessionDetail.buildPath()]),
-      );
-  }
+  final target = request.target;
+  final sessionDetail = AppRouteSessionDetail(
+    projectId: target.projectId,
+    projectName: null,
+    sessionId: target.sessionId,
+    sessionTitle: target.sessionTitle,
+    readOnly: false,
+    fromLaunch: false,
+  );
+  if (location != null && sessionDetail.showsEditableLocation(location: location)) return;
+  routeDispatcher.replaceStack(
+    stack: RouteStack(paths: [routeDispatcher.homePath, sessionDetail.buildPath()]),
+  );
 }

@@ -55,7 +55,7 @@ void main() {
       if (request == null) fail("message did not open a session");
       expect(
         request.target,
-        const NotificationOpenTarget.session(projectId: "proj_1", sessionId: "ses_1", sessionTitle: "Session title"),
+        const NotificationOpenTarget(projectId: "proj_1", sessionId: "ses_1", sessionTitle: "Session title"),
       );
       expect(request.bridgeId, equals("br_workstation"));
     });
@@ -237,7 +237,7 @@ void main() {
     final request = await forwardedOpen;
     expect(
       request.target,
-      const NotificationOpenTarget.session(projectId: "proj_1", sessionId: "ses_1", sessionTitle: "Session title"),
+      const NotificationOpenTarget(projectId: "proj_1", sessionId: "ses_1", sessionTitle: "Session title"),
     );
   });
 

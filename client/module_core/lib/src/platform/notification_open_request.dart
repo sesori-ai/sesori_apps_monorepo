@@ -17,14 +17,14 @@ class const NotificationOpenRequest({
   required final String? bridgeId,
 });
 
-/// What a notification opens: a session's conversation.
+/// The session a notification opens.
 @freezed
 sealed class NotificationOpenTarget with _$NotificationOpenTarget {
-  const factory session({
+  const factory({
     required String projectId,
     required String sessionId,
     required String? sessionTitle,
-  }) = NotificationOpenSession;
+  }) = _NotificationOpenTarget;
 
   /// The session a notification's ids name, or null when it names none.
   static NotificationOpenTarget? of({
@@ -32,7 +32,7 @@ sealed class NotificationOpenTarget with _$NotificationOpenTarget {
     required String? sessionId,
     required String? sessionTitle,
   }) => switch ((projectId, sessionId)) {
-    (final projectId?, final sessionId?) => NotificationOpenTarget.session(
+    (final projectId?, final sessionId?) => NotificationOpenTarget(
       projectId: projectId,
       sessionId: sessionId,
       sessionTitle: sessionTitle,

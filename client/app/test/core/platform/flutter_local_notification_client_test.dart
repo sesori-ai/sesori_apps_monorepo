@@ -331,7 +331,7 @@ void main() {
       if (request == null) fail("payload did not open a session");
       expect(
         request.target,
-        const NotificationOpenTarget.session(projectId: "proj_456", sessionId: "ses_123", sessionTitle: "Warm title"),
+        const NotificationOpenTarget(projectId: "proj_456", sessionId: "ses_123", sessionTitle: "Warm title"),
       );
       expect(request.bridgeId, equals("br_workstation"));
     });
@@ -347,7 +347,7 @@ void main() {
       if (request == null) fail("legacy payload did not open a session");
       expect(
         request.target,
-        const NotificationOpenTarget.session(projectId: "proj_legacy", sessionId: "ses_legacy", sessionTitle: null),
+        const NotificationOpenTarget(projectId: "proj_legacy", sessionId: "ses_legacy", sessionTitle: null),
       );
     });
 

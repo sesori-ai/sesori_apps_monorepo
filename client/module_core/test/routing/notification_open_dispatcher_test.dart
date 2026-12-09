@@ -59,7 +59,7 @@ void main() {
 
     test("rebuilds the home -> detail stack through route dispatcher", () async {
       pushMessagingSource.initialOpenRequest = const NotificationOpenRequest(
-        target: NotificationOpenTarget.session(
+        target: NotificationOpenTarget(
           projectId: "project-1",
           sessionId: "session-1",
           sessionTitle: "Weekly planning",
@@ -90,7 +90,7 @@ void main() {
 
     test("a push for the current computer opens without switching", () async {
       pushMessagingSource.initialOpenRequest = const NotificationOpenRequest(
-        target: NotificationOpenTarget.session(
+        target: NotificationOpenTarget(
           projectId: "project-1",
           sessionId: "session-1",
           sessionTitle: "Weekly planning",
@@ -111,7 +111,7 @@ void main() {
       // not keep the app there.
       routeSource.currentLocation = "/sessions/project-1/session-1";
       pushMessagingSource.initialOpenRequest = const NotificationOpenRequest(
-        target: NotificationOpenTarget.session(
+        target: NotificationOpenTarget(
           projectId: "project-1",
           sessionId: "session-1",
           sessionTitle: "Weekly planning",
@@ -144,7 +144,7 @@ void main() {
 
     test("a push without a computer id opens on the current computer", () async {
       pushMessagingSource.initialOpenRequest = const NotificationOpenRequest(
-        target: NotificationOpenTarget.session(
+        target: NotificationOpenTarget(
           projectId: "project-1",
           sessionId: "session-1",
           sessionTitle: "Weekly planning",
@@ -164,7 +164,7 @@ void main() {
       // build; they must not defeat the match.
       routeSource.currentLocation = "/sessions/project-1/session-1?readOnly=false&title=Renamed";
       pushMessagingSource.initialOpenRequest = const NotificationOpenRequest(
-        target: NotificationOpenTarget.session(
+        target: NotificationOpenTarget(
           projectId: "project-1",
           sessionId: "session-1",
           sessionTitle: "Weekly planning",
@@ -188,7 +188,7 @@ void main() {
       final startFuture = dispatcher.start();
       initialOpenCompleter.complete(
         const NotificationOpenRequest(
-          target: NotificationOpenTarget.session(
+          target: NotificationOpenTarget(
             projectId: "project-1",
             sessionId: "session-1",
             sessionTitle: "First title",
@@ -201,7 +201,7 @@ void main() {
 
       localNotificationClient.emitOpen(
         const NotificationOpenRequest(
-          target: NotificationOpenTarget.session(
+          target: NotificationOpenTarget(
             projectId: "project-2",
             sessionId: "session-2",
             sessionTitle: "Latest title",
@@ -235,7 +235,7 @@ void main() {
       await dispatcher.start();
 
       const request = NotificationOpenRequest(
-        target: NotificationOpenTarget.session(
+        target: NotificationOpenTarget(
           projectId: "project-1",
           sessionId: "session-1",
           sessionTitle: "Weekly planning",
@@ -271,7 +271,7 @@ void main() {
       await dispatcher.dispose();
       initialOpenCompleter.complete(
         const NotificationOpenRequest(
-          target: NotificationOpenTarget.session(
+          target: NotificationOpenTarget(
             projectId: "project-1",
             sessionId: "session-1",
             sessionTitle: "Late title",

@@ -22,7 +22,7 @@ class _RecordingRouteDispatcher() implements RouteDispatcher {
 }
 
 const NotificationOpenRequest _request = NotificationOpenRequest(
-  target: NotificationOpenTarget.session(
+  target: NotificationOpenTarget(
     projectId: "project-1",
     sessionId: "session-1",
     sessionTitle: "Weekly planning",
