@@ -5,6 +5,7 @@ import "../models/codex_collaboration_mode.dart";
 import "../models/codex_service_tier.dart";
 import "models/codex_account_dto.dart";
 import "models/codex_apps_dto.dart";
+import "models/codex_background_terminals_dto.dart";
 import "models/codex_collaboration_mode_dto.dart";
 import "models/codex_config_read_dto.dart";
 import "models/codex_mcp_oauth_dto.dart";
@@ -388,6 +389,28 @@ class CodexAppServerApi({required final CodexAppServerTransport _client}) {
 
   Future<void> archiveThread({required String threadId}) async {
     await _client.request(method: "thread/archive", params: {"threadId": threadId}, timeout: codexRequestTimeout);
+  }
+
+  /// Stops this connection's events for [threadId]. Codex unloads a thread
+  /// that has no subscriber and no activity for `thread_unload_delay_secs`
+  /// (60 s by default), and only then releases its writer lock.
+  Future<void> unsubscribeThread({required String threadId}) async {
+    await _client.request(method: "thread/unsubscribe", params: {"threadId": threadId}, timeout: codexRequestTimeout);
+  }
+
+  /// The commands [threadId]'s turns left running in the background.
+  Future<CodexBackgroundTerminalsDto> listBackgroundTerminals({required String threadId}) async {
+    final result = await _client.request(
+      method: "thread/backgroundTerminals/list",
+      params: {"threadId": threadId},
+      timeout: codexRequestTimeout,
+    );
+    if (result is! Map) {
+      throw StateError(
+        "expected a Codex terminal list from thread/backgroundTerminals/list, got ${result.runtimeType}",
+      );
+    }
+    return CodexBackgroundTerminalsDto.fromJson(result.cast<String, dynamic>());
   }
 
   Future<void> compactThread({required String threadId}) async {
