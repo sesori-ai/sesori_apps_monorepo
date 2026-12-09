@@ -128,7 +128,7 @@ class InboxToolGroup({required final InboxService _inbox}) implements SesoriTool
         return SesoriToolSuccess(text: [for (final todo in todos) _todoLine(todo: todo)].join("\n"));
       case InboxTool.updateTodo:
         final args = _arguments.parse(json: arguments, fromJson: UpdateTodoArguments.fromJson);
-        final details = switch ((args.details, args.appendDetails)) {
+        final details = switch ((optionalToolText(value: args.details), optionalToolText(value: args.appendDetails))) {
           (final details?, null) => TodoDetailsReplaced(details: details),
           (null, final text?) => TodoDetailsAppended(text: text),
           (null, null) => null,
@@ -145,6 +145,7 @@ class InboxToolGroup({required final InboxService _inbox}) implements SesoriTool
           details: details,
           summary: summary,
           reply: reply,
+          questionRevision: args.questionRevision,
         );
         return SesoriToolSuccess(text: "Updated To-do ${todo.id} (“${todo.title}”). The user sees it marked updated.");
       case InboxTool.withdrawTodo:
@@ -187,7 +188,8 @@ class InboxToolGroup({required final InboxService _inbox}) implements SesoriTool
 
   static String _todoLine({required Todo todo}) {
     final question = switch (todo.question) {
-      TodoQuestionOpen(:final text) => ", the user asks: “$text” (answer with update_todo)",
+      TodoQuestionOpen(:final text, :final revision) =>
+        ", the user asks: “$text” (answer with update_todo, question_revision $revision)",
       TodoQuestionAnswered() || null => "",
     };
     final updated = todo.updatedAt == null ? "" : ", changed by you since filing";
@@ -218,8 +220,11 @@ class InboxToolGroup({required final InboxService _inbox}) implements SesoriTool
         "That To-do no longer waits: the user did it or can't, or it was withdrawn. File a new one with file_todo "
             "if the user still needs to do something.",
       InboxRefusal.noTodoQuestion =>
-        "The user asked nothing about that To-do, so there is nothing to reply to. Put what they need in its "
-            "details instead.",
+        "No question about that To-do waits for an answer: the user asked none, or you already answered it. Put "
+            "what they need in its details instead.",
+      InboxRefusal.todoQuestionChanged =>
+        "That To-do's open question is not the one you named: the user asked a newer one, or you named none while "
+            "one is open. Nothing changed. Read it with list_todos and update again with its question_revision.",
       InboxRefusal.summaryTooLong => "summary is longer than ${InboxService.maxTodoSummaryLength} characters.",
       InboxRefusal.replyTooLong => "reply is longer than ${InboxService.maxTodoReplyLength} characters.",
       // Only the user's ask route refuses a question; no tool takes one.

@@ -723,7 +723,21 @@ void main() {
     expect((await wire(todoId)).updatedAt, isNull);
 
     // A reply needs a question to answer, and an update needs something to change.
-    expect((await call("update_todo", {"todo_id": todoId, "reply": "Done below"})).text, contains("asked nothing"));
+    expect((await call("update_todo", {"todo_id": todoId, "reply": "Done below"})).text, contains("asked none"));
+    // Nor can it name a question when none is open.
+    expect(
+      (await call("update_todo", {"todo_id": todoId, "summary": "S", "question_revision": 1})).text,
+      contains("not the one you named"),
+    );
+    // Blank details from a strict-schema provider mean absent, not empty.
+    final blank = await call("update_todo", {
+      "todo_id": todoId,
+      "details": "",
+      "append_details": " ",
+      "summary": "Needed for the release",
+    });
+    expect(blank, isA<SesoriToolSuccess>(), reason: blank.text);
+    expect((await wire(todoId)).details, "1. Open the console");
     await expectLater(call("update_todo", {"todo_id": todoId}), throwsA(isA<InvalidToolArguments>()));
     await expectLater(
       call("update_todo", {"todo_id": todoId, "details": "A", "append_details": "B"}),
@@ -1078,21 +1092,37 @@ void main() {
         contains("To-do “Set up the store account” (id: $todo), for “SEO” (agent id: ${seo.id}). It stays open"),
       );
       expect(sent.notice.guidance, contains("Their question: “Where / is the console?”"));
-      expect(sent.notice.guidance, contains("Answer with update_todo"));
+      // The second question is the To-do's second.
+      expect(sent.notice.guidance, contains("Answer with update_todo, with question_revision 2"));
       // The question is told once.
       await service.resumePending();
       expect(notices.sent, hasLength(1));
 
       final group = InboxToolGroup(inbox: service);
+      Future<SesoriToolResult> update(Map<String, Object?> arguments) =>
+          group.call(tool: "update_todo", caller: _orchestrator, arguments: {"todo_id": todo, ...arguments});
       expect(
         (await group.call(tool: "list_todos", caller: _orchestrator, arguments: {})).text,
-        contains("the user asks"),
+        contains("the user asks: “Where\nis the console?” (answer with update_todo, question_revision 2)"),
       );
-      final answered = await group.call(
-        tool: "update_todo",
-        caller: _orchestrator,
-        arguments: {"todo_id": todo, "append_details": "Open the console at example.com", "reply": "Steps added"},
+      // While a question is open, an update must name it: one naming none, or
+      // the replaced first question, changes nothing.
+      for (final named in [
+        <String, Object?>{},
+        {"question_revision": 1},
+      ]) {
+        final stale = await update({"append_details": "Step", "reply": "For the first question", ...named});
+        expect(stale.text, contains("not the one you named"));
+      }
+      expect(
+        (await service.inbox(profileId: seo.profileId)).todos.single.question,
+        isA<SesoriInboxTodoQuestionAsked>(),
       );
+      final answered = await update({
+        "append_details": "Open the console at example.com",
+        "reply": "Steps added",
+        "question_revision": 2,
+      });
       expect(answered, isA<SesoriToolSuccess>(), reason: answered.text);
       var wire = (await service.inbox(profileId: seo.profileId)).todos.single;
       expect(
@@ -1102,6 +1132,8 @@ void main() {
             .having((q) => q.reply, "reply", "Steps added"),
       );
       expect(wire.state, const SesoriInboxTodoState.open());
+      // An answered question takes no second reply.
+      expect((await update({"reply": "Again", "question_revision": 2})).text, contains("already answered"));
 
       // Asking again opens a new question, without the old reply.
       await service.askTodo(todoId: todo, question: "And the key?");
@@ -1109,11 +1141,59 @@ void main() {
       wire = (await service.inbox(profileId: seo.profileId)).todos.single;
       expect(wire.question, isA<SesoriInboxTodoQuestionAsked>().having((q) => q.question, "question", "And the key?"));
       expect(notices.sent, hasLength(2));
+      expect(notices.sent.last.notice.guidance, contains("question_revision 3"));
+
+      // A reply Sesori wrote for the answered question leaves the new one open.
+      expect((await update({"summary": "Old", "question_revision": 2})).text, contains("not the one you named"));
+      wire = (await service.inbox(profileId: seo.profileId)).todos.single;
+      expect(wire.question, isA<SesoriInboxTodoQuestionAsked>());
 
       // An update without a reply still answers it.
-      await group.call(tool: "update_todo", caller: _orchestrator, arguments: {"todo_id": todo, "summary": "Key"});
+      final summarized = await update({"summary": "Key", "question_revision": 3});
+      expect(summarized, isA<SesoriToolSuccess>(), reason: summarized.text);
       wire = (await service.inbox(profileId: seo.profileId)).todos.single;
       expect(wire.question, isA<SesoriInboxTodoQuestionAnswered>().having((q) => q.reply, "reply", isNull));
+    });
+
+    test("concurrent appends that each fit cannot together pass the details limit", () async {
+      final todo = await fileTodo(title: "Set up the store account");
+      final group = InboxToolGroup(inbox: service);
+      final half = "x" * (InboxService.maxTodoDetailsLength ~/ 2);
+      final results = await Future.wait([
+        for (var i = 0; i < 2; i++)
+          group.call(
+            tool: "update_todo",
+            caller: _orchestrator,
+            arguments: {"todo_id": todo, "append_details": half},
+          ),
+      ]);
+      expect(results.whereType<SesoriToolSuccess>(), hasLength(1));
+      expect(results.whereType<SesoriToolFailure>().single.text, contains("details is longer"));
+      final details = (await service.inbox(profileId: seo.profileId)).todos.single.details;
+      expect(details.length, lessThanOrEqualTo(InboxService.maxTodoDetailsLength));
+    });
+
+    test("stamping a delivered question leaves a newer one asked in the same millisecond unstamped", () async {
+      final todo = await fileTodo(title: "Sign the contract");
+      // A stopped clock: both questions share their asked time.
+      final todos = TodoRepository(
+        dao: SesoriTodoDao(database: db),
+        clock: Clock.fixed(DateTime.utc(2026, 12, 9)),
+      );
+      final first = switch (await todos.ask(id: todo, question: "Which pen?")) {
+        Todo(:final TodoQuestionOpen question) => question,
+        _ => fail("The first question was not asked"),
+      };
+      expect(first.revision, 1);
+      await todos.ask(id: todo, question: "Blue or black?");
+      await todos.markQuestionNotified(id: todo, question: first);
+      final waiting = await todos.unnotifiedQuestions(profileId: seo.profileId);
+      expect(
+        waiting.single.question,
+        isA<TodoQuestionOpen>()
+            .having((q) => q.text, "text", "Blue or black?")
+            .having((q) => q.revision, "revision", 2),
+      );
     });
 
     test("a To-do question survives a crash and is not sent once the To-do settled", () async {

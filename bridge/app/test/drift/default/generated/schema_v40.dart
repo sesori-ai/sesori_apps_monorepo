@@ -9276,6 +9276,7 @@ mixin SesoriTodosToColumns implements Insertable<SesoriTodosData> {
   int? get updatedAt;
   String? get question;
   int? get askedAt;
+  int? get questionRevision;
   int? get questionNotifiedAt;
   int? get answeredAt;
   String? get reply;
@@ -9313,6 +9314,9 @@ mixin SesoriTodosToColumns implements Insertable<SesoriTodosData> {
     }
     if (!nullToAbsent || askedAt != null) {
       map['asked_at'] = Variable<int>(askedAt);
+    }
+    if (!nullToAbsent || questionRevision != null) {
+      map['question_revision'] = Variable<int>(questionRevision);
     }
     if (!nullToAbsent || questionNotifiedAt != null) {
       map['question_notified_at'] = Variable<int>(questionNotifiedAt);
@@ -9456,6 +9460,14 @@ class SesoriTodos extends Table with TableInfo<SesoriTodos, SesoriTodosData> {
     requiredDuringInsert: false,
     $customConstraints: 'NULL',
   );
+  late final GeneratedColumn<int> questionRevision = GeneratedColumn<int>(
+    'question_revision',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NULL',
+  );
   late final GeneratedColumn<int> questionNotifiedAt = GeneratedColumn<int>(
     'question_notified_at',
     aliasedName,
@@ -9505,6 +9517,7 @@ class SesoriTodos extends Table with TableInfo<SesoriTodos, SesoriTodosData> {
     updatedAt,
     question,
     askedAt,
+    questionRevision,
     questionNotifiedAt,
     answeredAt,
     reply,
@@ -9581,6 +9594,10 @@ class SesoriTodos extends Table with TableInfo<SesoriTodos, SesoriTodosData> {
         DriftSqlType.int,
         data['${effectivePrefix}asked_at'],
       ),
+      questionRevision: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}question_revision'],
+      ),
       questionNotifiedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}question_notified_at'],
@@ -9612,6 +9629,9 @@ class SesoriTodos extends Table with TableInfo<SesoriTodos, SesoriTodosData> {
     'PRIMARY KEY(id)',
     'CHECK((status = \'open\')=(settled_at IS NULL))',
     'CHECK(status != \'cantDo\' OR note IS NOT NULL)',
+    'CHECK((status = \'withdrawn\')=(withdraw_reason IS NOT NULL))',
+    'CHECK((question IS NULL)=(asked_at IS NULL))',
+    'CHECK((question IS NULL)=(question_revision IS NULL))',
   ];
   @override
   bool get dontWriteConstraints => true;
@@ -9649,6 +9669,8 @@ class SesoriTodosData extends DataClass with SesoriTodosToColumns {
   @override
   final int? askedAt;
   @override
+  final int? questionRevision;
+  @override
   final int? questionNotifiedAt;
   @override
   final int? answeredAt;
@@ -9672,6 +9694,7 @@ class SesoriTodosData extends DataClass with SesoriTodosToColumns {
     this.updatedAt,
     this.question,
     this.askedAt,
+    this.questionRevision,
     this.questionNotifiedAt,
     this.answeredAt,
     this.reply,
@@ -9708,6 +9731,9 @@ class SesoriTodosData extends DataClass with SesoriTodosToColumns {
       askedAt: askedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(askedAt),
+      questionRevision: questionRevision == null && nullToAbsent
+          ? const Value.absent()
+          : Value(questionRevision),
       questionNotifiedAt: questionNotifiedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(questionNotifiedAt),
@@ -9744,6 +9770,7 @@ class SesoriTodosData extends DataClass with SesoriTodosToColumns {
       updatedAt: serializer.fromJson<int?>(json['updatedAt']),
       question: serializer.fromJson<String?>(json['question']),
       askedAt: serializer.fromJson<int?>(json['askedAt']),
+      questionRevision: serializer.fromJson<int?>(json['questionRevision']),
       questionNotifiedAt: serializer.fromJson<int?>(json['questionNotifiedAt']),
       answeredAt: serializer.fromJson<int?>(json['answeredAt']),
       reply: serializer.fromJson<String?>(json['reply']),
@@ -9769,6 +9796,7 @@ class SesoriTodosData extends DataClass with SesoriTodosToColumns {
       'updatedAt': serializer.toJson<int?>(updatedAt),
       'question': serializer.toJson<String?>(question),
       'askedAt': serializer.toJson<int?>(askedAt),
+      'questionRevision': serializer.toJson<int?>(questionRevision),
       'questionNotifiedAt': serializer.toJson<int?>(questionNotifiedAt),
       'answeredAt': serializer.toJson<int?>(answeredAt),
       'reply': serializer.toJson<String?>(reply),
@@ -9792,6 +9820,7 @@ class SesoriTodosData extends DataClass with SesoriTodosToColumns {
     Value<int?> updatedAt = const Value.absent(),
     Value<String?> question = const Value.absent(),
     Value<int?> askedAt = const Value.absent(),
+    Value<int?> questionRevision = const Value.absent(),
     Value<int?> questionNotifiedAt = const Value.absent(),
     Value<int?> answeredAt = const Value.absent(),
     Value<String?> reply = const Value.absent(),
@@ -9812,6 +9841,9 @@ class SesoriTodosData extends DataClass with SesoriTodosToColumns {
     updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
     question: question.present ? question.value : this.question,
     askedAt: askedAt.present ? askedAt.value : this.askedAt,
+    questionRevision: questionRevision.present
+        ? questionRevision.value
+        : this.questionRevision,
     questionNotifiedAt: questionNotifiedAt.present
         ? questionNotifiedAt.value
         : this.questionNotifiedAt,
@@ -9842,6 +9874,9 @@ class SesoriTodosData extends DataClass with SesoriTodosToColumns {
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       question: data.question.present ? data.question.value : this.question,
       askedAt: data.askedAt.present ? data.askedAt.value : this.askedAt,
+      questionRevision: data.questionRevision.present
+          ? data.questionRevision.value
+          : this.questionRevision,
       questionNotifiedAt: data.questionNotifiedAt.present
           ? data.questionNotifiedAt.value
           : this.questionNotifiedAt,
@@ -9873,6 +9908,7 @@ class SesoriTodosData extends DataClass with SesoriTodosToColumns {
           ..write('updatedAt: $updatedAt, ')
           ..write('question: $question, ')
           ..write('askedAt: $askedAt, ')
+          ..write('questionRevision: $questionRevision, ')
           ..write('questionNotifiedAt: $questionNotifiedAt, ')
           ..write('answeredAt: $answeredAt, ')
           ..write('reply: $reply, ')
@@ -9898,6 +9934,7 @@ class SesoriTodosData extends DataClass with SesoriTodosToColumns {
     updatedAt,
     question,
     askedAt,
+    questionRevision,
     questionNotifiedAt,
     answeredAt,
     reply,
@@ -9922,6 +9959,7 @@ class SesoriTodosData extends DataClass with SesoriTodosToColumns {
           other.updatedAt == this.updatedAt &&
           other.question == this.question &&
           other.askedAt == this.askedAt &&
+          other.questionRevision == this.questionRevision &&
           other.questionNotifiedAt == this.questionNotifiedAt &&
           other.answeredAt == this.answeredAt &&
           other.reply == this.reply &&
@@ -9944,6 +9982,7 @@ class SesoriTodosCompanion extends UpdateCompanion<SesoriTodosData> {
   final Value<int?> updatedAt;
   final Value<String?> question;
   final Value<int?> askedAt;
+  final Value<int?> questionRevision;
   final Value<int?> questionNotifiedAt;
   final Value<int?> answeredAt;
   final Value<String?> reply;
@@ -9964,6 +10003,7 @@ class SesoriTodosCompanion extends UpdateCompanion<SesoriTodosData> {
     this.updatedAt = const Value.absent(),
     this.question = const Value.absent(),
     this.askedAt = const Value.absent(),
+    this.questionRevision = const Value.absent(),
     this.questionNotifiedAt = const Value.absent(),
     this.answeredAt = const Value.absent(),
     this.reply = const Value.absent(),
@@ -9985,6 +10025,7 @@ class SesoriTodosCompanion extends UpdateCompanion<SesoriTodosData> {
     this.updatedAt = const Value.absent(),
     this.question = const Value.absent(),
     this.askedAt = const Value.absent(),
+    this.questionRevision = const Value.absent(),
     this.questionNotifiedAt = const Value.absent(),
     this.answeredAt = const Value.absent(),
     this.reply = const Value.absent(),
@@ -10012,6 +10053,7 @@ class SesoriTodosCompanion extends UpdateCompanion<SesoriTodosData> {
     Expression<int>? updatedAt,
     Expression<String>? question,
     Expression<int>? askedAt,
+    Expression<int>? questionRevision,
     Expression<int>? questionNotifiedAt,
     Expression<int>? answeredAt,
     Expression<String>? reply,
@@ -10033,6 +10075,7 @@ class SesoriTodosCompanion extends UpdateCompanion<SesoriTodosData> {
       if (updatedAt != null) 'updated_at': updatedAt,
       if (question != null) 'question': question,
       if (askedAt != null) 'asked_at': askedAt,
+      if (questionRevision != null) 'question_revision': questionRevision,
       if (questionNotifiedAt != null)
         'question_notified_at': questionNotifiedAt,
       if (answeredAt != null) 'answered_at': answeredAt,
@@ -10057,6 +10100,7 @@ class SesoriTodosCompanion extends UpdateCompanion<SesoriTodosData> {
     Value<int?>? updatedAt,
     Value<String?>? question,
     Value<int?>? askedAt,
+    Value<int?>? questionRevision,
     Value<int?>? questionNotifiedAt,
     Value<int?>? answeredAt,
     Value<String?>? reply,
@@ -10078,6 +10122,7 @@ class SesoriTodosCompanion extends UpdateCompanion<SesoriTodosData> {
       updatedAt: updatedAt ?? this.updatedAt,
       question: question ?? this.question,
       askedAt: askedAt ?? this.askedAt,
+      questionRevision: questionRevision ?? this.questionRevision,
       questionNotifiedAt: questionNotifiedAt ?? this.questionNotifiedAt,
       answeredAt: answeredAt ?? this.answeredAt,
       reply: reply ?? this.reply,
@@ -10133,6 +10178,9 @@ class SesoriTodosCompanion extends UpdateCompanion<SesoriTodosData> {
     if (askedAt.present) {
       map['asked_at'] = Variable<int>(askedAt.value);
     }
+    if (questionRevision.present) {
+      map['question_revision'] = Variable<int>(questionRevision.value);
+    }
     if (questionNotifiedAt.present) {
       map['question_notified_at'] = Variable<int>(questionNotifiedAt.value);
     }
@@ -10166,6 +10214,7 @@ class SesoriTodosCompanion extends UpdateCompanion<SesoriTodosData> {
           ..write('updatedAt: $updatedAt, ')
           ..write('question: $question, ')
           ..write('askedAt: $askedAt, ')
+          ..write('questionRevision: $questionRevision, ')
           ..write('questionNotifiedAt: $questionNotifiedAt, ')
           ..write('answeredAt: $answeredAt, ')
           ..write('reply: $reply, ')

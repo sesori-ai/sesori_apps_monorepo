@@ -95,18 +95,21 @@ class SesoriTodoDao({required AppDatabase database}) extends DatabaseAccessor<Ap
   }
 
   /// Sets the question of the open To-do [id] to [question], asked at
-  /// [askedAt], replacing any earlier one and its answer. Returns the updated
-  /// row, or null when no open To-do has that id.
+  /// [askedAt], replacing any earlier one and its answer, and numbers it one
+  /// past the last. Returns the updated row, or null when no open To-do has
+  /// that id.
   Future<SesoriTodoDto?> askOpen({required String id, required String question, required int askedAt}) async {
     final statement = update(sesoriTodosTable)
       ..where((row) => row.id.equals(id) & row.status.equalsValue(SesoriTodoStatus.open));
     final rows = await statement.writeReturning(
-      SesoriTodosTableCompanion(
-        question: Value(question),
-        askedAt: Value(askedAt),
-        questionNotifiedAt: const Value(null),
-        answeredAt: const Value(null),
-        reply: const Value(null),
+      SesoriTodosTableCompanion.custom(
+        question: Variable(question),
+        askedAt: Variable(askedAt),
+        questionRevision:
+            coalesce([sesoriTodosTable.questionRevision, const Constant<int>(0)]) + const Constant<int>(1),
+        questionNotifiedAt: const Constant<int>(null),
+        answeredAt: const Constant<int>(null),
+        reply: const Constant<String>(null),
       ),
     );
     return rows.firstOrNull;
@@ -153,11 +156,17 @@ class SesoriTodoDao({required AppDatabase database}) extends DatabaseAccessor<Ap
     return [for (final row in await query.get()) ?row.read(sesoriTodosTable.profileId)];
   }
 
-  /// Stamps the question of To-do [id] asked at [askedAt] as told; a newer
+  /// Stamps question [questionRevision] of To-do [id] as told; a newer
   /// question stays unstamped.
-  Future<void> markQuestionNotified({required String id, required int askedAt, required int notifiedAt}) async {
+  Future<void> markQuestionNotified({
+    required String id,
+    required int questionRevision,
+    required int notifiedAt,
+  }) async {
     final statement = update(sesoriTodosTable)
-      ..where((row) => row.id.equals(id) & row.askedAt.equals(askedAt) & row.questionNotifiedAt.isNull());
+      ..where(
+        (row) => row.id.equals(id) & row.questionRevision.equals(questionRevision) & row.questionNotifiedAt.isNull(),
+      );
     await statement.write(SesoriTodosTableCompanion(questionNotifiedAt: Value(notifiedAt)));
   }
 

@@ -589,6 +589,7 @@ _UpdateTodoArguments _$UpdateTodoArgumentsFromJson(Map json) => $checkedCreate(
         'append_details',
         'summary',
         'reply',
+        'question_revision',
       ],
     );
     final val = _UpdateTodoArguments(
@@ -597,10 +598,18 @@ _UpdateTodoArguments _$UpdateTodoArgumentsFromJson(Map json) => $checkedCreate(
       appendDetails: $checkedConvert('append_details', (v) => v as String?),
       summary: $checkedConvert('summary', (v) => v as String?),
       reply: $checkedConvert('reply', (v) => v as String?),
+      questionRevision: $checkedConvert(
+        'question_revision',
+        (v) => (v as num?)?.toInt(),
+      ),
     );
     return val;
   },
-  fieldKeyMap: const {'todoId': 'todo_id', 'appendDetails': 'append_details'},
+  fieldKeyMap: const {
+    'todoId': 'todo_id',
+    'appendDetails': 'append_details',
+    'questionRevision': 'question_revision',
+  },
 );
 
 _WithdrawTodoArguments _$WithdrawTodoArgumentsFromJson(Map json) =>

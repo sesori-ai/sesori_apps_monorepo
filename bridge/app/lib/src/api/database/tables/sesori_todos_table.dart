@@ -60,6 +60,11 @@ class SesoriTodosTable() extends Table {
   /// UTC milliseconds; set exactly when [question] is.
   IntColumn get askedAt => integer().nullable()();
 
+  /// Counts the user's questions on the To-do, so the latest one has a number
+  /// no earlier one had; set exactly when [question] is. Sesori names it when
+  /// it answers, and delivery stamps the question it names.
+  IntColumn get questionRevision => integer().nullable()();
+
   /// When Sesori was told [question], in UTC milliseconds.
   IntColumn get questionNotifiedAt => integer().nullable()();
 
@@ -80,6 +85,9 @@ class SesoriTodosTable() extends Table {
   List<String> get customConstraints => [
     "CHECK ((status = 'open') = (settled_at IS NULL))",
     "CHECK (status != 'cantDo' OR note IS NOT NULL)",
+    "CHECK ((status = 'withdrawn') = (withdraw_reason IS NOT NULL))",
+    "CHECK ((question IS NULL) = (asked_at IS NULL))",
+    "CHECK ((question IS NULL) = (question_revision IS NULL))",
   ];
 
   @override

@@ -52,8 +52,13 @@ enum InboxRefusal() {
   /// The To-do is no longer open: done, can't do or withdrawn.
   todoSettled,
 
-  /// A reply was given, but the user asked nothing about the To-do.
+  /// A reply was given, but no question about the To-do is open: the user
+  /// asked none, or it is already answered.
   noTodoQuestion,
+
+  /// The update does not name the To-do's open question: the user asked a
+  /// newer one, or it names none while one is open.
+  todoQuestionChanged,
   summaryTooLong,
   replyTooLong,
 
@@ -313,34 +318,41 @@ class InboxService({
 
   /// Changes the calling orchestrator's open To-do [todoId] in place: its
   /// details by [details], its [summary] when given, and answers the user's
-  /// open question, with a short [reply] when given. The user sees it marked
-  /// updated; no earlier version is kept. Refused once the To-do settled.
+  /// open question, which it must name by [questionRevision], with a short
+  /// [reply] when given. The user sees it marked updated; no earlier version
+  /// is kept. Refused once the To-do settled.
   Future<Todo> updateTodo({
     required SesoriToolCaller caller,
     required String todoId,
     required TodoDetailsChange? details,
     required String? summary,
     required String? reply,
+    required int? questionRevision,
   }) async {
-    final todo = await _ownOpenTodo(caller: caller, todoId: todoId);
-    switch (details) {
-      case TodoDetailsReplaced(:final details):
-        _requireDetailsLength(details: details);
-      case TodoDetailsAppended(:final text):
-        _requireDetailsLength(
-          details: TodoRepository.appendDetails(details: todo.details, text: text),
-        );
-      case null:
-        break;
-    }
+    await _ownOpenTodo(caller: caller, todoId: todoId);
     _requireSummaryLength(summary: summary);
-    if (reply != null) {
-      if (reply.length > maxTodoReplyLength) throw const InboxRefusedException(reason: InboxRefusal.replyTooLong);
-      if (todo.question == null) throw const InboxRefusedException(reason: InboxRefusal.noTodoQuestion);
+    if (reply != null && reply.length > maxTodoReplyLength) {
+      throw const InboxRefusedException(reason: InboxRefusal.replyTooLong);
     }
-    final updated =
-        await _todos.update(id: todoId, details: details, summary: summary, reply: reply) ??
-        (throw const InboxRefusedException(reason: InboxRefusal.todoSettled));
+    final result = await _todos.update(
+      id: todoId,
+      details: details,
+      summary: summary,
+      reply: reply,
+      questionRevision: questionRevision,
+      maxDetailsLength: maxTodoDetailsLength,
+    );
+    final updated = switch (result) {
+      TodoUpdated(:final todo) => todo,
+      TodoUpdateRefused(:final reason) => throw InboxRefusedException(
+        reason: switch (reason) {
+          TodoUpdateRefusal.notOpen => InboxRefusal.todoSettled,
+          TodoUpdateRefusal.detailsTooLong => InboxRefusal.detailsTooLong,
+          TodoUpdateRefusal.noOpenQuestion => InboxRefusal.noTodoQuestion,
+          TodoUpdateRefusal.questionChanged => InboxRefusal.todoQuestionChanged,
+        },
+      ),
+    };
     Log.i("Sesori updated To-do $todoId");
     // Count listeners also reload open inboxes, which then show the change.
     await _emitCounts(profileId: updated.profileId);

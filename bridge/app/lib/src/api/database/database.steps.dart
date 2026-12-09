@@ -11838,6 +11838,9 @@ final class Schema40 extends i0.VersionedSchema {
         'PRIMARY KEY(id)',
         'CHECK((status = \'open\')=(settled_at IS NULL))',
         'CHECK(status != \'cantDo\' OR note IS NOT NULL)',
+        'CHECK((status = \'withdrawn\')=(withdraw_reason IS NOT NULL))',
+        'CHECK((question IS NULL)=(asked_at IS NULL))',
+        'CHECK((question IS NULL)=(question_revision IS NULL))',
       ],
       columns: [
         _column_67,
@@ -11859,6 +11862,7 @@ final class Schema40 extends i0.VersionedSchema {
         _column_142,
         _column_143,
         _column_144,
+        _column_145,
       ],
       attachedDatabase: database,
     ),
@@ -11998,6 +12002,8 @@ class Shape49 extends i0.VersionedTable {
       columnsByName['question']! as i1.GeneratedColumn<String>;
   i1.GeneratedColumn<int> get askedAt =>
       columnsByName['asked_at']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get questionRevision =>
+      columnsByName['question_revision']! as i1.GeneratedColumn<int>;
   i1.GeneratedColumn<int> get questionNotifiedAt =>
       columnsByName['question_notified_at']! as i1.GeneratedColumn<int>;
   i1.GeneratedColumn<int> get answeredAt =>
@@ -12034,7 +12040,7 @@ i1.GeneratedColumn<int> _column_140(String aliasedName) =>
     );
 i1.GeneratedColumn<int> _column_141(String aliasedName) =>
     i1.GeneratedColumn<int>(
-      'question_notified_at',
+      'question_revision',
       aliasedName,
       true,
       type: i1.DriftSqlType.int,
@@ -12042,13 +12048,21 @@ i1.GeneratedColumn<int> _column_141(String aliasedName) =>
     );
 i1.GeneratedColumn<int> _column_142(String aliasedName) =>
     i1.GeneratedColumn<int>(
+      'question_notified_at',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<int> _column_143(String aliasedName) =>
+    i1.GeneratedColumn<int>(
       'answered_at',
       aliasedName,
       true,
       type: i1.DriftSqlType.int,
       $customConstraints: 'NULL',
     );
-i1.GeneratedColumn<String> _column_143(String aliasedName) =>
+i1.GeneratedColumn<String> _column_144(String aliasedName) =>
     i1.GeneratedColumn<String>(
       'reply',
       aliasedName,
@@ -12056,7 +12070,7 @@ i1.GeneratedColumn<String> _column_143(String aliasedName) =>
       type: i1.DriftSqlType.string,
       $customConstraints: 'NULL',
     );
-i1.GeneratedColumn<String> _column_144(String aliasedName) =>
+i1.GeneratedColumn<String> _column_145(String aliasedName) =>
     i1.GeneratedColumn<String>(
       'withdraw_reason',
       aliasedName,

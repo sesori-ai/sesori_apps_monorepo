@@ -2644,6 +2644,16 @@
             "dsl_features": []
           },
           {
+            "name": "question_revision",
+            "getter_name": "questionRevision",
+            "moor_type": "int",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
             "name": "question_notified_at",
             "getter_name": "questionNotifiedAt",
             "moor_type": "int",
@@ -2688,7 +2698,10 @@
         "without_rowid": true,
         "constraints": [
           "CHECK ((status = 'open') = (settled_at IS NULL))",
-          "CHECK (status != 'cantDo' OR note IS NOT NULL)"
+          "CHECK (status != 'cantDo' OR note IS NOT NULL)",
+          "CHECK ((status = 'withdrawn') = (withdraw_reason IS NOT NULL))",
+          "CHECK ((question IS NULL) = (asked_at IS NULL))",
+          "CHECK ((question IS NULL) = (question_revision IS NULL))"
         ],
         "explicit_pk": [
           "id"
@@ -3474,7 +3487,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"sesori_todos\" (\"id\" TEXT NOT NULL, \"profile_id\" TEXT NOT NULL REFERENCES sesori_profiles (id) ON DELETE CASCADE, \"title\" TEXT NOT NULL, \"details\" TEXT NOT NULL, \"summary\" TEXT NULL, \"priority\" TEXT NOT NULL, \"for_agent_id\" TEXT NULL REFERENCES sesori_agents (id) ON DELETE SET NULL, \"status\" TEXT NOT NULL, \"note\" TEXT NULL, \"created_at\" INTEGER NOT NULL, \"settled_at\" INTEGER NULL, \"notified_at\" INTEGER NULL, \"updated_at\" INTEGER NULL, \"question\" TEXT NULL, \"asked_at\" INTEGER NULL, \"question_notified_at\" INTEGER NULL, \"answered_at\" INTEGER NULL, \"reply\" TEXT NULL, \"withdraw_reason\" TEXT NULL, PRIMARY KEY (\"id\"), CHECK ((status = 'open') = (settled_at IS NULL)), CHECK (status != 'cantDo' OR note IS NOT NULL)) WITHOUT ROWID;"
+          "sql": "CREATE TABLE IF NOT EXISTS \"sesori_todos\" (\"id\" TEXT NOT NULL, \"profile_id\" TEXT NOT NULL REFERENCES sesori_profiles (id) ON DELETE CASCADE, \"title\" TEXT NOT NULL, \"details\" TEXT NOT NULL, \"summary\" TEXT NULL, \"priority\" TEXT NOT NULL, \"for_agent_id\" TEXT NULL REFERENCES sesori_agents (id) ON DELETE SET NULL, \"status\" TEXT NOT NULL, \"note\" TEXT NULL, \"created_at\" INTEGER NOT NULL, \"settled_at\" INTEGER NULL, \"notified_at\" INTEGER NULL, \"updated_at\" INTEGER NULL, \"question\" TEXT NULL, \"asked_at\" INTEGER NULL, \"question_revision\" INTEGER NULL, \"question_notified_at\" INTEGER NULL, \"answered_at\" INTEGER NULL, \"reply\" TEXT NULL, \"withdraw_reason\" TEXT NULL, PRIMARY KEY (\"id\"), CHECK ((status = 'open') = (settled_at IS NULL)), CHECK (status != 'cantDo' OR note IS NOT NULL), CHECK ((status = 'withdrawn') = (withdraw_reason IS NOT NULL)), CHECK ((question IS NULL) = (asked_at IS NULL)), CHECK ((question IS NULL) = (question_revision IS NULL))) WITHOUT ROWID;"
         }
       ]
     },

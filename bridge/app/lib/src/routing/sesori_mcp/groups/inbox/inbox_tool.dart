@@ -151,9 +151,10 @@ enum InboxTool({
     description:
         "Change a waiting To-do in place, for example to answer the user's question about it with step-by-step "
         "instructions. Replace its details with `details` or add to them with `append_details`, change its "
-        "`summary`, and answer the user's question with a short `reply` line. Updating answers the user's open "
-        "question, and the user sees the To-do marked updated; no earlier version is kept. Refused once the To-do "
-        "is done, can't be done or withdrawn. Find ids with list_todos. Sesori only.",
+        "`summary`, and answer the user's question with a short `reply` line. While the user's question is open, "
+        "name it with `question_revision` (from its notice or list_todos): the update answers it, and is refused "
+        "when the user asked a newer one meanwhile. The user sees the To-do marked updated; no earlier version is "
+        "kept. Refused once the To-do is done, can't be done or withdrawn. Find ids with list_todos. Sesori only.",
     inputSchema: {
       "type": "object",
       "properties": {
@@ -161,6 +162,7 @@ enum InboxTool({
         "details": {
           "type": "string",
           "minLength": 1,
+          "maxLength": InboxService.maxTodoDetailsLength,
           "description": "Replaces the details. Markdown, up to 16,000 characters: the steps, with links.",
         },
         "append_details": {
@@ -174,6 +176,12 @@ enum InboxTool({
           "minLength": 1,
           "maxLength": InboxService.maxTodoReplyLength,
           "description": "Shown under the user's question: one short line answering it. Only when they asked.",
+        },
+        "question_revision": {
+          "type": "integer",
+          "description":
+              "The revision of the user's open question this update answers, from its notice or list_todos. "
+              "Required while a question is open; omit it when none is.",
         },
       },
       "required": ["todo_id"],
@@ -210,6 +218,7 @@ enum InboxTool({
 const Map<String, Object?> _detailsSchema = {
   "type": "string",
   "minLength": 1,
+  "maxLength": InboxService.maxTodoDetailsLength,
   "description": "Markdown, up to 16,000 characters: the steps, with links.",
 };
 

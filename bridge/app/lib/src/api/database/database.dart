@@ -481,21 +481,26 @@ class AppDatabase(super.e) extends _$AppDatabase {
       },
       from39To40: (m, schema) async {
         // Every To-do so far was filed without a summary, never updated, asked
-        // about or withdrawn, so the new columns start null. The withdrawn
-        // status needs no change, as the status is free text.
+        // about or withdrawn, so the new columns start null. The table is
+        // rebuilt for its new checks; the withdrawn status needs no change, as
+        // the status is free text.
         final todos = schema.sesoriTodos;
-        for (final column in [
-          todos.summary,
-          todos.updatedAt,
-          todos.question,
-          todos.askedAt,
-          todos.questionNotifiedAt,
-          todos.answeredAt,
-          todos.reply,
-          todos.withdrawReason,
-        ]) {
-          await m.addColumn(todos, column);
-        }
+        await m.alterTable(
+          TableMigration(
+            todos,
+            newColumns: [
+              todos.summary,
+              todos.updatedAt,
+              todos.question,
+              todos.askedAt,
+              todos.questionRevision,
+              todos.questionNotifiedAt,
+              todos.answeredAt,
+              todos.reply,
+              todos.withdrawReason,
+            ],
+          ),
+        );
       },
     ),
     beforeOpen: (details) async {

@@ -344,6 +344,7 @@ sealed class UpdateTodoArguments with _$UpdateTodoArguments {
     @JsonKey(name: "append_details") required String? appendDetails,
     required String? summary,
     required String? reply,
+    @JsonKey(name: "question_revision") required int? questionRevision,
   }) = _UpdateTodoArguments;
 
   factory fromJson(Map<String, dynamic> json) => _$UpdateTodoArgumentsFromJson(json);

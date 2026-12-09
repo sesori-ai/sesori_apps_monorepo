@@ -123,8 +123,8 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
           "The user asked a question about To-do ${_text.plainText(text: todo.title)} (id: ${todo.id})$tag. It "
           "stays open and waits for your answer.\n"
           "Their question: ${_text.userText(text: question.text)}\n"
-          "Answer with update_todo: put what they need in its details (step-by-step instructions with links, "
-          "replaced or appended) and add a short reply line. If you need an agent to find the answer, ask it with "
+          "Answer with update_todo, with question_revision ${question.revision}: put what they need in its "
+          "details (step-by-step instructions with links, replaced or appended) and add a short reply line. If you need an agent to find the answer, ask it with "
           "message_agent first. If the To-do no longer makes sense, withdraw it with withdraw_todo.",
       reference: null,
       detail: SesoriNotice.todoQuestion(todoId: todo.id, todoTitle: todo.title, question: question.text),

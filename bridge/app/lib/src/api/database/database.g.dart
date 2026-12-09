@@ -10800,6 +10800,11 @@ mixin $SesoriTodosTableTableToColumns implements Insertable<SesoriTodoDto> {
   /// UTC milliseconds; set exactly when [question] is.
   int? get askedAt;
 
+  /// Counts the user's questions on the To-do, so the latest one has a number
+  /// no earlier one had; set exactly when [question] is. Sesori names it when
+  /// it answers, and delivery stamps the question it names.
+  int? get questionRevision;
+
   /// When Sesori was told [question], in UTC milliseconds.
   int? get questionNotifiedAt;
 
@@ -10853,6 +10858,9 @@ mixin $SesoriTodosTableTableToColumns implements Insertable<SesoriTodoDto> {
     }
     if (!nullToAbsent || askedAt != null) {
       map['asked_at'] = Variable<int>(askedAt);
+    }
+    if (!nullToAbsent || questionRevision != null) {
+      map['question_revision'] = Variable<int>(questionRevision);
     }
     if (!nullToAbsent || questionNotifiedAt != null) {
       map['question_notified_at'] = Variable<int>(questionNotifiedAt);
@@ -11042,6 +11050,17 @@ class $SesoriTodosTableTable extends SesoriTodosTable
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _questionRevisionMeta = const VerificationMeta(
+    'questionRevision',
+  );
+  @override
+  late final GeneratedColumn<int> questionRevision = GeneratedColumn<int>(
+    'question_revision',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _questionNotifiedAtMeta =
       const VerificationMeta('questionNotifiedAt');
   @override
@@ -11100,6 +11119,7 @@ class $SesoriTodosTableTable extends SesoriTodosTable
     updatedAt,
     question,
     askedAt,
+    questionRevision,
     questionNotifiedAt,
     answeredAt,
     reply,
@@ -11205,6 +11225,15 @@ class $SesoriTodosTableTable extends SesoriTodosTable
         askedAt.isAcceptableOrUnknown(data['asked_at']!, _askedAtMeta),
       );
     }
+    if (data.containsKey('question_revision')) {
+      context.handle(
+        _questionRevisionMeta,
+        questionRevision.isAcceptableOrUnknown(
+          data['question_revision']!,
+          _questionRevisionMeta,
+        ),
+      );
+    }
     if (data.containsKey('question_notified_at')) {
       context.handle(
         _questionNotifiedAtMeta,
@@ -11308,6 +11337,10 @@ class $SesoriTodosTableTable extends SesoriTodosTable
         DriftSqlType.int,
         data['${effectivePrefix}asked_at'],
       ),
+      questionRevision: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}question_revision'],
+      ),
       questionNotifiedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}question_notified_at'],
@@ -11397,6 +11430,12 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
   @override
   final int? askedAt;
 
+  /// Counts the user's questions on the To-do, so the latest one has a number
+  /// no earlier one had; set exactly when [question] is. Sesori names it when
+  /// it answers, and delivery stamps the question it names.
+  @override
+  final int? questionRevision;
+
   /// When Sesori was told [question], in UTC milliseconds.
   @override
   final int? questionNotifiedAt;
@@ -11429,6 +11468,7 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
     this.updatedAt,
     this.question,
     this.askedAt,
+    this.questionRevision,
     this.questionNotifiedAt,
     this.answeredAt,
     this.reply,
@@ -11465,6 +11505,9 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
       askedAt: askedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(askedAt),
+      questionRevision: questionRevision == null && nullToAbsent
+          ? const Value.absent()
+          : Value(questionRevision),
       questionNotifiedAt: questionNotifiedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(questionNotifiedAt),
@@ -11505,6 +11548,7 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
       updatedAt: serializer.fromJson<int?>(json['updatedAt']),
       question: serializer.fromJson<String?>(json['question']),
       askedAt: serializer.fromJson<int?>(json['askedAt']),
+      questionRevision: serializer.fromJson<int?>(json['questionRevision']),
       questionNotifiedAt: serializer.fromJson<int?>(json['questionNotifiedAt']),
       answeredAt: serializer.fromJson<int?>(json['answeredAt']),
       reply: serializer.fromJson<String?>(json['reply']),
@@ -11534,6 +11578,7 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
       'updatedAt': serializer.toJson<int?>(updatedAt),
       'question': serializer.toJson<String?>(question),
       'askedAt': serializer.toJson<int?>(askedAt),
+      'questionRevision': serializer.toJson<int?>(questionRevision),
       'questionNotifiedAt': serializer.toJson<int?>(questionNotifiedAt),
       'answeredAt': serializer.toJson<int?>(answeredAt),
       'reply': serializer.toJson<String?>(reply),
@@ -11557,6 +11602,7 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
     Value<int?> updatedAt = const Value.absent(),
     Value<String?> question = const Value.absent(),
     Value<int?> askedAt = const Value.absent(),
+    Value<int?> questionRevision = const Value.absent(),
     Value<int?> questionNotifiedAt = const Value.absent(),
     Value<int?> answeredAt = const Value.absent(),
     Value<String?> reply = const Value.absent(),
@@ -11577,6 +11623,9 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
     updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
     question: question.present ? question.value : this.question,
     askedAt: askedAt.present ? askedAt.value : this.askedAt,
+    questionRevision: questionRevision.present
+        ? questionRevision.value
+        : this.questionRevision,
     questionNotifiedAt: questionNotifiedAt.present
         ? questionNotifiedAt.value
         : this.questionNotifiedAt,
@@ -11607,6 +11656,9 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       question: data.question.present ? data.question.value : this.question,
       askedAt: data.askedAt.present ? data.askedAt.value : this.askedAt,
+      questionRevision: data.questionRevision.present
+          ? data.questionRevision.value
+          : this.questionRevision,
       questionNotifiedAt: data.questionNotifiedAt.present
           ? data.questionNotifiedAt.value
           : this.questionNotifiedAt,
@@ -11638,6 +11690,7 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
           ..write('updatedAt: $updatedAt, ')
           ..write('question: $question, ')
           ..write('askedAt: $askedAt, ')
+          ..write('questionRevision: $questionRevision, ')
           ..write('questionNotifiedAt: $questionNotifiedAt, ')
           ..write('answeredAt: $answeredAt, ')
           ..write('reply: $reply, ')
@@ -11663,6 +11716,7 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
     updatedAt,
     question,
     askedAt,
+    questionRevision,
     questionNotifiedAt,
     answeredAt,
     reply,
@@ -11687,6 +11741,7 @@ class SesoriTodoDto extends DataClass with $SesoriTodosTableTableToColumns {
           other.updatedAt == this.updatedAt &&
           other.question == this.question &&
           other.askedAt == this.askedAt &&
+          other.questionRevision == this.questionRevision &&
           other.questionNotifiedAt == this.questionNotifiedAt &&
           other.answeredAt == this.answeredAt &&
           other.reply == this.reply &&
@@ -11709,6 +11764,7 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
   final Value<int?> updatedAt;
   final Value<String?> question;
   final Value<int?> askedAt;
+  final Value<int?> questionRevision;
   final Value<int?> questionNotifiedAt;
   final Value<int?> answeredAt;
   final Value<String?> reply;
@@ -11729,6 +11785,7 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
     this.updatedAt = const Value.absent(),
     this.question = const Value.absent(),
     this.askedAt = const Value.absent(),
+    this.questionRevision = const Value.absent(),
     this.questionNotifiedAt = const Value.absent(),
     this.answeredAt = const Value.absent(),
     this.reply = const Value.absent(),
@@ -11750,6 +11807,7 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
     this.updatedAt = const Value.absent(),
     this.question = const Value.absent(),
     this.askedAt = const Value.absent(),
+    this.questionRevision = const Value.absent(),
     this.questionNotifiedAt = const Value.absent(),
     this.answeredAt = const Value.absent(),
     this.reply = const Value.absent(),
@@ -11777,6 +11835,7 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
     Expression<int>? updatedAt,
     Expression<String>? question,
     Expression<int>? askedAt,
+    Expression<int>? questionRevision,
     Expression<int>? questionNotifiedAt,
     Expression<int>? answeredAt,
     Expression<String>? reply,
@@ -11798,6 +11857,7 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
       if (updatedAt != null) 'updated_at': updatedAt,
       if (question != null) 'question': question,
       if (askedAt != null) 'asked_at': askedAt,
+      if (questionRevision != null) 'question_revision': questionRevision,
       if (questionNotifiedAt != null)
         'question_notified_at': questionNotifiedAt,
       if (answeredAt != null) 'answered_at': answeredAt,
@@ -11822,6 +11882,7 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
     Value<int?>? updatedAt,
     Value<String?>? question,
     Value<int?>? askedAt,
+    Value<int?>? questionRevision,
     Value<int?>? questionNotifiedAt,
     Value<int?>? answeredAt,
     Value<String?>? reply,
@@ -11843,6 +11904,7 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
       updatedAt: updatedAt ?? this.updatedAt,
       question: question ?? this.question,
       askedAt: askedAt ?? this.askedAt,
+      questionRevision: questionRevision ?? this.questionRevision,
       questionNotifiedAt: questionNotifiedAt ?? this.questionNotifiedAt,
       answeredAt: answeredAt ?? this.answeredAt,
       reply: reply ?? this.reply,
@@ -11902,6 +11964,9 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
     if (askedAt.present) {
       map['asked_at'] = Variable<int>(askedAt.value);
     }
+    if (questionRevision.present) {
+      map['question_revision'] = Variable<int>(questionRevision.value);
+    }
     if (questionNotifiedAt.present) {
       map['question_notified_at'] = Variable<int>(questionNotifiedAt.value);
     }
@@ -11935,6 +12000,7 @@ class SesoriTodosTableCompanion extends UpdateCompanion<SesoriTodoDto> {
           ..write('updatedAt: $updatedAt, ')
           ..write('question: $question, ')
           ..write('askedAt: $askedAt, ')
+          ..write('questionRevision: $questionRevision, ')
           ..write('questionNotifiedAt: $questionNotifiedAt, ')
           ..write('answeredAt: $answeredAt, ')
           ..write('reply: $reply, ')
@@ -22828,6 +22894,7 @@ typedef $$SesoriTodosTableTableCreateCompanionBuilder =
       Value<int?> updatedAt,
       Value<String?> question,
       Value<int?> askedAt,
+      Value<int?> questionRevision,
       Value<int?> questionNotifiedAt,
       Value<int?> answeredAt,
       Value<String?> reply,
@@ -22850,6 +22917,7 @@ typedef $$SesoriTodosTableTableUpdateCompanionBuilder =
       Value<int?> updatedAt,
       Value<String?> question,
       Value<int?> askedAt,
+      Value<int?> questionRevision,
       Value<int?> questionNotifiedAt,
       Value<int?> answeredAt,
       Value<String?> reply,
@@ -22979,6 +23047,11 @@ class $$SesoriTodosTableTableFilterComposer
 
   ColumnFilters<int> get askedAt => $composableBuilder(
     column: $table.askedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get questionRevision => $composableBuilder(
+    column: $table.questionRevision,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -23123,6 +23196,11 @@ class $$SesoriTodosTableTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get questionRevision => $composableBuilder(
+    column: $table.questionRevision,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get questionNotifiedAt => $composableBuilder(
     column: $table.questionNotifiedAt,
     builder: (column) => ColumnOrderings(column),
@@ -23241,6 +23319,11 @@ class $$SesoriTodosTableTableAnnotationComposer
   GeneratedColumn<int> get askedAt =>
       $composableBuilder(column: $table.askedAt, builder: (column) => column);
 
+  GeneratedColumn<int> get questionRevision => $composableBuilder(
+    column: $table.questionRevision,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<int> get questionNotifiedAt => $composableBuilder(
     column: $table.questionNotifiedAt,
     builder: (column) => column,
@@ -23353,6 +23436,7 @@ class $$SesoriTodosTableTableTableManager
                 Value<int?> updatedAt = const Value.absent(),
                 Value<String?> question = const Value.absent(),
                 Value<int?> askedAt = const Value.absent(),
+                Value<int?> questionRevision = const Value.absent(),
                 Value<int?> questionNotifiedAt = const Value.absent(),
                 Value<int?> answeredAt = const Value.absent(),
                 Value<String?> reply = const Value.absent(),
@@ -23373,6 +23457,7 @@ class $$SesoriTodosTableTableTableManager
                 updatedAt: updatedAt,
                 question: question,
                 askedAt: askedAt,
+                questionRevision: questionRevision,
                 questionNotifiedAt: questionNotifiedAt,
                 answeredAt: answeredAt,
                 reply: reply,
@@ -23395,6 +23480,7 @@ class $$SesoriTodosTableTableTableManager
                 Value<int?> updatedAt = const Value.absent(),
                 Value<String?> question = const Value.absent(),
                 Value<int?> askedAt = const Value.absent(),
+                Value<int?> questionRevision = const Value.absent(),
                 Value<int?> questionNotifiedAt = const Value.absent(),
                 Value<int?> answeredAt = const Value.absent(),
                 Value<String?> reply = const Value.absent(),
@@ -23415,6 +23501,7 @@ class $$SesoriTodosTableTableTableManager
                 updatedAt: updatedAt,
                 question: question,
                 askedAt: askedAt,
+                questionRevision: questionRevision,
                 questionNotifiedAt: questionNotifiedAt,
                 answeredAt: answeredAt,
                 reply: reply,

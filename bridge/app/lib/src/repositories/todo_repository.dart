@@ -121,36 +121,52 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
   }
 
   /// Changes the open To-do [id] in place and marks it updated: its details
-  /// by [details], its summary when [summary] is given, and an open question
-  /// becomes answered, with [reply] when given. Returns the To-do, or null
-  /// when it is missing or settled. No earlier version is kept.
-  Future<Todo?> update({
+  /// by [details], its summary when [summary] is given, and answers its open
+  /// question, with [reply] when given. While a question is open the update
+  /// must name it by [questionRevision], so an answer Sesori wrote for an
+  /// earlier question leaves a newer one open; with none open it names none.
+  /// The details stay within [maxDetailsLength]. All is checked against the
+  /// row this transaction writes, so concurrent updates cannot pass the
+  /// checks together. No earlier version is kept.
+  Future<TodoUpdateResult> update({
     required String id,
     required TodoDetailsChange? details,
     required String? summary,
     required String? reply,
+    required int? questionRevision,
+    required int maxDetailsLength,
   }) {
     return _dao.transaction(() async {
       final row = await _dao.getTodo(id: id);
-      if (row == null || row.status != SesoriTodoStatus.open) return null;
+      if (row == null || row.status != SesoriTodoStatus.open) {
+        return const TodoUpdateRefused(reason: TodoUpdateRefusal.notOpen);
+      }
+      final openRevision = row.answeredAt == null ? row.questionRevision : null;
+      if (reply != null && openRevision == null) {
+        return const TodoUpdateRefused(reason: TodoUpdateRefusal.noOpenQuestion);
+      }
+      if (questionRevision != openRevision) return const TodoUpdateRefused(reason: TodoUpdateRefusal.questionChanged);
+      final newDetails = switch (details) {
+        TodoDetailsReplaced(:final details) => details,
+        TodoDetailsAppended(:final text) => _appendDetails(details: row.details, text: text),
+        null => null,
+      };
+      if (newDetails != null && newDetails.length > maxDetailsLength) {
+        return const TodoUpdateRefused(reason: TodoUpdateRefusal.detailsTooLong);
+      }
       final now = _clock.now().millisecondsSinceEpoch;
-      final questionOpen = row.question != null && row.answeredAt == null;
       final written = await _dao.updateOpen(
         id: id,
-        details: switch (details) {
-          TodoDetailsReplaced(:final details) => details,
-          TodoDetailsAppended(:final text) => appendDetails(details: row.details, text: text),
-          null => null,
-        },
+        details: newDetails,
         summary: summary,
         updatedAt: now,
-        answeredAt: questionOpen ? now : null,
+        answeredAt: openRevision == null ? null : now,
         reply: reply,
       );
-      if (!written) return null;
-      return switch (await _dao.getTodo(id: id)) {
-        final updated? => _fromRow(row: updated),
-        null => null,
+      final updated = written ? await _dao.getTodo(id: id) : null;
+      return switch (updated) {
+        final updated? => TodoUpdated(todo: _fromRow(row: updated)),
+        null => const TodoUpdateRefused(reason: TodoUpdateRefusal.notOpen),
       };
     });
   }
@@ -171,13 +187,13 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
   Future<void> markQuestionNotified({required String id, required TodoQuestion question}) async {
     await _dao.markQuestionNotified(
       id: id,
-      askedAt: question.askedAt.millisecondsSinceEpoch,
+      questionRevision: question.revision,
       notifiedAt: _clock.now().millisecondsSinceEpoch,
     );
   }
 
   /// [details] with [text] after it, separated by a blank line.
-  static String appendDetails({required String details, required String text}) => "${details.trimRight()}\n\n$text";
+  static String _appendDetails({required String details, required String text}) => "${details.trimRight()}\n\n$text";
 
   static Todo _fromRow({required SesoriTodoDto row}) {
     return Todo(
@@ -193,15 +209,21 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
         final updatedAt? => _time(updatedAt),
         null => null,
       },
-      question: switch ((row.question, row.askedAt, row.answeredAt)) {
-        (final text?, final askedAt?, final answeredAt?) => TodoQuestionAnswered(
+      question: switch ((row.question, row.askedAt, row.questionRevision, row.answeredAt)) {
+        (final text?, final askedAt?, final revision?, final answeredAt?) => TodoQuestionAnswered(
           text: text,
           askedAt: _time(askedAt),
+          revision: revision,
           reply: row.reply,
           answeredAt: _time(answeredAt),
         ),
-        (final text?, final askedAt?, null) => TodoQuestionOpen(text: text, askedAt: _time(askedAt)),
-        // The repository sets the question and its time together.
+        (final text?, final askedAt?, final revision?, null) => TodoQuestionOpen(
+          text: text,
+          askedAt: _time(askedAt),
+          revision: revision,
+        ),
+        // The table's checks set the question, its time and its revision
+        // together.
         _ => null,
       },
       state: switch ((row.status, row.note, row.withdrawReason, row.settledAt)) {
