@@ -3,6 +3,7 @@ import "dart:convert";
 
 import "package:http/http.dart" as http;
 import "package:http/testing.dart";
+import "package:sesori_bridge/src/api/models/record_first_session_request.dart";
 import "package:sesori_bridge/src/api/sesori_server_api.dart";
 import "package:sesori_bridge/src/auth/token_refresher.dart";
 import "package:sesori_bridge/src/foundation/abortable_request.dart";
@@ -259,6 +260,54 @@ void main() {
 
       await expectLater(response, throwsA(isA<http.RequestAbortedException>()));
       expect(client.abortObserved, isTrue);
+    });
+  });
+
+  group("SesoriServerApi first session", () {
+    test("posts with the given token, omitting a missing bridge id", () async {
+      late http.Request request;
+      final api = SesoriServerApi(
+        authBackendUrl: "https://auth.example.test",
+        client: MockClient((incoming) async {
+          request = incoming;
+          return http.Response("", 204);
+        }),
+        requestDeadline: const Duration(seconds: 1),
+        tokenRefresher: FakeTokenRefresher(token: "token"),
+      );
+
+      await api.recordFirstSession(
+        request: const RecordFirstSessionRequest(bridgeId: null),
+        accessToken: "token",
+        abortSignal: AbortSignal(),
+      );
+
+      expect(request.method, "POST");
+      expect(request.url, Uri.parse("https://auth.example.test/sessions/first-session"));
+      expect(request.headers["Authorization"], "Bearer token");
+      expect(jsonDecode(request.body), <String, dynamic>{});
+    });
+
+    test("rejects a non-success status", () async {
+      final api = SesoriServerApi(
+        authBackendUrl: "https://auth.example.test",
+        client: MockClient((_) async => http.Response("failure", 500)),
+        requestDeadline: const Duration(seconds: 1),
+        tokenRefresher: FakeTokenRefresher(token: "token"),
+      );
+
+      await expectLater(
+        api.recordFirstSession(
+          request: const RecordFirstSessionRequest(bridgeId: null),
+          accessToken: "token",
+          abortSignal: AbortSignal(),
+        ),
+        throwsA(
+          isA<SesoriServerApiException>()
+              .having((error) => error.method, "method", "POST")
+              .having((error) => error.statusCode, "statusCode", 500),
+        ),
+      );
     });
   });
 

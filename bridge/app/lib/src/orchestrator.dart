@@ -56,6 +56,7 @@ import "listeners/agent_question_guard_listener.dart";
 import "listeners/chat_history_activity_listener.dart";
 import "listeners/chat_history_listener.dart";
 import "listeners/check_in_timer_listener.dart";
+import "listeners/first_session_turn_listener.dart";
 import "listeners/interrupted_turn_listener.dart";
 import "listeners/plugin_catalog_hydration_listener.dart";
 import "listeners/plugin_event_listener.dart";
@@ -276,6 +277,7 @@ import "services/deleted_session_storage_cleanup_service.dart";
 import "services/desktop_update_restart_service.dart";
 import "services/duty_script_service.dart";
 import "services/duty_service.dart";
+import "services/first_session_milestone_service.dart";
 import "services/inbox_answer_notice_builder.dart";
 import "services/inbox_service.dart";
 import "services/interrupted_turn_service.dart";
@@ -637,6 +639,11 @@ class Orchestrator({
       client: _httpClient,
       requestDeadline: SesoriServerApi.defaultRequestDeadline,
       tokenRefresher: _tokenRefresher,
+    );
+    final firstSessionMilestoneService = FirstSessionMilestoneService(
+      api: sesoriServerApi,
+      tokenRefresher: _tokenRefresher,
+      bridgeIdProvider: _bridgeRegistrationService,
     );
     final projectGlossaryPopulationService = ProjectGlossaryPopulationService(
       glossaryRepository: ProjectGlossaryRepository(
@@ -1426,6 +1433,11 @@ class Orchestrator({
       connectionNotificationPolicies: _connectionNotificationPolicies,
       pluginRuntime: _pluginRuntime,
       completionListener: completionListener,
+      firstSessionMilestones: firstSessionMilestoneService,
+      firstSessionTurnListener: FirstSessionTurnListener(
+        agents: _sesoriAgents,
+        milestone: firstSessionMilestoneService,
+      ),
       scheduledTaskActivity: scheduledTaskActivity,
       maintenanceListener: maintenanceListener,
       accessTokenProvider: _accessTokenProvider,
@@ -1591,6 +1603,8 @@ class OrchestratorSession._({
   required final SessionEventDispatcher _sessionEventDispatcher,
   required final PluginRuntime _pluginRuntime,
   required final CompletionPushListener _completionListener,
+  required final FirstSessionMilestoneService _firstSessionMilestones,
+  required final FirstSessionTurnListener _firstSessionTurnListener,
   required final ScheduledTaskActivityTracker _scheduledTaskActivity,
   required final MaintenancePushListener _maintenanceListener,
   required final AccessTokenProvider _accessTokenProvider,
@@ -2210,6 +2224,7 @@ class OrchestratorSession._({
     await attempt(_projectActivityService.dispose);
     Log.v("[shutdown] project activity service disposed (+${teardownSw.elapsedMilliseconds}ms)");
     await attempt(_completionListener.dispose);
+    await attempt(_firstSessionMilestones.dispose);
     await attempt(_scheduledTaskFailurePushListener.dispose);
     await attempt(_inboxPushListener.dispose);
     // After its push listener; the SSE subscription goes with the session's.
@@ -3004,10 +3019,12 @@ class OrchestratorSession._({
     }
   }
 
-  /// Feeds an outgoing event to the in-process observers: completion pushes
-  /// and, for a projects summary, the desktop status notifier.
+  /// Feeds an outgoing event to the in-process observers: completion pushes,
+  /// the first-session milestone and, for a projects summary, the desktop
+  /// status notifier.
   void _feedLocalObservers(SesoriSseEvent event) {
     _completionListener.handleSseEvent(event: event);
+    _firstSessionTurnListener.handleSseEvent(event: event);
     _scheduledTaskActivity.recordEvent(event: event);
     if (event is SesoriProjectsSummary) {
       _statusNotifier?.handleProjectsSummary(summary: event);

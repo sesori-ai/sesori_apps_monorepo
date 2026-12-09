@@ -11,6 +11,7 @@ import "../foundation/auth_backend_url.dart";
 import "models/app_client_status_response.dart";
 import "models/generate_session_metadata_response.dart";
 import "models/project_glossary_response.dart";
+import "models/record_first_session_request.dart";
 
 class SesoriServerApiException({
   required final String method,
@@ -88,6 +89,29 @@ class SesoriServerApi({
       abortSignal: abortSignal,
     );
     return _parseSessionMetadata(uri: uri, response: retryResponse);
+  }
+
+  /// Records the first-session activation milestone for the account
+  /// [accessToken] belongs to. The server keeps the earliest time, so a
+  /// repeated call is harmless.
+  Future<void> recordFirstSession({
+    required RecordFirstSessionRequest request,
+    required String accessToken,
+    required AbortSignal abortSignal,
+  }) async {
+    final uri = Uri.parse("$_authBackendUrl/sessions/first-session");
+    final response = await sendAbortableRequest(
+      client: _client,
+      method: "POST",
+      url: uri,
+      headers: {"Authorization": "Bearer $accessToken", "Content-Type": "application/json"},
+      body: jsonEncode(request.toJson()),
+      deadline: _requestDeadline,
+      abortSignal: abortSignal,
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw SesoriServerApiException(method: "POST", statusCode: response.statusCode, uri: uri);
+    }
   }
 
   Future<ProjectGlossaryWordsResponse> getProjectGlossary({

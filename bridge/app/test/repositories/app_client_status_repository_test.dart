@@ -1,6 +1,7 @@
 import "package:sesori_bridge/src/api/models/app_client_status_response.dart";
 import "package:sesori_bridge/src/api/models/generate_session_metadata_response.dart";
 import "package:sesori_bridge/src/api/models/project_glossary_response.dart";
+import "package:sesori_bridge/src/api/models/record_first_session_request.dart";
 import "package:sesori_bridge/src/api/sesori_server_api.dart";
 import "package:sesori_bridge/src/foundation/abortable_request.dart";
 import "package:sesori_bridge/src/repositories/app_client_status_repository.dart";
@@ -68,6 +69,13 @@ class _FakeSesoriServerApi() implements SesoriServerApi {
   @override
   Future<ProjectGlossaryRemovedWordsResponse> removeProjectGlossaryWords({
     required ProjectGlossaryWordsRequest request,
+    required AbortSignal abortSignal,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<void> recordFirstSession({
+    required RecordFirstSessionRequest request,
+    required String accessToken,
     required AbortSignal abortSignal,
   }) => throw UnimplementedError();
 }

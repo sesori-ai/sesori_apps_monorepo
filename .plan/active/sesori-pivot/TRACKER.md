@@ -92,3 +92,13 @@ Status values: `pending`, `in-progress`, `done`, `blocked`. Step details live in
   tool list it fetched before the handover (the MCP server sends no
   `tools/list_changed`) until the process is released. Step 25 merges only after
   this lands.
+- First-session activation for 2.0 (release blocker, outside the steps): the
+  auth server recorded `firstSessionAt` only from `POST /sessions/generate-metadata`,
+  which only the 1.x New-session path calls, so the optional emails saw every
+  2.0 user as not activated. The bridge's `FirstSessionTurnListener` and
+  `FirstSessionMilestoneService` now call the auth server's
+  `POST /sessions/first-session` when Sesori answers a prompt the user sent
+  with text (the analytics' activation, without the analytics preference),
+  once per signed-in account per bridge run. Nothing is persisted: the server
+  keeps the earliest time. A failure is retried at the next answered prompt,
+  except a client error other than 401 or 429.

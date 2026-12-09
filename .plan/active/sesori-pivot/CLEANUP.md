@@ -74,6 +74,11 @@ Each entry: what it is, where it lives, and why it is still needed.
   `FilesystemCreateDirectoryRequest`. v1.16 apps still add, rename and hide
   projects through them. The app still calls `/projects`, `/project/current` and the
   project session list through `ProjectApi` (the inventory below).
+- `SessionMetadataRepository` and `SesoriServerApi.generateSessionMetadata`
+  (`POST /sessions/generate-metadata`): only `SessionCreationService` calls
+  them, for 1.x New-session and for scheduled-task runs with a text prompt.
+  2.0 records the first-session milestone through `FirstSessionTurnListener`
+  instead; the auth server keeps the 1.x recording until 1.x bridges are gone.
 - Push paths that only serve user-visible sessions (`CompletionPushListener`'s
   per-session completion and immediate question/permission pushes, gated by role
   for Sesori's sessions): 1.x sessions the user drives directly still push.
