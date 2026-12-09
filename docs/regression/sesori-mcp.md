@@ -670,6 +670,9 @@ task to its start and compare it with the app's view of the session. Use fixture
 - On Claude Code, Pi and Codex, a process that holds work for the whole wait (a long-running dev server, a recurring
   ScheduleWakeup) gets the takeover notice on its old tool list; it relists once a turn end or a quiet minute finds
   it free.
+- The opening notice is delivered at least once: a bridge crash after the harness accepted it but before
+  `pending_opening_notice` is cleared sends it again at startup. The window is one database write wide and the repeat
+  is harmless, so no delivery id is stored to deduplicate it.
 
 ## Harness Scope
 

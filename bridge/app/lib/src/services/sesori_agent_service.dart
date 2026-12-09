@@ -366,6 +366,10 @@ class SesoriAgentService({
             );
         }
       },
+      // At least once, by choice: a bridge crash after the harness took the
+      // notice but before this clears the marker sends it again at startup.
+      // The window is one database write wide, and a repeated "who you are"
+      // notice is harmless, so no delivery id is stored to deduplicate it.
       onSent: () => _agents.markOpeningNoticeSent(agentId: agent.id),
     );
     if (outcome == SessionNoticeOutcome.sent && releaseLater) unawaited(_releaseAtTurnEnd(agent: agent));
