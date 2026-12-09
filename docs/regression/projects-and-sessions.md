@@ -4,6 +4,11 @@
 > state, pins, rename, search and filters, and the worktree option from the app. Still current: the session page, the
 > project inventory, and the bridge's session routes, which v1.16 apps still call. Step 32 rewrites this document;
 > until then, treat the removed app behaviour described here as 1.x only.
+>
+> Step 26 removed projects from the app: the project picker, Add project (folder browser, new folder, Git setup),
+> project rename and hide, and Settings › Projects on phone and desktop. The bridge's project and filesystem routes
+> stay for v1.16 apps, and the app still loads the project inventory for the session page, desktop search and the
+> pull request list.
 
 ## Capability
 

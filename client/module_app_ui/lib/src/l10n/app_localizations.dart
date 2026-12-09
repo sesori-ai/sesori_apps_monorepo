@@ -244,66 +244,6 @@ abstract class AppLocalizations {
   /// **'Go back'**
   String get desktopGoBack;
 
-  /// Heading of the new session page, above the project selector and the prompt input.
-  ///
-  /// In en, this message translates to:
-  /// **'What should we work on?'**
-  String get newSessionHeading;
-
-  /// Heading of the desktop home's first-run step, when no project exists yet
-  ///
-  /// In en, this message translates to:
-  /// **'Add your first project'**
-  String get newSessionNoProjectsHeading;
-
-  /// Line under the first-run heading, before the Add project button
-  ///
-  /// In en, this message translates to:
-  /// **'Pick a folder on this computer. Your sessions will start there.'**
-  String get newSessionNoProjectsHint;
-
-  /// Title of the phone's project picker sheet, opened from the new session page's project button.
-  ///
-  /// In en, this message translates to:
-  /// **'Projects'**
-  String get projectPickerTitle;
-
-  /// Placeholder of the project picker's search field, which matches project names and paths.
-  ///
-  /// In en, this message translates to:
-  /// **'Search projects'**
-  String get projectPickerSearchHint;
-
-  /// Button pinned below the new-session project picker's list. Opens the folder browser; the picker then selects the folder it adds as the project.
-  ///
-  /// In en, this message translates to:
-  /// **'Open folder…'**
-  String get projectPickerOpenFolder;
-
-  /// Shown as the project picker's list when no project name or path matches the search.
-  ///
-  /// In en, this message translates to:
-  /// **'No projects match'**
-  String get projectPickerNoMatches;
-
-  /// Under a project's name in the project picker: how many top-level, non-archived sessions it has.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 session} other{{count} sessions}}'**
-  String projectPickerSessionCount(int count);
-
-  /// Project picker section heading above the most recently used projects.
-  ///
-  /// In en, this message translates to:
-  /// **'Recent'**
-  String get projectPickerRecent;
-
-  /// Project picker section heading above the remaining projects, sorted by how many sessions they have.
-  ///
-  /// In en, this message translates to:
-  /// **'Most sessions'**
-  String get projectPickerMostSessions;
-
   /// Desktop subtask toolbar breadcrumb that returns to the session that started the subtask.
   ///
   /// In en, this message translates to:
@@ -520,12 +460,6 @@ abstract class AppLocalizations {
   /// **'Default project'**
   String get projectListDefaultName;
 
-  /// No description provided for @projectListErrorTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Failed to load projects'**
-  String get projectListErrorTitle;
-
   /// No description provided for @projectListRetry.
   ///
   /// In en, this message translates to:
@@ -543,18 +477,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'New activity'**
   String get projectListNewActivity;
-
-  /// Amber status on a project row whose folder was moved or deleted on the bridge's computer.
-  ///
-  /// In en, this message translates to:
-  /// **'Folder not found'**
-  String get projectListFolderNotFound;
-
-  /// Action that removes a project whose folder no longer exists from the project list.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove'**
-  String get projectListRemove;
 
   /// Label for the button below the PC status line that opens the bridge explainer bottom sheet; also used as that sheet's title.
   ///
@@ -717,12 +639,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'More information'**
   String get projectsOnboardingStepInfoSemantics;
-
-  /// Status under the machine name on the desktop's bridge-offline home.
-  ///
-  /// In en, this message translates to:
-  /// **'Disconnected'**
-  String get projectsBridgeOfflineDisconnected;
 
   /// Heading of the bridge-offline Projects screen, under the connection graphic, while the offline computer's name is not known.
   ///
@@ -1227,30 +1143,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Harnesses'**
   String get settingsHarnessesTitle;
-
-  /// Title of the Settings page that lists the connected computer's projects, and of the Settings row and desktop tab that open it.
-  ///
-  /// In en, this message translates to:
-  /// **'Projects'**
-  String get settingsProjectsTitle;
-
-  /// One line above the Settings › Projects rows while no bridge is connected; the rows below it are dimmed.
-  ///
-  /// In en, this message translates to:
-  /// **'Connect to a bridge to manage projects.'**
-  String get settingsProjectsOffline;
-
-  /// First row of Settings › Projects, above the projects it lists. Opens the folder browser, which adds the folder as a project.
-  ///
-  /// In en, this message translates to:
-  /// **'Open another folder…'**
-  String get settingsProjectsOpenFolder;
-
-  /// Accessibility label of the '⋯' button on a row of Settings › Projects, which opens that project's actions. The name is the project's name.
-  ///
-  /// In en, this message translates to:
-  /// **'Actions for {name}'**
-  String settingsProjectActions(String name);
 
   /// No description provided for @settingsSectionBridge.
   ///
@@ -2829,12 +2721,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Retry'**
   String get sessionDetailRetry;
-
-  /// Action that refreshes harness availability after authentication may have been restored elsewhere.
-  ///
-  /// In en, this message translates to:
-  /// **'Recheck'**
-  String get sessionDetailRecheck;
 
   /// No description provided for @sessionDetailPromptHint.
   ///
@@ -4498,209 +4384,11 @@ abstract class AppLocalizations {
   /// **'Recording limit reached (15 minutes)'**
   String get voiceRecordingLimitReached;
 
-  /// No description provided for @addProject.
-  ///
-  /// In en, this message translates to:
-  /// **'Add project'**
-  String get addProject;
-
-  /// Primary action of the add-project sheet: registers the folder the browser is currently showing as a Sesori project.
-  ///
-  /// In en, this message translates to:
-  /// **'Add {folder}'**
-  String addFolderAsProject(String folder);
-
-  /// Secondary action of the add-project sheet: makes a new folder inside the one being browsed.
-  ///
-  /// In en, this message translates to:
-  /// **'Create new folder'**
-  String get createNewFolder;
-
-  /// No description provided for @newFolderTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'New folder'**
-  String get newFolderTitle;
-
-  /// No description provided for @newFolderHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Folder name'**
-  String get newFolderHint;
-
-  /// No description provided for @newFolderCreate.
-  ///
-  /// In en, this message translates to:
-  /// **'Create'**
-  String get newFolderCreate;
-
-  /// No description provided for @newFolderExists.
-  ///
-  /// In en, this message translates to:
-  /// **'A file or folder with that name already exists here'**
-  String get newFolderExists;
-
-  /// No description provided for @newFolderFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Could not create the folder'**
-  String get newFolderFailed;
-
-  /// No description provided for @newFolderUnsupported.
-  ///
-  /// In en, this message translates to:
-  /// **'Update Sesori Bridge on your computer to create folders from here.'**
-  String get newFolderUnsupported;
-
-  /// Add-project browser: the folder being browsed has no subfolders to list.
-  ///
-  /// In en, this message translates to:
-  /// **'No folders here'**
-  String get folderBrowserNoFolders;
-
-  /// Second line under folderBrowserNoFolders. The browser lists folders only, so the folder may still hold files.
-  ///
-  /// In en, this message translates to:
-  /// **'Only folders are listed, so any files in it stay hidden.'**
-  String get folderBrowserNoFoldersDetail;
-
-  /// Breadcrumb segment and shortcut button in the add-project browser that stand for the host user's home folder.
-  ///
-  /// In en, this message translates to:
-  /// **'Home'**
-  String get folderPickerHome;
-
-  /// Shortcut button that jumps to the host filesystem root in the add-project browser. Shown on hosts without drive letters.
-  ///
-  /// In en, this message translates to:
-  /// **'Root'**
-  String get folderPickerRoot;
-
-  /// Accessibility label for the up-arrow button at the start of the add-project browser's breadcrumb, which opens the parent of the folder being browsed.
-  ///
-  /// In en, this message translates to:
-  /// **'Parent folder'**
-  String get folderBrowserParentFolder;
-
-  /// No description provided for @fetchDirectoryFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Could not load directory contents'**
-  String get fetchDirectoryFailed;
-
-  /// No description provided for @fetchDirectoryRetry.
-  ///
-  /// In en, this message translates to:
-  /// **'Retry'**
-  String get fetchDirectoryRetry;
-
-  /// Tag on a folder row in the add-project browser marking it as a git repository. Not necessarily hosted on GitHub — the bridge only reports that a repository is present.
-  ///
-  /// In en, this message translates to:
-  /// **'Git'**
-  String get gitRepoBadge;
-
-  /// No description provided for @projectHidden.
-  ///
-  /// In en, this message translates to:
-  /// **'Project hidden'**
-  String get projectHidden;
-
-  /// No description provided for @projectHideFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Failed to hide project'**
-  String get projectHideFailed;
-
-  /// No description provided for @hideProject.
-  ///
-  /// In en, this message translates to:
-  /// **'Hide project'**
-  String get hideProject;
-
   /// Label on the swipe-revealed hide button of a project row. Kept short — the button is a compact pill.
   ///
   /// In en, this message translates to:
   /// **'Hide'**
   String get hide;
-
-  /// No description provided for @projectDiscovered.
-  ///
-  /// In en, this message translates to:
-  /// **'Project discovered'**
-  String get projectDiscovered;
-
-  /// No description provided for @addProjectEnableGitTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Enable Git tracking?'**
-  String get addProjectEnableGitTitle;
-
-  /// No description provided for @addProjectEnableGitBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Sesori will commit all non-ignored files to enable history and parallel sessions with dedicated worktrees.'**
-  String get addProjectEnableGitBody;
-
-  /// No description provided for @addProjectContinueWithoutGit.
-  ///
-  /// In en, this message translates to:
-  /// **'Continue without Git'**
-  String get addProjectContinueWithoutGit;
-
-  /// No description provided for @addProjectEnableGit.
-  ///
-  /// In en, this message translates to:
-  /// **'Enable Git'**
-  String get addProjectEnableGit;
-
-  /// No description provided for @addProjectGitSetupIncompleteTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Project opened, Git setup incomplete'**
-  String get addProjectGitSetupIncompleteTitle;
-
-  /// No description provided for @addProjectGitSetupIncompleteBody.
-  ///
-  /// In en, this message translates to:
-  /// **'The folder is open and ready for sessions, but Sesori could not finish Git setup. Git files may have been created. Dedicated worktrees stay unavailable until the repository has an initial commit.'**
-  String get addProjectGitSetupIncompleteBody;
-
-  /// No description provided for @addProjectGitSetupIncompleteAcknowledge.
-  ///
-  /// In en, this message translates to:
-  /// **'I understand'**
-  String get addProjectGitSetupIncompleteAcknowledge;
-
-  /// No description provided for @projectDiscoverFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Failed to discover project'**
-  String get projectDiscoverFailed;
-
-  /// No description provided for @fetchDirectoryPermissionDenied.
-  ///
-  /// In en, this message translates to:
-  /// **'The bridge can\'t access this folder. On macOS, grant Full Disk Access to the process running the bridge (the Sesori app/helper or Terminal) in System Settings → Privacy & Security → Full Disk Access, then retry.'**
-  String get fetchDirectoryPermissionDenied;
-
-  /// No description provided for @addProjectPermissionDenied.
-  ///
-  /// In en, this message translates to:
-  /// **'The bridge can\'t access that folder. Grant the process running the bridge (the Sesori app/helper or Terminal) Full Disk Access on your Mac, then try again.'**
-  String get addProjectPermissionDenied;
-
-  /// No description provided for @filesystemAccessDegradedTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Limited folder access'**
-  String get filesystemAccessDegradedTitle;
-
-  /// No description provided for @filesystemAccessDegradedBody.
-  ///
-  /// In en, this message translates to:
-  /// **'The bridge can\'t read some folders. On macOS, grant Full Disk Access to the process running the bridge (the Sesori app/helper or Terminal) in System Settings → Privacy & Security.'**
-  String get filesystemAccessDegradedBody;
 
   /// No description provided for @questionReplyFailed.
   ///
@@ -4750,119 +4438,11 @@ abstract class AppLocalizations {
   /// **'Rename'**
   String get rename;
 
-  /// No description provided for @renameProjectTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Rename project'**
-  String get renameProjectTitle;
-
-  /// No description provided for @renameProjectHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Project name'**
-  String get renameProjectHint;
-
   /// No description provided for @renameSave.
   ///
   /// In en, this message translates to:
   /// **'Save'**
   String get renameSave;
-
-  /// No description provided for @renameProjectFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Failed to rename project'**
-  String get renameProjectFailed;
-
-  /// No description provided for @newSessionDedicatedWorkspace.
-  ///
-  /// In en, this message translates to:
-  /// **'New worktree'**
-  String get newSessionDedicatedWorkspace;
-
-  /// The worktree chip when the session will work in the project's own checkout instead.
-  ///
-  /// In en, this message translates to:
-  /// **'Current checkout'**
-  String get newSessionCurrentCheckout;
-
-  /// No description provided for @newSessionPluginChooserLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Coding tool'**
-  String get newSessionPluginChooserLabel;
-
-  /// No description provided for @newSessionPluginDegraded.
-  ///
-  /// In en, this message translates to:
-  /// **'Needs attention'**
-  String get newSessionPluginDegraded;
-
-  /// No description provided for @newSessionPluginUnavailable.
-  ///
-  /// In en, this message translates to:
-  /// **'Unavailable'**
-  String get newSessionPluginUnavailable;
-
-  /// No description provided for @newSessionPluginFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Failed'**
-  String get newSessionPluginFailed;
-
-  /// A failed harness's row in the new-session harness menu, followed by the reason its plugin gave.
-  ///
-  /// In en, this message translates to:
-  /// **'Failed · {reason}'**
-  String newSessionPluginFailedWithReason(String reason);
-
-  /// No description provided for @newSessionHarnessSettings.
-  ///
-  /// In en, this message translates to:
-  /// **'Harness settings'**
-  String get newSessionHarnessSettings;
-
-  /// No description provided for @newSessionNoHarnessTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'No coding harness installed'**
-  String get newSessionNoHarnessTitle;
-
-  /// No description provided for @newSessionNoHarnessDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'The connected bridge has no coding harness it can run. Install one from Harness settings.'**
-  String get newSessionNoHarnessDescription;
-
-  /// No description provided for @newSessionOptionsLoadingSemantics.
-  ///
-  /// In en, this message translates to:
-  /// **'Loading session options'**
-  String get newSessionOptionsLoadingSemantics;
-
-  /// No description provided for @newSessionOptionsRetry.
-  ///
-  /// In en, this message translates to:
-  /// **'Retry loading models'**
-  String get newSessionOptionsRetry;
-
-  /// No description provided for @newSessionOptionsLoad.
-  ///
-  /// In en, this message translates to:
-  /// **'Load models'**
-  String get newSessionOptionsLoad;
-
-  /// Warning title shown when the selected coding harness has no authenticated provider/model available for this project.
-  ///
-  /// In en, this message translates to:
-  /// **'{plugin} login required'**
-  String newSessionAuthenticationRequiredTitle(String plugin);
-
-  /// No description provided for @newSessionProjectUnavailable.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn’t verify whether this project supports worktrees. Try again before creating the session.'**
-  String get newSessionProjectUnavailable;
 
   /// No description provided for @sessionDetailArchivedNotice.
   ///
@@ -5061,12 +4641,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sesori couldn\'t confirm whether a session was created. It may still appear in the session list, and sending again may create a duplicate.'**
   String get newSessionCreationDuplicateWarning;
-
-  /// No description provided for @newSessionLaunchingInBackground.
-  ///
-  /// In en, this message translates to:
-  /// **'Your new session will appear in the list once it\'s launched'**
-  String get newSessionLaunchingInBackground;
 
   /// Alert title when creating new sessions fails after the user left their composers; their launching rows are gone from the lists. projects lists the projects' names.
   ///
@@ -5704,23 +5278,11 @@ abstract class AppLocalizations {
   /// **'Running'**
   String get harnessesStatusRunning;
 
-  /// The home's title and the desktop sidebar's project filter while the list shows every project's sessions, and the button pinned below the project filter's list that clears the filter; checked while it already does.
-  ///
-  /// In en, this message translates to:
-  /// **'All projects'**
-  String get projectPickerAllProjects;
-
   /// Name of the project that holds sessions started without a project folder: the button pinned below the project pickers' lists, the new-session project chip, and the home's title while filtered to it.
   ///
   /// In en, this message translates to:
   /// **'No project'**
   String get projectPickerNoProject;
-
-  /// The new-session project pill while no project is chosen yet.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose a project'**
-  String get projectPickerChooseProject;
 
   /// Date heading shared by regular and archived session lists.
   ///

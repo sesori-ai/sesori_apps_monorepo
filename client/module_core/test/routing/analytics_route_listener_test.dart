@@ -113,7 +113,6 @@ void main() {
       AppRouteDef.settingsHarnessDetail,
       AppRouteDef.settingsProfile,
       AppRouteDef.settingsComputers,
-      AppRouteDef.settingsProjects,
       AppRouteDef.settingsCheckIns,
       AppRouteDef.settingsSkills,
       AppRouteDef.sessionDetail,

@@ -1,5 +1,8 @@
 # Desktop Cockpit Shell
 
+> Sesori pivot step 26 removed projects from the app: the project picker, Add project, and the Projects tab in
+> Settings. Step 32 rewrites this document; until then, treat the removed app behaviour described here as 1.x only.
+
 ## Capability
 
 Desktop navigation in a full-height, resizable sidebar that hides completely when collapsed, with
@@ -641,7 +644,6 @@ this computer after the user picked another one.
 - `client/desktop/lib/core/widgets/desktop_page_toolbar.dart`
 - `client/desktop/lib/core/widgets/desktop_command_palette.dart`
 - `client/module_app_ui/lib/src/features/session_list/all_sessions_list.dart`
-- `client/module_app_ui/lib/src/features/project_picker/project_picker.dart`
 - `client/module_core/lib/src/cubits/all_sessions/all_sessions_cubit.dart`
 - `client/desktop/lib/core/widgets/desktop_window_drag_area.dart`
 - `client/desktop/lib/core/widgets/desktop_window_brightness.dart`

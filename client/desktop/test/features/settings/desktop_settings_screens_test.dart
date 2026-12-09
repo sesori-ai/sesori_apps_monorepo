@@ -39,7 +39,6 @@ class _MockDesktopAttentionService() extends Mock implements DesktopAttentionSer
 class _MockDesktopUpdateService() extends Mock implements DesktopUpdateService;
 class _MockUrlLauncher() extends Mock implements UrlLauncher;
 class _MockComputerSwitchDispatcher() extends Mock implements ComputerSwitchDispatcher;
-class _MockProjectListCubit() extends MockCubit<ProjectListState> implements ProjectListCubit;
 class _MockConnectionOverlayCubit() extends MockCubit<ConnectionOverlayState> implements ConnectionOverlayCubit;
 
 /// A desktop whose own bridge is [bridgeId].
@@ -53,8 +52,6 @@ class const _LocalBridge({required final String bridgeId}) implements ActiveBrid
   @override
   bool isLocalBridge({required String bridgeId}) => bridgeId == this.bridgeId;
 }
-
-const _demo = ProjectSummary(id: "demo", name: "demo-app", path: "/work/demo-app", time: null);
 
 const AuthUser _user = AuthUser(
   id: "user-1",
@@ -150,7 +147,6 @@ void main() {
   late _MockFileAccessCubit fileAccess;
   late MockRegisteredBridgesService registeredBridges;
   late _MockComputerSwitchDispatcher computerSwitchDispatcher;
-  late _MockProjectListCubit projectList;
   late _MockConnectionOverlayCubit connectionOverlay;
 
   setUp(() async {
@@ -274,12 +270,6 @@ void main() {
       ),
     ).thenAnswer((_) async {});
     getIt.registerSingleton<ComputerSwitchDispatcher>(computerSwitchDispatcher);
-    projectList = _MockProjectListCubit();
-    whenListen(
-      projectList,
-      const Stream<ProjectListState>.empty(),
-      initialState: const ProjectListState.loaded(projects: [_demo], folderProjects: [_demo], scratchProject: null),
-    );
     connectionOverlay = _MockConnectionOverlayCubit();
     whenListen(
       connectionOverlay,
@@ -313,14 +303,9 @@ void main() {
       initialLocation: "/session",
       routes: [
         ShellRoute(
-          // Below the root navigator, as in the cockpit: the settings window
-          // reaches the project list only through what it re-provides.
-          builder: (_, state, child) => MultiBlocProvider(
-            providers: [
-              BlocProvider<AuthGateCubit>.value(value: authGateCubit),
-              BlocProvider<ProjectListCubit>.value(value: projectList),
-              RepositoryProvider<ConnectionService>.value(value: getIt<ConnectionService>()),
-            ],
+          // Below the root navigator, as in the cockpit.
+          builder: (_, state, child) => BlocProvider<AuthGateCubit>.value(
+            value: authGateCubit,
             child: Builder(
               builder: (context) {
                 // Exercise registered shortcuts without mounting production DI or the cockpit.
@@ -572,24 +557,6 @@ void main() {
     await tester.ensureVisible(find.text("v0.1.0 (1)"));
     await tester.pump();
     expect(find.text("v0.1.0 (1)").hitTestable(), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets("Projects lists the cockpit's projects and opens the folder browser over the window", (tester) async {
-    when(() => projectList.fetchFilesystemSuggestions(prefix: any(named: "prefix"))).thenAnswer(
-      (_) async => const FilesystemSuggestionsSuccess(
-        suggestions: FilesystemSuggestions(data: [], path: "/work"),
-      ),
-    );
-    when(() => projectList.parentHostPath(path: any(named: "path"))).thenReturn(null);
-    await open(tester: tester, tab: DesktopSettingsTab.projects);
-    expect(find.text("demo-app"), findsOneWidget);
-    expect(find.text("/work/demo-app"), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key("projects-settings-open-folder")));
-    await tester.pumpAndSettle();
-    expect(find.byType(AddProjectDialog), findsOneWidget);
-    expect(find.byKey(const Key("desktop-settings-modal")), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

@@ -427,7 +427,6 @@ verify the actual relocated helper, not merely the presence of its binary.
 - `client/desktop/lib/core/widgets/desktop_bridge_popover.dart`
 - `client/desktop/lib/features/home/desktop_home_pane.dart`
 - `client/desktop/lib/features/sessions/desktop_session_detail_screen.dart`
-- `client/desktop/lib/features/new_session/desktop_new_session_screen.dart`
 - `client/desktop/lib/core/routing/desktop_router.dart`
 - `client/module_app_ui/lib/src/features/project_list/`
 - `client/module_app_ui/lib/src/features/session_list/`

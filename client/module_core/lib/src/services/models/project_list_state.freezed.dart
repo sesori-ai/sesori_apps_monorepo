@@ -79,7 +79,7 @@ String toString() {
 
 
 class ProjectListLoaded implements ProjectListState {
-  const ProjectListLoaded({required  List<ProjectSummary> projects, required  List<ProjectSummary> folderProjects, required this.scratchProject, this.isRefreshing = false}): _projects = projects,_folderProjects = folderProjects;
+  const ProjectListLoaded({required  List<ProjectSummary> projects, this.isRefreshing = false}): _projects = projects;
   
 
 /// Every project, "No project" included: what a name lookup searches.
@@ -91,19 +91,6 @@ class ProjectListLoaded implements ProjectListState {
   return EqualUnmodifiableListView(_projects);
 }
 
-/// The folder projects of [projects], in its order: what a project list
-/// shows.
- final  List<ProjectSummary> _folderProjects;
-/// The folder projects of [projects], in its order: what a project list
-/// shows.
- List<ProjectSummary> get folderProjects {
-  if (_folderProjects is EqualUnmodifiableListView) return _folderProjects;
-  // ignore: implicit_dynamic_type
-  return EqualUnmodifiableListView(_folderProjects);
-}
-
-/// The bridge's "No project" project, or null on a bridge without one.
- final  ProjectSummary? scratchProject;
 @JsonKey() final  bool isRefreshing;
 
 /// Create a copy of ProjectListState
@@ -116,18 +103,18 @@ $ProjectListLoadedCopyWith<ProjectListLoaded> get copyWith => _$ProjectListLoade
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is ProjectListLoaded&&const DeepCollectionEquality().equals(other.projects, _projects)&&const DeepCollectionEquality().equals(other.folderProjects, _folderProjects)&&(identical(other.scratchProject, scratchProject) || other.scratchProject == scratchProject)&&(identical(other.isRefreshing, isRefreshing) || other.isRefreshing == isRefreshing));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ProjectListLoaded&&const DeepCollectionEquality().equals(other.projects, _projects)&&(identical(other.isRefreshing, isRefreshing) || other.isRefreshing == isRefreshing));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_projects),const DeepCollectionEquality().hash(_folderProjects),scratchProject,isRefreshing);
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_projects),isRefreshing);
 }
 
 @override
 String toString() {
-    return 'ProjectListState.loaded(projects: $projects, folderProjects: $folderProjects, scratchProject: $scratchProject, isRefreshing: $isRefreshing)';
+    return 'ProjectListState.loaded(projects: $projects, isRefreshing: $isRefreshing)';
 }
 
 
@@ -138,11 +125,11 @@ abstract mixin class $ProjectListLoadedCopyWith<$Res> implements $ProjectListSta
   factory $ProjectListLoadedCopyWith(ProjectListLoaded value, $Res Function(ProjectListLoaded) _then) = _$ProjectListLoadedCopyWithImpl;
 @useResult
 $Res call({
- List<ProjectSummary> projects, List<ProjectSummary> folderProjects, ProjectSummary? scratchProject, bool isRefreshing
+ List<ProjectSummary> projects, bool isRefreshing
 });
 
 
-$ProjectSummaryCopyWith<$Res>? get scratchProject;
+
 
 }
 /// @nodoc
@@ -155,29 +142,15 @@ class _$ProjectListLoadedCopyWithImpl<$Res>
 
 /// Create a copy of ProjectListState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? projects = null,Object? folderProjects = null,Object? scratchProject = freezed,Object? isRefreshing = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? projects = null,Object? isRefreshing = null,}) {
   return _then(ProjectListLoaded(
 projects: null == projects ? _self._projects : projects // ignore: cast_nullable_to_non_nullable
-as List<ProjectSummary>,folderProjects: null == folderProjects ? _self._folderProjects : folderProjects // ignore: cast_nullable_to_non_nullable
-as List<ProjectSummary>,scratchProject: freezed == scratchProject ? _self.scratchProject : scratchProject // ignore: cast_nullable_to_non_nullable
-as ProjectSummary?,isRefreshing: null == isRefreshing ? _self.isRefreshing : isRefreshing // ignore: cast_nullable_to_non_nullable
+as List<ProjectSummary>,isRefreshing: null == isRefreshing ? _self.isRefreshing : isRefreshing // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }
 
-/// Create a copy of ProjectListState
-/// with the given fields replaced by the non-null parameter values.
-@override
-@pragma('vm:prefer-inline')
-$ProjectSummaryCopyWith<$Res>? get scratchProject {
-    if (_self.scratchProject == null) {
-    return null;
-  }
 
-  return $ProjectSummaryCopyWith<$Res>(_self.scratchProject!, (value) {
-    return _then(_self.copyWith(scratchProject: value));
-  });
-}
 }
 
 /// @nodoc

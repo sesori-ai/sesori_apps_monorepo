@@ -129,7 +129,6 @@ class _ModelPickerState() extends State<ModelPicker> {
         _query = query;
         _rows = _buildRows();
       }),
-      footer: null,
       rows: _rows,
       emptyText: null,
       onClose: widget.onClose,

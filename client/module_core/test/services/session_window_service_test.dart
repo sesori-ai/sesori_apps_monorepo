@@ -16,8 +16,7 @@ const _alpha = ProjectSummary(id: "alpha", name: "Alpha", path: "/alpha", time: 
 const _beta = ProjectSummary(id: "beta", name: "Beta", path: "/beta", time: null);
 const _gamma = ProjectSummary(id: "gamma", name: "Gamma", path: "/gamma", time: null);
 
-ProjectListState _inventory({required List<ProjectSummary> projects}) =>
-    ProjectListState.loaded(projects: projects, folderProjects: projects, scratchProject: null);
+ProjectListState _inventory({required List<ProjectSummary> projects}) => ProjectListState.loaded(projects: projects);
 
 const _health = HealthResponse(healthy: true, version: "1", filesystemAccessDegraded: false);
 

@@ -4,7 +4,6 @@ import "package:material_ui/material_ui.dart";
 import "../../icons/tabler_icons.g.dart";
 import "../../interactions/prego_interaction_scope.dart";
 import "../../theme/prego_theme.dart";
-import "../buttons/prego_buttons_solid.dart";
 import "../loaders/prego_activity_indicator.dart";
 import "prego_anchor_menu.dart";
 import "prego_popover.dart";
@@ -28,41 +27,6 @@ class const PregoPickerSearchOption({
   /// The padding around a touch row's [child].
   static const EdgeInsets touchPadding = EdgeInsets.symmetric(horizontal: 16, vertical: 8);
 }
-
-/// A line of quiet text among the rows, such as why nothing below an option
-/// matches. The highlight passes over it.
-class const PregoPickerSearchNote({required final String text}) extends PregoPickerSearchRow;
-
-/// The secondary pills pinned below a [PregoPickerSearchList], which the
-/// search does not filter, such as one that clears a filter.
-sealed class const PregoPickerSearchFooter() {
-  /// One pill across the full width.
-  const factory single({required PregoPickerSearchFooterAction action}) = PregoPickerSearchSingleFooter;
-
-  /// Two pills side by side, sharing the width equally. Down from the last
-  /// option reaches `leading` first, then `trailing`.
-  const factory pair({
-    required PregoPickerSearchFooterAction leading,
-    required PregoPickerSearchFooterAction trailing,
-  }) = PregoPickerSearchPairFooter;
-}
-
-class const PregoPickerSearchSingleFooter({required final PregoPickerSearchFooterAction action})
-    extends PregoPickerSearchFooter;
-
-class const PregoPickerSearchPairFooter({
-  required final PregoPickerSearchFooterAction leading,
-  required final PregoPickerSearchFooterAction trailing,
-}) extends PregoPickerSearchFooter;
-
-/// A pill of a [PregoPickerSearchFooter]. A check after its label marks it as
-/// the current choice.
-class const PregoPickerSearchFooterAction({
-  required final String label,
-  required final IconData icon,
-  required final bool isSelected,
-  required final VoidCallback onPick,
-});
 
 /// Opens a composer picker in a popover beside its trigger: [pointerWidth]
 /// wide under a pointer, and as wide as the screen allows under touch.
@@ -97,14 +61,13 @@ class const PregoPickerPopover({
 }
 
 /// The body of a composer picker: a search field pinned above a list that
-/// scrolls itself, over an optional [footer] the search does not filter.
+/// scrolls itself.
 ///
 /// Under a pointer the field takes focus, so typing filters at once. Up and
-/// Down move a highlight through the options and then the footer's pills, and
-/// the mouse moves it across the options; Enter picks the highlighted entry,
-/// and Esc closes the picker. The highlight starts on the first matching
-/// option, so Enter after typing picks a match, and never on the footer, so
-/// with nothing matching Enter picks nothing. Under touch the field waits for
+/// Down move a highlight through the options, and the mouse moves it across
+/// them; Enter picks the highlighted option, and Esc closes the picker. The
+/// highlight starts on the first matching option, so Enter after typing picks
+/// a match, and with nothing matching Enter picks nothing. Under touch the field waits for
 /// a tap, so opening a picker never raises the keyboard over the options.
 class const PregoPickerSearchList({
   super.key,
@@ -112,12 +75,6 @@ class const PregoPickerSearchList({
 
   /// Receives the trimmed, lowercased query.
   required final ValueChanged<String> onQueryChanged,
-
-  /// Pills pinned below the list, outside its scroll and set off by a
-  /// hairline. Down from the last option reaches them. In a body of fixed
-  /// height, such as a phone sheet, they sit at the bottom edge, which rides
-  /// the keyboard up when that takes the body's room.
-  required final PregoPickerSearchFooter? footer,
 
   /// The rows that match the query, or null while they load.
   required final List<PregoPickerSearchRow>? rows,
@@ -134,25 +91,13 @@ class _PickerSearchListState() extends State<PregoPickerSearchList> {
   final _scrollController = ScrollController();
   final _highlightedKey = GlobalKey();
 
-  /// The highlighted option's index in [_rows], or past them the footer pill's
-  /// index in [_footerActions] plus their length; null when there is none.
+  /// The highlighted option's index in [_rows]; null when there is none.
   late int? _highlighted = _firstHighlight();
 
   List<PregoPickerSearchRow> get _rows => widget.rows ?? const [];
 
-  /// The footer's pills in highlight order, after the rows.
-  List<PregoPickerSearchFooterAction> get _footerActions => switch (widget.footer) {
-    null => const [],
-    PregoPickerSearchSingleFooter(:final action) => [action],
-    PregoPickerSearchPairFooter(:final leading, :final trailing) => [leading, trailing],
-  };
-
-  /// The first matching option; never a footer pill, so Enter after typing
-  /// cannot pick one.
-  int? _firstHighlight() {
-    final first = _nextOption(after: -1, step: 1);
-    return first != null && first < _rows.length ? first : null;
-  }
+  /// The first matching option.
+  int? _firstHighlight() => _nextOption(after: -1, step: 1);
 
   /// Whether the user moved the highlight since the query last changed.
   bool _moved = false;
@@ -164,18 +109,7 @@ class _PickerSearchListState() extends State<PregoPickerSearchList> {
     // Rows that change for the same query, such as late matches added below,
     // keep an option the user moved to, so Enter still picks what they chose.
     final highlighted = _highlighted;
-    final oldRows = oldWidget.rows ?? const [];
-    if (_moved && highlighted != null) {
-      if (highlighted >= oldRows.length) {
-        final pill = highlighted - oldRows.length + _rows.length;
-        if (pill < _rows.length + _footerActions.length) {
-          _highlighted = pill;
-          return;
-        }
-      } else if (_rows.elementAtOrNull(highlighted) is PregoPickerSearchOption) {
-        return;
-      }
-    }
+    if (_moved && highlighted != null && _rows.elementAtOrNull(highlighted) is PregoPickerSearchOption) return;
     // New matches start from the top.
     _highlighted = _firstHighlight();
   }
@@ -188,21 +122,18 @@ class _PickerSearchListState() extends State<PregoPickerSearchList> {
 
   int? _nextOption({required int after, required int step}) {
     final rows = _rows;
-    final end = rows.length + _footerActions.length;
-    for (var index = after + step; index >= 0 && index < end; index += step) {
-      if (index >= rows.length || rows[index] is PregoPickerSearchOption) return index;
+    for (var index = after + step; index >= 0 && index < rows.length; index += step) {
+      if (rows[index] is PregoPickerSearchOption) return index;
     }
     return null;
   }
 
   void _move({required int step}) {
-    // With nothing highlighted, Down still reaches the footer.
     final next = _nextOption(after: _highlighted ?? -1, step: step);
     if (next == null) return;
     _moved = true;
     setState(() => _highlighted = next);
-    // The next option neighbours the last one, so the list has built it. The
-    // footer's pills carry no key: they are outside the scroll.
+    // The next option neighbours the last one, so the list has built it.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final row = _highlightedKey.currentContext;
       if (row == null) return;
@@ -218,10 +149,7 @@ class _PickerSearchListState() extends State<PregoPickerSearchList> {
   void _pickHighlighted() {
     final highlighted = _highlighted;
     if (highlighted == null) return;
-    final rows = _rows;
-    if (highlighted >= rows.length) {
-      _footerActions.elementAtOrNull(highlighted - rows.length)?.onPick();
-    } else if (rows[highlighted] case final PregoPickerSearchOption option) {
+    if (_rows.elementAtOrNull(highlighted) case final PregoPickerSearchOption option) {
       option.onPick();
     }
   }
@@ -237,7 +165,6 @@ class _PickerSearchListState() extends State<PregoPickerSearchList> {
     final prego = context.prego;
     // ignore: no_slop_linter/avoid_interaction_mode_reads, pending: wrapper
     final pointer = PregoInteractionScope.of(context) == PregoInteractionMode.pointer;
-    final footerActions = _footerActions;
     final highlighted = _highlighted;
     Widget optionRow({required PregoPickerSearchOption option, required int entry}) => _OptionRow(
       key: entry == highlighted ? _highlightedKey : null,
@@ -265,7 +192,6 @@ class _PickerSearchListState() extends State<PregoPickerSearchList> {
         itemCount: rows.length,
         itemBuilder: (context, index) => switch (rows[index]) {
           PregoPickerSearchHeading(:final text) => _Heading(text: text, pointer: pointer),
-          PregoPickerSearchNote(:final text) => _Note(text: text),
           final PregoPickerSearchOption option => optionRow(option: option, entry: index),
         },
       ),
@@ -278,202 +204,53 @@ class _PickerSearchListState() extends State<PregoPickerSearchList> {
               const SingleActivator(LogicalKeyboardKey.escape): widget.onClose,
             }
           : const {},
-      // Spread apart, so the footer keeps to the bottom of a body taller than
-      // the rows; a body that sizes to them leaves no space between.
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Flexible(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: pointer
-                      ? const EdgeInsetsDirectional.fromSTEB(4, 4, 4, 0)
-                      : const EdgeInsetsDirectional.fromSTEB(12, 12, 12, 0),
-                  // Only around the field: a button Tab focuses takes its own
-                  // Enter rather than picking the highlight.
-                  child: CallbackShortcuts(
-                    bindings: pointer
-                        ? {
-                            const SingleActivator(LogicalKeyboardKey.arrowDown): () => _move(step: 1),
-                            const SingleActivator(LogicalKeyboardKey.arrowUp): () => _move(step: -1),
-                            const SingleActivator(LogicalKeyboardKey.enter): _pickHighlighted,
-                            const SingleActivator(LogicalKeyboardKey.numpadEnter): _pickHighlighted,
-                          }
-                        : const {},
-                    child: TextField(
-                      autofocus: pointer,
-                      autocorrect: false,
-                      decoration: InputDecoration(
-                        hintText: widget.searchHint,
-                        prefixIcon: Icon(
-                          TablerRegular.search,
-                          size: pointer ? PregoIconSize.sm : PregoIconSize.md,
-                          color: pointer ? prego.colors.textSecondary : null,
-                        ),
-                        prefixIconConstraints: pointer ? const BoxConstraints(minWidth: 34, minHeight: 30) : null,
-                        isDense: true,
-                        contentPadding: pointer
-                            ? const EdgeInsetsDirectional.fromSTEB(0, 8, 12, 8)
-                            : const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(pointer ? PregoRadius.sm : PregoRadius.x4l),
-                          borderSide: BorderSide.none,
-                        ),
-                        filled: !pointer,
-                        fillColor: prego.colors.bgSurface1,
-                      ),
-                      onChanged: _setQuery,
-                    ),
+          Padding(
+            padding: pointer
+                ? const EdgeInsetsDirectional.fromSTEB(4, 4, 4, 0)
+                : const EdgeInsetsDirectional.fromSTEB(12, 12, 12, 0),
+            // Only around the field: a button Tab focuses takes its own
+            // Enter rather than picking the highlight.
+            child: CallbackShortcuts(
+              bindings: pointer
+                  ? {
+                      const SingleActivator(LogicalKeyboardKey.arrowDown): () => _move(step: 1),
+                      const SingleActivator(LogicalKeyboardKey.arrowUp): () => _move(step: -1),
+                      const SingleActivator(LogicalKeyboardKey.enter): _pickHighlighted,
+                      const SingleActivator(LogicalKeyboardKey.numpadEnter): _pickHighlighted,
+                    }
+                  : const {},
+              child: TextField(
+                autofocus: pointer,
+                autocorrect: false,
+                decoration: InputDecoration(
+                  hintText: widget.searchHint,
+                  prefixIcon: Icon(
+                    TablerRegular.search,
+                    size: pointer ? PregoIconSize.sm : PregoIconSize.md,
+                    color: pointer ? prego.colors.textSecondary : null,
                   ),
+                  prefixIconConstraints: pointer ? const BoxConstraints(minWidth: 34, minHeight: 30) : null,
+                  isDense: true,
+                  contentPadding: pointer
+                      ? const EdgeInsetsDirectional.fromSTEB(0, 8, 12, 8)
+                      : const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(pointer ? PregoRadius.sm : PregoRadius.x4l),
+                    borderSide: BorderSide.none,
+                  ),
+                  filled: !pointer,
+                  fillColor: prego.colors.bgSurface1,
                 ),
-                Flexible(child: list),
-              ],
+                onChanged: _setQuery,
+              ),
             ),
           ),
-          if (footerActions.isNotEmpty)
-            _Footer(
-              actions: footerActions,
-              pointer: pointer,
-              highlighted: pointer && highlighted != null ? highlighted - _rows.length : null,
-            ),
+          Flexible(child: list),
         ],
-      ),
-    );
-  }
-}
-
-/// The footer's pills in one row under a hairline, sharing its width equally.
-/// The search field keeps the focus, so the keyboard highlight draws a pill's
-/// focus ring around it.
-class const _Footer({
-  required final List<PregoPickerSearchFooterAction> actions,
-  required final bool pointer,
-
-  /// The highlighted pill's index in [actions]; anything else highlights none.
-  required final int? highlighted,
-}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.prego.colors;
-    if (pointer) {
-      return DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: colors.borderSecondary, width: 0.5)),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(4),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final (index, action) in actions.indexed)
-                _PointerFooterRow(action: action, isHighlighted: index == highlighted),
-            ],
-          ),
-        ),
-      );
-    }
-    // Room for the focus ring inside the popover's clip and between the pills.
-    final gap = pointer ? 8.0 : 12.0;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: colors.borderSecondary, width: 0.5)),
-      ),
-      child: Padding(
-        padding: EdgeInsets.all(gap),
-        child: Row(
-          spacing: gap,
-          children: [
-            for (final (index, action) in actions.indexed)
-              Expanded(
-                child: Semantics(
-                  selected: action.isSelected,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(PregoRadius.full),
-                      boxShadow: index == highlighted
-                          ? [
-                              BoxShadow(color: colors.focusRing, spreadRadius: 4),
-                              BoxShadow(color: colors.bgSurface1, spreadRadius: 2),
-                            ]
-                          : null,
-                    ),
-                    child: PregoButtonsSolid(
-                      label: action.label,
-                      leadingIcon: action.icon,
-                      labelTrailing: action.isSelected
-                          ? Icon(TablerRegular.check, size: PregoIconSize.md, color: colors.bgBrandSolid)
-                          : null,
-                      hierarchy: PregoButtonsSolidHierarchy.secondary,
-                      size: pointer ? PregoButtonsSolidSize.sm : PregoButtonsSolidSize.lg,
-                      fullWidth: true,
-                      onPressed: action.onPick,
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// A footer action under a pointer: a row like the options above it, with its
-/// check at the end and its highlight the same.
-class const _PointerFooterRow({
-  required final PregoPickerSearchFooterAction action,
-  required final bool isHighlighted,
-}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final prego = context.prego;
-    final colors = prego.colors;
-    final highlight = Theme.of(context).brightness == Brightness.dark
-        ? colors.pointerSelectionFill
-        : colors.bgGrayHover;
-    final radius = BorderRadius.circular(PregoRadius.sm);
-    return Semantics(
-      selected: action.isSelected,
-      button: true,
-      child: SelectionContainer.disabled(
-        child: InkWell(
-          key: ValueKey(action.label),
-          mouseCursor: WidgetStateMouseCursor.clickable,
-          onTap: action.onPick,
-          hoverColor: highlight,
-          focusColor: highlight,
-          borderRadius: radius,
-          child: DecoratedBox(
-            decoration: BoxDecoration(color: isHighlighted ? highlight : null, borderRadius: radius),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 30),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                child: Row(
-                  spacing: 8,
-                  children: [
-                    Icon(action.icon, size: PregoIconSize.sm, color: colors.textSecondary),
-                    Expanded(
-                      child: Text(
-                        action.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: prego.textTheme.textSm.regular.copyWith(color: colors.textPrimary),
-                      ),
-                    ),
-                    if (action.isSelected)
-                      Icon(TablerRegular.check, size: PregoIconSize.sm, color: colors.bgBrandSolid),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }

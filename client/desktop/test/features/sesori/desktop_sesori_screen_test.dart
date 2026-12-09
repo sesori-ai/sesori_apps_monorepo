@@ -110,7 +110,7 @@ void main() {
     whenListen(
       projectList,
       const Stream<ProjectListState>.empty(),
-      initialState: const ProjectListState.loaded(projects: [], folderProjects: [], scratchProject: null),
+      initialState: const ProjectListState.loaded(projects: []),
     );
   });
 

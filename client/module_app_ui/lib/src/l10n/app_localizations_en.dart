@@ -91,44 +91,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopGoBack => 'Go back';
 
   @override
-  String get newSessionHeading => 'What should we work on?';
-
-  @override
-  String get newSessionNoProjectsHeading => 'Add your first project';
-
-  @override
-  String get newSessionNoProjectsHint => 'Pick a folder on this computer. Your sessions will start there.';
-
-  @override
-  String get projectPickerTitle => 'Projects';
-
-  @override
-  String get projectPickerSearchHint => 'Search projects';
-
-  @override
-  String get projectPickerOpenFolder => 'Open folder…';
-
-  @override
-  String get projectPickerNoMatches => 'No projects match';
-
-  @override
-  String projectPickerSessionCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count sessions',
-      one: '1 session',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get projectPickerRecent => 'Recent';
-
-  @override
-  String get projectPickerMostSessions => 'Most sessions';
-
-  @override
   String get desktopSessionParentBreadcrumb => 'Main session';
 
   @override
@@ -247,9 +209,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get projectListDefaultName => 'Default project';
 
   @override
-  String get projectListErrorTitle => 'Failed to load projects';
-
-  @override
   String get projectListRetry => 'Retry';
 
   @override
@@ -265,12 +224,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get projectListNewActivity => 'New activity';
-
-  @override
-  String get projectListFolderNotFound => 'Folder not found';
-
-  @override
-  String get projectListRemove => 'Remove';
 
   @override
   String get projectsOnboardingPcStatusWhy => 'Why is this needed?';
@@ -353,9 +306,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get projectsOnboardingStepInfoSemantics => 'More information';
-
-  @override
-  String get projectsBridgeOfflineDisconnected => 'Disconnected';
 
   @override
   String get projectsBridgeOfflineTitle => 'Bridge offline';
@@ -662,20 +612,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsHarnessesTitle => 'Harnesses';
-
-  @override
-  String get settingsProjectsTitle => 'Projects';
-
-  @override
-  String get settingsProjectsOffline => 'Connect to a bridge to manage projects.';
-
-  @override
-  String get settingsProjectsOpenFolder => 'Open another folder…';
-
-  @override
-  String settingsProjectActions(String name) {
-    return 'Actions for $name';
-  }
 
   @override
   String get settingsSectionBridge => 'Bridge';
@@ -1555,9 +1491,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sessionDetailRetry => 'Retry';
-
-  @override
-  String get sessionDetailRecheck => 'Recheck';
 
   @override
   String get sessionDetailPromptHint => 'Ask anything...';
@@ -2617,113 +2550,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get voiceRecordingLimitReached => 'Recording limit reached (15 minutes)';
 
   @override
-  String get addProject => 'Add project';
-
-  @override
-  String addFolderAsProject(String folder) {
-    return 'Add $folder';
-  }
-
-  @override
-  String get createNewFolder => 'Create new folder';
-
-  @override
-  String get newFolderTitle => 'New folder';
-
-  @override
-  String get newFolderHint => 'Folder name';
-
-  @override
-  String get newFolderCreate => 'Create';
-
-  @override
-  String get newFolderExists => 'A file or folder with that name already exists here';
-
-  @override
-  String get newFolderFailed => 'Could not create the folder';
-
-  @override
-  String get newFolderUnsupported => 'Update Sesori Bridge on your computer to create folders from here.';
-
-  @override
-  String get folderBrowserNoFolders => 'No folders here';
-
-  @override
-  String get folderBrowserNoFoldersDetail => 'Only folders are listed, so any files in it stay hidden.';
-
-  @override
-  String get folderPickerHome => 'Home';
-
-  @override
-  String get folderPickerRoot => 'Root';
-
-  @override
-  String get folderBrowserParentFolder => 'Parent folder';
-
-  @override
-  String get fetchDirectoryFailed => 'Could not load directory contents';
-
-  @override
-  String get fetchDirectoryRetry => 'Retry';
-
-  @override
-  String get gitRepoBadge => 'Git';
-
-  @override
-  String get projectHidden => 'Project hidden';
-
-  @override
-  String get projectHideFailed => 'Failed to hide project';
-
-  @override
-  String get hideProject => 'Hide project';
-
-  @override
   String get hide => 'Hide';
-
-  @override
-  String get projectDiscovered => 'Project discovered';
-
-  @override
-  String get addProjectEnableGitTitle => 'Enable Git tracking?';
-
-  @override
-  String get addProjectEnableGitBody =>
-      'Sesori will commit all non-ignored files to enable history and parallel sessions with dedicated worktrees.';
-
-  @override
-  String get addProjectContinueWithoutGit => 'Continue without Git';
-
-  @override
-  String get addProjectEnableGit => 'Enable Git';
-
-  @override
-  String get addProjectGitSetupIncompleteTitle => 'Project opened, Git setup incomplete';
-
-  @override
-  String get addProjectGitSetupIncompleteBody =>
-      'The folder is open and ready for sessions, but Sesori could not finish Git setup. Git files may have been created. Dedicated worktrees stay unavailable until the repository has an initial commit.';
-
-  @override
-  String get addProjectGitSetupIncompleteAcknowledge => 'I understand';
-
-  @override
-  String get projectDiscoverFailed => 'Failed to discover project';
-
-  @override
-  String get fetchDirectoryPermissionDenied =>
-      'The bridge can\'t access this folder. On macOS, grant Full Disk Access to the process running the bridge (the Sesori app/helper or Terminal) in System Settings → Privacy & Security → Full Disk Access, then retry.';
-
-  @override
-  String get addProjectPermissionDenied =>
-      'The bridge can\'t access that folder. Grant the process running the bridge (the Sesori app/helper or Terminal) Full Disk Access on your Mac, then try again.';
-
-  @override
-  String get filesystemAccessDegradedTitle => 'Limited folder access';
-
-  @override
-  String get filesystemAccessDegradedBody =>
-      'The bridge can\'t read some folders. On macOS, grant Full Disk Access to the process running the bridge (the Sesori app/helper or Terminal) in System Settings → Privacy & Security.';
 
   @override
   String get questionReplyFailed => 'Failed to send answer. Please try again.';
@@ -2752,67 +2579,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rename => 'Rename';
 
   @override
-  String get renameProjectTitle => 'Rename project';
-
-  @override
-  String get renameProjectHint => 'Project name';
-
-  @override
   String get renameSave => 'Save';
-
-  @override
-  String get renameProjectFailed => 'Failed to rename project';
-
-  @override
-  String get newSessionDedicatedWorkspace => 'New worktree';
-
-  @override
-  String get newSessionCurrentCheckout => 'Current checkout';
-
-  @override
-  String get newSessionPluginChooserLabel => 'Coding tool';
-
-  @override
-  String get newSessionPluginDegraded => 'Needs attention';
-
-  @override
-  String get newSessionPluginUnavailable => 'Unavailable';
-
-  @override
-  String get newSessionPluginFailed => 'Failed';
-
-  @override
-  String newSessionPluginFailedWithReason(String reason) {
-    return 'Failed · $reason';
-  }
-
-  @override
-  String get newSessionHarnessSettings => 'Harness settings';
-
-  @override
-  String get newSessionNoHarnessTitle => 'No coding harness installed';
-
-  @override
-  String get newSessionNoHarnessDescription =>
-      'The connected bridge has no coding harness it can run. Install one from Harness settings.';
-
-  @override
-  String get newSessionOptionsLoadingSemantics => 'Loading session options';
-
-  @override
-  String get newSessionOptionsRetry => 'Retry loading models';
-
-  @override
-  String get newSessionOptionsLoad => 'Load models';
-
-  @override
-  String newSessionAuthenticationRequiredTitle(String plugin) {
-    return '$plugin login required';
-  }
-
-  @override
-  String get newSessionProjectUnavailable =>
-      'Couldn’t verify whether this project supports worktrees. Try again before creating the session.';
 
   @override
   String get sessionDetailArchivedNotice => 'This session is archived and read-only.';
@@ -2933,9 +2700,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get newSessionCreationDuplicateWarning =>
       'Sesori couldn\'t confirm whether a session was created. It may still appear in the session list, and sending again may create a duplicate.';
-
-  @override
-  String get newSessionLaunchingInBackground => 'Your new session will appear in the list once it\'s launched';
 
   @override
   String newSessionFailedAfterLeaving(int count, String projects) {
@@ -3332,13 +3096,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get harnessesStatusRunning => 'Running';
 
   @override
-  String get projectPickerAllProjects => 'All projects';
-
-  @override
   String get projectPickerNoProject => 'No project';
-
-  @override
-  String get projectPickerChooseProject => 'Choose a project';
 
   @override
   String get archivedSessionsToday => 'Today';

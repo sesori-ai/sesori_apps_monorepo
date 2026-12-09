@@ -10,10 +10,10 @@ import "package:theme_prego/module_prego.dart";
 
 import "../../extensions/build_context_x.dart";
 import "../../platform/external_link_opener.dart";
+import "../../utils/project_display_name.dart";
 import "../../widgets/grouped_card_segment.dart";
 import "../../widgets/pull_request_watch_look.dart";
 import "../../widgets/regroup_hold.dart";
-import "../project_list/project_path_labels.dart";
 import "../session_list/session_list_headings.dart";
 import "pull_request_watch_detail.dart";
 

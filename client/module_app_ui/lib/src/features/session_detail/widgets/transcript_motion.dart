@@ -247,7 +247,7 @@ class _TranscriptPresenceColumnState() extends State<TranscriptPresenceColumn> {
 /// Reduced motion's place for what a switcher fades: the page changes once, with
 /// the state, so what arrives has its room at once and what leaves gives its room
 /// up at once and fades where it stood.
-class const RoomAtOnce({super.key, required final Animation<double> animation, required final Widget child})
+class const _RoomAtOnce({required final Animation<double> animation, required final Widget child})
     extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -268,7 +268,7 @@ class const RoomAtOnce({super.key, required final Animation<double> animation, r
 /// banner comes or clears.
 /// Another banner while one shows takes its place without fading, its room
 /// easing to the new text's height. Reduced motion keeps only the fade, in a
-/// [RoomAtOnce].
+/// [_RoomAtOnce].
 class const AnimatedBanner({super.key, required final Widget? banner}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -280,7 +280,7 @@ class const AnimatedBanner({super.key, required final Widget? banner}) extends S
       transitionBuilder: (child, animation) {
         final fade = FadeTransition(opacity: animation, child: child);
         return reducedMotion
-            ? RoomAtOnce(animation: animation, child: fade)
+            ? _RoomAtOnce(animation: animation, child: fade)
             : SizeTransition(sizeFactor: animation, alignment: Alignment.topCenter, child: fade);
       },
       child: switch (banner) {

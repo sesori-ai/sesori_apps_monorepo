@@ -13,11 +13,8 @@ import "../errors/api_error_remote_failure_x.dart";
 import "../foundation/models/product_analytics/product_analytics_event.dart";
 import "../logging/logging.dart";
 import "../repositories/models/analytics_delivery_result.dart";
-import "../repositories/project_repository.dart";
 import "catalog_rescan_service.dart";
 import "loaded_state_analytics_reporter.dart";
-import "models/add_project_outcome.dart";
-import "models/optimistic_rename_tracker.dart";
 import "models/project_list_state.dart";
 import "models/session_activity_info.dart";
 import "product_analytics_service.dart";
@@ -39,7 +36,6 @@ enum _ProjectFetchOutcome() {
 /// The caller owns this factory instance; presentation adapters only observe it.
 @injectable
 class ProjectInventoryService({
-  required final ProjectRepository _projectRepository,
   required final ConnectionService _connectionService,
   required final SseEventTracker _sseEventTracker,
   required final ProjectListService _projectListService,
@@ -56,11 +52,6 @@ class ProjectInventoryService({
 
   ProjectListState get state => _state.value;
   ValueStream<ProjectListState> get stateStream => _state.stream;
-
-  /// Keeps pre-rename list responses from repainting an old name while the
-  /// mutation is still pending.
-  final Map<String, OptimisticRenameTracker> _renameStateByProjectId = {};
-  int _nextRenameToken = 0;
 
   this {
     _loadedStateAnalyticsReporter = LoadedStateAnalyticsReporter.projectInventory(
@@ -390,25 +381,6 @@ class ProjectInventoryService({
     }
   }
 
-  /// Retries loading projects after a failure.
-  ///
-  /// Unlike [loadProjects], this method triggers a relay reconnection
-  /// when the connection is not active, then waits for the result before
-  /// fetching. This ensures the retry actually reaches the bridge instead
-  /// of failing immediately with a "not connected" error.
-  Future<void> retryLoadProjects() async {
-    _loadedStateAnalyticsReporter.clearCurrentOccurrence();
-    _emit(state: const ProjectListState.loading());
-    // Yield to the event loop so the loading indicator renders before
-    // the reconnection / fetch attempt (which may resolve synchronously
-    // when the relay is disconnected).
-    await Future<void>.delayed(Duration.zero);
-    if (_state.isClosed) return;
-    await _connectionService.reconnectAndAwaitOutcome(timeout: const Duration(seconds: 15));
-    if (_state.isClosed) return;
-    await _fetchProjects(silent: false, catalogRefresh: false);
-  }
-
   /// True while [reconnectBridge] is re-establishing the connection. The
   /// connection-status listener ([_onConnectionStatusChanged]) defers its own
   /// reload to reconnectBridge during this window — see the guard there.
@@ -515,249 +487,19 @@ class ProjectInventoryService({
     return refresh;
   }
 
-  /// Calls the bridge API to hide the project, then removes it from the
-  /// current state on success. Returns whether the bridge accepted the hide,
-  /// so the UI can report a rejected hide instead of claiming success.
-  Future<bool> hideProject({required String projectId}) async {
-    final response = await _projectRepository.hideProject(projectId: projectId);
-    if (_state.isClosed) return false;
-    if (response case ErrorResponse(:final error)) {
-      loge("Failed to hide project: ${error.toString()}");
-      return false;
-    }
-    // The accepted mutation supersedes any list snapshot started before it.
-    _fetchGeneration++;
-    if (state case final ProjectListLoaded loaded) {
-      _emitOrdered(
-        loaded: loaded,
-        projects: _projectListService.removeProjectAndPublish(
-          projects: loaded.projects,
-          projectId: projectId,
-        ),
-        activityByProjectId: _sseEventTracker.currentSessionActivity,
-      );
-    } else {
-      unawaited(_refreshProjects(force: true, catalogRefresh: false));
-    }
-    return true;
-  }
-
   void _emitOrdered({
     required ProjectListLoaded loaded,
     required List<ProjectSummary> projects,
     required Map<String, Map<String, SessionActivityInfo>> activityByProjectId,
   }) {
     final ordered = _projectListService.orderProjects(
-      projects: _withOptimisticProjectNames(projects: projects),
+      projects: projects,
       activityByProjectId: activityByProjectId,
       listStateByProjectId: _sessionUnseenTracker.currentSessionUnseen,
     );
     _emit(
-      state: loaded.copyWith(
-        projects: ordered,
-        folderProjects: _folderProjects(projects: ordered),
-        scratchProject: _scratchProject(projects: ordered),
-      ),
+      state: loaded.copyWith(projects: ordered),
     );
-  }
-
-  static List<ProjectSummary> _folderProjects({required List<ProjectSummary> projects}) => [
-    for (final project in projects)
-      if (project.kind == ProjectKind.folder) project,
-  ];
-
-  static ProjectSummary? _scratchProject({required List<ProjectSummary> projects}) =>
-      projects.where((project) => project.kind == ProjectKind.scratch).firstOrNull;
-
-  Iterable<ProjectSummary> _withOptimisticProjectNames({required Iterable<ProjectSummary> projects}) {
-    return projects.map((project) {
-      final renameState = _renameStateByProjectId[project.id];
-      return renameState == null ? project : project.copyWith(name: renameState.visibleValue);
-    });
-  }
-
-  /// Creates a plain folder named [name] below [parentPath] on the bridge host.
-  ///
-  /// The project list is untouched — this only makes the directory, so the
-  /// browser can move into it and let the user decide whether to add it.
-  Future<CreateDirectoryOutcome> createDirectory({
-    required String parentPath,
-    required String name,
-  }) async {
-    final response = await _projectRepository.createDirectory(
-      parentPath: parentPath,
-      name: name,
-    );
-    switch (response) {
-      case SuccessResponse(:final data):
-        return CreateDirectorySuccess(directory: data);
-      case ErrorResponse(:final error):
-        if (_isPermissionDenied(error: error)) return const CreateDirectoryPermissionDenied();
-        if (error is NonSuccessCodeError && error.errorCode == 409) {
-          return const CreateDirectoryAlreadyExists();
-        }
-        // A bridge that predates this endpoint has no route to answer with.
-        if (error is NonSuccessCodeError && error.errorCode == 404) {
-          return const CreateDirectoryUnsupported();
-        }
-        return const CreateDirectoryError();
-    }
-  }
-
-  String? parentHostPath({required String path}) {
-    return _projectRepository.parentHostPath(path: path);
-  }
-
-  /// Renames a project optimistically. Returns `false` after restoring the
-  /// prior name when the bridge rejects the rename.
-  Future<bool> renameProject({required String projectId, required String name}) async {
-    final currentState = state;
-    if (currentState is! ProjectListLoaded) return false;
-
-    final index = currentState.projects.indexWhere((project) => project.id == projectId);
-    if (index < 0) return false;
-
-    final token = ++_nextRenameToken;
-    final renameState = _renameStateByProjectId.putIfAbsent(
-      projectId,
-      () => OptimisticRenameTracker(confirmedValue: currentState.projects[index].name),
-    );
-    renameState.begin(token: token, value: name);
-    final projects = [...currentState.projects];
-    projects[index] = projects[index].copyWith(name: name);
-    _emitOrdered(
-      loaded: currentState,
-      projects: projects,
-      activityByProjectId: _sseEventTracker.currentSessionActivity,
-    );
-
-    final ApiResponse<Project> response;
-    try {
-      response = await _projectRepository.renameProject(projectId: projectId, name: name);
-    } on Object {
-      _completeProjectRename(
-        projectId: projectId,
-        token: token,
-        name: name,
-        succeeded: false,
-      );
-      return false;
-    }
-
-    switch (response) {
-      case SuccessResponse():
-        _completeProjectRename(
-          projectId: projectId,
-          token: token,
-          name: name,
-          succeeded: true,
-        );
-        if (!_state.isClosed) {
-          unawaited(
-            _refreshProjects(
-              force: true,
-              catalogRefresh: false,
-            ),
-          );
-        }
-        return true;
-      case ErrorResponse():
-        _completeProjectRename(
-          projectId: projectId,
-          token: token,
-          name: name,
-          succeeded: false,
-        );
-        return false;
-    }
-  }
-
-  void _completeProjectRename({
-    required String projectId,
-    required int token,
-    required String name,
-    required bool succeeded,
-  }) {
-    final renameState = _renameStateByProjectId[projectId];
-    if (renameState == null) return;
-    renameState.complete(token: token, value: name, succeeded: succeeded);
-    if (!renameState.isSettled) {
-      final currentState = state;
-      if (!_state.isClosed && currentState is ProjectListLoaded) {
-        _emitOrdered(
-          loaded: currentState,
-          projects: currentState.projects,
-          activityByProjectId: _sseEventTracker.currentSessionActivity,
-        );
-      }
-      return;
-    }
-
-    _renameStateByProjectId.remove(projectId);
-    final currentState = state;
-    if (_state.isClosed || currentState is! ProjectListLoaded) return;
-    final index = currentState.projects.indexWhere((project) => project.id == projectId);
-    final projects = [...currentState.projects];
-    if (index >= 0) {
-      projects[index] = projects[index].copyWith(name: renameState.confirmedValue);
-    }
-    _emitOrdered(
-      loaded: currentState,
-      projects: projects,
-      activityByProjectId: _sseEventTracker.currentSessionActivity,
-    );
-  }
-
-  /// Discovers an existing project at [path].
-  ///
-  /// On success the project list is refreshed. A permission denial from the
-  /// bridge is reported distinctly so the UI can show an actionable message.
-  Future<OpenProjectOutcome> discoverProject({
-    required String path,
-    required OpenProjectGitAction gitAction,
-  }) async {
-    final response = await _projectRepository.discoverProject(
-      path: path,
-      gitAction: gitAction,
-    );
-    if (_state.isClosed) return const OpenProjectFailed();
-    switch (response) {
-      case SuccessResponse(data: (:final project, :final supportsDedicatedWorktrees)):
-        await refreshProjects();
-        if (gitAction == OpenProjectGitAction.initializeGit && !supportsDedicatedWorktrees) {
-          return OpenProjectGitSetupIncomplete(project: project);
-        }
-        return OpenProjectAdded(project: project);
-      case ErrorResponse(:final error):
-        if (error is NonSuccessCodeError && error.errorCode == 428) {
-          return const OpenProjectGitChoiceRequired();
-        }
-        if (_isPermissionDenied(error: error)) {
-          return const OpenProjectPermissionDenied();
-        }
-        return const OpenProjectFailed();
-    }
-  }
-
-  /// Fetches child directories of [prefix] for the directory browser.
-  ///
-  /// A permission denial from the bridge is reported distinctly so the browser
-  /// can show an actionable macOS Full Disk Access message.
-  Future<FilesystemSuggestionsOutcome> fetchFilesystemSuggestions({required String? prefix}) async {
-    final response = await _projectRepository.getFilesystemSuggestions(prefix: prefix);
-    switch (response) {
-      case SuccessResponse(:final data):
-        return FilesystemSuggestionsSuccess(suggestions: data);
-      case ErrorResponse(:final error):
-        if (_isPermissionDenied(error: error)) {
-          return const FilesystemSuggestionsPermissionDenied();
-        }
-        return const FilesystemSuggestionsError();
-    }
-  }
-
-  bool _isPermissionDenied({required ApiError error}) {
-    return error is NonSuccessCodeError && error.errorCode == 403;
   }
 
   Future<_ProjectFetchOutcome> _fetchProjects({
@@ -806,16 +548,12 @@ class ProjectInventoryService({
               )
               .projects;
           final sortedProjects = _projectListService.orderProjects(
-            projects: _withOptimisticProjectNames(projects: mergedProjects),
+            projects: mergedProjects,
             activityByProjectId: _sseEventTracker.currentSessionActivity,
             listStateByProjectId: _sessionUnseenTracker.currentSessionUnseen,
           );
           _emit(
-            state: ProjectListState.loaded(
-              projects: sortedProjects,
-              folderProjects: _folderProjects(projects: sortedProjects),
-              scratchProject: _scratchProject(projects: sortedProjects),
-            ),
+            state: ProjectListState.loaded(projects: sortedProjects),
           );
           _loadedStateAnalyticsReporter.reportLoaded(
             isEmpty: sortedProjects.isEmpty,

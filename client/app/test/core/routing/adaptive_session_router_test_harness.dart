@@ -9,7 +9,6 @@ import "package:rxdart/rxdart.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_dart_core/src/repositories/models/plugin_discovery_snapshot.dart";
-import "package:sesori_dart_core/src/repositories/plugin_preference_repository.dart";
 import "package:sesori_mobile/core/routing/app_router.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/module_prego.dart";
@@ -31,8 +30,6 @@ class MockSessionDetailLoadService() extends Mock implements SessionDetailLoadSe
 }
 
 class MockPluginRepository() extends Mock implements PluginRepository;
-
-class MockPluginPreferenceRepository() extends Mock implements PluginPreferenceRepository;
 
 class AdaptiveSessionRouterTestHarness() {
   late final MockProjectRepository projectRepository;
@@ -215,24 +212,7 @@ class AdaptiveSessionRouterTestHarness() {
 
     final getIt = GetIt.instance;
     getIt.registerSingleton<ProjectRepository>(projectRepository);
-    getIt.registerSingleton<DedicatedWorktreePreferenceStore>(FakeDedicatedWorktreePreferenceStore());
     getIt.registerSingleton<PluginRepository>(pluginRepository);
-    final pluginPreferenceRepository = MockPluginPreferenceRepository();
-    when(
-      () => pluginPreferenceRepository.readPluginId(bridgeId: any(named: "bridgeId")),
-    ).thenAnswer((_) async => null);
-    when(
-      () => pluginPreferenceRepository.writePluginId(
-        bridgeId: any(named: "bridgeId"),
-        pluginId: any(named: "pluginId"),
-      ),
-    ).thenAnswer((_) async {});
-    getIt.registerSingleton<NewSessionPluginService>(
-      NewSessionPluginService(
-        pluginRepository: pluginRepository,
-        pluginPreferenceRepository: pluginPreferenceRepository,
-      ),
-    );
     final productAnalyticsService = MockProductAnalyticsService();
     registerListServicesWithProductAnalytics(
       projectRepository: projectRepository,
@@ -247,11 +227,6 @@ class AdaptiveSessionRouterTestHarness() {
       SessionAutoContinuationService(repository: sessionRepository),
     );
     getIt.registerSingleton<SessionApprovalService>(SessionApprovalService(repository: sessionRepository));
-    getIt.registerSingleton<NewSessionOptionsService>(
-      NewSessionOptionsService(
-        sessionRepository: sessionRepository,
-      ),
-    );
     getIt.registerSingleton<ConnectionService>(connectionService);
     getIt.registerSingleton<SseEventTracker>(sseEventTracker);
     getIt.registerSingleton<SessionUnseenTracker>(FakeSessionUnseenTracker());

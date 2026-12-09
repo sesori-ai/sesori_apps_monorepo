@@ -66,6 +66,14 @@ Each entry: what it is, where it lives, and why it is still needed.
   unarchive, delete, mark seen/unread, catalog import and rescan): v1.16 apps
   still call them. New-session launch and its defaults lost their last caller
   when step 27 removed the 1.x scheduled-task editor.
+- Project and folder routes whose last caller in the new app went with step 26
+  (Add project, rename, hide and the folder browser): `/project/open`,
+  `/project/hide`, `/project/name`, `/filesystem/suggestions` and
+  `/filesystem/directory`, with the shared `OpenProjectRequest`,
+  `RenameProjectRequest`, `ProjectIdRequest`, `FilesystemSuggestionsRequest` and
+  `FilesystemCreateDirectoryRequest`. v1.16 apps still add, rename and hide
+  projects through them. The app still calls `/projects`, `/project/current` and the
+  project session list through `ProjectApi` (the inventory below).
 - Push paths that only serve user-visible sessions (`CompletionPushListener`'s
   per-session completion and immediate question/permission pushes, gated by role
   for Sesori's sessions): 1.x sessions the user drives directly still push.
@@ -91,8 +99,8 @@ Each entry: what it is, where it lives, and why it is still needed.
   This list is not exhaustive; search for the bridge-too-old variants when the
   removal plan starts. Known ones: `SideChatMergeSupport.bridgeUpdateRequired`,
   `SideQuestionAvailability.bridgeUpdateRequired`, the file-preview "update the
-  bridge" result, the add-project dialog's update hint, the pull-request
-  watch list's unsupported-bridge state. Under the gate a
+  bridge" result, the pull-request watch list's unsupported-bridge state.
+  (The add-project dialog's update hint went with step 26.) Under the gate a
   2.0 screen never meets a pre-2.0 bridge, so only the 1.x screens show them,
   and they go once steps 25–31 remove those screens. The shared
   `bridge_update_sheet.dart` stays: the gate's "Update Sesori on this
@@ -103,14 +111,18 @@ Each entry: what it is, where it lives, and why it is still needed.
 - `HomeComputerButton` and `homeComputerSubtitle`
   (`client/module_app_ui/lib/src/widgets/home_computer_button.dart`) serve
   Sesori's home header and its disconnected state. They read `ProjectListCubit`
-  for the computer's status; when step 26 removes projects, move them to
-  whatever then reports the computer's status.
+  for the computer's status. Step 26 removed the project screens but kept
+  `ProjectListCubit` and `ProjectInventoryService` for this status, because the
+  session page, the desktop palette's search and the pull request list still
+  read the inventory. Once those go (steps 29–31), move them to whatever then
+  reports the computer's status.
 - Sesori's home picks its disconnected page in the widget
   (`_ when <ProjectListCubit is disconnected>` in
   `client/app/lib/features/sesori/sesori_home_screen.dart` and
-  `client/desktop/lib/features/sesori/desktop_sesori_screen.dart`). When step
-  26 takes computer status off `ProjectListCubit`, make it a
-  `SesoriHomeState` variant.
+  `client/desktop/lib/features/sesori/desktop_sesori_screen.dart`). When
+  computer status comes off `ProjectListCubit` (deferred past step 26, see
+  above), make it a `SesoriHomeState` variant. The onboarding analytics reports
+  on `ProjectListCubit` (`reportOnboarding*`) move with it.
 - `AgentQuestionPageSource` and `DismissibleQuestionPageSource`
   (`client/module_core/lib/src/services/`) feed an agent's 1.x session page
   (`send_page`) to the shared question page. They go with session pages,
@@ -188,14 +200,38 @@ Each entry: what it is, where it lives, and why it is still needed.
   manual scan lost its only button with the sidebar's scan row. Remove them
   with the session window when the remaining session screens go (steps
   28–31).
-- `NewSessionView`, `NewSessionCubit`, `ProjectPicker`, `SessionLaunchService`,
-  `SessionLaunchCubit` and `SessionLaunchFailureAlerts` (`client/module_app_ui`
-  `features/new_session` and `features/project_picker`, `client/module_core`
-  `cubits/new_session` and `cubits/session_launch`): step 25 removed New
-  session, and step 27 removed the 1.x scheduled-task editor that still
-  embedded `NewSessionView`, so they have no screen left. They still sit in
-  shared wiring (`SessionScope`, `cubit_composition.dart`, the desktop cockpit
-  shell and `SessionDetailCubit`), so they need their own removal pass.
+- `SessionLaunchService`, `SessionLaunchCubit` and `SessionLaunchFailureAlerts`
+  (`client/module_core` `services/session_launch_service.dart` and
+  `cubits/session_launch`, with `NewSessionSelectionTracker`,
+  `NewSessionBackendScope` and `NewSessionSubmissionSnapshot`, whose writers
+  `recordAgent`, `recordFastMode`, `recordModel`, `recordPlugin`,
+  `recordVariant`, `applyBackendScopeTransition`,
+  `NewSessionBackendScope.transitionToDiscovered` and
+  `NewSessionSubmissionSnapshot.withFollowUps` now have only tests): step 26 removed
+  New session's view and cubit, the project picker and their options and
+  plugin services, so nothing starts a launch any more. They still sit in shared
+  wiring (`SessionScope` and `SessionDetailCubit`, which follows a launch into
+  its session page), so they go with the 1.x session pages.
+- The project inventory (`ProjectInventoryService`, `ProjectListService`,
+  `ProjectListCubit`, `ProjectRepository`/`ProjectApi`'s list, get and session
+  calls, `ProjectListState`): step 26 removed every project screen, but the
+  inventory still feeds the session window and desktop search (steps 29 and
+  31), the pull request list (step 30), voice transcription's project lookup
+  and the computer status above. `projectDisplayName`
+  (`client/module_app_ui/lib/src/utils/project_display_name.dart`) still names
+  a project, or "No project", in the pull request list and the desktop
+  sidebar. Remove them when those screens go.
+- The persisted `BoolPreferenceKey.dedicatedWorktree`
+  (`new_session_dedicated_worktree_v1`) and `PluginPreferenceKey` (New
+  session's last harness per computer) lost their readers and writers in step 26
+  (`DedicatedWorktreePreferenceStore`, `PluginPreferenceRepository` and
+  `PluginPreferenceApi` went). The keys stay because the 1.x storage migration
+  (`legacy_native_storage_migration_repository.dart`) still matches old entries
+  against them; the values stay on disk unread. Drop the keys and their
+  migration branch with the other 1.x storage.
+- The `projects_onboarding` images (`client/app/assets/images/`) keep their 1.x
+  folder name but were never project-screen assets: the connection graphic
+  still shows them. Rename the folder when convenient.
 - `AnalyticsScreen.newSession` and the `new_session` screen wire value stay in
   the analytics enum so the warehouse keeps decoding past events; no route
   reports it any more.

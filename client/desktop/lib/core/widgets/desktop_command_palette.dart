@@ -150,7 +150,6 @@ class _CommandPaletteState() extends State<_CommandPalette> {
                     setState(() => _query = query);
                     context.read<SessionSearchCubit>().setQuery(query: query);
                   },
-                  footer: null,
                   rows: [
                     if (commands.isNotEmpty) PregoPickerSearchHeading(text: loc.desktopCommandPaletteCommands),
                     for (final command in commands)
