@@ -507,6 +507,13 @@ These PRs are almost all deletions, and several are well over 1,500 lines (`sess
 ## Later phases
 
 - **Gaps from the v1 feature audit** (`V1-FEATURE-AUDIT.md`). They follow from the 2.0 design. Its six real product calls go to the user separately.
+  - **The user's answers on the audit's real calls (2026-12-09).**
+    - Sessions started outside Sesori: the browsing screens go, and Sesori gets a tool that reads the computer's recent harness sessions and hands one to an agent.
+    - The prompts sheet stays in Sesori's chat. Search across sessions goes only if the user approves it separately.
+    - Quota auto-continue is on by default for Sesori and its agents, counted against the daily cap, with one global switch.
+    - Edit and resend in Sesori's chat is allowed only until Sesori has acted on the message.
+    - Still open: Sesori tools in plain harness sessions, and direct stop/pause of agents.
+  - **No 1.x feature is removed without the user's explicit yes for that feature** (2026-12-09). Removal PRs can be built, but each merges only once Sesori confirms every feature it removes. Fork is approved.
   - **First, and blocking release: 2.0 activation analytics.** Activation is defined by `session_created_with_message`, which 2.0 never sends, and 2.0 has no events of its own yet.
   - A tool for Sesori to retire an agent. The Agents screen already says Sesori retires agents.
   - Changing an agent's model after `create_agent`.
