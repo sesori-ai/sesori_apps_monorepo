@@ -669,6 +669,7 @@ class const _InboxCard({
             : BorderSide(color: prego.colors.borderSecondary),
       ),
       child: InkWell(
+        mouseCursor: WidgetStateMouseCursor.clickable,
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(PregoSpacing.xl),

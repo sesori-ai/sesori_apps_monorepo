@@ -139,6 +139,7 @@ class const _HarnessTrigger({
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
+          mouseCursor: WidgetStateMouseCursor.clickable,
           key: const Key("new_session_plugin_trigger"),
           onTap: onPressed,
           borderRadius: borderRadius,

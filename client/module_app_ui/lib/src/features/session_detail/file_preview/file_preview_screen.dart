@@ -336,24 +336,27 @@ class const _MarkdownPreview({required final String content}) extends StatelessW
   Widget build(BuildContext context) {
     final scope = SessionDetailPresentationScope.read(context);
     final onTapLink = buildMarkdownLinkTapHandler(openExternalLink: scope.openExternalLink);
-    return PregoReadableSelectionArea(
-      child: SingleChildScrollView(
-        padding: EdgeInsetsDirectional.fromSTEB(
-          PregoSpacing.lg,
-          PregoSpacing.lg,
-          PregoSpacing.lg,
-          PregoSpacing.lg + MediaQuery.paddingOf(context).bottom,
-        ),
-        child: MarkdownBody(
-          data: content,
-          selectable: false,
-          onTapLink: onTapLink,
-          styleSheet: buildChatMessageMarkdownStyleSheet(prego: context.prego),
-          blockSyntaxes: sessionMarkdownBlockSyntaxes,
-          builders: buildSessionMarkdownBuilders(
-            highlightEnabled: true,
-            copyTooltip: context.loc.sessionDetailCopy,
+    // Its own selection, not a desktop page's: an island in the page's area.
+    return SelectionContainer.disabled(
+      child: PregoReadableSelectionArea(
+        child: SingleChildScrollView(
+          padding: EdgeInsetsDirectional.fromSTEB(
+            PregoSpacing.lg,
+            PregoSpacing.lg,
+            PregoSpacing.lg,
+            PregoSpacing.lg + MediaQuery.paddingOf(context).bottom,
+          ),
+          child: MarkdownBody(
+            data: content,
+            selectable: false,
             onTapLink: onTapLink,
+            styleSheet: buildChatMessageMarkdownStyleSheet(prego: context.prego),
+            blockSyntaxes: sessionMarkdownBlockSyntaxes,
+            builders: buildSessionMarkdownBuilders(
+              highlightEnabled: true,
+              copyTooltip: context.loc.sessionDetailCopy,
+              onTapLink: onTapLink,
+            ),
           ),
         ),
       ),
@@ -766,20 +769,23 @@ class _ImagePreviewState() extends State<_ImagePreview> {
     return Semantics(
       button: true,
       label: context.loc.sessionDetailImageOpen,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => unawaited(_open()),
-        child: Padding(
-          padding: EdgeInsetsDirectional.fromSTEB(
-            PregoSpacing.lg,
-            PregoSpacing.lg,
-            PregoSpacing.lg,
-            PregoSpacing.lg + MediaQuery.paddingOf(context).bottom,
-          ),
-          child: Center(
-            child: Hero(
-              tag: _heroTag,
-              child: Image(image: widget.image.provider, fit: BoxFit.contain),
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => unawaited(_open()),
+          child: Padding(
+            padding: EdgeInsetsDirectional.fromSTEB(
+              PregoSpacing.lg,
+              PregoSpacing.lg,
+              PregoSpacing.lg,
+              PregoSpacing.lg + MediaQuery.paddingOf(context).bottom,
+            ),
+            child: Center(
+              child: Hero(
+                tag: _heroTag,
+                child: Image(image: widget.image.provider, fit: BoxFit.contain),
+              ),
             ),
           ),
         ),

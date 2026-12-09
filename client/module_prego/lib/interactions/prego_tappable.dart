@@ -110,8 +110,12 @@ class PregoTappable extends StatelessWidget {
   /// Set this to your border width to restrict the overlay to the background fill.
   final double overlayInset;
 
+  /// A control's label is no text to select: a drag over it in a selection
+  /// area selects around it, and the tap stays the control's.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => SelectionContainer.disabled(child: _build(context: context));
+
+  Widget _build({required BuildContext context}) {
     // Unwrap sealed builders into unified types.
     final Widget Function({required Set<WidgetState> state}) childBuilder;
     final Widget Function({required Widget child, required Set<WidgetState> state}) containerBuilder;
@@ -238,6 +242,7 @@ class _AndroidTappableState() extends State<_AndroidTappable> {
           child: Material(
             type: .transparency,
             child: InkWell(
+              mouseCursor: WidgetStateMouseCursor.clickable,
               borderRadius: widget.useSuperellipse ? null : _rippleBorderRadius,
               customBorder: widget.useSuperellipse
                   ? RoundedSuperellipseBorder(borderRadius: _rippleBorderRadius)
@@ -608,7 +613,7 @@ class _IosTappableState()
     final prego = context.prego;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return GestureDetector(
+    final tappable = GestureDetector(
       behavior: .opaque,
       onTapDown: widget.onTap == null ? null : (_) => _handleTapDown(),
       onTapUp: widget.onTap == null ? null : (_) => _handleTapUp(),
@@ -681,6 +686,8 @@ class _IosTappableState()
         },
       ),
     );
+    // An iPad pointer shows the hand over an enabled control, as on desktop.
+    return MouseRegion(cursor: widget.onTap == null ? MouseCursor.defer : SystemMouseCursors.click, child: tappable);
   }
 }
 

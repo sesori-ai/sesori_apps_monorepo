@@ -104,6 +104,7 @@ class const PromptSpineRow({
       child: Material(
         color: highlighted ? colors.bgSecondary : Colors.transparent,
         child: InkWell(
+          mouseCursor: WidgetStateMouseCursor.clickable,
           onTap: onTap,
           child: Stack(
             children: [

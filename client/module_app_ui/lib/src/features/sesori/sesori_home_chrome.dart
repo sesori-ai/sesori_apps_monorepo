@@ -96,6 +96,7 @@ class const _ProfileTitle({
         button: true,
         hint: othersWaiting ? context.loc.sesoriProfilesOthersWaiting : context.loc.sesoriProfilesSwitchHint,
         child: InkWell(
+          mouseCursor: WidgetStateMouseCursor.clickable,
           key: const Key("sesori-header-profiles"),
           borderRadius: BorderRadius.circular(PregoRadius.md),
           onTap: onPressed,

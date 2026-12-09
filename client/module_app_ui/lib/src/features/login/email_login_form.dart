@@ -183,19 +183,22 @@ class const _PasswordVisibilityToggle({
     return Semantics(
       button: true,
       label: isObscured ? loc.passwordShow : loc.passwordHide,
-      child: GestureDetector(
-        onTap: onPressed,
-        // Fill the field's trailing slot so the whole minimum-size touch target
-        // is tappable, not just the 14pt glyph.
-        behavior: HitTestBehavior.opaque,
-        child: SizedBox(
-          width: PregoInputField.trailingSlotSize,
-          height: PregoInputField.trailingSlotSize,
-          child: Center(
-            child: Icon(
-              isObscured ? TablerRegular.eye_off : TablerRegular.eye,
-              size: PregoIconSize.sm,
-              color: context.prego.colors.fgQuaternary,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          onTap: onPressed,
+          // Fill the field's trailing slot so the whole minimum-size touch target
+          // is tappable, not just the 14pt glyph.
+          behavior: HitTestBehavior.opaque,
+          child: SizedBox(
+            width: PregoInputField.trailingSlotSize,
+            height: PregoInputField.trailingSlotSize,
+            child: Center(
+              child: Icon(
+                isObscured ? TablerRegular.eye_off : TablerRegular.eye,
+                size: PregoIconSize.sm,
+                color: context.prego.colors.fgQuaternary,
+              ),
             ),
           ),
         ),

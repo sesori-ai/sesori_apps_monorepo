@@ -16,10 +16,17 @@ import "package:material_ui/material_ui.dart";
 /// nested areas in screen order. [PregoSelectionOnlyInNestedAreas] keeps the
 /// rest of a subtree, such as a row's chrome, out of the outer area's selection.
 /// An area under a [SelectionContainer.disabled] is an island again.
+///
+/// A [page] area makes a whole desktop page selectable, as desktop apps are.
+/// Areas nested in it join it as above, but every press on the page reaches
+/// its gestures, not only one on a nested area. A feature that keeps its own
+/// selection, such as the chat transcript, stands under a
+/// [SelectionContainer.disabled] as an island.
 class const PregoReadableSelectionArea({
   super.key,
   required final Widget child,
   final bool preserveEmptyLines = false,
+  final bool page = false,
 }) extends StatefulWidget {
   /// Invisible selectable content used by callers that need a blank source
   /// line to survive the selection-container boundary.
@@ -150,6 +157,7 @@ class PregoReadableSelectionAreaState() extends State<PregoReadableSelectionArea
   Widget build(BuildContext context) {
     if (_outer != null) {
       return SelectionContainer(
+        key: _selectionDelegate.container,
         // Under a [PregoSelectionOnlyInNestedAreas] there is no ambient
         // registrar, so the area joins the one that subtree hides.
         registrar: SelectionContainer.maybeOf(context) ?? _NestedAreaRegistrarScope.maybeOf(context),
@@ -169,19 +177,21 @@ class PregoReadableSelectionAreaState() extends State<PregoReadableSelectionArea
         ),
       );
     }
+    final selectionArea = SelectionArea(
+      key: _selectionArea,
+      focusNode: _focusNode,
+      child: SelectionContainer(
+        delegate: _selectionDelegate,
+        child: KeyedSubtree(key: _content, child: widget.child),
+      ),
+    );
     return _OuterSelectionAreaScope(
       area: this,
       child: _GesturesOnlyOnNestedAreas(
         nested: _selectionDelegate.nested,
         content: _content,
-        child: SelectionArea(
-          key: _selectionArea,
-          focusNode: _focusNode,
-          child: SelectionContainer(
-            delegate: _selectionDelegate,
-            child: KeyedSubtree(key: _content, child: widget.child),
-          ),
-        ),
+        page: widget.page,
+        child: selectionArea,
       ),
     );
   }
@@ -195,32 +205,41 @@ const _nestedAreaMark = Object();
 /// one's own selection region used to take it. Elsewhere the press goes
 /// straight to [content], so a touch scroll or swipe over the space between
 /// them meets the same gestures as before they shared a selection.
+///
+/// A [page] area's gestures take a press only where it lands on text the page
+/// can select, its own or a nested area's. A press anywhere else, as on a
+/// toolbar or the space between rows, goes straight to [content], so a window
+/// drag from a desktop toolbar or a click on blank space meets the same
+/// gestures as before the page could select.
 class const _GesturesOnlyOnNestedAreas({
   /// The nested areas, live: none means the area stands alone and every
   /// press reaches its gestures.
   required final Set<Object> nested,
   required final GlobalKey content,
+  required final bool page,
   required super.child,
 }) extends SingleChildRenderObjectWidget {
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderGesturesOnlyOnNestedAreas(nested: nested, content: content);
+      _RenderGesturesOnlyOnNestedAreas(nested: nested, content: content, page: page);
 
   @override
   void updateRenderObject(BuildContext context, _RenderGesturesOnlyOnNestedAreas renderObject) => renderObject
     ..nested = nested
-    ..content = content;
+    ..content = content
+    ..page = page;
 }
 
-class _RenderGesturesOnlyOnNestedAreas({required Set<Object> nested, required GlobalKey content})
+class _RenderGesturesOnlyOnNestedAreas({required Set<Object> nested, required GlobalKey content, required bool page})
     extends RenderProxyBox {
   Set<Object> nested = nested;
   GlobalKey content = content;
+  bool page = page;
 
   @override
   bool hitTest(BoxHitTestResult result, {required Offset position}) {
     final box = content.currentContext?.findRenderObject();
-    if (nested.isEmpty || box is! RenderBox || !size.contains(position)) {
+    if ((nested.isEmpty && !page) || box is! RenderBox || !size.contains(position)) {
       return super.hitTest(result, position: position);
     }
     bool hitContent(BoxHitTestResult result) => result.addWithPaintTransform(
@@ -233,6 +252,9 @@ class _RenderGesturesOnlyOnNestedAreas({required Set<Object> nested, required Gl
     final onNestedArea = probe.path.any(
       (entry) => switch (entry.target) {
         RenderMetaData(:final metaData) => identical(metaData, _nestedAreaMark),
+        // Text a selection reaches; a control's label under a
+        // [SelectionContainer.disabled] has no registrar.
+        RenderParagraph(:final registrar) => page && registrar != null,
         _ => false,
       },
     );
@@ -530,19 +552,44 @@ class _ReadableSelectionContainerDelegate({required bool preserveEmptyLines}) ex
     return super.handleSelectWord(event);
   }
 
+  /// Where this delegate's nested area joins the outer one's selection: the
+  /// selectable the outer delegate sees in place of this one's text.
+  final container = GlobalKey();
+
   @override
   SelectedContent? getSelectedContent() {
     final List<({Selectable selectable, String text})> parts;
     if (nested.isEmpty) {
       parts = _selectedParts();
     } else {
-      final areas = [
+      // Text of this area's own, as on a page around a nested card, keeps its
+      // place among the nested areas' text. A selectable holding nested
+      // areas, as a scroll view between them and this area does, gives its
+      // text through them instead.
+      final containers = [for (final area in nested) ?area.container.currentContext];
+      bool holdsNested(Selectable selectable) => switch (selectable) {
+        final State state => containers.any((context) => _isWithin(context: context, ancestor: state.context)),
+        _ => false,
+      };
+      final groups = [
+        for (final part in _selectedParts())
+          if (!holdsNested(part.selectable)) [part],
         for (final area in nested)
           if (area._selectedParts() case final areaParts when areaParts.isNotEmpty) areaParts,
       ]..sort((a, b) => compareOrder(a.first.selectable, b.first.selectable));
-      parts = [for (final areaParts in areas) ...areaParts];
+      parts = [for (final group in groups) ...group];
     }
     return _join(parts: parts);
+  }
+
+  static bool _isWithin({required BuildContext context, required BuildContext ancestor}) {
+    if (identical(context, ancestor)) return true;
+    var found = false;
+    context.visitAncestorElements((element) {
+      found = identical(element, ancestor);
+      return !found;
+    });
+    return found;
   }
 
   /// This area's own selected text widgets, in order, with their text.

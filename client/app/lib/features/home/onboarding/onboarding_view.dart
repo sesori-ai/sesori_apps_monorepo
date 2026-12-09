@@ -401,20 +401,23 @@ class const _InfoLabel({
             // child GestureDetector's tap action lands on a separate semantics
             // node the assistive-tech focus doesn't target.
             onTap: toggle,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: toggle,
-              // 40×40 hit area keeps the tap target comfortably above the
-              // touch-target minimum while the 14px glyph stays visually snug
-              // against the step title via the small leading inset.
-              child: SizedBox(
-                width: 40,
-                height: 40,
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Padding(
-                    padding: const EdgeInsetsDirectional.only(start: PregoSpacing.xs),
-                    child: Icon(TablerRegular.info_circle, size: PregoIconSize.sm, color: prego.colors.textSecondary),
+            child: MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: toggle,
+                // 40×40 hit area keeps the tap target comfortably above the
+                // touch-target minimum while the 14px glyph stays visually snug
+                // against the step title via the small leading inset.
+                child: SizedBox(
+                  width: 40,
+                  height: 40,
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Padding(
+                      padding: const EdgeInsetsDirectional.only(start: PregoSpacing.xs),
+                      child: Icon(TablerRegular.info_circle, size: PregoIconSize.sm, color: prego.colors.textSecondary),
+                    ),
                   ),
                 ),
               ),
@@ -716,19 +719,23 @@ class const _OsSegmentedControl({
                         button: true,
                         selected: i == selectedIndex,
                         label: labels[i],
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: i == selectedIndex ? null : () => onChanged(i),
-                          child: Center(
-                            child: Text(
-                              labels[i],
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              textAlign: TextAlign.center,
-                              // Selected segment is bolded to highlight it,
-                              // matching the design.
-                              style: (i == selectedIndex ? prego.textTheme.textSm.bold : prego.textTheme.textSm.regular)
-                                  .copyWith(color: prego.colors.textPrimary),
+                        child: MouseRegion(
+                          cursor: i == selectedIndex ? MouseCursor.defer : SystemMouseCursors.click,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: i == selectedIndex ? null : () => onChanged(i),
+                            child: Center(
+                              child: Text(
+                                labels[i],
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.center,
+                                // Selected segment is bolded to highlight it,
+                                // matching the design.
+                                style:
+                                    (i == selectedIndex ? prego.textTheme.textSm.bold : prego.textTheme.textSm.regular)
+                                        .copyWith(color: prego.colors.textPrimary),
+                              ),
                             ),
                           ),
                         ),

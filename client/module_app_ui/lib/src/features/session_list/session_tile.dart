@@ -961,6 +961,7 @@ class const PendingSessionLaunchTile({super.key, required final LaunchingSession
           child: Padding(
             padding: pointer ? _pointerRowMargin : EdgeInsets.zero,
             child: InkWell(
+              mouseCursor: WidgetStateMouseCursor.clickable,
               onTap: () => PregoPopupAlertPresenter.of(context).show(title: loc.sessionListLaunchingAlert),
               hoverColor: pointer ? prego.colors.bgSecondaryHover : null,
               borderRadius: pointer ? BorderRadius.circular(_pointerRowRadius) : null,

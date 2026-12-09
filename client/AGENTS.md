@@ -196,6 +196,32 @@ Adding a desktop-specific feature follows the same shape inside
 service when orchestration is needed → cubit. `client/desktop` only wires the
 cubit into Flutter widgets and provides concrete platform adapters.
 
+## Pointer Cursor And Text Selection
+
+Every new widget follows these two rules:
+
+- **A tappable element shows the click cursor on desktop.** Material's
+  `InkWell` and `InkResponse` default to the arrow on desktop, so give each one
+  `mouseCursor: WidgetStateMouseCursor.clickable`; it falls back to the arrow
+  while disabled. A raw `GestureDetector` that taps sits in a
+  `MouseRegion(cursor: SystemMouseCursors.click)`, with `MouseCursor.defer`
+  while it has no tap. Prefer the shared primitives (`PregoTappable`, Prego
+  buttons, `PregoGroupedRow`/surface tiles with `onTap`, composer chips), which
+  already do this. Scrims and dismiss layers keep the arrow.
+- **Read-only content text is selectable; controls are not.**
+  - Desktop: the router gives every routed page one
+    `PregoReadableSelectionArea(page: true)`, so a page's text is selectable
+    without per-widget wrapping. Controls stay out: the shared tappable
+    primitives wrap themselves in `SelectionContainer.disabled`, and a custom
+    tappable chip or row does the same. A feature with its own selection (the
+    chat transcript, side chat, question page, file preview) stands under
+    `SelectionContainer.disabled` as an island, never as a second area nested
+    in the page's.
+  - Mobile: only content where copying makes sense is selectable, such as
+    messages, To-do and page bodies, and detail text. Wrap it in
+    `PregoReadableSelectionArea`. Lists and controls never answer a long press
+    with a selection. On desktop such an area joins the page's area.
+
 ## Platform Abstraction
 
 If a mobile feature needs a platform capability not already abstracted:

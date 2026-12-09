@@ -371,6 +371,102 @@ void main() {
     expect(find.text("Copy"), findsNothing);
   });
 
+  testWidgets("inside a desktop page's selection area the page keeps its own selection, links, options and fields", (
+    tester,
+  ) async {
+    const page = PendingPage(
+      id: "page-1",
+      sessionId: "session-1",
+      displaySessionId: null,
+      title: "Release plan",
+      intro: "Fixture intro",
+      sections: [
+        PageSection(
+          heading: "Rollout",
+          body: "Fixture section",
+          images: [],
+          questions: [
+            PageQuestion(
+              id: "plan",
+              title: "Rollout plan",
+              body: "See [the notes](https://example.invalid/notes)",
+              images: [],
+              kind: PageSingleChoice(
+                options: [
+                  PageOption(id: "canary", label: "Canary", description: "5% first", image: null, recommended: false),
+                ],
+              ),
+              isRequired: true,
+            ),
+            _why,
+          ],
+        ),
+      ],
+    );
+    final tappedLinks = <String?>[];
+    whenListen(
+      cubit,
+      states.stream,
+      initialState: PageEditing(page: page, draft: PageDraft.empty, feedback: const PageFeedbackNone()),
+    );
+    await tester.pumpWidget(
+      _scoped(
+        createPendingPageCubit: ({required requestId, required sessionId}) => cubit,
+        // As the desktop shell shows every page.
+        child: PregoReadableSelectionArea(
+          key: const Key("desktop-page"),
+          page: true,
+          child: BlocProvider<PendingPageCubit>.value(
+            value: cubit,
+            child: QuestionPageLinks(
+              onTapLink: (text, href, title) => tappedLinks.add(href),
+              child: QuestionPageScreen(title: null, source: null, onClose: () {}, onSettledHere: () {}),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tapOnText(find.textRange.ofSubstring("the notes"));
+    expect(tappedLinks, ["https://example.invalid/notes"], reason: "a link still opens on a click");
+    await tester.tap(find.text("Canary"), kind: PointerDeviceKind.mouse);
+    verify(() => cubit.setChoice(questionId: "plan", optionId: "canary")).called(1);
+
+    // A mouse drag over the intro selects in the question page's own area,
+    // an island in the desktop page's.
+    final intro = find.textContaining("Fixture intro", findRichText: true);
+    final from = tester.getTopLeft(intro) + const Offset(2, 8);
+    final drag = await tester.startGesture(from, kind: PointerDeviceKind.mouse);
+    await tester.pump();
+    for (var step = 1; step <= 4; step++) {
+      await drag.moveTo(from + Offset(20.0 * step, 0));
+      await tester.pump();
+    }
+    await drag.up();
+    await tester.pumpAndSettle();
+    final questionPageArea = tester.state<PregoReadableSelectionAreaState>(
+      find
+          .descendant(of: find.byKey(const Key("desktop-page")), matching: find.byType(PregoReadableSelectionArea))
+          .first,
+    );
+    expect(questionPageArea.selectedText, isNotEmpty);
+    final desktopPage = tester.state<PregoReadableSelectionAreaState>(find.byKey(const Key("desktop-page")));
+    expect(desktopPage.selectedText, isNull, reason: "the question page's text is not the desktop page's");
+
+    final answer = find.descendant(
+      of: find.byKey(const Key("question-page-answer-why")),
+      matching: find.byType(TextField),
+    );
+    await tester.ensureVisible(answer);
+    await tester.pump();
+    await tester.tap(answer, kind: PointerDeviceKind.mouse);
+    await tester.enterText(answer, "Error rate");
+    await tester.pumpAndSettle();
+    verify(() => cubit.setText(questionId: "why", text: "Error rate")).called(1);
+    expect(questionPageArea.selectedText, isNull, reason: "typing in a field clears the selection");
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
   for (final (scale, designSystem) in [
     ("phone", PregoDesignSystem.light),
     ("desktop", PregoDesignSystem.desktopLight),

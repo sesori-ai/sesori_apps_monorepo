@@ -4,6 +4,7 @@ import "package:material_ui/material_ui.dart";
 import "package:mocktail/mocktail.dart";
 import "package:sesori_desktop/core/widgets/desktop_window_drag_area.dart";
 import "package:sesori_desktop_core/sesori_desktop_core.dart";
+import "package:theme_prego/module_prego.dart";
 
 void main() {
   late _MockWindowHost windowHost;
@@ -57,6 +58,42 @@ void main() {
     await press(tester: tester, at: const Offset(400, 20), travel: const Offset(40, 0));
     verify(windowHost.startDragging).called(1);
   });
+
+  testWidgets("a page's selection area leaves the band's drag to the window and selects its text", (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DesktopWindowDragArea(
+          windowHost: windowHost,
+          height: 40,
+          zoomOnDoubleClick: false,
+          // As the desktop router shows every page.
+          child: const PregoReadableSelectionArea(
+            page: true,
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: Padding(
+                padding: EdgeInsets.only(top: 100),
+                child: Text("Selectable page text", key: Key("text")),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    await press(tester: tester, at: const Offset(400, 20), travel: const Offset(40, 0));
+    verify(windowHost.startDragging).called(1);
+
+    await press(
+      tester: tester,
+      at: tester.getTopLeft(find.byKey(const Key("text"))) + const Offset(2, 8),
+      travel: const Offset(60, 0),
+    );
+    verifyNever(windowHost.startDragging);
+    final area = tester.state<PregoReadableSelectionAreaState>(find.byType(PregoReadableSelectionArea));
+    expect(area.selectedText, isNotEmpty);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
   testWidgets("a button in the region keeps its click, even one that jiggles", (tester) async {
     await tester.pumpWidget(region(zoomOnDoubleClick: false));

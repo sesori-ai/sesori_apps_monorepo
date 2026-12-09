@@ -50,8 +50,11 @@ class const PregoPickerButton({
   /// Draws no surface of its own, for a picker sitting on the composer itself.
   final bool plain = false,
 }) extends StatelessWidget {
+  /// A control's label is no text to select: a drag over it selects around it.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => SelectionContainer.disabled(child: _build(context: context));
+
+  Widget _build({required BuildContext context}) {
     final prego = context.prego;
     final foreground = prego.colors.textSecondary;
     // ignore: no_slop_linter/avoid_interaction_mode_reads, pending: metrics

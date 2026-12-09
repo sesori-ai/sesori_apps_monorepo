@@ -208,10 +208,13 @@ class const SessionsHomeView({
       largeTitleTrailingIcon: TablerRegular.chevron_down,
       // The title is the filter.
       largeTitleBuilder: (context, title) => switcher(
-        triggerBuilder: (context, open) => GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: open,
-          child: Semantics(button: true, child: title),
+        triggerBuilder: (context, open) => MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: open,
+            child: Semantics(button: true, child: title),
+          ),
         ),
       ),
       banner: _bannerFor(context: context, state: projects, page: page),
@@ -312,6 +315,7 @@ class const _SidebarNewSession({super.key, required final VoidCallback onPressed
       child: Semantics(
         button: true,
         child: InkWell(
+          mouseCursor: WidgetStateMouseCursor.clickable,
           borderRadius: BorderRadius.circular(PregoRadius.md),
           onTap: onPressed,
           child: Padding(
@@ -351,6 +355,7 @@ class const _SidebarSwitcherHeading({required final String title, required final
         child: Semantics(
           button: true,
           child: InkWell(
+            mouseCursor: WidgetStateMouseCursor.clickable,
             key: const Key("home-sidebar-switcher"),
             borderRadius: BorderRadius.circular(PregoRadius.md),
             onTap: onPressed,
