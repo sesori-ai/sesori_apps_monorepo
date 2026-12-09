@@ -15,7 +15,8 @@ Each entry: what it is, where it lives, and why it is still needed.
   caller in this app in step 28 but v1.16 apps still call it: the
   `/session/fork` route, `SessionForkService`, the plugins' fork APIs and
   `SessionBranchingOperation.fork`, and the shared `ForkSessionRequest`,
-  `ForkPoint` and fork-only `SessionBranchErrorCode`s.
+  `ForkPoint` and the fork-only `SessionBranchErrorCode` values (the enum itself
+  also serves edit and resend).
 - Send-to-session's summary-and-merge backend, kept for merge_agent/move_agent
   (the planned tools that merge agent A into agent B and move an agent to
   another profile), and for v1.16 apps, which still send. Step 28 removed its

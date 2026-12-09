@@ -21,10 +21,9 @@ The bridge can also fork: `POST /session/fork` creates a new root session whose
 conversation is the origin's up to a turn boundary, in the same directory or
 worktree, and leaves the origin unchanged. Claude Code and Codex declare
 `fork`; on every other harness only a fork that keeps nothing (before the
-first turn) succeeds today. Since Sesori 2.0 (sesori-pivot step 28) this app
-offers no fork; the route stays for v1.16 apps, which offer Fork only where the
-session's harness declares `fork`. Forks they made still show where they came
-from here (see Forked sessions).
+first turn) succeeds today. v1.16 apps call the route, offering Fork only
+where the session's harness declares `fork`. Forks they made show where they
+came from here (see Forked sessions).
 
 ## Required Behavior
 
@@ -120,9 +119,7 @@ from here (see Forked sessions).
 
 ### Forked sessions
 
-This app offers no Fork from here, no Fork in a session menu and no Fork in
-the mid-turn edit explanation. Sessions a v1.16 app forked still show their
-origin:
+Sessions a v1.16 app forked show their origin:
 
 - A fork's transcript starts with a quiet centred "Forked from <origin
   title>" line ("Forked from an untitled session" when the origin had no

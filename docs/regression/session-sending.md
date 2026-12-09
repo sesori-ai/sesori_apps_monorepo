@@ -9,12 +9,10 @@ the target, then prompts the target with the summary and the file's path. The
 source's turn folds into a one-line marker; the target shows the handoff as a
 card.
 
-The app no longer starts a merge: Sesori 2.0 step 28 removed the "Merge into…"
-menu entry, its sheet, picker, alerts and the archive-after-merge switch. The
-bridge backend stays for the planned `merge_agent` and `move_agent` tools and
-for v1.16 apps, which still send. The app still shows what a merge leaves
-behind: the source marker, the target card and the source row while the bridge
-reports a send.
+v1.16 apps start a merge from their session menu; the planned `merge_agent`
+and `move_agent` tools will use the same backend. This app shows what a merge
+leaves behind: the source marker, the target card and the source row while the
+bridge reports a send.
 
 Clients send through `POST /session/send-to-session`. It is one long request
 that answers once the target has accepted the handoff prompt, or with a
@@ -120,8 +118,8 @@ what the v1.16 app shows.
   meta line cross-fades to "Merging into “<target>”…" ("Session" for an untitled
   target, as in the alerts) and back when the send ends. Waiting for input
   still wins over sending.
-- The row shows it while the source is active, from the bridge's projects
-  summary: each active session carries `sending` (the target's title) while
+- The row shows it on every device, whichever device started the send, while
+  the source is active, from the bridge's projects summary: each active session carries `sending` (the target's title) while
   the bridge runs a send from it, and the bridge sends a fresh summary when a
   send starts and ends. A bridge that predates the field omits it, and the row
   then shows as running only.

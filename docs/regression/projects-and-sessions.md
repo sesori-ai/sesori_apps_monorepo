@@ -475,8 +475,7 @@ state.
 - Beside the centred title, the phone's session bar carries only Back, Prompts and that menu, so the
   title keeps the rest of the row at 320 px and under large text scaling. It shows no
   busy spinner; the transcript, the composer and the sub-agents bar report the session's progress. The
-  archived page is the same bar, its menu holding only entries that leave the session unchanged, such as
-  MCP: Back returns to the archived list, whose own Back leaves the flow, so the page carries no close control.
+  archived page is the same bar, its menu holding only entries that leave the session unchanged. Back returns to the archived list, whose own Back leaves the flow, so the page carries no close control.
 - Project and session row actions remain swipeable without competing visually
   with system back navigation. On iOS, drags beginning in the row's leading 10%
   are reserved for back; on Android gesture navigation, both 10% edges are
@@ -765,8 +764,7 @@ state.
   the worktree directory.
 - A fork lists as an ordinary root session in its origin's project, titled `<origin title> (fork)` (untitled for an
   untitled origin); its title and
-  `Session.forkedFrom` follow session-edit-and-fork.md. Only v1.16 apps make forks; no row or session page menu
-  here offers Fork.
+  `Session.forkedFrom` follow session-edit-and-fork.md.
 - A Claude root session imported from its transcript is titled by its newest
   `/rename` (`custom-title`), else the CLI's newest `ai-title`, else the first
   prompt the user typed, on one line and cut to 100 characters with "…".
