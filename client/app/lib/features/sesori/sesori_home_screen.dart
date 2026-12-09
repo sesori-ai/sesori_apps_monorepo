@@ -94,15 +94,16 @@ class const SesoriHomeView({
         _ => null,
       },
     );
-    // While Sesori can't load, Settings stays one tap away, with Computers to
-    // switch to another one.
     void onOpenSettings() => unawaited(context.pushRoute(const AppRoute.settings()));
-    final openSettings = PregoButtonsSolid(
-      key: const Key("sesori-open-settings"),
-      label: loc.settingsTitle,
-      hierarchy: PregoButtonsSolidHierarchy.link,
-      size: PregoButtonsSolidSize.md,
-      onPressed: onOpenSettings,
+    // While Sesori can't load, the computer switcher and Settings stay one tap
+    // away, as they do with no computer connected, so a phone paired to
+    // another computer can still move to it.
+    Widget underHeader({required Widget child}) => Column(
+      key: child.key,
+      children: [
+        _HomeHeader(onSwitchComputer: onSwitchComputer, onManageComputers: onManageComputers),
+        Expanded(child: child),
+      ],
     );
     final Widget body = switch (state) {
       // No computer to reach Sesori on: set one up, or bring one back online.
@@ -112,42 +113,46 @@ class const SesoriHomeView({
         onSwitchComputer: onSwitchComputer,
         onManageComputers: onManageComputers,
       ),
-      SesoriHomeLoading() => SesoriStatusView(
-        key: const ValueKey("loading"),
-        leading: const PregoActivityIndicator(color: null),
-        title: loc.sesoriConnecting,
-        body: loc.sesoriConnectingBody,
-        actions: [openSettings],
+      SesoriHomeLoading() => underHeader(
+        child: SesoriStatusView(
+          key: const ValueKey("loading"),
+          leading: const PregoActivityIndicator(color: null),
+          title: loc.sesoriConnecting,
+          body: loc.sesoriConnectingBody,
+          actions: const [],
+        ),
       ),
-      SesoriHomeBridgeUpdateRequired(:final bridgeVersion) => SesoriStatusView(
-        key: const ValueKey("update"),
-        leading: null,
-        title: loc.sesoriUpdateTitle,
-        body: loc.sesoriUpdateBody(bridgeVersion),
-        actions: [
-          PregoButtonsSolid(
-            label: loc.bridgeUpdateHowTo,
-            hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
-            size: PregoButtonsSolidSize.md,
-            onPressed: () => unawaited(showBridgeUpdateSheet(context: context)),
-          ),
-          openSettings,
-        ],
+      SesoriHomeBridgeUpdateRequired(:final bridgeVersion) => underHeader(
+        child: SesoriStatusView(
+          key: const ValueKey("update"),
+          leading: null,
+          title: loc.sesoriUpdateTitle,
+          body: loc.sesoriUpdateBody(bridgeVersion),
+          actions: [
+            PregoButtonsSolid(
+              label: loc.bridgeUpdateHowTo,
+              hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
+              size: PregoButtonsSolidSize.md,
+              onPressed: () => unawaited(showBridgeUpdateSheet(context: context)),
+            ),
+          ],
+        ),
       ),
-      SesoriHomeLoadFailed() => SesoriStatusView(
-        key: const ValueKey("failed"),
-        leading: null,
-        title: loc.sesoriLoadFailed,
-        body: null,
-        actions: [
-          PregoButtonsSolid(
-            label: loc.sesoriRetry,
-            hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
-            size: PregoButtonsSolidSize.md,
-            onPressed: () => unawaited(context.read<SesoriHomeCubit>().refresh()),
-          ),
-          openSettings,
-        ],
+      SesoriHomeLoadFailed() => underHeader(
+        child: SesoriStatusView(
+          key: const ValueKey("failed"),
+          leading: null,
+          title: loc.sesoriLoadFailed,
+          body: null,
+          actions: [
+            PregoButtonsSolid(
+              label: loc.sesoriRetry,
+              hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
+              size: PregoButtonsSolidSize.md,
+              onPressed: () => unawaited(context.read<SesoriHomeCubit>().refresh()),
+            ),
+          ],
+        ),
       ),
       SesoriHomeFirstRun(:final eligibleHarnesses, :final setup) => SesoriFirstRunView(
         key: const ValueKey("firstRun"),
@@ -206,6 +211,31 @@ Future<void> _openHarnessSettings({required BuildContext context}) async {
   if (!cubit.isClosed) await cubit.refresh();
 }
 
+/// The computer switcher and Settings, over every home that is not the chat.
+class const _HomeHeader({
+  required final ComputerSwitchCallback onSwitchComputer,
+  required final HomeAction onManageComputers,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsetsDirectional.symmetric(horizontal: PregoSpacing.md, vertical: PregoSpacing.sm),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        spacing: PregoSpacing.sm,
+        children: [
+          HomeComputerButton(onSwitchComputer: onSwitchComputer, onManageComputers: onManageComputers),
+          SettingsGearButton(
+            key: const Key("sesori-open-settings"),
+            size: PregoButtonsIconGlassSize.lg,
+            onPressed: () => unawaited(context.pushRoute(const AppRoute.settings())),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// The home while no computer is connected: the setup checklist before any
 /// computer is registered, the offline flow after, under the computer switcher
 /// and Settings. Pulling down reconnects.
@@ -219,20 +249,7 @@ class const _DisconnectedHome({
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsetsDirectional.symmetric(horizontal: PregoSpacing.md, vertical: PregoSpacing.sm),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            spacing: PregoSpacing.sm,
-            children: [
-              HomeComputerButton(onSwitchComputer: onSwitchComputer, onManageComputers: onManageComputers),
-              SettingsGearButton(
-                size: PregoButtonsIconGlassSize.lg,
-                onPressed: () => unawaited(context.pushRoute(const AppRoute.settings())),
-              ),
-            ],
-          ),
-        ),
+        _HomeHeader(onSwitchComputer: onSwitchComputer, onManageComputers: onManageComputers),
         Expanded(
           child: RefreshIndicator(
             onRefresh: () => context.read<ProjectListCubit>().reconnectBridge(),

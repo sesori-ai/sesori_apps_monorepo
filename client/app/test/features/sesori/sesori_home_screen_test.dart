@@ -5,7 +5,7 @@ import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:go_router/go_router.dart";
 import "package:material_ui/material_ui.dart";
-import "package:sesori_app_ui/sesori_app_ui.dart" show AppLocalizations;
+import "package:sesori_app_ui/sesori_app_ui.dart" show AppLocalizations, HomeComputerButton;
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_mobile/features/sesori/sesori_home_screen.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -142,11 +142,12 @@ void main() {
     ),
     ("a failed load", const SesoriHomeState.loadFailed()),
   ]) {
-    testWidgets("while Sesori waits on $name, Settings opens to switch computers", (tester) async {
+    testWidgets("while Sesori waits on $name, the computer switcher and Settings stay in reach", (tester) async {
       await tester.pumpWidget(app);
       homeStates.add(homeState);
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(HomeComputerButton), findsOneWidget);
       await tester.tap(find.byKey(const Key("sesori-open-settings")));
       await tester.pumpAndSettle();
       expect(find.text("settings-route"), findsOneWidget);
