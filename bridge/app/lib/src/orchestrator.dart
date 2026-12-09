@@ -1073,6 +1073,7 @@ class Orchestrator({
       sessions: sessionRepository,
       notices: sessionNoticeService,
       profiles: _sesoriProfiles,
+      calculator: scheduledTaskOccurrenceCalculator,
       clock: clock,
     );
     final questionPageRepository = QuestionPageRepository(
@@ -1797,11 +1798,7 @@ class OrchestratorSession._({
         .addTo(_subscriptions);
     // A v1.16 app can still make tasks once Sesori is set up; each becomes a
     // duty as soon as it is stored.
-    _scheduledTaskService.changes
-        .asyncMap((_) => _legacyTaskAdoptionService.adoptPending())
-        .where((adopted) => adopted)
-        .listen((_) => unawaited(_legacyTaskAdoptionService.resumePending()))
-        .addTo(_subscriptions);
+    _legacyTaskAdoptionService.adoptOnChanges().addTo(_subscriptions);
     _completionListener.start();
     _scheduledTaskFailurePushListener.start();
     _inboxPushListener.start();

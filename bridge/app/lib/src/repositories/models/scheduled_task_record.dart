@@ -17,5 +17,6 @@ final class const ScheduledTaskRecord({
 
   /// When a one-off task ran.
   required final DateTime? completedAt,
+  required final DateTime createdAt,
   required final DateTime updatedAt,
 });

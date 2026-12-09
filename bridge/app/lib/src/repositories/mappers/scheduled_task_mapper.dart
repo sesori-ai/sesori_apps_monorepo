@@ -39,6 +39,7 @@ class const ScheduledTaskMapper() {
       nextDueAt: _instantOrNull(row.nextDueAt),
       targetSessionId: row.targetSessionId,
       completedAt: _instantOrNull(row.completedAt),
+      createdAt: DateTime.fromMillisecondsSinceEpoch(row.createdAt, isUtc: true),
       updatedAt: DateTime.fromMillisecondsSinceEpoch(row.updatedAt, isUtc: true),
     );
   }

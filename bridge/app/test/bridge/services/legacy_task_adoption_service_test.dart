@@ -3,6 +3,7 @@ import "package:sesori_bridge/src/api/database/daos/scheduled_task_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_duty_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
 import "package:sesori_bridge/src/repositories/duty_repository.dart";
+import "package:sesori_bridge/src/repositories/models/scheduled_task_record.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_duty.dart";
 import "package:sesori_bridge/src/repositories/scheduled_task_repository.dart";
@@ -15,6 +16,7 @@ import "package:sesori_bridge/src/services/scheduled_task_service.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
+import "package:timezone/data/latest_all.dart" as tz_data;
 
 import "../../helpers/arming_test_support.dart";
 import "../../helpers/fake_filesystem_api.dart";
@@ -51,6 +53,8 @@ ScheduledTaskDefinition _definition({
 );
 
 void main() {
+  setUpAll(tz_data.initializeTimeZones);
+
   late AppDatabase db;
   late DateTime now;
   late ScheduledTaskRepository tasks;
@@ -61,12 +65,14 @@ void main() {
   late LegacyTaskAdoptionService service;
   late LegacyTaskAdoptionService Function({required SesoriProfileRepository profiles}) serviceWith;
   late String profileId;
+  late SesoriProfileRepository profiles;
+  late DateTime setUpAt;
 
   setUp(() async {
     db = createTestDatabase();
     addTearDown(db.close);
     now = DateTime.utc(2026, 12, 8, 6);
-    final profiles = await loadTestSesoriProfiles(database: db);
+    profiles = await loadTestSesoriProfiles(database: db);
     final agents = await loadTestSesoriAgents(database: db);
     tasks = ScheduledTaskRepository(dao: ScheduledTaskDao(database: db));
     duties = DutyRepository(dao: SesoriDutyDao(database: db));
@@ -100,6 +106,7 @@ void main() {
       ),
       notices: notices,
       profiles: profiles,
+      calculator: const ScheduledTaskOccurrenceCalculator(),
       clock: Clock(() => now),
     );
     service = serviceWith(profiles: profiles);
@@ -107,6 +114,7 @@ void main() {
     await db.projectsDao.insertProjectsIfMissing(projectIds: ["/work/app"]);
     final profile = await profiles.createProfile(name: "Main", orchestratorPluginId: "fake");
     profileId = profile.id;
+    setUpAt = profile.createdAt;
     await insertTestSession(
       db: db,
       sessionId: "orchestrator",
@@ -279,7 +287,7 @@ void main() {
       ),
       command: null,
       nextDueAt: DateTime.utc(2026, 12, 8, 7),
-      now: now,
+      now: setUpAt.add(const Duration(minutes: 1)),
     );
     expect(await service.adoptPending(), isTrue);
     expect(await tasks.listUncompleted(), isEmpty);
@@ -414,6 +422,196 @@ void main() {
     expect(notices.outcomes, [SessionNoticeOutcome.dropped, SessionNoticeOutcome.sent]);
     expect(await duties.needingReassignment(), isEmpty);
   });
+
+  Future<ScheduledTaskRecord> addTask({
+    required String name,
+    required TaskApprovalMode approvalMode,
+    required DateTime createdAt,
+    TaskMissedRunPolicy missedRunPolicy = TaskMissedRunPolicy.runWhenBack,
+    DateTime? nextDueAt,
+  }) => tasks.create(
+    definition: _definition(
+      name: name,
+      prompt: ScheduledTaskPrompt.text(text: "$name."),
+      runMode: const TaskRunMode.newSession(),
+      projectId: "/work/app",
+      model: null,
+      approvalMode: approvalMode,
+    ).copyWith(missedRunPolicy: missedRunPolicy),
+    command: null,
+    nextDueAt: nextDueAt ?? DateTime.utc(2026, 12, 8, 7),
+    now: createdAt,
+  );
+
+  test(
+    "a task from before setup that asked is adopted off; one made since on an older app runs, whatever it asked",
+    () async {
+      final before = setUpAt.subtract(const Duration(days: 1));
+      final since = setUpAt.add(const Duration(minutes: 1));
+      await addTask(name: "Old ask", approvalMode: TaskApprovalMode.ask, createdAt: before);
+      await addTask(name: "Old yolo", approvalMode: TaskApprovalMode.approveAll, createdAt: before);
+      await addTask(name: "New ask", approvalMode: TaskApprovalMode.ask, createdAt: since);
+
+      await service.adopt(profileId: profileId);
+      final byName = {for (final duty in await duties.ofProfile(profileId: profileId)) duty.name: duty};
+      expect(
+        {for (final entry in byName.entries) entry.key: entry.value.enabled},
+        {"Old ask": false, "Old yolo": true, "New ask": true},
+      );
+      expect(byName["New ask"]?.template.summary, startsWith("Was a scheduled task, made since on an older app: "));
+      expect(byName["New ask"]?.template.summary, isNot(contains("asked before acting")));
+
+      await service.resumePending();
+      final notice = notices.sent.single.notice;
+      expect(notice.summary, "Sesori took over 3 scheduled tasks.");
+      final [owners, fromBefore, madeSince] = notice.guidance.split("\n\n");
+      expect(owners, startsWith("Each scheduled task below is now one of your duties"));
+      expect(fromBefore, startsWith("From before you were set up"));
+      expect(fromBefore, contains("Leave the ones that are off"));
+      expect(fromBefore, allOf(contains("“Old ask”"), contains("“Old yolo”"), isNot(contains("“New ask”"))));
+      expect(madeSince, startsWith("Created since on an older app, now running as duties:"));
+      expect(madeSince, allOf(contains("“New ask”"), isNot(contains("Leave the ones")), isNot(contains("“Old"))));
+    },
+  );
+
+  test("a notice for tasks made since lists only them, without the advice for tasks from before", () async {
+    await addTask(
+      name: "New ask",
+      approvalMode: TaskApprovalMode.ask,
+      createdAt: setUpAt.add(const Duration(minutes: 1)),
+    );
+    await service.adoptPending();
+    await service.resumePending();
+
+    final notice = notices.sent.single.notice;
+    expect(notice.summary, "Sesori took over 1 scheduled task created since on an older app.");
+    expect(notice.guidance, isNot(contains("From before you were set up")));
+    expect(notice.guidance, contains("Created since on an older app, now running as duties:\n- “New ask”"));
+  });
+
+  test("a duty that cannot be made rolls the adoption back, so every task stays a task", () async {
+    await addFixtureTasks();
+    final failing = LegacyTaskAdoptionService(
+      duties: _FailingSecondCreate(dao: SesoriDutyDao(database: db)),
+      tasks: tasks,
+      taskService: taskService,
+      projects: singlePluginProjectRepository(
+        projectsDao: db.projectsDao,
+        sessionDao: db.sessionDao,
+        unseenCalculator: const SessionUnseenCalculator(),
+        filesystemApi: FakeFilesystemApi(),
+        gitCliApi: FakeGitCliApi(),
+      ),
+      agents: await loadTestSesoriAgents(database: db),
+      sessions: _UnusedSessions(),
+      notices: notices,
+      profiles: profiles,
+      calculator: const ScheduledTaskOccurrenceCalculator(),
+      clock: Clock(() => now),
+    );
+
+    expect(await failing.adopt(profileId: profileId), 0);
+    expect(await duties.ofProfile(profileId: profileId), isEmpty);
+    expect(await tasks.listUncompleted(), hasLength(3));
+  });
+
+  test("tasks go to the next profile when the first is archived", () async {
+    final second = await profiles.createProfile(name: "Work", orchestratorPluginId: "fake");
+    await db.customStatement("UPDATE sesori_profiles SET archived_at = 1 WHERE id = ?", [profileId]);
+    await addFixtureTasks();
+
+    expect(await service.adopt(profileId: profileId), 3);
+    expect(await duties.ofProfile(profileId: profileId), isEmpty);
+    expect(await duties.ofProfile(profileId: second.id), hasLength(3));
+  });
+
+  test("a task an earlier build adopted and turned off is deleted without a second duty", () async {
+    final adoptedAt = DateTime.utc(2026, 12, 7, 12);
+    final review = await addTask(
+      name: "Review",
+      approvalMode: TaskApprovalMode.approveAll,
+      createdAt: setUpAt.subtract(const Duration(days: 2)),
+    );
+    await tasks.setEnabled(taskId: review.id, enabled: false, nextDueAt: null, now: adoptedAt);
+    await duties.create(
+      profileId: profileId,
+      ownerAgentId: null,
+      name: "Review",
+      label: null,
+      cadence: const DutyCadence.scheduled(schedule: _daily, timeZone: "Europe/Bucharest"),
+      template: const WorkTemplate(
+        name: "Review",
+        summary: "Was a scheduled task: ran in /work/app with claude, a new session each run.",
+        details: "Review.",
+        subtasks: [],
+        command: null,
+      ),
+      enabled: true,
+      nextDueAt: DateTime.utc(2026, 12, 8, 7),
+      needsReassignment: false,
+      now: adoptedAt,
+    );
+    // Paused by the user, never adopted: same name, another time.
+    final paused = await addTask(
+      name: "Review",
+      approvalMode: TaskApprovalMode.approveAll,
+      createdAt: setUpAt.subtract(const Duration(days: 1)),
+    );
+    await tasks.setEnabled(
+      taskId: paused.id,
+      enabled: false,
+      nextDueAt: null,
+      now: adoptedAt.add(const Duration(hours: 1)),
+    );
+
+    expect(await service.adoptPending(), isTrue);
+    expect(await tasks.listUncompleted(), isEmpty);
+    expect(await duties.ofProfile(profileId: profileId), hasLength(2), reason: "only the paused task became a duty");
+    expect(await service.adoptPending(), isFalse);
+  });
+
+  test("an overdue task that skips missed times starts at its next time from now", () async {
+    await addTask(
+      name: "Skips",
+      approvalMode: TaskApprovalMode.approveAll,
+      createdAt: setUpAt.subtract(const Duration(days: 3)),
+      missedRunPolicy: TaskMissedRunPolicy.waitForNext,
+      nextDueAt: DateTime.utc(2026, 12, 6, 7),
+    );
+    await addTask(
+      name: "Catches up",
+      approvalMode: TaskApprovalMode.approveAll,
+      createdAt: setUpAt.subtract(const Duration(days: 3)),
+      nextDueAt: DateTime.utc(2026, 12, 6, 7),
+    );
+
+    await service.adopt(profileId: profileId);
+    final byName = {for (final duty in await duties.ofProfile(profileId: profileId)) duty.name: duty.nextDueAt};
+    // 09:00 in Bucharest is 07:00 UTC; now is 06:00 UTC on the 8th.
+    expect(byName, {"Skips": DateTime.utc(2026, 12, 8, 7), "Catches up": DateTime.utc(2026, 12, 6, 7)});
+  });
+
+  test("a change to the tasks adopts once, and the adoption's own change makes one empty pass", () async {
+    var changes = 0;
+    final counting = taskService.changes.listen((_) => changes++);
+    addTearDown(counting.cancel);
+    final subscription = service.adoptOnChanges();
+    addTearDown(subscription.cancel);
+    await addTask(
+      name: "New",
+      approvalMode: TaskApprovalMode.approveAll,
+      createdAt: setUpAt.add(const Duration(minutes: 1)),
+    );
+
+    // Any change, as a v1.16 app's create makes.
+    await taskService.announceRemoved(targetSessionIds: const {});
+    await pumpEventQueue();
+
+    expect(changes, 2, reason: "the trigger, then the adoption's own; the empty pass announces nothing");
+    expect(await tasks.listUncompleted(), isEmpty);
+    expect(await duties.ofProfile(profileId: profileId), hasLength(1));
+    expect(notices.sent, hasLength(1), reason: "Sesori is asked once to give the new duty an owner");
+  });
 }
 
 class _UnusedSessions() implements SessionRepository {
@@ -428,4 +626,37 @@ class _NoProfiles() implements SesoriProfileRepository {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Fails the second duty it is asked to make.
+class _FailingSecondCreate({required super.dao}) extends DutyRepository {
+  var _creates = 0;
+
+  @override
+  Future<SesoriDuty> create({
+    required String profileId,
+    required String? ownerAgentId,
+    required String name,
+    required String? label,
+    required DutyCadence cadence,
+    required WorkTemplate template,
+    required bool enabled,
+    required DateTime? nextDueAt,
+    required bool needsReassignment,
+    required DateTime now,
+  }) {
+    if (++_creates == 2) throw StateError("disk full");
+    return super.create(
+      profileId: profileId,
+      ownerAgentId: ownerAgentId,
+      name: name,
+      label: label,
+      cadence: cadence,
+      template: template,
+      enabled: enabled,
+      nextDueAt: nextDueAt,
+      needsReassignment: needsReassignment,
+      now: now,
+    );
+  }
 }
