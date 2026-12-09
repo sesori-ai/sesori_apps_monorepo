@@ -183,6 +183,23 @@ Map<String, dynamic> _$SesoriNoticePagesAnsweredToJson(
   'kind': instance.$type,
 };
 
+SesoriNoticeTodoQuestion _$SesoriNoticeTodoQuestionFromJson(Map json) =>
+    SesoriNoticeTodoQuestion(
+      todoId: json['todoId'] as String,
+      todoTitle: json['todoTitle'] as String,
+      question: json['question'] as String,
+      $type: json['kind'] as String?,
+    );
+
+Map<String, dynamic> _$SesoriNoticeTodoQuestionToJson(
+  SesoriNoticeTodoQuestion instance,
+) => <String, dynamic>{
+  'todoId': instance.todoId,
+  'todoTitle': instance.todoTitle,
+  'question': instance.question,
+  'kind': instance.$type,
+};
+
 SesoriNoticeUnknown _$SesoriNoticeUnknownFromJson(Map json) =>
     SesoriNoticeUnknown($type: json['kind'] as String?);
 

@@ -32,7 +32,6 @@ class const DesktopCockpitCubitProvider({super.key, required final Widget child}
     filterTracker: getIt<SessionListFilterTracker>(),
     sseEventTracker: getIt<SseEventTracker>(),
     sessionUnseenTracker: getIt<SessionUnseenTracker>(),
-    sessionSendTracker: getIt<SessionSendTracker>(),
     pullRequestWatchRepository: getIt<PullRequestWatchRepository>(),
     sessionRepository: getIt<SessionRepository>(),
     alertNavigatorKey: null,

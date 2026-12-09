@@ -113,14 +113,10 @@ void _registerListServices({
   }
   getIt.registerFactory<SessionActionService>(
     () => SessionActionService(
-      sendTracker: SessionSendTracker(),
       sessionRepository: getIt<SessionRepository>(),
       sessionCleanupService: getIt<SessionCleanupService>(),
       sessionUnseenTracker: getIt<SessionUnseenTracker>(),
       failureReporter: getIt<FailureReporter>(),
-      selectedComputerService: FakeSelectedComputerService(),
-      productAnalyticsService: getIt<ProductAnalyticsService>(),
-      pluginRepository: MockPluginRepository(),
     ),
   );
   // The session cubits count good interactions toward the rating sheet.
@@ -214,7 +210,6 @@ Widget testHome() {
   final filterTracker = _MockSessionListFilterTracker();
   when(() => filterTracker.projectId).thenAnswer((_) => BehaviorSubject<String?>.seeded(null).stream);
   return SessionScope(
-    sessionSendTracker: SessionSendTracker(),
     pullRequestWatchRepository: noPullRequestWatches(),
     sessionRepository: MockSessionRepository(),
     createProjectInventory: getIt.call<ProjectInventoryService>,

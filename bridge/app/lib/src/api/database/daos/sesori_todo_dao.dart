@@ -76,15 +76,105 @@ class SesoriTodoDao({required AppDatabase database}) extends DatabaseAccessor<Ap
     required String id,
     required SesoriTodoStatus status,
     required String? note,
+    required String? withdrawReason,
     required int settledAt,
+    required int? notifiedAt,
   }) async {
     final statement = update(sesoriTodosTable)
       ..where((row) => row.id.equals(id) & row.status.equalsValue(SesoriTodoStatus.open));
     final rows = await statement.writeReturning(
-      SesoriTodosTableCompanion(status: Value(status), note: Value(note), settledAt: Value(settledAt)),
+      SesoriTodosTableCompanion(
+        status: Value(status),
+        note: Value(note),
+        withdrawReason: Value(withdrawReason),
+        settledAt: Value(settledAt),
+        notifiedAt: Value(notifiedAt),
+      ),
     );
     return rows.firstOrNull;
   }
+
+  /// Sets the question of the open To-do [id] to [question], asked at
+  /// [askedAt], replacing any earlier one and its answer, and numbers it one
+  /// past the last. Returns the updated row, or null when no open To-do has
+  /// that id.
+  Future<SesoriTodoDto?> askOpen({required String id, required String question, required int askedAt}) async {
+    final statement = update(sesoriTodosTable)
+      ..where((row) => row.id.equals(id) & row.status.equalsValue(SesoriTodoStatus.open));
+    final rows = await statement.writeReturning(
+      SesoriTodosTableCompanion.custom(
+        question: Variable(question),
+        askedAt: Variable(askedAt),
+        questionRevision:
+            coalesce([sesoriTodosTable.questionRevision, const Constant<int>(0)]) + const Constant<int>(1),
+        questionNotifiedAt: const Constant<int>(null),
+        answeredAt: const Constant<int>(null),
+        reply: const Constant<String>(null),
+      ),
+    );
+    return rows.firstOrNull;
+  }
+
+  /// Stamps the open To-do [id] updated at [updatedAt] and writes the given
+  /// fields; a null one stays as it is. Returns whether it did.
+  Future<bool> updateOpen({
+    required String id,
+    required String? details,
+    required String? summary,
+    required int updatedAt,
+    required int? answeredAt,
+    required String? reply,
+  }) async {
+    final statement = update(sesoriTodosTable)
+      ..where((row) => row.id.equals(id) & row.status.equalsValue(SesoriTodoStatus.open));
+    final written = await statement.write(
+      SesoriTodosTableCompanion(
+        details: Value.absentIfNull(details),
+        summary: Value.absentIfNull(summary),
+        updatedAt: Value(updatedAt),
+        answeredAt: Value.absentIfNull(answeredAt),
+        reply: Value.absentIfNull(reply),
+      ),
+    );
+    return written == 1;
+  }
+
+  /// [profileId]'s open To-dos with a question Sesori has neither heard nor
+  /// answered, oldest question first.
+  Future<List<SesoriTodoDto>> listUnnotifiedQuestions({required String profileId}) {
+    return (select(sesoriTodosTable)
+          ..where((row) => row.profileId.equals(profileId) & _unnotifiedQuestion(row: row))
+          ..orderBy([(row) => OrderingTerm.asc(row.askedAt), (row) => OrderingTerm.asc(row.id)]))
+        .get();
+  }
+
+  /// The profiles with an open To-do whose question Sesori has not heard.
+  Future<List<String>> listUnnotifiedQuestionProfileIds() async {
+    final query = selectOnly(sesoriTodosTable, distinct: true)
+      ..addColumns([sesoriTodosTable.profileId])
+      ..where(_unnotifiedQuestion(row: sesoriTodosTable));
+    return [for (final row in await query.get()) ?row.read(sesoriTodosTable.profileId)];
+  }
+
+  /// Stamps question [questionRevision] of To-do [id] as told; a newer
+  /// question stays unstamped.
+  Future<void> markQuestionNotified({
+    required String id,
+    required int questionRevision,
+    required int notifiedAt,
+  }) async {
+    final statement = update(sesoriTodosTable)
+      ..where(
+        (row) => row.id.equals(id) & row.questionRevision.equals(questionRevision) & row.questionNotifiedAt.isNull(),
+      );
+    await statement.write(SesoriTodosTableCompanion(questionNotifiedAt: Value(notifiedAt)));
+  }
+
+  static Expression<bool> _unnotifiedQuestion({required $SesoriTodosTableTable row}) =>
+      row.status.equalsValue(SesoriTodoStatus.open) &
+      row.question.isNotNull() &
+      row.answeredAt.isNull() &
+      row.questionNotifiedAt.isNull();
 
   static Expression<bool> _unnotified({required $SesoriTodosTableTable row}) =>
       row.status.equalsValue(SesoriTodoStatus.open).not() & row.notifiedAt.isNull();

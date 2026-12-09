@@ -513,7 +513,7 @@ These PRs are almost all deletions, and several are well over 1,500 lines (`sess
     - Quota auto-continue is on by default for Sesori and its agents, counted against the daily cap, with one global switch.
     - Edit and resend in Sesori's chat is allowed only until Sesori has acted on the message.
     - The last two calls were answered later: Sesori tools in plain harness sessions (Q2 on page 4) and direct stop/pause of agents (25b on page 2).
-  - **No 1.x feature is removed without the user's explicit yes for that feature** (2026-12-09). Removal PRs can be built, but each merges only once Sesori confirms every feature it removes. Fork is approved.
+  - **No 1.x feature is removed without the user's explicit yes for that feature** (2026-12-09). Removal PRs can be built, but each merges only once Sesori confirms every feature it removes. Fork and the send-to-session UI are approved (2026-12-09).
   - **Page 1/4 answers (home, sessions, projects; 2026-12-09)**, by audit number:
     - Drop: 1 (session-list home, unread), 2 (New session), 3 (worktree option), 4 (Projects), 6 (session picker and search), 7 (pins), 8 (rename), 9 (archive, unarchive, delete, Archived).
     - 10 Adapt: Sesori gets a `retire_agent` tool.

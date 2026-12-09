@@ -6,7 +6,6 @@ import "package:sesori_auth/sesori_auth.dart";
 import "../api/storage/composer_draft_storage.dart";
 import "../foundation/models/composer/composer_attachment.dart";
 import "../foundation/models/composer/composer_draft.dart";
-import "../foundation/models/composer/restored_composer.dart";
 
 /// What a new-session composer holds besides its text: the images and files it
 /// staged, and the name of the command it staged.
@@ -19,11 +18,7 @@ class ComposerDraftRepository({
 }) {
   late final StreamSubscription<AuthState> _authStates;
 
-  /// Attachments handed to sessions whose page has not opened yet; see
-  /// [handOverForSession]. Their bytes are never persisted.
-  final Map<String, List<ComposerAttachment>> _handedOverAttachments = {};
-
-  /// See [keepForNewSession]. Like the attachments above, never persisted.
+  /// See [keepForNewSession]. Never persisted.
   KeptNewSessionComposer? _keptForNewSession;
 
   final StreamController<String> _appended = StreamController.broadcast();
@@ -35,7 +30,6 @@ class ComposerDraftRepository({
     _authStates = _authSession.authStateStream.listen((state) {
       if (state is! AuthUnauthenticated) return;
       _storage.clearAll();
-      _handedOverAttachments.clear();
       _keptForNewSession = null;
     });
   }
@@ -59,14 +53,6 @@ class ComposerDraftRepository({
 
   void clearForSession({required String sessionId}) => _storage.clear(key: sessionId);
 
-  /// Gives [sessionId]'s composer what [restored] holds, before its page
-  /// opens: the text becomes its draft, and the attachments wait for
-  /// [takeHandedOverAttachments], once.
-  void handOverForSession({required String sessionId, required RestoredComposer restored}) {
-    saveForSession(sessionId: sessionId, draft: restored.draft);
-    if (restored.attachments.isNotEmpty) _handedOverAttachments[sessionId] = restored.attachments;
-  }
-
   /// Adds [text] on its own line after what [sessionId]'s draft holds, such
   /// as a question started on another page. An open composer shows it through
   /// [appended].
@@ -87,10 +73,6 @@ class ComposerDraftRepository({
 
   /// The sessions whose draft [appendToSession] changed.
   Stream<String> get appended => _appended.stream;
-
-  /// The attachments handed over to [sessionId], once; empty when none were.
-  List<ComposerAttachment> takeHandedOverAttachments({required String sessionId}) =>
-      _handedOverAttachments.remove(sessionId) ?? const [];
 
   void clearForNewSession() => _storage.clear(key: newSessionIdentity);
 

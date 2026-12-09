@@ -64,7 +64,7 @@ void main() {
       await connectionStatus.close();
     });
 
-    test("a harness that declares fork loads as supporting fork", () async {
+    test("a harness that declares only fork offers no edit", () async {
       connectionStatus.add(connectedStatus);
       _stubRepositorySnapshot(repository: repository);
       service = SessionDetailLoadService(
@@ -92,7 +92,6 @@ void main() {
       final result = await _load(service: service, projectId: "project-1");
 
       final snapshot = (result as SessionDetailLoadResultLoaded).snapshot;
-      expect(snapshot.supportsFork, isTrue);
       expect(snapshot.supportsRewind, isFalse);
     });
 
@@ -112,7 +111,6 @@ void main() {
       expect(loaded.snapshot.isArchived, isFalse);
       expect(loaded.snapshot.supportsPromptAttachments, isTrue);
       expect(loaded.snapshot.supportsRewind, isTrue);
-      expect(loaded.snapshot.supportsFork, isFalse);
       verify(() => pluginRepository.listPlugins()).called(1);
       verify(
         () => repository.loadSessionOptions(
