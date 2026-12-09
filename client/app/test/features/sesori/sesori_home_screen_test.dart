@@ -83,9 +83,10 @@ void main() {
   late _MockProjectListCubit projects;
   late _MutableConnectionOverlayCubit overlay;
   late _MockInboxCubit inbox;
+  late _MockSesoriHomeCubit home;
 
   setUp(() {
-    final home = _MockSesoriHomeCubit();
+    home = _MockSesoriHomeCubit();
     homeStates = StreamController<SesoriHomeState>();
     addTearDown(homeStates.close);
     whenListen(
@@ -214,6 +215,21 @@ void main() {
       expect(find.text("session-route /sessions/project-1/session-1"), findsOneWidget);
     });
   }
+
+  testWidgets("a failed load's Try again reloads Sesori and a failed project list", (tester) async {
+    when(home.refresh).thenAnswer((_) async {});
+    when(projects.refreshIfFailed).thenAnswer((_) async {});
+    await tester.pumpWidget(app);
+    homeStates.add(const SesoriHomeState.loadFailed());
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    await tester.tap(find.text("Try again"));
+    await tester.pump();
+
+    verify(home.refresh).called(1);
+    verify(projects.refreshIfFailed).called(1);
+  });
 
   testWidgets("with no computer ever paired, the setup checklist shows under the computer and Settings", (
     tester,

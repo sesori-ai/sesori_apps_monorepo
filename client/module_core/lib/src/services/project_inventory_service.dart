@@ -445,8 +445,8 @@ class ProjectInventoryService({
   int _failedLoadRetryCount = 0;
 
   /// Reloads after [failedLoadRetryDelays]'s next wait, if the list is still
-  /// failed then; after the last one the list stays failed until the connection
-  /// changes or someone refreshes.
+  /// failed and the bridge connected then; after the last one the list stays
+  /// failed until the connection changes or someone refreshes.
   void _scheduleFailedLoadRetry() {
     _failedLoadRetry?.cancel();
     final delay = failedLoadRetryDelays.elementAtOrNull(_failedLoadRetryCount);
@@ -454,8 +454,9 @@ class ProjectInventoryService({
     _failedLoadRetryCount++;
     _failedLoadRetry = Timer(delay, () {
       _failedLoadRetry = null;
-      if (_state.isClosed || state is! ProjectListFailed) return;
-      unawaited(_fetchProjects(silent: false, catalogRefresh: false));
+      // Any other status reloads by itself once it turns connected.
+      if (_connectionService.currentStatus is! ConnectionConnected) return;
+      unawaited(_retryFailedLoad());
     });
   }
 
@@ -465,10 +466,23 @@ class ProjectInventoryService({
     _failedLoadRetryCount = 0;
   }
 
-  /// Reloads a failed list now; does nothing otherwise.
+  /// Reloads a failed list through the shared silent refresh, so an automatic
+  /// retry and a manual one join the same request instead of superseding each
+  /// other. A failure schedules the next automatic retry unless one is pending.
+  Future<void> _retryFailedLoad() async {
+    if (_state.isClosed || state is! ProjectListFailed) return;
+    final outcome = await _refreshProjects(force: false, catalogRefresh: false);
+    if (outcome != _ProjectFetchOutcome.failed || _state.isClosed || state is! ProjectListFailed) return;
+    if (_failedLoadRetry == null) _scheduleFailedLoadRetry();
+  }
+
+  /// Reloads a failed list now, in place of the pending automatic retry; does
+  /// nothing otherwise.
   Future<void> refreshIfFailed() async {
     if (state is! ProjectListFailed) return;
-    await refreshProjects();
+    _failedLoadRetry?.cancel();
+    _failedLoadRetry = null;
+    await _retryFailedLoad();
   }
 
   /// In-flight silent refresh, used for coalescing.

@@ -195,6 +195,19 @@ void main() {
   final toggle = find.byKey(const Key("desktop-sesori-panel-toggle"));
   double chatWidth(WidgetTester tester) => tester.getSize(chat).width;
 
+  testWidgets("a failed load's Try again reloads Sesori and a failed project list", (tester) async {
+    whenListen(home, homeStates.stream, initialState: const SesoriHomeState.loadFailed());
+    when(home.refresh).thenAnswer((_) async {});
+    when(projectList.refreshIfFailed).thenAnswer((_) async {});
+    await pumpPage(tester);
+
+    await tester.tap(find.text("Try again"));
+    await tester.pump();
+
+    verify(home.refresh).called(1);
+    verify(projectList.refreshIfFailed).called(1);
+  });
+
   for (final (name, homeState) in [
     ("while Sesori loads", const SesoriHomeState.loading()),
     ("once Sesori's chat has loaded", const SesoriHomeState.chat(profile: profile, counts: null)),

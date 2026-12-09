@@ -696,6 +696,68 @@ void main() {
       });
     });
 
+    test("a manual retry held open replaces the pending automatic one, and its list lands", () {
+      fakeAsync((async) {
+        final held = Completer<ApiResponse<Projects>>();
+        var calls = 0;
+        when(() => mockProjectRepository.listProjects()).thenAnswer(
+          (_) => ++calls == 1 ? Future.value(ApiResponse.error(ApiError.generic())) : held.future,
+        );
+        final inventory = buildInventory();
+        async.flushMicrotasks();
+        expect(inventory.state, isA<ProjectListFailed>());
+
+        unawaited(inventory.refreshIfFailed());
+        async.flushMicrotasks();
+        async.elapse(const Duration(hours: 1));
+        expect(calls, 2);
+
+        held.complete(ApiResponse.success(Projects(data: [projectA])));
+        async.flushMicrotasks();
+        expect(inventory.state, isA<ProjectListLoaded>());
+        expect(calls, 2);
+      });
+    });
+
+    test("a manual retry joins an automatic one already in flight instead of superseding it", () {
+      fakeAsync((async) {
+        final held = Completer<ApiResponse<Projects>>();
+        var calls = 0;
+        when(() => mockProjectRepository.listProjects()).thenAnswer(
+          (_) => ++calls == 1 ? Future.value(ApiResponse.error(ApiError.generic())) : held.future,
+        );
+        final inventory = buildInventory();
+        async.flushMicrotasks();
+
+        async.elapse(failedLoadRetryDelays.first);
+        expect(calls, 2);
+        var manualDone = false;
+        unawaited(inventory.refreshIfFailed().then((_) => manualDone = true));
+        async.flushMicrotasks();
+        expect(calls, 2);
+
+        held.complete(ApiResponse.success(Projects(data: [projectA])));
+        async.flushMicrotasks();
+        expect(manualDone, isTrue);
+        expect(inventory.state, isA<ProjectListLoaded>());
+        async.elapse(const Duration(hours: 1));
+        expect(calls, 2);
+      });
+    });
+
+    test("the automatic retry waits for a connected bridge", () {
+      fakeAsync((async) {
+        statusController.add(const ConnectionStatus.connectionLost(config: _connectionConfig));
+        when(() => mockProjectRepository.listProjects()).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+        final inventory = buildInventory();
+        async.flushMicrotasks();
+        expect(inventory.state, isA<ProjectListFailed>());
+
+        async.elapse(const Duration(hours: 1));
+        verify(() => mockProjectRepository.listProjects()).called(1);
+      });
+    });
+
     test("refreshIfFailed reloads a failed list and leaves a loaded one alone", () async {
       var calls = 0;
       when(() => mockProjectRepository.listProjects()).thenAnswer(
