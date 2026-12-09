@@ -114,14 +114,13 @@ class LegacyTaskAdoptionService({
     final tasks = await _tasks.listUncompleted();
     if (tasks.isEmpty) return nothing;
     final setUpAt = profiles.map((profile) => profile.createdAt).reduce((a, b) => a.isBefore(b) ? a : b);
-    // An earlier build turned each task it adopted off, stamping it and its
-    // duty with the same instant, whatever the duty was renamed or reworded
-    // to since. A task the user turned back on in a v1.16 app no longer
-    // matches and is adopted again: a rare duplicate, never a lost task.
-    final dutyCreatedAts = {
+    // The duties an earlier build may have adopted a task into, each of
+    // which stands for at most one task.
+    final adoptedBefore = [
       for (final listed in profiles)
-        for (final duty in await _duties.ofProfile(profileId: listed.id)) duty.createdAt,
-    };
+        for (final duty in await _duties.ofProfile(profileId: listed.id))
+          if (duty.template.summary?.startsWith("$_origin: ") ?? false) duty,
+    ];
     final now = _clock.now();
     var count = 0;
     var alreadyAdopted = 0;
@@ -131,7 +130,9 @@ class LegacyTaskAdoptionService({
       final name = _unframed(
         text: _cut(text: definition.name.trim(), max: DutyService.maxNameLength),
       );
-      if (!task.enabled && dutyCreatedAts.contains(task.updatedAt)) {
+      final duty = _dutyAdoptedBefore(task: task, duties: adoptedBefore);
+      if (duty != null) {
+        adoptedBefore.remove(duty);
         await _tasks.delete(taskId: task.id);
         if (task.targetSessionId case final sessionId?) targetSessionIds.add(sessionId);
         alreadyAdopted++;
@@ -153,6 +154,30 @@ class LegacyTaskAdoptionService({
       "deleted $alreadyAdopted adopted before",
     );
     return (count: count, alreadyAdopted: alreadyAdopted, targetSessionIds: targetSessionIds);
+  }
+
+  /// The duty an earlier build made of [task], if [duties] holds one.
+  ///
+  /// That build turned each task it adopted off, stamping the task and its
+  /// duty with the same instant, and gave the duty the task's schedule and
+  /// prompt. A duty must match on all of them, so an unrelated duty made at
+  /// the same instant never passes for the task's own. A task whose duty was
+  /// since rescheduled or reworded, or that the user turned back on in a
+  /// v1.16 app, no longer matches and is adopted again, off if it is off: a
+  /// rare duplicate, never a lost task.
+  static SesoriDuty? _dutyAdoptedBefore({required ScheduledTaskRecord task, required List<SesoriDuty> duties}) {
+    if (task.enabled) return null;
+    final definition = task.definition;
+    final cadence = DutyCadence.scheduled(schedule: definition.schedule, timeZone: definition.timeZone);
+    final details = switch (_promptText(prompt: definition.prompt)) {
+      final text? => _cut(text: text, max: WorkListService.maxDetailsLength),
+      null => null,
+    };
+    return duties
+        .where(
+          (duty) => duty.createdAt == task.updatedAt && duty.cadence == cadence && duty.template.details == details,
+        )
+        .firstOrNull;
   }
 
   Future<void> _adoptOne({

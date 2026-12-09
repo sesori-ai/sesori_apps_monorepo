@@ -560,18 +560,18 @@ void main() {
       nextDueAt: DateTime.utc(2026, 12, 8, 7),
       now: adoptedAt.add(const Duration(hours: 1)),
     );
-    for (final name in ["Daily review (renamed)", "Deploy"]) {
+    for (final (name, details) in [("Daily review (renamed)", "Review."), ("Deploy", "Deploy.")]) {
       await duties.create(
         profileId: profileId,
         ownerAgentId: null,
         name: name,
         label: null,
         cadence: const DutyCadence.scheduled(schedule: _daily, timeZone: "Europe/Bucharest"),
-        template: const WorkTemplate(
+        template: WorkTemplate(
           name: "Earlier",
           summary: "Was a scheduled task: ran in /work/app with claude, a new session each run.",
-          details: null,
-          subtasks: [],
+          details: details,
+          subtasks: const [],
           command: null,
         ),
         enabled: true,
@@ -600,6 +600,79 @@ void main() {
     expect(adopted.where((duty) => !duty.enabled).map((duty) => duty.name), ["Review"]);
     expect(adopted.where((duty) => duty.name == "Deploy"), hasLength(2));
     expect(await service.adoptPending(), isFalse);
+  });
+
+  test("a paused task that only shares its instant with other duties gets its own duty before it goes", () async {
+    final at = setUpAt.add(const Duration(minutes: 1));
+    // A duty the user made, and one an earlier build adopted from another
+    // task, both at the instant a never-adopted task was paused.
+    for (final (summary, details) in [
+      (null, "Review."),
+      ("Was a scheduled task: ran in /work/app with claude, a new session each run.", "Something else."),
+    ]) {
+      await duties.create(
+        profileId: profileId,
+        ownerAgentId: null,
+        name: "Unrelated",
+        label: null,
+        cadence: const DutyCadence.scheduled(schedule: _daily, timeZone: "Europe/Bucharest"),
+        template: WorkTemplate(
+          name: "Unrelated",
+          summary: summary,
+          details: details,
+          subtasks: const [],
+          command: null,
+        ),
+        enabled: true,
+        nextDueAt: DateTime.utc(2026, 12, 8, 7),
+        needsReassignment: false,
+        now: at,
+      );
+    }
+    final paused = await addTask(
+      name: "Review",
+      approvalMode: TaskApprovalMode.approveAll,
+      createdAt: setUpAt.subtract(const Duration(days: 1)),
+    );
+    await tasks.setEnabled(taskId: paused.id, enabled: false, nextDueAt: null, now: at);
+
+    expect(await service.adoptPending(), isTrue);
+    expect(await tasks.listUncompleted(), isEmpty);
+    final review = (await duties.ofProfile(profileId: profileId)).where((duty) => duty.name == "Review").single;
+    expect(review.enabled, isFalse);
+    expect(review.template.details, "Review.");
+  });
+
+  test("a task whose earlier duty was reworded since is adopted again rather than lost", () async {
+    final adoptedAt = setUpAt.add(const Duration(minutes: 1));
+    final turnedOff = await addTask(
+      name: "Review",
+      approvalMode: TaskApprovalMode.approveAll,
+      createdAt: setUpAt.subtract(const Duration(days: 1)),
+    );
+    await tasks.setEnabled(taskId: turnedOff.id, enabled: false, nextDueAt: null, now: adoptedAt);
+    await duties.create(
+      profileId: profileId,
+      ownerAgentId: null,
+      name: "Review",
+      label: null,
+      cadence: const DutyCadence.scheduled(schedule: _daily, timeZone: "Europe/Bucharest"),
+      template: const WorkTemplate(
+        name: "Review",
+        summary: "Was a scheduled task: ran in /work/app with claude, a new session each run.",
+        details: "Review, and be thorough.",
+        subtasks: [],
+        command: null,
+      ),
+      enabled: true,
+      nextDueAt: DateTime.utc(2026, 12, 8, 7),
+      needsReassignment: false,
+      now: adoptedAt,
+    );
+
+    expect(await service.adoptPending(), isTrue);
+    expect(await tasks.listUncompleted(), isEmpty);
+    expect(await duties.ofProfile(profileId: profileId), hasLength(2));
   });
 
   test("an overdue task that skips missed times starts at its next time from now", () async {
