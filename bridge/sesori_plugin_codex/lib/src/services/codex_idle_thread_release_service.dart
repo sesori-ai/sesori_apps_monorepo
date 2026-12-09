@@ -153,12 +153,18 @@ class CodexIdleThreadReleaseService({
     try {
       terminals = await _sessionService.backgroundTerminals(threadId: threadId);
     } on Object catch (error, stackTrace) {
+      if (connection != _connection) return PluginSessionRelease.notHeld;
       // Without the list a release could kill a background command, so the
       // thread is kept for another idle timeout.
       Log.w("[codex] kept idle thread $threadId: listing its background terminals failed", error, stackTrace);
       noteActivity(threadId: threadId);
       return PluginSessionRelease.kept;
     }
+    // The connection may have dropped while Codex answered, which clears every
+    // activity mark; an answer from the old app-server must not change the
+    // new connection's state. The thread is not loaded on a newer connection;
+    // its next turn resumes it.
+    if (connection != _connection) return PluginSessionRelease.notHeld;
     switch (terminals) {
       case CodexBackgroundTerminals.running:
         noteActivity(threadId: threadId);
@@ -174,10 +180,7 @@ class CodexIdleThreadReleaseService({
       case CodexBackgroundTerminals.none:
         break;
     }
-    // A turn, prompt or event may have arrived while Codex answered, or the
-    // connection may have dropped, which clears every activity mark.
-    // The thread is not loaded on a newer connection; its next turn resumes it.
-    if (connection != _connection) return PluginSessionRelease.notHeld;
+    // A turn, prompt or event may have arrived while Codex answered.
     if ((afterIdleTimeout && !_isIdle(threadId: threadId)) || holdsWork(threadId: threadId)) {
       return PluginSessionRelease.kept;
     }
