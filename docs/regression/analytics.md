@@ -213,8 +213,6 @@ account against a real property.
 - `side_question_asked` fires more than once for one ask, fires for an ask the app never sent, or carries anything
   beyond `harness` and `outcome`.
 - `session_message_edited` fires for an edit the app never sent, or carries anything beyond `harness` and `outcome`.
-- This app sends `session_forked`.
-- This app sends `session_sent_to_session`.
 - `question_page_finished` fires for a Submit or dismiss the bridge didn't confirm, fires twice for one page on one
   surface, or carries anything beyond `outcome`, `question_count` and `has_images`.
 - `scheduled_task_saved` fires for a refused or failed save, or carries anything beyond its pinned parameters.
