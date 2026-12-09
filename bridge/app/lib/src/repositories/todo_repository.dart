@@ -125,7 +125,8 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
   /// question, with [reply] when given. While a question is open the update
   /// must name it by [questionRevision], so an answer Sesori wrote for an
   /// earlier question leaves a newer one open; with none open it names none,
-  /// or the one already answered.
+  /// or the one already answered, but then appends nothing, so a retried
+  /// answer does not append twice.
   /// The details stay within [maxDetailsLength]. All is checked against the
   /// row this transaction writes, so concurrent updates cannot pass the
   /// checks together. No earlier version is kept.
@@ -152,6 +153,10 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
         // Naming the question already answered changes nothing about it.
         case (null, final named?) when named != row.questionRevision:
           return const TodoUpdateRefused(reason: TodoUpdateRefusal.questionNotOpen);
+        // A retried answer whose first try landed would append its text
+        // twice.
+        case (null, _?) when details is TodoDetailsAppended:
+          return const TodoUpdateRefused(reason: TodoUpdateRefusal.questionAnswered);
         case _:
           break;
       }

@@ -62,6 +62,10 @@ enum InboxRefusal() {
 
   /// The update names a question, but none about the To-do is open.
   todoQuestionNotOpen,
+
+  /// The update appends and names the question already answered, likely a
+  /// retry of the answer.
+  todoQuestionAnswered,
   summaryTooLong,
   replyTooLong,
 
@@ -354,6 +358,7 @@ class InboxService({
           TodoUpdateRefusal.noOpenQuestion => InboxRefusal.noTodoQuestion,
           TodoUpdateRefusal.questionChanged => InboxRefusal.todoQuestionChanged,
           TodoUpdateRefusal.questionNotOpen => InboxRefusal.todoQuestionNotOpen,
+          TodoUpdateRefusal.questionAnswered => InboxRefusal.todoQuestionAnswered,
         },
       ),
     };

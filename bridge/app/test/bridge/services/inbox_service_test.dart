@@ -1118,12 +1118,13 @@ void main() {
         (await service.inbox(profileId: seo.profileId)).todos.single.question,
         isA<SesoriInboxTodoQuestionAsked>(),
       );
-      final answered = await update({
-        "append_details": "Open the console at example.com",
-        "reply": "Steps added",
-        "question_revision": 2,
-      });
+      final answer = {"append_details": "Open the console at example.com", "question_revision": 2};
+      final answered = await update({...answer, "reply": "Steps added"});
       expect(answered, isA<SesoriToolSuccess>(), reason: answered.text);
+      // A retry after a lost response does not append the steps twice.
+      expect((await update(answer)).text, contains("this append was not repeated"));
+      final details = (await service.inbox(profileId: seo.profileId)).todos.single.details;
+      expect("Open the console".allMatches(details), hasLength(1));
       var wire = (await service.inbox(profileId: seo.profileId)).todos.single;
       expect(
         wire.question,

@@ -105,4 +105,8 @@ enum TodoUpdateRefusal() {
   /// The update names a question, but none is open and it is not the one
   /// already answered.
   questionNotOpen,
+
+  /// The update appends and names the question already answered: most likely
+  /// a retry of the answer that already appended.
+  questionAnswered,
 }

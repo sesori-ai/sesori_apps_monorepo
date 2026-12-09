@@ -230,6 +230,9 @@ class InboxToolGroup({required final InboxService _inbox}) implements SesoriTool
         "That To-do's open question is not the one you named: the user asked a newer one, or you named none while "
             "one is open. Nothing changed. Read it with list_todos and update again with its question_revision.",
       InboxRefusal.todoQuestionNotOpen => "No question is open on this To-do; omit question_revision. Nothing changed.",
+      InboxRefusal.todoQuestionAnswered =>
+        "That question is already answered, so an earlier update_todo already made its change; this append was not "
+            "repeated. Check the To-do with list_todos, and omit question_revision to add more.",
       InboxRefusal.summaryTooLong => "summary is longer than ${InboxService.maxTodoSummaryLength} characters.",
       InboxRefusal.replyTooLong => "reply is longer than ${InboxService.maxTodoReplyLength} characters.",
       // Only the user's ask route refuses a question; no tool takes one.
