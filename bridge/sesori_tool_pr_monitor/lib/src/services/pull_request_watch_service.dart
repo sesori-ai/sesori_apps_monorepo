@@ -237,7 +237,7 @@ class PullRequestWatchService({
   }
 
   /// Applies [autoMerge] once the user allows it, then tells [sessionId] the
-  /// answer. The card described [shown]: timings may change meanwhile, but if
+  /// answer. The card described [shown]: timings and reply logins may change meanwhile, but if
   /// the auto-merge settings did, the Allow no longer matches and is dropped.
   Future<void> _applyAnswer({
     required String sessionId,
@@ -261,6 +261,7 @@ class PullRequestWatchService({
                     quietMinutes: shown.quietMinutes,
                     ciWaitMinutes: shown.ciWaitMinutes,
                     idleReminderMinutes: shown.idleReminderMinutes,
+                    replyLogins: shown.replyLogins,
                   ) !=
                   shown;
               return outdated ? config : autoMerge.appliedTo(config: config);

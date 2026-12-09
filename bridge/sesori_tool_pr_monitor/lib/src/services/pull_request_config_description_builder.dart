@@ -1,5 +1,6 @@
 import "../models/pull_request_target.dart";
 import "../repositories/models/pull_request_monitor_config.dart";
+import "../repositories/models/pull_request_snapshot.dart" show sesoriReplyPrefix;
 import "models/pull_request_approval_answer.dart";
 import "models/pull_request_config_change.dart";
 
@@ -98,8 +99,8 @@ class const PullRequestConfigDescriptionBuilder() {
     final replyAccounts = ["the local GitHub account", ...config.replyLogins].join(", ");
     return "Auto-merge by default: ${_onOff(enabled: config.autoMerge)}"
         "${overrides.isEmpty ? "" : " (${overrides.join(", ")})"}. Reports wait for ${config.quietMinutes} min of "
-        "quiet, running CI holds them for up to ${config.ciWaitMinutes} min, and $idle. Prefixed replies count as "
-        "answers from $replyAccounts.";
+        "quiet, running CI holds them for up to ${config.ciWaitMinutes} min, and $idle. Replies starting with "
+        "$sesoriReplyPrefix count as answers from $replyAccounts.";
   }
 
   String _scope({required PullRequestAutoMergeDefaultChange change}) => switch (change) {

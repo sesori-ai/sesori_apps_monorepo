@@ -8,7 +8,7 @@ import "package:sesori_tool_pr_monitor/src/repositories/pull_request_snapshot_re
 import "package:test/test.dart";
 
 import "../support/fake_command_executor.dart";
-import "../support/pull_request_builders.dart" show readiness;
+import "../support/pull_request_builders.dart" show activity, readiness;
 
 const _target = PullRequestTarget(owner: "octo-org", repo: "widget", number: 42);
 
@@ -310,6 +310,108 @@ void main() {
 
       expect(await summaryAwaits(replyBody: "[Sesori reply] Split."), isFalse);
       expect(await summaryAwaits(replyBody: "Split."), isTrue);
+    });
+
+    group("across polls", () {
+      final feedback = node(id: "feedback", login: "reviewer", type: "User", body: "Rename it.");
+      final botReply = node(id: "reply", login: "sesori-bot", type: "Bot", body: "[Sesori reply] Renamed.");
+
+      Map<String, Object?> at({required Map<String, Object?> comment, required String createdAt}) => {
+        ...comment,
+        "createdAt": createdAt,
+      };
+
+      /// Fetches a PR where one review thread and the issue comments both
+      /// hold [comments], in order.
+      Future<PullRequestSnapshot> fetchWith({required List<Map<String, Object?>> comments}) {
+        executor.enqueueStdout(
+          stdout: _pullRequestJson(
+            statusCheckRollup: null,
+            commentsTotal: comments.length,
+            mergeable: "MERGEABLE",
+            comments: [
+              for (final comment in comments) {...comment, "id": "IC_${comment["id"]}"},
+            ],
+            threads: [
+              {
+                "id": "T",
+                "isResolved": false,
+                "path": "lib/a.dart",
+                "line": 1,
+                "originalLine": 1,
+                "comments": {
+                  "nodes": [
+                    for (final comment in comments) {...comment, "id": "TC_${comment["id"]}"},
+                  ],
+                },
+              },
+            ],
+          ),
+        );
+        return fetch();
+      }
+
+      bool invalidates({required PullRequestSnapshot previous, required PullRequestSnapshot next}) =>
+          readiness.hasReadinessInvalidation(
+            previous: previous,
+            next: next,
+            lastDefiniteMergeable: PullRequestMergeable.mergeable,
+          );
+
+      test("a prefixed bot reply keeps a ready label, and an unprefixed bot comment withdraws it", () async {
+        final marked = await fetchWith(
+          comments: [at(comment: feedback, createdAt: "2026-11-20T11:00:00Z")],
+        );
+        final replied = await fetchWith(
+          comments: [
+            at(comment: feedback, createdAt: "2026-11-20T11:00:00Z"),
+            at(comment: botReply, createdAt: "2026-11-20T12:00:00Z"),
+          ],
+        );
+        final botComment = node(id: "bot_comment", login: "sesori-bot", type: "Bot", body: "Looks wrong.");
+        final botCommented = await fetchWith(
+          comments: [
+            at(comment: feedback, createdAt: "2026-11-20T11:00:00Z"),
+            at(comment: botReply, createdAt: "2026-11-20T12:00:00Z"),
+            at(comment: botComment, createdAt: "2026-11-20T13:00:00Z"),
+          ],
+        );
+
+        expect(activity.hasAddedRelevantComment(previous: marked.issueComments, next: replied.issueComments), isFalse);
+        expect(readiness.hasAcknowledgementRegression(previous: marked, next: replied), isFalse);
+        expect(invalidates(previous: marked, next: replied), isFalse);
+
+        expect(
+          activity.hasAddedRelevantComment(previous: replied.issueComments, next: botCommented.issueComments),
+          isTrue,
+        );
+        expect(readiness.hasAcknowledgementRegression(previous: replied, next: botCommented), isTrue);
+        expect(invalidates(previous: replied, next: botCommented), isTrue);
+      });
+
+      test("new reviewer feedback after a prefixed bot reply reopens the thread and withdraws readiness", () async {
+        final replied = await fetchWith(
+          comments: [
+            at(comment: feedback, createdAt: "2026-11-20T11:00:00Z"),
+            at(comment: botReply, createdAt: "2026-11-20T12:00:00Z"),
+          ],
+        );
+        final followUp = node(id: "follow_up", login: "reviewer", type: "User", body: "Also rename the test.");
+        final reviewedAgain = await fetchWith(
+          comments: [
+            at(comment: feedback, createdAt: "2026-11-20T11:00:00Z"),
+            at(comment: botReply, createdAt: "2026-11-20T12:00:00Z"),
+            at(comment: followUp, createdAt: "2026-11-20T13:00:00Z"),
+          ],
+        );
+
+        final before = readiness.assess(snapshot: replied);
+        expect((before.awaitingThreadReplies, before.awaitingUnthreadedReply, before.eligible), (0, false, true));
+        final after = readiness.assess(snapshot: reviewedAgain);
+        expect((after.awaitingThreadReplies, after.awaitingUnthreadedReply, after.eligible), (1, true, false));
+        expect(readiness.hasAcknowledgementRegression(previous: replied, next: reviewedAgain), isTrue);
+        expect(invalidates(previous: replied, next: reviewedAgain), isTrue);
+      });
     });
   });
 

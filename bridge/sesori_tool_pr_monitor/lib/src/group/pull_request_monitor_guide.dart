@@ -103,9 +103,9 @@ Every report says `Ready: YES` or `Ready: NO`.
 - `NO`: keep working, or call `mark_pr_ready` when inspection shows nothing actionable remains.
 
 Sesori marks a PR ready by itself when CI passes or there is none, the PR is definitely mergeable, and a prefixed
-reply from your account or a reply login follows the latest feedback. It ignores the unresolved-thread count, stale change requests,
-pending reviewers and draft state. A new commit, a new relevant comment or review, a CI regression or a conflict
-withdraws readiness; resolving a thread does not.
+reply from your account or a reply login follows the latest feedback. It ignores the unresolved-thread count, stale
+change requests, pending reviewers and draft state. A new commit, a new relevant comment or review, a CI regression or
+a conflict withdraws readiness; resolving a thread does not.
 
 `mark_pr_ready` accepts everything the watch has seen so far and adds the label; only later activity withdraws it.
 Claim the handoff only after it confirms success. With auto-merge on it also makes one squash merge pinned to the
