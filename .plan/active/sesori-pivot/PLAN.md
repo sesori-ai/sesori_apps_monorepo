@@ -534,7 +534,7 @@ These PRs are almost all deletions, and several are well over 1,500 lines (`sess
     - Keep: 43 (command tasks become script duties), 44, 45 (on the PRs entry), 49, 50, 52, 53, 55 (on Sesori's chat).
     - 48 Adapt: the command palette indexes agents, profiles and panel tabs.
     - 51: "restart when idle" goes. After "restart now", the bridge sends a continuation to every agent that was mid-turn (paused agents stay paused), and Sesori's own resume message names the agents that were resumed.
-    - Because 40 is Drop, step 27 has the bridge stop and delete every remaining 1.x task once on update. Each affected profile's orchestrator gets one notice listing them, and the setup-time adoption goes. On a computer with no profile, see the open question under the follow-up answers.
+    - Because 40 is Drop, step 27 has the bridge stop and delete every remaining 1.x task once on update. Each affected profile's orchestrator gets one notice listing them, and the setup-time adoption goes.
   - **Page 4/4 answers (2026-12-09):**
     - Q2 No: sessions outside Sesori get no Sesori MCP tools. 58 (the master and per-group toggles), 72 (`tasks`), 73 (`pages`/send_page) and 74 (the 1.x `wake_ups` group) go. Sesori's and agents' own tools are unaffected, and so is the hand-off tool for feature 5. This replaces step 3's toggle-based grant: non-pivot sessions get no Sesori groups.
     - 56: the YOLO setting goes. Claude Code agents run in its auto mode, and so does any harness with an equivalent. Whatever auto mode refuses reaches the user from the phone, by the same path the 31 forms answer picks. Other harnesses fully auto-approve, by launch flag where possible, otherwise through the bridge. This is its own step, and it replaces the YOLO launch override that Decisions and steps 3 and 5 give agents.
@@ -546,7 +546,6 @@ These PRs are almost all deletions, and several are well over 1,500 lines (`sess
     - 22: Sesori's chat composer gets a model and effort picker, as in 1.x. Agents' models change both by a Sesori tool (`update_agent`) and by a picker on the agent page.
     - 31: harness questions, permissions and forms in agent sessions go to Sesori first. It answers them itself or turns them into an inbox page. What auto mode refuses (56) takes the same path.
     - Every feature is decided except 15, which waits until the user has seen the new Work screen.
-    - Open, for the user: what the bridge-side drops (the 1.x task deletion for 40, and the outside-session groups 58 and 72–74) do on a computer that has no profile. The Wire decision's v1.16 promise says such users keep their scheduled tasks, the `tasks` group and `send_page`, and with no profile there is no orchestrator to get the notice. Those bridge-side removals don't merge until this is answered.
   - **Remaining work, in order** (rough; each becomes its own plan or plan step when it starts):
     1. 2.0 activation analytics (77), which blocks release. Activation is defined by `session_created_with_message`, which 2.0 never sends, and 2.0 has no events of its own yet.
     2. The tool that reads the computer's recent harness sessions and hands one to an agent (5). Step 25 merges only after it.
