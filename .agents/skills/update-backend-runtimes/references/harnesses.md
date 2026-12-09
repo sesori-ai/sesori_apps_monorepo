@@ -250,7 +250,9 @@ concrete problem can justify a documented temporary hold with a resolution path.
   between versions do not work. For the audit, diff the digest-checked
   `github-copilot-X.Y.Z-<os>-<arch>.tgz` release assets instead: they hold
   readable `cli-main.js`, `changelog.json` and `copilot-sdk/generated/*.d.ts`
-  (verified on 1.0.112 to 1.0.124). The ACP server itself lives in the native
+  (verified on 1.0.112 to 1.0.122; on 2026-12-09, the 1.0.124
+  `darwin-arm64` tgz matched `SHA256SUMS.txt` and held all three, alongside the
+  six managed archives also checked against `SHA256SUMS.txt`). The ACP server itself lives in the native
   `prebuilds/<os>-<arch>/runtime.node`, not in `cli-main.js`. From 1.0.115 its
   ACP method names are no longer literal strings, so check the method surface
   with the network-denied, unauthenticated probe instead: bogus-session calls
@@ -275,8 +277,8 @@ concrete problem can justify a documented temporary hold with a resolution path.
   `COPILOT_PROVIDER_BASE_URL` set to the local test proxy's `/v1` URL,
   `COPILOT_PROVIDER_API_KEY` set to its local key, and `COPILOT_MODEL` set to its
   test model) sends model traffic to the proxy (verified on 1.0.118, 1.0.119,
-  1.0.122 for permission prompts, and 1.0.124 for a stdio MCP tool call and
-  `session/load` replay). Offline mode does not itself stop other traffic, so
+  1.0.122 for permission prompts, and 1.0.124 on macOS arm64 only for a stdio
+  MCP tool call and `session/load` replay). Offline mode does not itself stop other traffic, so
   run it under `env -i` with only those variables, inside the loopback-only
   sandbox above. No probe client is kept in the repository; a short
   newline-delimited JSON-RPC client that sends `initialize`, `session/new` and
