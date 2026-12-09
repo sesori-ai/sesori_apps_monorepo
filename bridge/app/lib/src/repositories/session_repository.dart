@@ -14,6 +14,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
         PluginAbortNotPerformed,
         PluginAbortRejectedSubAgentsRunning,
         PluginActiveSession,
+        PluginAgentModel,
         PluginBranchPointUnavailableException,
         PluginCompactionResult,
         PluginOperationException,
@@ -1047,6 +1048,35 @@ class SessionRepository({
       ),
     );
     return removed ?? false;
+  }
+
+  /// The agent and model [sessionId]'s backend has selected, with a check that
+  /// the plugin generation that read them is still current. Null when the
+  /// plugin is not running or cannot tell. Never starts a stopped backend.
+  Future<({String? agent, AgentModel? model, bool Function() isCurrent})?> readBackendSelection({
+    required String sessionId,
+  }) async {
+    final binding = await _requireBinding(sessionId: sessionId, operation: SessionOperation.getSession);
+    final read = await _runtime.useIfActive(
+      pluginId: binding.pluginId,
+      operation: SessionOperation.getSession,
+      body: (plugin, generation) async =>
+          (selection: await plugin.getSessionSelection(sessionId: binding.backendSessionId), generation: generation),
+    );
+    final selection = read?.selection;
+    if (read == null || selection == null) return null;
+    return (
+      agent: selection.agent,
+      model: switch (selection.model) {
+        PluginAgentModel(:final providerID, :final modelID, :final variant) => AgentModel(
+          providerID: providerID,
+          modelID: modelID,
+          variant: variant,
+        ),
+        null => null,
+      },
+      isCurrent: () => _runtime.isCurrentGeneration(pluginId: binding.pluginId, generation: read.generation),
+    );
   }
 
   /// The backend's current activity time for [session] in epoch milliseconds,

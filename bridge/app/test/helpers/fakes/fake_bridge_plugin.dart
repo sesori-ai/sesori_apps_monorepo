@@ -10,6 +10,16 @@ class FakeBridgePlugin() implements NativeProjectsPluginApi {
 
   Duration? promptCacheLife;
 
+  /// What [getSessionSelection] answers.
+  PluginSessionSelection? sessionSelection;
+  final List<String> sessionSelectionReads = [];
+
+  @override
+  Future<PluginSessionSelection?> getSessionSelection({required String sessionId}) async {
+    sessionSelectionReads.add(sessionId);
+    return sessionSelection;
+  }
+
   @override
   Future<Duration?> getPromptCacheLife({required String sessionId}) async => promptCacheLife;
 

@@ -209,6 +209,9 @@ class OpenCodeV2Service({
   Future<List<PluginMessageWithParts>> getMessages({required String sessionId}) =>
       _repository.getMessages(sessionId: sessionId);
 
+  Future<PluginSessionSelection> getSessionSelection({required String sessionId}) =>
+      _repository.getSessionSelection(sessionId: sessionId);
+
   Future<List<PluginSession>> getSessions({required String projectId}) async =>
       await _repository.getSessions(directory: await _realPath(directory: projectId));
 
@@ -674,10 +677,12 @@ class OpenCodeV2Service({
     if (directory == null) return const [];
     switch (event) {
       case V2SessionStepStarted():
-        return _mapper.mapAssistantStarted(
-          event: event,
-          agentNames: await _repository.getAgentNames(directory: directory),
-        );
+        final agentNames = await _repository.getAgentNames(directory: directory);
+        // Every step repeats its selection; the bridge skips one it already stores.
+        return [
+          ..._mapper.mapAssistantStarted(event: event, agentNames: agentNames),
+          _mapper.mapStepPromptDefaults(event: event, agentNames: agentNames),
+        ];
       case V2SessionAgentSelected():
         return _mapper.mapNotice(
           envelope: envelope,

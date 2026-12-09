@@ -2,6 +2,7 @@ import "package:meta/meta.dart";
 
 import "plugin_project.dart";
 import "plugin_session.dart";
+import "plugin_session_selection.dart";
 
 /// Complete metadata-only catalog for one plugin, grouped by project family.
 ///
@@ -16,6 +17,12 @@ final class const PluginCatalogSnapshot({required final List<PluginProjectCatalo
 final class const PluginProjectCatalogSnapshot({
   required final PluginProject project,
   required final List<PluginSession> sessions,
+
+  /// The agent and model the backend has selected, by session id, for the
+  /// sessions whose backend records them. The import takes them as each
+  /// session's prompt defaults, so a change made in the harness's own UI
+  /// carries over.
+  required final Map<String, PluginSessionSelection> selections,
 });
 
 /// Cooperative cancellation visible to pre-start catalog implementations.

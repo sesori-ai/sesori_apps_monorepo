@@ -126,6 +126,8 @@ void main() {
         parentID: "session-fixture",
         location: const LocationPublicRef(directory: worktree),
         time: api.initialSession.time.copyWith(created: 1, updated: 999),
+        agent: "build",
+        model: const ModelRef(id: "deepseek-flash", providerID: "deepseek", variant: "max"),
       ),
       api.initialSession.copyWith(id: "grandchild", parentID: "child"),
       api.initialSession.copyWith(id: "archived-project-root", projectID: "archived-project"),
@@ -147,6 +149,13 @@ void main() {
     ]);
     expect(family.sessions.map((session) => session.projectID).toSet(), {directory});
     expect(family.sessions[1].directory, worktree);
+    // Only the model: agent display names would need every folder's agents.
+    expect(family.selections["child"]?.agent, isNull);
+    expect(
+      family.selections["child"]?.model,
+      const PluginAgentModel(providerID: "deepseek", modelID: "deepseek-flash", variant: "max"),
+    );
+    expect(api.agentDirectories, isEmpty);
   });
 
   test("skips sessions of archived projects that OpenCode omits from the project list", () async {

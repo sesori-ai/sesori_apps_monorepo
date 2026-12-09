@@ -2,18 +2,24 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../repositories/models/history_window.dart";
 import "../services/chat_history_service.dart";
+import "../services/session_prompt_service.dart";
 import "request_handler.dart";
 
 /// Handles `POST /session/messages` — returns a page of a session's messages,
 /// or the whole transcript when the request carries no limit.
-class GetSessionMessagesHandler({required final ChatHistoryService _chatHistoryService})
-    extends BodyRequestHandler<SessionMessagesRequest, MessageWithPartsResponse> {
+class GetSessionMessagesHandler({
+  required final ChatHistoryService _chatHistoryService,
+  required final SessionPromptService _sessionPromptService,
+}) extends BodyRequestHandler<SessionMessagesRequest, MessageWithPartsResponse> {
   this
     : super(
         method: HttpMethod.post,
         path: "/session/messages",
         fromJson: SessionMessagesRequest.fromJson,
       );
+
+  /// One session read from the harness; longer than that, the open goes ahead.
+  static const _reconcileTimeout = Duration(seconds: 2);
 
   @override
   Future<MessageWithPartsResponse> handle({
@@ -40,10 +46,22 @@ class GetSessionMessagesHandler({required final ChatHistoryService _chatHistoryS
       storedOnly: body.storedOnly,
       backgroundRefresh: body.backgroundRefresh,
     );
+    // Opening reads the newest page, and the agent or model may have changed
+    // in the harness's own UI meanwhile. Reconciled after the page, whose
+    // history import stores the defaults its transcript implies, and answered
+    // with: the client applies the response's defaults last, so the stale
+    // replayed ones would undo the change it just heard of. A stored-only read
+    // must not reach the harness. A slow harness doesn't hold the open: past
+    // the timeout the reconcile still lands, as a change event after this.
+    final reconciled = body.before == null && !body.storedOnly
+        ? await _sessionPromptService
+              .reconcileBackendPromptDefaults(sessionId: sessionId)
+              .timeout(_reconcileTimeout, onTimeout: () => null)
+        : null;
     return MessageWithPartsResponse(
       messages: page.messages,
       nextCursor: page.nextCursor,
-      replayedPromptDefaults: page.replayedPromptDefaults,
+      replayedPromptDefaults: reconciled ?? page.replayedPromptDefaults,
       awaitingHarnessSync: page.awaitingHarnessSync,
       userMessagesBefore: page.userMessagesBefore,
       cannotContinueMessage: page.cannotContinueMessage,

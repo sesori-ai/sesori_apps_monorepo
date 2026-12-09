@@ -16,6 +16,7 @@ import "models/plugin_queued_prompt.dart";
 import "models/plugin_session.dart";
 import "models/plugin_session_options.dart";
 import "models/plugin_session_readiness.dart";
+import "models/plugin_session_selection.dart";
 import "models/plugin_session_status.dart";
 import "models/plugin_session_variant.dart";
 import "plugin_permission_reply.dart";
@@ -241,6 +242,14 @@ sealed class BridgePluginApi() {
   /// without a queue has nothing to cancel. False does not confirm cancellation:
   /// an already-dispatched entry is still governed by the running turn.
   Future<bool> cancelQueuedPrompt({required String sessionId, required String promptId}) async => false;
+
+  /// The agent and model the backend has selected for [sessionId], which a
+  /// user can change in the harness's own UI without a turn the bridge sees.
+  /// The bridge reads this when a session is opened, only while the plugin
+  /// runs, so it must be one cheap read with no backend mutation.
+  ///
+  /// The default is null: the plugin cannot tell cheaply.
+  Future<PluginSessionSelection?> getSessionSelection({required String sessionId}) async => null;
 
   /// Stops the session's in-progress work. [subAgents] scopes the stop for
   /// plugins whose sessions run sub-agents; every other plugin ignores it and

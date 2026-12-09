@@ -1257,7 +1257,7 @@ class Orchestrator({
         GetChildSessionsHandler(sessionRepository: sessionRepository, sessionViews: sessionViews),
         GetSessionHandler(sessionViews: sessionViews, sessionRepository: sessionRepository),
         GetSessionAttachmentHandler(chatHistoryService: chatHistoryService),
-        GetSessionMessagesHandler(chatHistoryService: chatHistoryService),
+        GetSessionMessagesHandler(chatHistoryService: chatHistoryService, sessionPromptService: sessionPromptService),
         GetSessionMessagesThroughHandler(chatHistoryService: chatHistoryService),
         GetSessionPromptIndexHandler(chatHistoryService: chatHistoryService),
         SearchSessionPromptsHandler(chatHistoryService: chatHistoryService),
