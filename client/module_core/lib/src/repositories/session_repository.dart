@@ -22,10 +22,16 @@ import "models/session_prompt_search_result.dart";
 import "models/session_rewind_result.dart";
 import "models/tool_output_result.dart";
 
+/// A message the bridge accepted: its session and the prompt id it was sent
+/// under, which the message's echo carries.
+typedef AcceptedMessage = ({String sessionId, String promptId});
+
 @lazySingleton
 class SessionRepository({
   required final SessionApi _api,
 }) {
+  final StreamController<AcceptedMessage> _acceptedMessages = StreamController.broadcast();
+
   Future<ApiResponse<Session>> archiveSession({
     required String sessionId,
     required bool deleteWorktree,
@@ -465,8 +471,8 @@ class SessionRepository({
     required bool fastMode,
     required String? command,
     required CommandSource? commandSource,
-  }) {
-    return _api.sendMessage(
+  }) async {
+    final response = await _api.sendMessage(
       sessionId: sessionId,
       promptId: promptId,
       text: text,
@@ -478,7 +484,17 @@ class SessionRepository({
       command: command?.normalize(),
       commandSource: commandSource,
     );
+    if (response is SuccessResponse && !_acceptedMessages.isClosed) {
+      _acceptedMessages.add((sessionId: sessionId, promptId: promptId));
+    }
+    return response;
   }
+
+  /// Each message the bridge accepted from [sendMessage].
+  Stream<AcceptedMessage> get acceptedMessages => _acceptedMessages.stream;
+
+  @disposeMethod
+  Future<void> dispose() => _acceptedMessages.close();
 
   /// Edits [messageId], a user message that opens a turn: the bridge removes
   /// it and every later message, then sends [text] and [attachments] instead.

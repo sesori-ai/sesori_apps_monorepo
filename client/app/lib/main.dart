@@ -107,7 +107,10 @@ void main() async {
     prepareSingularAttributionFn: _prepareSingularAttribution,
     applySingularCrawlGateFn: _applySingularCrawlGate,
     startAttributionFn: () => getIt<AttributionService>().start(),
-    startProductAnalyticsFn: () => getIt<ProductAnalyticsService>().start(),
+    startProductAnalyticsFn: () async {
+      await getIt<ProductAnalyticsService>().start();
+      getIt<SesoriFunnelAnalyticsService>().start();
+    },
     startFeedbackPromptFn: () => _startFeedbackPrompt(supportsCrashlytics: firebaseEnabled),
     startFounderCallFn: () => getIt<FounderCallService>().start(),
     startAnalyticsRouteListenerFn: () => getIt<AnalyticsRouteListener>().start(),

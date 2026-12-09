@@ -38,8 +38,14 @@ final class DeferredProductAnalyticsCandidates {
       _sessionActivity = const _DeferredProductAnalyticsCandidateEmpty(),
       _founderCallShown = const _DeferredProductAnalyticsCandidateEmpty();
 
-  DeferredProductAnalyticsRetention retain({required ProductAnalyticsEnvelope envelope}) => switch (envelope.event) {
-    SessionMessageSentEvent() || SessionCreatedWithMessageEvent() => _retainActivation(envelope: envelope),
+  DeferredProductAnalyticsRetention retain({required ProductAnalyticsEnvelope envelope}) {
+    if (envelope.event.isActivation) return _retainActivation(envelope: envelope);
+    return _retainNonActivation(envelope: envelope);
+  }
+
+  DeferredProductAnalyticsRetention _retainNonActivation({
+    required ProductAnalyticsEnvelope envelope,
+  }) => switch (envelope.event) {
     ProjectInventoryLoadedEvent(inventoryState: AnalyticsInventoryState.nonEmpty) => _retainProject(
       envelope: envelope,
     ),
@@ -49,6 +55,10 @@ final class DeferredProductAnalyticsCandidates {
     // The computer-connected sheet can open right after a fresh sign-in,
     // before the preference resolves; it is the A/B test's activation event.
     FounderCallShownEvent() => _retainFounderCallShown(envelope: envelope),
+    // Activation (one funnel step) was retained above; the rest are not held.
+    SessionMessageSentEvent() ||
+    SessionCreatedWithMessageEvent() ||
+    SesoriFunnelStepEvent() ||
     AnalyticsSchemaReadyEvent() ||
     AnalyticsActivationReadyEvent() ||
     ProjectInventoryLoadedEvent(inventoryState: AnalyticsInventoryState.empty) ||

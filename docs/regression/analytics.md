@@ -7,10 +7,10 @@ adoption questions. Account-linked events carry a server-derived pseudonymous ke
 preference; five bounded account-less authentication events are the only exception: a three-event attempt funnel and
 Firebase's recommended `sign_up`/`login` outcomes. Separately, eligible Android/iOS release builds start Singular for
 install/session attribution, standard authentication conversion events, and two parameter-free activation milestones
-with release-injected credentials. Desktop release builds report account-linked product events directly to an
-authenticated auth-server route. Packaged macOS releases additionally use Firebase for native usage/session metrics
-and the five approved account-less authentication events; Windows/Linux have no native Firebase Analytics support.
-Desktop does not use Singular; the bridge is excluded, and the warehouse is external.
+(`bridge_paired`, `sesori_first_reply`) with release-injected credentials. Desktop release builds report account-linked
+product events directly to an authenticated auth-server route. Packaged macOS releases additionally use Firebase for
+native usage/session metrics and the five approved account-less authentication events; Windows/Linux have no native
+Firebase Analytics support. Desktop does not use Singular; the bridge is excluded, and the warehouse is external.
 
 ## Required Behavior
 
@@ -101,6 +101,19 @@ Desktop does not use Singular; the bridge is excluded, and the warehouse is exte
   `desktop_restart_requested` with a pinned `timing` (`now`, `when_idle`) once the bridge accepts the request. It never
   carries the version, the computer, or the running-session count; a refused, failed or cancelled request reports
   nothing.
+- The 2.0 funnel reports four parameter-free steps, each at most once per installation (a persisted marker per step; an
+  event that is not taken waits, and is tried again when product analytics becomes active): `sesori_first_message_sent`
+  when the bridge accepts the user's first message in Sesori's chat, `sesori_first_reply_received` when Sesori's chat
+  holds a finished agent reply with text answering a prompt this installation sent there (it keeps the prompt ids of its
+  latest 50 sends per profile, loaded before any transcript is judged). The reply must come before the turn ends at the
+  next user message, an error or any assistant message not from the agent (Sesori's notices, system or unknown
+  senders); empty user messages are no prompt, and tool-only steps,
+  opening briefs, check-ins, history opened on a new phone or a reinstall, and replies to another device's prompts do
+  not count. `sesori_first_agent_created` when the computer's Sesori state shows a profile with an agent, and
+  `sesori_first_agent_work_completed` when it shows an agent that completed a work item. The last two are seen only when
+  the Sesori state loads, mainly on connect, so they can be stamped late. Sesori's first reply is activation:
+  `analytics_activation_ready` carries `activation_schema_version` `2`, and reporting reads activation from
+  `sesori_first_reply_received`. `session_message_sent` and `session_created_with_message` stay plain product events.
 - `session_created_with_message` and `session_creation_failed` report a pinned `workspace_kind`: `no_project` for a
   session started in "No project", otherwise `dedicated_worktree` or `project`. It never carries the project or its
   folder.
@@ -108,7 +121,7 @@ Desktop does not use Singular; the bridge is excluded, and the warehouse is exte
   `opencode`, `codex`, `github_copilot`, `cursor`, `claude_code`, `hermes_agent`, `pi`, `oh_my_pi`, `deepseek`,
   `grok_build`, `antigravity`, or `other` for a plugin ID no built-in harness claims. The raw plugin ID never reaches
   the wire, and no model, provider, agent, tool or command name rides with it. Reporting infers each account's
-  first-session harness from its earliest such outcome; `first_session_run` stays parameter-free. The desktop sends
+  first-session harness from its earliest such outcome. The desktop sends
   `harness` to the auth server on both events, like the mobile app.
 - An accepted prompt that carries at least one file the bridge saves also reports `prompt_files_sent`, right after its
   `session_message_sent` or `session_created_with_message`, from the session screen's send, a new session's create, and
@@ -151,18 +164,20 @@ Desktop does not use Singular; the bridge is excluded, and the warehouse is exte
   parameter-free `sng_complete_registration` only when the auth server's operation-scoped account status is `created`;
   `existing` and forward-unknown statuses report Singular login only. The client never infers creation from local state.
 - Authentication and product-outcome services select their closed attribution events and depend downward on the raw
-  attribution repository rather than on a peer service. A successful encrypted `ConnectionConnected` transition
-  reports parameter-free `bridge_paired`; the canonical successful `session_message_sent` or
-  `session_created_with_message` product outcome reports parameter-free `first_session_run` before the product
-  preference gate. The connection listener starts only after the asynchronous crawl-gate result is applied; replayed
-  status recovers an already-established connection. When the sink is not ready at a qualifying outcome, the
-  repository declines without claiming and the next reconnect or message reports it. The module-core attribution
-  repository claims each one-shot event in app-support storage before SDK invocation; this storage survives process
-  restart and upgrade, is removed with the app, and may be carried over by a platform backup restore, which only
-  undercounts that reinstall. Each event is sent at most once across repeated transitions, sessions, and accounts
-  within that installation. Startup unavailability and storage uncertainty fail closed without
-  SDK delivery or duplicate risk. Pairing, opening/creating an empty session, offline queueing,
-  permissions/questions, and failed outcomes do not accidentally broaden full activation.
+  attribution repository rather than on a peer service. A successful encrypted `ConnectionConnected` transition reports
+  parameter-free `bridge_paired`; seeing Sesori's first reply reports parameter-free `sesori_first_reply` outside the
+  product preference gate, offered at a sighting once the sink is ready, until it takes it. 1.x installs that already
+  claimed `first_session_run` still report `sesori_first_reply` once. The connection listener starts only after the
+  asynchronous crawl-gate result is applied; replayed status recovers an already-established connection. When the sink
+  is not ready at a qualifying outcome, the repository declines without claiming and the next reconnect or message
+  reports it. The module-core attribution repository claims each one-shot event in app-support storage only after the
+  SDK takes it, holding it in memory meanwhile so concurrent offers send it once; a failed or timed-out delivery leaves
+  it unclaimed for the next offer. This storage survives process restart and upgrade, is removed with the app, and may
+  be carried over by a platform backup restore, which only undercounts that reinstall. Once its claim is persisted, each event is
+  sent at most once across repeated transitions, sessions, and accounts within that installation. Startup unavailability and an unreadable
+  claim fail closed without SDK delivery; a claim write that fails after delivery keeps the event claimed for that run
+  only, so it can be sent again after a restart. Pairing, opening/creating an empty session, offline queueing, permissions/questions, and failed outcomes do not
+  accidentally broaden full activation.
 
 ## Regression Levels
 
@@ -174,7 +189,7 @@ Desktop does not use Singular; the bridge is excluded, and the warehouse is exte
 | L3 Release | Automated with fake sinks: suppression while unknown, disabled, unauthenticated, or non-release; first-frame and notification startup proceeding while the crawl gate is unresolved; the crawl gate suspending only an unauthenticated eligible release build newer than the production-submission cutoff; authenticated, at-cutoff, older, unavailable-cutoff, and unavailable-build paths allowing analytics; interactive authentication lifting a pending or resolved gate for both SDKs; activation only after readiness and enabled preference; bounded deferral emitted once with preserved occurrence time; generation change dropping stale work; outcome seams firing on success only; mutually exclusive Firebase signup/existing-account login classification; Singular registration-before-login only for server-confirmed account creation; bridge pairing only from a connected E2E outcome; and first-session attribution from the canonical successful message outcomes even while product analytics is preference-disabled. Desktop, against a fake route: a transient failure retries at most twice and stops on a sign-out or account change, a permanent failure is dropped, and neither blocks the caller. |
 | L4 Extended | Client end to end on the release-target client platform against the real auth-server preference endpoint: disable and re-enable, pending state after a sync failure, persistence across restart, logout with a pending disable, account switch isolation, and no product event while disabled. Desktop release build: the same switch stops events on that installation, and the server drops an event sent while the preference is off. |
 | L5 Desktop Firebase | Packaged macOS release against the real Firebase project: `com.sesori.desktop` usage/session and version visible upstream, approved authentication outcomes observed, no automatic screens, and no second copy of account product events. Debug/profile, source builds, and secondary process launches produce no Firebase events. Windows/Linux keep server product reporting without invoking Firebase Analytics. Desktop crash-free metrics are not claimed. |
-| L5 Full | Release build against the real analytics properties and Firebase Remote Config: expected pinned events and parameters observed upstream, `sign_up` configured as a GA4 key event while `login` remains a normal event, automatic screen reporting confirmed off at runtime, an ahead-of-production Play pre-launch report producing no Firebase or Singular rows while the cutoff fetch succeeds, the production submission workflow publishing its exact build cutoff, Singular install/session attribution plus standard login/registration and one-shot `bridge_paired`/`first_session_run` events observed without an advertising ID, custom user identity, or event attributes, repeat pairing/sessions producing no additional custom events, and warehouse checks that exported rows carry no prohibited field and internal accounts are excluded. Desktop release build: an event reaches Mongo with its platform, then `desktop_product_events` the next day, then `events_flattened` and `daily_messages`, and leaves all of them through the deletion path. |
+| L5 Full | Release build against the real analytics properties and Firebase Remote Config: expected pinned events and parameters observed upstream, `sign_up` configured as a GA4 key event while `login` remains a normal event, automatic screen reporting confirmed off at runtime, an ahead-of-production Play pre-launch report producing no Firebase or Singular rows while the cutoff fetch succeeds, the production submission workflow publishing its exact build cutoff, Singular install/session attribution plus standard login/registration and one-shot `bridge_paired`/`sesori_first_reply` events observed without an advertising ID, custom user identity, or event attributes, repeat pairing/sessions producing no additional custom events, and warehouse checks that exported rows carry no prohibited field and internal accounts are excluded. Desktop release build: an event reaches Mongo with its platform, then `desktop_product_events` the next day, then `events_flattened` and `daily_messages`, and leaves all of them through the deletion path. |
 
 ## Exploration Guidance
 

@@ -59,6 +59,7 @@ import "../services/plugin_management_service.dart";
 import "../services/product_analytics_service.dart";
 import "../services/registered_bridges_service.dart";
 import "../services/selected_computer_service.dart";
+import "../services/sesori_funnel_analytics_service.dart";
 import "../services/session_action_service.dart";
 import "../services/session_detail_load_service.dart";
 import "../services/session_launch_service.dart";
@@ -338,6 +339,13 @@ class MockRegisteredBridgesService() extends Mock implements RegisteredBridgesSe
 class MockFailureReporter() extends Mock implements FailureReporter;
 
 class MockFounderCallService() extends Mock implements FounderCallService;
+
+/// Takes the transcripts session pages show Sesori's funnel, and reports
+/// nothing.
+class FakeSesoriFunnelAnalyticsService() extends Fake implements SesoriFunnelAnalyticsService {
+  @override
+  void observeTranscript({required String sessionId, required List<MessageWithParts> messages}) {}
+}
 
 /// Records what the automatic rating prompt was told, without storing anything.
 class FakeFeedbackPromptService() extends Fake implements FeedbackPromptService {

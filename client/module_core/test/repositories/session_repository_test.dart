@@ -339,6 +339,51 @@ void main() {
     });
   });
 
+  test("announces each message the bridge accepted, and none it refused", () async {
+    final api = MockSessionApi();
+    final repository = SessionRepository(api: api);
+    addTearDown(repository.dispose);
+    final accepted = <AcceptedMessage>[];
+    final subscription = repository.acceptedMessages.listen(accepted.add);
+    addTearDown(subscription.cancel);
+    when(
+      () => api.sendMessage(
+        promptId: any(named: "promptId"),
+        attachments: const [],
+        sessionId: any(named: "sessionId"),
+        text: any(named: "text"),
+        agent: null,
+        model: null,
+        variant: null,
+        fastMode: false,
+        command: null,
+        commandSource: null,
+      ),
+    ).thenAnswer(
+      (invocation) async => invocation.namedArguments[#sessionId] == "accepted"
+          ? ApiResponse.success(null)
+          : ErrorResponse(NonSuccessCodeError(errorCode: 409, rawErrorString: "busy")),
+    );
+
+    for (final sessionId in ["accepted", "refused"]) {
+      await repository.sendMessage(
+        sessionId: sessionId,
+        promptId: "prompt-$sessionId",
+        text: "hello",
+        attachments: const [],
+        agent: null,
+        model: null,
+        variant: null,
+        fastMode: false,
+        command: null,
+        commandSource: null,
+      );
+    }
+    await Future<void>.delayed(Duration.zero);
+
+    expect(accepted, [(sessionId: "accepted", promptId: "prompt-accepted")]);
+  });
+
   test("abort translates typed not-accepted failure and retains API cause", () async {
     final api = MockSessionApi();
     final repository = SessionRepository(api: api);

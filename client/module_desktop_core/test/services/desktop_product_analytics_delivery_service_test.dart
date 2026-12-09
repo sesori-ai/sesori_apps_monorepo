@@ -134,7 +134,7 @@ void main() {
       (
         event: const ProductAnalyticsEvent.analyticsActivationReady(),
         name: "analytics_activation_ready",
-        params: const {"activation_schema_version": "1"},
+        params: const {"activation_schema_version": "2"},
       ),
       (
         event: const ProductAnalyticsEvent.projectInventoryLoaded(inventoryState: AnalyticsInventoryState.nonEmpty),
@@ -167,6 +167,11 @@ void main() {
           "workspace_kind": "dedicated_worktree",
           "harness": "opencode",
         },
+      ),
+      (
+        event: const ProductAnalyticsEvent.sesoriFunnelStep(milestone: SesoriFunnelMilestone.firstReplyReceived),
+        name: "sesori_first_reply_received",
+        params: const {},
       ),
       (
         event: const ProductAnalyticsEvent.promptFilesSent(
@@ -324,8 +329,8 @@ void main() {
       ),
     ];
 
-    test("covers all 31 event names the desktop sends", () {
-      expect(sentEvents.map((event) => event.name).toSet(), hasLength(31));
+    test("covers all 32 event names the desktop sends", () {
+      expect(sentEvents.map((event) => event.name).toSet(), hasLength(32));
     });
 
     for (final sent in sentEvents) {

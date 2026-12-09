@@ -25,12 +25,12 @@ void main() {
 
   test("persists independent one-shot claims across storage instances", () async {
     expect(await storage.isClaimed(claimKey: "bridge_paired_v1"), isFalse);
-    expect(await storage.isClaimed(claimKey: "first_session_run_v1"), isFalse);
+    expect(await storage.isClaimed(claimKey: "sesori_first_reply_v1"), isFalse);
 
     await storage.markClaimed(claimKey: "bridge_paired_v1");
 
     expect(await storage.isClaimed(claimKey: "bridge_paired_v1"), isTrue);
-    expect(await storage.isClaimed(claimKey: "first_session_run_v1"), isFalse);
+    expect(await storage.isClaimed(claimKey: "sesori_first_reply_v1"), isFalse);
 
     final restartedStorage = FileAttributionClaimStorage(
       directoryClient: ApplicationSupportDirectoryClient.forTesting(
@@ -41,8 +41,8 @@ void main() {
   });
 
   test("a new app-container directory starts with no claims", () async {
-    await storage.markClaimed(claimKey: "first_session_run_v1");
-    expect(await storage.isClaimed(claimKey: "first_session_run_v1"), isTrue);
+    await storage.markClaimed(claimKey: "sesori_first_reply_v1");
+    expect(await storage.isClaimed(claimKey: "sesori_first_reply_v1"), isTrue);
 
     final newInstallationDirectory = await Directory.systemTemp.createTemp("sesori-attribution-reinstall-");
     addTearDown(() {
@@ -56,6 +56,6 @@ void main() {
       ),
     );
 
-    expect(await reinstalledStorage.isClaimed(claimKey: "first_session_run_v1"), isFalse);
+    expect(await reinstalledStorage.isClaimed(claimKey: "sesori_first_reply_v1"), isFalse);
   });
 }

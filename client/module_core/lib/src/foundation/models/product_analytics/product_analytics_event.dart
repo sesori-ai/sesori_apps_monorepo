@@ -291,6 +291,23 @@ enum AnalyticsQuestionCountBucket({required final String wireValue}) {
   };
 }
 
+/// A first step through Sesori, each reported once per installation, so a
+/// funnel can order them. [firstReplyReceived] is activation; see
+/// [ProductAnalyticsEvent.isActivation].
+enum SesoriFunnelMilestone({required final String wireName}) {
+  /// The bridge accepted the user's first message in Sesori's chat.
+  firstMessageSent(wireName: "sesori_first_message_sent"),
+
+  /// Sesori finished its first reply to a message the user sent in its chat.
+  firstReplyReceived(wireName: "sesori_first_reply_received"),
+
+  /// A profile on the computer has its first agent.
+  firstAgentCreated(wireName: "sesori_first_agent_created"),
+
+  /// An agent on the computer completed its first work item.
+  firstAgentWorkCompleted(wireName: "sesori_first_agent_work_completed"),
+}
+
 @immutable
 sealed class const ProductAnalyticsEvent() {
   const factory analyticsSchemaReady() = AnalyticsSchemaReadyEvent;
@@ -386,9 +403,19 @@ sealed class const ProductAnalyticsEvent() {
     required bool hasImages,
   }) = QuestionPageFinishedEvent;
   const factory desktopRestartRequested({required AnalyticsDesktopRestartTiming timing}) = DesktopRestartRequestedEvent;
+  const factory sesoriFunnelStep({required SesoriFunnelMilestone milestone}) = SesoriFunnelStepEvent;
 
   String get wireName;
   Map<String, String> get parameters;
+
+  /// Whether this outcome is activation (schema version 2): Sesori's first
+  /// reply in its chat, so the bridge is set up, a device is paired and Sesori
+  /// answered. It reports Singular's activation event, and the analytics
+  /// preference holds it back until the preference is known.
+  bool get isActivation => switch (this) {
+    SesoriFunnelStepEvent(milestone: SesoriFunnelMilestone.firstReplyReceived) => true,
+    _ => false,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -418,7 +445,7 @@ final class const AnalyticsActivationReadyEvent() extends ProductAnalyticsEvent 
   String get wireName => "analytics_activation_ready";
 
   @override
-  Map<String, String> get parameters => const {"activation_schema_version": "1"};
+  Map<String, String> get parameters => const {"activation_schema_version": "2"};
 }
 
 final class const ProjectInventoryLoadedEvent({required final AnalyticsInventoryState inventoryState})
@@ -838,6 +865,17 @@ final class const DesktopRestartRequestedEvent({required final AnalyticsDesktopR
 
   @override
   Map<String, String> get parameters => {"timing": timing.wireValue};
+}
+
+/// The user reached [milestone] of Sesori's funnel for the first time on this
+/// installation. Each milestone is its own parameter-free event.
+final class const SesoriFunnelStepEvent({required final SesoriFunnelMilestone milestone})
+    extends ProductAnalyticsEvent {
+  @override
+  String get wireName => milestone.wireName;
+
+  @override
+  Map<String, String> get parameters => const {};
 }
 
 final class ProductAnalyticsEnvelope({required final ProductAnalyticsEvent event, required DateTime occurredAtUtc}) {

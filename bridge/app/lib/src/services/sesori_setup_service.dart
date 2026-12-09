@@ -14,6 +14,7 @@ import "../repositories/sesori_agent_repository.dart";
 import "../repositories/sesori_profile_repository.dart";
 import "../repositories/session_repository.dart";
 import "../repositories/todo_repository.dart";
+import "../repositories/work_list_repository.dart";
 import "../runtime/plugin_runtime.dart" show HarnessSessionHistoryStore;
 import "legacy_task_adoption_service.dart";
 import "plugin_lifecycle_service.dart";
@@ -56,6 +57,7 @@ class SesoriSetupService({
   required final SessionNoticeService _notices,
   required final PluginLifecycleService _plugins,
   required final LegacyTaskAdoptionService _legacyTasks,
+  required final WorkListRepository _work,
 }) {
   static const _brief =
       "You are Sesori, the user's orchestrator on this computer. The user talks to you here from the Sesori app. "
@@ -275,7 +277,7 @@ class SesoriSetupService({
   }
 
   /// [profile] as the app lists it, with how many of its questions and
-  /// To-dos wait for the user, and its agents and skills.
+  /// To-dos wait for the user, and its agents, their work and skills.
   Future<SesoriProfileSummary> _summary({required SesoriProfile profile, required SesoriAgent? orchestrator}) async {
     final (questions, todos, session, members) = await (
       _pages.countPending(profileId: profile.id),
@@ -283,15 +285,29 @@ class SesoriSetupService({
       _orchestratorSession(orchestrator: orchestrator),
       _agents.membersOfProfile(profileId: profile.id),
     ).wait;
+    final agents = members.where((member) => member.role == SesoriAgentRole.agent).toList();
     return SesoriProfileSummary(
       id: profile.id,
       name: profile.name,
       pluginId: profile.orchestratorPluginId,
       openCount: questions + todos,
-      agentCount: members.where((member) => member.role == SesoriAgentRole.agent).length,
+      agentCount: agents.length,
       skillCount: _learning.countSkills(profileId: profile.id),
+      hasCompletedAgentWork: await _hasCompletedWork(agents: agents),
       orchestrator: session,
     );
+  }
+
+  /// Whether any of [agents] has a completed item on its work list, in one
+  /// query. It only feeds the app's analytics, so a failed read reports false
+  /// rather than failing Sesori's state; the next load asks again.
+  Future<bool> _hasCompletedWork({required List<SesoriAgent> agents}) async {
+    try {
+      return await _work.anyCompleted(sessionIds: [for (final agent in agents) agent.sessionId]);
+    } catch (error, stackTrace) {
+      Log.w("[sesori] could not read agents' work lists for the summary", error, stackTrace);
+      return false;
+    }
   }
 
   /// Where the app opens [orchestrator]'s chat, or null without one. The

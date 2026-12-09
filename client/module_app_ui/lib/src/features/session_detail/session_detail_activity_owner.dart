@@ -19,7 +19,8 @@ class const SessionDetailRouteVisibility({
   bool updateShouldNotify(SessionDetailRouteVisibility oldWidget) => isVisible != oldWidget.isVisible;
 }
 
-/// Owns visibility and activity analytics for the inherited [SessionDetailCubit].
+/// Owns visibility, activity analytics and Sesori's funnel analytics for the
+/// inherited [SessionDetailCubit].
 ///
 /// The shell constructs and owns the cubit above this widget. The top route
 /// identifies the detail kind; the nearest page distinguishes retained details
@@ -29,6 +30,7 @@ class const SessionDetailActivityOwner({
   required final RouteSource routeSource,
   required final LifecycleSource lifecycleSource,
   required final ProductAnalyticsService productAnalyticsService,
+  required final SesoriFunnelAnalyticsService sesoriFunnelAnalyticsService,
   required final AppRouteDef expectedDetailRoute,
   required final Widget child,
 }) extends StatefulWidget {
@@ -38,6 +40,7 @@ class const SessionDetailActivityOwner({
 
 class _SessionDetailActivityOwnerState() extends State<SessionDetailActivityOwner> {
   SessionActivityAnalyticsListener? _listener;
+  SesoriChatFunnelListener? _funnelListener;
   StreamSubscription<AppRouteDef?>? _routeSubscription;
 
   @override
@@ -54,6 +57,10 @@ class _SessionDetailActivityOwnerState() extends State<SessionDetailActivityOwne
         widget.routeSource.currentRoute == widget.expectedDetailRoute && isPageCurrent && isContainingRouteVisible;
     final cubit = context.read<SessionDetailCubit>();
     cubit.setRouteVisible(isVisible: isRouteVisible);
+    _funnelListener ??= SesoriChatFunnelListener(
+      sessionDetailCubit: cubit,
+      funnelService: widget.sesoriFunnelAnalyticsService,
+    );
     final listener = _listener;
     if (listener == null) {
       _listener = SessionActivityAnalyticsListener(
@@ -71,6 +78,8 @@ class _SessionDetailActivityOwnerState() extends State<SessionDetailActivityOwne
   void dispose() {
     final listener = _listener;
     if (listener != null) unawaited(listener.dispose());
+    final funnelListener = _funnelListener;
+    if (funnelListener != null) unawaited(funnelListener.dispose());
     unawaited(_routeSubscription?.cancel());
     super.dispose();
   }

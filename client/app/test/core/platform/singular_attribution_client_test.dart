@@ -34,7 +34,7 @@ void main() {
       Events.sngCompleteRegistration,
       Events.sngLogin,
       "bridge_paired",
-      "first_session_run",
+      "sesori_first_reply",
     ]);
   });
 
@@ -79,10 +79,10 @@ void main() {
     final client = SingularAttributionClient(startup: startup, singular: singular);
 
     await client.logEvent(event: AttributionEvent.accountLogin);
-    await client.logEvent(event: AttributionEvent.firstSessionRun);
+    await client.logEvent(event: AttributionEvent.sesoriFirstReply);
 
     expect(client.isReady, isTrue);
     expect(startCount, 1);
-    expect(eventNames, [Events.sngLogin, "first_session_run"]);
+    expect(eventNames, [Events.sngLogin, "sesori_first_reply"]);
   });
 }

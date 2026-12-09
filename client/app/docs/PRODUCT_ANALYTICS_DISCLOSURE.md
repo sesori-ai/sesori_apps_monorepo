@@ -71,7 +71,7 @@ The control does not stop:
   failure kind, or pinned authentication method;
 - Singular's release-only install/session attribution, SDK-generated device
   identifier, parameter-free standard authentication conversion events, and
-  the parameter-free `bridge_paired` / `first_session_run` activation events;
+  the parameter-free `bridge_paired` / `sesori_first_reply` activation events;
   this integration limits advertising identifiers, permits attribution-data
   sharing with advertising partners, and sets no Sesori user identity;
 - account and bridge records required to operate Sesori;
@@ -96,10 +96,9 @@ Firebase nor Singular authentication outcomes are sent for session restore,
 token refresh, failure, cancellation, or a displaced attempt.
 
 Singular also receives `bridge_paired` the first time this installation reaches
-a successful encrypted bridge connection and `first_session_run` the first time
-a user-authored message or command is successfully accepted by a coding session,
-including session creation with an initial message. Each is persisted and sent
-at most once per installation with no properties. Opening or creating an empty
+a successful encrypted bridge connection and `sesori_first_reply` the first time
+Sesori finishes a reply to a message the user sent in Sesori's chat. Each is
+persisted and sent at most once per installation with no properties. Opening or creating an empty
 session, offline queueing, answering a permission/question, and failed outcomes
 do not qualify. These behavioral attribution events remain outside the Basic
 Usage Analytics control by owner decision.

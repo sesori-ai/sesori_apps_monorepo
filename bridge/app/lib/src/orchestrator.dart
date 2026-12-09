@@ -1090,6 +1090,7 @@ class Orchestrator({
       files: const FilesystemApi(),
       directoryOf: sesoriProfileLearningDirectory,
     );
+    final workListRepository = WorkListRepository(dao: sesoriToolRecordDao);
     final sesoriSetupService = SesoriSetupService(
       profiles: _sesoriProfiles,
       agents: _sesoriAgents,
@@ -1101,6 +1102,7 @@ class Orchestrator({
       notices: sessionNoticeService,
       plugins: _pluginLifecycleService,
       legacyTasks: legacyTaskAdoptionService,
+      work: workListRepository,
     );
     final sesoriMessageService = SesoriMessageService(
       agents: _sesoriAgents,
@@ -1109,7 +1111,7 @@ class Orchestrator({
     );
     final workListService = WorkListService(
       agents: _sesoriAgents,
-      work: WorkListRepository(dao: sesoriToolRecordDao),
+      work: workListRepository,
       notices: sessionNoticeService,
       clock: clock,
     );

@@ -118,16 +118,6 @@ class _FakePreferenceRepository() extends Mock implements ProductAnalyticsPrefer
   }
 }
 
-class _RecordingAttributionRepository() extends Mock implements AttributionRepository {
-  final events = <AttributionEvent>[];
-
-  @override
-  Future<AnalyticsDeliveryResult> logEvent({required AttributionEvent event}) async {
-    events.add(event);
-    return AnalyticsDeliveryResult.acceptedBySdk;
-  }
-}
-
 class _RecordingAnalyticsRepository() extends Mock implements AnalyticsRepository {
   final calls = <({ProductAnalyticsEnvelope envelope, String userKey})>[];
   AnalyticsDeliveryResult result = AnalyticsDeliveryResult.acceptedBySdk;
@@ -153,7 +143,6 @@ void main() {
   late _FakeAuthSession authSession;
   late _FakePreferenceRepository preferenceRepository;
   late _RecordingAnalyticsRepository analyticsRepository;
-  late _RecordingAttributionRepository attributionRepository;
   late ProductAnalyticsPreferenceService preferenceService;
   late ProductAnalyticsService service;
 
@@ -161,7 +150,6 @@ void main() {
     authSession = _FakeAuthSession(initialState: const AuthState.authenticated(user: _userA));
     preferenceRepository = _FakePreferenceRepository();
     analyticsRepository = _RecordingAnalyticsRepository();
-    attributionRepository = _RecordingAttributionRepository();
     preferenceService = ProductAnalyticsPreferenceService(
       capability: const AnalyticsRuntimeCapability.enabled(),
       authSession: authSession,
@@ -169,7 +157,6 @@ void main() {
     );
     service = ProductAnalyticsService(
       analyticsRepository: analyticsRepository,
-      attributionRepository: attributionRepository,
       preferenceService: preferenceService,
     );
   }
@@ -178,7 +165,6 @@ void main() {
     authSession = _FakeAuthSession(initialState: const AuthState.authenticated(user: _userA));
     preferenceRepository = _FakePreferenceRepository();
     analyticsRepository = _RecordingAnalyticsRepository();
-    attributionRepository = _RecordingAttributionRepository();
     preferenceService = ProductAnalyticsPreferenceService(
       capability: capability,
       authSession: authSession,
@@ -186,7 +172,6 @@ void main() {
     );
     service = ProductAnalyticsService(
       analyticsRepository: analyticsRepository,
-      attributionRepository: attributionRepository,
       preferenceService: preferenceService,
     );
   }
@@ -344,7 +329,7 @@ void main() {
     expect(preferenceRepository.reconcileCalls, hasLength(1));
   });
 
-  test("schema readiness precedes a deferred first-message outcome and preserves occurrence time", () async {
+  test("schema readiness precedes a deferred activation outcome and preserves occurrence time", () async {
     createService();
     final occurredAt = DateTime.utc(2026, 7, 30, 10, 15);
     final enabled = _record(
@@ -359,10 +344,7 @@ void main() {
 
     expect(
       await service.logEvent(
-        event: const ProductAnalyticsEvent.sessionMessageSent(
-          submission: AnalyticsSubmission.text(inputMode: AnalyticsInputMode.typed),
-          harness: AnalyticsHarness.codex,
-        ),
+        event: const ProductAnalyticsEvent.sesoriFunnelStep(milestone: SesoriFunnelMilestone.firstReplyReceived),
         occurredAtUtc: occurredAt,
       ),
       AnalyticsDeliveryResult.deferredUntilPreference,
@@ -377,10 +359,7 @@ void main() {
       [
         const ProductAnalyticsEvent.analyticsSchemaReady(),
         const ProductAnalyticsEvent.analyticsActivationReady(),
-        const ProductAnalyticsEvent.sessionMessageSent(
-          submission: AnalyticsSubmission.text(inputMode: AnalyticsInputMode.typed),
-          harness: AnalyticsHarness.codex,
-        ),
+        const ProductAnalyticsEvent.sesoriFunnelStep(milestone: SesoriFunnelMilestone.firstReplyReceived),
       ],
     );
     expect(analyticsRepository.calls.last.envelope.occurredAtUtc, occurredAt);
@@ -423,10 +402,7 @@ void main() {
     await service.start();
     expect(
       await service.logEvent(
-        event: const ProductAnalyticsEvent.sessionMessageSent(
-          submission: AnalyticsSubmission.text(inputMode: AnalyticsInputMode.typed),
-          harness: AnalyticsHarness.codex,
-        ),
+        event: const ProductAnalyticsEvent.sesoriFunnelStep(milestone: SesoriFunnelMilestone.firstReplyReceived),
         occurredAtUtc: DateTime.utc(2026, 7, 30),
       ),
       AnalyticsDeliveryResult.deferredUntilPreference,
@@ -446,10 +422,7 @@ void main() {
         const ProductAnalyticsEvent.analyticsSchemaReady(),
         const ProductAnalyticsEvent.analyticsSchemaReady(),
         const ProductAnalyticsEvent.analyticsActivationReady(),
-        const ProductAnalyticsEvent.sessionMessageSent(
-          submission: AnalyticsSubmission.text(inputMode: AnalyticsInputMode.typed),
-          harness: AnalyticsHarness.codex,
-        ),
+        const ProductAnalyticsEvent.sesoriFunnelStep(milestone: SesoriFunnelMilestone.firstReplyReceived),
       ],
     );
   });
@@ -475,10 +448,7 @@ void main() {
       () async {
         await service.start();
         await service.logEvent(
-          event: const ProductAnalyticsEvent.sessionMessageSent(
-            submission: AnalyticsSubmission.text(inputMode: AnalyticsInputMode.typed),
-            harness: AnalyticsHarness.codex,
-          ),
+          event: const ProductAnalyticsEvent.sesoriFunnelStep(milestone: SesoriFunnelMilestone.firstReplyReceived),
           occurredAtUtc: DateTime.utc(2026, 7, 30),
         );
         await service.markPostSplashReady();
@@ -510,10 +480,7 @@ void main() {
     await service.start();
     expect(
       await service.logEvent(
-        event: const ProductAnalyticsEvent.sessionMessageSent(
-          submission: AnalyticsSubmission.text(inputMode: AnalyticsInputMode.typed),
-          harness: AnalyticsHarness.codex,
-        ),
+        event: const ProductAnalyticsEvent.sesoriFunnelStep(milestone: SesoriFunnelMilestone.firstReplyReceived),
         occurredAtUtc: DateTime.utc(2026, 7, 30, 10),
       ),
       AnalyticsDeliveryResult.deferredUntilPreference,
@@ -549,10 +516,7 @@ void main() {
       [
         const ProductAnalyticsEvent.analyticsSchemaReady(),
         const ProductAnalyticsEvent.analyticsActivationReady(),
-        const ProductAnalyticsEvent.sessionMessageSent(
-          submission: AnalyticsSubmission.text(inputMode: AnalyticsInputMode.typed),
-          harness: AnalyticsHarness.codex,
-        ),
+        const ProductAnalyticsEvent.sesoriFunnelStep(milestone: SesoriFunnelMilestone.firstReplyReceived),
         const ProductAnalyticsEvent.projectInventoryLoaded(
           inventoryState: AnalyticsInventoryState.nonEmpty,
         ),
@@ -651,10 +615,7 @@ void main() {
     analyticsRepository.result = AnalyticsDeliveryResult.acceptedBySdk;
     expect(
       await service.logEvent(
-        event: const ProductAnalyticsEvent.sessionMessageSent(
-          submission: AnalyticsSubmission.text(inputMode: AnalyticsInputMode.typed),
-          harness: AnalyticsHarness.codex,
-        ),
+        event: const ProductAnalyticsEvent.sesoriFunnelStep(milestone: SesoriFunnelMilestone.firstReplyReceived),
         occurredAtUtc: DateTime.utc(2026, 7, 30),
       ),
       AnalyticsDeliveryResult.acceptedBySdk,
@@ -666,10 +627,7 @@ void main() {
       [
         const ProductAnalyticsEvent.analyticsSchemaReady(),
         const ProductAnalyticsEvent.analyticsActivationReady(),
-        const ProductAnalyticsEvent.sessionMessageSent(
-          submission: AnalyticsSubmission.text(inputMode: AnalyticsInputMode.typed),
-          harness: AnalyticsHarness.codex,
-        ),
+        const ProductAnalyticsEvent.sesoriFunnelStep(milestone: SesoriFunnelMilestone.firstReplyReceived),
         const ProductAnalyticsEvent.analyticsActivationReady(),
         const ProductAnalyticsEvent.sessionActivityViewed(
           activityState: AnalyticsActivityState.nonEmpty,
@@ -700,10 +658,7 @@ void main() {
     analyticsRepository.result = AnalyticsDeliveryResult.acceptedBySdk;
     expect(
       await service.logEvent(
-        event: const ProductAnalyticsEvent.sessionMessageSent(
-          submission: AnalyticsSubmission.text(inputMode: AnalyticsInputMode.typed),
-          harness: AnalyticsHarness.codex,
-        ),
+        event: const ProductAnalyticsEvent.sesoriFunnelStep(milestone: SesoriFunnelMilestone.firstReplyReceived),
         occurredAtUtc: DateTime.utc(2026, 7, 30),
       ),
       AnalyticsDeliveryResult.acceptedBySdk,
@@ -715,10 +670,7 @@ void main() {
       [
         const ProductAnalyticsEvent.analyticsSchemaReady(),
         const ProductAnalyticsEvent.analyticsActivationReady(),
-        const ProductAnalyticsEvent.sessionMessageSent(
-          submission: AnalyticsSubmission.text(inputMode: AnalyticsInputMode.typed),
-          harness: AnalyticsHarness.codex,
-        ),
+        const ProductAnalyticsEvent.sesoriFunnelStep(milestone: SesoriFunnelMilestone.firstReplyReceived),
         const ProductAnalyticsEvent.analyticsActivationReady(),
       ],
     );
@@ -748,10 +700,7 @@ void main() {
 
     expect(
       await service.logEvent(
-        event: const ProductAnalyticsEvent.sessionMessageSent(
-          submission: AnalyticsSubmission.text(inputMode: AnalyticsInputMode.typed),
-          harness: AnalyticsHarness.codex,
-        ),
+        event: const ProductAnalyticsEvent.sesoriFunnelStep(milestone: SesoriFunnelMilestone.firstReplyReceived),
         occurredAtUtc: DateTime.utc(2026, 7, 30),
       ),
       AnalyticsDeliveryResult.acceptedBySdk,
@@ -764,10 +713,7 @@ void main() {
       [
         const ProductAnalyticsEvent.analyticsSchemaReady(),
         const ProductAnalyticsEvent.analyticsActivationReady(),
-        const ProductAnalyticsEvent.sessionMessageSent(
-          submission: AnalyticsSubmission.text(inputMode: AnalyticsInputMode.typed),
-          harness: AnalyticsHarness.codex,
-        ),
+        const ProductAnalyticsEvent.sesoriFunnelStep(milestone: SesoriFunnelMilestone.firstReplyReceived),
         const ProductAnalyticsEvent.analyticsActivationReady(),
       ],
     );
@@ -791,9 +737,8 @@ void main() {
     expect(preferenceRepository.reconcileCalls, isEmpty);
     expect(service.state.availability, isA<ProductAnalyticsInactive>());
     expect(analyticsRepository.calls, isEmpty);
-    const activationOutcome = ProductAnalyticsEvent.sessionMessageSent(
-      submission: AnalyticsSubmission.text(inputMode: AnalyticsInputMode.typed),
-      harness: AnalyticsHarness.codex,
+    const activationOutcome = ProductAnalyticsEvent.sesoriFunnelStep(
+      milestone: SesoriFunnelMilestone.firstReplyReceived,
     );
     expect(
       await service.logEvent(
@@ -801,11 +746,6 @@ void main() {
         occurredAtUtc: DateTime.utc(2026, 7, 30),
       ),
       AnalyticsDeliveryResult.failed,
-    );
-    expect(
-      attributionRepository.events,
-      [AttributionEvent.firstSessionRun],
-      reason: "the independent attribution sink is reached before the product preference gate",
     );
 
     preferenceRepository.throwOnLoad = false;
@@ -821,30 +761,6 @@ void main() {
         const ProductAnalyticsEvent.analyticsActivationReady(),
       ],
     );
-  });
-
-  test("only canonical message outcomes report first-session attribution", () async {
-    createService();
-    await service.start();
-
-    await service.logEvent(
-      event: const ProductAnalyticsEvent.sessionCreationFailed(
-        failureReason: AnalyticsSessionCreationFailureReason.serverRejected,
-        workspaceKind: AnalyticsWorkspaceKind.project,
-      ),
-      occurredAtUtc: DateTime.utc(2026, 7, 29),
-    );
-    expect(attributionRepository.events, isEmpty);
-
-    await service.logEvent(
-      event: const ProductAnalyticsEvent.sessionCreatedWithMessage(
-        submission: AnalyticsSubmission.text(inputMode: AnalyticsInputMode.typed),
-        workspaceKind: AnalyticsWorkspaceKind.project,
-        harness: AnalyticsHarness.codex,
-      ),
-      occurredAtUtc: DateTime.utc(2026, 7, 30),
-    );
-    expect(attributionRepository.events, [AttributionEvent.firstSessionRun]);
   });
 
   test("a retried local read cannot overwrite a newer preference request", () async {

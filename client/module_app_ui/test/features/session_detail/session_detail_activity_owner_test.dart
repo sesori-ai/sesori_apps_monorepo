@@ -19,6 +19,8 @@ class _MockLifecycleSource() extends Mock implements LifecycleSource;
 
 class _MockProductAnalyticsService() extends Mock implements ProductAnalyticsService;
 
+class _MockSesoriFunnelAnalyticsService() extends Mock implements SesoriFunnelAnalyticsService;
+
 const _loaded = SessionDetailState.loaded(
   interaction: SessionInteractionState.available(displayName: "Claude Code", refreshError: null),
   messages: [],
@@ -75,6 +77,7 @@ void main() {
       final routeSource = _MockRouteSource();
       final lifecycleSource = _MockLifecycleSource();
       final analytics = _MockProductAnalyticsService();
+      final funnel = _MockSesoriFunnelAnalyticsService();
       final routes = BehaviorSubject<AppRouteDef?>.seeded(
         AppRouteDef.sesori,
       );
@@ -111,6 +114,7 @@ void main() {
         routeSource: routeSource,
         lifecycleSource: lifecycleSource,
         productAnalyticsService: analytics,
+        sesoriFunnelAnalyticsService: funnel,
         expectedDetailRoute: expectedRoute,
         child: const SizedBox(),
       );
@@ -133,6 +137,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(visibility.last, isFalse);
       expect(events, 0);
+      // Every transcript goes to the funnel, which knows Sesori's chats.
+      verify(() => funnel.observeTranscript(sessionId: testConstSession.id, messages: const [])).called(1);
       expect(routes.hasListener, isTrue);
       expect(states.hasListener, isTrue);
       expect(lifecycle.hasListener, isTrue);

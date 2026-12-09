@@ -204,6 +204,8 @@ import 'package:sesori_dart_core/src/repositories/pull_request_watch_repository.
     as _i403;
 import 'package:sesori_dart_core/src/repositories/registered_bridges_store.dart'
     as _i217;
+import 'package:sesori_dart_core/src/repositories/sesori_funnel_store.dart'
+    as _i722;
 import 'package:sesori_dart_core/src/repositories/sesori_repository.dart'
     as _i108;
 import 'package:sesori_dart_core/src/repositories/session_launch_repository.dart'
@@ -293,6 +295,8 @@ import 'package:sesori_dart_core/src/services/selected_computer_service.dart'
     as _i370;
 import 'package:sesori_dart_core/src/services/sesori_agents_service.dart'
     as _i588;
+import 'package:sesori_dart_core/src/services/sesori_funnel_analytics_service.dart'
+    as _i500;
 import 'package:sesori_dart_core/src/services/sesori_profile_service.dart'
     as _i831;
 import 'package:sesori_dart_core/src/services/session_abort_service.dart'
@@ -520,6 +524,9 @@ extension GetItInjectableX on _i174.GetIt {
         persister: gh<_i903.PersisterRepository>(),
       ),
     );
+    gh.lazySingleton<_i722.SesoriFunnelStore>(
+      () => _i722.SesoriFunnelStore(persister: gh<_i903.PersisterRepository>()),
+    );
     gh.lazySingleton<_i507.InstalledAppBuildRepository>(
       () => _i507.InstalledAppBuildRepository(
         api: gh<_i258.InstalledAppBuildApi>(),
@@ -708,6 +715,13 @@ extension GetItInjectableX on _i174.GetIt {
         installedAppBuildRepository: gh<_i507.InstalledAppBuildRepository>(),
       ),
     );
+    gh.lazySingleton<_i204.ProductAnalyticsService>(
+      () => _i204.ProductAnalyticsService(
+        analyticsRepository: gh<_i274.AnalyticsRepository>(),
+        preferenceService: gh<_i555.ProductAnalyticsPreferenceService>(),
+      ),
+      dispose: (i) => i.dispose(),
+    );
     gh.lazySingleton<_i959.ConnectionNotificationObservationService>(
       () => _i959.ConnectionNotificationObservationService(
         connectionService: gh<_i369.ConnectionService>(),
@@ -777,11 +791,10 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i334.SideChatRepository>(
       () => _i334.SideChatRepository(api: gh<_i617.SideChatApi>()),
     );
-    gh.lazySingleton<_i204.ProductAnalyticsService>(
-      () => _i204.ProductAnalyticsService(
-        analyticsRepository: gh<_i274.AnalyticsRepository>(),
-        attributionRepository: gh<_i993.AttributionRepository>(),
-        preferenceService: gh<_i555.ProductAnalyticsPreferenceService>(),
+    gh.lazySingleton<_i888.AnalyticsRouteListener>(
+      () => _i888.AnalyticsRouteListener(
+        routeSource: gh<_i366.RouteSource>(),
+        analyticsService: gh<_i204.ProductAnalyticsService>(),
       ),
       dispose: (i) => i.dispose(),
     );
@@ -810,6 +823,7 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i7.SessionRepository>(
       () => _i7.SessionRepository(api: gh<_i603.SessionApi>()),
+      dispose: (i) => i.dispose(),
     );
     gh.lazySingleton<_i679.VoiceTranscriptionService>(
       () => _i679.VoiceTranscriptionService(
@@ -969,6 +983,16 @@ extension GetItInjectableX on _i174.GetIt {
         pullRequestWatchRepository: gh<_i403.PullRequestWatchRepository>(),
       ),
     );
+    gh.lazySingleton<_i500.SesoriFunnelAnalyticsService>(
+      () => _i500.SesoriFunnelAnalyticsService(
+        attributionRepository: gh<_i993.AttributionRepository>(),
+        analyticsService: gh<_i204.ProductAnalyticsService>(),
+        profileService: gh<_i831.SesoriProfileService>(),
+        sessionRepository: gh<_i7.SessionRepository>(),
+        store: gh<_i722.SesoriFunnelStore>(),
+      ),
+      dispose: (i) => i.dispose(),
+    );
     gh.lazySingleton<_i585.McpAuthenticationService>(
       () => _i585.McpAuthenticationService(
         repository: gh<_i349.McpRepository>(),
@@ -1006,13 +1030,6 @@ extension GetItInjectableX on _i174.GetIt {
         sessionUnseenTracker: gh<_i28.SessionUnseenTracker>(),
         failureReporter: gh<_i553.FailureReporter>(),
       ),
-    );
-    gh.lazySingleton<_i888.AnalyticsRouteListener>(
-      () => _i888.AnalyticsRouteListener(
-        routeSource: gh<_i366.RouteSource>(),
-        analyticsService: gh<_i204.ProductAnalyticsService>(),
-      ),
-      dispose: (i) => i.dispose(),
     );
     gh.lazySingleton<_i572.CatalogRescanService>(
       () => _i572.CatalogRescanService(

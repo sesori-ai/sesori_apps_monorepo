@@ -45,6 +45,13 @@ class WorkListRepository({required final SesoriToolRecordDao _dao}) {
     return item;
   }
 
+  /// Whether any list of [sessionIds] has a completed item.
+  Future<bool> anyCompleted({required List<String> sessionIds}) => _dao.anySessionRecordHasValueAt(
+    groupId: _itemsGroupId,
+    sessionIds: sessionIds,
+    jsonPath: r"$.completion",
+  );
+
   /// A new open subtask for an item to take.
   WorkSubtask newSubtask({required String text}) => WorkSubtask(
     id: generateRandomHexId(secureRandom: _secureRandom, prefix: "sub-", byteLength: 4),
