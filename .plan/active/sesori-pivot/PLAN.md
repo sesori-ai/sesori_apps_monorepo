@@ -506,6 +506,18 @@ These PRs are almost all deletions, and several are well over 1,500 lines (`sess
 
 ## Later phases
 
+- **Gaps from the v1 feature audit** (`V1-FEATURE-AUDIT.md`). They follow from the 2.0 design. Its six real product calls go to the user separately.
+  - **First, and blocking release: 2.0 activation analytics.** Activation is defined by `session_created_with_message`, which 2.0 never sends, and 2.0 has no events of its own yet.
+  - A tool for Sesori to retire an agent. The Agents screen already says Sesori retires agents.
+  - Changing an agent's model after `create_agent`.
+  - Each agent's wake-ups listed on its Work tab.
+  - Agent sessions that hang unseen. Decline forms raised inside them, and turn a needed MCP sign-in into a To-do.
+  - The MCP server list moves under Settings › Harnesses; this is the phone's only way to it.
+  - Remove the PR refresh-interval setting, which does nothing.
+  - Always warm the open profile's harness, in place of the warm-up toggle.
+  - The desktop command palette searches agents, profiles and tabs.
+  - Desktop "restart when idle" judges idleness with background agents running.
+  - Pending input on another paired computer shows in the computer menu (#2924).
 - **First phase-2 step: merge one profile into another.**
   - The user asks Sesori to merge profile X into its own.
   - Sesori gets read tools for X:
