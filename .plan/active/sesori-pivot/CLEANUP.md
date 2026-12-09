@@ -254,7 +254,9 @@ Each entry: what it is, where it lives, and why it is still needed.
   still shows them. Rename the folder when convenient.
 - `AnalyticsScreen.newSession` and the `new_session` screen wire value stay in
   the analytics enum so the warehouse keeps decoding past events; no route
-  reports it any more.
+  reports it any more. The same holds for `ProductAnalyticsEvent.sessionPinChanged`
+  (`session_pin_changed`), whose only emitter, the session window, went with
+  step 29.
 - `session_list_headings.dart`, `session_date_label.dart` and the
   `session_list` folder name in `client/module_app_ui` outlive the session
   list: the headings and date labels serve Sesori's agent, inbox, calendar and
