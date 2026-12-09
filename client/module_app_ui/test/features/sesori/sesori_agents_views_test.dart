@@ -284,9 +284,9 @@ void main() {
   testWidgets("a pull to refresh of the agents that fails while they show says so", (tester) async {
     final cubit = _MockAgentsCubit();
     when(() => cubit.state).thenReturn(
-      AgentsState.loaded(
-        sesori: SesoriAgentActivity.idle(),
-        agents: [AgentsRow(agent: _seo, activity: SesoriAgentActivity.idle(), nextDueAt: null)],
+      const AgentsState.loaded(
+        sesori: const SesoriAgentActivity.idle(),
+        agents: [const AgentsRow(agent: _seo, activity: const SesoriAgentActivity.idle(), nextDueAt: null)],
       ),
     );
     when(cubit.refresh).thenAnswer((_) async => false);
