@@ -2073,6 +2073,7 @@
           "append_details": {
             "type": "string",
             "minLength": 1,
+            "maxLength": 16000,
             "description": "Added after the current details. Markdown; the whole stays up to 16,000 characters."
           },
           "summary": {

@@ -168,6 +168,7 @@ enum InboxTool({
         "append_details": {
           "type": "string",
           "minLength": 1,
+          "maxLength": InboxService.maxTodoDetailsLength,
           "description": "Added after the current details. Markdown; the whole stays up to 16,000 characters.",
         },
         "summary": _summarySchema,
