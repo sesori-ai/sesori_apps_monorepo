@@ -274,7 +274,7 @@ InboxLoaded _loaded({required SesoriInbox inbox, required InboxState previous}) 
     waitingPages: waitingPages..sort((a, b) => _byUrgency(a: (a.priority, a.createdAt), b: (b.priority, b.createdAt))),
     answeredPages: [
       for (final page in inbox.pages)
-        if (page.state is SesoriInboxPageAnswered) page,
+        if (page.state case SesoriInboxPageAnswered() || SesoriInboxPageRejected() || SesoriInboxPageWithdrawn()) page,
     ],
     openTodos: openTodos..sort((a, b) => _byUrgency(a: (a.priority, a.createdAt), b: (b.priority, b.createdAt))),
     quickAnswers: {

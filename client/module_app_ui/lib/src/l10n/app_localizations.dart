@@ -8086,23 +8086,65 @@ abstract class AppLocalizations {
   /// **'Page actions'**
   String get questionPageActions;
 
-  /// Menu item on an agent's question page that closes it without answering and tells the agent so.
+  /// Menu item on a question page that closes it without answering and tells whoever asked (an agent or Sesori) so.
   ///
   /// In en, this message translates to:
-  /// **'Dismiss page'**
+  /// **'Reject page'**
   String get questionPageDismiss;
 
-  /// Title of the confirmation shown when the user taps Dismiss page on a question page where they have already picked or written something. Dismissing tells the agent the page was closed and discards those picks.
+  /// Title of the confirmation shown when the user taps Reject page on a question page where they have already picked or written something. Rejecting tells whoever asked that the page was turned down and discards those picks.
   ///
   /// In en, this message translates to:
-  /// **'Dismiss without sending your answers?'**
+  /// **'Reject without sending your answers?'**
   String get questionPageDismissConfirmTitle;
 
-  /// Destructive button of the dismiss confirmation on a question page. It closes the page without answering and tells the agent so.
+  /// Destructive button of the reject confirmation on a question page. It closes the page without answering and tells whoever asked so.
   ///
   /// In en, this message translates to:
-  /// **'Dismiss'**
+  /// **'Reject'**
   String get questionPageDismissConfirmAction;
+
+  /// Title of the sheet shown when the user taps Reject page on one of Sesori's question pages and has not picked or written anything yet. The sheet has an optional note for Sesori.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject this page?'**
+  String get questionPageRejectTitle;
+
+  /// Label of the optional note field in the sheet that rejects one of Sesori's question pages. 'Sesori' is the product name.
+  ///
+  /// In en, this message translates to:
+  /// **'Note for Sesori (optional)'**
+  String get questionPageRejectNoteLabel;
+
+  /// Hint inside the optional note field of the sheet that rejects one of Sesori's question pages.
+  ///
+  /// In en, this message translates to:
+  /// **'Why not, or what to do instead'**
+  String get questionPageRejectNoteHint;
+
+  /// Error under the note field of the reject sheet when the note is longer than the bridge accepts.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the note to {max} characters or fewer ({length} now)'**
+  String questionPageRejectNoteTooLong(int max, int length);
+
+  /// Title of the sheet that shows in full why Sesori took a question page back. 'Sesori' is the product name.
+  ///
+  /// In en, this message translates to:
+  /// **'Withdrawn by Sesori'**
+  String get questionPageWithdrawnTitle;
+
+  /// Closes the sheet that shows a settled question page's full rejection note or withdrawal reason.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get questionPageOutcomeClose;
+
+  /// How a question page settled when Sesori took it back before the user answered. 'Sesori' is the product name; the placeholder is Sesori's short reason.
+  ///
+  /// In en, this message translates to:
+  /// **'Withdrawn by Sesori · {reason}'**
+  String questionPageWithdrawn(String reason);
 
   /// Button of the dismiss confirmation on a question page that keeps the page open with everything the user entered.
   ///
@@ -8176,10 +8218,16 @@ abstract class AppLocalizations {
   /// **'Answered on another device'**
   String get questionPageAnsweredElsewhere;
 
+  /// How a question page reads when the bridge refused a submit or reject because the page had already been answered, rejected or withdrawn elsewhere, before the app learns which.
+  ///
+  /// In en, this message translates to:
+  /// **'Closed on another device'**
+  String get questionPageClosedElsewhere;
+
   /// No description provided for @questionPageDismissed.
   ///
   /// In en, this message translates to:
-  /// **'Dismissed'**
+  /// **'Rejected'**
   String get questionPageDismissed;
 
   /// No description provided for @questionPageMissing.
@@ -8281,8 +8329,20 @@ abstract class AppLocalizations {
   /// No description provided for @questionPageDismissFailed.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t dismiss the page. Try again.'**
+  /// **'Couldn\'t reject the page. Try again.'**
   String get questionPageDismissFailed;
+
+  /// Shown when sending a question page's answers failed and the page also changed meanwhile; the page now shows the new version with the answers kept.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t send your answers, and this page was updated. Check them before you send.'**
+  String get questionPageSubmitFailedChanged;
+
+  /// Shown when rejecting a question page failed and the page also changed meanwhile; the page now shows the new version.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reject the page, and it was updated. Check it before you try again.'**
+  String get questionPageDismissFailedChanged;
 
   /// No description provided for @questionPageUnknownResult.
   ///
@@ -8293,7 +8353,7 @@ abstract class AppLocalizations {
   /// No description provided for @questionPageChanged.
   ///
   /// In en, this message translates to:
-  /// **'Sesori updated this page while you had it open. Your answers are kept; check them and send again.'**
+  /// **'This page was updated. Your answers are kept; check them before you send.'**
   String get questionPageChanged;
 
   /// No description provided for @questionPageImageUnavailable.
@@ -8883,6 +8943,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'from {agent}'**
   String sesoriQuestionFrom(String agent);
+
+  /// Mark on a waiting question card whose page Sesori changed after filing it.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated'**
+  String get sesoriQuestionUpdated;
 
   /// No description provided for @sesoriQuestionCount.
   ///

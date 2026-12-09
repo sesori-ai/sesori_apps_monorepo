@@ -298,6 +298,43 @@ void main() {
     expect(find.text("Couldn't reach your computer. Try again."), findsNothing);
   });
 
+  testWidgets("a page Sesori updated says so, and settled pages say who closed them and why", (tester) async {
+    final updated = _refund.copyWith(updatedAt: DateTime.now().millisecondsSinceEpoch, revision: 1);
+    final rejected = _page(
+      id: "rejected",
+      questions: const [],
+      state: const SesoriInboxPageState.rejected(note: "Not now", settledAt: 2),
+    );
+    final quiet = _page(
+      id: "quiet",
+      questions: const [],
+      state: const SesoriInboxPageState.rejected(note: null, settledAt: 2),
+    );
+    final withdrawn = _page(
+      id: "withdrawn",
+      questions: const [],
+      state: const SesoriInboxPageState.withdrawn(reason: "Answered in chat", settledAt: 2),
+    );
+    when(() => cubit.state).thenReturn(
+      InboxState.loaded(
+        waitingPages: [updated, _compare],
+        answeredPages: [rejected, quiet, withdrawn],
+        openTodos: const [],
+        quickAnswers: const {},
+        todoOutcomes: const {},
+      ),
+    );
+    await pump(
+      tester,
+      child: SesoriQuestionsView(onOpenPage: ({required page}) {}, openExternalLink: _noLinks, showsHeading: true),
+    );
+
+    expect(find.textContaining("Updated"), findsOneWidget);
+    expect(find.text("Rejected · Not now"), findsOneWidget);
+    expect(find.text("Rejected"), findsOneWidget);
+    expect(find.text("Withdrawn by Sesori · Answered in chat"), findsOneWidget);
+  });
+
   testWidgets("a host whose tab strip names the tab leaves the heading out", (tester) async {
     await pump(
       tester,
