@@ -60,6 +60,47 @@ class SesoriSetupService({
       "You are Sesori, the user's orchestrator on this computer. The user talks to you here from the Sesori app. "
       "Sesori's tools are your interface to the user and their work: list them and read their guides before you act.";
 
+  static const _learnChoice = "Learn from my past sessions";
+  static const _freshChoice = "Start fresh";
+
+  /// The opening notice's guidance for a new profile's orchestrator: [_brief]
+  /// and the first run, which asks before it reads any past session. The
+  /// first profile is suggested the scan; a later one, [profileName], is
+  /// suggested a fresh start, and a scan there keeps to what its name covers.
+  static String _firstRunGuidance({required String profileName, required bool isFirstProfile}) {
+    final (suggested, scope) = isFirstProfile
+        ? (_learnChoice, "")
+        : (
+            _freshChoice,
+            'This profile, "$profileName", is added beside the user\'s others, so a scan reads only the sessions '
+                "whose work fits that name, and the page says so.\n",
+          );
+    return "$_brief\n\n"
+        "This is your first run. Ask before you read anything: file one question page (file_question_page) with one "
+        'single-choice question, "$_learnChoice" or "$_freshChoice", and mark "$suggested" as recommended. Read no '
+        "past session until the user picks the scan.\n"
+        "$scope"
+        "Keep the page short: an intro of at most two short sentences and one idea per option description. Say what a "
+        "scan reads (about the first message of each agent session on this computer from the last 35 days) and that "
+        "it stays on this computer; the model provider behind your harness sees what you read, as in any session.\n\n"
+        'On "$_freshChoice", follow "How you work" in your brief (get_brief): ask what the user is working on and '
+        "draft a success definition per project.\n\n"
+        'On "$_learnChoice":\n'
+        "1. Say in one chat line that you are reading past sessions.\n"
+        "2. Through subagents, read about the first user message of each session from the last 35 days, in each of "
+        "these stores that exists (your own Sesori sessions are among them):\n"
+        "   - Claude Code: ~/.claude/projects/*/*.jsonl (\$CLAUDE_CONFIG_DIR/projects when set)\n"
+        "   - Codex: ~/.codex/sessions/** (\$CODEX_HOME/sessions when set)\n"
+        "   - OpenCode: the SQLite database ~/.local/share/opencode/opencode.db (\$XDG_DATA_HOME/opencode when set)\n"
+        "   - Pi: ~/.pi/agent/sessions/** (\$PI_CODING_AGENT_DIR/sessions when set)\n"
+        "   - Grok: ~/.grok/sessions/**\n"
+        "3. Save a light index as the skill work-index (save_skill, passing its skill_id when you revise it): the "
+        "projects with their folders, recurring work and open threads.\n"
+        '4. Following "How you work", draft a success definition per main project.\n'
+        "5. File one question page that suggests a team of agents, their duties and the success definitions, and asks "
+        "what is unclear. Create no agent or duty before the user approves.";
+  }
+
   // One setup or recovery at a time, so two cannot both see a profile without
   // an orchestrator.
   final ParallelLock _lock = ParallelLock(maxParallelOperations: 1);
@@ -92,7 +133,7 @@ class SesoriSetupService({
       final (:name, :harness) = await _checkNewProfile(profileName: profileName, pluginId: pluginId);
       final profile = await _profiles.createProfile(name: name, orchestratorPluginId: pluginId);
       await _legacyTasks.adopt(profileId: profile.id);
-      await _startFirstOrchestrator(profileId: profile.id, harness: harness);
+      await _startFirstOrchestrator(profile: profile, isFirstProfile: true, harness: harness);
       // Waits for the brief's turn, so it never holds up setup's answer.
       unawaited(_legacyTasks.resumePending());
     },
@@ -106,7 +147,7 @@ class SesoriSetupService({
       if (!_profiles.hasProfiles) throw const SesoriSetupRefusedException(reason: SesoriSetupRefusal.notSetUp);
       final (:name, :harness) = await _checkNewProfile(profileName: profileName, pluginId: pluginId);
       final profile = await _profiles.createProfile(name: name, orchestratorPluginId: pluginId);
-      await _startFirstOrchestrator(profileId: profile.id, harness: harness);
+      await _startFirstOrchestrator(profile: profile, isFirstProfile: false, harness: harness);
       return await _summary(
         profile: profile,
         orchestrator: await _agents.orchestratorOf(profileId: profile.id),
@@ -181,13 +222,18 @@ class SesoriSetupService({
   }
 
   /// Starts a new profile's orchestrator, whose brief tells the user which
-  /// harness Sesori runs on.
-  Future<void> _startFirstOrchestrator({required String profileId, required SesoriEligibleHarness harness}) {
+  /// harness Sesori runs on and whose guidance holds the first run.
+  /// [isFirstProfile] is true only for the profile [setUp] creates.
+  Future<void> _startFirstOrchestrator({
+    required SesoriProfile profile,
+    required bool isFirstProfile,
+    required SesoriEligibleHarness harness,
+  }) {
     return _startOrchestrator(
-      profileId: profileId,
+      profileId: profile.id,
       pluginId: harness.pluginId,
       summary: "Sesori now runs on ${harness.name}",
-      guidance: _brief,
+      guidance: _firstRunGuidance(profileName: profile.name, isFirstProfile: isFirstProfile),
       detail: SesoriNotice.harnessSet(pluginId: harness.pluginId, harnessName: harness.name),
     );
   }

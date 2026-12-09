@@ -124,6 +124,11 @@ void main() {
       expect(timing, SessionNoticeTiming.afterTurn);
       expect(notice.summary, "Sesori now runs on fake");
       expect(notice.detail, const SesoriNotice.harnessSet(pluginId: "fake", harnessName: "fake"));
+      expect(notice.guidance, startsWith("You are Sesori, the user's orchestrator on this computer."));
+      expect(notice.guidance, contains('single-choice question, "Learn from my past sessions" or "Start fresh"'));
+      expect(notice.guidance, contains('mark "Learn from my past sessions" as recommended'));
+      expect(notice.guidance, contains("Read no past session until the user picks the scan."));
+      expect(notice.guidance, isNot(contains("added beside the user's others")));
 
       final [profile] = (await service.state()).profiles;
       expect(profile.name, "Work");
@@ -230,6 +235,10 @@ void main() {
       expect((sessionId, timing), ("orchestrator", SessionNoticeTiming.afterTurn));
       expect(notice.summary, "Sesori restarted on fake");
       expect(notice.detail, const SesoriNotice.sesoriRestarted(pluginId: "fake", harnessName: "fake"));
+      // Recovery never asks about past sessions again.
+      expect(notice.guidance, startsWith("You are Sesori, the user's orchestrator on this computer."));
+      expect(notice.guidance, isNot(contains("Learn from my past sessions")));
+      expect(notice.guidance, isNot(contains("Start fresh")));
     });
 
     test("leaves archived profiles and harnesses that cannot start or carry the tools alone", () async {
@@ -299,6 +308,12 @@ void main() {
         ("orchestrator-2", const SesoriNotice.harnessSet(pluginId: "fake", harnessName: "fake")),
       ]);
       expect(legacyTasks.calls.map((call) => call.call), ["adopt ${work.id}", "resumePending"]);
+
+      // A later profile is asked too, with a fresh start suggested and a scan kept to its name.
+      final added = notices.delivered.last.notice.guidance;
+      expect(added, contains('single-choice question, "Learn from my past sessions" or "Start fresh"'));
+      expect(added, contains('mark "Start fresh" as recommended'));
+      expect(added, contains('This profile, "Home", is added beside the user\'s others'));
     });
 
     test("refuses a profile before setup, a blank name, and a harness that cannot serve it", () async {
