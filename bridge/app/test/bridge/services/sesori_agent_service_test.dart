@@ -27,12 +27,15 @@ import "package:sesori_bridge/src/services/catalog_import_service.dart";
 import "package:sesori_bridge/src/services/learning_service.dart";
 import "package:sesori_bridge/src/services/legacy_task_adoption_service.dart";
 import "package:sesori_bridge/src/services/outside_session_service.dart";
+import "package:sesori_bridge/src/services/permission_auto_approval_service.dart";
 import "package:sesori_bridge/src/services/project_mutation_service.dart";
 import "package:sesori_bridge/src/services/sesori_agent_service.dart";
 import "package:sesori_bridge/src/services/sesori_message_service.dart";
 import "package:sesori_bridge/src/services/sesori_setup_service.dart";
 import "package:sesori_bridge/src/services/session_creation_service.dart";
+import "package:sesori_bridge/src/services/session_mutation_dispatcher.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
+import "package:sesori_bridge/src/services/session_operation_dispatcher.dart";
 import "package:sesori_bridge/src/services/session_options_service.dart";
 import "package:sesori_bridge/src/services/work_list_service.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -46,6 +49,7 @@ import "../../helpers/fake_session_options_service.dart";
 import "../../helpers/plugin_lifecycle_test_support.dart";
 import "../../helpers/plugin_runtime_test_support.dart";
 import "../../helpers/sesori_roster_test_support.dart";
+import "../../helpers/session_interruption_test_support.dart";
 import "../../helpers/test_database.dart";
 import "../routing/routing_test_helpers.dart";
 
@@ -61,6 +65,8 @@ void main() {
   late WorkListService work;
   late SesoriAgentService service;
   late _RecordingImports imports;
+  late _RecordingApprovals approvals;
+  late SessionMutationDispatcher mutations;
   late AgentToolGroup group;
   late String profileA;
   late String profileB;
@@ -138,6 +144,12 @@ void main() {
       notices: notices,
     );
     imports = _RecordingImports();
+    approvals = _RecordingApprovals();
+    mutations = SessionMutationDispatcher(
+      sessionRepository: sessions,
+      sessionOperationDispatcher: SessionOperationDispatcher(sessionRepository: sessions),
+      interruptions: const NoSessionInterruptions(),
+    );
     final outsideSessions = OutsideSessionService(
       sessions: sessions,
       projects: singlePluginProjectRepository(
@@ -186,6 +198,8 @@ void main() {
       messages: messages,
       work: work,
       outsideSessions: outsideSessions,
+      sessionMutations: mutations,
+      autoApproval: approvals,
       clock: Clock.fixed(DateTime.utc(2026, 12, 8, 9)),
     );
     group = AgentToolGroup(agents: service, outsideSessions: outsideSessions);
@@ -538,21 +552,61 @@ void main() {
   });
 
   test("list_outside_sessions narrows by harness and folder", () async {
-    expect(
-      await succeeded(tool: "list_outside_sessions", sessionId: "orchestrator-a", arguments: {"harness": "other"}),
-      "No sessions started outside Sesori match.",
+    await insertTestSessionInDirectory(
+      db: db,
+      sessionId: "worktree",
+      pluginId: "fake",
+      projectId: "/repo",
+      directory: "/worktrees/repo-feature",
     );
+    Future<String> listed({required Map<String, Object?> arguments}) =>
+        succeeded(tool: "list_outside_sessions", sessionId: "orchestrator-a", arguments: arguments);
+
+    expect(await listed(arguments: {"harness": "other"}), "No sessions started outside Sesori match.");
     expect(
-      await succeeded(tool: "list_outside_sessions", sessionId: "orchestrator-a", arguments: {"folder": "/repo"}),
-      contains("session_id: plain"),
+      await refused(tool: "list_outside_sessions", sessionId: "orchestrator-a", arguments: {"harness": "nope"}),
+      "No harness has that id. Find harness ids with list_harnesses.",
     );
-    expect(
-      await succeeded(tool: "list_outside_sessions", sessionId: "orchestrator-a", arguments: {"folder": "/else"}),
-      "No sessions started outside Sesori match.",
-    );
+    final inProject = await listed(arguments: {"folder": "/repo"});
+    expect(inProject, contains("session_id: plain"));
+    expect(inProject, contains("session_id: worktree)\n  harness: fake\n  folder: /worktrees/repo-feature"));
+    // The folder the list shows for a worktree session finds it again.
+    final inWorktree = await listed(arguments: {"folder": "/worktrees/repo-feature"});
+    expect(inWorktree, contains("session_id: worktree"));
+    expect(inWorktree, isNot(contains("session_id: plain")));
+    expect(await listed(arguments: {"folder": "/else"}), "No sessions started outside Sesori match.");
     expect(
       await refused(tool: "list_outside_sessions", sessionId: "orchestrator-a", arguments: {"folder": "repo"}),
       "folder must be an absolute path.",
+    );
+  });
+
+  test("list_outside_sessions pages past newer sessions that do not match", () async {
+    for (var index = 0; index < 500; index++) {
+      await insertTestSessionInDirectory(
+        db: db,
+        sessionId: "many-$index",
+        pluginId: "fake",
+        projectId: "/many",
+        directory: "/many",
+      );
+      await db.sessionDao.updateObservedSessionProjection(
+        sessionId: "many-$index",
+        directory: "/many",
+        catalogTitle: null,
+        updateCatalogTitle: false,
+        updatedAt: 10,
+        projectionUpdatedAt: 10,
+      );
+    }
+    // A full page of newer sessions comes first.
+    expect(
+      await succeeded(tool: "list_outside_sessions", sessionId: "orchestrator-a", arguments: {"limit": 1}),
+      startsWith("- Untitled (session_id: many-"),
+    );
+    expect(
+      await succeeded(tool: "list_outside_sessions", sessionId: "orchestrator-a", arguments: {"folder": "/repo"}),
+      startsWith("- Untitled (session_id: plain)"),
     );
   });
 
@@ -598,6 +652,11 @@ void main() {
   });
 
   test("create_agent_from_session makes the session itself a new agent's conversation", () async {
+    final overrides = <SessionApprovalOverrideUpdated>[];
+    final subscription = mutations.mutations.listen((mutation) {
+      if (mutation is SessionApprovalOverrideUpdated) overrides.add(mutation);
+    });
+    addTearDown(subscription.cancel);
     final created = await succeeded(
       tool: "create_agent_from_session",
       sessionId: "orchestrator-a",
@@ -613,6 +672,8 @@ void main() {
     expect(creation.created, isEmpty);
     expect((await db.sessionDao.getSession(sessionId: "plain"))?.approvalOverride, SessionApprovalMode.yolo);
     expect(await learning.readInstructions(member: agent), "Finish the docs pass.");
+    expect(approvals.approvePendingCalls, 1);
+    expect(overrides.single.session.approvalOverride, SessionApprovalMode.yolo);
     final opening = notices.delivered.single;
     expect(opening.sessionId, "plain");
     expect(opening.timing, SessionNoticeTiming.afterTurn);
@@ -633,11 +694,28 @@ void main() {
 
     expect(
       await handOver(sessionId: "missing", name: "Docs"),
-      "This computer has no session of that id. Find ids with list_outside_sessions.",
+      "No imported session has that id. Find ids with list_outside_sessions, or pass rescan when it is new.",
     );
     expect(
       await handOver(sessionId: "orchestrator-b", name: "Docs"),
-      "That session is already yours or one of your agents'.",
+      "That session is already Sesori's: an orchestrator's or an agent's, of this profile or another.",
+    );
+    await db.sessionDao.insertObservedChild(
+      sessionId: "child",
+      backendSessionId: "backend-child",
+      projectId: "/repo",
+      parentSessionId: "plain",
+      directory: "/repo",
+      catalogTitle: null,
+      archivedAt: null,
+      createdAt: 2,
+      updatedAt: 2,
+      projectionUpdatedAt: 2,
+      pluginId: "fake",
+    );
+    expect(
+      await handOver(sessionId: "child", name: "Docs"),
+      "That session is a subagent of another session; hand over its parent.",
     );
     expect(
       await handOver(sessionId: "plain", name: "Sesori"),
@@ -647,6 +725,44 @@ void main() {
     expect(await handOver(sessionId: "plain", name: "Docs"), "That session is archived.");
     expect(agents.isPivotSession(sessionId: "plain"), isFalse);
     expect(notices.delivered, isEmpty);
+  });
+
+  test("create_agent_from_session returns while the opening notice waits for the turn to end", () async {
+    // A real delivery waits while the session works or waits for the user;
+    // session_notice_service_test covers that wait itself.
+    final turnEnds = Completer<void>();
+    notices.hold = turnEnds.future;
+    await succeeded(
+      tool: "create_agent_from_session",
+      sessionId: "orchestrator-a",
+      arguments: {"session_id": "plain", "name": "Docs", "role": "Finish the docs pass."},
+    );
+    expect(agents.isPivotSession(sessionId: "plain"), isTrue);
+    expect(notices.delivered, isEmpty);
+    turnEnds.complete();
+    await pumpEventQueue();
+    expect(notices.delivered.single.notice.summary, "Sesori made this conversation Docs");
+  });
+
+  test("of two hand-overs of one session at once, the second is refused", () async {
+    final results = await Future.wait([
+      for (final name in ["Docs", "Ops"])
+        call(
+          tool: "create_agent_from_session",
+          sessionId: "orchestrator-a",
+          arguments: {"session_id": "plain", "name": name, "role": "Finish the docs pass."},
+        ),
+    ]);
+    expect(results.first, isA<SesoriToolSuccess>(), reason: results.first.text);
+    expect(results.last, isA<SesoriToolFailure>());
+    expect(
+      results.last.text,
+      "That session is already Sesori's: an orchestrator's or an agent's, of this profile or another.",
+    );
+    expect(
+      (await agents.membersOfProfile(profileId: profileA)).map((member) => member.name),
+      ["Sesori", "Docs"],
+    );
   });
 }
 
@@ -774,6 +890,19 @@ class _RecordingImports() implements CatalogImportService {
     rescans++;
     return finish.future;
   }
+
+  @override
+  bool knowsPlugin({required String pluginId}) => const {"fake", "other"}.contains(pluginId);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _RecordingApprovals() implements PermissionAutoApprovalService {
+  int approvePendingCalls = 0;
+
+  @override
+  Future<void> approvePending() async => approvePendingCalls++;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

@@ -90,15 +90,20 @@ enum AgentTool({
     wireName: "list_outside_sessions",
     readOnly: true,
     description:
-        "List the newest sessions on this computer that are not yours or your agents': the ones the user started "
-        "in a terminal, an IDE or the older Sesori app, on any harness. Each has its session id, harness, folder, "
-        "title, last activity and whether it is running. Sessions reach this list through Sesori's imports; pass "
-        "rescan when one the user means is missing. Sesori only.",
+        "List the newest sessions on this computer that no Sesori orchestrator or agent owns: the ones the user "
+        "started in a terminal, an IDE or the older Sesori app, on any harness. Each has its session id, harness, "
+        "folder, title, last activity and whether it is running. Sessions reach this list through Sesori's imports; "
+        "pass rescan when one the user means is missing. Sesori only.",
     inputSchema: {
       "type": "object",
       "properties": {
         "harness": {"type": "string", "description": "Only sessions of this harness id (see list_harnesses)."},
-        "folder": {"type": "string", "description": "Only sessions of the project in this absolute folder."},
+        "folder": {
+          "type": "string",
+          "description":
+              "Only sessions of the project in this absolute folder, or in this very folder, such as a "
+              "worktree the list showed.",
+        },
         "limit": {
           "type": "integer",
           "minimum": 1,

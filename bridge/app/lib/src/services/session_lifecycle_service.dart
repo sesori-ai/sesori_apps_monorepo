@@ -223,6 +223,9 @@ class SessionLifecycleService({
     required bool deleteWorktree,
     required bool force,
   }) async {
+    // Again under the session's lock: Sesori may have taken the session over
+    // while this archive waited for it.
+    requireNotSesoriSession(sessionId: sessionId);
     // COMPATIBILITY 2026-08-07 (v1.7.0): apps older than v1.7.1 render Unarchive
     // from time.archived alone, so the request shape still accepts
     // `archived: false` and answers with an explicit rejection. Remove this

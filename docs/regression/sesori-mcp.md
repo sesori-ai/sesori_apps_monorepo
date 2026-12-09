@@ -146,18 +146,24 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
 - `create_agent` sends the new agent an opening notice that starts its first turn: who it is, to call `get_brief`, and
   to wait for Sesori's first message.
 - `list_outside_sessions` reads the catalog the 1.x all-sessions list reads (`SessionRepository.getSessionPage`, active
-  roots of visible projects, newest first) and leaves out every profile's orchestrator and agent sessions; `harness`
-  and `limit` are applied after that, reading at most 10 pages of 50. `folder` resolves to its catalog project the way
-  opening a folder does, without opening it; a folder with no project lists nothing, and a relative one is refused.
-  Running is the Running filter's rule. `rescan: true` first rescans every harness that can import (as the app's
-  pull-to-refresh does) and waits up to 30 s; a rescan still going is named at the top of the result and keeps running.
-  An agent is refused.
+  roots of visible projects, newest first) and leaves out every profile's orchestrator and agent sessions; `harness`,
+  `folder` and `limit` are applied after that, paging by 500 until `limit` match or the catalog ends. An unknown
+  harness id is refused. `folder` matches its catalog project, resolved the way opening a folder does without opening
+  it, or a session's own folder exactly, so a worktree folder the list shows finds that session; a relative one is
+  refused. Running is the Running filter's rule. `rescan: true` first rescans every harness that can import (as the
+  app's pull-to-refresh does; a harness already importing is scanned again once that import ends) and waits up to
+  30 s; a rescan still going is named at the top of the result and keeps running. An agent is refused.
 - `create_agent_from_session` makes the named session the new agent's one conversation: it checks name, label, role
   and the session's harness as `create_agent` does, refuses an unknown session, a subagent session, an archived one and
-  one already Sesori's or an agent's, then sets the YOLO override and adds the roster row in one transaction, saves the
-  role as instructions and sends an opening notice saying the user started the conversation outside Sesori, that it
-  keeps it as context, and to call `get_brief`. The session keeps its harness, folder, model and transcript, and no
-  new session is created. It then no longer appears in `list_outside_sessions`.
+  one already any profile's orchestrator's or agent's. Then, on the session's own lane (which archive and delete also
+  take, and which re-check that the session is not Sesori's), it checks the session again and, in one transaction,
+  adds the roster row, sets the YOLO override and saves the role as instructions; only after the commit does the
+  session count as Sesori's. The override goes out to every client as an approval-override update, and pending
+  approvals are approved. A second hand-over of the same session waits for the lane and is refused. The opening notice
+  (the user started the conversation outside Sesori, it keeps it as context, call `get_brief`) is queued for after the
+  session's current turn, so the call returns at once even while the session works or waits for the user. The session
+  keeps its harness, folder, model and transcript, and no new session is created. It then no longer appears in
+  `list_outside_sessions`.
 - `message_agent` is the orchestrator's only and reaches only its own profile's agents; `message_sesori` is an agent's
   only. Both refuse text over 16,000 characters or holding a notice marker (`[SESORI NOTICE]`, `[FOR THE AGENT]`,
   `[END SESORI NOTICE]`), which could hide part of it from the user. A message is stored first (per agent, both
@@ -626,6 +632,10 @@ task to its start and compare it with the app's view of the session. Use fixture
   a rescan, and a session the user has open in a terminal or IDE reads as idle unless the bridge itself runs its turn.
   `create_agent_from_session` cannot tell whether the session is still open there; the tool tells Sesori to ask the
   user to close it first, since two writers to one harness session can diverge.
+- A harness process the bridge already holds for a handed-over session (for example one the 1.x app drove) keeps the
+  tool list it fetched before the handover, without the agent tools, until the bridge releases the idle process: the
+  MCP server advertises `listChanged: false` and has no stream to push `notifications/tools/list_changed`. The
+  opening notice is not kept across a bridge restart.
 
 ## Harness Scope
 

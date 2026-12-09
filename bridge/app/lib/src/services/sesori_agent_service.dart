@@ -15,10 +15,12 @@ import "../repositories/sesori_agent_repository.dart";
 import "../repositories/session_repository.dart";
 import "learning_service.dart";
 import "outside_session_service.dart";
+import "permission_auto_approval_service.dart";
 import "project_mutation_service.dart";
 import "sesori_message_service.dart";
 import "sesori_setup_service.dart";
 import "session_creation_service.dart";
+import "session_mutation_dispatcher.dart";
 import "session_notice_service.dart";
 import "session_options_service.dart";
 import "work_list_service.dart";
@@ -95,6 +97,8 @@ class SesoriAgentService({
   required final SesoriMessageService _messages,
   required final WorkListService _work,
   required final OutsideSessionService _outsideSessions,
+  required final SessionMutationDispatcher _sessionMutations,
+  required final PermissionAutoApprovalService _autoApproval,
   required final Clock _clock,
 }) {
   static const int maxNameLength = 40;
@@ -177,8 +181,9 @@ class SesoriAgentService({
   /// Makes the outside session [sessionId] the one conversation of a new
   /// agent in the caller's profile, on the session's own harness, folder and
   /// model: it runs in YOLO from now on, [role] becomes its first
-  /// instructions, and an opening notice tells it who it is now. The agent
-  /// keeps the whole conversation so far.
+  /// instructions, and an opening notice tells it who it is now once its turn
+  /// ends. The agent keeps the whole conversation so far. Returns without
+  /// waiting for that notice.
   Future<SesoriAgent> createAgentFromSession({
     required SesoriToolCaller caller,
     required String sessionId,
@@ -188,38 +193,52 @@ class SesoriAgentService({
   }) async {
     final orchestrator = await _orchestrator(caller: caller);
     final member = await _newMember(profileId: orchestrator.profileId, name: name, role: role, label: label);
-    final session = await _outsideSessions.requireOutsideSession(sessionId: sessionId);
-    await _requireHarness(pluginId: session.pluginId);
-    // In one transaction, so the agent never exists outside the roster or
-    // outside YOLO.
-    final agent = await _agents.transaction(
-      action: () async {
-        await _sessions.setApprovalOverride(sessionId: session.id, approvalOverride: SessionApprovalMode.yolo);
-        return await _agents.addAgent(
+    await _requireHarness(pluginId: (await _outsideSessions.requireOutsideSession(sessionId: sessionId)).pluginId);
+    final agent = await _sessionMutations.changeApprovalOverride(
+      sessionId: sessionId,
+      change: () async {
+        // Again under the session's lock, which archive and delete take too:
+        // the session may have changed hands or ended while this waited.
+        final session = await _outsideSessions.requireOutsideSession(sessionId: sessionId);
+        // The roster row, the YOLO override and the first instructions commit
+        // together, so the agent never exists without any of them.
+        final (:agent, alongside: updated) = await _agents.adoptSession(
           profileId: orchestrator.profileId,
-          role: SesoriAgentRole.agent,
           name: member.name,
           label: member.label,
           sessionId: session.id,
           pluginId: session.pluginId,
+          alongside: (agent) async {
+            final updated = await _sessions.setApprovalOverride(
+              sessionId: session.id,
+              approvalOverride: SessionApprovalMode.yolo,
+            );
+            if (updated == null) throw StateError("session ${session.id} vanished while Sesori took it over");
+            await _learning.seedInstructions(member: agent, text: member.instructions);
+            return updated;
+          },
         );
+        return (session: updated, result: agent);
       },
     );
-    await _learning.seedInstructions(member: agent, text: member.instructions);
-    await _notices.deliver(
-      sessionId: agent.sessionId,
-      timing: SessionNoticeTiming.afterTurn,
-      build: () => SessionNotice(
-        summary: "Sesori made this conversation ${agent.name}",
-        guidance:
-            "The user started this conversation outside Sesori and handed it to Sesori, the user's orchestrator. "
-            "From now on you are ${agent.name}, one of Sesori's long-lived agents: everything above stays your "
-            "context, Sesori gives you your work with messages and you answer it with message_sesori. Call "
-            "get_brief now for your instructions, then wait for Sesori's first message.",
-        reference: null,
-        detail: null,
+    // What it was waiting on before it ran in YOLO.
+    await _autoApproval.approvePending();
+    unawaited(
+      _notices.deliver(
+        sessionId: agent.sessionId,
+        timing: SessionNoticeTiming.afterTurn,
+        build: () => SessionNotice(
+          summary: "Sesori made this conversation ${agent.name}",
+          guidance:
+              "The user started this conversation outside Sesori and handed it to Sesori, the user's orchestrator. "
+              "From now on you are ${agent.name}, one of Sesori's long-lived agents: everything above stays your "
+              "context, Sesori gives you your work with messages and you answer it with message_sesori. Call "
+              "get_brief now for your instructions, then wait for Sesori's first message.",
+          reference: null,
+          detail: null,
+        ),
+        onSent: null,
       ),
-      onSent: null,
     );
     return agent;
   }

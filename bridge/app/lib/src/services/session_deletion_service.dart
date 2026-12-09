@@ -32,12 +32,17 @@ class SessionDeletionService({
     // SessionRepository, which owns no history dependency.
     return await _sessionMutationDispatcher.deleteSession(
       sessionId: sessionId,
-      cleanup: () => _sessionLifecycleService.cleanupAlreadyReserved(
-        sessionId: sessionId,
-        purpose: SessionCleanupPurpose.deletion,
-        deleteWorktree: deleteWorktree,
-        force: force,
-      ),
+      cleanup: () {
+        // Again under the session's lock: Sesori may have taken the session
+        // over while this delete waited for it.
+        _sessionLifecycleService.requireNotSesoriSession(sessionId: sessionId);
+        return _sessionLifecycleService.cleanupAlreadyReserved(
+          sessionId: sessionId,
+          purpose: SessionCleanupPurpose.deletion,
+          deleteWorktree: deleteWorktree,
+          force: force,
+        );
+      },
       onDeleted: (deleted) async {
         await _sessionLifecycleService.releaseDeletedWorktreeHead(
           sessionId: deleted.session.id,

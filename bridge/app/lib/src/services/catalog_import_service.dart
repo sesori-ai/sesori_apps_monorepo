@@ -43,6 +43,9 @@ class CatalogImportService({
 
   Stream<CatalogImportProgress> get progress => _progressController.stream;
 
+  /// Whether [pluginId] is one of the bridge's harnesses, imported or not.
+  bool knowsPlugin({required String pluginId}) => _knownPluginIds.contains(pluginId);
+
   List<CatalogImportProgress> get latestStatuses {
     final eligiblePluginIds = _repository.eligiblePluginIds;
     return List<CatalogImportProgress>.unmodifiable([
@@ -73,18 +76,24 @@ class CatalogImportService({
 
   /// Rescans every harness that can import now, as [start] with
   /// [CatalogImportTrigger.rescan] does for one, and completes when those
-  /// imports end, however each ends.
+  /// imports end, however each ends. A harness already importing finishes
+  /// that import first and is then scanned again, since it may have read its
+  /// catalog before the newest sessions.
   Future<void> rescanAll() async {
     final eligible = _repository.eligiblePluginIds;
     final importEligible = _repository.importEligiblePluginIds;
-    final pluginIds = [
+    await Future.wait([
       for (final pluginId in _orderedPluginIds)
-        if (eligible.contains(pluginId) && importEligible.contains(pluginId)) pluginId,
-    ];
-    for (final pluginId in pluginIds) {
-      start(pluginId: pluginId, trigger: CatalogImportTrigger.rescan);
-    }
-    await Future.wait([for (final pluginId in pluginIds) ?_operations[pluginId]]);
+        if (eligible.contains(pluginId) && importEligible.contains(pluginId)) _rescanAfterCurrent(pluginId: pluginId),
+    ]);
+  }
+
+  Future<void> _rescanAfterCurrent({required String pluginId}) async {
+    // _run never throws.
+    await _operations[pluginId];
+    if (_disposing) return;
+    start(pluginId: pluginId, trigger: CatalogImportTrigger.rescan);
+    await _operations[pluginId];
   }
 
   void cancel({required String pluginId}) {

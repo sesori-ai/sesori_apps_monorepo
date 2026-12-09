@@ -158,12 +158,12 @@ class AgentToolGroup({
     final stillImporting = list.importStillRunning
         ? "A rescan is still importing; call again in a minute for the sessions it brings."
         : null;
-    if (list.sessions.isEmpty) {
-      return [?stillImporting, "No sessions started outside Sesori match."].join("\n\n");
-    }
     return [
       ?stillImporting,
-      [for (final outside in list.sessions) _outsideSessionLine(outside: outside)].join("\n"),
+      if (list.sessions.isEmpty)
+        "No sessions started outside Sesori match."
+      else
+        [for (final outside in list.sessions) _outsideSessionLine(outside: outside)].join("\n"),
     ].join("\n\n");
   }
 
@@ -187,11 +187,13 @@ class AgentToolGroup({
       OutsideSessionRefusal.notSesori => "Only Sesori and its agents use these tools.",
       OutsideSessionRefusal.orchestratorOnly => "Only Sesori, the orchestrator, can do this.",
       OutsideSessionRefusal.folderNotAbsolute => "folder must be an absolute path.",
+      OutsideSessionRefusal.unknownHarness => "No harness has that id. Find harness ids with list_harnesses.",
       OutsideSessionRefusal.unknownSession =>
-        "This computer has no session of that id. Find ids with list_outside_sessions.",
+        "No imported session has that id. Find ids with list_outside_sessions, or pass rescan when it is new.",
       OutsideSessionRefusal.notRootSession => "That session is a subagent of another session; hand over its parent.",
       OutsideSessionRefusal.sessionArchived => "That session is archived.",
-      OutsideSessionRefusal.sessionIsSesoris => "That session is already yours or one of your agents'.",
+      OutsideSessionRefusal.sessionIsSesoris =>
+        "That session is already Sesori's: an orchestrator's or an agent's, of this profile or another.",
     };
   }
 

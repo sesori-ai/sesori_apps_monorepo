@@ -19,6 +19,9 @@ enum OutsideSessionRefusal() {
   orchestratorOnly,
   folderNotAbsolute,
 
+  /// No harness of the bridge has that id.
+  unknownHarness,
+
   /// The catalog has no session of that id.
   unknownSession,
 
@@ -26,7 +29,8 @@ enum OutsideSessionRefusal() {
   notRootSession,
   sessionArchived,
 
-  /// The session is already an orchestrator's or an agent's.
+  /// The session is already an orchestrator's or an agent's, of this
+  /// profile or another.
   sessionIsSesoris,
 }
 
@@ -66,14 +70,15 @@ class OutsideSessionService({
   static const int defaultLimit = 20;
   static const int maxLimit = 50;
   static const Duration rescanWait = Duration(seconds: 30);
-  static const int _pageSize = 50;
 
-  /// Bounds the rows read to fill a page that a harness filter thins out.
-  static const int _maxPages = 10;
+  /// Rows read per page. Large, so the plugins' activity, which every page
+  /// reads, is usually read once.
+  static const int _pageSize = 500;
 
   /// The newest outside sessions, at most [limit], of the harness [pluginId]
-  /// and in the catalog project of [folder] when given. With [rescan], every
-  /// harness imports first, for at most [rescanWait].
+  /// and, when [folder] is given, in its catalog project or in that very
+  /// folder, such as a worktree [list] showed. With [rescan], every harness
+  /// imports first, for at most [rescanWait].
   Future<OutsideSessionList> list({
     required SesoriToolCaller caller,
     required String? pluginId,
@@ -82,20 +87,24 @@ class OutsideSessionService({
     required bool rescan,
   }) async {
     await _requireOrchestrator(caller: caller);
+    if (pluginId != null && !_catalogImport.knowsPlugin(pluginId: pluginId)) {
+      throw const OutsideSessionRefusedException(reason: OutsideSessionRefusal.unknownHarness);
+    }
     if (folder != null && !p.isAbsolute(folder)) {
       throw const OutsideSessionRefusedException(reason: OutsideSessionRefusal.folderNotAbsolute);
     }
     final importStillRunning = rescan && !await _rescannedWithinWait();
-    // An unknown folder resolves to an id no stored project has, which lists
-    // nothing.
+    // An unknown folder resolves to an id no stored project has.
     final projectId = folder == null ? null : (await _projects.resolveProjectOpenTarget(path: folder)).id;
     final sessions = <OutsideSession>[];
     SessionPageCursor? cursor;
-    for (var pageIndex = 0; pageIndex < _maxPages && sessions.length < limit; pageIndex++) {
+    // The filters run on each page, so paging goes on until [limit] match or
+    // the catalog ends.
+    do {
       final page = await _sessions.getSessionPage(
         mode: SessionPageMode.active,
         pinnedFirst: false,
-        projectId: projectId,
+        projectId: null,
         query: null,
         filter: SessionPageFilter.all,
         cursor: cursor,
@@ -107,11 +116,11 @@ class OutsideSessionService({
         if (sessions.length == limit) break;
         if (_agents.isPivotSession(sessionId: session.id)) continue;
         if (pluginId != null && session.pluginId != pluginId) continue;
+        if (folder != null && session.projectID != projectId && !p.equals(session.directory, folder)) continue;
         sessions.add(OutsideSession(session: session, running: page.runningIds.contains(session.id)));
       }
       cursor = page.nextCursor;
-      if (cursor == null) break;
-    }
+    } while (cursor != null && sessions.length < limit);
     return OutsideSessionList(sessions: sessions, importStillRunning: importStillRunning);
   }
 

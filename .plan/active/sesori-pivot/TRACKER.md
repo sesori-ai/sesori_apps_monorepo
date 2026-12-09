@@ -78,10 +78,16 @@ Status values: `pending`, `in-progress`, `done`, `blocked`. Step details live in
   2026-12-09: drop the browsing screens, give Sesori a tool): the `agents`
   group gains `list_outside_sessions` and `create_agent_from_session`. A
   handed-over session becomes the new agent's one conversation in place (YOLO
-  override and roster row in one transaction), so it keeps its transcript,
+  override, roster row and first instructions in one transaction, on the
+  session's own lane, so archive and delete re-check against it; the opening
+  notice is queued for after the current turn), so it keeps its transcript,
   harness, folder and model; no fork and no new session. "Outside" means any
   active root session that is no profile's orchestrator or agent, so 1.x app
   sessions count too (the catalog has no origin column). The list reads the
   catalog through `getSessionPage`; terminal sessions newer than the last
-  import need `rescan: true` (waits up to 30 s). Step 25 merges only after
+  import need `rescan: true` (waits up to 30 s). The user must close the
+  session in their terminal or IDE first, since both would write to it. Known
+  gap: a harness process the bridge already holds for that session keeps the
+  tool list it fetched before the handover (the MCP server sends no
+  `tools/list_changed`) until the process is released. Step 25 merges only after
   this lands.

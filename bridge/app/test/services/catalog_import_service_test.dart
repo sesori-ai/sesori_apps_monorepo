@@ -139,6 +139,30 @@ void main() {
       expect(repository.importCalls, 1);
     });
 
+    test("rescanAll scans a harness again after the import it found running", () async {
+      final releaseImport = Completer<void>();
+      final repository = _FakeCatalogImportRepository(
+        completion: null,
+        hydrationGate: null,
+        releaseImport: releaseImport,
+        importError: null,
+        eligiblePluginIds: null,
+        importEligiblePluginIds: null,
+      );
+      final service = createService(
+        repository: repository,
+        policy: CatalogEmptyHydrationPolicy.complete,
+      );
+      addTearDown(service.dispose);
+
+      service.start(pluginId: "selected", trigger: CatalogImportTrigger.rescan);
+      await repository.importStarted.future;
+      final rescan = service.rescanAll();
+      releaseImport.complete();
+      await rescan;
+      expect(repository.importCalls, 2);
+    });
+
     test("cancellation produces a truthful terminal status", () async {
       final releaseImport = Completer<void>();
       final repository = _FakeCatalogImportRepository(

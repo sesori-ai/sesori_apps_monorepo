@@ -142,6 +142,26 @@ class SessionMutationDispatcher({
     );
   }
 
+  /// Runs [change] under the session's lock, then announces the session it
+  /// returns as an approval-override update. [change] checks what must still
+  /// hold and stores the override together with what goes with it, so a
+  /// change that has to commit with other rows still reaches every client.
+  Future<T> changeApprovalOverride<T>({
+    required String sessionId,
+    required Future<({Session session, T result})> Function() change,
+  }) {
+    if (_disposed) return Future.error(StateError("SessionMutationDispatcher is disposed"));
+    return _sessionOperationDispatcher.dispatch(
+      sessionId: sessionId,
+      operation: SessionOperation.setApprovalOverride,
+      body: () async {
+        final (:session, :result) = await change();
+        _mutationsController.add(SessionApprovalOverrideUpdated(session: session));
+        return result;
+      },
+    );
+  }
+
   /// Pins or unpins the session and announces the updated session to every
   /// client. Only an unarchived root session can be pinned; anything else,
   /// like a missing session, is not found.

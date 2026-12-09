@@ -1177,6 +1177,8 @@ class Orchestrator({
       messages: sesoriMessageService,
       work: workListService,
       outsideSessions: outsideSessionService,
+      sessionMutations: sessionMutationDispatcher,
+      autoApproval: permissionAutoApprovalService,
       clock: clock,
     );
     final toolGroups = <SesoriToolGroup>[
