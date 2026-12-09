@@ -139,4 +139,22 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key("sesori-tab-pullRequests")), findsNothing);
   });
+
+  testWidgets("the PRs tab gives way to the chat when another profile without any opens", (tester) async {
+    await tester.pumpWidget(app);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key("sesori-tab-pullRequests")).first);
+    await tester.pumpAndSettle();
+    expect(find.text("PR 1").hitTestable(), findsOneWidget);
+
+    pullRequestStates.add(const SesoriPullRequestsState.loading(showedTab: true));
+    await tester.pumpAndSettle();
+    pullRequestStates.add(const SesoriPullRequestsState.loaded(pullRequests: []));
+    await tester.pumpAndSettle();
+    expect(find.text("the chat").hitTestable(), findsOneWidget);
+    // The tab bar drops the tab once nothing has touched the screen for a moment.
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key("sesori-tab-pullRequests")), findsNothing);
+  });
 }

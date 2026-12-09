@@ -327,19 +327,7 @@ void main() {
 
     states.add(
       const SesoriPullRequestsState.loaded(
-        pullRequests: [
-          SesoriPullRequest(
-            watch: SessionPullRequestWatch(
-              repository: "octo/site",
-              number: 7,
-              title: "Fix the footer",
-              url: "https://github.com/octo/site/pull/7",
-              autoMerge: false,
-              status: PullRequestWatchStatus.ready(),
-            ),
-            owner: SesoriPullRequestOwner.agent(agentId: "seo", name: "SEO"),
-          ),
-        ],
+        pullRequests: [_pullRequest],
       ),
     );
     await tester.pumpAndSettle();
@@ -355,6 +343,37 @@ void main() {
     await tester.tap(find.byKey(const Key("desktop-sesori-tab-agents")));
     await tester.pumpAndSettle();
     expect(tab, findsNothing);
+  });
+
+  testWidgets("the Pull requests tab gives way to Questions when another profile without any opens", (tester) async {
+    final states = StreamController<SesoriPullRequestsState>();
+    addTearDown(states.close);
+    whenListen(
+      pullRequests,
+      states.stream,
+      initialState: const SesoriPullRequestsState.loaded(pullRequests: [_pullRequest]),
+    );
+    await pumpPage(tester);
+    final tab = find.byKey(const Key("desktop-sesori-tab-pullRequests"));
+    await tester.tap(tab);
+    await tester.pumpAndSettle();
+    expect(find.byType(SesoriPullRequestsView).hitTestable(), findsOneWidget);
+
+    states.add(const SesoriPullRequestsState.loading(showedTab: true));
+    await tester.pumpAndSettle();
+    states.add(const SesoriPullRequestsState.loaded(pullRequests: []));
+    await tester.pumpAndSettle();
+    expect(find.byType(SesoriQuestionsView).hitTestable(), findsOneWidget);
+    expect(tab, findsNothing);
+  });
+
+  testWidgets("a restored Pull requests tab opens Questions for a profile without any", (tester) async {
+    when(
+      repository.readSidePanelLayout,
+    ).thenAnswer((_) async => const DesktopSidePanelLayout(width: 400, tab: DesktopSidePanelTab.pullRequests));
+    await pumpPage(tester);
+    expect(find.byType(SesoriQuestionsView).hitTestable(), findsOneWidget);
+    expect(find.byKey(const Key("desktop-sesori-tab-pullRequests")), findsNothing);
   });
 
   testWidgets("a talk in the chat opens the agent's page in the panel, revealing it", (tester) async {
@@ -380,6 +399,18 @@ void main() {
     expect(chat.hitTestable(), findsNothing);
   });
 }
+
+const _pullRequest = SesoriPullRequest(
+  watch: SessionPullRequestWatch(
+    repository: "octo/site",
+    number: 7,
+    title: "Fix the footer",
+    url: "https://github.com/octo/site/pull/7",
+    autoMerge: false,
+    status: PullRequestWatchStatus.ready(),
+  ),
+  owner: SesoriPullRequestOwner.agent(agentId: "seo", name: "SEO"),
+);
 
 class _Repository() extends Mock implements DesktopInstanceRepository;
 

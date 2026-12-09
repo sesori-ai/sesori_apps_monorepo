@@ -365,7 +365,10 @@ The main pane hosts one full-width routed page.
   with tabs Questions and To-dos (named, with their counts) then Calendar, Agents and Pull requests (icons with
   tooltips) hosts the shared Sesori views; a tab is built on first visit and kept, and switching cross-fades. The
   Pull requests tab, last so it moves no other tab, shows only once the profile has a watched pull request; while
-  selected it stays, saying so when the last one ends, and goes once the user leaves it. An agent's page opens
+  selected it stays, saying so when the last one ends, and goes once the user leaves it. While a profile's list
+  loads, the tab keeps the visibility it had; a failed first load keeps a tab already shown, so its Retry stays
+  reachable, and adds none that wasn't. A selected tab carried into another profile, or restored at launch for a
+  profile, that turns out to have no pull requests gives way to Questions. An agent's page opens
   inside the Agents tab, so the chat stays in view, and its Ask Sesori adds "About <name>: " to the visible
   composer and puts the caret at its end; the composer also takes the keyboard as the chat opens. A "Sesori talked
   with <agent>" fold in the chat, and each agent link of a several-agent fold, opens that agent's page on its
@@ -516,10 +519,13 @@ Executed checks and outstanding native/live gaps are recorded in the step eviden
   the toggle sliding the panel while the chat widens with it, a picked tab shown and saved, and a narrow page
   hiding it without changing the saved choice, and an agent's page opening in the panel with its Ask Sesori
   drafting into the chat and focusing it, the Pull requests tab coming once the profile has one and going once
-  left after the last ends, and a talk in the chat opening the agent's page in a hidden panel or, on a narrow
-  page, over the chat (`desktop_sesori_screen_test`); clamping, a restore that does not
-  overwrite a pick made while it was pending, and failed reads and writes keeping the live layout
-  (`desktop_side_panel_cubit_test`); the stored layout's round-trip (`desktop_instance_storage_test`).
+  left after the last ends, a selected Pull requests tab giving way to Questions on a switch to a profile without
+  any and when restored for one, and a talk in the chat opening the agent's page in a hidden panel or, on a narrow
+  page, over the chat (`desktop_sesori_screen_test`); the Pull requests tab keeping its visibility while another
+  profile's list loads, and a failed load keeping it only where it already showed, for its Retry
+  (`sesori_pull_requests_cubit_test`); clamping, a restore that does not overwrite a pick made while it was
+  pending, and failed reads and writes keeping the live layout (`desktop_side_panel_cubit_test`); the stored
+  layout's round-trip (`desktop_instance_storage_test`).
 
 ### Live macOS checks (L3)
 

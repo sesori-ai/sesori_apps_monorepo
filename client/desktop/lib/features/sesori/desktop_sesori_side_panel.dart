@@ -45,6 +45,42 @@ class DesktopSesoriSidePanelState() extends State<DesktopSesoriSidePanel> {
   /// its navigator opens with.
   Route<void>? _firstAgentRoute;
 
+  /// Whether the open profile has shown pull requests since it opened. The
+  /// PRs tab stays selected through the last one ending only then; one
+  /// carried over from another profile, or restored for a profile without
+  /// any, gives way to Questions.
+  bool _pullRequestsShown = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _notePullRequests(state: context.read<SesoriPullRequestsCubit>().state);
+    // The cubits may emit while the tree builds, so the first check waits.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _dropUnshownPullRequestsTab();
+    });
+  }
+
+  void _notePullRequests({required SesoriPullRequestsState state}) {
+    switch (state) {
+      // Loading starts over for a profile that just opened.
+      case SesoriPullRequestsLoading():
+        _pullRequestsShown = false;
+      case SesoriPullRequestsLoaded(:final pullRequests) when pullRequests.isNotEmpty:
+        _pullRequestsShown = true;
+      case SesoriPullRequestsLoaded() || SesoriPullRequestsLoadFailed():
+        break;
+    }
+  }
+
+  void _dropUnshownPullRequestsTab() {
+    final panel = context.read<DesktopSidePanelCubit>();
+    if (panel.state.tab != DesktopSidePanelTab.pullRequests || _pullRequestsShown) return;
+    if (context.read<SesoriPullRequestsCubit>().state case SesoriPullRequestsLoaded(pullRequests: [])) {
+      unawaited(panel.selectTab(tab: DesktopSidePanelTab.questions));
+    }
+  }
+
   Route<void> _agentRoute({required String agentId, required String name}) => MaterialPageRoute<void>(
     builder: (_) => SesoriAgentView(
       createCubit: () => widget.content.createAgentCubit(agentId: agentId),
@@ -110,35 +146,49 @@ class DesktopSesoriSidePanelState() extends State<DesktopSesoriSidePanel> {
     _visited.add(selected);
     // The PRs tab shows once the profile has pull requests. While it is
     // selected it stays, saying so when the last one ends; it goes once the
-    // user leaves it.
+    // user leaves it, or as another profile without any opens.
     final showsPullRequests =
         context.select((SesoriPullRequestsCubit cubit) => cubit.state.showsTab) ||
         selected == DesktopSidePanelTab.pullRequests;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _TabStrip(
-          selected: selected,
-          counts: widget.counts,
-          showsPullRequests: showsPullRequests,
-          onSelect: (tab) => unawaited(context.read<DesktopSidePanelCubit>().selectTab(tab: tab)),
+    return MultiBlocListener(
+      listeners: [
+        BlocListener<SesoriPullRequestsCubit, SesoriPullRequestsState>(
+          listener: (_, state) {
+            _notePullRequests(state: state);
+            _dropUnshownPullRequestsTab();
+          },
         ),
-        Divider(height: 1, thickness: 1, color: context.prego.colors.borderSecondary),
-        Expanded(
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              for (final tab in DesktopSidePanelTab.values)
-                if (_visited.contains(tab))
-                  _TabPage(
-                    key: ValueKey(tab),
-                    isSelected: tab == selected,
-                    child: _page(tab: tab),
-                  ),
-            ],
-          ),
+        BlocListener<DesktopSidePanelCubit, DesktopSidePanelLayout>(
+          listenWhen: (previous, current) => previous.tab != current.tab,
+          listener: (_, _) => _dropUnshownPullRequestsTab(),
         ),
       ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _TabStrip(
+            selected: selected,
+            counts: widget.counts,
+            showsPullRequests: showsPullRequests,
+            onSelect: (tab) => unawaited(context.read<DesktopSidePanelCubit>().selectTab(tab: tab)),
+          ),
+          Divider(height: 1, thickness: 1, color: context.prego.colors.borderSecondary),
+          Expanded(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                for (final tab in DesktopSidePanelTab.values)
+                  if (_visited.contains(tab))
+                    _TabPage(
+                      key: ValueKey(tab),
+                      isSelected: tab == selected,
+                      child: _page(tab: tab),
+                    ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
