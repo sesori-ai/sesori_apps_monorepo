@@ -72,6 +72,15 @@ class DesktopSidePanelCubit({required final DesktopInstanceRepository repository
     return saveLayout();
   }
 
+  /// Makes [tab] the selected one without revealing a hidden panel or changing
+  /// its width, for a tab that went away on its own.
+  Future<void> replaceTab({required DesktopSidePanelTab tab}) {
+    if (state.tab == tab) return _writes;
+    _touched = true;
+    emit(state.copyWith(tab: tab));
+    return saveLayout();
+  }
+
   Future<void> saveLayout() {
     _touched = true;
     final layout = state.copyWith(width: _reopenWidth ?? state.width);

@@ -58,6 +58,19 @@ void main() {
         .called(1);
   });
 
+  test("replacing the tab keeps a hidden panel hidden and persists it", () async {
+    when(repository.readSidePanelLayout).thenAnswer(
+      (_) async => const DesktopSidePanelLayout(width: 420, hidden: true, tab: DesktopSidePanelTab.pullRequests),
+    );
+    cubit = DesktopSidePanelCubit(repository: repository);
+    await pumpEventQueue();
+    await cubit.replaceTab(tab: DesktopSidePanelTab.questions);
+    expect(cubit.state, const DesktopSidePanelLayout(width: 420, hidden: true));
+    verify(
+      () => repository.writeSidePanelLayout(layout: const DesktopSidePanelLayout(width: 420, hidden: true)),
+    ).called(1);
+  });
+
   test("pending restore does not overwrite a tab the user picked", () async {
     final restore = Completer<DesktopSidePanelLayout>();
     when(repository.readSidePanelLayout).thenAnswer((_) => restore.future);

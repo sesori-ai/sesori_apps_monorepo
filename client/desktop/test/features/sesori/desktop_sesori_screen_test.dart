@@ -374,6 +374,18 @@ void main() {
     await pumpPage(tester);
     expect(find.byType(SesoriQuestionsView).hitTestable(), findsOneWidget);
     expect(find.byKey(const Key("desktop-sesori-tab-pullRequests")), findsNothing);
+
+    // A hidden panel stays hidden, its tab set to Questions.
+    when(repository.readSidePanelLayout).thenAnswer(
+      (_) async => const DesktopSidePanelLayout(width: 400, hidden: true, tab: DesktopSidePanelTab.pullRequests),
+    );
+    await tester.pumpWidget(const SizedBox());
+    await pumpPage(tester);
+    expect(panel.hitTestable(), findsNothing);
+    expect(chatWidth(tester), 1200);
+    verify(
+      () => repository.writeSidePanelLayout(layout: const DesktopSidePanelLayout(width: 400, hidden: true)),
+    ).called(1);
   });
 
   testWidgets("a talk in the chat opens the agent's page in the panel, revealing it", (tester) async {

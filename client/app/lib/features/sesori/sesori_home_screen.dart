@@ -228,7 +228,11 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
   @override
   void initState() {
     super.initState();
-    _pullRequestsShown = context.read<SesoriPullRequestsCubit>().state.showsTab;
+    // A list still loading or failed has shown nothing in this profile yet.
+    _pullRequestsShown = switch (context.read<SesoriPullRequestsCubit>().state) {
+      SesoriPullRequestsLoaded(:final pullRequests) => pullRequests.isNotEmpty,
+      SesoriPullRequestsLoading() || SesoriPullRequestsLoadFailed() => false,
+    };
   }
 
   void _onPullRequests({required SesoriPullRequestsState state}) {

@@ -77,7 +77,7 @@ class DesktopSesoriSidePanelState() extends State<DesktopSesoriSidePanel> {
     final panel = context.read<DesktopSidePanelCubit>();
     if (panel.state.tab != DesktopSidePanelTab.pullRequests || _pullRequestsShown) return;
     if (context.read<SesoriPullRequestsCubit>().state case SesoriPullRequestsLoaded(pullRequests: [])) {
-      unawaited(panel.selectTab(tab: DesktopSidePanelTab.questions));
+      unawaited(panel.replaceTab(tab: DesktopSidePanelTab.questions));
     }
   }
 
