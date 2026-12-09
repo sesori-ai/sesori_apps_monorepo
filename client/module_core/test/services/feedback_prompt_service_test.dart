@@ -145,6 +145,21 @@ void main() {
     expect(prompts, hasLength(1));
   });
 
+  test("keeps the stored points through failures and a crash while the remote switch is off", () async {
+    await storage.write(
+      state: const FeedbackPromptCounting(pointsBySession: {"ses-a": 2, "ses-b": 2}, lastShownAt: null),
+    );
+    configSource.values = (enabled: false, interactionThreshold: 3, cooldownDays: 14);
+    service.start();
+
+    await finishTurns(sessionId: "ses-a", times: 3);
+    await service.recordFailure(sessionId: "ses-a");
+    await service.recordCrash();
+
+    expect(prompts, isEmpty);
+    expect(await stored(), counting(points: {"ses-a": 2, "ses-b": 2}, lastShownAt: isNull));
+  });
+
   test("never fires and earns no points while the remote switch is off", () async {
     configSource.values = (enabled: false, interactionThreshold: 3, cooldownDays: 14);
     service.start();
