@@ -10,17 +10,12 @@ import "package:theme_prego/module_prego.dart";
 
 import "../../extensions/build_context_x.dart";
 import "../../l10n/app_localizations.dart";
-import "../../widgets/bridge_update_sheet.dart";
-import "../project_list/project_path_labels.dart";
-import "../session_detail/widgets/session_fork_flow.dart";
 import "rename_session_dialog.dart";
-import "send_session_sheet.dart";
 
 part "session_cleanup_alerts.dart";
 part "session_cleanup_dialogs.dart";
 part "session_force_dialog.dart";
 part "session_list_actions.dart";
-part "session_send_flow.dart";
 
 typedef SessionDeletedRouteHandler = void Function({
   required BuildContext context,
@@ -70,12 +65,6 @@ class const SessionListActionDispatcher({
   /// Told when the user marks a session unread, never when they mark it read.
   required final SessionMarkedUnreadHandler? onSessionMarkedUnread,
 
-  /// Opens the session a send went into, from the sent alert.
-  required final SentSessionOpener openSession,
-
-  /// Builds the send sheet's session search.
-  required final SessionSearchCubitFactory createSessionSearch,
-
   /// Opens the task page of the recurring task that started a session, from
   /// its Past runs entry.
   required final TaskRunsOpener openTaskRuns,
@@ -87,14 +76,13 @@ class const SessionListActionDispatcher({
   /// row: archive/delete can remove that row before their follow-up UI runs.
   /// [isRunning] is whether the session works right now, so archive asks first.
   /// [surfaceEntries] are a page's own actions, listed right after Pin.
-  /// [canFork] is whether [session]'s harness forks it. [archivesAlongside]
-  /// are archived with [session], as a recurring task row's folded runs.
+  /// [archivesAlongside] are archived with [session], as a recurring task
+  /// row's folded runs.
   List<PregoMenuEntry> sessionMenuEntries({
     required BuildContext context,
     required SessionActionsCubit actions,
     required Session session,
     required bool isRunning,
-    required bool canFork,
     required SessionReadMenuEntry readEntry,
     required List<PregoMenuEntry> surfaceEntries,
     required List<Session> archivesAlongside,
@@ -145,27 +133,6 @@ class const SessionListActionDispatcher({
           shortcutLabel: null,
           onTap: () => _setRead(context: context, actions: actions, session: session, read: markRead),
         ),
-      // Only an unarchived top-level session has a conversation of its own
-      // to hand on.
-      if (!isArchived && session.parentID == null)
-        PregoMenuItem(
-          leadingIcon: TablerRegular.arrow_merge,
-          title: loc.sessionListSendToSession,
-          subtitle: null,
-          isSelected: false,
-          shortcutLabel: null,
-          onTap: () => _sendToAnother(
-            context: context,
-            actions: actions,
-            source: session,
-            isRunning: isRunning,
-            createSearch: createSessionSearch,
-            openSession: openSession,
-            onSessionArchived: onSessionArchived,
-            alongside: archivesAlongside,
-          ),
-        ),
-      ?forkMenuEntry(context: context, actions: actions, session: session, canFork: canFork),
       // Archiving is permanent, so an already-archived row has no archive
       // action left to offer.
       if (!isArchived)
@@ -298,48 +265,6 @@ class const SessionListActionDispatcher({
           );
         }());
     }
-  }
-
-  /// Fork, which [sessionMenuEntries] lists, archived sessions included, for
-  /// a page that lists no other session action; null unless [canFork].
-  PregoMenuItem? forkMenuEntry({
-    required BuildContext context,
-    required SessionActionsCubit actions,
-    required Session session,
-    required bool canFork,
-  }) => canFork
-      ? PregoMenuItem(
-          leadingIcon: TablerRegular.git_fork,
-          title: context.loc.sessionListFork,
-          subtitle: null,
-          isSelected: false,
-          shortcutLabel: null,
-          onTap: () => _fork(context: context, actions: actions, session: session),
-        )
-      : null;
-
-  /// Forks [session] after its latest finished reply and opens the fork.
-  void _fork({required BuildContext context, required SessionActionsCubit actions, required Session session}) {
-    unawaited(
-      runSessionFork(
-        context: context,
-        fork: ({required recreateFromBase}) =>
-            actions.forkSession(session: session, recreateFromBase: recreateFromBase),
-        open: ({required fork}) => openSession(
-          projectId: fork.projectID,
-          projectName: switch (context.read<ProjectListCubit>().state) {
-            ProjectListLoaded(:final projects) => switch (projects
-                .where((project) => project.id == fork.projectID)
-                .firstOrNull) {
-              final project? => projectDisplayName(loc: context.loc, project: project),
-              null => context.loc.projectListDefaultName,
-            },
-            _ => context.loc.projectListDefaultName,
-          },
-          session: fork,
-        ),
-      ),
-    );
   }
 
   /// Whether [session] is a "No project" one, in its own folder that deleting

@@ -134,8 +134,6 @@ const _sessionActions = SessionListActionDispatcher(
   onSessionArchived: closeDeletedSessionRoute,
   onSessionDeleted: closeDeletedSessionRoute,
   onSessionMarkedUnread: _leaveMarkedUnreadSession,
-  openSession: openSentSession,
-  createSessionSearch: createSendSessionSearch,
   openTaskRuns: openTaskRuns,
 );
 
@@ -278,10 +276,8 @@ class const _MobileSessionDetailBody({
             : onBack ??
                   (showLeading ? () => isImperative ? context.pop() : context.goRoute(const AppRoute.home()) : null),
         pageChrome: pageChrome,
-        // Only Sesori's chat sits inside another page, and 2.0 forks nothing.
-        offersFork: pageChrome == null,
         // Audit and read-only views retain read-only inventory without session mutations.
-        menuEntriesBuilder: ({required context, required session, required isBusy, required canFork}) {
+        menuEntriesBuilder: ({required context, required session, required isBusy}) {
           final pageEntries = [
             if (context.read<SessionDetailCubit>().state.offersMcp)
               PregoMenuItem(
@@ -310,24 +306,12 @@ class const _MobileSessionDetailBody({
                 },
               ),
           ];
-          // An archived session still forks.
-          if (auditView || readOnly || session.parentID != null) {
-            return [
-              ...pageEntries,
-              ?_sessionActions.forkMenuEntry(
-                context: context,
-                actions: context.read<SessionActionsCubit>(),
-                session: session,
-                canFork: canFork,
-              ),
-            ];
-          }
+          if (auditView || readOnly || session.parentID != null) return pageEntries;
           return _sessionActions.sessionMenuEntries(
             context: context,
             actions: context.read<SessionActionsCubit>(),
             session: session,
             isRunning: isBusy,
-            canFork: canFork,
             readEntry: const SessionReadMenuMarkUnread(),
             surfaceEntries: pageEntries,
             archivesAlongside: const [],

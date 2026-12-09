@@ -4,7 +4,6 @@ import "package:go_router/go_router.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
-import "package:sesori_shared/sesori_shared.dart" show Session;
 import "package:theme_prego/module_prego.dart";
 
 import "../../features/auth_gate/auth_gate.dart";
@@ -45,8 +44,6 @@ const _desktopSessionActions = SessionListActionDispatcher(
   onSessionArchived: _closeDeletedSessionRoute,
   onSessionDeleted: _closeDeletedSessionRoute,
   onSessionMarkedUnread: null,
-  openSession: _openSentSession,
-  createSessionSearch: _createSendSessionSearch,
   openTaskRuns: _openTaskRuns,
 );
 
@@ -196,7 +193,6 @@ List<RouteBase> buildDesktopRoutes() => <RouteBase>[
           filterTracker: getIt<SessionListFilterTracker>(),
           sseEventTracker: getIt<SseEventTracker>(),
           sessionUnseenTracker: getIt<SessionUnseenTracker>(),
-          sessionSendTracker: getIt<SessionSendTracker>(),
           child: ArchivedSessionsView(
             emptyState: const SessionArchivedEmptyState(artwork: null),
             // The connection pill and the sidebar's recovery card already say so.
@@ -219,8 +215,6 @@ List<RouteBase> buildDesktopRoutes() => <RouteBase>[
               onSessionArchived: null,
               onSessionDeleted: null,
               onSessionMarkedUnread: null,
-              openSession: _openSentSession,
-              createSessionSearch: _createSendSessionSearch,
               openTaskRuns: _openTaskRuns,
             ),
             createActions: ({required window}) => createSessionActionsCubit(locator: getIt, window: window),
@@ -482,37 +476,10 @@ void _closeDeletedSessionRoute({required BuildContext context, required String s
   _goRoute(context: context, route: const AppRoute.home());
 }
 
-/// Opens the session a send went into, from an alert that can outlive the
-/// page that sent.
-void _openSentSession({required String projectId, required String projectName, required Session session}) {
-  final route = AppRoute.sessionDetail(
-    projectId: projectId,
-    projectName: projectName,
-    sessionId: session.id,
-    sessionTitle: session.title,
-    readOnly: false,
-    fromLaunch: false,
-  );
-  // ignore: no_slop_linter/avoid_raw_go_router, an alert's action has no route-local context
-  desktopRouter.go(route.buildPath());
-}
-
 /// Opens a recurring task's page in the main pane.
 void _openTaskRuns({required BuildContext context, required String taskId}) => _openPage(
   context: context,
   route: AppRoute.scheduledTaskDetail(taskId: taskId),
-);
-
-/// The send sheet's session search.
-SessionSearchCubit _createSendSessionSearch({
-  required SessionWindowService window,
-  required ProjectInventoryService projectInventory,
-  required String? excludedSessionId,
-}) => createSessionSearchCubit(
-  locator: getIt,
-  window: window,
-  projectInventory: projectInventory,
-  excludedSessionId: excludedSessionId,
 );
 
 void _goDesktopHome() {

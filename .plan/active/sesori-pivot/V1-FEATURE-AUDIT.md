@@ -74,7 +74,7 @@ The biggest orphans:
 | Archive, unarchive and delete sessions; Archived sessions screen | Hides or deletes sessions and audits them read-only | Covered by step 30 (pivot sessions refuse it, step 4) | Drop | Issue #2496. The agent counterpart is retirement (below) | FOLLOWS |
 | Agent retirement (the counterpart of archive/delete) | Removes an agent from the roster | Orphaned | Adapt: add a `retire_agent` orchestrator tool that archives the agent row | The Agents screen already says "Sesori creates, retires and assigns agents", but no tool exists | FOLLOWS |
 | Fork session | Branches a session at a message | Covered by step 28 | Drop | Already decided. Issue #2495, event `sessionForked` | FOLLOWS |
-| Send to session / handoff (`transcriptHandoff*`) | Merges a summary into another session | Covered by step 28 | Drop | `message_agent` replaces it. Event `sessionSentToSession` | FOLLOWS |
+| Send to session / handoff (`transcriptHandoff*`) | Merges a summary into another session | Covered by step 28 | Drop | `merge_agent` and `move_agent` (planned) replace it. Event `sessionSentToSession` | FOLLOWS |
 | `/pull-requests` screen | Lists watched PRs | Covered by feedback steps 9–10 | Adapt, as planned (profile-scoped PRs entry plus Work tab) | Feedback item 7 | FOLLOWS |
 | Prompts sheet in a session (`transcriptPrompts*`, `/session/prompts`, prompt index) | Jumps between your own prompts in a long transcript | Covered by step 29 (removed) | Keep, adapted to Sesori's chat | See Real call 3. Issue #931, event `transcriptPromptsOpened` | REAL CALL |
 | Viewing an agent's full session | Opens any session's transcript | Replaced by the agent page's Messages/Work/Skills (feedback step 5: "No full-session view") | Drop | Already decided by the user | FOLLOWS |

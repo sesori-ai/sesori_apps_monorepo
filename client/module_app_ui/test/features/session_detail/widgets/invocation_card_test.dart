@@ -75,7 +75,6 @@ void main() {
           outlineFade: null,
           editing: false,
           onEdit: null,
-          onFork: null,
         ),
       );
 
@@ -97,7 +96,6 @@ void main() {
         outlineFade: null,
         editing: false,
         onEdit: null,
-        onFork: null,
       ),
     );
 
@@ -117,7 +115,6 @@ void main() {
         outlineFade: null,
         editing: false,
         onEdit: null,
-        onFork: null,
       ),
     );
 
@@ -153,7 +150,6 @@ void main() {
           outlineFade: outlineFade,
           editing: false,
           onEdit: null,
-          onFork: null,
         ),
       ),
     );

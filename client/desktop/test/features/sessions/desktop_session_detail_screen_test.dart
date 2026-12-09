@@ -22,10 +22,7 @@ import "package:theme_prego/module_prego.dart";
 
 class _MockSessionDetailCubit() extends MockCubit<SessionDetailState> implements SessionDetailCubit;
 
-class _MockSessionActionsCubit() extends MockCubit<void> implements SessionActionsCubit {
-  @override
-  bool canFork({required Session session}) => false;
-}
+class _MockSessionActionsCubit() extends MockCubit<void> implements SessionActionsCubit;
 
 class _MockConnectionOverlayCubit() extends MockCubit<ConnectionOverlayState> implements ConnectionOverlayCubit;
 
@@ -75,8 +72,6 @@ const _actions = SessionListActionDispatcher(
   onSessionArchived: null,
   onSessionDeleted: null,
   onSessionMarkedUnread: null,
-  openSession: _openNothing,
-  createSessionSearch: _searchNothing,
   openTaskRuns: _openNoTaskRuns,
 );
 
@@ -560,8 +555,6 @@ void main() {
             onSessionArchived: null,
             onSessionDeleted: null,
             onSessionMarkedUnread: ({required context, required session}) => markedUnread.add(session),
-            openSession: _openNothing,
-            createSessionSearch: _searchNothing,
             openTaskRuns: _openNoTaskRuns,
           ),
           onMarkedUnread: offersMarkUnread ? () => leftPage++ : null,
@@ -1344,13 +1337,5 @@ void main() {
     });
   });
 }
-
-void _openNothing({required String projectId, required String projectName, required Session session}) {}
-
-SessionSearchCubit _searchNothing({
-  required SessionWindowService window,
-  required ProjectInventoryService projectInventory,
-  required String? excludedSessionId,
-}) => throw UnimplementedError("These tests do not send sessions");
 
 void _openNoTaskRuns({required BuildContext context, required String taskId}) {}
