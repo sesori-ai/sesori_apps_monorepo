@@ -1,5 +1,9 @@
 import "dart:async";
 
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
+
+import "codex_session_service.dart";
+
 /// Lets go of the Codex threads this connection has left idle, so Codex
 /// Desktop, the CLI and other Codex apps can write to them again.
 ///
@@ -13,12 +17,11 @@ import "dart:async";
 ///
 /// Each sweep releases the loaded threads that saw no activity for the idle
 /// timeout. A thread holding work (a running turn, a pending prompt, a busy
-/// sub-agent) counts as active, so its idle time starts when that work ends.
-class CodexIdleThreadReleaser({
+/// sub-agent, a background command) counts as active, so its idle time starts
+/// when that work ends.
+class CodexIdleThreadReleaseService({
   required final Duration _idleTimeout,
-  required final Set<String> Function() _loadedThreadIds,
-  required final bool Function({required String threadId}) _holdsWork,
-  required final Future<void> Function({required String threadId}) _release,
+  required final CodexSessionService _sessionService,
 }) {
   /// How long a thread goes without activity before the bridge lets go of it.
   /// Long enough that a user reading a reply, or an orchestrator waiting on
@@ -37,9 +40,12 @@ class CodexIdleThreadReleaser({
   /// became idle enough.
   Duration get _sweepInterval => _idleTimeout ~/ 10;
 
-  void start() {
+  /// Starts sweeping for the connection now established. [holdsWork] tells
+  /// whether a thread, or a sub-agent in its tree, has work a release would
+  /// interrupt.
+  void start({required bool Function({required String threadId}) holdsWork}) {
     _sweepTimer?.cancel();
-    _sweepTimer = Timer.periodic(_sweepInterval, (_) => _sweep());
+    _sweepTimer = Timer.periodic(_sweepInterval, (_) => _sweep(holdsWork: holdsWork));
   }
 
   void stop() {
@@ -50,25 +56,53 @@ class CodexIdleThreadReleaser({
 
   void noteActivity({required String threadId}) => _lastActivity[threadId] = _clock.elapsed;
 
-  /// Whether [threadId] has gone without activity for the idle timeout.
-  bool isIdle({required String threadId}) {
+  bool _isIdle({required String threadId}) {
     final lastActivity = _lastActivity[threadId];
     return lastActivity != null && _clock.elapsed - lastActivity >= _idleTimeout;
   }
 
-  void _sweep() {
-    final loaded = _loadedThreadIds();
+  void _sweep({required bool Function({required String threadId}) holdsWork}) {
+    final loaded = _sessionService.loadedThreadIds;
     _lastActivity.removeWhere((threadId, _) => !loaded.contains(threadId));
     for (final threadId in loaded) {
       if (_releasing.contains(threadId)) continue;
       // A thread first seen loaded starts its idle time now.
-      if (_holdsWork(threadId: threadId) || !_lastActivity.containsKey(threadId)) {
+      if (holdsWork(threadId: threadId) || !_lastActivity.containsKey(threadId)) {
         noteActivity(threadId: threadId);
         continue;
       }
-      if (!isIdle(threadId: threadId)) continue;
+      if (!_isIdle(threadId: threadId)) continue;
       _releasing.add(threadId);
-      unawaited(_release(threadId: threadId).whenComplete(() => _releasing.remove(threadId)));
+      unawaited(
+        _release(threadId: threadId, holdsWork: holdsWork).whenComplete(() => _releasing.remove(threadId)),
+      );
     }
+  }
+
+  /// Lets go of the idle [threadId] unless a command its turns started still
+  /// runs in the background: Codex kills those when it unloads the thread.
+  Future<void> _release({
+    required String threadId,
+    required bool Function({required String threadId}) holdsWork,
+  }) async {
+    final bool hasBackgroundTerminals;
+    try {
+      hasBackgroundTerminals = await _sessionService.hasBackgroundTerminals(threadId: threadId);
+    } on Object catch (error, stackTrace) {
+      // Without the list a release could kill a background command, so the
+      // thread is kept for another idle timeout.
+      Log.w("[codex] kept idle thread $threadId: listing its background terminals failed", error, stackTrace);
+      noteActivity(threadId: threadId);
+      return;
+    }
+    if (hasBackgroundTerminals) {
+      noteActivity(threadId: threadId);
+      return;
+    }
+    // A turn, prompt or event may have arrived while Codex answered, or the
+    // connection may have dropped, which clears every activity mark.
+    if (!_isIdle(threadId: threadId) || holdsWork(threadId: threadId)) return;
+    Log.d("[codex] releasing thread $threadId after ${_idleTimeout.inMinutes} idle minutes");
+    await _sessionService.releaseThread(threadId: threadId);
   }
 }

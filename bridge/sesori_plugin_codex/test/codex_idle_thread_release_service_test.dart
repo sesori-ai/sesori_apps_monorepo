@@ -14,6 +14,8 @@ import "support/codex_plugin_test_factory.dart";
 import "support/stub_web_socket_channel.dart";
 
 const _idleTimeout = Duration(milliseconds: 120);
+const _parentId = "0199a0f0-0000-7000-8000-000000000001";
+const _subAgentId = "0199a0f0-0000-7000-8000-000000000002";
 
 void main() {
   group("CodexPlugin idle thread release", () {
@@ -23,6 +25,8 @@ void main() {
 
     setUp(() async {
       codexHome = Directory.systemTemp.createTempSync("codex-home-idle-");
+      _writeRollout(codexHome: codexHome, id: _parentId, parentId: null);
+      _writeRollout(codexHome: codexHome, id: _subAgentId, parentId: _parentId);
       fake = _FakeAppServer();
       const serverUrl = "ws://127.0.0.1:0";
       plugin = createInjectedCodexPlugin(
@@ -144,7 +148,48 @@ void main() {
 
       expect(fake.unsubscribedThreadIds, ["t-quiet"]);
     });
+
+    test("keeps a thread while a sub-agent below it runs", () async {
+      await runTurn(threadId: _parentId);
+      fake.pushNotification("turn/started", {
+        "threadId": _subAgentId,
+        "turn": {"id": "turn-$_subAgentId", "status": "inProgress"},
+      });
+
+      await outlastIdleTimeout();
+
+      expect(fake.unsubscribedThreadIds, isEmpty);
+    });
+
+    test("keeps a sub-agent thread while its parent's turn runs", () async {
+      await runTurn(threadId: _subAgentId);
+      fake.pushNotification("turn/started", {
+        "threadId": _parentId,
+        "turn": {"id": "turn-$_parentId", "status": "inProgress"},
+      });
+
+      await outlastIdleTimeout();
+
+      expect(fake.unsubscribedThreadIds, isEmpty);
+    });
   });
+}
+
+void _writeRollout({required Directory codexHome, required String id, required String? parentId}) {
+  File("${codexHome.path}/sessions/2026/09/08/rollout-2026-09-08T12-00-00-$id.jsonl")
+    ..createSync(recursive: true)
+    ..writeAsStringSync(
+      "${jsonEncode({
+        "type": "session_meta",
+        "payload": {
+          "id": id,
+          "timestamp": "2026-09-08T12:00:00Z",
+          "cwd": "/work/sample",
+          "parent_thread_id": ?parentId,
+          if (parentId != null) "thread_source": "subagent",
+        },
+      })}\n",
+    );
 }
 
 Future<void> _eventually(bool Function() condition) async {

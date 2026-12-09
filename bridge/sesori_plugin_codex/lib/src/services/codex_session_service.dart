@@ -299,6 +299,10 @@ class CodexSessionService({
 
   bool isActiveTrackedChild({required String sessionId}) => _subAgentTracker.isChildActive(sessionId: sessionId);
 
+  /// The root session [sessionId]'s sub-agent tree rolls up to, or null for a
+  /// root.
+  String? rootSessionId({required String sessionId}) => _subAgentTracker.rootOf(sessionId: sessionId);
+
   /// Every persisted or live descendant currently known below [sessionId].
   Set<String> scopedDescendantSessionIds({required String sessionId}) => Set.unmodifiable(
     _subAgentTracker.descendantsOf(parentId: sessionId).map((child) => child.id),

@@ -18,7 +18,6 @@ sealed class CodexBackgroundTerminalsDto with _$CodexBackgroundTerminalsDto {
 sealed class CodexBackgroundTerminalDto with _$CodexBackgroundTerminalDto {
   const factory({
     required String processId,
-    required String? command,
   }) = _CodexBackgroundTerminalDto;
 
   factory fromJson(Map<String, dynamic> json) => _$CodexBackgroundTerminalDtoFromJson(json);

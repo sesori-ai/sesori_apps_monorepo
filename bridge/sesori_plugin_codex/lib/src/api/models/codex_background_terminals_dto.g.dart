@@ -18,7 +18,4 @@ _CodexBackgroundTerminalsDto _$CodexBackgroundTerminalsDtoFromJson(Map json) =>
     );
 
 _CodexBackgroundTerminalDto _$CodexBackgroundTerminalDtoFromJson(Map json) =>
-    _CodexBackgroundTerminalDto(
-      processId: json['processId'] as String,
-      command: json['command'] as String?,
-    );
+    _CodexBackgroundTerminalDto(processId: json['processId'] as String);

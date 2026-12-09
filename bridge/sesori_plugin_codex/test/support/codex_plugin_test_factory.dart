@@ -3,7 +3,7 @@ import "dart:async";
 import "package:codex_plugin/codex_plugin.dart";
 import "package:codex_plugin/src/api/codex_tool_outcome_storage.dart";
 import "package:codex_plugin/src/repositories/codex_tool_outcome_repository.dart";
-import "package:codex_plugin/src/services/codex_idle_thread_releaser.dart";
+import "package:codex_plugin/src/services/codex_idle_thread_release_service.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 import "fake_sesori_mcp_access.dart";
@@ -18,7 +18,7 @@ CodexPlugin createInjectedCodexPlugin({
   required CodexToolOutcomeRepository toolOutcomeRepository,
   required Future<void> runtimeExit,
   SesoriMcpAccess? sesoriMcp,
-  Duration idleThreadTimeout = CodexIdleThreadReleaser.idleTimeout,
+  Duration idleThreadTimeout = CodexIdleThreadReleaseService.idleTimeout,
 }) {
   return buildCodexPlugin(
     serverUrl: serverUrl,
