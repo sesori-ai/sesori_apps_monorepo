@@ -140,7 +140,7 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
   it; older bridges omit `autoMerged`, which reads as false. The bridge stores the status after every poll, watch, unwatch
   and auto-merge change, and republishes each session whose watches changed plus a `pullRequestWatches.changed`
   event. `GET /pull-request-watches` lists every watch on the bridge with its session's id, title and project (with
-  `?profile=<id>`, only the watches of that Sesori profile's orchestrator and agents),
+  `?profile=<id>`, only the watches of that Sesori profile's orchestrator and agents; an empty value answers 400),
   skipping deleted sessions. `POST /session/pull-request-watch/stop` and `/session/pull-request-watch/auto-merge` end
   a watch or set its auto-merge without an Allow card or a notice to the agent, answer with the updated session (also
   when the watch was already gone), and refuse a repository that is not `owner/repo` with 400. Older bridges omit

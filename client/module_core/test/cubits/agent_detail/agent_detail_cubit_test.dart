@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:mocktail/mocktail.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
@@ -277,6 +279,31 @@ void main() {
     await pumpEventQueue();
 
     expect((cubit.state as AgentDetailLoaded).pullRequests, isEmpty);
-    expect(await cubit.refresh(), AgentDetailRefresh.refreshed);
+    // Once the page shows, an empty list that cannot refresh says so too.
+    expect(await cubit.refresh(), AgentDetailRefresh.pullRequestsFailed);
+  });
+
+  test("a full load keeps the newer pull requests a watch change loaded while it ran", () async {
+    final cubit = createCubit();
+    await pumpEventQueue();
+    final skills = Completer<ApiResponse<SesoriAgentSkills>>();
+    when(() => agentsRepository.loadSkills(agentId: "seo")).thenAnswer((_) => skills.future);
+    final refreshed = cubit.refresh();
+    await pumpEventQueue();
+
+    when(() => pullRequestWatchRepository.listProfileWatches(profileId: "main")).thenAnswer(
+      (_) async => ApiResponse.success([
+        _listed(
+          sessionId: "seo-session",
+          watch: _seoWatch.copyWith(status: const PullRequestWatchStatus.ready()),
+        ),
+      ]),
+    );
+    events.add(SseEvent(data: const SesoriSseEvent.pullRequestWatchesChanged()));
+    await pumpEventQueue();
+    skills.complete(ApiResponse.success(_skills));
+    await refreshed;
+
+    expect((cubit.state as AgentDetailLoaded).pullRequests.single.watch.status, const PullRequestWatchStatus.ready());
   });
 }

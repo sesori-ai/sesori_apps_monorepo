@@ -116,7 +116,7 @@ class AgentDetailCubit({
     final profileId = _profileId;
     if (profileId == null) return AgentDetailRefresh.refreshed;
     final load = ++_loads;
-    _pullRequestLoads++;
+    final pullRequestLoad = ++_pullRequestLoads;
     final page = await _agentsService.loadAgentPage(profileId: profileId, agentId: _agentId);
     if (isClosed || load != _loads) return AgentDetailRefresh.refreshed;
     final current = state;
@@ -150,8 +150,10 @@ class AgentDetailCubit({
               for (final item in work)
                 if (item.completion != null) item,
             ],
-            // Pull requests that cannot load keep showing as they were.
+            // Pull requests that cannot load, or that a newer watch change
+            // already loaded, keep showing as they are.
             pullRequests: switch ((pullRequests, current)) {
+              (_, AgentDetailLoaded(:final pullRequests)) when pullRequestLoad != _pullRequestLoads => pullRequests,
               (SuccessResponse(:final data), _) => data,
               (ErrorResponse(), AgentDetailLoaded(:final pullRequests)) => pullRequests,
               (ErrorResponse(), _) => const [],
@@ -161,7 +163,7 @@ class AgentDetailCubit({
           ),
         );
         return switch ((pullRequests, current)) {
-          (ErrorResponse(), AgentDetailLoaded(pullRequests: [_, ...])) => AgentDetailRefresh.pullRequestsFailed,
+          (ErrorResponse(), AgentDetailLoaded()) => AgentDetailRefresh.pullRequestsFailed,
           _ => AgentDetailRefresh.refreshed,
         };
       case ErrorResponse(:final error):

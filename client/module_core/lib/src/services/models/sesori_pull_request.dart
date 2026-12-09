@@ -65,6 +65,11 @@ List<SesoriPullRequestSection> sesoriPullRequestSections({required List<SesoriPu
 }
 
 int _listOrder(SesoriPullRequest a, SesoriPullRequest b) {
+  // Groups first, so merged-by-date and by-repository orders never mix.
+  final byGroup = SesoriPullRequestGroup.of(
+    status: a.watch.status,
+  ).index.compareTo(SesoriPullRequestGroup.of(status: b.watch.status).index);
+  if (byGroup != 0) return byGroup;
   if ((a.watch.status, b.watch.status)
       case (
         PullRequestWatchStatusMerged(mergedAt: final aMergedAt),

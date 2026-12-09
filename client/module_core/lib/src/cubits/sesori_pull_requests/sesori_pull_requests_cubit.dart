@@ -32,7 +32,10 @@ class SesoriPullRequestsCubit({
   /// Bumped by every load, so only the newest one lands.
   int _loads = 0;
 
-  this : super(const SesoriPullRequestsState.loading()) {
+  /// The newest load, whose outcome a load it replaced reports instead.
+  Future<bool>? _latest;
+
+  this : super(const SesoriPullRequestsState.loading(showedTab: false)) {
     _computerSubscription = _profileService.computer.listen(_onComputer);
     // Changes made while the app was away are not replayed.
     _statusSubscription = _connectionService.status
@@ -48,7 +51,7 @@ class SesoriPullRequestsCubit({
   /// load failed while a list kept showing, for the page to say so; a failed
   /// first load shows as [SesoriPullRequestsLoadFailed] instead.
   Future<bool> refresh() {
-    if (state is SesoriPullRequestsLoadFailed) emit(const SesoriPullRequestsState.loading());
+    if (state is SesoriPullRequestsLoadFailed) emit(const SesoriPullRequestsState.loading(showedTab: true));
     return _load();
   }
 
@@ -59,22 +62,27 @@ class SesoriPullRequestsCubit({
     };
     if (profileId == _profileId) return;
     _profileId = profileId;
-    emit(const SesoriPullRequestsState.loading());
+    emit(SesoriPullRequestsState.loading(showedTab: profileId != null && state.showsTab));
     // A load still on its way belongs to the profile that closed.
     if (profileId == null) {
       _loads++;
+      _latest = null;
       return;
     }
     unawaited(_load());
   }
 
   /// False when the load failed while a list kept showing.
-  Future<bool> _load() async {
+  Future<bool> _load() => _latest = _loadOnce();
+
+  Future<bool> _loadOnce() async {
     final profileId = _profileId;
     if (profileId == null) return true;
     final load = ++_loads;
     final pullRequests = await _agentsService.loadPullRequests(profileId: profileId);
-    if (isClosed || load != _loads) return true;
+    if (isClosed) return true;
+    // A newer load replaced this one; its outcome is the one that shows.
+    if (load != _loads) return await _latest ?? true;
     switch (pullRequests) {
       case SuccessResponse(:final data):
         emit(SesoriPullRequestsState.loaded(pullRequests: data));

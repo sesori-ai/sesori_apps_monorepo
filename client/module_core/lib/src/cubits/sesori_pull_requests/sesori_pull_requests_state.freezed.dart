@@ -47,33 +47,69 @@ $SesoriPullRequestsStateCopyWith(SesoriPullRequestsState _, $Res Function(Sesori
 
 
 class SesoriPullRequestsLoading implements SesoriPullRequestsState {
-  const SesoriPullRequestsLoading();
+  const SesoriPullRequestsLoading({required this.showedTab});
   
 
+ final  bool showedTab;
 
-
+/// Create a copy of SesoriPullRequestsState
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriPullRequestsLoadingCopyWith<SesoriPullRequestsLoading> get copyWith => _$SesoriPullRequestsLoadingCopyWithImpl<SesoriPullRequestsLoading>(this, _$identity);
 
 
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriPullRequestsLoading);
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriPullRequestsLoading&&(identical(other.showedTab, showedTab) || other.showedTab == showedTab));
 }
 
 
 @override
-int get hashCode => runtimeType.hashCode;
+int get hashCode {
+    return Object.hash(runtimeType,showedTab);
+}
 
 @override
 String toString() {
-    return 'SesoriPullRequestsState.loading()';
+    return 'SesoriPullRequestsState.loading(showedTab: $showedTab)';
 }
 
 
 }
 
+/// @nodoc
+abstract mixin class $SesoriPullRequestsLoadingCopyWith<$Res> implements $SesoriPullRequestsStateCopyWith<$Res> {
+  factory $SesoriPullRequestsLoadingCopyWith(SesoriPullRequestsLoading value, $Res Function(SesoriPullRequestsLoading) _then) = _$SesoriPullRequestsLoadingCopyWithImpl;
+@useResult
+$Res call({
+ bool showedTab
+});
 
 
+
+
+}
+/// @nodoc
+class _$SesoriPullRequestsLoadingCopyWithImpl<$Res>
+    implements $SesoriPullRequestsLoadingCopyWith<$Res> {
+  _$SesoriPullRequestsLoadingCopyWithImpl(this._self, this._then);
+
+  final SesoriPullRequestsLoading _self;
+  final $Res Function(SesoriPullRequestsLoading) _then;
+
+/// Create a copy of SesoriPullRequestsState
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? showedTab = null,}) {
+  return _then(SesoriPullRequestsLoading(
+showedTab: null == showedTab ? _self.showedTab : showedTab // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+
+}
 
 /// @nodoc
 

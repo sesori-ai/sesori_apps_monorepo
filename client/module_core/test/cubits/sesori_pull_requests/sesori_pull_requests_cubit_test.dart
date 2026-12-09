@@ -66,6 +66,8 @@ void main() {
       (_) async => ApiResponse.success([
         _listed(sessionId: "seo-session", watch: seoWatch),
         _listed(sessionId: "sesori-session", watch: sesoriWatch),
+        // Another of Sesori's sessions watching the same pull request.
+        _listed(sessionId: "side-chat-session", watch: sesoriWatch),
       ]),
     );
   });
@@ -76,9 +78,9 @@ void main() {
     await events.close();
   });
 
-  test("tags each of the open profile's pull requests with the agent or Sesori watching it", () async {
+  test("tags each of the open profile's pull requests with the agent or Sesori watching it, once each", () async {
     final cubit = createCubit();
-    expect(cubit.state, const SesoriPullRequestsState.loading());
+    expect(cubit.state, const SesoriPullRequestsState.loading(showedTab: false));
     await pumpEventQueue();
 
     expect(
@@ -133,6 +135,24 @@ void main() {
     expect((cubit.state as SesoriPullRequestsLoaded).pullRequests, hasLength(1));
   });
 
+  test("a pull to refresh that a newer load replaces reports that load's failure", () async {
+    final cubit = createCubit();
+    await pumpEventQueue();
+    final first = Completer<ApiResponse<List<PullRequestWatchListItem>>>();
+    when(() => pullRequestWatchRepository.listProfileWatches(profileId: "main")).thenAnswer((_) => first.future);
+    final refreshed = cubit.refresh();
+    await pumpEventQueue();
+    when(
+      () => pullRequestWatchRepository.listProfileWatches(profileId: "main"),
+    ).thenAnswer((_) async => ApiResponse.error(GenericError()));
+
+    events.add(SseEvent(data: const SesoriSseEvent.pullRequestWatchesChanged()));
+    await pumpEventQueue();
+    first.complete(ApiResponse.success([]));
+
+    expect(await refreshed, isFalse);
+  });
+
   test("shows a failed first load, including when the agents cannot load, until a refresh works", () async {
     when(
       () => agentsRepository.listAgents(profileId: "main"),
@@ -140,6 +160,8 @@ void main() {
     final cubit = createCubit();
     await pumpEventQueue();
     expect(cubit.state, const SesoriPullRequestsState.loadFailed());
+    // The PRs tab shows, so its Retry is reachable.
+    expect(cubit.state.showsTab, isTrue);
 
     when(() => agentsRepository.listAgents(profileId: "main")).thenAnswer((_) async => ApiResponse.success([]));
     expect(await cubit.refresh(), isTrue);
@@ -147,18 +169,21 @@ void main() {
     expect((cubit.state as SesoriPullRequestsLoaded).pullRequests, hasLength(2));
   });
 
-  test("loads the other profile's pull requests when it opens", () async {
+  test("loads the other profile's pull requests when it opens, keeping the PRs tab until they load", () async {
+    final work = Completer<ApiResponse<List<PullRequestWatchListItem>>>();
     when(() => agentsRepository.listAgents(profileId: "work")).thenAnswer((_) async => ApiResponse.success([]));
-    when(
-      () => pullRequestWatchRepository.listProfileWatches(profileId: "work"),
-    ).thenAnswer((_) async => ApiResponse.success([]));
+    when(() => pullRequestWatchRepository.listProfileWatches(profileId: "work")).thenAnswer((_) => work.future);
     final cubit = createCubit();
     await pumpEventQueue();
 
     computer.add(readyComputer(profile: workProfile));
     await pumpEventQueue();
+    expect(cubit.state, const SesoriPullRequestsState.loading(showedTab: true));
 
+    work.complete(ApiResponse.success([]));
+    await pumpEventQueue();
     expect(cubit.state, const SesoriPullRequestsState.loaded(pullRequests: []));
+    expect(cubit.state.showsTab, isFalse);
   });
 
   test("groups pull requests by where they stand, merged newest first", () {

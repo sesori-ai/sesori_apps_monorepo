@@ -273,15 +273,12 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
     final counts = widget.counts;
     final orchestrator = profile.orchestrator;
     final media = MediaQuery.of(context);
-    final showsPullRequests = context.select<SesoriPullRequestsCubit, bool>(
-      (cubit) => switch (cubit.state) {
-        SesoriPullRequestsLoaded(:final pullRequests) => pullRequests.isNotEmpty,
-        SesoriPullRequestsLoading() || SesoriPullRequestsLoadFailed() => false,
-      },
-    );
-    // A profile without pull requests, such as after a switch, has no such
-    // tab to stay on.
-    final tab = _tab == SesoriTab.pullRequests && !showsPullRequests ? SesoriTab.chat : _tab;
+    final showsPullRequests = context.select<SesoriPullRequestsCubit, bool>((cubit) => cubit.state.showsTab);
+    // A profile without pull requests has no such tab to stay on. Chat stays
+    // selected for good, so the tab coming back later doesn't pull the user
+    // away from it.
+    if (_tab == SesoriTab.pullRequests && !showsPullRequests) _tab = SesoriTab.chat;
+    final tab = _tab;
     // The tabs run under the floating tab bar, so they treat it as their
     // bottom safe area. The keyboard covers the bar; like the system's own
     // safe area, the padding shrinks as the keyboard grows, so the composer
