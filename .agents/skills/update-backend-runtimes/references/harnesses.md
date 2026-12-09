@@ -250,7 +250,7 @@ concrete problem can justify a documented temporary hold with a resolution path.
   between versions do not work. For the audit, diff the digest-checked
   `github-copilot-X.Y.Z-<os>-<arch>.tgz` release assets instead: they hold
   readable `cli-main.js`, `changelog.json` and `copilot-sdk/generated/*.d.ts`
-  (verified on 1.0.112 to 1.0.122). The ACP server itself lives in the native
+  (verified on 1.0.112 to 1.0.124). The ACP server itself lives in the native
   `prebuilds/<os>-<arch>/runtime.node`, not in `cli-main.js`. From 1.0.115 its
   ACP method names are no longer literal strings, so check the method surface
   with the network-denied, unauthenticated probe instead: bogus-session calls
@@ -260,9 +260,9 @@ concrete problem can justify a documented temporary hold with a resolution path.
   show up without a signed-in session. A new option's ACP `category` needs a
   `session/new`: the offline custom-provider mode below lists `mode`, `model`
   and `allow_all` (category `permissions`) without sign-in, but not Context
-  Size (observed on 1.0.122); its category needs an authenticated session. The shared parser takes the
-  first option of `model`, `mode` and `thought_level`, so check it does not
-  reuse one of those.
+  Size (observed on 1.0.122 and 1.0.124); its category needs an authenticated
+  session. The shared parser takes the first option of `model`, `mode` and
+  `thought_level`, so check it does not reuse one of those.
 - **Probe:** production current-host install, isolated `COPILOT_HOME` and
   `COPILOT_CACHE_HOME` (the loader can run a newer package cached there unless
   auto-update is off), branded `GitHub Copilot CLI X.Y.Z.` version, then
@@ -274,8 +274,9 @@ concrete problem can justify a documented temporary hold with a resolution path.
   (`COPILOT_OFFLINE=true`, `COPILOT_PROVIDER_TYPE=openai`,
   `COPILOT_PROVIDER_BASE_URL` set to the local test proxy's `/v1` URL,
   `COPILOT_PROVIDER_API_KEY` set to its local key, and `COPILOT_MODEL` set to its
-  test model) sends model traffic to the proxy (verified on 1.0.118, 1.0.119
-  and 1.0.122 for permission prompts). Offline mode does not itself stop other traffic, so
+  test model) sends model traffic to the proxy (verified on 1.0.118, 1.0.119,
+  1.0.122 for permission prompts, and 1.0.124 for a stdio MCP tool call and
+  `session/load` replay). Offline mode does not itself stop other traffic, so
   run it under `env -i` with only those variables, inside the loopback-only
   sandbox above. No probe client is kept in the repository; a short
   newline-delimited JSON-RPC client that sends `initialize`, `session/new` and
