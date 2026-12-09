@@ -64,6 +64,11 @@ void main() {
     expect(await requestsAfter(events), 1);
   });
 
+  test("records a reply that completes before its text arrives", () async {
+    const idle = SesoriSseEvent.sessionStatus(sessionID: _chatId, status: SessionStatus.idle());
+    expect(await requestsAfter([...prompt, _reply(completed: true), _part(messageId: "reply", text: "Done"), idle]), 1);
+  });
+
   test("ignores an empty prompt row", () async {
     expect(await requestsAfter([_user(), _reply(), _part(messageId: "reply", text: "Hi"), _reply(completed: true)]), 0);
   });

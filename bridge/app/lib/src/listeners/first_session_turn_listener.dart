@@ -40,10 +40,9 @@ class FirstSessionTurnListener({
         info: MessageAssistant(:final id, :final sessionID, sender: MessageSender.agent, :final time),
       ):
         final turn = _turns[sessionID];
-        if (turn != null && time?.completed != null && turn.answeredMessageIds.contains(id)) {
-          _turns.remove(sessionID);
-          unawaited(_milestone.recordIfNeeded());
-        }
+        if (turn == null || time?.completed == null) return;
+        turn.completedMessageIds.add(id);
+        _recordIfAnswered(sessionId: sessionID, turn: turn, messageId: id);
       case SesoriMessageUpdated(info: MessageAssistant(:final sessionID) || MessageError(:final sessionID)):
         _turns.remove(sessionID);
       case SesoriMessagePartUpdated(:final part):
@@ -53,18 +52,30 @@ class FirstSessionTurnListener({
           turn.prompted |= MessageWithParts(info: turn.prompt, parts: [part]).hasRenderableUserContent;
         } else if (part case MessagePartText(:final id, :final messageID, :final text) when turn.prompted) {
           turn.textPartIds.add(id);
-          if (text.trim().isNotEmpty) turn.answeredMessageIds.add(messageID);
+          if (text.trim().isNotEmpty) {
+            turn.answeredMessageIds.add(messageID);
+            _recordIfAnswered(sessionId: part.sessionID, turn: turn, messageId: messageID);
+          }
         }
       case SesoriMessagePartDelta(:final sessionID, :final messageID, :final partID, :final delta):
         final turn = _turns[sessionID];
         if (turn != null && turn.textPartIds.contains(partID) && delta.trim().isNotEmpty) {
           turn.answeredMessageIds.add(messageID);
+          _recordIfAnswered(sessionId: sessionID, turn: turn, messageId: messageID);
         }
       case SesoriSessionStatus(:final sessionID, status: SessionStatusIdle()):
         _turns.remove(sessionID);
       case _:
         break;
     }
+  }
+
+  /// Records once [messageId] has both completed and shown text, in either
+  /// order: some harnesses complete a message before its final text arrives.
+  void _recordIfAnswered({required String sessionId, required _Turn turn, required String messageId}) {
+    if (!turn.completedMessageIds.contains(messageId) || !turn.answeredMessageIds.contains(messageId)) return;
+    _turns.remove(sessionId);
+    unawaited(_milestone.recordIfNeeded());
   }
 }
 
@@ -78,4 +89,7 @@ class _Turn({required final MessageUser prompt}) {
 
   /// The turn's replies that have non-empty text.
   final Set<String> answeredMessageIds = {};
+
+  /// The turn's agent replies that have completed.
+  final Set<String> completedMessageIds = {};
 }
