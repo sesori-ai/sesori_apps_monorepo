@@ -7,8 +7,9 @@ import "../../extensions/build_context_x.dart";
 
 const Duration _motionDuration = Duration(milliseconds: 250);
 
-/// The home bar's pull-request button. It shows while the computer has
-/// watched pull requests, fading and growing in its own slot, which stays
+/// The home bar's pull-request button. It hides only once a load has found no
+/// watched pull requests: while the list loads or after it fails it stays, so
+/// the sheet's Retry is in reach. It fades and growing in its own slot, which stays
 /// empty while it is hidden so the buttons beside it never move, and carries
 /// a muted count while some wait for the user to merge them; the count rolls
 /// when it changes.
@@ -21,7 +22,8 @@ class const PullRequestWatchesButton({
   Widget build(BuildContext context) {
     final (visible, toMerge) = switch (context.watch<PullRequestWatchListCubit>().state) {
       PullRequestWatchListLoaded(:final watches, :final toMergeCount) => (watches.isNotEmpty, toMergeCount),
-      PullRequestWatchListLoading() || PullRequestWatchListFailed() || PullRequestWatchListUnsupported() => (false, 0),
+      PullRequestWatchListLoading() || PullRequestWatchListFailed() => (true, 0),
+      PullRequestWatchListUnsupported() => (false, 0),
     };
     final duration = context.isReducedMotion ? Duration.zero : _motionDuration;
     final loc = context.loc;

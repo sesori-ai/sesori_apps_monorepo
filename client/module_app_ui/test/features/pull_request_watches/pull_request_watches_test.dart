@@ -120,6 +120,21 @@ void main() {
     expect(find.bySemanticsLabel("Pull requests, 1 to merge"), findsOneWidget);
   });
 
+  testWidgets("the home button stays after a failed load, opening the sheet with its Retry", (tester) async {
+    when(() => repository.listWatches()).thenAnswer(
+      (_) async => PullRequestWatchListFailure(error: ApiError.generic()),
+    );
+    var opened = 0;
+    await pump(tester, PullRequestWatchesButton(size: PregoButtonsIconGlassSize.lg, onPressed: () => opened++));
+    expect(find.byKey(const Key("home-pull-requests")), findsOneWidget);
+    await tester.tap(find.byKey(const Key("home-pull-requests")));
+    expect(opened, 1);
+
+    // A load that confirms none are watched hides it.
+    await changeTo(tester, []);
+    expect(find.byKey(const Key("home-pull-requests")), findsNothing);
+  });
+
   testWidgets("a merged row is marked Auto-merged only when the bridge merged it", (tester) async {
     final mergedAt = DateTime.now().millisecondsSinceEpoch;
     answerList([

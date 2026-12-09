@@ -230,6 +230,20 @@ void main() {
     );
   });
 
+  testWidgets("the disconnected page's computer and Settings sit below the status bar", (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.padding = const FakeViewPadding(top: 47);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(app);
+    projectStates.add(const ProjectListState.bridgeDisconnected(hasRegisteredBridges: true));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.byKey(const ValueKey("disconnected")), findsOneWidget);
+    expect(tester.getTopLeft(find.byType(HomeComputerButton)).dy, greaterThanOrEqualTo(47));
+    expect(tester.getTopLeft(find.byKey(const Key("sesori-open-settings"))).dy, greaterThanOrEqualTo(47));
+  });
+
   testWidgets("pulling the disconnected page down reconnects the computer", (tester) async {
     when(projects.reconnectBridge).thenAnswer((_) async {});
     await tester.pumpWidget(app);

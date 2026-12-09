@@ -180,9 +180,14 @@ class const SesoriHomeView({
       resizeToAvoidBottomInset: false,
       body: Column(
         children: [
-          // The chat shows the banner under its header, and the disconnected
-          // page already says the computer is offline.
-          if (state is! SesoriHomeChat && disconnected == null) const SafeArea(bottom: false, child: _AnimatedBanner()),
+          // The chat shows the banner under its header. The disconnected page,
+          // over any state, already says the computer is offline, so it keeps
+          // only the status bar's inset, which its header sits below.
+          if (state is! SesoriHomeChat || disconnected != null)
+            SafeArea(
+              bottom: false,
+              child: disconnected == null ? const _AnimatedBanner() : const SizedBox(width: double.infinity),
+            ),
           Expanded(
             child: AnimatedSwitcher(
               duration: reducedMotion ? Duration.zero : const Duration(milliseconds: 300),
