@@ -125,7 +125,7 @@ Side chats (`side_chat`) are **kept**.
   - Duties, question pages, To-dos, instructions and skills are kept, because they are keyed to the profile. Only the old orchestrator's work list is lost.
   - The user sees a "Sesori restarted" line, from the `sesoriRestarted` notice on the new brief.
 - **Permissions and tool grants.**
-  - Sesori and every agent run with the YOLO override. For agents, feature 56 (Later phases) replaces it with auto mode or auto-approve.
+  - Sesori and every agent run with the YOLO override. Feature 56 (Later phases) replaces it with auto mode or auto-approve, for Sesori's own session too.
   - Grants use mechanism (b), described under step 3: the bridge always mints a token once any profile exists, then narrows the groups for each bound caller in `tools/list` and `tools/call`.
   - Pivot sessions get every group except `tasks` and `pages`, whatever the toggles say.
   - Non-pivot callers are limited to their toggles, until Q2 (Later phases) gives them no Sesori groups.
@@ -535,9 +535,11 @@ These PRs are almost all deletions, and several are well over 1,500 lines (`sess
     - 48 Adapt: the command palette indexes agents, profiles and panel tabs.
     - 51: "restart when idle" goes. After "restart now", the bridge sends a continuation to every agent that was mid-turn (paused agents stay paused), and Sesori's own resume message names the agents that were resumed.
     - Because 40 is Drop, step 27 has the bridge stop and delete every remaining 1.x task once on update. Each affected profile's orchestrator gets one notice listing them, and the setup-time adoption goes.
+    - Removing the outside-session groups (58, 72–74), including the `tasks` group and `send_page` that the Wire decision promised v1.16 users, happens together with this deletion. Both follow the user's pending timing answer.
   - **Page 4/4 answers (2026-12-09):**
     - Q2 No: sessions outside Sesori get no Sesori MCP tools. 58 (the master and per-group toggles), 72 (`tasks`), 73 (`pages`/send_page) and 74 (the 1.x `wake_ups` group) go. Sesori's and agents' own tools are unaffected, and so is the hand-off tool for feature 5. This replaces step 3's toggle-based grant: non-pivot sessions get no Sesori groups.
-    - 56: the YOLO setting goes. Claude Code agents run in its auto mode, and so does any harness with an equivalent. Whatever auto mode refuses reaches the user from the phone, by the same path the 31 forms answer picks. Other harnesses fully auto-approve, by launch flag where possible, otherwise through the bridge. This is its own step, and it replaces the YOLO launch override that Decisions and steps 3 and 5 give agents.
+    - 56: the YOLO setting goes. Claude Code agents run in its auto mode, and so does any harness with an equivalent. Whatever auto mode refuses reaches the user from the phone, by the same path the 31 forms answer picks. Other harnesses fully auto-approve, by launch flag where possible, otherwise through the bridge. This is its own step, and it replaces the YOLO launch override that Decisions and steps 3 and 5 give Sesori and agents.
+    - 56 also covers Sesori's own session: auto mode where its harness has one, otherwise auto-approve everything. What auto mode refuses there goes straight to the user as an inbox page, because nothing sits above Sesori to answer it.
     - 57 Adapt: always warm the open profile's orchestrator harness; the toggle goes. 59 Keep, with a switch in app settings to turn it off.
     - Keep: 60, 61, 62, 66, 68, 69, 71, 75, and 76 (feedback prompt and founder call, disabled for now through Remote Config).
     - Drop: 63, 67, and 70 once the 1.x clients are gone.
