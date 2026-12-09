@@ -20,6 +20,8 @@ These are the user's first impressions from testing 2.0:
 6. Question pages read like "a big blob of text, a single big paragraph with very little formatting".
 7. 2.0 dropped the `/pull-requests` screen with no replacement. Show watched PRs again, without surfacing them to
    people who don't use Sesori for programming.
+8. The user can't decline a question or stop a page early. "No answer" is ambiguous between "let's discuss" and
+   "I've answered enough".
 
 ## Current behavior
 
@@ -149,6 +151,19 @@ description (`question_page_question.dart` ~l.326, into the Prego option widget)
 - Wire: the inbox page summary gains the updated mark and the dismissed status with its reason. 2.0 is unreleased,
   so there is no compatibility code.
 - Schema change for the dismissed reason and the updated timestamp.
+- **Item 8 (wire and notice side): rejected and skipped answers.** The answer model gains two outcomes beside a
+  normal answer:
+  - `rejected`, with an optional note. It comes from a built-in "None of these, let's discuss" choice on single- and
+    multiple-choice questions. Writers never add it.
+  - `skipped`. The page-level Skip submits what is answered and marks every unanswered question as skipped, even
+    required ones.
+- The answers notice (`PageAnswerTextBuilder`, shared by inbox and session pages) prints both distinctly. The page
+  tool descriptions explain how to handle them:
+  - rejected: build nothing on that question, and follow up in chat or with a revised page;
+  - skipped: decide with the suggested or default option, and don't ask again.
+- "No answer" disappears for submitted pages.
+- This applies to session pages (`send_page`) too, since they share the model and screen.
+- The step may split into 7.a (update and dismiss) and 7.b (rejected and skipped) to keep PRs reviewable.
 
 ### 8. ⚙️ Update and dismiss sent question pages: app
 
@@ -156,6 +171,12 @@ description (`question_page_question.dart` ~l.326, into the Prego option widget)
 - Answered: a dismissed page shows "Withdrawn · <reason>".
 - An open page that gets updated or dismissed reloads or closes with a note on the next lookup. It is not live,
   matching how step 21 handles a page settled elsewhere.
+- **Item 8 (screen side):**
+  - Every single- and multiple-choice question ends with "None of these, let's discuss", visually distinct from the
+    writer's options, with an optional note field.
+  - The page has "Skip" next to Submit ("I've answered enough"). It bypasses required-question validation.
+  - Answered and history show rejected and skipped questions as such.
+- May split into 8.a and 8.b alongside step 7.
 
 ### 9. ⚙️ PRs on the phone (item 7)
 
