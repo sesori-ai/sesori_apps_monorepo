@@ -6,8 +6,8 @@ import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 
-/// Mirrors the production route tree's shape — the session routes nested under
-/// a [ShellRoute] — with placeholder screens, so navigation needs no DI.
+/// Mirrors the production route tree's shape — the signed-in routes nested
+/// under a [ShellRoute] — with placeholder screens, so navigation needs no DI.
 GoRouter _router() {
   return GoRouter(
     initialLocation: AppRouteDef.splash.path,
@@ -16,17 +16,8 @@ GoRouter _router() {
       ShellRoute(
         builder: (_, _, child) => child,
         routes: [
-          GoRoute(
-            path: AppRouteDef.home.path,
-            builder: (_, _) => const Text("home"),
-            routes: [
-              GoRoute(path: "new", builder: (_, _) => const Text("new session")),
-              GoRoute(
-                path: ":$projectIdPathParam/:$sessionIdPathParam",
-                builder: (_, _) => const Text("session detail"),
-              ),
-            ],
-          ),
+          GoRoute(path: AppRouteDef.sessionDetail.path, builder: (_, _) => const Text("session detail")),
+          GoRoute(path: AppRouteDef.sesori.path, builder: (_, _) => const Text("sesori")),
         ],
       ),
       GoRoute(
@@ -62,52 +53,18 @@ void main() {
   testWidgets("reports declaratively navigated screens", (tester) async {
     await pumpRouter(tester);
 
-    router.go(const AppRoute.home().buildPath());
+    router.go(const AppRoute.sesori().buildPath());
     await tester.pumpAndSettle();
 
-    expect(routeSource.currentRouteStream.value, AppRouteDef.home);
-  });
-
-  testWidgets("replays home visibility and follows topmost navigation", (tester) async {
-    await pumpRouter(tester);
-    final initialVisibility = <bool>[];
-    final initialSubscription = routeSource.homeVisibility.listen(initialVisibility.add);
-    addTearDown(initialSubscription.cancel);
-    await tester.pump();
-    expect(initialVisibility, [false]);
-
-    router.go(const AppRoute.home().buildPath());
-    await tester.pumpAndSettle();
-    final lateVisibility = <bool>[];
-    final lateSubscription = routeSource.homeVisibility.listen(lateVisibility.add);
-    addTearDown(lateSubscription.cancel);
-    await tester.pump();
-    expect(lateVisibility, [true]);
-
-    unawaited(router.push<void>(const AppRoute.settings().buildPath()));
-    await tester.pumpAndSettle();
-    router.pop<void>();
-    await tester.pumpAndSettle();
-
-    unawaited(
-      router.push<void>(
-        const AppRoute.newSession(projectId: null, projectName: null, entry: NewSessionEntry.platform()).buildPath(),
-      ),
-    );
-    await tester.pumpAndSettle();
-    router.pop<void>();
-    await tester.pumpAndSettle();
-
-    expect(lateVisibility, [true, false, true, false, true]);
-    expect(initialVisibility, [false, true, false, true, false, true]);
+    expect(routeSource.currentRouteStream.value, AppRouteDef.sesori);
   });
 
   testWidgets("reports imperatively pushed screens", (tester) async {
     await pumpRouter(tester);
-    router.go(const AppRoute.home().buildPath());
+    router.go(const AppRoute.sesori().buildPath());
     await tester.pumpAndSettle();
 
-    // A push leaves RouteMatchList.uri on /sessions, so only walking the match
+    // A push leaves RouteMatchList.uri on /sesori, so only walking the match
     // tree reveals settings as the screen the user is actually on.
     unawaited(router.push<void>(const AppRoute.settings().buildPath()));
     await tester.pumpAndSettle();
@@ -117,7 +74,7 @@ void main() {
 
   testWidgets("currentLocation keeps the query of a pushed route", (tester) async {
     await pumpRouter(tester);
-    router.go(const AppRoute.home().buildPath());
+    router.go(const AppRoute.sesori().buildPath());
     await tester.pumpAndSettle();
 
     unawaited(
@@ -128,7 +85,6 @@ void main() {
           sessionId: "s1",
           sessionTitle: null,
           readOnly: true,
-          fromLaunch: false,
         ).buildPath(),
       ),
     );
@@ -142,18 +98,10 @@ void main() {
     expect(location.queryParameters["readOnly"], "true");
   });
 
-  testWidgets("reports pushed screens nested in the session shell", (tester) async {
+  testWidgets("reports pushed screens nested in the signed-in shell", (tester) async {
     await pumpRouter(tester);
-    router.go(const AppRoute.home().buildPath());
+    router.go(const AppRoute.sesori().buildPath());
     await tester.pumpAndSettle();
-
-    unawaited(
-      router.push<void>(
-        const AppRoute.newSession(projectId: "p1", projectName: null, entry: NewSessionEntry.platform()).buildPath(),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(routeSource.currentRouteStream.value, AppRouteDef.newSession);
 
     unawaited(
       router.push<void>(
@@ -163,7 +111,6 @@ void main() {
           sessionId: "s1",
           sessionTitle: null,
           readOnly: false,
-          fromLaunch: false,
         ).buildPath(),
       ),
     );
@@ -174,7 +121,7 @@ void main() {
 
   testWidgets("reports the revealed screen after popping a pushed screen", (tester) async {
     await pumpRouter(tester);
-    router.go(const AppRoute.home().buildPath());
+    router.go(const AppRoute.sesori().buildPath());
     await tester.pumpAndSettle();
     unawaited(router.push<void>(const AppRoute.settings().buildPath()));
     await tester.pumpAndSettle();
@@ -194,7 +141,6 @@ void main() {
     const locations = {
       AppRouteDef.splash: "/splash",
       AppRouteDef.login: "/login",
-      AppRouteDef.home: "/sessions",
       AppRouteDef.sesori: "/sesori",
       AppRouteDef.sesoriAgents: "/sesori/agents",
       AppRouteDef.sesoriAgent: "/sesori/agents/a1",
@@ -210,10 +156,7 @@ void main() {
       AppRouteDef.settingsProjects: "/settings/projects",
       AppRouteDef.settingsCheckIns: "/settings/check-ins",
       AppRouteDef.settingsSkills: "/settings/skills",
-      AppRouteDef.archivedSessions: "/archived-sessions",
-      AppRouteDef.archivedSessionDetail: "/archived-sessions/p1/s1",
       AppRouteDef.pullRequests: "/pull-requests",
-      AppRouteDef.newSession: "/sessions/new",
       AppRouteDef.sessionDetail: "/sessions/p1/s1",
     };
     expect(locations.keys, unorderedEquals(AppRouteDef.values));

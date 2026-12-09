@@ -41,13 +41,9 @@ void main() {
 
   /// Why the window failed to load, or null while it loads [loadedSessions].
   late RemoteFailureReason? windowFailure;
-  late BehaviorSubject<String?> filter;
-  late _MockFilterTracker filterTracker;
   late _MockRepository repository;
   late DesktopSidebarCubit sidebar;
-  late AllSessionsCubit sessions;
   late MockSseEventTracker activity;
-  late _MockRefreshService refreshService;
   late _MockWindowHost windowHost;
   late _MockAuthGateCubit authGate;
   late _MockLocalBridgeStartupCubit startup;
@@ -169,15 +165,6 @@ void main() {
       const Stream<ComputerSwitcherState>.empty(),
       initialState: const ComputerSwitcherState(computers: [], targetId: null, localId: null),
     );
-    filter = BehaviorSubject.seeded(null);
-    filterTracker = _MockFilterTracker();
-    when(() => filterTracker.projectId).thenAnswer((_) => filter.stream);
-    when(() => filterTracker.select(projectId: any(named: "projectId"))).thenAnswer(
-      (invocation) => filter.add(invocation.namedArguments[#projectId] as String?),
-    );
-    refreshService = _MockRefreshService();
-    when(() => refreshService.scan).thenAnswer((_) => BehaviorSubject.seeded(const CatalogRescanState.idle()));
-    when(refreshService.refresh).thenAnswer((_) async => true);
     activity = MockSseEventTracker();
     // The palette's session search reads both.
     GetIt.instance
@@ -198,7 +185,12 @@ void main() {
     initialState: ComputerSwitcherState(computers: computers, targetId: targetId, localId: localId),
   );
 
-  Widget app({required BridgeControlState state, Widget? child, Brightness brightness = Brightness.light}) {
+  Widget app({
+    required BridgeControlState state,
+    Widget? child,
+    Brightness brightness = Brightness.light,
+    bool onSesoriHome = true,
+  }) {
     whenListen(bridgeControlCubit, const Stream<BridgeControlState>.empty(), initialState: state);
     final launchService = inMemorySessionLaunchService(launchRepository: launches);
     return MultiBlocProvider(
@@ -223,36 +215,17 @@ void main() {
             RepositoryProvider<SessionWindowService>.value(value: window),
             RepositoryProvider.value(value: launchService),
             BlocProvider(create: (_) => SessionLaunchCubit(launchService: launchService)),
-            BlocProvider(create: (_) => SessionListRefreshCubit(service: refreshService)),
             BlocProvider<DesktopSidebarCubit>(create: (_) => sidebar = DesktopSidebarCubit(repository: repository)),
-            BlocProvider(
-              create: (_) => PendingSessionArchiveCubit(
-                cleanupService: SessionCleanupService(repository: MockSessionRepository()),
-              ),
-            ),
-            BlocProvider(
-              create: (_) => sessions = AllSessionsCubit(
-                window: window,
-                projectInventory: projectInventory,
-                filterTracker: filterTracker,
-                sseEventTracker: activity,
-                sessionUnseenTracker: FakeSessionUnseenTracker(),
-              ),
-            ),
           ],
           child:
               child ??
               DesktopCockpitShell(
-                selectedProjectId: "project-1",
-                selectedSessionId: null,
+                onSesoriHome: onSesoriHome,
                 onOpenSession: _openSession,
                 onOpenSesori: _noOp,
-                onNewSession: _newSession,
-                sessionActions: _sessionActions,
                 onManageComputers: _noOp,
                 onOpenBridgeSettings: _noOp,
                 onOpenSettings: _noOp,
-                onOpenArchived: _noOp,
                 onOpenPullRequests: _noOp,
                 onGoBack: _noOp,
                 child: GestureDetector(
@@ -435,8 +408,6 @@ void main() {
   final toggle = find.byKey(const Key("desktop-sidebar-toggle"));
   final restore = find.byKey(const Key("desktop-sidebar-restore"));
   final page = find.byKey(const Key("cockpit-content"));
-  final list = find.byKey(const Key("desktop-sidebar-session-list"));
-  final filterTrigger = find.byKey(const Key("desktop-sidebar-filter"));
   // The page starts at the open sidebar's edge, or at the window's edge while
   // the sidebar is hidden.
   double pageStart(WidgetTester tester) => tester.getTopLeft(page).dx;
@@ -453,16 +424,12 @@ void main() {
       app(
         state: running,
         child: DesktopCockpitShell(
-          selectedProjectId: "project-1",
-          selectedSessionId: null,
+          onSesoriHome: true,
           onOpenSession: _openSession,
           onOpenSesori: _noOp,
-          onNewSession: _newSession,
-          sessionActions: _sessionActions,
           onManageComputers: _noOp,
           onOpenBridgeSettings: _noOp,
           onOpenSettings: _noOp,
-          onOpenArchived: _noOp,
           onOpenPullRequests: _noOp,
           onGoBack: _noOp,
           child: SizedBox.expand(
@@ -524,81 +491,17 @@ void main() {
     expect(focus.hasFocus, isTrue);
   }, variant: TargetPlatformVariant.desktop());
 
-  testWidgets("the sidebar lists sessions across projects and opens one in its own project", (tester) async {
-    seedTwoProjects();
-    final opened = <(String, String, String)>[];
-    await tester.pumpWidget(
-      app(
-        state: running,
-        child: DesktopCockpitShell(
-          selectedProjectId: null,
-          selectedSessionId: null,
-          onOpenSession: ({required context, required project, required displayName, required session}) =>
-              opened.add((project.id, displayName, session.id)),
-          onOpenSesori: _noOp,
-          onNewSession: _newSession,
-          sessionActions: _sessionActions,
-          onManageComputers: _noOp,
-          onOpenBridgeSettings: _noOp,
-          onOpenSettings: _noOp,
-          onOpenArchived: _noOp,
-          onOpenPullRequests: _noOp,
-          onGoBack: _noOp,
-          child: const SizedBox.expand(key: Key("cockpit-content")),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.descendant(of: filterTrigger, matching: find.text("All projects")), findsOneWidget);
-    expect(find.descendant(of: list, matching: find.text("Fix the build")), findsOneWidget);
-    expect(find.descendant(of: list, matching: find.text("Write docs")), findsOneWidget);
-    await tester.tap(find.descendant(of: list, matching: find.text("Write docs")));
-    expect(opened, [("project-2", "Landing page", "s2")]);
-  });
-
-  testWidgets("the filter heads the list, narrows it to one project and returns to all", (tester) async {
-    seedTwoProjects();
-    await tester.pumpWidget(
-      PregoInteractionScope(
-        mode: PregoInteractionMode.pointer,
-        child: app(state: running),
-      ),
-    );
-    await tester.pumpAndSettle();
-    final picker = find.byType(PregoPickerSearchList);
-    expect(tester.getBottomLeft(filterTrigger).dy, lessThanOrEqualTo(tester.getTopLeft(list).dy));
-    await tester.tap(filterTrigger);
-    await tester.pumpAndSettle();
-    await tester.tap(find.descendant(of: picker, matching: find.text("Landing page")));
-    await tester.pumpAndSettle();
-    expect(filter.value, "project-2");
-    expect(find.descendant(of: filterTrigger, matching: find.text("Landing page")), findsOneWidget);
-    expect(find.descendant(of: list, matching: find.text("Write docs")), findsOneWidget);
-    expect(find.descendant(of: list, matching: find.text("Fix the build")), findsNothing);
-    await tester.tap(filterTrigger);
-    await tester.pumpAndSettle();
-    await tester.tap(find.descendant(of: picker, matching: find.text("All projects")));
-    await tester.pumpAndSettle();
-    expect(filter.value, isNull);
-    expect(find.descendant(of: filterTrigger, matching: find.text("All projects")), findsOneWidget);
-    expect(find.descendant(of: list, matching: find.text("Fix the build")), findsOneWidget);
-  });
-
   testWidgets("a hidden sidebar comes back from the page's corner, which the toolbar leaves free", (tester) async {
     await tester.pumpWidget(
       app(
         state: running,
         child: const DesktopCockpitShell(
-          selectedProjectId: null,
-          selectedSessionId: null,
+          onSesoriHome: true,
           onOpenSession: _openSession,
           onOpenSesori: _noOp,
-          onNewSession: _newSession,
-          sessionActions: _sessionActions,
           onManageComputers: _noOp,
           onOpenBridgeSettings: _noOp,
           onOpenSettings: _noOp,
-          onOpenArchived: _noOp,
           onOpenPullRequests: _noOp,
           onGoBack: _noOp,
           child: DesktopPageToolbar(
@@ -647,68 +550,18 @@ void main() {
     expect(restore, findsNothing);
   }, variant: const TargetPlatformVariant({TargetPlatform.linux, TargetPlatform.macOS}));
 
-  for (final (brightness, amber) in [
-    (Brightness.light, const Color(0xFFD98200)),
-    (Brightness.dark, const Color(0xFFF79009)),
-  ]) {
-    testWidgets(
-      "the hidden sidebar's toggle carries the waiting dot while any session waits, listed or not, "
-      "in ${brightness.name}",
-      (tester) async {
-        seedTwoProjects();
-        const waiting = SessionActivityInfo(
-          sending: null,
-          awaitingInput: true,
-          isRunning: false,
-          lastUserActivityAt: null,
-          updatedAt: null,
-        );
-        final dot = find.byKey(const Key("desktop-sidebar-needs-you"));
-        await tester.pumpWidget(app(state: running, brightness: brightness));
-        await tester.pumpAndSettle();
-        await tester.tap(toggle);
-        await tester.pumpAndSettle();
-        expect(dot, findsNothing);
-
-        // The list is filtered to the other project, so it shows no row for it.
-        filter.add("project-1");
-        activity.emitSessionActivity({
-          "project-2": {"s2": waiting},
-        });
-        await tester.pumpAndSettle();
-        expect(dot, findsOneWidget);
-        // The waiting amber, as on every waiting dot.
-        expect(
-          tester.widget<Container>(dot).decoration,
-          isA<BoxDecoration>().having((decoration) => decoration.color, "color", amber),
-        );
-
-        activity.emitSessionActivity(const {});
-        await tester.pumpAndSettle();
-        expect(dot, findsNothing);
-      },
-    );
-  }
-
-  testWidgets("Archived is the row under Search, not footer buttons, and open their pages", (
-    tester,
-  ) async {
-    var archivedOpens = 0;
+  testWidgets("Pull requests is the row under Search, not a footer button, and opens its page", (tester) async {
     var pullRequestOpens = 0;
     await tester.pumpWidget(
       app(
         state: running,
         child: DesktopCockpitShell(
-          selectedProjectId: null,
-          selectedSessionId: null,
+          onSesoriHome: true,
           onOpenSession: _openSession,
           onOpenSesori: _noOp,
-          onNewSession: _newSession,
-          sessionActions: _sessionActions,
           onManageComputers: _noOp,
           onOpenBridgeSettings: _noOp,
           onOpenSettings: _noOp,
-          onOpenArchived: () => archivedOpens++,
           onOpenPullRequests: () => pullRequestOpens++,
           onGoBack: _noOp,
           child: const SizedBox.expand(key: Key("cockpit-content")),
@@ -717,21 +570,16 @@ void main() {
     );
     await tester.pumpAndSettle();
     final search = find.byKey(const Key("desktop-sidebar-search"));
-    final archived = find.byKey(const Key("desktop-sidebar-archived"));
-    expect(find.descendant(of: archived, matching: find.text("Archived sessions")), findsOneWidget);
-    expect(find.descendant(of: archived, matching: find.byIcon(TablerLight.archive)), findsOneWidget);
-    expect(tester.getTopLeft(archived), tester.getBottomLeft(search));
-    expect(tester.getSize(archived), tester.getSize(search));
     final pullRequestsRow = find.byKey(const Key("desktop-sidebar-pull-requests"));
     expect(find.descendant(of: pullRequestsRow, matching: find.text("Pull requests")), findsOneWidget);
-    expect(tester.getTopLeft(pullRequestsRow), tester.getBottomLeft(archived));
+    expect(tester.getTopLeft(pullRequestsRow), tester.getBottomLeft(search));
     expect(tester.getSize(pullRequestsRow), tester.getSize(search));
-    expect(tester.getBottomLeft(pullRequestsRow).dy, lessThanOrEqualTo(tester.getTopLeft(filterTrigger).dy));
     final footer = find.byKey(const Key("desktop-sidebar-footer"));
-    expect(find.descendant(of: footer, matching: find.byIcon(TablerLight.archive)), findsNothing);
+    expect(find.descendant(of: footer, matching: find.byIcon(TablerLight.calendar_time)), findsNothing);
+    // No session list, New session or Archived row is left in the sidebar.
+    expect(find.text("New session"), findsNothing);
+    expect(find.text("Archived sessions"), findsNothing);
 
-    await tester.tap(archived);
-    expect(archivedOpens, 1);
     await tester.tap(pullRequestsRow);
     expect(pullRequestOpens, 1);
   });
@@ -811,16 +659,12 @@ void main() {
       app(
         state: running,
         child: DesktopCockpitShell(
-          selectedProjectId: "project-1",
-          selectedSessionId: null,
+          onSesoriHome: true,
           onOpenSession: _openSession,
           onOpenSesori: _noOp,
-          onNewSession: _newSession,
-          sessionActions: _sessionActions,
           onManageComputers: _noOp,
           onOpenBridgeSettings: () => bridgeOpens++,
           onOpenSettings: () => settingsOpens++,
-          onOpenArchived: _noOp,
           onOpenPullRequests: _noOp,
           onGoBack: _noOp,
           child: const SizedBox.shrink(),
@@ -857,7 +701,6 @@ void main() {
           _ => width - besideOpenPanel(width: 288),
         },
       );
-      expect(find.byType(SessionSidebarShell), findsNothing);
     }
   });
 
@@ -878,9 +721,6 @@ void main() {
     expect(tester.getRect(resize), Rect.fromLTRB(rect.right - 5, 0, rect.right + 4, 600));
     expect(pageStart(tester), rect.right);
     expect(find.byType(VerticalDivider), findsNothing);
-    // A row's ink highlight is clipped with the list, not painted over the section above it.
-    final listMaterial = find.ancestor(of: list, matching: find.byType(Material));
-    expect(tester.widget<Material>(listMaterial.first).clipBehavior, Clip.hardEdge);
 
     // Hidden, the panel and its gap give the page the whole window.
     await tester.tap(toggle);
@@ -934,93 +774,6 @@ void main() {
       verifyNever(windowHost.startDragging);
     },
   );
-
-  testWidgets("a failed project load leaves the list blank and Refresh retries it", (tester) async {
-    whenListen(
-      projects,
-      const Stream<ProjectListState>.empty(),
-      initialState: const ProjectListState.failed(reason: RemoteFailureReason.networkDown),
-    );
-    when(projects.retryLoadProjects).thenAnswer((_) async {});
-    await tester.pumpWidget(app(state: running));
-    // The home pane reports the failure; the sidebar does not repeat it.
-    expect(find.descendant(of: list, matching: find.text("Failed to load projects")), findsNothing);
-    await tester.tap(find.byKey(const Key("desktop-sidebar-refresh")));
-    verify(projects.retryLoadProjects).called(1);
-  });
-
-  testWidgets("sessions that fail to load say so in the list and retry", (tester) async {
-    windowFailure = RemoteFailureReason.networkDown;
-    await tester.pumpWidget(app(state: running));
-    await tester.pumpAndSettle();
-    await tester.tap(find.descendant(of: list, matching: find.text("Retry")));
-    verify(window.reload).called(1);
-  });
-
-  for (final succeeded in [true, false]) {
-    testWidgets("keyboard refresh stays busy until it ${succeeded ? "succeeds" : "fails"} and retains useful rows", (
-      tester,
-    ) async {
-      final semantics = tester.ensureSemantics();
-      try {
-        loadedSessions = [testSession(id: "s1", title: "Fix the build")];
-        final reply = Completer<bool>();
-        when(refreshService.refresh).thenAnswer((_) => reply.future);
-        await tester.pumpWidget(app(state: running));
-        await tester.pumpAndSettle();
-        expect(
-          find.byWidgetPredicate((widget) => widget is Tooltip && widget.message == "This computer, Bridge status"),
-          findsOneWidget,
-        );
-        final refresh = find.byKey(const Key("desktop-sidebar-refresh"));
-        final icon = find.descendant(of: refresh, matching: find.byType(Icon));
-        Focus.of(tester.element(icon)).requestFocus();
-        await tester.pump();
-        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-        await tester.pump();
-        expect(tester.widget<IconButton>(refresh).onPressed, isNull);
-        expect(find.byTooltip("Refreshing projects and sessions"), findsOneWidget);
-        expect(find.descendant(of: refresh, matching: find.byType(PregoActivityIndicator)), findsOneWidget);
-        expect(find.descendant(of: list, matching: find.text("Fix the build")), findsOneWidget);
-        expect(tester.widget<IconButton>(find.byKey(const Key("desktop-sidebar-settings"))).onPressed, isNotNull);
-        verify(refreshService.refresh).called(1);
-        reply.complete(succeeded);
-        await tester.pumpAndSettle();
-        expect(tester.widget<IconButton>(refresh).onPressed, isNotNull);
-        expect(find.descendant(of: list, matching: find.text("Fix the build")), findsOneWidget);
-        // A refresh that worked shows in the list; only a failure speaks.
-        expect(find.text("Projects and sessions updated"), findsNothing);
-        expect(find.text("Could not refresh projects and sessions"), succeeded ? findsNothing : findsOneWidget);
-      } finally {
-        semantics.dispose();
-      }
-    });
-  }
-
-  testWidgets("refresh is unavailable during initial load, disconnection and existing project refresh", (tester) async {
-    final semantics = tester.ensureSemantics();
-    for (final state in <ProjectListState>[
-      const ProjectListState.loading(),
-      const ProjectListState.bridgeDisconnected(hasRegisteredBridges: true),
-      const ProjectListState.loaded(projects: [], folderProjects: [], scratchProject: null, isRefreshing: true),
-    ]) {
-      whenListen(projects, const Stream<ProjectListState>.empty(), initialState: state);
-      await tester.pumpWidget(app(state: running));
-      await tester.pump();
-      expect(tester.widget<IconButton>(find.byKey(const Key("desktop-sidebar-refresh"))).onPressed, isNull);
-      // New session cannot start before projects load, and says so.
-      if (state is! ProjectListLoaded) {
-        expect(
-          tester.getSemantics(
-            find.descendant(of: find.byKey(const Key("desktop-sidebar-new-session")), matching: find.byType(InkWell)),
-          ),
-          isSemantics(isButton: true, isEnabled: false),
-        );
-      }
-    }
-    semantics.dispose();
-    verifyNever(refreshService.refresh);
-  });
 
   testWidgets("dragging the edge far past the minimum collapses, leaving the toggle and the name", (tester) async {
     await tester.pumpWidget(app(state: running));
@@ -1203,161 +956,6 @@ void main() {
     expect(pageStart(tester), 0);
   });
 
-  testWidgets("new session is a quiet row, the filter heads the list beside Refresh, the footer is one row", (
-    tester,
-  ) async {
-    await tester.pumpWidget(app(state: running));
-    // The sidebar's top carries the product's name, beside its toggle, and
-    // Sesori's row heads the rows below it.
-    expect(find.text("Sesori"), findsNWidgets(2));
-    final newSession = find.byKey(const Key("desktop-sidebar-new-session"));
-    expect(find.descendant(of: newSession, matching: find.text("New session")), findsOneWidget);
-    expect(find.text("New project"), findsNothing);
-    expect(
-      find.descendant(
-        of: newSession,
-        matching: find.text(defaultTargetPlatform == TargetPlatform.macOS ? "⌘N" : "Ctrl+N"),
-      ),
-      findsOneWidget,
-    );
-    expect(find.descendant(of: panel, matching: find.byType(FilledButton)), findsNothing);
-    expect(
-      tester.getTopLeft(filterTrigger).dy,
-      greaterThanOrEqualTo(tester.getBottomLeft(find.byKey(const Key("desktop-sidebar-search"))).dy),
-    );
-    expect(
-      tester.getCenter(find.byKey(const Key("desktop-sidebar-refresh"))).dy,
-      tester.getCenter(filterTrigger).dy,
-    );
-    final footer = find.byKey(const Key("desktop-sidebar-footer"));
-    expect(
-      tester.widget<Container>(footer).decoration,
-      isA<BoxDecoration>().having((decoration) => decoration.border, "border", isNotNull),
-    );
-    // One 40-point row under a 1-point rule: This computer, then Settings and collapse.
-    expect(tester.getSize(footer).height, 41);
-    final bridgeRow = tester.getCenter(find.text("This computer")).dy;
-    expect(tester.getCenter(find.byKey(const Key("desktop-sidebar-settings"))).dy, bridgeRow);
-  });
-
-  group("new session", () {
-    const recentProject = ProjectSummary(id: "project-recent", name: "Most recent", path: "/work/recent", time: null);
-    const openProject = ProjectSummary(id: "project-open", name: null, path: "/work/open-one", time: null);
-    late List<(String, String)> started;
-
-    Widget shell({required String? selectedProjectId, required List<ProjectSummary> available}) {
-      whenListen(
-        projects,
-        const Stream<ProjectListState>.empty(),
-        initialState: ProjectListState.loaded(projects: available, folderProjects: available, scratchProject: null),
-      );
-      return app(
-        state: running,
-        child: DesktopCockpitShell(
-          selectedProjectId: selectedProjectId,
-          selectedSessionId: null,
-          onOpenSession: _openSession,
-          onOpenSesori: _noOp,
-          onNewSession: ({required context, required project, required displayName}) =>
-              started.add((project.id, displayName)),
-          sessionActions: _sessionActions,
-          onManageComputers: _noOp,
-          onOpenBridgeSettings: _noOp,
-          onOpenSettings: _noOp,
-          onOpenArchived: _noOp,
-          onOpenPullRequests: _noOp,
-          onGoBack: _noOp,
-          child: const TextField(autofocus: true),
-        ),
-      );
-    }
-
-    Future<void> pressNew({required WidgetTester tester, required LogicalKeyboardKey modifier}) async {
-      await tester.sendKeyDownEvent(modifier);
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.keyN);
-      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.keyN);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.keyN);
-      await tester.sendKeyUpEvent(modifier);
-      await tester.pump();
-    }
-
-    setUp(() => started = []);
-
-    testWidgets("shortcut and button start in the open project and ignore repeats", (tester) async {
-      await tester.pumpWidget(shell(selectedProjectId: "project-open", available: const [recentProject, openProject]));
-      await tester.pumpAndSettle();
-      final macOS = defaultTargetPlatform == TargetPlatform.macOS;
-      await pressNew(tester: tester, modifier: macOS ? LogicalKeyboardKey.controlLeft : LogicalKeyboardKey.metaLeft);
-      expect(started, isEmpty);
-      await pressNew(tester: tester, modifier: macOS ? LogicalKeyboardKey.metaLeft : LogicalKeyboardKey.controlLeft);
-      expect(started, [("project-open", "open-one")]);
-      await tester.tap(find.byKey(const Key("desktop-sidebar-new-session")));
-      expect(started, [("project-open", "open-one"), ("project-open", "open-one")]);
-    }, variant: TargetPlatformVariant.desktop());
-
-    testWidgets("without an open project the sidebar's filter picks it", (tester) async {
-      filter.add("project-open");
-      await tester.pumpWidget(shell(selectedProjectId: null, available: const [recentProject, openProject]));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key("desktop-sidebar-new-session")));
-      expect(started, [("project-open", "open-one")]);
-    });
-
-    testWidgets("without an open project or a filter the most recently active one is used", (tester) async {
-      await tester.pumpWidget(shell(selectedProjectId: null, available: const [recentProject, openProject]));
-      await tester.pumpAndSettle();
-      await pressNew(
-        tester: tester,
-        modifier: defaultTargetPlatform == TargetPlatform.macOS
-            ? LogicalKeyboardKey.metaLeft
-            : LogicalKeyboardKey.controlLeft,
-      );
-      expect(started, [("project-recent", "Most recent")]);
-    }, variant: TargetPlatformVariant.desktop());
-
-    testWidgets("an open project missing from the inventory is never swapped for another", (tester) async {
-      await tester.pumpWidget(shell(selectedProjectId: "project-hidden", available: const [recentProject]));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key("desktop-sidebar-new-session")));
-      await tester.pumpAndSettle();
-      expect(started, isEmpty);
-      expect(find.byType(AddProjectDialog), findsNothing);
-    });
-
-    testWidgets("without any project it offers to add one, then starts a session there", (tester) async {
-      final connection = _MockConnectionService();
-      const status = ConnectionStatus.connected(
-        config: ServerConnectionConfig(relayHost: "relay.example.com", authToken: null, bridgeId: null),
-        health: HealthResponse(healthy: true, version: "0.1.200", filesystemAccessDegraded: false),
-      );
-      when(() => connection.status).thenAnswer((_) => BehaviorSubject<ConnectionStatus>.seeded(status));
-      when(() => connection.currentStatus).thenReturn(status);
-      when(() => projects.fetchFilesystemSuggestions(prefix: any(named: "prefix"))).thenAnswer(
-        (_) async => const FilesystemSuggestionsSuccess(
-          suggestions: FilesystemSuggestions(data: [], path: "/home"),
-        ),
-      );
-      // The session scope provides it above the shell.
-      await tester.pumpWidget(
-        RepositoryProvider<ConnectionService>.value(
-          value: connection,
-          child: shell(selectedProjectId: null, available: const []),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text("Add project"), findsOneWidget);
-      await tester.tap(find.byKey(const Key("desktop-sidebar-new-session")));
-      await tester.pumpAndSettle();
-      expect(started, isEmpty);
-      final dialog = find.byType(AddProjectDialog);
-      expect(dialog, findsOneWidget);
-      tester
-          .widget<AddProjectDialog>(dialog)
-          .onProjectAdded(context: tester.element(dialog), project: openProject, displayName: "open-one");
-      expect(started, [("project-open", "open-one")]);
-    });
-  });
-
   testWidgets("connection transitions overlay unchanged content bounds", (tester) async {
     final root = app(state: running);
     final updates = StreamController<ConnectionOverlayState>();
@@ -1421,131 +1019,6 @@ void main() {
     expect(find.text("Bridge disconnected"), findsOneWidget);
   });
 
-  testWidgets("the sidebar list loads while this computer's bridge starts, and empties once it fails", (tester) async {
-    whenListen(
-      projects,
-      const Stream<ProjectListState>.empty(),
-      initialState: const ProjectListState.bridgeDisconnected(hasRegisteredBridges: true),
-    );
-    final starts = BehaviorSubject<LocalBridgeStartupState>.seeded(LocalBridgeStartupState.starting);
-    addTearDown(starts.close);
-    whenListen(startup, starts, initialState: starts.value);
-    await tester.pumpWidget(app(state: _state(processState: const BridgeProcessStarting())));
-    await tester.pump(const Duration(milliseconds: 600));
-    expect(find.byType(SessionListSkeleton), findsOneWidget);
-    expect(find.byType(SessionEmptyState), findsNothing);
-
-    // A failed or stopped start leaves the footer's recovery card to say so.
-    starts.add(LocalBridgeStartupState.settled);
-    await tester.pump();
-    await tester.pump();
-    expect(find.byType(SessionListSkeleton), findsNothing);
-    expect(find.byType(SessionEmptyState), findsNothing);
-  });
-
-  for (final throughProjectLoad in [true, false]) {
-    testWidgets(
-      "from launch to its rows the sidebar list shows one skeleton, which hands off to them"
-      "${throughProjectLoad ? ", through the project load" : ""}",
-      (tester) async {
-        loadedSessions = [testSession(id: "s1", title: "Fix the build")];
-        final projectUpdates = StreamController<ProjectListState>();
-        addTearDown(projectUpdates.close);
-        whenListen(projects, projectUpdates.stream, initialState: const ProjectListState.loading());
-        final starts = BehaviorSubject<LocalBridgeStartupState>.seeded(LocalBridgeStartupState.starting);
-        addTearDown(starts.close);
-        whenListen(startup, starts, initialState: starts.value);
-        await tester.pumpWidget(app(state: _state(processState: const BridgeProcessStarting())));
-        final skeleton = find.descendant(of: list, matching: find.byType(SessionListSkeleton));
-        final first = tester.element(skeleton);
-
-        // A cold start finds this computer's bridge offline while it starts.
-        projectUpdates.add(const ProjectListState.bridgeDisconnected(hasRegisteredBridges: true));
-        await tester.pump();
-        expect(tester.element(skeleton), same(first));
-        // Its 300 ms appearance delay, then its 200 ms fade in, timed from the
-        // frame after the delay.
-        await tester.pump(const Duration(milliseconds: 300));
-        await tester.pump(const Duration(milliseconds: 300));
-        expect(tester.element(skeleton), same(first));
-
-        // Reaching it ends the start.
-        starts.add(LocalBridgeStartupState.settled);
-        if (throughProjectLoad) {
-          projectUpdates.add(const ProjectListState.loading());
-          await tester.pump(Duration.zero);
-          expect(tester.element(skeleton), same(first));
-          await tester.pump(const Duration(milliseconds: 300));
-          expect(tester.element(skeleton), same(first));
-        }
-        projectUpdates.add(
-          const ProjectListState.loaded(projects: [_sesori], folderProjects: [_sesori], scratchProject: null),
-        );
-        // The list resolves on a zero timer after the projects arrive.
-        await tester.pump(Duration.zero);
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 100));
-        final row = find.descendant(of: list, matching: find.text("Fix the build"));
-        expect(tester.element(skeleton), same(first));
-        // Fading itself out.
-        expect(
-          tester
-              .widget<FadeTransition>(find.descendant(of: skeleton, matching: find.byType(FadeTransition)))
-              .opacity
-              .value,
-          inExclusiveRange(0, 1),
-        );
-        expect(
-          tester
-              .widget<SliverFadeTransition>(find.ancestor(of: row, matching: find.byType(SliverFadeTransition)))
-              .opacity
-              .value,
-          inExclusiveRange(0, 1),
-        );
-
-        await tester.pump(const Duration(milliseconds: 150));
-        expect(skeleton, findsNothing);
-        expect(row, findsOneWidget);
-      },
-    );
-  }
-
-  // A scan already running when the sidebar opens is no news: the row stands
-  // with the loading skeleton, so the projects arriving move nothing.
-  testWidgets("a load that starts mid-scan shows the scan row from its first frame and keeps the list still", (
-    tester,
-  ) async {
-    loadedSessions = [testSession(id: "s1", title: "Fix the build")];
-    when(() => refreshService.scan).thenAnswer(
-      (_) => BehaviorSubject.seeded(
-        const CatalogRescanState.reading(
-          activePluginName: "Codex",
-          sessionsSeen: 12,
-          finishedHarnessCount: 0,
-          pluginIds: {"codex"},
-        ),
-      ),
-    );
-    final projectUpdates = StreamController<ProjectListState>();
-    addTearDown(projectUpdates.close);
-    whenListen(projects, projectUpdates.stream, initialState: const ProjectListState.loading());
-
-    await tester.pumpWidget(app(state: running));
-    // The card floats over the sidebar's list rather than scrolling in it.
-    expect(find.byKey(const ValueKey("prego-deep-scan-card")), findsOneWidget);
-    await tester.pump(const Duration(milliseconds: 600));
-    final filterTop = tester.getTopLeft(find.byKey(const Key("session-list-filter-all"))).dy;
-
-    projectUpdates.add(
-      const ProjectListState.loaded(projects: [_sesori], folderProjects: [_sesori], scratchProject: null),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 600));
-
-    expect(find.descendant(of: list, matching: find.text("Fix the build")), findsOneWidget);
-    expect(tester.getTopLeft(find.byKey(const Key("session-list-filter-all"))).dy, filterTop);
-  });
-
   testWidgets("Retry works and a departing pill lets content receive the click", (tester) async {
     final root = app(state: running);
     final updates = StreamController<ConnectionOverlayState>();
@@ -1602,6 +1075,26 @@ void main() {
     expect(tester.widget<PregoButtonsSolid>(takeOver).onPressed, isNull);
     expect(tester.takeException(), isNull);
   });
+
+  for (final onSesoriHome in [true, false]) {
+    testWidgets(
+      "a lost bridge's recovery card ${onSesoriHome ? "leaves Sesori's home to explain it" : "shows on every other page"}",
+      (tester) async {
+        whenListen(
+          projects,
+          const Stream<ProjectListState>.empty(),
+          initialState: const ProjectListState.bridgeDisconnected(hasRegisteredBridges: true),
+        );
+        await tester.pumpWidget(
+          app(
+            state: _state(processState: const BridgeProcessCrashGiveUp(exitCode: 1, crashCount: 6)),
+            onSesoriHome: onSesoriHome,
+          ),
+        );
+        expect(find.byKey(const Key("desktop-bridge-recovery")), onSesoriHome ? findsNothing : findsOneWidget);
+      },
+    );
+  }
 
   testWidgets("keeps ordinary running supervision out of the content", (tester) async {
     await tester.pumpWidget(app(state: running));
@@ -1709,7 +1202,6 @@ void main() {
     bridgeSessions = loadedSessions;
     final opened = <String>[];
     var backs = 0;
-    var archivedOpens = 0;
     var pullRequestOpens = 0;
     await tester.pumpWidget(
       PregoInteractionScope(
@@ -1717,17 +1209,13 @@ void main() {
         child: app(
           state: running,
           child: DesktopCockpitShell(
-            selectedProjectId: null,
-            selectedSessionId: null,
+            onSesoriHome: true,
             onOpenSession: ({required context, required project, required displayName, required session}) =>
                 opened.add(session.id),
             onOpenSesori: _noOp,
-            onNewSession: _newSession,
-            sessionActions: _sessionActions,
             onManageComputers: _noOp,
             onOpenBridgeSettings: _noOp,
             onOpenSettings: _noOp,
-            onOpenArchived: () => archivedOpens++,
             onOpenPullRequests: () => pullRequestOpens++,
             onGoBack: () => backs++,
             child: const SizedBox.expand(),
@@ -1754,8 +1242,9 @@ void main() {
 
     await press(LogicalKeyboardKey.keyK);
     expect(palette, findsOneWidget);
-    expect(inPalette("New session"), findsOneWidget);
-    expect(find.descendant(of: palette, matching: find.text(macOS ? "⌘N" : "Ctrl+N")), findsOneWidget);
+    expect(inPalette("New session"), findsNothing);
+    expect(inPalette("Toggle sidebar"), findsOneWidget);
+    expect(find.descendant(of: palette, matching: find.text(macOS ? "⌘B" : "Ctrl+B")), findsOneWidget);
     // Sessions follow recency and name their project.
     expect(
       tester.getTopLeft(inPalette("Fix the build")).dy,
@@ -1767,7 +1256,7 @@ void main() {
     await type("BUILD");
     expect(inPalette("Fix the build"), findsOneWidget);
     expect(inPalette("Write docs"), findsNothing);
-    expect(inPalette("New session"), findsNothing);
+    expect(inPalette("Toggle sidebar"), findsNothing);
     await type("nothing like it");
     // Not before the bridge has answered too.
     expect(find.descendant(of: palette, matching: find.text("No matches")), findsNothing);
@@ -1782,10 +1271,9 @@ void main() {
     expect(opened, ["s2"]);
     expect(palette, findsNothing);
 
-    // The sidebar row opens it too; Down moves from New session to Toggle sidebar.
+    // The sidebar row opens it too; Enter runs the first command, Toggle sidebar.
     await tester.tap(find.byKey(const Key("desktop-sidebar-search")));
     await tester.pumpAndSettle();
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(sidebar.state.collapsed, isTrue);
@@ -1806,14 +1294,6 @@ void main() {
     await press(LogicalKeyboardKey.bracketLeft);
     expect(backs, 2);
 
-    // Archived, which has no shortcut, runs from the palette too.
-    await press(LogicalKeyboardKey.keyK);
-    await type("archived");
-    expect(inPalette("Archived sessions"), findsOneWidget);
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pumpAndSettle();
-    expect(archivedOpens, 1);
-
     // Pull requests too, for a window too narrow to show the sidebar.
     await press(LogicalKeyboardKey.keyK);
     await type("pull requests");
@@ -1821,16 +1301,6 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(pullRequestOpens, 1);
-
-    // A project filters the sidebar's list, and a hidden sidebar opens to show it.
-    await press(LogicalKeyboardKey.keyK);
-    await type("sesori");
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pumpAndSettle();
-    expect(sessions.state.projectId, "project-1");
-    expect(filter.value, "project-1");
-    expect(sidebar.state.collapsed, isFalse);
-    expect(find.descendant(of: filterTrigger, matching: find.text("Sesori Desktop")), findsOneWidget);
 
     // Signing out takes the palette with the cockpit.
     await press(LogicalKeyboardKey.keyK);
@@ -1932,13 +1402,6 @@ const _bundleRepairMessage =
 const _sesori = ProjectSummary(id: "project-1", name: "Sesori Desktop", path: "/work/sesori", time: null);
 const _landing = ProjectSummary(id: "project-2", name: "Landing page", path: "/work/landing", time: null);
 
-const _sessionActions = SessionListActionDispatcher(
-  deleteConfirmation: SessionDeleteConfirmation.sheet,
-  onSessionArchived: null,
-  onSessionDeleted: _deleted,
-  onSessionMarkedUnread: null,
-);
-void _deleted({required BuildContext context, required String sessionId}) {}
 void _openSession({
   required BuildContext context,
   required ProjectSummary project,
@@ -1966,13 +1429,8 @@ class _MockPullRequestWatchListCubit()
 class _MockAuthGateCubit() extends MockCubit<AuthGateState> implements AuthGateCubit;
 
 void _noOp() {}
-void _newSession({required BuildContext context, required ProjectSummary project, required String displayName}) {}
-
-class _MockRefreshService() extends Mock implements SessionListRefreshService;
 
 class _MockWindowHost() extends Mock implements WindowHost;
-
-class _MockConnectionService() extends Mock implements ConnectionService;
 
 class _MockBridgeControlCubit() extends MockCubit<BridgeControlState> implements BridgeControlCubit;
 class _MockConnectionOverlayCubit() extends MockCubit<ConnectionOverlayState> implements ConnectionOverlayCubit;
@@ -1983,7 +1441,5 @@ class _MockProjectListCubit() extends MockCubit<ProjectListState> implements Pro
 class _MockProjectInventoryService() extends Mock implements ProjectInventoryService;
 
 class _MockSessionWindowService() extends Mock implements SessionWindowService;
-
-class _MockFilterTracker() extends Mock implements SessionListFilterTracker;
 
 class _MockRepository() extends Mock implements DesktopInstanceRepository;

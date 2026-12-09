@@ -16,9 +16,6 @@ class _EmptyRouteSource() implements RouteSource {
   ValueStream<AppRouteDef?> get currentRouteStream => _route.stream;
 
   @override
-  Stream<bool> get homeVisibility => currentRouteStream.map((route) => route == AppRouteDef.home);
-
-  @override
   String? get currentLocation => null;
 
   Future<void> dispose() => _route.close();

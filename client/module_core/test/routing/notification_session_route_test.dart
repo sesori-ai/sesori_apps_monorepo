@@ -65,7 +65,6 @@ void main() {
         sessionId: "session-1",
         sessionTitle: "Weekly planning",
         readOnly: false,
-        fromLaunch: false,
       ).buildPath(),
     ]);
   });

@@ -120,6 +120,27 @@ void main() {
     expect(find.bySemanticsLabel("Pull requests, 1 to merge"), findsOneWidget);
   });
 
+  testWidgets("the home button waits hidden for the first load, then shows after a failure for its Retry", (
+    tester,
+  ) async {
+    final firstLoad = Completer<PullRequestWatchListResult>();
+    when(() => repository.listWatches()).thenAnswer((_) => firstLoad.future);
+    var opened = 0;
+    await pump(tester, PullRequestWatchesButton(size: PregoButtonsIconGlassSize.lg, onPressed: () => opened++));
+    // No result yet: nothing flashes in on launch.
+    expect(find.byKey(const Key("home-pull-requests")), findsNothing);
+
+    firstLoad.complete(PullRequestWatchListFailure(error: ApiError.generic()));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key("home-pull-requests")), findsOneWidget);
+    await tester.tap(find.byKey(const Key("home-pull-requests")));
+    expect(opened, 1);
+
+    // A load that confirms none are watched hides it.
+    await changeTo(tester, []);
+    expect(find.byKey(const Key("home-pull-requests")), findsNothing);
+  });
+
   testWidgets("a merged row is marked Auto-merged only when the bridge merged it", (tester) async {
     final mergedAt = DateTime.now().millisecondsSinceEpoch;
     answerList([

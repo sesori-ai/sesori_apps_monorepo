@@ -313,10 +313,6 @@ import 'package:sesori_dart_core/src/services/session_interaction_calculator.dar
     as _i414;
 import 'package:sesori_dart_core/src/services/session_launch_service.dart'
     as _i8;
-import 'package:sesori_dart_core/src/services/session_list_filter_tracker.dart'
-    as _i1070;
-import 'package:sesori_dart_core/src/services/session_list_refresh_service.dart'
-    as _i478;
 import 'package:sesori_dart_core/src/services/session_unseen_tracker.dart'
     as _i28;
 import 'package:sesori_dart_core/src/services/session_viewing_service.dart'
@@ -884,13 +880,6 @@ extension GetItInjectableX on _i174.GetIt {
         openProfileStore: gh<_i720.OpenSesoriProfileStore>(),
       ),
     );
-    gh.lazySingleton<_i1070.SessionListFilterTracker>(
-      () => _i1070.SessionListFilterTracker(
-        connectionService: gh<_i369.ConnectionService>(),
-        projectListService: gh<_i703.ProjectListService>(),
-      ),
-      dispose: (i) => i.dispose(),
-    );
     gh.factoryParam<_i169.AgentQuestionPageSource, String, String>(
       (requestId, sessionId) => _i169.AgentQuestionPageSource(
         service: gh<_i578.PendingPageService>(),
@@ -1032,20 +1021,6 @@ extension GetItInjectableX on _i174.GetIt {
         connectionService: gh<_i369.ConnectionService>(),
       ),
     );
-    gh.factory<_i870.ProjectInventoryService>(
-      () => _i870.ProjectInventoryService(
-        projectRepository: gh<_i80.ProjectRepository>(),
-        connectionService: gh<_i369.ConnectionService>(),
-        sseEventTracker: gh<_i508.SseEventTracker>(),
-        routeSource: gh<_i366.RouteSource>(),
-        projectListService: gh<_i703.ProjectListService>(),
-        sessionUnseenTracker: gh<_i28.SessionUnseenTracker>(),
-        registeredBridgesService: gh<_i699.RegisteredBridgesService>(),
-        productAnalyticsService: gh<_i204.ProductAnalyticsService>(),
-        failureReporter: gh<_i553.FailureReporter>(),
-        catalogRescanService: gh<_i572.CatalogRescanService>(),
-      ),
-    );
     gh.lazySingleton<_i8.SessionLaunchService>(
       () => _i8.SessionLaunchService(
         sessionRepository: gh<_i7.SessionRepository>(),
@@ -1056,17 +1031,6 @@ extension GetItInjectableX on _i174.GetIt {
         authSession: gh<_i442.AuthSession>(),
       ),
       dispose: (i) => i.dispose(),
-    );
-    gh.factoryParam<
-      _i478.SessionListRefreshService,
-      _i870.ProjectInventoryService,
-      _i206.SessionWindowService
-    >(
-      (projectInventory, window) => _i478.SessionListRefreshService(
-        projectInventory: projectInventory,
-        window: window,
-        catalogRescanService: gh<_i572.CatalogRescanService>(),
-      ),
     );
     gh.factoryParam<
       _i206.SessionWindowService,
@@ -1121,6 +1085,19 @@ extension GetItInjectableX on _i174.GetIt {
         authSession: gh<_i442.AuthSession>(),
       ),
       dispose: (i) => i.dispose(),
+    );
+    gh.factory<_i870.ProjectInventoryService>(
+      () => _i870.ProjectInventoryService(
+        projectRepository: gh<_i80.ProjectRepository>(),
+        connectionService: gh<_i369.ConnectionService>(),
+        sseEventTracker: gh<_i508.SseEventTracker>(),
+        projectListService: gh<_i703.ProjectListService>(),
+        sessionUnseenTracker: gh<_i28.SessionUnseenTracker>(),
+        registeredBridgesService: gh<_i699.RegisteredBridgesService>(),
+        productAnalyticsService: gh<_i204.ProductAnalyticsService>(),
+        failureReporter: gh<_i553.FailureReporter>(),
+        catalogRescanService: gh<_i572.CatalogRescanService>(),
+      ),
     );
     return this;
   }

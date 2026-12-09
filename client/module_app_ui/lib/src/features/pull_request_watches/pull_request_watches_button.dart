@@ -8,7 +8,10 @@ import "../../extensions/build_context_x.dart";
 const Duration _motionDuration = Duration(milliseconds: 250);
 
 /// The home bar's pull-request button. It shows while the computer has
-/// watched pull requests, fading and growing in its own slot, which stays
+/// watched pull requests, and after a failed load so the sheet's Retry is in
+/// reach; an empty load or a bridge without watches hides it. While a load
+/// is under way it keeps what the last result decided, hidden before any, so
+/// it never flashes in on launch for someone who watches none. It fades and growing in its own slot, which stays
 /// empty while it is hidden so the buttons beside it never move, and carries
 /// a muted count while some wait for the user to merge them; the count rolls
 /// when it changes.
@@ -16,13 +19,25 @@ class const PullRequestWatchesButton({
   super.key,
   required final PregoButtonsIconGlassSize size,
   required final VoidCallback onPressed,
-}) extends StatelessWidget {
+}) extends StatefulWidget {
+  @override
+  State<PullRequestWatchesButton> createState() => _PullRequestWatchesButtonState();
+}
+
+class _PullRequestWatchesButtonState() extends State<PullRequestWatchesButton> {
+  /// What the last finished load decided.
+  bool _visible = false;
+
   @override
   Widget build(BuildContext context) {
+    final size = widget.size;
     final (visible, toMerge) = switch (context.watch<PullRequestWatchListCubit>().state) {
       PullRequestWatchListLoaded(:final watches, :final toMergeCount) => (watches.isNotEmpty, toMergeCount),
-      PullRequestWatchListLoading() || PullRequestWatchListFailed() || PullRequestWatchListUnsupported() => (false, 0),
+      PullRequestWatchListFailed() => (true, 0),
+      PullRequestWatchListUnsupported() => (false, 0),
+      PullRequestWatchListLoading() => (_visible, 0),
     };
+    _visible = visible;
     final duration = context.isReducedMotion ? Duration.zero : _motionDuration;
     final loc = context.loc;
     return AnimatedSwitcher(
@@ -46,7 +61,7 @@ class const PullRequestWatchesButton({
                   semanticLabel: toMerge > 0
                       ? loc.pullRequestWatchesButtonToMerge(toMerge)
                       : loc.pullRequestWatchesTitle,
-                  onPressed: onPressed,
+                  onPressed: widget.onPressed,
                 ),
                 PositionedDirectional(
                   top: -4,

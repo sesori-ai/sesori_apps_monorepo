@@ -61,6 +61,11 @@ Each entry: what it is, where it lives, and why it is still needed.
   edit and run 1.x tasks through them. The scheduled-task can't-start push
   (`scheduled_task_run_failed`, with its `taskId`) also has no target in the new
   app, which ignores the id and opens Sesori's home.
+- Session routes whose last caller in the new app went with step 25 (the
+  session list, its archived list, rename, pin and pin order, archive,
+  unarchive, delete, mark seen/unread, catalog import and rescan): v1.16 apps
+  still call them. New-session launch and its defaults lost their last caller
+  when step 27 removed the 1.x scheduled-task editor.
 - Push paths that only serve user-visible sessions (`CompletionPushListener`'s
   per-session completion and immediate question/permission pushes, gated by role
   for Sesori's sessions): 1.x sessions the user drives directly still push.
@@ -92,38 +97,29 @@ Each entry: what it is, where it lives, and why it is still needed.
   and they go once steps 25–31 remove those screens. The shared
   `bridge_update_sheet.dart` stays: the gate's "Update Sesori on this
   computer" opens it.
-- The phone's way from Sesori's home to the 1.x session list ("Open sessions"
-  on the waiting, update and failure states of `SesoriHomeScreen`, in
-  `client/app/lib/features/sesori/`): it is how a phone with no computer yet
-  reaches the connect-a-computer onboarding, which still lives on the 1.x home,
-  and how a pre-2.0 bridge stays usable. It goes when step 25 replaces the 1.x
-  home and the onboarding moves to Sesori's home.
-- The phone's "nothing below" fallbacks still go to the 1.x home
-  (`AppRoute.home()`): closing the harness or archive flow, a deleted
-  session's route, notification settings, the Scheduled pages and session
-  detail's back button when opened with no page beneath. Computer switches
-  and notification opens already start from the shell's home
-  (`RouteDispatcher.homePath`). The fallbacks move to Sesori's home when step
-  25 replaces the 1.x home.
-- `SessionDetailScreen`'s `auditView` and the 1.x routes it serves stay beside
-  `SesoriChatSession`, which reuses the same body for Sesori's chat.
 - `BridgeSettingsResponse.checkIns` is nullable only because 1.x bridges omit
   it. Once no client reads `/settings` from a pre-2.0 bridge, make it required
   and drop the `checkIns: null` arguments in the client settings tests.
 - `HomeComputerButton` and `homeComputerSubtitle`
   (`client/module_app_ui/lib/src/widgets/home_computer_button.dart`) serve
-  both the 1.x home and Sesori's home header. They read `ProjectListCubit`
-  for the computer's status, so they stay when step 25 removes the 1.x home,
-  moving to whatever then reports the computer's status.
+  Sesori's home header and its disconnected state. They read `ProjectListCubit`
+  for the computer's status; when step 26 removes projects, move them to
+  whatever then reports the computer's status.
+- Sesori's home picks its disconnected page in the widget
+  (`_ when <ProjectListCubit is disconnected>` in
+  `client/app/lib/features/sesori/sesori_home_screen.dart` and
+  `client/desktop/lib/features/sesori/desktop_sesori_screen.dart`). When step
+  26 takes computer status off `ProjectListCubit`, make it a
+  `SesoriHomeState` variant.
 - `AgentQuestionPageSource` and `DismissibleQuestionPageSource`
   (`client/module_core/lib/src/services/`) feed an agent's 1.x session page
   (`send_page`) to the shared question page. They go with session pages,
   together with `PendingPageCubit`'s dismiss and `showQuestionPage`. The
   shared `requiresAnswers` gate stays for `InboxQuestionPageSource` and
   `showInboxQuestionPage`.
-- The `scheduledTask*` session marks on the 1.x list (`SessionScheduledMark.legacyTask` and the tile's task mark) go
-  with the 1.x session list (step 25). Step 27 already removed the list's recurring-task fold, so every run is its own
-  row.
+- `SessionScheduledMark` (with its `fromTask` and `legacyTask` task marks) and `SessionScheduledMarkCalculator`
+  (`client/module_core/lib/src/services/`) lost their last reader when step 25 removed the 1.x session list's tiles;
+  only their own test still uses them. Remove them.
 - The duty formatter's l10n keys keep their 1.x names (`scheduledTaskDaily`,
   `scheduledTaskWeekly`, `scheduledTaskInZone`, `scheduledTaskNewerApp` and
   the other `scheduledTask*` keys `DutyScheduleFormatter` and
@@ -131,9 +127,7 @@ Each entry: what it is, where it lives, and why it is still needed.
 - Desktop step 23 leaves 1.x ways in and out of Sesori's page: the 1.x
   sidebar's "Sesori" row (`desktop-sidebar-sesori`, `onOpenSesori` on
   `DesktopSidebar` and `DesktopCockpitShell`), which goes with the 1.x
-  sidebar (step 31), and the Sesori page's "Open sessions" link to the 1.x
-  sessions home (`AppRoute.home()`, `/sessions`), which goes with that home
-  (step 25). `/sesori/new-profile` is a flat cockpit route
+  sidebar (step 31). `/sesori/new-profile` is a flat cockpit route
   beside them; fold it under `/sesori` if the shell's routes are regrouped.
 - `DesktopSessionDetailScreen` gained `hasToolbar` and `expectedDetailRoute`
   only so Sesori's chat can reuse it without the 1.x breadcrumb toolbar.
@@ -180,3 +174,38 @@ Each entry: what it is, where it lives, and why it is still needed.
   merge picker. The saved `send_session_archive_after_v1` preference stays on
   disk unread. The auth server keeps accepting `session_sent_to_session` from
   v1.16 apps until they are gone.
+- Step 25 left session-list plumbing that no screen calls any more, because
+  each piece also sits in a shared service and trimming it is larger than the
+  removal: `SessionWindowService`'s `renameSession`, `setPinned`, `movePin`,
+  their optimistic rename and pin trackers and `AllSessionsMode.archived`
+  (its active window's paging, search and filters still feed the desktop
+  palette through `SessionSearchCubit`, so they stay until the palette goes);
+  `SessionActionService` (only `deleteSession` and `markSessionSeen` are left
+  after step 28); `SessionCleanupService`'s archive and delete, whose Undo
+  window and refusal alerts went with this step; and the
+  `SessionRepository`/`SessionApi` rename, pin, pin-order, delete and
+  mark-seen calls (`client/module_core/lib/src/`). `CatalogRescanService`'s
+  manual scan lost its only button with the sidebar's scan row. Remove them
+  with the session window when the remaining session screens go (steps
+  28–31).
+- `NewSessionView`, `NewSessionCubit`, `ProjectPicker`, `SessionLaunchService`,
+  `SessionLaunchCubit` and `SessionLaunchFailureAlerts` (`client/module_app_ui`
+  `features/new_session` and `features/project_picker`, `client/module_core`
+  `cubits/new_session` and `cubits/session_launch`): step 25 removed New
+  session, and step 27 removed the 1.x scheduled-task editor that still
+  embedded `NewSessionView`, so they have no screen left. They still sit in
+  shared wiring (`SessionScope`, `cubit_composition.dart`, the desktop cockpit
+  shell and `SessionDetailCubit`), so they need their own removal pass.
+- `AnalyticsScreen.newSession` and the `new_session` screen wire value stay in
+  the analytics enum so the warehouse keeps decoding past events; no route
+  reports it any more.
+- `session_list_headings.dart`, `session_date_label.dart` and the
+  `session_list` folder name in `client/module_app_ui` outlive the session
+  list: the headings and date labels serve Sesori's agent, inbox, calendar and
+  pull-request views and the pull request watch list. (`SessionListActionDispatcher`
+  went with step 27, which took its last entry, Past runs.) Move them to a shared home and rename the
+  folder; they are not removed with the 1.x session screens.
+- The desktop command palette's cross-project session search is the only
+  sidebar or search way left on desktop to reopen an older 1.x session after
+  step 25; notifications still open a session's page directly. It goes, or
+  becomes an agent search, with the 1.x sidebar (step 31).

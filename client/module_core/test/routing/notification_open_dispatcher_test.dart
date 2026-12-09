@@ -75,14 +75,13 @@ void main() {
       expect(
         stack.paths,
         equals([
-          const AppRoute.home().buildPath(),
+          const AppRoute.sesori().buildPath(),
           const AppRoute.sessionDetail(
             projectId: "project-1",
             projectName: null,
             sessionId: "session-1",
             sessionTitle: "Weekly planning",
             readOnly: false,
-            fromLaunch: false,
           ).buildPath(),
         ]),
       );
@@ -128,7 +127,7 @@ void main() {
       // stack is built only after the retarget.
       expect(selectedComputerService.stacksBeforeSelect, [1]);
       expect(routeDispatcher.replacedStacks, hasLength(2));
-      expect(routeDispatcher.replacedStacks.first.paths, [const AppRoute.home().buildPath()]);
+      expect(routeDispatcher.replacedStacks.first.paths, [const AppRoute.sesori().buildPath()]);
       expect(
         routeDispatcher.replacedStacks.last.paths.last,
         const AppRoute.sessionDetail(
@@ -137,7 +136,6 @@ void main() {
           sessionId: "session-1",
           sessionTitle: "Weekly planning",
           readOnly: false,
-          fromLaunch: false,
         ).buildPath(),
       );
     });
@@ -225,7 +223,6 @@ void main() {
             sessionId: "session-2",
             sessionTitle: "Latest title",
             readOnly: false,
-            fromLaunch: false,
           ).buildPath(),
         ),
       );
@@ -257,7 +254,6 @@ void main() {
             sessionId: "session-1",
             sessionTitle: "Weekly planning",
             readOnly: false,
-            fromLaunch: false,
           ).buildPath(),
         ),
       );
@@ -376,7 +372,7 @@ class RecordingRouteDispatcher() implements RouteDispatcher {
   final List<RouteStack> replacedStacks = <RouteStack>[];
 
   @override
-  String get homePath => const AppRoute.home().buildPath();
+  String get homePath => const AppRoute.sesori().buildPath();
 
   @override
   void dismissPopups() {}
@@ -424,9 +420,6 @@ class FakeRouteSource() implements RouteSource {
 
   @override
   ValueStream<AppRouteDef?> get currentRouteStream => _currentRoute.stream;
-
-  @override
-  Stream<bool> get homeVisibility => currentRouteStream.map((route) => route == AppRouteDef.home);
 }
 
 AuthState _authenticatedState() {

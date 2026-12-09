@@ -46,8 +46,6 @@
   "@desktopSesoriPanelResize": {"description": "Tooltip on the edge of the panel beside Sesori's chat on desktop."},
   "desktopGoBack": "Go back",
   "@desktopGoBack": {"description": "Desktop command palette command that leaves a pushed page."},
-  "sessionListFilterAll": "All · {count}",
-  "@sessionListFilterAll": {"description": "Session list filter chip showing every active session, with their count.", "placeholders": {"count": {"type": "int"}}},
   "newSessionHeading": "What should we work on?",
   "newSessionNoProjectsHeading": "Add your first project",
   "@newSessionNoProjectsHeading": {"description": "Heading of the desktop home's first-run step, when no project exists yet"},
@@ -77,22 +75,8 @@
   "@listSearchNoMatches": {"description": "Shown under a list's search field when no loaded title matches the query."},
   "listSearchClear": "Clear search",
   "@listSearchClear": {"description": "Accessibility label of the button that empties a list's search field."},
-  "sessionListSearchHint": "Search sessions",
-  "@sessionListSearchHint": {"description": "Placeholder of the search field above the phone's session list."},
-  "sessionListFilterEmpty": "No sessions match this filter",
-  "@sessionListFilterEmpty": {"description": "Shown in the session list when the Running or Unread filter leaves no session."},
-  "sessionListFilterRunning": "Running · {count}",
-  "@sessionListFilterRunning": {"description": "Session list filter chip showing only sessions an agent is working in, with their count.", "placeholders": {"count": {"type": "int"}}},
-  "sessionListFilterUnread": "Unread · {count}",
-  "@sessionListFilterUnread": {"description": "Session list filter chip showing only sessions with unopened activity, with their count.", "placeholders": {"count": {"type": "int"}}},
-  "desktopSidebarRefresh": "Refresh projects and sessions",
-  "@desktopSidebarRefresh": {"description": "Tooltip for explicitly refreshing both desktop sidebar inventories."},
-  "desktopSidebarRefreshing": "Refreshing projects and sessions",
-  "@desktopSidebarRefreshing": {"description": "Accessible busy label while both desktop sidebar inventories refresh."},
   "desktopSidebarRefreshSuccess": "Projects and sessions updated",
   "@desktopSidebarRefreshSuccess": {"description": "Confirmation after both desktop sidebar inventories refresh."},
-  "desktopSidebarRefreshFailed": "Could not refresh projects and sessions",
-  "@desktopSidebarRefreshFailed": {"description": "Failure notice when either desktop sidebar inventory could not refresh."},
   "desktopBridgeTakenOver": "Another copy of this computer's bridge is running, here or on a cloned machine.",
   "@desktopBridgeTakenOver": {"description": "Sidebar recovery notice when another copy of this computer's own bridge (a second bridge process here, or a machine cloned from this one sharing its bridge id) holds its connection and can be taken over. Other computers never cause it."},
   "desktopBridgeTakeOver": "Take over",
@@ -153,7 +137,6 @@
   "@desktopSettingsConnectedBridgeDescription": {"description": "Scope explanation above connected-bridge configuration."},
   "desktopSettingsThisComputer": "This computer",
   "@desktopSettingsThisComputer": {"description": "Separates local supervised-bridge status and diagnostics from connected-bridge settings."},
-  "projectListTitle": "Projects",
   "projectListLoadingSemantics": "Loading projects",
   "projectListDefaultName": "Default project",
   "projectListErrorTitle": "Failed to load projects",
@@ -178,14 +161,6 @@
   "projectListRemove": "Remove",
   "@projectListRemove": {
     "description": "Action that removes a project whose folder no longer exists from the project list."
-  },
-  "projectsEmptyMessage": "You don't have any projects created or opened yet.",
-  "@projectsEmptyMessage": {
-    "description": "Message under the folders graphic on the connected-but-empty Projects screen."
-  },
-  "projectsEmptyAddProject": "Open new project",
-  "@projectsEmptyAddProject": {
-    "description": "Label of the button on the connected-but-empty Projects screen that opens the Add Project sheet."
   },
   "projectsOnboardingPcStatusWhy": "Why is this needed?",
   "@projectsOnboardingPcStatusWhy": {
@@ -1116,24 +1091,10 @@
   "notificationCategoryConnectionStatusDescription": "Bridge online and offline status changes",
   "notificationCategorySystemUpdate": "System updates",
   "sessionListTitle": "Sessions",
-  "sessionListLoadingSemantics": "Loading sessions",
-  "sessionListLoadingMoreSemantics": "Loading more sessions",
-  "@sessionListLoadingMoreSemantics": {"description": "Accessibility label of the loader row at the end of a session list while older sessions follow."},
-  "sessionListEmptyTitle": "Start your first session",
-  "@sessionListEmptyTitle": {
-    "description": "Headline on the sessions list when a project has no active sessions yet, inviting the user to begin."
-  },
   "sessionListUntitled": "Untitled session",
   "sessionListUnknownDate": "Unknown date",
   "@sessionListUnknownDate": {
     "description": "Heading for sessions whose updated or archive timestamp is unavailable."
-  },
-  "sessionListRefreshSuccess": "Sessions updated",
-  "sessionListRefreshFailed": "Could not refresh sessions",
-  "sessionListRetry": "Retry",
-  "sessionListNewSession": "New session",
-  "@sessionListNewSession": {
-    "description": "Label of the primary action that starts a new session: the sessions list button and the desktop sidebar button."
   },
   "sessionDetailTitle": "Session",
   "sessionDetailLoadingSemantics": "Loading session",
@@ -1802,60 +1763,8 @@
   "backgroundTaskStatusIdle": "Idle",
   "backgroundTaskStatusBusy": "Running",
   "backgroundTaskStatusRetry": "Retrying",
-  "sessionListEmptyArchived": "No archived sessions",
-  "sessionListArchive": "Archive",
-  "sessionListMarkRead": "Mark as read",
-  "sessionListMarkUnread": "Mark as unread",
-  "sessionListDelete": "Delete",
-  "sessionListArchived": "Session archived",
-  "sessionListArchiveUndo": "Undo",
-  "@sessionListArchiveUndo": {"description": "Action on the desktop 'Session archived' alert that cancels the archive before it is sent."},
-  "sessionListArchiveRunningTitle": "Archive a running session?",
-  "@sessionListArchiveRunningTitle": {"description": "Title of the desktop alert shown before archiving a session that is still running."},
-  "sessionListArchiveRunningMessage": "“{title}” is still running. Archiving stops it and makes it permanently read-only.",
-  "@sessionListArchiveRunningMessage": {"description": "Body of the alert shown before archiving a running session. Archiving first asks the session's turn and its sub-agents to stop, the way the Stop button does, then archives even if some work keeps running.", "placeholders": {"title": {"type": "String"}}},
-  "sessionListArchivePinnedTitle": "Archive a pinned session?",
-  "@sessionListArchivePinnedTitle": {"description": "Title of the question shown before archiving a pinned session, on the phone as a sheet and on desktop as a dialog. Also used when the pinned session is running."},
-  "sessionListArchivePinnedMessage": "“{title}” is pinned. Archiving removes it from your lists for good and drops the pin.",
-  "@sessionListArchivePinnedMessage": {"description": "Body of the question shown before archiving a pinned session.", "placeholders": {"title": {"type": "String"}}},
-  "sessionListArchivePinnedRunningNotice": "It is still running, and archiving stops it.",
-  "@sessionListArchivePinnedRunningNotice": {"description": "Second paragraph of the archive question for a pinned session that is also running, so one question covers both."},
   "sessionListPinned": "Pinned",
   "@sessionListPinned": {"description": "Heading above the pinned sessions at the top of the session list, and the spoken label of the pin mark after a pinned session's title."},
-  "sessionListPin": "Pin",
-  "@sessionListPin": {"description": "Session menu action that pins the session to the top of the session list."},
-  "sessionListUnpin": "Unpin",
-  "@sessionListUnpin": {"description": "Session menu action that removes a session from the pinned sessions."},
-  "sessionListPinUnsupported": "Update this computer to pin sessions",
-  "@sessionListPinUnsupported": {"description": "Alert shown after tapping Pin when the computer's Sesori Bridge is too old to pin sessions."},
-  "sessionListPinFailed": "Failed to pin session",
-  "@sessionListPinFailed": {"description": "Error alert when the computer could not pin a session."},
-  "sessionListUnpinFailed": "Failed to unpin session",
-  "@sessionListUnpinFailed": {"description": "Error alert when the computer could not unpin a session."},
-  "sessionListPinMoveFailed": "Couldn't save the pinned order",
-  "@sessionListPinMoveFailed": {"description": "Error alert when the computer refused a dragged pinned session's new place, after the rows slid back."},
-  "sessionListPinnedEdit": "Edit",
-  "@sessionListPinnedEdit": {"description": "Text button at the end of the Pinned heading on a phone that shows drag handles for reordering the pinned sessions."},
-  "sessionListPinnedEditDone": "Done",
-  "@sessionListPinnedEditDone": {"description": "Text button at the end of the Pinned heading that ends reordering the pinned sessions and hides the drag handles."},
-  "sessionListDeletePinnedNotice": "It is pinned.",
-  "@sessionListDeletePinnedNotice": {"description": "Extra line of the delete question when the session being deleted is pinned."},
-  "sessionListArchiveRefusedTitle": "The worktree can’t be deleted safely",
-  "@sessionListArchiveRefusedTitle": {"description": "Title of the desktop alert shown when the bridge refuses to delete a session's worktree while archiving."},
-  "sessionListCleanupDeleteAnyway": "Delete anyway",
-  "@sessionListCleanupDeleteAnyway": {"description": "Destructive button on both cleanup refusal modals that retries the archive or delete with force, so the worktree and the work in it are removed."},
-  "sessionListCleanupWorktreeKept": "Another session is still using the worktree, so it was left in place.",
-  "@sessionListCleanupWorktreeKept": {"description": "Informational line shown after an archive or delete that could not remove a shared worktree. Not a question: nothing was lost and there is nothing to decide."},
-  "sessionListDeleteNamedTitle": "Delete “{title}”?",
-  "@sessionListDeleteNamedTitle": {"description": "Title of the desktop delete alert, naming the session.", "placeholders": {"title": {"type": "String"}}},
-  "sessionListDeleteWorktreeNotice": "Its worktree will be deleted too. The branch is kept.",
-  "@sessionListDeleteWorktreeNotice": {"description": "Line in the delete confirmation, on both shells, stating that a session with a dedicated worktree loses it. Deletion never offers a choice about this."},
-  "sessionListDeleteFolderNotice": "Its folder and every file in it will be deleted too, unless a fork of it still uses the folder.",
-  "@sessionListDeleteFolderNotice": {"description": "Line in the delete confirmation, on both shells, stating that a session started without a project loses the folder it worked in, with the files the agent wrote there, except while a fork of the session still works in that folder, which the computer then keeps. Deletion never offers a choice about this."},
-  "sessionListDeleted": "Session deleted",
-  "sessionListDeleteConfirmTitle": "Delete session?",
-  "sessionListDeleteConfirmMessage": "This will permanently remove the session and all its messages. This cannot be undone.",
-  "sessionListDeleteConfirmAction": "Delete",
   "sessionListDeleteConfirmCancel": "Cancel",
   "loginTitle": "Welcome to",
   "loginSubtitle": "Sesori",
@@ -1945,130 +1854,9 @@
   "desktopLoginExpiredMessage": "Nothing was confirmed in the browser within 5 minutes. Choose a way to sign in again.",
   "desktopLoginDeclinedTitle": "Sign-in was declined",
   "desktopLoginDeclinedMessage": "The browser page did not confirm this sign-in. Choose a way to sign in again.",
-  "sessionListRunning": "Running",
-  "@sessionListRunning": {
-    "description": "Screen-reader label for a session an agent is actively working in; the visual signal is the twinkling sparkle"
-  },
-  "sessionListCreating": "Creating…",
-  "@sessionListCreating": {
-    "description": "Leads the meta line of a launching row, before the harness name: the bridge is still creating this new session."
-  },
-  "sessionListLaunchingAlert": "This session is still being created. You can open it once it's ready.",
-  "@sessionListLaunchingAlert": {
-    "description": "Alert shown when the user taps a launching row, a new session the bridge has not created yet."
-  },
-  "sessionListResumes": "Resumes {time}",
-  "@sessionListResumes": {
-    "description": "Shown on a session row, in place of its last-activity time, while the bridge has scheduled an automatic continuation after a quota reset. The time is local, with the date only when it is not today.",
-    "placeholders": {
-      "time": {
-        "type": "String"
-      }
-    }
-  },
-  "sessionListResumesAtDescription": "Resumes at {time}",
-  "@sessionListResumesAtDescription": {
-    "description": "Screen-reader and tooltip wording for a session row whose automatic continuation is scheduled; the time includes the date.",
-    "placeholders": {
-      "time": {
-        "type": "String"
-      }
-    }
-  },
-  "sessionListNewActivity": "New activity",
-  "@sessionListNewActivity": {
-    "description": "Screen-reader label for a session with unopened agent activity; the visual signal is the resting sparkle"
-  },
-  "sessionListRunningRetrying": "Running (retrying)",
-  "@sessionListRunningRetrying": {
-    "description": "Label shown next to the red dot for sessions that are active but in a retry/error state"
-  },
   "sessionListAwaitingInput": "Awaiting input",
   "@sessionListAwaitingInput": {
     "description": "Label shown next to the amber dot for sessions that are waiting for user input (question or permission)"
-  },
-  "sessionListSending": "Merging into “{target}”…",
-  "@sessionListSending": {
-    "description": "Words on a session row's meta line, and the row's status for a screen reader, while this app merges the session into another one and the session writes its summary. target is the receiving session's title.",
-    "placeholders": {"target": {"type": "String"}}
-  },
-  "sessionListWaiting": "Waiting",
-  "@sessionListWaiting": {
-    "description": "Amber word leading a session row's meta line while the session waits for the user's answer or permission"
-  },
-  "sessionListInterrupted": "Interrupted",
-  "@sessionListInterrupted": {
-    "description": "Grey word leading a session row's meta line when the Sesori bridge stopped during the session's last turn, until the user opens the session or sends something"
-  },
-  "sessionListRecurringTaskRun": "Run of recurring task {name}",
-  "@sessionListRecurringTaskRun": {
-    "description": "Screen-reader label for the session-list mark on a session a recurring scheduled task started",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "sessionListScheduledTaskRun": "Run of scheduled task {name}",
-  "@sessionListScheduledTaskRun": {
-    "description": "Screen-reader label for the session-list mark on a session a scheduled task of a kind this app does not know started",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "sessionListArmedNext": "next {time}",
-  "@sessionListArmedNext": {
-    "description": "Session-row mark, after a repeat glyph and the name of the repeating wake-up or scheduled task that will wake the session again, and a middle dot: when it next runs. The time is local, with the date only when it is not today.",
-    "placeholders": {
-      "time": {
-        "type": "String"
-      }
-    }
-  },
-  "sessionListArmedAt": "at {time}",
-  "@sessionListArmedAt": {
-    "description": "Session-row mark, after a clock glyph and the name of the one-time wake-up or scheduled task that will wake the session again, and a middle dot: when it runs. The time is local, with the date only when it is not today.",
-    "placeholders": {
-      "time": {
-        "type": "String"
-      }
-    }
-  },
-  "sessionListArmedDescription": "Wakes again for {name} at {time}",
-  "@sessionListArmedDescription": {
-    "description": "Screen-reader wording for the session-row mark of a session Sesori will wake again; the time includes the date.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "time": {
-        "type": "String"
-      }
-    }
-  },
-  "sessionListScheduledRun": "Scheduled run",
-  "@sessionListScheduledRun": {
-    "description": "Quiet session-row mark, after a grey repeat glyph, on a session a scheduled task started that nothing will wake again. It names no task: the task's name usually repeats the session's title."
-  },
-  "sessionListOnceTaskRun": "Run of one-time task {name}",
-  "@sessionListOnceTaskRun": {
-    "description": "Screen-reader label for the session-list mark on a session a one-time scheduled task started",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "sessionListBackgroundTasks": "{count, plural, =1{1 background task} other{{count} background tasks}}",
-  "@sessionListBackgroundTasks": {
-    "description": "Label showing the number of active background tasks for a session",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
   },
   "voiceRecord": "Record voice",
   "voiceCancelTranscription": "Cancel transcription",
@@ -2211,12 +1999,9 @@
     }
   },
   "rename": "Rename",
-  "renameSessionTitle": "Rename session",
   "renameProjectTitle": "Rename project",
-  "renameSessionHint": "Session title",
   "renameProjectHint": "Project name",
   "renameSave": "Save",
-  "renameSessionFailed": "Failed to rename session",
   "renameProjectFailed": "Failed to rename project",
   "newSessionDedicatedWorkspace": "New worktree",
   "newSessionCurrentCheckout": "Current checkout",
@@ -2274,25 +2059,6 @@
   "sessionDetailHarnessHistoryUnavailable": "Chat history for this session still needs the harness. Enable it to load the transcript.",
   "sessionDetailHarnessRefreshWarning": "Harness status could not be refreshed. The last known status is shown.",
   "sessionDetailOpenHarnessSettings": "Open harness settings",
-  "sessionListArchiveConfirmAction": "Archive",
-  "sessionListForceDeleteTitle": "Force delete?",
-  "sessionListForceMessage": "The following issues were found:",
-  "sessionListCleanupIssueUnstagedChanges": "Worktree has unstaged changes",
-  "sessionListCleanupIssueSharedWorktree": "Another active session uses this worktree",
-  "sessionListCleanupIssueCommitsOnNoBranch": "Commits on no branch would be lost",
-  "sessionListCleanupIssueBranchMismatch": "Worktree is on branch '{actual}' instead of expected '{expected}'",
-  "@sessionListCleanupIssueBranchMismatch": {
-    "placeholders": {
-      "actual": {
-        "type": "String"
-      },
-      "expected": {
-        "type": "String"
-      }
-    }
-  },
-  "sessionListDeleteFailed": "Failed to delete session",
-  "sessionListArchiveFailed": "Failed to archive session",
   "diffPermissionRequestTitle": "Allow this action?",
   "diffPermissionAlwaysAllowEllipsis": "Always approve…",
   "@diffPermissionAlwaysAllowEllipsis": {"description": "Quiet action in the permission dialog that opens the Always approve confirmation"},
@@ -2302,10 +2068,6 @@
   "@desktopBridgeStoppedTitle": {"description": "Title of the desktop home when this computer's bridge is not running"},
   "desktopUpdatesCheckNow": "Check now",
   "@desktopUpdatesCheckNow": {"description": "Small button in the desktop settings' update row"},
-  "desktopSidebarOfflineHint": "Sessions will return when the bridge is back.",
-  "@desktopSidebarOfflineHint": {"description": "Sidebar line while the bridge is offline, in place of the session list"},
-  "desktopSidebarNoProjects": "No projects yet",
-  "@desktopSidebarNoProjects": {"description": "Heads the desktop sidebar's empty list, beside Refresh, when no project has been added."},
   "diffPermissionAlwaysTitle": "Always approve this kind of request?",
   "@diffPermissionAlwaysTitle": {"description": "Title of the Always approve confirmation step"},
   "diffPermissionAlwaysConsequence": "Future matching requests will run without asking.",
@@ -2520,10 +2282,6 @@
   "@sessionDetailEditBannerLeftOut": {"description": "Line of the edit banner counting the edited message's attachments the computer could no longer provide.", "placeholders": {"count": {"type": "int"}}},
   "sessionDetailMessageCopied": "Copied to clipboard",
   "@sessionDetailMessageCopied": {"description": "Confirmation shown after Copy in a transcript message's menu copied the message, or the text selected in it."},
-  "sessionSidebarCollapse": "Collapse sidebar",
-  "@sessionSidebarCollapse": {"description": "Label of the phone and tablet sidebar footer button that hides the sidebar beside the open page."},
-  "sessionSidebarExpand": "Expand sidebar",
-  "@sessionSidebarExpand": {"description": "Label of the toolbar button that brings the collapsed phone and tablet sidebar back."},
   "projectsOnboardingWhyLede": "Your LLM of choice runs on your computer.",
   "@projectsOnboardingWhyLede": {
     "description": "Headline line of the onboarding 'Why is this needed?' sheet, explaining that the AI model runs on the developer's own machine."
@@ -2584,191 +2342,6 @@
   "@projectsOnboardingWhyFaqReadAnswer": {
     "description": "DRAFT copy pending final wording. Answer to the 'can Sesori read my sessions' FAQ question."
   },
-  "catalogScanRunningTitle": "Scanning · {finished} of {total} finished",
-  "@catalogScanRunningTitle": {
-    "description": "Ordinary title of the row above a list while a catalog scan is in flight, including the number of terminal harnesses.",
-    "placeholders": {
-      "finished": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "catalogScanPreparingOneDetail": "Preparing {harness} scan…",
-  "@catalogScanPreparingOneDetail": {
-    "description": "Supporting line before one pending harness reports catalog progress.",
-    "placeholders": {
-      "harness": {
-        "type": "String",
-        "example": "Codex"
-      }
-    }
-  },
-  "catalogScanStartingDetail": "Starting {harness}…",
-  "@catalogScanStartingDetail": {
-    "description": "Supporting line while a fresh management snapshot authoritatively reports the named harness as starting.",
-    "placeholders": {
-      "harness": {
-        "type": "String",
-        "example": "Codex"
-      }
-    }
-  },
-  "catalogScanReadingDetail": "Reading {harness} sessions…",
-  "@catalogScanReadingDetail": {
-    "description": "Supporting line while the named harness is enumerating but has not found a session yet.",
-    "placeholders": {
-      "harness": {
-        "type": "String",
-        "example": "Codex"
-      }
-    }
-  },
-  "catalogScanReadingCountDetail": "{harness} — {sessions, plural, =1{1 session found} other{{sessions} sessions found}}",
-  "@catalogScanReadingCountDetail": {
-    "description": "Supporting line while the named harness enumerates sessions.",
-    "placeholders": {
-      "harness": {
-        "type": "String",
-        "example": "Codex"
-      },
-      "sessions": {
-        "type": "int"
-      }
-    }
-  },
-  "catalogScanSavingDetail": "Saving {harness} scan results…",
-  "@catalogScanSavingDetail": {
-    "description": "Supporting line while the named harness commits its catalog snapshot.",
-    "placeholders": {
-      "harness": {
-        "type": "String",
-        "example": "Codex"
-      }
-    }
-  },
-  "catalogScanWaitingTitle": "Waiting for {harness} · {finished} of {total} finished",
-  "@catalogScanWaitingTitle": {
-    "description": "Title after one harness has remained authoritatively in startup for three seconds, including the number of terminal harnesses.",
-    "placeholders": {
-      "harness": {
-        "type": "String",
-        "example": "Codex"
-      },
-      "finished": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "catalogScanWaitingDetail": "{harness} must finish starting before scanning can continue. You can keep browsing.",
-  "@catalogScanWaitingDetail": {
-    "description": "Wrapped explanation after one harness has remained authoritatively in startup for three seconds.",
-    "placeholders": {
-      "harness": {
-        "type": "String",
-        "example": "Codex"
-      }
-    }
-  },
-  "catalogScanCompleteTitle": "Scan complete",
-  "@catalogScanCompleteTitle": {
-    "description": "Title of the scan row once every harness finished scanning successfully."
-  },
-  "catalogScanNothingNew": "No new sessions",
-  "@catalogScanNothingNew": {
-    "description": "Whole result line of a finished scan that turned up neither a new session nor a new project. A standalone sentence, unlike the count clauses, which are noun phrases meant to be joined."
-  },
-  "catalogScanNewSessionCount": "{count, plural, =1{1 new session} other{{count} new sessions}}",
-  "@catalogScanNewSessionCount": {
-    "description": "Sessions clause of a finished scan's result, counting only sessions the scan had not imported before. Never rendered for a count of zero; that clause is dropped so the line reads as a noun phrase either way.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "catalogScanNewProjectCount": "{count, plural, =1{1 new project} other{{count} new projects}}",
-  "@catalogScanNewProjectCount": {
-    "description": "Projects clause of a finished scan's result, counting only projects the scan had not imported before.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "catalogScanSessionCount": "{count, plural, =1{1 session} other{{count} sessions}}",
-  "@catalogScanSessionCount": {
-    "description": "Sessions clause used when a harness did not report what was new, so the row can only name the totals it published.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "catalogScanProjectCount": "{count, plural, =1{1 project} other{{count} projects}}",
-  "@catalogScanProjectCount": {
-    "description": "Projects clause used when a harness did not report what was new, so the row can only name the totals it published.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "catalogScanCountsJoined": "{sessions} in {projects}",
-  "@catalogScanCountsJoined": {
-    "description": "Joins the sessions and projects clauses of a finished scan's result into one line.",
-    "placeholders": {
-      "sessions": {
-        "type": "String",
-        "example": "5 new sessions"
-      },
-      "projects": {
-        "type": "String",
-        "example": "2 new projects"
-      }
-    }
-  },
-  "catalogScanPartlyFailedTitle": "Scanning finished",
-  "@catalogScanPartlyFailedTitle": {
-    "description": "Title of the scan row when some harnesses scanned successfully and others did not."
-  },
-  "catalogScanPartlyFailedDetail": "{failed} of {total} harnesses could not be scanned",
-  "@catalogScanPartlyFailedDetail": {
-    "description": "Supporting line on a partly failed scan row. Both harnesses counts are at least one, so the total is always plural.",
-    "placeholders": {
-      "failed": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "catalogScanFailedTitle": "Scan failed",
-  "@catalogScanFailedTitle": {
-    "description": "Title of the scan row when no harness could be scanned."
-  },
-  "catalogScanFailedDetail": "Check bridge logs",
-  "@catalogScanFailedDetail": {
-    "description": "Supporting line on a failed scan row. The bridge's own error text is never shown here, so the row points at the log that has it."
-  },
-  "catalogScanImportFailedAlert": "{count, plural, =1{Couldn't import from {harnesses}} other{Couldn't import from {count} harnesses: {harnesses}}}",
-  "@catalogScanImportFailedAlert": {
-    "description": "Alert title when a refresh's import failed for one or more harnesses. harnesses lists the failed harnesses' names.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "harnesses": {
-        "type": "String"
-      }
-    }
-  },
   "harnessManagementRefreshSetupDescription": "Recheck installation, sign-in and runtime status.",
   "harnessManagementRestartDescription": "Restart {name}. Active sessions need your confirmation.",
   "@harnessManagementRestartDescription": {"placeholders": {"name": {"type": "String"}}},
@@ -2802,11 +2375,6 @@
   "harnessesForceRestartAction": "Force restart",
   "harnessesStatusIdle": "Idle",
   "harnessesStatusRunning": "Running",
-  "archivedSessionsTitle": "Archived sessions",
-  "@archivedSessionsTitle": {"description": "Title of the Archived page, and of the rows that open it: the phone's Settings row, the desktop sidebar's row and its command palette entry."},
-  "archivedSessionsClose": "Close archived sessions",
-  "allSessionsFailed": "Couldn’t load sessions",
-  "@allSessionsFailed": {"description": "Retry row of a session list across projects, when its sessions failed to load."},
   "projectPickerAllProjects": "All projects",
   "@projectPickerAllProjects": {"description": "The home's title and the desktop sidebar's project filter while the list shows every project's sessions, and the button pinned below the project filter's list that clears the filter; checked while it already does."},
   "projectPickerNoProject": "No project",
@@ -2943,11 +2511,6 @@
   "pullRequestWatchesLoadFailed": "Could not load the pull requests.",
   "pullRequestWatchesRetry": "Retry",
   "pullRequestWatchesUnsupported": "Update Sesori on this computer to see its pull requests.",
-  "sessionListWatchingPullRequests": "{others, plural, =0{Watching pull request {number}, {status}} =1{Watching pull request {number}, {status}, and 1 more} other{Watching pull request {number}, {status}, and {others} more}}",
-  "@sessionListWatchingPullRequests": {
-    "description": "Screen-reader wording for the session-row mark of a session whose agent watches pull requests: the most urgent one, its status, and how many more.",
-    "placeholders": {"others": {"type": "int"}, "number": {"type": "String"}, "status": {"type": "String"}}
-  },
   "sessionAutoContinuationAlreadySubmitted": "Auto continuation disabled. The previous continuation was already sent; future automatic sends are disabled.",
   "@sessionAutoContinuationOffer": {
     "placeholders": {
@@ -3571,8 +3134,6 @@
   "@sesoriTodoOutcomeWithdrawn": {"description": "A To-do Sesori took back, with its reason.", "placeholders": {"reason": {"type": "String"}}},
   "sesoriConnecting": "Waiting for your computer…",
   "sesoriConnectingBody": "Sesori opens once your computer is connected. Not set up yet? Open sessions to connect it.",
-  "sesoriOpenSessions": "Open sessions",
-  "@sesoriOpenSessions": {"description": "Link from Sesori's home to the classic session list, where a computer can also be connected."},
   "sesoriUpdateTitle": "Update Sesori on this computer",
   "sesoriUpdateBody": "This computer runs Sesori {version}. Sesori's chat needs version 2.0 or newer.",
   "@sesoriUpdateBody": {"placeholders": {"version": {"type": "String"}}},

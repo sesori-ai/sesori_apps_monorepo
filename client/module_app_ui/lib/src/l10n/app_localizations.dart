@@ -244,12 +244,6 @@ abstract class AppLocalizations {
   /// **'Go back'**
   String get desktopGoBack;
 
-  /// Session list filter chip showing every active session, with their count.
-  ///
-  /// In en, this message translates to:
-  /// **'All · {count}'**
-  String sessionListFilterAll(int count);
-
   /// Heading of the new session page, above the project selector and the prompt input.
   ///
   /// In en, this message translates to:
@@ -328,53 +322,11 @@ abstract class AppLocalizations {
   /// **'Clear search'**
   String get listSearchClear;
 
-  /// Placeholder of the search field above the phone's session list.
-  ///
-  /// In en, this message translates to:
-  /// **'Search sessions'**
-  String get sessionListSearchHint;
-
-  /// Shown in the session list when the Running or Unread filter leaves no session.
-  ///
-  /// In en, this message translates to:
-  /// **'No sessions match this filter'**
-  String get sessionListFilterEmpty;
-
-  /// Session list filter chip showing only sessions an agent is working in, with their count.
-  ///
-  /// In en, this message translates to:
-  /// **'Running · {count}'**
-  String sessionListFilterRunning(int count);
-
-  /// Session list filter chip showing only sessions with unopened activity, with their count.
-  ///
-  /// In en, this message translates to:
-  /// **'Unread · {count}'**
-  String sessionListFilterUnread(int count);
-
-  /// Tooltip for explicitly refreshing both desktop sidebar inventories.
-  ///
-  /// In en, this message translates to:
-  /// **'Refresh projects and sessions'**
-  String get desktopSidebarRefresh;
-
-  /// Accessible busy label while both desktop sidebar inventories refresh.
-  ///
-  /// In en, this message translates to:
-  /// **'Refreshing projects and sessions'**
-  String get desktopSidebarRefreshing;
-
   /// Confirmation after both desktop sidebar inventories refresh.
   ///
   /// In en, this message translates to:
   /// **'Projects and sessions updated'**
   String get desktopSidebarRefreshSuccess;
-
-  /// Failure notice when either desktop sidebar inventory could not refresh.
-  ///
-  /// In en, this message translates to:
-  /// **'Could not refresh projects and sessions'**
-  String get desktopSidebarRefreshFailed;
 
   /// Sidebar recovery notice when another copy of this computer's own bridge (a second bridge process here, or a machine cloned from this one sharing its bridge id) holds its connection and can be taken over. Other computers never cause it.
   ///
@@ -556,12 +508,6 @@ abstract class AppLocalizations {
   /// **'This computer'**
   String get desktopSettingsThisComputer;
 
-  /// No description provided for @projectListTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Projects'**
-  String get projectListTitle;
-
   /// No description provided for @projectListLoadingSemantics.
   ///
   /// In en, this message translates to:
@@ -609,18 +555,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Remove'**
   String get projectListRemove;
-
-  /// Message under the folders graphic on the connected-but-empty Projects screen.
-  ///
-  /// In en, this message translates to:
-  /// **'You don\'t have any projects created or opened yet.'**
-  String get projectsEmptyMessage;
-
-  /// Label of the button on the connected-but-empty Projects screen that opens the Add Project sheet.
-  ///
-  /// In en, this message translates to:
-  /// **'Open new project'**
-  String get projectsEmptyAddProject;
 
   /// Label for the button below the PC status line that opens the bridge explainer bottom sheet; also used as that sheet's title.
   ///
@@ -2674,24 +2608,6 @@ abstract class AppLocalizations {
   /// **'Sessions'**
   String get sessionListTitle;
 
-  /// No description provided for @sessionListLoadingSemantics.
-  ///
-  /// In en, this message translates to:
-  /// **'Loading sessions'**
-  String get sessionListLoadingSemantics;
-
-  /// Accessibility label of the loader row at the end of a session list while older sessions follow.
-  ///
-  /// In en, this message translates to:
-  /// **'Loading more sessions'**
-  String get sessionListLoadingMoreSemantics;
-
-  /// Headline on the sessions list when a project has no active sessions yet, inviting the user to begin.
-  ///
-  /// In en, this message translates to:
-  /// **'Start your first session'**
-  String get sessionListEmptyTitle;
-
   /// No description provided for @sessionListUntitled.
   ///
   /// In en, this message translates to:
@@ -2703,30 +2619,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unknown date'**
   String get sessionListUnknownDate;
-
-  /// No description provided for @sessionListRefreshSuccess.
-  ///
-  /// In en, this message translates to:
-  /// **'Sessions updated'**
-  String get sessionListRefreshSuccess;
-
-  /// No description provided for @sessionListRefreshFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Could not refresh sessions'**
-  String get sessionListRefreshFailed;
-
-  /// No description provided for @sessionListRetry.
-  ///
-  /// In en, this message translates to:
-  /// **'Retry'**
-  String get sessionListRetry;
-
-  /// Label of the primary action that starts a new session: the sessions list button and the desktop sidebar button.
-  ///
-  /// In en, this message translates to:
-  /// **'New session'**
-  String get sessionListNewSession;
 
   /// No description provided for @sessionDetailTitle.
   ///
@@ -4162,197 +4054,11 @@ abstract class AppLocalizations {
   /// **'Retrying'**
   String get backgroundTaskStatusRetry;
 
-  /// No description provided for @sessionListEmptyArchived.
-  ///
-  /// In en, this message translates to:
-  /// **'No archived sessions'**
-  String get sessionListEmptyArchived;
-
-  /// No description provided for @sessionListArchive.
-  ///
-  /// In en, this message translates to:
-  /// **'Archive'**
-  String get sessionListArchive;
-
-  /// No description provided for @sessionListMarkRead.
-  ///
-  /// In en, this message translates to:
-  /// **'Mark as read'**
-  String get sessionListMarkRead;
-
-  /// No description provided for @sessionListMarkUnread.
-  ///
-  /// In en, this message translates to:
-  /// **'Mark as unread'**
-  String get sessionListMarkUnread;
-
-  /// No description provided for @sessionListDelete.
-  ///
-  /// In en, this message translates to:
-  /// **'Delete'**
-  String get sessionListDelete;
-
-  /// No description provided for @sessionListArchived.
-  ///
-  /// In en, this message translates to:
-  /// **'Session archived'**
-  String get sessionListArchived;
-
-  /// Action on the desktop 'Session archived' alert that cancels the archive before it is sent.
-  ///
-  /// In en, this message translates to:
-  /// **'Undo'**
-  String get sessionListArchiveUndo;
-
-  /// Title of the desktop alert shown before archiving a session that is still running.
-  ///
-  /// In en, this message translates to:
-  /// **'Archive a running session?'**
-  String get sessionListArchiveRunningTitle;
-
-  /// Body of the alert shown before archiving a running session. Archiving first asks the session's turn and its sub-agents to stop, the way the Stop button does, then archives even if some work keeps running.
-  ///
-  /// In en, this message translates to:
-  /// **'“{title}” is still running. Archiving stops it and makes it permanently read-only.'**
-  String sessionListArchiveRunningMessage(String title);
-
-  /// Title of the question shown before archiving a pinned session, on the phone as a sheet and on desktop as a dialog. Also used when the pinned session is running.
-  ///
-  /// In en, this message translates to:
-  /// **'Archive a pinned session?'**
-  String get sessionListArchivePinnedTitle;
-
-  /// Body of the question shown before archiving a pinned session.
-  ///
-  /// In en, this message translates to:
-  /// **'“{title}” is pinned. Archiving removes it from your lists for good and drops the pin.'**
-  String sessionListArchivePinnedMessage(String title);
-
-  /// Second paragraph of the archive question for a pinned session that is also running, so one question covers both.
-  ///
-  /// In en, this message translates to:
-  /// **'It is still running, and archiving stops it.'**
-  String get sessionListArchivePinnedRunningNotice;
-
   /// Heading above the pinned sessions at the top of the session list, and the spoken label of the pin mark after a pinned session's title.
   ///
   /// In en, this message translates to:
   /// **'Pinned'**
   String get sessionListPinned;
-
-  /// Session menu action that pins the session to the top of the session list.
-  ///
-  /// In en, this message translates to:
-  /// **'Pin'**
-  String get sessionListPin;
-
-  /// Session menu action that removes a session from the pinned sessions.
-  ///
-  /// In en, this message translates to:
-  /// **'Unpin'**
-  String get sessionListUnpin;
-
-  /// Alert shown after tapping Pin when the computer's Sesori Bridge is too old to pin sessions.
-  ///
-  /// In en, this message translates to:
-  /// **'Update this computer to pin sessions'**
-  String get sessionListPinUnsupported;
-
-  /// Error alert when the computer could not pin a session.
-  ///
-  /// In en, this message translates to:
-  /// **'Failed to pin session'**
-  String get sessionListPinFailed;
-
-  /// Error alert when the computer could not unpin a session.
-  ///
-  /// In en, this message translates to:
-  /// **'Failed to unpin session'**
-  String get sessionListUnpinFailed;
-
-  /// Error alert when the computer refused a dragged pinned session's new place, after the rows slid back.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t save the pinned order'**
-  String get sessionListPinMoveFailed;
-
-  /// Text button at the end of the Pinned heading on a phone that shows drag handles for reordering the pinned sessions.
-  ///
-  /// In en, this message translates to:
-  /// **'Edit'**
-  String get sessionListPinnedEdit;
-
-  /// Text button at the end of the Pinned heading that ends reordering the pinned sessions and hides the drag handles.
-  ///
-  /// In en, this message translates to:
-  /// **'Done'**
-  String get sessionListPinnedEditDone;
-
-  /// Extra line of the delete question when the session being deleted is pinned.
-  ///
-  /// In en, this message translates to:
-  /// **'It is pinned.'**
-  String get sessionListDeletePinnedNotice;
-
-  /// Title of the desktop alert shown when the bridge refuses to delete a session's worktree while archiving.
-  ///
-  /// In en, this message translates to:
-  /// **'The worktree can’t be deleted safely'**
-  String get sessionListArchiveRefusedTitle;
-
-  /// Destructive button on both cleanup refusal modals that retries the archive or delete with force, so the worktree and the work in it are removed.
-  ///
-  /// In en, this message translates to:
-  /// **'Delete anyway'**
-  String get sessionListCleanupDeleteAnyway;
-
-  /// Informational line shown after an archive or delete that could not remove a shared worktree. Not a question: nothing was lost and there is nothing to decide.
-  ///
-  /// In en, this message translates to:
-  /// **'Another session is still using the worktree, so it was left in place.'**
-  String get sessionListCleanupWorktreeKept;
-
-  /// Title of the desktop delete alert, naming the session.
-  ///
-  /// In en, this message translates to:
-  /// **'Delete “{title}”?'**
-  String sessionListDeleteNamedTitle(String title);
-
-  /// Line in the delete confirmation, on both shells, stating that a session with a dedicated worktree loses it. Deletion never offers a choice about this.
-  ///
-  /// In en, this message translates to:
-  /// **'Its worktree will be deleted too. The branch is kept.'**
-  String get sessionListDeleteWorktreeNotice;
-
-  /// Line in the delete confirmation, on both shells, stating that a session started without a project loses the folder it worked in, with the files the agent wrote there, except while a fork of the session still works in that folder, which the computer then keeps. Deletion never offers a choice about this.
-  ///
-  /// In en, this message translates to:
-  /// **'Its folder and every file in it will be deleted too, unless a fork of it still uses the folder.'**
-  String get sessionListDeleteFolderNotice;
-
-  /// No description provided for @sessionListDeleted.
-  ///
-  /// In en, this message translates to:
-  /// **'Session deleted'**
-  String get sessionListDeleted;
-
-  /// No description provided for @sessionListDeleteConfirmTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Delete session?'**
-  String get sessionListDeleteConfirmTitle;
-
-  /// No description provided for @sessionListDeleteConfirmMessage.
-  ///
-  /// In en, this message translates to:
-  /// **'This will permanently remove the session and all its messages. This cannot be undone.'**
-  String get sessionListDeleteConfirmMessage;
-
-  /// No description provided for @sessionListDeleteConfirmAction.
-  ///
-  /// In en, this message translates to:
-  /// **'Delete'**
-  String get sessionListDeleteConfirmAction;
 
   /// No description provided for @sessionListDeleteConfirmCancel.
   ///
@@ -4648,119 +4354,11 @@ abstract class AppLocalizations {
   /// **'The browser page did not confirm this sign-in. Choose a way to sign in again.'**
   String get desktopLoginDeclinedMessage;
 
-  /// Screen-reader label for a session an agent is actively working in; the visual signal is the twinkling sparkle
-  ///
-  /// In en, this message translates to:
-  /// **'Running'**
-  String get sessionListRunning;
-
-  /// Leads the meta line of a launching row, before the harness name: the bridge is still creating this new session.
-  ///
-  /// In en, this message translates to:
-  /// **'Creating…'**
-  String get sessionListCreating;
-
-  /// Alert shown when the user taps a launching row, a new session the bridge has not created yet.
-  ///
-  /// In en, this message translates to:
-  /// **'This session is still being created. You can open it once it\'s ready.'**
-  String get sessionListLaunchingAlert;
-
-  /// Shown on a session row, in place of its last-activity time, while the bridge has scheduled an automatic continuation after a quota reset. The time is local, with the date only when it is not today.
-  ///
-  /// In en, this message translates to:
-  /// **'Resumes {time}'**
-  String sessionListResumes(String time);
-
-  /// Screen-reader and tooltip wording for a session row whose automatic continuation is scheduled; the time includes the date.
-  ///
-  /// In en, this message translates to:
-  /// **'Resumes at {time}'**
-  String sessionListResumesAtDescription(String time);
-
-  /// Screen-reader label for a session with unopened agent activity; the visual signal is the resting sparkle
-  ///
-  /// In en, this message translates to:
-  /// **'New activity'**
-  String get sessionListNewActivity;
-
-  /// Label shown next to the red dot for sessions that are active but in a retry/error state
-  ///
-  /// In en, this message translates to:
-  /// **'Running (retrying)'**
-  String get sessionListRunningRetrying;
-
   /// Label shown next to the amber dot for sessions that are waiting for user input (question or permission)
   ///
   /// In en, this message translates to:
   /// **'Awaiting input'**
   String get sessionListAwaitingInput;
-
-  /// Words on a session row's meta line, and the row's status for a screen reader, while this app merges the session into another one and the session writes its summary. target is the receiving session's title.
-  ///
-  /// In en, this message translates to:
-  /// **'Merging into “{target}”…'**
-  String sessionListSending(String target);
-
-  /// Amber word leading a session row's meta line while the session waits for the user's answer or permission
-  ///
-  /// In en, this message translates to:
-  /// **'Waiting'**
-  String get sessionListWaiting;
-
-  /// Grey word leading a session row's meta line when the Sesori bridge stopped during the session's last turn, until the user opens the session or sends something
-  ///
-  /// In en, this message translates to:
-  /// **'Interrupted'**
-  String get sessionListInterrupted;
-
-  /// Screen-reader label for the session-list mark on a session a recurring scheduled task started
-  ///
-  /// In en, this message translates to:
-  /// **'Run of recurring task {name}'**
-  String sessionListRecurringTaskRun(String name);
-
-  /// Screen-reader label for the session-list mark on a session a scheduled task of a kind this app does not know started
-  ///
-  /// In en, this message translates to:
-  /// **'Run of scheduled task {name}'**
-  String sessionListScheduledTaskRun(String name);
-
-  /// Session-row mark, after a repeat glyph and the name of the repeating wake-up or scheduled task that will wake the session again, and a middle dot: when it next runs. The time is local, with the date only when it is not today.
-  ///
-  /// In en, this message translates to:
-  /// **'next {time}'**
-  String sessionListArmedNext(String time);
-
-  /// Session-row mark, after a clock glyph and the name of the one-time wake-up or scheduled task that will wake the session again, and a middle dot: when it runs. The time is local, with the date only when it is not today.
-  ///
-  /// In en, this message translates to:
-  /// **'at {time}'**
-  String sessionListArmedAt(String time);
-
-  /// Screen-reader wording for the session-row mark of a session Sesori will wake again; the time includes the date.
-  ///
-  /// In en, this message translates to:
-  /// **'Wakes again for {name} at {time}'**
-  String sessionListArmedDescription(String name, String time);
-
-  /// Quiet session-row mark, after a grey repeat glyph, on a session a scheduled task started that nothing will wake again. It names no task: the task's name usually repeats the session's title.
-  ///
-  /// In en, this message translates to:
-  /// **'Scheduled run'**
-  String get sessionListScheduledRun;
-
-  /// Screen-reader label for the session-list mark on a session a one-time scheduled task started
-  ///
-  /// In en, this message translates to:
-  /// **'Run of one-time task {name}'**
-  String sessionListOnceTaskRun(String name);
-
-  /// Label showing the number of active background tasks for a session
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 background task} other{{count} background tasks}}'**
-  String sessionListBackgroundTasks(int count);
 
   /// No description provided for @voiceRecord.
   ///
@@ -5152,23 +4750,11 @@ abstract class AppLocalizations {
   /// **'Rename'**
   String get rename;
 
-  /// No description provided for @renameSessionTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Rename session'**
-  String get renameSessionTitle;
-
   /// No description provided for @renameProjectTitle.
   ///
   /// In en, this message translates to:
   /// **'Rename project'**
   String get renameProjectTitle;
-
-  /// No description provided for @renameSessionHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Session title'**
-  String get renameSessionHint;
 
   /// No description provided for @renameProjectHint.
   ///
@@ -5181,12 +4767,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Save'**
   String get renameSave;
-
-  /// No description provided for @renameSessionFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Failed to rename session'**
-  String get renameSessionFailed;
 
   /// No description provided for @renameProjectFailed.
   ///
@@ -5386,60 +4966,6 @@ abstract class AppLocalizations {
   /// **'Open harness settings'**
   String get sessionDetailOpenHarnessSettings;
 
-  /// No description provided for @sessionListArchiveConfirmAction.
-  ///
-  /// In en, this message translates to:
-  /// **'Archive'**
-  String get sessionListArchiveConfirmAction;
-
-  /// No description provided for @sessionListForceDeleteTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Force delete?'**
-  String get sessionListForceDeleteTitle;
-
-  /// No description provided for @sessionListForceMessage.
-  ///
-  /// In en, this message translates to:
-  /// **'The following issues were found:'**
-  String get sessionListForceMessage;
-
-  /// No description provided for @sessionListCleanupIssueUnstagedChanges.
-  ///
-  /// In en, this message translates to:
-  /// **'Worktree has unstaged changes'**
-  String get sessionListCleanupIssueUnstagedChanges;
-
-  /// No description provided for @sessionListCleanupIssueSharedWorktree.
-  ///
-  /// In en, this message translates to:
-  /// **'Another active session uses this worktree'**
-  String get sessionListCleanupIssueSharedWorktree;
-
-  /// No description provided for @sessionListCleanupIssueCommitsOnNoBranch.
-  ///
-  /// In en, this message translates to:
-  /// **'Commits on no branch would be lost'**
-  String get sessionListCleanupIssueCommitsOnNoBranch;
-
-  /// No description provided for @sessionListCleanupIssueBranchMismatch.
-  ///
-  /// In en, this message translates to:
-  /// **'Worktree is on branch \'{actual}\' instead of expected \'{expected}\''**
-  String sessionListCleanupIssueBranchMismatch(String actual, String expected);
-
-  /// No description provided for @sessionListDeleteFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Failed to delete session'**
-  String get sessionListDeleteFailed;
-
-  /// No description provided for @sessionListArchiveFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Failed to archive session'**
-  String get sessionListArchiveFailed;
-
   /// No description provided for @diffPermissionRequestTitle.
   ///
   /// In en, this message translates to:
@@ -5469,18 +4995,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Check now'**
   String get desktopUpdatesCheckNow;
-
-  /// Sidebar line while the bridge is offline, in place of the session list
-  ///
-  /// In en, this message translates to:
-  /// **'Sessions will return when the bridge is back.'**
-  String get desktopSidebarOfflineHint;
-
-  /// Heads the desktop sidebar's empty list, beside Refresh, when no project has been added.
-  ///
-  /// In en, this message translates to:
-  /// **'No projects yet'**
-  String get desktopSidebarNoProjects;
 
   /// Title of the Always approve confirmation step
   ///
@@ -5944,18 +5458,6 @@ abstract class AppLocalizations {
   /// **'Copied to clipboard'**
   String get sessionDetailMessageCopied;
 
-  /// Label of the phone and tablet sidebar footer button that hides the sidebar beside the open page.
-  ///
-  /// In en, this message translates to:
-  /// **'Collapse sidebar'**
-  String get sessionSidebarCollapse;
-
-  /// Label of the toolbar button that brings the collapsed phone and tablet sidebar back.
-  ///
-  /// In en, this message translates to:
-  /// **'Expand sidebar'**
-  String get sessionSidebarExpand;
-
   /// Headline line of the onboarding 'Why is this needed?' sheet, explaining that the AI model runs on the developer's own machine.
   ///
   /// In en, this message translates to:
@@ -6045,126 +5547,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No. Everything between your phone and computer is end-to-end encrypted — the relay only passes along sealed data it can\'t read.'**
   String get projectsOnboardingWhyFaqReadAnswer;
-
-  /// Ordinary title of the row above a list while a catalog scan is in flight, including the number of terminal harnesses.
-  ///
-  /// In en, this message translates to:
-  /// **'Scanning · {finished} of {total} finished'**
-  String catalogScanRunningTitle(int finished, int total);
-
-  /// Supporting line before one pending harness reports catalog progress.
-  ///
-  /// In en, this message translates to:
-  /// **'Preparing {harness} scan…'**
-  String catalogScanPreparingOneDetail(String harness);
-
-  /// Supporting line while a fresh management snapshot authoritatively reports the named harness as starting.
-  ///
-  /// In en, this message translates to:
-  /// **'Starting {harness}…'**
-  String catalogScanStartingDetail(String harness);
-
-  /// Supporting line while the named harness is enumerating but has not found a session yet.
-  ///
-  /// In en, this message translates to:
-  /// **'Reading {harness} sessions…'**
-  String catalogScanReadingDetail(String harness);
-
-  /// Supporting line while the named harness enumerates sessions.
-  ///
-  /// In en, this message translates to:
-  /// **'{harness} — {sessions, plural, =1{1 session found} other{{sessions} sessions found}}'**
-  String catalogScanReadingCountDetail(String harness, int sessions);
-
-  /// Supporting line while the named harness commits its catalog snapshot.
-  ///
-  /// In en, this message translates to:
-  /// **'Saving {harness} scan results…'**
-  String catalogScanSavingDetail(String harness);
-
-  /// Title after one harness has remained authoritatively in startup for three seconds, including the number of terminal harnesses.
-  ///
-  /// In en, this message translates to:
-  /// **'Waiting for {harness} · {finished} of {total} finished'**
-  String catalogScanWaitingTitle(String harness, int finished, int total);
-
-  /// Wrapped explanation after one harness has remained authoritatively in startup for three seconds.
-  ///
-  /// In en, this message translates to:
-  /// **'{harness} must finish starting before scanning can continue. You can keep browsing.'**
-  String catalogScanWaitingDetail(String harness);
-
-  /// Title of the scan row once every harness finished scanning successfully.
-  ///
-  /// In en, this message translates to:
-  /// **'Scan complete'**
-  String get catalogScanCompleteTitle;
-
-  /// Whole result line of a finished scan that turned up neither a new session nor a new project. A standalone sentence, unlike the count clauses, which are noun phrases meant to be joined.
-  ///
-  /// In en, this message translates to:
-  /// **'No new sessions'**
-  String get catalogScanNothingNew;
-
-  /// Sessions clause of a finished scan's result, counting only sessions the scan had not imported before. Never rendered for a count of zero; that clause is dropped so the line reads as a noun phrase either way.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 new session} other{{count} new sessions}}'**
-  String catalogScanNewSessionCount(int count);
-
-  /// Projects clause of a finished scan's result, counting only projects the scan had not imported before.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 new project} other{{count} new projects}}'**
-  String catalogScanNewProjectCount(int count);
-
-  /// Sessions clause used when a harness did not report what was new, so the row can only name the totals it published.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 session} other{{count} sessions}}'**
-  String catalogScanSessionCount(int count);
-
-  /// Projects clause used when a harness did not report what was new, so the row can only name the totals it published.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 project} other{{count} projects}}'**
-  String catalogScanProjectCount(int count);
-
-  /// Joins the sessions and projects clauses of a finished scan's result into one line.
-  ///
-  /// In en, this message translates to:
-  /// **'{sessions} in {projects}'**
-  String catalogScanCountsJoined(String sessions, String projects);
-
-  /// Title of the scan row when some harnesses scanned successfully and others did not.
-  ///
-  /// In en, this message translates to:
-  /// **'Scanning finished'**
-  String get catalogScanPartlyFailedTitle;
-
-  /// Supporting line on a partly failed scan row. Both harnesses counts are at least one, so the total is always plural.
-  ///
-  /// In en, this message translates to:
-  /// **'{failed} of {total} harnesses could not be scanned'**
-  String catalogScanPartlyFailedDetail(int failed, int total);
-
-  /// Title of the scan row when no harness could be scanned.
-  ///
-  /// In en, this message translates to:
-  /// **'Scan failed'**
-  String get catalogScanFailedTitle;
-
-  /// Supporting line on a failed scan row. The bridge's own error text is never shown here, so the row points at the log that has it.
-  ///
-  /// In en, this message translates to:
-  /// **'Check bridge logs'**
-  String get catalogScanFailedDetail;
-
-  /// Alert title when a refresh's import failed for one or more harnesses. harnesses lists the failed harnesses' names.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{Couldn\'t import from {harnesses}} other{Couldn\'t import from {count} harnesses: {harnesses}}}'**
-  String catalogScanImportFailedAlert(int count, String harnesses);
 
   /// No description provided for @harnessManagementRefreshSetupDescription.
   ///
@@ -6321,24 +5703,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Running'**
   String get harnessesStatusRunning;
-
-  /// Title of the Archived page, and of the rows that open it: the phone's Settings row, the desktop sidebar's row and its command palette entry.
-  ///
-  /// In en, this message translates to:
-  /// **'Archived sessions'**
-  String get archivedSessionsTitle;
-
-  /// No description provided for @archivedSessionsClose.
-  ///
-  /// In en, this message translates to:
-  /// **'Close archived sessions'**
-  String get archivedSessionsClose;
-
-  /// Retry row of a session list across projects, when its sessions failed to load.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn’t load sessions'**
-  String get allSessionsFailed;
 
   /// The home's title and the desktop sidebar's project filter while the list shows every project's sessions, and the button pinned below the project filter's list that clears the filter; checked while it already does.
   ///
@@ -6783,12 +6147,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Update Sesori on this computer to see its pull requests.'**
   String get pullRequestWatchesUnsupported;
-
-  /// Screen-reader wording for the session-row mark of a session whose agent watches pull requests: the most urgent one, its status, and how many more.
-  ///
-  /// In en, this message translates to:
-  /// **'{others, plural, =0{Watching pull request {number}, {status}} =1{Watching pull request {number}, {status}, and 1 more} other{Watching pull request {number}, {status}, and {others} more}}'**
-  String sessionListWatchingPullRequests(int others, String number, String status);
 
   /// No description provided for @sessionAutoContinuationAlreadySubmitted.
   ///
@@ -9099,12 +8457,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sesori opens once your computer is connected. Not set up yet? Open sessions to connect it.'**
   String get sesoriConnectingBody;
-
-  /// Link from Sesori's home to the classic session list, where a computer can also be connected.
-  ///
-  /// In en, this message translates to:
-  /// **'Open sessions'**
-  String get sesoriOpenSessions;
 
   /// No description provided for @sesoriUpdateTitle.
   ///

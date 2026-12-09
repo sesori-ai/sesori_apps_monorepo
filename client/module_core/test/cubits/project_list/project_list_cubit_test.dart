@@ -1,11 +1,9 @@
 import "dart:async";
 
 import "package:bloc_test/bloc_test.dart";
-import "package:fake_async/fake_async.dart";
 import "package:mocktail/mocktail.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_auth/sesori_auth.dart";
-import "package:sesori_dart_core/sesori_dart_core.dart" show AppRouteDef;
 import "package:sesori_dart_core/src/capabilities/server_connection/models/connection_status.dart";
 import "package:sesori_dart_core/src/capabilities/server_connection/server_connection_config.dart";
 import "package:sesori_dart_core/src/cubits/project_inventory/project_list_cubit.dart";
@@ -27,9 +25,6 @@ import "../../helpers/test_helpers.dart";
 // ---------------------------------------------------------------------------
 // Helper
 // ---------------------------------------------------------------------------
-
-/// Project ID used in [testProject].
-const _projectId = "project-1";
 
 final projectA = testProjectSummary(id: "A", path: "/home/user/A");
 final projectB = testProjectSummary(id: "B", path: "/home/user/B");
@@ -62,7 +57,6 @@ void main() {
     late ProjectListService projectListService;
     late MockConnectionService mockConnectionService;
     late MockSseEventTracker mockSseEventTracker;
-    late MockRouteSource mockRouteSource;
     late MockRegisteredBridgesService mockRegisteredBridgesService;
     late FakeSessionUnseenTracker fakeSessionUnseenTracker;
     late MockFailureReporter mockFailureReporter;
@@ -79,7 +73,6 @@ void main() {
       );
       mockConnectionService = MockConnectionService();
       mockSseEventTracker = MockSseEventTracker();
-      mockRouteSource = MockRouteSource();
       mockRegisteredBridgesService = MockRegisteredBridgesService();
       fakeSessionUnseenTracker = FakeSessionUnseenTracker();
       mockFailureReporter = MockFailureReporter();
@@ -129,7 +122,6 @@ void main() {
         projectRepository: mockProjectRepository,
         connectionService: mockConnectionService,
         sseEventTracker: mockSseEventTracker,
-        routeSource: mockRouteSource,
         projectListService: projectListService,
         sessionUnseenTracker: fakeSessionUnseenTracker,
         registeredBridgesService: mockRegisteredBridgesService,
@@ -2190,124 +2182,6 @@ void main() {
         ),
       ],
     );
-
-    // =========================================================================
-    // Throttled project data refresh
-    // =========================================================================
-
-    group("throttled project data refresh", () {
-      test("activity event triggers refresh after throttle duration", () {
-        fakeAsync((FakeAsync async) {
-          var fetchCount = 0;
-          when(() => mockProjectRepository.listProjects()).thenAnswer((_) async {
-            fetchCount++;
-            return ApiResponse.success(Projects(data: [testProjectSummary()]));
-          });
-          mockRouteSource.emitRoute(AppRouteDef.home);
-          final cubit = buildCubit();
-          async.elapse(Duration.zero);
-          final baseline = fetchCount;
-
-          mockSseEventTracker.emitProjectActivity({_projectId: 1});
-          async.elapse(Duration.zero);
-          expect(fetchCount, baseline, reason: "throttle hasn't fired yet");
-
-          async.elapse(refreshThrottleDuration);
-          expect(fetchCount, baseline + 1, reason: "throttle fired");
-          cubit.close();
-        });
-      });
-
-      test("multiple rapid events result in single refresh", () {
-        fakeAsync((FakeAsync async) {
-          var fetchCount = 0;
-          when(() => mockProjectRepository.listProjects()).thenAnswer((_) async {
-            fetchCount++;
-            return ApiResponse.success(Projects(data: [testProjectSummary()]));
-          });
-          mockRouteSource.emitRoute(AppRouteDef.home);
-          final cubit = buildCubit();
-          async.elapse(Duration.zero);
-          final baseline = fetchCount;
-
-          for (var i = 0; i < 5; i++) {
-            mockSseEventTracker.emitProjectActivity({_projectId: i});
-            async.elapse(const Duration(seconds: 1));
-          }
-          expect(fetchCount, baseline, reason: "still within window");
-
-          async.elapse(const Duration(seconds: 25));
-          expect(fetchCount, baseline + 1, reason: "one refresh despite 5 events");
-          cubit.close();
-        });
-      });
-
-      test("no auto-refresh when page is not visible", () {
-        fakeAsync((FakeAsync async) {
-          var fetchCount = 0;
-          when(() => mockProjectRepository.listProjects()).thenAnswer((_) async {
-            fetchCount++;
-            return ApiResponse.success(Projects(data: [testProjectSummary()]));
-          });
-          final cubit = buildCubit(); // route = null
-          async.elapse(Duration.zero);
-          expect(fetchCount, 1, reason: "only manual load");
-
-          mockSseEventTracker.emitProjectActivity({_projectId: 1});
-          async.elapse(const Duration(seconds: 60));
-
-          expect(fetchCount, 1, reason: "no auto-refresh when page not visible");
-          cubit.close();
-        });
-      });
-
-      test("immediate refresh when navigating back to the home", () {
-        fakeAsync((FakeAsync async) {
-          var fetchCount = 0;
-          when(() => mockProjectRepository.listProjects()).thenAnswer((_) async {
-            fetchCount++;
-            return ApiResponse.success(Projects(data: [testProjectSummary()]));
-          });
-          // Start on the home, navigate away, navigate back.
-          mockRouteSource.emitRoute(AppRouteDef.home);
-          final cubit = buildCubit();
-          async.elapse(Duration.zero);
-          final baseline = fetchCount;
-
-          mockRouteSource.emitRoute(AppRouteDef.sessionDetail);
-          async.elapse(Duration.zero);
-          expect(fetchCount, baseline, reason: "no fetch on navigate away");
-
-          mockRouteSource.emitRoute(AppRouteDef.home);
-          async.elapse(Duration.zero);
-          expect(fetchCount, baseline + 1, reason: "immediate refresh on navigate back");
-          cubit.close();
-        });
-      });
-
-      test("new throttle window starts after previous completes", () {
-        fakeAsync((FakeAsync async) {
-          var fetchCount = 0;
-          when(() => mockProjectRepository.listProjects()).thenAnswer((_) async {
-            fetchCount++;
-            return ApiResponse.success(Projects(data: [testProjectSummary()]));
-          });
-          mockRouteSource.emitRoute(AppRouteDef.home);
-          final cubit = buildCubit();
-          async.elapse(Duration.zero);
-          final baseline = fetchCount;
-
-          mockSseEventTracker.emitProjectActivity({_projectId: 1});
-          async.elapse(refreshThrottleDuration);
-          expect(fetchCount, baseline + 1, reason: "first window");
-
-          mockSseEventTracker.emitProjectActivity({_projectId: 2});
-          async.elapse(refreshThrottleDuration);
-          expect(fetchCount, baseline + 2, reason: "second window");
-          cubit.close();
-        });
-      });
-    });
 
     blocTest<ProjectListCubit, ProjectListState>(
       "connection reconnect triggers silent refresh",

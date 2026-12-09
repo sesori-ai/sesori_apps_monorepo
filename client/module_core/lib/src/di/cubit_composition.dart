@@ -5,7 +5,6 @@ import "../capabilities/server_connection/connection_service.dart";
 import "../cubits/new_session/new_session_cubit.dart";
 import "../cubits/new_session/new_session_state.dart";
 import "../cubits/session_detail/session_detail_cubit.dart";
-import "../cubits/session_list/session_actions_cubit.dart";
 import "../cubits/session_search/session_search_cubit.dart";
 import "../platform/lifecycle_source.dart";
 import "../platform/notification_canceller.dart";
@@ -26,7 +25,6 @@ import "../services/plugin_management_service.dart";
 import "../services/product_analytics_service.dart";
 import "../services/project_inventory_service.dart";
 import "../services/session_abort_service.dart";
-import "../services/session_action_service.dart";
 import "../services/session_approval_service.dart";
 import "../services/session_auto_continuation_service.dart";
 import "../services/session_detail_load_service.dart";
@@ -74,15 +72,6 @@ SessionDetailCubit createSessionDetailCubit({
     fileReferenceOpenService: locator<FileReferenceOpenService>(),
     composerRestore: locator<MessageComposerRestoreService>(),
     window: window,
-  );
-}
-
-/// The session actions over [window], the window of the scope they start
-/// from.
-SessionActionsCubit createSessionActionsCubit({required GetIt locator, required SessionWindowService window}) {
-  return SessionActionsCubit(
-    window: window,
-    actionService: locator<SessionActionService>(),
   );
 }
 

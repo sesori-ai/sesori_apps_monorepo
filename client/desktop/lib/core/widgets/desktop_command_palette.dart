@@ -39,20 +39,15 @@ String desktopShortcutLabel({required SingleActivator shortcut}) {
   return defaultTargetPlatform == TargetPlatform.macOS ? "⌘$key" : "Ctrl+$key";
 }
 
-/// Opens the palette over [commands], the cockpit's projects and the sessions
-/// of every project, whatever the sidebar list's filter, search and chip. The
-/// commands and projects are those that stand now; the sessions come from a
+/// Opens the palette over [commands] and the sessions of every project. The
+/// commands are those that stand now; the sessions come from a
 /// [SessionSearchCubit] and sit last, so its later answers only change rows
-/// below the ones already read. A pick closes the palette, then acts; a
-/// project pick filters the sidebar's list to it.
+/// below the ones already read. A pick closes the palette, then acts.
 Future<void> showDesktopCommandPalette({
   required BuildContext context,
   required List<DesktopCommand> commands,
   required SidebarSessionOpenedCallback onOpenSession,
-  required void Function({required String projectId}) onSelectProject,
 }) {
-  final projectState = context.read<ProjectListCubit>().state;
-  final projects = projectState is ProjectListLoaded ? projectState.projects : const <ProjectSummary>[];
   // The dialog's route sits above the session scope, so its owners are read here.
   final window = context.read<SessionWindowService>();
   final projectInventory = context.read<ProjectInventoryService>();
@@ -85,10 +80,6 @@ Future<void> showDesktopCommandPalette({
           ),
           child: _CommandPalette(
             commands: commands,
-            projects: [
-              for (final project in projects)
-                (project: project, name: desktopProjectDisplayName(context: context, project: project)),
-            ],
             onClose: close,
             onPickCommand: (command) => pick(command.run),
             onPickSession: (match) => pick(
@@ -99,7 +90,6 @@ Future<void> showDesktopCommandPalette({
                 session: match.session,
               ),
             ),
-            onPickProject: (project) => pick(() => onSelectProject(projectId: project.project.id)),
           ),
         ),
       );
@@ -109,11 +99,9 @@ Future<void> showDesktopCommandPalette({
 
 class const _CommandPalette({
   required final List<DesktopCommand> commands,
-  required final List<({ProjectSummary project, String name})> projects,
   required final VoidCallback onClose,
   required final ValueChanged<DesktopCommand> onPickCommand,
   required final ValueChanged<SessionSearchMatch> onPickSession,
-  required final ValueChanged<({ProjectSummary project, String name})> onPickProject,
 }) extends StatefulWidget {
   @override
   State<_CommandPalette> createState() => _CommandPaletteState();
@@ -127,7 +115,6 @@ class _CommandPaletteState() extends State<_CommandPalette> {
     final loc = context.loc;
     final prego = context.prego;
     final commands = matchTitles(items: widget.commands, titleOf: (command) => command.label, query: _query);
-    final projects = matchTitles(items: widget.projects, titleOf: (project) => project.name, query: _query);
     return Align(
       alignment: AlignmentDirectional.topCenter,
       child: Padding(
@@ -179,20 +166,6 @@ class _CommandPaletteState() extends State<_CommandPalette> {
                             final shortcut? => desktopShortcutLabel(shortcut: shortcut),
                             null => null,
                           },
-                          query: _query,
-                        ),
-                      ),
-                    if (projects.isNotEmpty) PregoPickerSearchHeading(text: loc.projectListTitle),
-                    for (final project in projects)
-                      PregoPickerSearchOption(
-                        isSelected: false,
-                        onPick: () => widget.onPickProject(project),
-                        child: _PaletteRow(
-                          icon: TablerRegular.folder,
-                          title: project.name,
-                          keptSuffix: null,
-                          detail: null,
-                          trailing: null,
                           query: _query,
                         ),
                       ),

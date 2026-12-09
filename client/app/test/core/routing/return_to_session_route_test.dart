@@ -26,7 +26,8 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(390, 800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await harness.setUp(
-      initialLocation: "/sessions",
+      initialLocation: adaptiveHomeLocation,
+      extraRoutes: [adaptiveHomeRoute()],
       currentRouteDef: AppRouteDef.sessionDetail,
       sessionsByProject: {
         "p1": [
@@ -50,7 +51,6 @@ void main() {
       sessionId: "origin",
       sessionTitle: "Origin",
       readOnly: false,
-      fromLaunch: false,
     ),
   );
 
@@ -71,7 +71,7 @@ void main() {
       await tester.binding.handlePopRoute();
       await _settle(tester);
       expect(find.byKey(_originKey), findsNothing);
-      expect(find.byKey(const Key("home-new-session")), findsOneWidget);
+      expect(find.byKey(adaptiveHomeKey), findsOneWidget);
     } finally {
       await harness.tearDown();
     }

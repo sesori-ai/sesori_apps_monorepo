@@ -7,12 +7,9 @@ import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../features/auth_gate/auth_gate.dart";
-import "../../features/home/desktop_home_pane.dart";
-import "../../features/new_session/desktop_new_session_screen.dart";
 import "../../features/sesori/desktop_sesori_screen.dart";
 import "../../features/sessions/desktop_session_detail_screen.dart";
 import "../../features/settings/desktop_settings_modal.dart";
-import "../di/injection.dart";
 import "../external_link.dart";
 import "../widgets/desktop_cockpit_shell.dart";
 import "../widgets/desktop_sidebar_expansion.dart";
@@ -37,14 +34,6 @@ void scheduleDesktopRouterReady() {
   });
 }
 
-const _desktopSessionActions = SessionListActionDispatcher(
-  deleteConfirmation: SessionDeleteConfirmation.alert,
-  // An archived session is read-only, so its open page gives way to the home.
-  onSessionArchived: _closeDeletedSessionRoute,
-  onSessionDeleted: _closeDeletedSessionRoute,
-  onSessionMarkedUnread: null,
-);
-
 /// One routed main pane beside the sidebar, under a single authenticated shell.
 /// The sidebar's shared list stays mounted across main-pane navigation.
 final GoRouter desktopRouter = GoRouter(
@@ -62,9 +51,7 @@ List<RouteBase> buildDesktopRoutes() => <RouteBase>[
           // Root overlays must capture AuthGate and the cockpit's session
           // scope from inside their providers.
           builder: (context) => DesktopCockpitShell(
-            selectedProjectId: state.pathParameters[projectIdPathParam],
-            selectedSessionId: state.pathParameters[sessionIdPathParam],
-            sessionActions: _desktopSessionActions,
+            onSesoriHome: state.uri.path == AppRouteDef.sesori.path,
             onOpenSession: ({required context, required project, required displayName, required session}) => _goRoute(
               context: context,
               route: AppRoute.sessionDetail(
@@ -73,18 +60,9 @@ List<RouteBase> buildDesktopRoutes() => <RouteBase>[
                 sessionId: session.id,
                 sessionTitle: session.title,
                 readOnly: session.time?.archived != null,
-                fromLaunch: false,
               ),
             ),
             onOpenSesori: () => _goRoute(context: context, route: const AppRoute.sesori()),
-            onNewSession: ({required context, required project, required displayName}) => _pushRoute(
-              context: context,
-              route: AppRoute.newSession(
-                projectId: project.id,
-                projectName: displayName,
-                entry: const NewSessionEntry.platform(),
-              ),
-            ),
             onManageComputers: () => unawaited(
               showDesktopComputersSettings(
                 context: context,
@@ -93,7 +71,6 @@ List<RouteBase> buildDesktopRoutes() => <RouteBase>[
             ),
             onOpenBridgeSettings: () => _openSettings(context: context, initialTab: DesktopSettingsTab.bridge),
             onOpenSettings: () => _openSettings(context: context, initialTab: DesktopSettingsTab.general),
-            onOpenArchived: () => _openPage(context: context, route: const AppRoute.archivedSessions()),
             onOpenPullRequests: () => _openPage(context: context, route: const AppRoute.pullRequests()),
             onGoBack: () => _goBack(context: context),
             // A route over the page, such as a file preview, keeps its top bar
@@ -137,19 +114,15 @@ List<RouteBase> buildDesktopRoutes() => <RouteBase>[
                     sessionId: sessionId,
                     sessionTitle: sessionTitle,
                     readOnly: readOnly,
-                    fromLaunch: false,
                   ),
                 ),
             onOpenHarnessSettings: () => _openHarnessSettings(context: context),
             onOpenBridgeSettings: () => _openSettings(context: context, initialTab: DesktopSettingsTab.bridge),
-            sessionActions: _desktopSessionActions,
-            // Sesori's chat is the home itself: there is nowhere to leave to,
-            // so it offers no Mark unread.
-            onMarkedUnread: null,
             expectedDetailRoute: AppRouteDef.sesori,
             hasToolbar: false,
           ),
-          onOpenSessions: () => _goRoute(context: context, route: const AppRoute.home()),
+          onOpenSettings: () => _openSettings(context: context, initialTab: DesktopSettingsTab.general),
+          onOpenAccountSettings: () => _openSettings(context: context, initialTab: DesktopSettingsTab.account),
           onOpenHarnessSettings: () => showDesktopHarnessSettings(context: context, onLogoutCompleted: _goDesktopHome),
           onNewProfile: () => _pushRoute(context: context, route: const AppRoute.sesoriNewProfile()),
         ),
@@ -162,64 +135,9 @@ List<RouteBase> buildDesktopRoutes() => <RouteBase>[
         ),
       ),
       GoRoute(
-        path: AppRouteDef.home.path,
-        builder: (BuildContext context, GoRouterState state) => DesktopHomePane(
-          onOpenSession: ({required context, required project, required displayName, required session}) => _goRoute(
-            context: context,
-            route: AppRoute.sessionDetail(
-              projectId: project.id,
-              projectName: displayName,
-              sessionId: session.id,
-              sessionTitle: session.title,
-              readOnly: false,
-              fromLaunch: false,
-            ),
-          ),
-          onOpenHarnessSettings: () => _openHarnessSettings(context: context),
-        ),
-      ),
-      GoRoute(
-        path: AppRouteDef.archivedSessions.path,
-        // Archived reads the sidebar's shared filter (D6).
-        builder: (BuildContext context, GoRouterState state) => ArchivedSessionsScope(
-          createWindow: ({required projectInventory}) =>
-              getIt<SessionWindowService>(param1: AllSessionsMode.archived, param2: projectInventory),
-          createRefreshService: ({required projectInventory, required window}) =>
-              getIt<SessionListRefreshService>(param1: projectInventory, param2: window),
-          filterTracker: getIt<SessionListFilterTracker>(),
-          sseEventTracker: getIt<SseEventTracker>(),
-          sessionUnseenTracker: getIt<SessionUnseenTracker>(),
-          child: ArchivedSessionsView(
-            emptyState: const SessionArchivedEmptyState(artwork: null),
-            // The connection pill and the sidebar's recovery card already say so.
-            disconnectedBuilder: ({required context, required state}) => const SliverToBoxAdapter(),
-            exit: ArchivedSessionsExit.close,
-            onExit: () => _popRouteOrGo(context: context, fallback: const AppRoute.home()),
-            onSessionTap: ({required row}) => _pushRoute(
-              context: context,
-              route: AppRoute.sessionDetail(
-                projectId: row.project.id,
-                projectName: projectDisplayName(loc: context.loc, project: row.project),
-                sessionId: row.session.id,
-                sessionTitle: row.session.title,
-                readOnly: true,
-                fromLaunch: false,
-              ),
-            ),
-            actionDispatcher: const SessionListActionDispatcher(
-              deleteConfirmation: SessionDeleteConfirmation.alert,
-              onSessionArchived: null,
-              onSessionDeleted: null,
-              onSessionMarkedUnread: null,
-            ),
-            createActions: ({required window}) => createSessionActionsCubit(locator: getIt, window: window),
-          ),
-        ),
-      ),
-      GoRoute(
         path: AppRouteDef.pullRequests.path,
         builder: (BuildContext context, GoRouterState state) => PullRequestWatchesPage(
-          onExit: () => _popRouteOrGo(context: context, fallback: const AppRoute.home()),
+          onExit: () => _popRouteOrGo(context: context, fallback: const AppRoute.sesori()),
           openExternalLink: openDesktopExternalLink,
           onOpenSession: ({required projectId, required projectName, required sessionId, required sessionTitle}) =>
               _pushRoute(
@@ -230,37 +148,9 @@ List<RouteBase> buildDesktopRoutes() => <RouteBase>[
                   sessionId: sessionId,
                   sessionTitle: sessionTitle,
                   readOnly: false,
-                  fromLaunch: false,
                 ),
               ),
         ),
-      ),
-      GoRoute(
-        path: AppRouteDef.newSession.path,
-        // Every desktop entry names its project; one without goes home.
-        redirect: (_, state) =>
-            _decodeNewSessionRoute(state: state).projectId == null ? const AppRoute.home().buildPath() : null,
-        builder: (BuildContext context, GoRouterState state) {
-          final route = _decodeNewSessionRoute(state: state);
-          final projectId = route.projectId ?? (throw StateError("A new session without a project redirects home"));
-          return DesktopNewSessionScreen(
-            projectId: projectId,
-            projectName: route.projectName,
-            onBack: () => _popRouteOrGo(context: context, fallback: const AppRoute.home()),
-            onOpenHarnessSettings: () => _openHarnessSettings(context: context),
-            onSessionCreated: ({required session, required project}) => _replaceRoute(
-              context: context,
-              route: AppRoute.sessionDetail(
-                projectId: project.id,
-                projectName: project.name,
-                sessionId: session.id,
-                sessionTitle: session.title,
-                readOnly: false,
-                fromLaunch: false,
-              ),
-            ),
-          );
-        },
       ),
       GoRoute(
         path: AppRouteDef.sessionDetail.path,
@@ -282,7 +172,6 @@ List<RouteBase> buildDesktopRoutes() => <RouteBase>[
                 sessionId: parentSessionId,
                 sessionTitle: null,
                 readOnly: false,
-                fromLaunch: false,
               );
               if (_pageBelowIs(context: context, route: parent)) {
                 context.pop();
@@ -298,7 +187,6 @@ List<RouteBase> buildDesktopRoutes() => <RouteBase>[
                 sessionId: sessionId,
                 sessionTitle: sessionTitle,
                 readOnly: readOnly,
-                fromLaunch: false,
               );
               if (_pageBelowIs(context: context, route: origin)) {
                 context.pop();
@@ -308,8 +196,6 @@ List<RouteBase> buildDesktopRoutes() => <RouteBase>[
             },
             onOpenHarnessSettings: () => _openHarnessSettings(context: context),
             onOpenBridgeSettings: () => _openSettings(context: context, initialTab: DesktopSettingsTab.bridge),
-            sessionActions: _desktopSessionActions,
-            onMarkedUnread: () => _goRoute(context: context, route: const AppRoute.home()),
             expectedDetailRoute: AppRouteDef.sessionDetail,
             hasToolbar: true,
             onOpenSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) =>
@@ -322,7 +208,6 @@ List<RouteBase> buildDesktopRoutes() => <RouteBase>[
                     sessionId: sessionId,
                     sessionTitle: sessionTitle,
                     readOnly: readOnly,
-                    fromLaunch: false,
                   ),
                 ),
           );
@@ -365,10 +250,6 @@ class const _PageFade({@override required final Duration transitionDuration}) ex
   );
 }
 
-AppRouteNewSession _decodeNewSessionRoute({required GoRouterState state}) {
-  return AppRouteNewSession.fromParams(queryParams: state.uri.queryParameters);
-}
-
 AppRouteSessionDetail _decodeSessionDetailRoute({required GoRouterState state}) {
   return AppRouteSessionDetail.fromParams(pathParams: state.pathParameters, queryParams: state.uri.queryParameters);
 }
@@ -392,7 +273,7 @@ void _openHarnessSettings({required BuildContext context}) {
   );
 }
 
-/// Pushes a page such as Archived over the current page,
+/// Pushes a page such as Pull requests over the current page,
 /// which its close returns to. Already on that page, it keeps the one page.
 void _openPage({required BuildContext context, required AppRoute route}) {
   // ignore: no_slop_linter/avoid_raw_go_router, desktop router's typed route boundary
@@ -400,14 +281,6 @@ void _openPage({required BuildContext context, required AppRoute route}) {
   if (router.state.uri.path == route.buildPath()) return;
   // ignore: no_slop_linter/avoid_raw_go_router, desktop router's typed route boundary
   unawaited(router.push<void>(route.buildPath()));
-}
-
-void _closeDeletedSessionRoute({required BuildContext context, required String sessionId}) {
-  // The list's context need not belong to the current detail route.
-  // ignore: no_slop_linter/avoid_raw_go_router, reads current route state inside the typed routing boundary
-  final routeState = GoRouter.of(context).state;
-  if (routeState.pathParameters[sessionIdPathParam] != sessionId) return;
-  _goRoute(context: context, route: const AppRoute.home());
 }
 
 void _goDesktopHome() {
@@ -423,11 +296,6 @@ void _goRoute({required BuildContext context, required AppRoute route}) {
 void _pushRoute({required BuildContext context, required AppRoute route}) {
   // ignore: no_slop_linter/avoid_raw_go_router, desktop router's typed route boundary
   unawaited(GoRouter.of(context).push<void>(route.buildPath()));
-}
-
-void _replaceRoute({required BuildContext context, required AppRoute route}) {
-  // ignore: no_slop_linter/avoid_raw_go_router, desktop router's typed route boundary
-  GoRouter.of(context).replace<void>(route.buildPath());
 }
 
 void _popRouteOrGo({required BuildContext context, required AppRoute fallback}) {

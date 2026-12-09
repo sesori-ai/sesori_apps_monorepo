@@ -26,7 +26,6 @@ void openNotificationTarget({
       sessionId: sessionId,
       sessionTitle: sessionTitle,
       readOnly: false,
-      fromLaunch: false,
     ),
     NotificationOpenHome() => null,
   };

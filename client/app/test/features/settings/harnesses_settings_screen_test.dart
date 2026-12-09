@@ -103,7 +103,7 @@ Widget _app({String initialLocation = "/settings/harnesses"}) {
     initialLocation: initialLocation,
     routes: [
       GoRoute(
-        path: "/sessions",
+        path: AppRouteDef.sesori.path,
         builder: (_, _) => const Scaffold(body: Text("home-route")),
       ),
       ..._signedInRoutes().map(
@@ -156,7 +156,7 @@ Widget _appPushedFromOpener({
         ),
       ),
       GoRoute(
-        path: "/sessions",
+        path: AppRouteDef.sesori.path,
         builder: (context, state) => const Scaffold(body: Text("home-route")),
       ),
       ..._signedInRoutes().map(
@@ -2017,7 +2017,7 @@ void main() {
     expect(find.text("home-route"), findsNothing);
   });
 
-  for (final openerPath in ["/sessions", "/sessions/p/s", "/sessions/new"]) {
+  for (final openerPath in ["/sesori/agents", "/sessions/p/s"]) {
     testWidgets("pushed Back preserves Settings and its original $openerPath opener", (tester) async {
       snapshots.add(const PluginManagementLoadResult.supported(response: _response, refreshError: null));
       await tester.pumpWidget(
@@ -2176,10 +2176,10 @@ void main() {
   });
 }
 
-/// The signed-in routes without the scope around them, and without the session
-/// shell, which needs that scope; each test stands in its own home.
+/// The signed-in routes without the scope around them, and without Sesori's
+/// home and the session page, which need that scope; each test stands in its
+/// own home.
 List<RouteBase> _signedInRoutes() => [
   for (final route in buildAppRoutesForTesting().whereType<ShellRoute>().single.routes)
-    if (!(route is ShellRoute && route.routes.whereType<GoRoute>().any((child) => child.path == AppRouteDef.home.path)))
-      route,
+    if (!(route is GoRoute && {AppRouteDef.sesori.path, AppRouteDef.sessionDetail.path}.contains(route.path))) route,
 ];

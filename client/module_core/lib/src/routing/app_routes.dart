@@ -40,7 +40,6 @@ String _appendQuery({required String path, required Map<String, String> queryPar
 enum AppRouteDef(final String path) {
   splash("/splash"),
   login("/login"),
-  home("/sessions"),
   sesori("/sesori"),
   sesoriAgents("/sesori/agents"),
   sesoriAgent("/sesori/agents/:$agentIdPathParam"),
@@ -56,10 +55,7 @@ enum AppRouteDef(final String path) {
   settingsHarnesses("/settings/harnesses"),
   settingsHarnessDetail("/settings/harnesses/:$pluginIdPathParam"),
   settingsProfile("/settings/profile"),
-  archivedSessions("/archived-sessions"),
-  archivedSessionDetail("/archived-sessions/:$projectIdPathParam/:$sessionIdPathParam"),
   pullRequests("/pull-requests"),
-  newSession("/sessions/new"),
   sessionDetail("/sessions/:$projectIdPathParam/:$sessionIdPathParam"),
 }
 
@@ -76,7 +72,6 @@ enum AppRouteDef(final String path) {
 ///   sessionId: 's1',
 ///   sessionTitle: null,
 ///   readOnly: false,
-///   fromLaunch: false,
 /// ));
 /// ```
 sealed class const AppRoute() {
@@ -91,7 +86,6 @@ sealed class const AppRoute() {
 
   const factory splash() = AppRouteSplash;
   const factory login() = AppRouteLogin;
-  const factory home() = AppRouteHome;
   const factory sesori() = AppRouteSesori;
   const factory sesoriAgents() = AppRouteSesoriAgents;
   const factory sesoriAgent({required String agentId, required String? name}) = AppRouteSesoriAgent;
@@ -110,26 +104,13 @@ sealed class const AppRoute() {
   const factory settingsHarnessDetail({required String pluginId, required HarnessSettingsPresentation presentation}) =
       AppRouteSettingsHarnessDetail;
   const factory settingsProfile() = AppRouteSettingsProfile;
-  const factory archivedSessions() = AppRouteArchivedSessions;
-  const factory archivedSessionDetail({
-    required String projectId,
-    required String? projectName,
-    required String sessionId,
-    required String? sessionTitle,
-  }) = AppRouteArchivedSessionDetail;
   const factory pullRequests() = AppRoutePullRequests;
-  const factory newSession({
-    required String? projectId,
-    required String? projectName,
-    required NewSessionEntry entry,
-  }) = AppRouteNewSession;
   const factory sessionDetail({
     required String projectId,
     required String? projectName,
     required String sessionId,
     required String? sessionTitle,
     required bool readOnly,
-    required bool fromLaunch,
   }) = AppRouteSessionDetail;
 
   /// Creates the correct subclass by decoding path/query params for [def].
@@ -144,7 +125,6 @@ sealed class const AppRoute() {
     return switch (def) {
       AppRouteDef.splash => const AppRoute.splash(),
       AppRouteDef.login => const AppRoute.login(),
-      AppRouteDef.home => const AppRoute.home(),
       AppRouteDef.sesori => const AppRoute.sesori(),
       AppRouteDef.sesoriAgents => const AppRoute.sesoriAgents(),
       AppRouteDef.sesoriAgent => AppRouteSesoriAgent.fromParams(pathParams: pathParams, queryParams: queryParams),
@@ -163,13 +143,7 @@ sealed class const AppRoute() {
         queryParams: queryParams,
       ),
       AppRouteDef.settingsProfile => const AppRoute.settingsProfile(),
-      AppRouteDef.archivedSessions => const AppRoute.archivedSessions(),
-      AppRouteDef.archivedSessionDetail => AppRouteArchivedSessionDetail.fromParams(
-        pathParams: pathParams,
-        queryParams: queryParams,
-      ),
       AppRouteDef.pullRequests => const AppRoute.pullRequests(),
-      AppRouteDef.newSession => AppRouteNewSession.fromParams(queryParams: queryParams),
       AppRouteDef.sessionDetail => AppRouteSessionDetail.fromParams(
         pathParams: pathParams,
         queryParams: queryParams,
@@ -189,15 +163,6 @@ class const AppRouteSplash() extends AppRoute {
 class const AppRouteLogin() extends AppRoute {
   @override
   AppRouteDef get def => AppRouteDef.login;
-
-  @override
-  String buildPath() => def.path;
-}
-
-/// Every active session across projects: the signed-in home.
-class const AppRouteHome() extends AppRoute {
-  @override
-  AppRouteDef get def => AppRouteDef.home;
 
   @override
   String buildPath() => def.path;
@@ -369,88 +334,18 @@ class const AppRouteSettingsProfile() extends AppRoute {
   String buildPath() => def.path;
 }
 
-/// How the new-session page opens, which decides its page transition.
-sealed class const NewSessionEntry() {
-  const factory platform() = NewSessionPlatformEntry;
-  const factory reveal({required double x, required double y}) = NewSessionRevealEntry;
-}
-
-/// The platform page transition, as every other page opens.
-final class const NewSessionPlatformEntry() extends NewSessionEntry;
-
-/// A circle growing from the New session button that opened the page until it
-/// covers the screen, and shrinking back into it when the page leaves.
-///
-/// [x] and [y] place the button's centre as fractions of the screen's width and
-/// height, so a rotation keeps it in the same corner.
-final class const NewSessionRevealEntry({required final double x, required final double y}) extends NewSessionEntry;
-
-/// The new-session composer. A null [projectId] opens it with no project
-/// chosen yet.
-class const AppRouteNewSession({
-  required final String? projectId,
-  required final String? projectName,
-  required final NewSessionEntry entry,
-}) extends AppRoute {
-  static const _projectQueryParam = "project";
-  static const _nameQueryParam = projectNameQueryParam;
-  static const _revealQueryParam = "reveal";
-
-  /// Decodes from query parameter maps (inverse of [buildPath]).
-  factory fromParams({required Map<String, String> queryParams}) {
-    return AppRouteNewSession(
-      projectId: queryParams[_projectQueryParam],
-      projectName: queryParams[_nameQueryParam],
-      entry: _parseEntry(queryParams[_revealQueryParam]),
-    );
-  }
-
-  /// Reads a reveal origin spelled "x,y", or the platform entry when it is
-  /// absent or not two fractions of the screen.
-  static NewSessionEntry _parseEntry(String? value) {
-    if (value?.split(",") case [final rawX, final rawY]) {
-      if ((double.tryParse(rawX), double.tryParse(rawY)) case (final x?, final y?)
-          when x >= 0 && x <= 1 && y >= 0 && y <= 1) {
-        return NewSessionEntry.reveal(x: x, y: y);
-      }
-    }
-    return const NewSessionEntry.platform();
-  }
-
-  @override
-  AppRouteDef get def => AppRouteDef.newSession;
-
-  @override
-  String buildPath() {
-    final reveal = switch (entry) {
-      NewSessionPlatformEntry() => null,
-      NewSessionRevealEntry(:final x, :final y) => "${x.toStringAsFixed(4)},${y.toStringAsFixed(4)}",
-    };
-    return _appendQuery(
-      path: def.path,
-      queryParameters: {_projectQueryParam: ?projectId, _nameQueryParam: ?projectName, _revealQueryParam: ?reveal},
-    );
-  }
-}
-
 class const AppRouteSessionDetail({
   required final String projectId,
   required final String? projectName,
   required final String sessionId,
   required final String? sessionTitle,
   required final bool readOnly,
-
-  /// Set only when this route replaces the new-session screen that created
-  /// the session, which already shows its first message where this screen
-  /// will: the replacement then needs no entry transition.
-  required final bool fromLaunch,
 }) extends AppRoute {
   static const _projectIdPathParam = projectIdPathParam;
   static const _sessionIdPathParam = sessionIdPathParam;
   static const _nameQueryParam = projectNameQueryParam;
   static const _titleQueryParam = "title";
   static const _readOnlyQueryParam = "readOnly";
-  static const _fromLaunchQueryParam = "fromLaunch";
 
   /// Decodes from path/query parameter maps (inverse of [buildPath]).
   factory fromParams({
@@ -463,7 +358,6 @@ class const AppRouteSessionDetail({
       sessionId: pathParams[_sessionIdPathParam] ?? (throw ArgumentError("Missing session identity")),
       sessionTitle: queryParams[_titleQueryParam],
       readOnly: queryParams[_readOnlyQueryParam] == "true",
-      fromLaunch: queryParams[_fromLaunchQueryParam] == "1",
     );
   }
 
@@ -477,7 +371,6 @@ class const AppRouteSessionDetail({
       _readOnlyQueryParam: readOnly.toString(),
       _nameQueryParam: ?projectName,
       _titleQueryParam: ?sessionTitle,
-      if (fromLaunch) _fromLaunchQueryParam: "1",
     };
     return _appendQuery(path: base, queryParameters: queryParams);
   }
@@ -497,54 +390,6 @@ class const AppRouteSessionDetail({
   bool showsEditableLocation({required Uri location}) {
     if (location.path != Uri.parse(buildPath()).path) return false;
     return location.queryParameters[_readOnlyQueryParam] != true.toString();
-  }
-}
-
-/// Archived sessions across every project, under the home's shared project
-/// filter (D6).
-class const AppRouteArchivedSessions() extends AppRoute {
-  @override
-  AppRouteDef get def => AppRouteDef.archivedSessions;
-
-  @override
-  String buildPath() => def.path;
-}
-
-class const AppRouteArchivedSessionDetail({
-  required final String projectId,
-  required final String? projectName,
-  required final String sessionId,
-  required final String? sessionTitle,
-}) extends AppRoute {
-  static const _projectIdPathParam = projectIdPathParam;
-  static const _sessionIdPathParam = sessionIdPathParam;
-  static const _nameQueryParam = projectNameQueryParam;
-  static const _titleQueryParam = "title";
-
-  /// Decodes from path/query parameter maps (inverse of [buildPath]).
-  factory fromParams({
-    required Map<String, String> pathParams,
-    required Map<String, String> queryParams,
-  }) {
-    return AppRouteArchivedSessionDetail(
-      projectId: pathParams[_projectIdPathParam] ?? (throw ArgumentError("Missing project identity")),
-      projectName: queryParams[_nameQueryParam],
-      sessionId: pathParams[_sessionIdPathParam] ?? (throw ArgumentError("Missing session identity")),
-      sessionTitle: queryParams[_titleQueryParam],
-    );
-  }
-
-  @override
-  AppRouteDef get def => AppRouteDef.archivedSessionDetail;
-
-  @override
-  String buildPath() {
-    final base = "/archived-sessions/${Uri.encodeComponent(projectId)}/${Uri.encodeComponent(sessionId)}";
-    final queryParams = <String, String>{
-      _nameQueryParam: ?projectName,
-      _titleQueryParam: ?sessionTitle,
-    };
-    return _appendQuery(path: base, queryParameters: queryParams);
   }
 }
 

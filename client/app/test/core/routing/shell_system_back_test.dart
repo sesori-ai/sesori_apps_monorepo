@@ -19,15 +19,6 @@ enum _Back() {
   button,
 }
 
-/// How the phone reaches a session from the home.
-enum _Entry() {
-  /// Pushed over the home, as a notification or a launch opens it.
-  pushed,
-
-  /// A row tapped in the home's list, which stays under it.
-  homeRow,
-}
-
 Future<void> _systemBack({required WidgetTester tester, required _Back back}) async {
   switch (back) {
     case _Back.button:
@@ -80,52 +71,46 @@ Future<void> _openModal({required WidgetTester tester, required Finder from, req
 void main() {
   setUpAll(registerAllFallbackValues);
 
-  for (final entry in _Entry.values) {
-    for (final back in _Back.values) {
-      testWidgets("Android back ($back) closes one sheet at a time over a session opened from $entry", (tester) async {
-        final harness = AdaptiveSessionRouterTestHarness();
-        await tester.binding.setSurfaceSize(const Size(390, 800));
-        addTearDown(() => tester.binding.setSurfaceSize(null));
-        try {
-          await harness.setUp(
-            initialLocation: "/sessions",
-            currentRouteDef: AppRouteDef.sessionDetail,
-            sessionsByProject: {
-              "p1": [adaptiveTestSession(projectId: "p1", id: "session-1", title: "Session One")],
-            },
-          );
-          await tester.pumpWidget(harness.buildApp());
-          await _settle(tester);
+  for (final back in _Back.values) {
+    testWidgets("Android back ($back) closes one sheet at a time over a session", (tester) async {
+      final harness = AdaptiveSessionRouterTestHarness();
+      await tester.binding.setSurfaceSize(const Size(390, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      try {
+        await harness.setUp(
+          initialLocation: adaptiveHomeLocation,
+          extraRoutes: [adaptiveHomeRoute()],
+          currentRouteDef: AppRouteDef.sessionDetail,
+          sessionsByProject: {
+            "p1": [adaptiveTestSession(projectId: "p1", id: "session-1", title: "Session One")],
+          },
+        );
+        await tester.pumpWidget(harness.buildApp());
+        await _settle(tester);
 
-          switch (entry) {
-            case _Entry.pushed:
-              unawaited(harness.router.push<void>(_detailLocation));
-            case _Entry.homeRow:
-              harness.router.go(_detailLocation);
-          }
-          await _settle(tester);
-          expect(find.byKey(_detailKey), findsOneWidget);
+        unawaited(harness.router.push<void>(_detailLocation));
+        await _settle(tester);
+        expect(find.byKey(_detailKey), findsOneWidget);
 
-          await _openModal(tester: tester, from: find.byKey(_detailKey), title: "Steps");
-          await _openModal(tester: tester, from: find.text("Steps body"), title: "Tool");
-          expect(find.text("Tool body"), findsOneWidget);
+        await _openModal(tester: tester, from: find.byKey(_detailKey), title: "Steps");
+        await _openModal(tester: tester, from: find.text("Steps body"), title: "Tool");
+        expect(find.text("Tool body"), findsOneWidget);
 
-          await _systemBack(tester: tester, back: back);
-          expect(find.text("Tool body"), findsNothing);
-          expect(find.text("Steps body"), findsOneWidget);
-          expect(find.byKey(_detailKey), findsOneWidget);
+        await _systemBack(tester: tester, back: back);
+        expect(find.text("Tool body"), findsNothing);
+        expect(find.text("Steps body"), findsOneWidget);
+        expect(find.byKey(_detailKey), findsOneWidget);
 
-          await _systemBack(tester: tester, back: back);
-          expect(find.text("Steps body"), findsNothing);
-          expect(find.byKey(_detailKey), findsOneWidget);
+        await _systemBack(tester: tester, back: back);
+        expect(find.text("Steps body"), findsNothing);
+        expect(find.byKey(_detailKey), findsOneWidget);
 
-          await _systemBack(tester: tester, back: back);
-          expect(find.byKey(_detailKey), findsNothing);
-          expect(find.byKey(const Key("home-new-session")), findsOneWidget);
-        } finally {
-          await harness.tearDown();
-        }
-      });
-    }
+        await _systemBack(tester: tester, back: back);
+        expect(find.byKey(_detailKey), findsNothing);
+        expect(find.byKey(adaptiveHomeKey), findsOneWidget);
+      } finally {
+        await harness.tearDown();
+      }
+    });
   }
 }

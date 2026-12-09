@@ -24,14 +24,8 @@ class const DesktopCockpitCubitProvider({super.key, required final Widget child}
     createProjectInventory: getIt.call<ProjectInventoryService>,
     createSessionWindow: ({required mode, required projectInventory}) =>
         getIt<SessionWindowService>(param1: mode, param2: projectInventory),
-    createRefreshService: ({required projectInventory, required window}) =>
-        getIt<SessionListRefreshService>(param1: projectInventory, param2: window),
-    sessionCleanupService: getIt<SessionCleanupService>(),
     sessionLaunchService: getIt<SessionLaunchService>(),
     connectionService: getIt<ConnectionService>(),
-    filterTracker: getIt<SessionListFilterTracker>(),
-    sseEventTracker: getIt<SseEventTracker>(),
-    sessionUnseenTracker: getIt<SessionUnseenTracker>(),
     pullRequestWatchRepository: getIt<PullRequestWatchRepository>(),
     sessionRepository: getIt<SessionRepository>(),
     alertNavigatorKey: null,
@@ -80,24 +74,18 @@ class const DesktopCockpitCubitProvider({super.key, required final Widget child}
 /// Product-shell navigation and supervision chrome around the desktop cockpit.
 class const DesktopCockpitShell({
   super.key,
-  required final String? selectedProjectId,
-  required final String? selectedSessionId,
+
+  /// Whether Sesori's home is the page.
+  required final bool onSesoriHome,
   required final SidebarSessionOpenedCallback onOpenSession,
 
   /// Opens Sesori's chat, the app's home.
   required final VoidCallback onOpenSesori,
 
-  /// Opens a new session in a project, including one just added.
-  required final ProjectOpenedCallback onNewSession,
-  required final SessionListActionDispatcher sessionActions,
-
   /// Opens the Computers page from the sidebar's computer menu.
   required final VoidCallback onManageComputers,
   required final VoidCallback onOpenBridgeSettings,
   required final VoidCallback onOpenSettings,
-
-  /// Opens the Archived page over the current one.
-  required final VoidCallback onOpenArchived,
 
   /// Opens the Pull requests page over the current one.
   required final VoidCallback onOpenPullRequests,
@@ -114,36 +102,8 @@ class const DesktopCockpitShell({
   @override
   Widget build(BuildContext context) {
     final sidebar = context.read<DesktopSidebarCubit>();
-    final sessions = context.read<AllSessionsCubit>();
     // macOS only: the window has no title bar of its own (see `FlutterWindowHost`).
     final windowHost = defaultTargetPlatform == TargetPlatform.macOS ? getIt<WindowHost>() : null;
-    // A first project's next step is its first session.
-    void addProject() => unawaited(
-      showAddProjectDialog(context: context, onProjectAdded: onNewSession),
-    );
-    // The open project, else the list's new-session default (the filter, else
-    // "No project", else the newest session's project), else the first listed
-    // one; with no project yet, adding one is the only useful next step. A
-    // chosen project missing from the inventory (hidden meanwhile) is never
-    // swapped for another one.
-    void startNewSession() {
-      final projects = context.read<ProjectListCubit>().state;
-      if (projects is! ProjectListLoaded) return;
-      final projectId = selectedProjectId ?? sessions.state.defaultProjectId;
-      final project = projectId == null
-          ? projects.projects.firstOrNull
-          : projects.projects.where((project) => project.id == projectId).firstOrNull;
-      if (project == null) {
-        if (projects.projects.isEmpty) addProject();
-        return;
-      }
-      onNewSession(
-        context: context,
-        project: project,
-        displayName: desktopProjectDisplayName(context: context, project: project),
-      );
-    }
-
     void switchComputer({required String bridgeId, required ComputerSwitchSource source}) =>
         unawaited(getIt<ComputerSwitchDispatcher>().switchTo(bridgeId: bridgeId, source: source));
 
@@ -152,22 +112,8 @@ class const DesktopCockpitShell({
         final autoCollapsed = constraints.maxWidth < autoCollapseBreakpoint;
         final loc = context.loc;
         final computers = context.watch<ComputerSwitcherCubit>().state;
-        // As the sidebar's row: absent until projects load, Add project while there are none.
-        final hasProjects = context.select(
-          (ProjectListCubit cubit) => switch (cubit.state) {
-            ProjectListLoaded(:final projects) => projects.isNotEmpty,
-            ProjectListLoading() || ProjectListFailed() || ProjectListBridgeDisconnected() => null,
-          },
-        );
-        // Page-only commands, such as Mark as unread, stay with their page.
+        // Page-only commands stay with their page.
         final commands = [
-          if (hasProjects != null)
-            DesktopCommand(
-              label: hasProjects ? loc.sessionListNewSession : loc.addProject,
-              icon: TablerRegular.plus,
-              shortcut: desktopShortcut(key: LogicalKeyboardKey.keyN),
-              run: startNewSession,
-            ),
           // An auto-collapsed sidebar cannot open, so it has no toggle.
           if (!autoCollapsed)
             DesktopCommand(
@@ -183,12 +129,6 @@ class const DesktopCockpitShell({
             run: onOpenSettings,
           ),
           // The sidebar's rows, for a window too narrow to show the sidebar.
-          DesktopCommand(
-            label: loc.archivedSessionsTitle,
-            icon: TablerRegular.archive,
-            shortcut: null,
-            run: onOpenArchived,
-          ),
           DesktopCommand(
             label: loc.pullRequestWatchesTitle,
             icon: TablerRegular.git_pull_request,
@@ -219,11 +159,6 @@ class const DesktopCockpitShell({
             context: context,
             commands: commands,
             onOpenSession: onOpenSession,
-            // The sidebar opens to show the list it filtered.
-            onSelectProject: ({required projectId}) {
-              sessions.selectProject(projectId: projectId);
-              if (sidebar.state.collapsed) unawaited(sidebar.toggleCollapsed());
-            },
           ),
         );
         bool collapsed(BuildContext context) =>
@@ -270,14 +205,10 @@ class const DesktopCockpitShell({
                 ),
                 child: DesktopSidebar(
                   windowHost: windowHost,
-                  selectedSessionId: selectedSessionId,
-                  onOpenSession: onOpenSession,
+                  onSesoriHome: onSesoriHome,
                   onOpenSesori: onOpenSesori,
-                  onStartNewSession: startNewSession,
                   onOpenSearch: openPalette,
-                  onOpenArchived: onOpenArchived,
                   onOpenPullRequests: onOpenPullRequests,
-                  sessionActions: sessionActions,
                   onToggleCollapsed: () => unawaited(sidebar.toggleCollapsed()),
                   onSwitchComputer: switchComputer,
                   onManageComputers: onManageComputers,
@@ -454,31 +385,10 @@ class const _SidebarTitleBar({
               onPressed: autoCollapsed ? null : onPressed,
               icon: Transform.translate(
                 offset: DesktopSidebarRestoreInset.toggleGlyphNudge,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Icon(
-                      collapsed ? TablerLight.layout_sidebar_left_expand : TablerLight.layout_sidebar_left_collapse,
-                      size: 16,
-                      color: autoCollapsed ? prego.colors.textDisabled : null,
-                    ),
-                    // While the sidebar is out of sight, an amber dot says a session
-                    // waits on the reader's answer, whether or not the list shows it.
-                    if (collapsed && context.select((AllSessionsCubit cubit) => cubit.state.anySessionAwaitingInput))
-                      PositionedDirectional(
-                        top: -2,
-                        end: -2,
-                        child: Container(
-                          key: const Key("desktop-sidebar-needs-you"),
-                          width: 7,
-                          height: 7,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: prego.colors.waitingDot,
-                          ),
-                        ),
-                      ),
-                  ],
+                child: Icon(
+                  collapsed ? TablerLight.layout_sidebar_left_expand : TablerLight.layout_sidebar_left_collapse,
+                  size: 16,
+                  color: autoCollapsed ? prego.colors.textDisabled : null,
                 ),
               ),
             ),

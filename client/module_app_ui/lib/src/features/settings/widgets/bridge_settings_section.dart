@@ -35,10 +35,6 @@ class const BridgeSettingsSection({
   /// place of their own.
   required final VoidCallback? onOpenProjects,
 
-  /// Opens Archived, or null where the surface gives Archived a row of its
-  /// own.
-  required final VoidCallback? onOpenArchived,
-
   /// Switches to a computer picked from the computer entry's menu.
   required final ComputerSwitchCallback onSwitchComputer,
 
@@ -66,7 +62,6 @@ class const BridgeSettingsSection({
     final offline = state is BridgeSettingsDisconnected;
     final onOpenHarnesses = this.onOpenHarnesses;
     final onOpenProjects = this.onOpenProjects;
-    final onOpenArchived = this.onOpenArchived;
     // Keyed, so a row that comes with the loaded settings, such as Internal
     // builds, opens in place instead of snapping in.
     final desktopRestart = context.watch<DesktopRestartOfferCubit>().state;
@@ -94,24 +89,13 @@ class const BridgeSettingsSection({
             onTap: offline ? null : onOpenProjects,
           ),
         ),
-      if (onOpenArchived != null)
-        (
-          "archived",
-          PregoGroupedRow(
-            key: const Key("settings_archived"),
-            icon: TablerRegular.archive,
-            title: Text(context.loc.archivedSessionsTitle),
-            trailing: const Icon(TablerRegular.chevron_right),
-            onTap: offline ? null : onOpenArchived,
-          ),
-        ),
       ("yolo", const _YoloSettingsRow()),
       ("plugin_warmup", const _PluginWarmupSettingsRow()),
       if (showPreventSleep) ("prevent_sleep", const _PreventSleepSettingsRow()),
       if (showReleaseTrack) ("release_track", const _ReleaseTrackSettingsRow()),
     ];
-    // Offline, one line above the group says why every row, Harnesses,
-    // Projects and Archived included, is dimmed and disabled, in place of the
+    // Offline, one line above the group says why every row, Harnesses and
+    // Projects included, is dimmed and disabled, in place of the
     // rows each saying it.
     final description = offline ? context.loc.settingsBridgeOffline : this.description;
     return SettingsSection(
