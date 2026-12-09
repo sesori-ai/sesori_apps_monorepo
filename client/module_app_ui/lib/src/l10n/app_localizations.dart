@@ -9598,6 +9598,12 @@ abstract class AppLocalizations {
   /// **'Couldn\'t reach your computer. Try again.'**
   String get sesoriInboxSendFailed;
 
+  /// No description provided for @sesoriInboxQuestionChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori updated this question, so your answer wasn\'t sent. Check it and answer again.'**
+  String get sesoriInboxQuestionChanged;
+
   /// No description provided for @sesoriPriorityUrgent.
   ///
   /// In en, this message translates to:

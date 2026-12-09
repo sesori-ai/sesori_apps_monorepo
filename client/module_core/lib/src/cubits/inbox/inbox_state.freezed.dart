@@ -430,4 +430,72 @@ as T,
 
 }
 
+/// @nodoc
+
+
+class InboxSendChanged<T> implements InboxSend<T> {
+  const InboxSendChanged({required this.choice});
+  
+
+@override final  T choice;
+
+/// Create a copy of InboxSend
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$InboxSendChangedCopyWith<T, InboxSendChanged<T>> get copyWith => _$InboxSendChangedCopyWithImpl<T, InboxSendChanged<T>>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is InboxSendChanged<T>&&const DeepCollectionEquality().equals(other.choice, choice));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(choice));
+}
+
+@override
+String toString() {
+    return 'InboxSend<$T>.changed(choice: $choice)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $InboxSendChangedCopyWith<T,$Res> implements $InboxSendCopyWith<T, $Res> {
+  factory $InboxSendChangedCopyWith(InboxSendChanged<T> value, $Res Function(InboxSendChanged<T>) _then) = _$InboxSendChangedCopyWithImpl;
+@override @useResult
+$Res call({
+ T choice
+});
+
+
+
+
+}
+/// @nodoc
+class _$InboxSendChangedCopyWithImpl<T,$Res>
+    implements $InboxSendChangedCopyWith<T, $Res> {
+  _$InboxSendChangedCopyWithImpl(this._self, this._then);
+
+  final InboxSendChanged<T> _self;
+  final $Res Function(InboxSendChanged<T>) _then;
+
+/// Create a copy of InboxSend
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? choice = freezed,}) {
+  return _then(InboxSendChanged<T>(
+choice: freezed == choice ? _self.choice : choice // ignore: cast_nullable_to_non_nullable
+as T,
+  ));
+}
+
+
+}
+
 // dart format on

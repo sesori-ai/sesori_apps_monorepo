@@ -3745,6 +3745,7 @@
   "@sesoriInboxOpenCount": {"description": "Pill beside the Questions or To-dos heading: how many items still wait for the user.", "placeholders": {"count": {"type": "int"}}},
   "sesoriInboxLoadFailed": "Couldn't load them from your computer.",
   "sesoriInboxSendFailed": "Couldn't reach your computer. Try again.",
+  "sesoriInboxQuestionChanged": "Sesori updated this question, so your answer wasn't sent. Check it and answer again.",
   "sesoriPriorityUrgent": "Urgent",
   "sesoriPriorityHigh": "High",
   "sesoriPriorityNormal": "Normal",

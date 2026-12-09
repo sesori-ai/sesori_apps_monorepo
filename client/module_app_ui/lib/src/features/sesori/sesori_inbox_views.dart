@@ -314,7 +314,7 @@ class const _QuestionCard({
     ].join(" · ");
     final sending = switch (send) {
       InboxSending(:final choice) => choice,
-      InboxSendFailed() || null => null,
+      InboxSendFailed() || InboxSendChanged() || null => null,
     };
     final isSending = sending != null;
     final quick = _quickQuestion(page: page.page);
@@ -369,7 +369,11 @@ class const _QuestionCard({
         null => null,
       },
       actions: actions,
-      failed: send is InboxSendFailed<String>,
+      notice: switch (send) {
+        InboxSendFailed() => loc.sesoriInboxSendFailed,
+        InboxSendChanged() => loc.sesoriInboxQuestionChanged,
+        InboxSending() || null => null,
+      },
       onTap: isSending ? null : onOpen,
     );
   }
@@ -452,7 +456,7 @@ class const _TodoCard({required final SesoriInboxTodo todo, required final Inbox
     final outcome = this.outcome;
     final sending = switch (outcome) {
       InboxSending(:final choice) => choice,
-      InboxSendFailed() || null => null,
+      InboxSendFailed() || InboxSendChanged() || null => null,
     };
     return _InboxCard(
       key: Key("sesori-todo-${todo.id}"),
@@ -481,7 +485,8 @@ class const _TodoCard({required final SesoriInboxTodo todo, required final Inbox
           onPressed: sending != null ? null : () => unawaited(_cantDo(context: context)),
         ),
       ],
-      failed: outcome is InboxSendFailed,
+      // A To-do has no content Sesori changes, so only a failure has a notice.
+      notice: outcome is InboxSendFailed ? loc.sesoriInboxSendFailed : null,
       onTap: null,
     );
   }
@@ -615,8 +620,8 @@ class const _InboxCard({
   required final String? details,
   required final List<Widget> actions,
 
-  /// Whether the last action failed to reach the bridge.
-  required final bool failed,
+  /// Why the last action did not go through, shown under the actions.
+  required final String? notice,
   required final VoidCallback? onTap,
 }) extends StatelessWidget {
   @override
@@ -624,6 +629,7 @@ class const _InboxCard({
     final prego = context.prego;
     final meta = this.meta;
     final details = this.details;
+    final notice = this.notice;
     final urgent = priority == SesoriInboxPriority.urgent;
     return Material(
       color: prego.colors.bgSurface3,
@@ -670,11 +676,11 @@ class const _InboxCard({
                 duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200),
                 curve: Curves.easeOutCubic,
                 alignment: Alignment.topCenter,
-                child: failed
+                child: notice != null
                     ? Padding(
                         padding: const EdgeInsets.only(top: PregoSpacing.md),
                         child: Text(
-                          context.loc.sesoriInboxSendFailed,
+                          notice,
                           style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textErrorPrimary),
                         ),
                       )

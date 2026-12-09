@@ -172,4 +172,56 @@ void main() {
       ),
     ]);
   });
+
+  test("a submit sends the revision of the version it answers, even after a newer lookup", () async {
+    final revised = PendingPage(
+      id: _page.id,
+      sessionId: _page.sessionId,
+      displaySessionId: null,
+      title: "Ship it now?",
+      intro: null,
+      sections: _page.sections,
+    );
+    inboxHas(pages: [_entry(openedAt: 2, revision: 3, state: const SesoriInboxPageState.pending())]);
+    await source.lookup();
+    // A reconnect lookup lands while the user still answers the older version.
+    inboxHas(
+      pages: [
+        _entry(openedAt: 2, revision: 4, state: const SesoriInboxPageState.pending()).copyWith(page: revised),
+      ],
+    );
+    await source.lookup();
+    when(
+      () => repository.submitPage(
+        pageId: "page",
+        revision: any(named: "revision"),
+        answers: any(named: "answers"),
+        note: any(named: "note"),
+      ),
+    ).thenAnswer((_) async => ApiResponse.success(const PageSubmitResult.changed()));
+
+    await source.submit(page: _page, draft: PageDraft.empty);
+    await source.submit(page: revised, draft: PageDraft.empty);
+    final revisions = verify(
+      () => repository.submitPage(
+        pageId: "page",
+        revision: captureAny(named: "revision"),
+        answers: any(named: "answers"),
+        note: any(named: "note"),
+      ),
+    ).captured;
+    expect(revisions, [3, 4]);
+  });
+
+  test("a submit of a version no lookup returned sends nothing and reads as changed", () async {
+    expect(await source.submit(page: _page, draft: PageDraft.empty), const PageSubmitResult.changed());
+    verifyNever(
+      () => repository.submitPage(
+        pageId: any(named: "pageId"),
+        revision: any(named: "revision"),
+        answers: any(named: "answers"),
+        note: any(named: "note"),
+      ),
+    );
+  });
 }

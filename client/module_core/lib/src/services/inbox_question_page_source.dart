@@ -17,9 +17,11 @@ class InboxQuestionPageSource({
   @factoryParam required final String profileId,
   @factoryParam @override required final String pageId,
 }) implements QuestionPageSource {
-  /// The revision of the page last looked up, which a submit sends so that
-  /// answers to an older version are refused. Null before the first lookup.
-  int? _revision;
+  /// The revision of each version of the page a lookup returned, by its
+  /// content. A submit sends the revision of the version it answers, which
+  /// need not be the newest: a lookup may land while the user still sees an
+  /// older one. Older versions are then refused as changed.
+  final Map<PendingPage, int> _revisions = {};
 
   @override
   bool get requiresAnswers => false;
@@ -48,7 +50,7 @@ class InboxQuestionPageSource({
   }
 
   PageLookupResponse _respond({required SesoriInboxPage? entry}) {
-    if (entry != null) _revision = entry.revision;
+    if (entry != null) _revisions[entry.page] = entry.revision;
     return _response(entry: entry);
   }
 
@@ -70,9 +72,9 @@ class InboxQuestionPageSource({
 
   @override
   Future<PageSubmitResult> submit({required PendingPage page, required PageDraft draft}) async {
-    final revision = _revision;
-    // Without a lookup no version of the page was shown, so there is nothing
-    // the answers could apply to; the caller looks it up again.
+    final revision = _revisions[page];
+    // No lookup returned this version, so there is no revision the answers
+    // could apply to; the caller looks the page up again.
     if (revision == null) return const PageSubmitChanged();
     return switch (await _repository.submitPage(
       pageId: pageId,

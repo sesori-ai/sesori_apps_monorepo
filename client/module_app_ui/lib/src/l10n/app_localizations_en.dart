@@ -5674,6 +5674,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriInboxSendFailed => 'Couldn\'t reach your computer. Try again.';
 
   @override
+  String get sesoriInboxQuestionChanged =>
+      'Sesori updated this question, so your answer wasn\'t sent. Check it and answer again.';
+
+  @override
   String get sesoriPriorityUrgent => 'Urgent';
 
   @override
