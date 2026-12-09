@@ -275,17 +275,32 @@ class const _SesoriPullRequestDetail({
               ),
           ],
         ),
-        // An ended watch has nothing left to stop. A stop needs no loaded list:
-        // the card closes and a refusal says so.
+        // An ended watch has nothing left to stop. Without a loaded list the
+        // card may not know every session that watches it by now, so Stop
+        // waits for one, as auto-merge does.
         if (listing != _Listing.ended) ...[
           const SizedBox(height: PregoSpacing.lg),
           PregoGroupedRows(
             children: [
               PregoGroupedRow(
                 key: const Key("sesori-pull-request-stop"),
-                leading: Icon(TablerRegular.eye_off, size: 20, color: colors.textErrorPrimary),
-                title: Text(loc.pullRequestWatchStop, style: TextStyle(color: colors.textErrorPrimary)),
-                onTap: () => onStop(shown: pullRequest),
+                leading: Icon(
+                  TablerRegular.eye_off,
+                  size: 20,
+                  color: unavailable == null ? colors.textErrorPrimary : tertiary,
+                ),
+                title: Text(
+                  loc.pullRequestWatchStop,
+                  style: TextStyle(color: unavailable == null ? colors.textErrorPrimary : tertiary),
+                ),
+                subtitle: switch (unavailable) {
+                  null => null,
+                  final reason => Text(reason),
+                },
+                onTap: switch (unavailable) {
+                  null => () => onStop(shown: pullRequest),
+                  final reason => () => onUnavailable(reason: reason),
+                },
               ),
             ],
           ),

@@ -4462,11 +4462,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'Agents watch these and fix what comes up. Open one to turn on auto-merge or stop watching it.';
 
   @override
-  String get sesoriPullRequestListLoading => 'Pull requests are still loading, so auto-merge can\'t change yet.';
+  String get sesoriPullRequestListLoading => 'Pull requests are still loading, so this one can\'t change yet.';
 
   @override
   String get sesoriPullRequestListLoadFailed =>
-      'Pull requests couldn\'t load, so auto-merge can\'t change here. Reconnect and try again.';
+      'Pull requests couldn\'t load, so this one can\'t change here. Reconnect and try again.';
 
   @override
   String get sesoriPullRequestDetailsHint => 'Opens its details';
