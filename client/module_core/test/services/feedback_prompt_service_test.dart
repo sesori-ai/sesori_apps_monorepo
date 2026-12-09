@@ -20,7 +20,7 @@ class _MemoryPersister() extends Fake implements PersisterRepository {
 }
 
 class _FakeConfigSource() implements FeedbackPromptConfigSource {
-  FeedbackPromptConfigValues values = (interactionThreshold: 3, cooldownDays: 14);
+  FeedbackPromptConfigValues values = (enabled: null, interactionThreshold: 3, cooldownDays: 14);
 
   @override
   Future<FeedbackPromptConfigValues> fetchValues() async => values;
@@ -135,7 +135,7 @@ void main() {
   });
 
   test("falls back to 5 finished turns when the remote value is missing", () async {
-    configSource.values = (interactionThreshold: null, cooldownDays: null);
+    configSource.values = (enabled: null, interactionThreshold: null, cooldownDays: null);
     service.start();
 
     await finishTurns(sessionId: "ses-a", times: 4);
@@ -143,6 +143,17 @@ void main() {
 
     await finishTurns(sessionId: "ses-a");
     expect(prompts, hasLength(1));
+  });
+
+  test("never fires and earns no points while the remote switch is off", () async {
+    configSource.values = (enabled: false, interactionThreshold: 3, cooldownDays: 14);
+    service.start();
+
+    await finishTurns(sessionId: "ses-a", times: 6);
+    await finishTurns(sessionId: "ses-b", times: 6);
+
+    expect(prompts, isEmpty);
+    expect(await stored(), isNull);
   });
 
   group("once started", () {

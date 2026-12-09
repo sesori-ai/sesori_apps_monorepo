@@ -7,6 +7,7 @@ enum BoolRemoteConfig({required final String key, required final bool defaultVal
   voiceOnDeviceEnabled(key: "voice_on_device_enabled", defaultValue: true),
   founderCallEnabled(key: "founder_call_enabled", defaultValue: true),
   founderCallAfterComputer(key: "founder_call_after_computer", defaultValue: true),
+  feedbackPromptEnabled(key: "feedback_prompt_enabled", defaultValue: true),
 }
 
 enum IntRemoteConfig({required final String key, required final int defaultValue}) {

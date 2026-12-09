@@ -4,5 +4,6 @@ import "package:sesori_dart_core/sesori_dart_core.dart";
 /// defaults. Shells bind it where no remote config exists.
 class NoOpFeedbackPromptConfigSource() implements FeedbackPromptConfigSource {
   @override
-  Future<FeedbackPromptConfigValues> fetchValues() async => (interactionThreshold: null, cooldownDays: null);
+  Future<FeedbackPromptConfigValues> fetchValues() async =>
+      (enabled: null, interactionThreshold: null, cooldownDays: null);
 }

@@ -165,11 +165,14 @@ class FeedbackPromptService({
   }
 
   Future<void> _recordFinishedTurn({required String sessionId}) => _update(() async {
+    // With the switch off nothing counts, so turning it back on starts from
+    // the stored progress instead of firing on turns earned while it was off.
+    final config = await _config;
+    if (config is! FeedbackPromptEnabled) return;
     final state = await _repository.readState();
     if (state is! FeedbackPromptCounting) return;
     final pointsBySession = {...state.pointsBySession, sessionId: (state.pointsBySession[sessionId] ?? 0) + 1};
     final counted = FeedbackPromptCounting(pointsBySession: pointsBySession, lastShownAt: state.lastShownAt);
-    final config = await _config;
     final now = DateTime.now().toUtc();
     final lastShownAt = state.lastShownAt;
     final isDue =

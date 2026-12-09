@@ -46,6 +46,7 @@ void main() {
       "voice_on_device_enabled": true,
       "founder_call_enabled": true,
       "founder_call_after_computer": true,
+      "feedback_prompt_enabled": true,
       "feedback_prompt_interaction_threshold": 5,
       "feedback_prompt_cooldown_days": 14,
       "android_latest_production_submission_build": 0,
