@@ -316,6 +316,16 @@ void main() {
       expect(await plugin(tools: service).releaseSession(sessionId: "ses_a"), PluginSessionRelease.released);
     });
 
+    test("OpenCodeV2Service.releaseSession ignores an active session OpenCode no longer has", () async {
+      access.agentTools = false;
+      await service.attach(directory: _directory);
+      access.agentTools = true;
+
+      fixture.activeSessions.add("ses_gone");
+      fixture.goneSessions.add("ses_gone");
+      expect(await plugin(tools: service).releaseSession(sessionId: "ses_a"), PluginSessionRelease.released);
+    });
+
     test(
       "OpenCodeV2Service.releaseSession keeps the folder for a prompt the server does not list as active yet",
       () async {
@@ -539,6 +549,9 @@ class _Fixture({required final HttpServer _server}) {
   /// Sessions OpenCode reports with a turn running.
   final Set<String> activeSessions = {};
 
+  /// Sessions OpenCode answers 404 for.
+  final Set<String> goneSessions = {};
+
   /// Child session id to parent session id, as OpenCode reports them.
   final Map<String, String> parents = {};
   final StreamController<void> _attaches = StreamController<void>.broadcast();
@@ -616,6 +629,11 @@ class _Fixture({required final HttpServer _server}) {
     }
     if (request.uri.path.startsWith("/api/session/") && failSessions != null) {
       request.response.statusCode = failSessions ?? HttpStatus.internalServerError;
+      await request.response.close();
+      return;
+    }
+    if (request.uri.path.startsWith("/api/session/") && goneSessions.contains(request.uri.pathSegments.last)) {
+      request.response.statusCode = HttpStatus.notFound;
       await request.response.close();
       return;
     }

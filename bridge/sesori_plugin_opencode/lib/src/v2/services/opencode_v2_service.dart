@@ -231,13 +231,24 @@ class OpenCodeV2Service({
         // list as active yet, as [compactIfQuiet] does.
         folderBusy: () async {
           final working = {..._tracker.workingSessionIds, ...await _repository.getActiveSessionIds()};
-          final directories = await Future.wait([for (final id in working) _directory(sessionId: id)]);
+          final directories = await Future.wait([for (final id in working) _directoryIfKnown(sessionId: id)]);
           return directories.contains(directory);
         },
       );
     } on Object catch (error, stackTrace) {
       Log.w("OpenCode v2 could not refresh the Sesori tools of session $sessionId", error, stackTrace);
       return PluginSessionRelease.kept;
+    }
+  }
+
+  /// The folder of [sessionId], or null when OpenCode no longer has it, so a
+  /// session deleted meanwhile does not fail the busy-folder check.
+  Future<String?> _directoryIfKnown({required String sessionId}) async {
+    try {
+      return await _directory(sessionId: sessionId);
+    } on PluginOperationException catch (error) {
+      if (error.statusCode == HttpStatus.notFound) return null;
+      rethrow;
     }
   }
 
