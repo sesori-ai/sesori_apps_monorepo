@@ -2794,6 +2794,12 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 message} other{{count} messages}}'**
   String sesoriTalkMessages(int count);
 
+  /// Link at the end of an opened fold where Sesori talked with several agents: opens that agent's page on its Messages tab.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}\'s messages'**
+  String sesoriTalkOpenAgent(String name);
+
   /// Speaker name before a message Sesori sent to one of its agents, in an opened talk fold.
   ///
   /// In en, this message translates to:
@@ -9325,8 +9331,8 @@ abstract class AppLocalizations {
   /// Agent page tab: what the agent and Sesori said to each other.
   ///
   /// In en, this message translates to:
-  /// **'Talk'**
-  String get sesoriAgentTabTalk;
+  /// **'Messages'**
+  String get sesoriAgentTabMessages;
 
   /// Agent page tab: the agent's work list and recurring duties.
   ///
@@ -9358,11 +9364,17 @@ abstract class AppLocalizations {
   /// **'Sesori may have retired it.'**
   String get sesoriAgentMissingBody;
 
-  /// Talk tab with no messages.
+  /// Line at the top of an agent page's Messages tab, saying what the tab holds.
+  ///
+  /// In en, this message translates to:
+  /// **'What Sesori and {name} said to each other'**
+  String sesoriAgentMessagesSubtitle(String name);
+
+  /// Messages tab with no messages.
   ///
   /// In en, this message translates to:
   /// **'{name} and Sesori haven\'t talked yet.'**
-  String sesoriAgentTalkEmpty(String name);
+  String sesoriAgentMessagesEmpty(String name);
 
   /// Note under a message that waits for its recipient, such as a paused agent.
   ///

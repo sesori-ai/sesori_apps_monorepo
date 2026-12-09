@@ -16,12 +16,16 @@ import "transcript_row_hold.dart";
 /// A new [panelContentKey] while open eases the panel from its old height to
 /// its new one, with the header held still the same way. The panel keeps its
 /// state. Other changes to the panel's height take effect at once.
+///
+/// [onOpenChanged] hears `true` when a tap opens the panel and `false` once a
+/// closing panel has finished easing shut.
 class const TranscriptDisclosure({
   super.key,
   required final Key toggleKey,
   required final Widget Function({required bool expanded}) headerBuilder,
   required final Widget panel,
   required final Key panelContentKey,
+  required final ValueChanged<bool>? onOpenChanged,
 }) extends StatefulWidget {
   @override
   State<TranscriptDisclosure> createState() => _TranscriptDisclosureState();
@@ -101,12 +105,15 @@ class _TranscriptDisclosureState() extends State<TranscriptDisclosure> with Tick
       _disclosure.forward();
     }
     setState(() {});
+    if (_expanded) widget.onOpenChanged?.call(true);
   }
 
   void _onDisclosureStatus(AnimationStatus status) {
     // Drops the closed panel, so its buttons do not stay reachable at zero
     // height.
-    if (status.isDismissed) setState(() {});
+    if (!status.isDismissed) return;
+    setState(() {});
+    widget.onOpenChanged?.call(false);
   }
 
   /// Runs once the new content has laid out at the old height, so its own

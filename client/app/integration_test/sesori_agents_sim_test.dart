@@ -71,7 +71,7 @@ void main() {
       await _pumpUntil(tester, () => _shows(skill), "the agent's skills");
       await _step("agent-skills");
 
-      await tester.tap(find.text(loc.sesoriAgentTabTalk));
+      await tester.tap(find.text(loc.sesoriAgentTabMessages));
       await _pumpUntil(tester, () => _shows(ask), "the agent's Talk tab again");
       await tester.ensureVisible(ask);
       await tester.pump(const Duration(milliseconds: 300));
