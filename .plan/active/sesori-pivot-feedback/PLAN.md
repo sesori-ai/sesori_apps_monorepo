@@ -226,12 +226,18 @@ Stacks after step 7 (#3085), which builds the same lifecycle for pages.
   with a short reason, for To-dos that went stale or were replaced.
 - Tool descriptions and the playbook: write To-dos as step-by-step instructions with links by default; answer an Ask
   with `update_todo`; withdraw a stale To-do instead of filing a second one.
-- Schema: the question, reply line, updated timestamp and withdraw reason. Wire fields carry no compatibility
+- `file_todo` (and `update_todo`) gain an optional one-line `summary` for the compact list row; without it the app
+  uses the first line of the details. The tool description says: a short summary, the steps in details.
+- Schema: the summary, question, reply line, updated timestamp and withdraw reason. Wire fields carry no compatibility
   defaults (2.0 is unreleased).
 
 ### 8.f ⚙️ Ask, update and withdraw To-dos: app (item 10, F)
 
-- A To-do gets **Ask** next to Mark done and Can't do, with a text field.
+- To-do list rows are compact: the title, a one-line summary (ellipsized) and the tags (for <agent>, priority,
+  Asked/Updated). No details and no action buttons in the list.
+- Tapping a row opens a To-do detail view (a sheet on the phone, the side panel on desktop) with the full markdown
+  details, links tappable, and the actions **Done**, **Can't do** (note) and **Ask** (question, text field).
+- Settled To-dos use the same compact row in history and open read-only with their outcome.
 - While a question is open, the To-do shows "Asked · <question>". Once Sesori answers, the reply shows under the
   question and the To-do is marked updated.
 - Answered/history shows "Withdrawn by Sesori · <reason>" for a withdrawn To-do (shared with 8.d's outcome tags).
