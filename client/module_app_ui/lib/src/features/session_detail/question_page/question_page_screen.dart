@@ -797,40 +797,53 @@ class const _PageBody({
                       // The title is the page's largest, boldest text; the
                       // intro and bodies are muted and the section headings
                       // small labels, so each question is what the eye lands on.
-                      Text(
-                        page.title,
-                        key: const Key("question-page-title"),
-                        style: prego.textTheme.textXl.bold.copyWith(color: prego.colors.textPrimary),
-                      ),
-                      if (intro != null) ...[
-                        const SizedBox(height: PregoSpacing.md),
-                        PregoReadableSelectionArea(
-                          child: QuestionPageMarkdown(
-                            key: const Key("question-page-intro"),
-                            data: intro,
-                            textStyle: questionPageBodyStyle(prego: prego),
-                          ),
+                      // The title and intro, and each section's heading and
+                      // body, are one selection, so one drag copies across them.
+                      PregoReadableSelectionArea(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              page.title,
+                              key: const Key("question-page-title"),
+                              style: prego.textTheme.textXl.bold.copyWith(color: prego.colors.textPrimary),
+                            ),
+                            if (intro != null) ...[
+                              const SizedBox(height: PregoSpacing.md),
+                              QuestionPageMarkdown(
+                                key: const Key("question-page-intro"),
+                                data: intro,
+                                textStyle: questionPageBodyStyle(prego: prego),
+                              ),
+                            ],
+                          ],
                         ),
-                      ],
+                      ),
                       for (final (sectionIndex, section) in page.sections.indexed) ...[
                         const SizedBox(height: PregoSpacing.x3l),
-                        if (section.heading case final heading?) ...[
-                          Text(
-                            heading,
-                            key: Key("question-page-section-heading-$sectionIndex"),
-                            style: prego.textTheme.textSm.bold.copyWith(color: prego.colors.textTertiary),
-                          ),
-                          const SizedBox(height: PregoSpacing.sm),
-                        ],
-                        if (section.body case final body?) ...[
+                        if (section.heading != null || section.body != null)
                           PregoReadableSelectionArea(
-                            child: QuestionPageMarkdown(
-                              data: body,
-                              textStyle: questionPageBodyStyle(prego: prego),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                if (section.heading case final heading?) ...[
+                                  Text(
+                                    heading,
+                                    key: Key("question-page-section-heading-$sectionIndex"),
+                                    style: prego.textTheme.textSm.bold.copyWith(color: prego.colors.textTertiary),
+                                  ),
+                                  const SizedBox(height: PregoSpacing.sm),
+                                ],
+                                if (section.body case final body?) ...[
+                                  QuestionPageMarkdown(
+                                    data: body,
+                                    textStyle: questionPageBodyStyle(prego: prego),
+                                  ),
+                                  const SizedBox(height: PregoSpacing.md),
+                                ],
+                              ],
                             ),
                           ),
-                          const SizedBox(height: PregoSpacing.md),
-                        ],
                         for (final image in section.images) ...[
                           QuestionPageImage(image: image, maxHeight: questionPageImageMaxHeight),
                           const SizedBox(height: PregoSpacing.md),

@@ -271,6 +271,35 @@ void main() {
     verify(() => cubit.submit()).called(1);
   });
 
+  testWidgets("the title, intro, headings and bodies are selectable, and options keep their tap", (tester) async {
+    await pumpScreen(tester, state: editing(draft: PageDraft.empty));
+
+    SelectionArea areaOf(Finder text) =>
+        tester.widget<SelectionArea>(find.ancestor(of: text, matching: find.byType(SelectionArea)));
+    final title = find.byKey(const Key("question-page-title"));
+    final intro = find.textContaining("Fixture intro", findRichText: true);
+    final heading = find.byKey(const Key("question-page-section-heading-0"));
+    final sectionBody = find.textContaining("Fixture section", findRichText: true);
+    expect(areaOf(title), same(areaOf(intro)), reason: "one drag copies from the title into the intro");
+    expect(areaOf(heading), same(areaOf(sectionBody)), reason: "one drag copies from a heading into its body");
+    expect(
+      find.ancestor(
+        of: find.textContaining("Pick", findRichText: true),
+        matching: find.byType(SelectionArea),
+      ),
+      findsOneWidget,
+      reason: "a question's body is selectable",
+    );
+    expect(
+      find.ancestor(
+        of: find.textContaining("5% first", findRichText: true),
+        matching: find.byType(SelectionArea),
+      ),
+      findsNothing,
+      reason: "a tap on an option's description picks the option",
+    );
+  });
+
   for (final (scale, designSystem) in [
     ("phone", PregoDesignSystem.light),
     ("desktop", PregoDesignSystem.desktopLight),
