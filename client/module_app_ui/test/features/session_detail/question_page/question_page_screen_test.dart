@@ -293,7 +293,8 @@ void main() {
                   PageOption(
                     id: "rename",
                     label: "Rename it",
-                    description: "Rename Talk to **Messages**, as in [the plan](https://example.invalid/plan).",
+                    description:
+                        "Rename Talk to **Messages** in `tabs.dart`, as in [the plan](https://example.invalid/plan).",
                     image: null,
                     recommended: false,
                   ),
@@ -333,6 +334,11 @@ void main() {
     expect(spans.where((span) => span.text?.contains("**") ?? false), isEmpty, reason: "no raw asterisks");
     final bold = spans.where((span) => span.text == "Messages").single;
     expect(bold.style?.fontWeight, PregoDesignSystem.light.textTheme.chat.bold.fontWeight);
+    // Inline code keeps the chat's ratio to the description's size, not the
+    // chat's own code size.
+    final textSize = PregoDesignSystem.light.textTheme.textXs.regular.fontSize ?? 0;
+    final code = spans.where((span) => span.text == "tabs.dart").single;
+    expect(code.style?.fontSize, lessThan(textSize));
 
     await tester.tapOnText(find.textRange.ofSubstring("the plan"));
     expect(tappedLinks, ["https://example.invalid/plan"]);

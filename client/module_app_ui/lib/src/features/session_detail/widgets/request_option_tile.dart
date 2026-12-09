@@ -70,10 +70,12 @@ class const RequestOptionTile({
   Widget build(BuildContext context) {
     final prego = context.prego;
     final labelStyle = prego.textTheme.textSm.bold.copyWith(fontWeight: .bold);
-    // The label's first line, so the radio centres on it rather than on the
-    // whole card.
+    // The label's first line as its Text draws it, accessibility line-height
+    // override included, so the radio centres on it rather than on the whole
+    // card.
+    final drawnLabel = resolveTextStyle(context: context, style: labelStyle);
     final labelLineHeight =
-        MediaQuery.textScalerOf(context).scale(labelStyle.fontSize ?? 14) * (labelStyle.height ?? 1);
+        MediaQuery.textScalerOf(context).scale(drawnLabel.fontSize ?? 14) * (drawnLabel.height ?? 1);
 
     return Semantics(
       selected: isSelected,
