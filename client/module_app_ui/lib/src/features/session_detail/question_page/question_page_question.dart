@@ -16,6 +16,11 @@ const questionPageImageMaxHeight = 420.0;
 const _optionImageMaxHeight = 160.0;
 const _issueDuration = Duration(milliseconds: 200);
 
+/// The page's intro and its section and question bodies: muted, and smaller
+/// than a question's title on every scale, so the questions lead.
+TextStyle questionPageBodyStyle({required PregoDesignSystem prego}) =>
+    prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary);
+
 /// What Submit found wrong with one question.
 enum QuestionPageIssue() {
   /// A required question has no answer.
@@ -167,7 +172,11 @@ class const QuestionPageQuestion({
                 spacing: PregoSpacing.md,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Text(question.title, style: titleStyle.copyWith(color: prego.colors.textPrimary)),
+                  Text(
+                    question.title,
+                    key: Key("question-page-question-title-${question.id}"),
+                    style: titleStyle.copyWith(color: prego.colors.textPrimary),
+                  ),
                   if (question.isRequired)
                     Text(
                       loc.questionPageRequired,
@@ -204,7 +213,11 @@ class const QuestionPageQuestion({
         ),
         if (body != null) ...[
           const SizedBox(height: PregoSpacing.sm),
-          QuestionPageMarkdown(data: body, textStyle: null),
+          QuestionPageMarkdown(
+            key: Key("question-page-body-${question.id}"),
+            data: body,
+            textStyle: questionPageBodyStyle(prego: prego),
+          ),
         ],
         for (final image in question.images) ...[
           const SizedBox(height: PregoSpacing.md),

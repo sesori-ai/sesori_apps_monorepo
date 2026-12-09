@@ -673,19 +673,37 @@ class const _PageBody({
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(page.title, style: prego.textTheme.textXl.medium.copyWith(color: prego.colors.textPrimary)),
+                      // The title is the page's largest, boldest text; the
+                      // intro and bodies are muted and the section headings
+                      // small labels, so each question is what the eye lands on.
+                      Text(
+                        page.title,
+                        key: const Key("question-page-title"),
+                        style: prego.textTheme.textXl.bold.copyWith(color: prego.colors.textPrimary),
+                      ),
                       if (intro != null) ...[
                         const SizedBox(height: PregoSpacing.md),
-                        QuestionPageMarkdown(data: intro, textStyle: null),
+                        QuestionPageMarkdown(
+                          key: const Key("question-page-intro"),
+                          data: intro,
+                          textStyle: questionPageBodyStyle(prego: prego),
+                        ),
                       ],
                       for (final (sectionIndex, section) in page.sections.indexed) ...[
                         const SizedBox(height: PregoSpacing.x3l),
                         if (section.heading case final heading?) ...[
-                          Text(heading, style: prego.textTheme.textLg.bold.copyWith(color: prego.colors.textPrimary)),
-                          const SizedBox(height: PregoSpacing.md),
+                          Text(
+                            heading,
+                            key: Key("question-page-section-heading-$sectionIndex"),
+                            style: prego.textTheme.textSm.bold.copyWith(color: prego.colors.textTertiary),
+                          ),
+                          const SizedBox(height: PregoSpacing.sm),
                         ],
                         if (section.body case final body?) ...[
-                          QuestionPageMarkdown(data: body, textStyle: null),
+                          QuestionPageMarkdown(
+                            data: body,
+                            textStyle: questionPageBodyStyle(prego: prego),
+                          ),
                           const SizedBox(height: PregoSpacing.md),
                         ],
                         for (final image in section.images) ...[
