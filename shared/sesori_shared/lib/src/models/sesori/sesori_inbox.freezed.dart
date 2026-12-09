@@ -324,7 +324,9 @@ mixin _$SesoriInboxPage {
 /// can no longer add questions to it.
  int? get openedAt;/// When Sesori last replaced the page's content, in UTC milliseconds. Null
 /// for a page Sesori never updated.
- int? get updatedAt; SesoriInboxPageState get state;
+ int? get updatedAt;/// Counts the changes to the page's content, 0 as filed: every update and
+/// every added question moves it on. A submit sends the one it shows.
+ int get revision; SesoriInboxPageState get state;
 /// Create a copy of SesoriInboxPage
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -338,20 +340,20 @@ $SesoriInboxPageCopyWith<SesoriInboxPage> get copyWith => _$SesoriInboxPageCopyW
 @override
 bool operator ==(Object other) {
   final _this = this as SesoriInboxPage;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriInboxPage&&(identical(other.page, _this.page) || other.page == _this.page)&&(identical(other.priority, _this.priority) || other.priority == _this.priority)&&(identical(other.forAgent, _this.forAgent) || other.forAgent == _this.forAgent)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.openedAt, _this.openedAt) || other.openedAt == _this.openedAt)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt)&&(identical(other.state, _this.state) || other.state == _this.state));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriInboxPage&&(identical(other.page, _this.page) || other.page == _this.page)&&(identical(other.priority, _this.priority) || other.priority == _this.priority)&&(identical(other.forAgent, _this.forAgent) || other.forAgent == _this.forAgent)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.openedAt, _this.openedAt) || other.openedAt == _this.openedAt)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt)&&(identical(other.revision, _this.revision) || other.revision == _this.revision)&&(identical(other.state, _this.state) || other.state == _this.state));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as SesoriInboxPage;
-  return Object.hash(runtimeType,_this.page,_this.priority,_this.forAgent,_this.createdAt,_this.openedAt,_this.updatedAt,_this.state);
+  return Object.hash(runtimeType,_this.page,_this.priority,_this.forAgent,_this.createdAt,_this.openedAt,_this.updatedAt,_this.revision,_this.state);
 }
 
 @override
 String toString() {
   final _this = this as SesoriInboxPage;
-  return 'SesoriInboxPage(page: ${_this.page}, priority: ${_this.priority}, forAgent: ${_this.forAgent}, createdAt: ${_this.createdAt}, openedAt: ${_this.openedAt}, updatedAt: ${_this.updatedAt}, state: ${_this.state})';
+  return 'SesoriInboxPage(page: ${_this.page}, priority: ${_this.priority}, forAgent: ${_this.forAgent}, createdAt: ${_this.createdAt}, openedAt: ${_this.openedAt}, updatedAt: ${_this.updatedAt}, revision: ${_this.revision}, state: ${_this.state})';
 }
 
 
@@ -362,7 +364,7 @@ abstract mixin class $SesoriInboxPageCopyWith<$Res>  {
   factory $SesoriInboxPageCopyWith(SesoriInboxPage value, $Res Function(SesoriInboxPage) _then) = _$SesoriInboxPageCopyWithImpl;
 @useResult
 $Res call({
- PendingPage page,@JsonKey(unknownEnumValue: SesoriInboxPriority.unknown) SesoriInboxPriority priority, SesoriInboxAgentTag? forAgent, int createdAt, int? openedAt, int? updatedAt, SesoriInboxPageState state
+ PendingPage page,@JsonKey(unknownEnumValue: SesoriInboxPriority.unknown) SesoriInboxPriority priority, SesoriInboxAgentTag? forAgent, int createdAt, int? openedAt, int? updatedAt, int revision, SesoriInboxPageState state
 });
 
 
@@ -379,7 +381,7 @@ class _$SesoriInboxPageCopyWithImpl<$Res>
 
 /// Create a copy of SesoriInboxPage
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? page = null,Object? priority = null,Object? forAgent = freezed,Object? createdAt = null,Object? openedAt = freezed,Object? updatedAt = freezed,Object? state = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? page = null,Object? priority = null,Object? forAgent = freezed,Object? createdAt = null,Object? openedAt = freezed,Object? updatedAt = freezed,Object? revision = null,Object? state = null,}) {
   return _then(SesoriInboxPage(
 page: null == page ? _self.page : page // ignore: cast_nullable_to_non_nullable
 as PendingPage,priority: null == priority ? _self.priority : priority // ignore: cast_nullable_to_non_nullable
@@ -387,7 +389,8 @@ as SesoriInboxPriority,forAgent: freezed == forAgent ? _self.forAgent : forAgent
 as SesoriInboxAgentTag?,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as int,openedAt: freezed == openedAt ? _self.openedAt : openedAt // ignore: cast_nullable_to_non_nullable
 as int?,updatedAt: freezed == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
-as int?,state: null == state ? _self.state : state // ignore: cast_nullable_to_non_nullable
+as int?,revision: null == revision ? _self.revision : revision // ignore: cast_nullable_to_non_nullable
+as int,state: null == state ? _self.state : state // ignore: cast_nullable_to_non_nullable
 as SesoriInboxPageState,
   ));
 }
@@ -421,7 +424,7 @@ $SesoriInboxPageStateCopyWith<$Res> get state {
 @JsonSerializable()
 
 class _SesoriInboxPage implements SesoriInboxPage {
-  const _SesoriInboxPage({required this.page, @JsonKey(unknownEnumValue: SesoriInboxPriority.unknown) required this.priority, required this.forAgent, required this.createdAt, required this.openedAt, required this.updatedAt, required this.state});
+  const _SesoriInboxPage({required this.page, @JsonKey(unknownEnumValue: SesoriInboxPriority.unknown) required this.priority, required this.forAgent, required this.createdAt, required this.openedAt, required this.updatedAt, required this.revision, required this.state});
   factory _SesoriInboxPage.fromJson(Map<String, dynamic> json) => _$SesoriInboxPageFromJson(json);
 
 /// The page, shown with the same screen as an agent's page. Its
@@ -438,6 +441,9 @@ class _SesoriInboxPage implements SesoriInboxPage {
 /// When Sesori last replaced the page's content, in UTC milliseconds. Null
 /// for a page Sesori never updated.
 @override final  int? updatedAt;
+/// Counts the changes to the page's content, 0 as filed: every update and
+/// every added question moves it on. A submit sends the one it shows.
+@override final  int revision;
 @override final  SesoriInboxPageState state;
 
 /// Create a copy of SesoriInboxPage
@@ -453,18 +459,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriInboxPage&&(identical(other.page, page) || other.page == page)&&(identical(other.priority, priority) || other.priority == priority)&&(identical(other.forAgent, forAgent) || other.forAgent == forAgent)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.openedAt, openedAt) || other.openedAt == openedAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.state, state) || other.state == state));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriInboxPage&&(identical(other.page, page) || other.page == page)&&(identical(other.priority, priority) || other.priority == priority)&&(identical(other.forAgent, forAgent) || other.forAgent == forAgent)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.openedAt, openedAt) || other.openedAt == openedAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.revision, revision) || other.revision == revision)&&(identical(other.state, state) || other.state == state));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,page,priority,forAgent,createdAt,openedAt,updatedAt,state);
+    return Object.hash(runtimeType,page,priority,forAgent,createdAt,openedAt,updatedAt,revision,state);
 }
 
 @override
 String toString() {
-    return 'SesoriInboxPage(page: $page, priority: $priority, forAgent: $forAgent, createdAt: $createdAt, openedAt: $openedAt, updatedAt: $updatedAt, state: $state)';
+    return 'SesoriInboxPage(page: $page, priority: $priority, forAgent: $forAgent, createdAt: $createdAt, openedAt: $openedAt, updatedAt: $updatedAt, revision: $revision, state: $state)';
 }
 
 
@@ -475,7 +481,7 @@ abstract mixin class _$SesoriInboxPageCopyWith<$Res> implements $SesoriInboxPage
   factory _$SesoriInboxPageCopyWith(_SesoriInboxPage value, $Res Function(_SesoriInboxPage) _then) = __$SesoriInboxPageCopyWithImpl;
 @override @useResult
 $Res call({
- PendingPage page,@JsonKey(unknownEnumValue: SesoriInboxPriority.unknown) SesoriInboxPriority priority, SesoriInboxAgentTag? forAgent, int createdAt, int? openedAt, int? updatedAt, SesoriInboxPageState state
+ PendingPage page,@JsonKey(unknownEnumValue: SesoriInboxPriority.unknown) SesoriInboxPriority priority, SesoriInboxAgentTag? forAgent, int createdAt, int? openedAt, int? updatedAt, int revision, SesoriInboxPageState state
 });
 
 
@@ -492,7 +498,7 @@ class __$SesoriInboxPageCopyWithImpl<$Res>
 
 /// Create a copy of SesoriInboxPage
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? page = null,Object? priority = null,Object? forAgent = freezed,Object? createdAt = null,Object? openedAt = freezed,Object? updatedAt = freezed,Object? state = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? page = null,Object? priority = null,Object? forAgent = freezed,Object? createdAt = null,Object? openedAt = freezed,Object? updatedAt = freezed,Object? revision = null,Object? state = null,}) {
   return _then(_SesoriInboxPage(
 page: null == page ? _self.page : page // ignore: cast_nullable_to_non_nullable
 as PendingPage,priority: null == priority ? _self.priority : priority // ignore: cast_nullable_to_non_nullable
@@ -500,7 +506,8 @@ as SesoriInboxPriority,forAgent: freezed == forAgent ? _self.forAgent : forAgent
 as SesoriInboxAgentTag?,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as int,openedAt: freezed == openedAt ? _self.openedAt : openedAt // ignore: cast_nullable_to_non_nullable
 as int?,updatedAt: freezed == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
-as int?,state: null == state ? _self.state : state // ignore: cast_nullable_to_non_nullable
+as int?,revision: null == revision ? _self.revision : revision // ignore: cast_nullable_to_non_nullable
+as int,state: null == state ? _self.state : state // ignore: cast_nullable_to_non_nullable
 as SesoriInboxPageState,
   ));
 }
@@ -1555,10 +1562,10 @@ as String,
 /// @nodoc
 mixin _$SubmitInboxPageRequest {
 
- String get pageId;/// The page's `updatedAt` as the user saw it, null for a page never
-/// updated. A page Sesori has updated since answers
-/// [PageSubmitResult.changed], so answers apply only to what the user saw.
- int? get revision; List<PageAnswer> get answers; String? get note;
+ String get pageId;/// The page's [SesoriInboxPage.revision] as the user saw it. A page Sesori
+/// has changed since answers [PageSubmitResult.changed], so answers apply
+/// only to what the user saw.
+ int get revision; List<PageAnswer> get answers; String? get note;
 /// Create a copy of SubmitInboxPageRequest
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1596,7 +1603,7 @@ abstract mixin class $SubmitInboxPageRequestCopyWith<$Res>  {
   factory $SubmitInboxPageRequestCopyWith(SubmitInboxPageRequest value, $Res Function(SubmitInboxPageRequest) _then) = _$SubmitInboxPageRequestCopyWithImpl;
 @useResult
 $Res call({
- String pageId, int? revision, List<PageAnswer> answers, String? note
+ String pageId, int revision, List<PageAnswer> answers, String? note
 });
 
 
@@ -1613,11 +1620,11 @@ class _$SubmitInboxPageRequestCopyWithImpl<$Res>
 
 /// Create a copy of SubmitInboxPageRequest
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? pageId = null,Object? revision = freezed,Object? answers = null,Object? note = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? pageId = null,Object? revision = null,Object? answers = null,Object? note = freezed,}) {
   return _then(SubmitInboxPageRequest(
 pageId: null == pageId ? _self.pageId : pageId // ignore: cast_nullable_to_non_nullable
-as String,revision: freezed == revision ? _self.revision : revision // ignore: cast_nullable_to_non_nullable
-as int?,answers: null == answers ? _self.answers : answers // ignore: cast_nullable_to_non_nullable
+as String,revision: null == revision ? _self.revision : revision // ignore: cast_nullable_to_non_nullable
+as int,answers: null == answers ? _self.answers : answers // ignore: cast_nullable_to_non_nullable
 as List<PageAnswer>,note: freezed == note ? _self.note : note // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
@@ -1635,10 +1642,10 @@ class _SubmitInboxPageRequest implements SubmitInboxPageRequest {
   factory _SubmitInboxPageRequest.fromJson(Map<String, dynamic> json) => _$SubmitInboxPageRequestFromJson(json);
 
 @override final  String pageId;
-/// The page's `updatedAt` as the user saw it, null for a page never
-/// updated. A page Sesori has updated since answers
-/// [PageSubmitResult.changed], so answers apply only to what the user saw.
-@override final  int? revision;
+/// The page's [SesoriInboxPage.revision] as the user saw it. A page Sesori
+/// has changed since answers [PageSubmitResult.changed], so answers apply
+/// only to what the user saw.
+@override final  int revision;
  final  List<PageAnswer> _answers;
 @override List<PageAnswer> get answers {
   if (_answers is EqualUnmodifiableListView) return _answers;
@@ -1683,7 +1690,7 @@ abstract mixin class _$SubmitInboxPageRequestCopyWith<$Res> implements $SubmitIn
   factory _$SubmitInboxPageRequestCopyWith(_SubmitInboxPageRequest value, $Res Function(_SubmitInboxPageRequest) _then) = __$SubmitInboxPageRequestCopyWithImpl;
 @override @useResult
 $Res call({
- String pageId, int? revision, List<PageAnswer> answers, String? note
+ String pageId, int revision, List<PageAnswer> answers, String? note
 });
 
 
@@ -1700,11 +1707,11 @@ class __$SubmitInboxPageRequestCopyWithImpl<$Res>
 
 /// Create a copy of SubmitInboxPageRequest
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? pageId = null,Object? revision = freezed,Object? answers = null,Object? note = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? pageId = null,Object? revision = null,Object? answers = null,Object? note = freezed,}) {
   return _then(_SubmitInboxPageRequest(
 pageId: null == pageId ? _self.pageId : pageId // ignore: cast_nullable_to_non_nullable
-as String,revision: freezed == revision ? _self.revision : revision // ignore: cast_nullable_to_non_nullable
-as int?,answers: null == answers ? _self._answers : answers // ignore: cast_nullable_to_non_nullable
+as String,revision: null == revision ? _self.revision : revision // ignore: cast_nullable_to_non_nullable
+as int,answers: null == answers ? _self._answers : answers // ignore: cast_nullable_to_non_nullable
 as List<PageAnswer>,note: freezed == note ? _self.note : note // ignore: cast_nullable_to_non_nullable
 as String?,
   ));

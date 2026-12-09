@@ -1,5 +1,5 @@
 import "package:freezed_annotation/freezed_annotation.dart";
-import "package:sesori_shared/sesori_shared.dart" show PageAnswer, PendingPage, SesoriInboxPriority;
+import "package:sesori_shared/sesori_shared.dart" show PageAnswer, PageSection, PendingPage, SesoriInboxPriority;
 
 part "question_page.freezed.dart";
 part "question_page.g.dart";
@@ -22,6 +22,10 @@ final class const QuestionPage({
 
   /// When Sesori last replaced its content; null if it never did.
   required final DateTime? updatedAt,
+
+  /// Counts the changes to its content, 0 as filed; a submit must name the
+  /// current one.
+  required final int revision,
   required final QuestionPageState state,
 });
 
@@ -75,4 +79,11 @@ enum QuestionPageExtension() {
   opened,
   settled,
   missing,
+
+  /// The page changed after the added sections were checked against it.
+  changed,
 }
+
+/// What replacing a page's content did: the [page] now, and the [replaced]
+/// sections it showed before, whose images nothing shows any more.
+typedef QuestionPageReplacement = ({QuestionPage page, List<PageSection> replaced});

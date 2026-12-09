@@ -48,6 +48,7 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
       settledAt: null,
       notifiedAt: null,
       updatedAt: null,
+      revision: 0,
     );
     await _dao.insertPage(row: row);
     return _fromRow(row: row);
@@ -85,16 +86,24 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
     await _dao.markNotified(ids: ids, notifiedAt: _clock.now().millisecondsSinceEpoch);
   }
 
-  /// Appends [sections] to page [id] while it is pending and unopened.
-  Future<QuestionPageExtension> addSections({required String id, required List<PageSection> sections}) {
+  /// Appends [sections] to page [id] while it is pending, unopened and still
+  /// at [revision], the content [sections] were checked against, and moves
+  /// it to the next revision.
+  Future<QuestionPageExtension> addSections({
+    required String id,
+    required int revision,
+    required List<PageSection> sections,
+  }) {
     return _dao.transaction(() async {
       final row = await _dao.getPage(id: id);
       if (row == null) return QuestionPageExtension.missing;
       if (row.status != SesoriQuestionPageStatus.pending) return QuestionPageExtension.settled;
       if (row.openedAt != null) return QuestionPageExtension.opened;
+      if (row.revision != revision) return QuestionPageExtension.changed;
       final current = row.pageJson;
       final replaced = await _dao.replaceUnopenedPage(
         id: id,
+        revision: revision,
         page: PendingPage(
           id: current.id,
           sessionId: current.sessionId,
@@ -115,9 +124,10 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
   }
 
   /// Replaces the title, intro and sections of the pending page [id], even
-  /// once opened, and marks it updated. Returns the page, or null when it is
-  /// missing or no longer pending.
-  Future<QuestionPage?> replace({
+  /// once opened, marks it updated and moves it to the next revision. Returns
+  /// the page with the sections it replaced, read in the same transaction, or
+  /// null when it is missing or no longer pending.
+  Future<QuestionPageReplacement?> replace({
     required String id,
     required String title,
     required String? intro,
@@ -129,6 +139,7 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
       final current = row.pageJson;
       final replaced = await _dao.replacePendingPage(
         id: id,
+        revision: row.revision,
         page: PendingPage(
           id: current.id,
           sessionId: current.sessionId,
@@ -141,26 +152,26 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
       );
       if (!replaced) return null;
       return switch (await _dao.getPage(id: id)) {
-        final row? => _fromRow(row: row),
+        final updated? => (page: _fromRow(row: updated), replaced: current.sections),
         null => null,
       };
     });
   }
 
   /// Answers the pending page [id] while its content is still at [revision],
-  /// the [QuestionPage.updatedAt] the user answered, and returns it. Null when
+  /// the [QuestionPage.revision] the user answered, and returns it. Null when
   /// the page is missing, already settled or changed since, so of concurrent
   /// settles only one wins and answers never land on content the user did
   /// not see.
   Future<QuestionPage?> answer({
     required String id,
-    required DateTime? revision,
+    required int revision,
     required List<PageAnswer> answers,
     required String? note,
   }) async {
     final row = await _dao.answerPendingAt(
       id: id,
-      revision: revision?.millisecondsSinceEpoch,
+      revision: revision,
       outcomeJson: jsonEncode(QuestionPageAnswers(answers: answers, note: note).toJson()),
       settledAt: _clock.now().millisecondsSinceEpoch,
     );
@@ -218,6 +229,7 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
         final updatedAt? => _time(updatedAt),
         null => null,
       },
+      revision: row.revision,
       state: _state(row: row),
     );
   }

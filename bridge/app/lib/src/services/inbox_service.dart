@@ -36,9 +36,15 @@ enum InboxRefusal() {
 
   /// The page is no longer waiting: answered, rejected or withdrawn.
   pageSettled,
+
+  /// The page changed while the added questions were checked against it.
+  pageChanged,
   titleTooLong,
   detailsTooLong,
   reasonTooLong,
+
+  /// The user's reject note is too long.
+  noteTooLong,
 }
 
 class const InboxRefusedException({required final InboxRefusal reason}) implements Exception {
@@ -88,6 +94,7 @@ class InboxService({
   static const int maxTodoTitleLength = PageDraftService.maxTitleLength;
   static const int maxTodoDetailsLength = 16000;
   static const int maxWithdrawReasonLength = PageDraftService.maxTitleLength;
+  static const int maxRejectNoteLength = 4000;
 
   /// How many settled items of each kind [inbox] returns.
   static const int settledLimit = 50;
@@ -165,7 +172,9 @@ class InboxService({
     }
     final QuestionPageExtension extension;
     try {
-      extension = await _pages.addSections(id: pageId, sections: composed.sections);
+      // Appends only to the revision [composed] was checked against, so its
+      // ids stay unique even when the page changed meanwhile.
+      extension = await _pages.addSections(id: pageId, revision: page.revision, sections: composed.sections);
     } on Object {
       await _pageDrafts.discard(composed: composed);
       rethrow;
@@ -182,8 +191,10 @@ class InboxService({
         refusal = InboxRefusal.pageSettled;
       case QuestionPageExtension.missing:
         refusal = InboxRefusal.unknownPage;
+      case QuestionPageExtension.changed:
+        refusal = InboxRefusal.pageChanged;
     }
-    // The user opened or answered the page while its images were copied.
+    // The page changed, was opened or settled while its images were copied.
     await _pageDrafts.discard(composed: composed);
     throw InboxRefusedException(reason: refusal);
   }
@@ -205,21 +216,28 @@ class InboxService({
       case final PageComposed result:
         composed = result;
     }
-    final QuestionPage? updated;
+    final QuestionPageReplacement? replacement;
     try {
-      updated = await _pages.replace(id: pageId, title: draft.title, intro: draft.intro, sections: composed.sections);
+      replacement = await _pages.replace(
+        id: pageId,
+        title: draft.title,
+        intro: draft.intro,
+        sections: composed.sections,
+      );
     } on Object {
       await _pageDrafts.discard(composed: composed);
       rethrow;
     }
-    if (updated == null) {
+    if (replacement == null) {
       // The user settled the page while its images were copied; the stored
       // page keeps its own images.
       await _pageDrafts.discard(composed: composed);
       throw const InboxRefusedException(reason: InboxRefusal.pageSettled);
     }
-    // The new content has its own copies; the replaced content's are unused.
-    await _pageDrafts.discardStored(sections: page.page.sections);
+    final (page: updated, :replaced) = replacement;
+    // The new content has its own copies; the content it replaced, read in
+    // the same transaction, leaves its copies unused.
+    await _pageDrafts.discardStored(sections: replaced);
     Log.i("Sesori updated question page $pageId");
     // Count listeners also reload open inboxes, which then show the new content.
     await _emitCounts(profileId: updated.profileId);
@@ -305,21 +323,20 @@ class InboxService({
     return true;
   }
 
-  /// The user submitted page [pageId] as they saw it at [revision], its
-  /// `updatedAt`. Unlike an agent's page, required questions may be left
-  /// unanswered. A page Sesori updated since is refused as changed, so answers
-  /// never apply to content the user did not see. Null when there is no such
-  /// page.
+  /// The user submitted page [pageId] as they saw it at [revision]. Unlike an
+  /// agent's page, required questions may be left unanswered. A page Sesori
+  /// updated or added to since is refused as changed, so answers never apply
+  /// to content the user did not see. Null when there is no such page.
   Future<PageSubmitResult?> submitPage({
     required String pageId,
-    required int? revision,
+    required int revision,
     required List<PageAnswer> answers,
     required String? note,
   }) async {
     final page = await _pages.find(id: pageId);
     if (page == null) return null;
     if (page.state is! QuestionPagePending) return const PageSubmitAlreadySettled();
-    if (page.updatedAt?.millisecondsSinceEpoch != revision) return const PageSubmitChanged();
+    if (page.revision != revision) return const PageSubmitChanged();
     final invalid = _validator.invalidQuestionIds(
       page: page.page,
       answers: answers,
@@ -328,7 +345,7 @@ class InboxService({
     if (invalid.isNotEmpty) return PageSubmitInvalid(questionIds: invalid);
     // Settles only at the revision validated above, so a concurrent update
     // or settle makes this write miss instead of mixing two revisions.
-    final answered = await _pages.answer(id: pageId, revision: page.updatedAt, answers: answers, note: note);
+    final answered = await _pages.answer(id: pageId, revision: revision, answers: answers, note: note);
     if (answered == null) {
       return switch (await _pages.find(id: pageId)) {
         QuestionPage(state: QuestionPagePending()) => const PageSubmitChanged(),
@@ -342,12 +359,18 @@ class InboxService({
     return const PageSubmitAccepted();
   }
 
-  /// The user rejected the whole page [pageId], with an optional [note]: no
-  /// answers are applied, and Sesori is told. Null when there is no such
-  /// page.
+  /// The user rejected the whole page [pageId], with an optional [note] of at
+  /// most [maxRejectNoteLength] characters once trimmed; a blank note counts
+  /// as none. No answers are applied, and Sesori is told. Null when there is
+  /// no such page.
   Future<PageSubmitResult?> rejectPage({required String pageId, required String? note}) async {
+    final trimmed = note?.trim();
+    final checkedNote = trimmed == null || trimmed.isEmpty ? null : trimmed;
+    if (checkedNote != null && checkedNote.length > maxRejectNoteLength) {
+      throw const InboxRefusedException(reason: InboxRefusal.noteTooLong);
+    }
     if (await _pages.find(id: pageId) == null) return null;
-    final rejected = await _pages.reject(id: pageId, note: note);
+    final rejected = await _pages.reject(id: pageId, note: checkedNote);
     if (rejected == null) return const PageSubmitAlreadySettled();
     Log.i("Question page $pageId was rejected");
     await _emitCounts(profileId: rejected.profileId);

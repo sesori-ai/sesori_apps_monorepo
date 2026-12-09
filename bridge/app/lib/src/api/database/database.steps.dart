@@ -11225,6 +11225,7 @@ final class Schema39 extends i0.VersionedSchema {
         _column_111,
         _column_129,
         _column_136,
+        _column_137,
       ],
       attachedDatabase: database,
     ),
@@ -11385,6 +11386,8 @@ class Shape48 extends i0.VersionedTable {
       columnsByName['notified_at']! as i1.GeneratedColumn<int>;
   i1.GeneratedColumn<int> get updatedAt =>
       columnsByName['updated_at']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get revision =>
+      columnsByName['revision']! as i1.GeneratedColumn<int>;
 }
 
 i1.GeneratedColumn<int> _column_136(String aliasedName) =>
@@ -11394,6 +11397,15 @@ i1.GeneratedColumn<int> _column_136(String aliasedName) =>
       true,
       type: i1.DriftSqlType.int,
       $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<int> _column_137(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'revision',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NOT NULL DEFAULT 0',
+      defaultValue: const i1.CustomExpression('0'),
     );
 i0.MigrationStepWithVersion migrationSteps({
   required Future<void> Function(i1.Migrator m, Schema2 schema) from1To2,

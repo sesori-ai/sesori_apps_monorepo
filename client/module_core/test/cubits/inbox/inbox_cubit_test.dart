@@ -53,6 +53,7 @@ SesoriInboxPage _page({
   createdAt: createdAt,
   openedAt: null,
   updatedAt: null,
+  revision: 0,
   state: state,
 );
 
@@ -237,7 +238,7 @@ void main() {
       when(
         () => inboxRepository.submitPage(
           pageId: "normal-old",
-          revision: null,
+          revision: 0,
           answers: any(named: "answers"),
           note: null,
         ),
@@ -258,7 +259,7 @@ void main() {
       final answers = verify(
         () => inboxRepository.submitPage(
           pageId: "normal-old",
-          revision: null,
+          revision: 0,
           answers: captureAny(named: "answers"),
           note: null,
         ),

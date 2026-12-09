@@ -40,14 +40,15 @@ const _page = PendingPage(
   ],
 );
 
-SesoriInboxPage _entry({required int? openedAt, required SesoriInboxPageState state, int? updatedAt}) =>
+SesoriInboxPage _entry({required int? openedAt, required SesoriInboxPageState state, int revision = 0}) =>
     SesoriInboxPage(
       page: _page,
       priority: SesoriInboxPriority.normal,
       forAgent: null,
       createdAt: 1,
       openedAt: openedAt,
-      updatedAt: updatedAt,
+      updatedAt: null,
+      revision: revision,
       state: state,
     );
 
@@ -94,6 +95,7 @@ void main() {
         createdAt: 1,
         openedAt: 2,
         updatedAt: null,
+        revision: 0,
         state: SesoriInboxPageState.pending(),
       ),
     ];
@@ -141,7 +143,7 @@ void main() {
   });
 
   test("sends only the answered questions, in page order, with the note and the version shown", () async {
-    inboxHas(pages: [_entry(openedAt: 2, updatedAt: 7, state: const SesoriInboxPageState.pending())]);
+    inboxHas(pages: [_entry(openedAt: 2, revision: 7, state: const SesoriInboxPageState.pending())]);
     await source.lookup();
     when(
       () => repository.submitPage(

@@ -56,6 +56,11 @@ class SesoriQuestionPagesTable() extends Table {
   /// for a page it never updated.
   IntColumn get updatedAt => integer().nullable()();
 
+  /// Counts the changes to the page's content: 0 as filed, then bumped in
+  /// the same write by every update and every addition. A submit names the
+  /// revision the user saw and settles only while it is still current.
+  IntColumn get revision => integer().withDefault(const Constant(0))();
+
   @override
   Set<Column> get primaryKey => {id};
 

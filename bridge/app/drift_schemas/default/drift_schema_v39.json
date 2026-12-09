@@ -2419,6 +2419,16 @@
             "default_dart": null,
             "default_client_dart": null,
             "dsl_features": []
+          },
+          {
+            "name": "revision",
+            "getter_name": "revision",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": "const CustomExpression('0')",
+            "default_client_dart": null,
+            "dsl_features": []
           }
         ],
         "is_virtual": false,
@@ -3375,7 +3385,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"sesori_question_pages\" (\"id\" TEXT NOT NULL, \"profile_id\" TEXT NOT NULL REFERENCES sesori_profiles (id) ON DELETE CASCADE, \"page_json\" TEXT NOT NULL, \"priority\" TEXT NOT NULL, \"for_agent_id\" TEXT NULL REFERENCES sesori_agents (id) ON DELETE SET NULL, \"status\" TEXT NOT NULL, \"outcome_json\" TEXT NULL, \"created_at\" INTEGER NOT NULL, \"opened_at\" INTEGER NULL, \"settled_at\" INTEGER NULL, \"notified_at\" INTEGER NULL, \"updated_at\" INTEGER NULL, PRIMARY KEY (\"id\"), CHECK ((status = 'pending') = (outcome_json IS NULL)), CHECK ((status = 'pending') = (settled_at IS NULL))) WITHOUT ROWID;"
+          "sql": "CREATE TABLE IF NOT EXISTS \"sesori_question_pages\" (\"id\" TEXT NOT NULL, \"profile_id\" TEXT NOT NULL REFERENCES sesori_profiles (id) ON DELETE CASCADE, \"page_json\" TEXT NOT NULL, \"priority\" TEXT NOT NULL, \"for_agent_id\" TEXT NULL REFERENCES sesori_agents (id) ON DELETE SET NULL, \"status\" TEXT NOT NULL, \"outcome_json\" TEXT NULL, \"created_at\" INTEGER NOT NULL, \"opened_at\" INTEGER NULL, \"settled_at\" INTEGER NULL, \"notified_at\" INTEGER NULL, \"updated_at\" INTEGER NULL, \"revision\" INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (\"id\"), CHECK ((status = 'pending') = (outcome_json IS NULL)), CHECK ((status = 'pending') = (settled_at IS NULL))) WITHOUT ROWID;"
         }
       ]
     },

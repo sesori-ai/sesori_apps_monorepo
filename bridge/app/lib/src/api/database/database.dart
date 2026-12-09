@@ -473,9 +473,11 @@ class AppDatabase(super.e) extends _$AppDatabase {
         await m.createIndex(schema.idxSesoriDutiesProfile);
       },
       from38To39: (m, schema) async {
-        // A new nullable column: no page was updated before v39. The withdrawn
-        // and rejected statuses need no change, as the status is free text.
+        // No page was changed before v39, so every page starts at revision 0
+        // with no update stamp. The withdrawn and rejected statuses need no
+        // change, as the status is free text.
         await m.addColumn(schema.sesoriQuestionPages, schema.sesoriQuestionPages.updatedAt);
+        await m.addColumn(schema.sesoriQuestionPages, schema.sesoriQuestionPages.revision);
       },
     ),
     beforeOpen: (details) async {

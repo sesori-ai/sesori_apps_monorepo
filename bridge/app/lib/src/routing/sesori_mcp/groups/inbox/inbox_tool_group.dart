@@ -161,9 +161,14 @@ class InboxToolGroup({required final InboxService _inbox}) implements SesoriTool
       InboxRefusal.pageSettled =>
         "That page no longer waits: the user answered or rejected it, or it was withdrawn. File a new page with "
             "file_question_page if you still need to ask.",
+      InboxRefusal.pageChanged =>
+        "That page changed while your questions were added, so none were. Check it with list_question_pages and "
+            "add them again.",
       InboxRefusal.titleTooLong => "title is longer than ${InboxService.maxTodoTitleLength} characters.",
       InboxRefusal.detailsTooLong => "details is longer than ${InboxService.maxTodoDetailsLength} characters.",
       InboxRefusal.reasonTooLong => "reason is longer than ${InboxService.maxWithdrawReasonLength} characters.",
+      // Only the user's reject route refuses a note; no tool takes one.
+      InboxRefusal.noteTooLong => "note is longer than ${InboxService.maxRejectNoteLength} characters.",
     };
   }
 }

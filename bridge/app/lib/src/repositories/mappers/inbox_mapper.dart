@@ -22,6 +22,7 @@ extension QuestionPageMapper on QuestionPage {
     createdAt: createdAt.millisecondsSinceEpoch,
     openedAt: openedAt?.millisecondsSinceEpoch,
     updatedAt: updatedAt?.millisecondsSinceEpoch,
+    revision: revision,
     state: switch (state) {
       QuestionPagePending() => const SesoriInboxPageState.pending(),
       QuestionPageAnswered(:final answers, :final settledAt) => SesoriInboxPageState.answered(

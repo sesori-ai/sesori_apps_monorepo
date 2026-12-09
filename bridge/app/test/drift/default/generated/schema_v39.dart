@@ -8611,6 +8611,7 @@ mixin SesoriQuestionPagesToColumns
   int? get settledAt;
   int? get notifiedAt;
   int? get updatedAt;
+  int get revision;
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -8638,6 +8639,7 @@ mixin SesoriQuestionPagesToColumns
     if (!nullToAbsent || updatedAt != null) {
       map['updated_at'] = Variable<int>(updatedAt);
     }
+    map['revision'] = Variable<int>(revision);
     return map;
   }
 }
@@ -8745,6 +8747,15 @@ class SesoriQuestionPages extends Table
     requiredDuringInsert: false,
     $customConstraints: 'NULL',
   );
+  late final GeneratedColumn<int> revision = GeneratedColumn<int>(
+    'revision',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT 0',
+    defaultValue: const CustomExpression('0'),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -8759,6 +8770,7 @@ class SesoriQuestionPages extends Table
     settledAt,
     notifiedAt,
     updatedAt,
+    revision,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -8822,6 +8834,10 @@ class SesoriQuestionPages extends Table
         DriftSqlType.int,
         data['${effectivePrefix}updated_at'],
       ),
+      revision: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}revision'],
+      )!,
     );
   }
 
@@ -8868,6 +8884,8 @@ class SesoriQuestionPagesData extends DataClass
   final int? notifiedAt;
   @override
   final int? updatedAt;
+  @override
+  final int revision;
   const SesoriQuestionPagesData({
     required this.id,
     required this.profileId,
@@ -8881,6 +8899,7 @@ class SesoriQuestionPagesData extends DataClass
     this.settledAt,
     this.notifiedAt,
     this.updatedAt,
+    required this.revision,
   });
   SesoriQuestionPagesCompanion toCompanion(bool nullToAbsent) {
     return SesoriQuestionPagesCompanion(
@@ -8908,6 +8927,7 @@ class SesoriQuestionPagesData extends DataClass
       updatedAt: updatedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(updatedAt),
+      revision: Value(revision),
     );
   }
 
@@ -8929,6 +8949,7 @@ class SesoriQuestionPagesData extends DataClass
       settledAt: serializer.fromJson<int?>(json['settledAt']),
       notifiedAt: serializer.fromJson<int?>(json['notifiedAt']),
       updatedAt: serializer.fromJson<int?>(json['updatedAt']),
+      revision: serializer.fromJson<int>(json['revision']),
     );
   }
   @override
@@ -8947,6 +8968,7 @@ class SesoriQuestionPagesData extends DataClass
       'settledAt': serializer.toJson<int?>(settledAt),
       'notifiedAt': serializer.toJson<int?>(notifiedAt),
       'updatedAt': serializer.toJson<int?>(updatedAt),
+      'revision': serializer.toJson<int>(revision),
     };
   }
 
@@ -8963,6 +8985,7 @@ class SesoriQuestionPagesData extends DataClass
     Value<int?> settledAt = const Value.absent(),
     Value<int?> notifiedAt = const Value.absent(),
     Value<int?> updatedAt = const Value.absent(),
+    int? revision,
   }) => SesoriQuestionPagesData(
     id: id ?? this.id,
     profileId: profileId ?? this.profileId,
@@ -8976,6 +8999,7 @@ class SesoriQuestionPagesData extends DataClass
     settledAt: settledAt.present ? settledAt.value : this.settledAt,
     notifiedAt: notifiedAt.present ? notifiedAt.value : this.notifiedAt,
     updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
+    revision: revision ?? this.revision,
   );
   SesoriQuestionPagesData copyWithCompanion(SesoriQuestionPagesCompanion data) {
     return SesoriQuestionPagesData(
@@ -8997,6 +9021,7 @@ class SesoriQuestionPagesData extends DataClass
           ? data.notifiedAt.value
           : this.notifiedAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      revision: data.revision.present ? data.revision.value : this.revision,
     );
   }
 
@@ -9014,7 +9039,8 @@ class SesoriQuestionPagesData extends DataClass
           ..write('openedAt: $openedAt, ')
           ..write('settledAt: $settledAt, ')
           ..write('notifiedAt: $notifiedAt, ')
-          ..write('updatedAt: $updatedAt')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('revision: $revision')
           ..write(')'))
         .toString();
   }
@@ -9033,6 +9059,7 @@ class SesoriQuestionPagesData extends DataClass
     settledAt,
     notifiedAt,
     updatedAt,
+    revision,
   );
   @override
   bool operator ==(Object other) =>
@@ -9049,7 +9076,8 @@ class SesoriQuestionPagesData extends DataClass
           other.openedAt == this.openedAt &&
           other.settledAt == this.settledAt &&
           other.notifiedAt == this.notifiedAt &&
-          other.updatedAt == this.updatedAt);
+          other.updatedAt == this.updatedAt &&
+          other.revision == this.revision);
 }
 
 class SesoriQuestionPagesCompanion
@@ -9066,6 +9094,7 @@ class SesoriQuestionPagesCompanion
   final Value<int?> settledAt;
   final Value<int?> notifiedAt;
   final Value<int?> updatedAt;
+  final Value<int> revision;
   const SesoriQuestionPagesCompanion({
     this.id = const Value.absent(),
     this.profileId = const Value.absent(),
@@ -9079,6 +9108,7 @@ class SesoriQuestionPagesCompanion
     this.settledAt = const Value.absent(),
     this.notifiedAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
+    this.revision = const Value.absent(),
   });
   SesoriQuestionPagesCompanion.insert({
     required String id,
@@ -9093,6 +9123,7 @@ class SesoriQuestionPagesCompanion
     this.settledAt = const Value.absent(),
     this.notifiedAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
+    this.revision = const Value.absent(),
   }) : id = Value(id),
        profileId = Value(profileId),
        pageJson = Value(pageJson),
@@ -9112,6 +9143,7 @@ class SesoriQuestionPagesCompanion
     Expression<int>? settledAt,
     Expression<int>? notifiedAt,
     Expression<int>? updatedAt,
+    Expression<int>? revision,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -9126,6 +9158,7 @@ class SesoriQuestionPagesCompanion
       if (settledAt != null) 'settled_at': settledAt,
       if (notifiedAt != null) 'notified_at': notifiedAt,
       if (updatedAt != null) 'updated_at': updatedAt,
+      if (revision != null) 'revision': revision,
     });
   }
 
@@ -9142,6 +9175,7 @@ class SesoriQuestionPagesCompanion
     Value<int?>? settledAt,
     Value<int?>? notifiedAt,
     Value<int?>? updatedAt,
+    Value<int>? revision,
   }) {
     return SesoriQuestionPagesCompanion(
       id: id ?? this.id,
@@ -9156,6 +9190,7 @@ class SesoriQuestionPagesCompanion
       settledAt: settledAt ?? this.settledAt,
       notifiedAt: notifiedAt ?? this.notifiedAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      revision: revision ?? this.revision,
     );
   }
 
@@ -9198,6 +9233,9 @@ class SesoriQuestionPagesCompanion
     if (updatedAt.present) {
       map['updated_at'] = Variable<int>(updatedAt.value);
     }
+    if (revision.present) {
+      map['revision'] = Variable<int>(revision.value);
+    }
     return map;
   }
 
@@ -9215,7 +9253,8 @@ class SesoriQuestionPagesCompanion
           ..write('openedAt: $openedAt, ')
           ..write('settledAt: $settledAt, ')
           ..write('notifiedAt: $notifiedAt, ')
-          ..write('updatedAt: $updatedAt')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('revision: $revision')
           ..write(')'))
         .toString();
   }

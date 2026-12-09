@@ -97,7 +97,7 @@ class PendingPageCubit({
         case PageSubmitAccepted():
           _settleHere(from: current, action: PageAction.submit);
         case PageSubmitAlreadySettled():
-          _settle(page: current.page, draft: current.draft, reason: PageReadOnlyReason.answeredElsewhere);
+          await _settledElsewhere(from: current);
         case PageSubmitInvalid(:final questionIds):
           emit(
             _editing(
@@ -182,12 +182,11 @@ class PendingPageCubit({
     }
   }
 
-  /// After a failed submit or dismiss, the page may have settled meanwhile (the
-  /// bridge refuses a settled page), and a reconnect during the request was not
-  /// acted on, so look again before showing [failure]. The page stays
-  /// submitting until then, so a page settled elsewhere turns read-only
-  /// without flashing the failure first.
-  /// Looks the page up again, showing [feedback] on what it finds.
+  /// Looks the page up again, showing [feedback] on what it finds. After a
+  /// failed submit or dismiss the page may have settled meanwhile (the bridge
+  /// refuses a settled page), and a reconnect during the request was not
+  /// acted on. The page stays submitting until then, so a page settled
+  /// elsewhere turns read-only without flashing the feedback first.
   Future<void> _recover({required PageEditing from, required PageFeedback feedback}) async {
     final failed = _editing(from: from, feedback: feedback);
     try {
@@ -201,6 +200,32 @@ class PendingPageCubit({
       logw("Failed to look page ${_source.pageId} up again", error);
       emit(failed);
     }
+  }
+
+  /// The bridge refused the submit because the page settled elsewhere: look
+  /// it up to show how, since it may have been answered, dismissed or
+  /// withdrawn. Without a settled lookup, it reads as answered elsewhere.
+  Future<void> _settledElsewhere({required PageEditing from}) async {
+    try {
+      final response = await _source.lookup();
+      if (isClosed) return;
+      switch (response) {
+        case PageLookupAnswered() || PageLookupDismissed() || PageLookupMissing():
+          if (_afterLookup(response: response, current: from) case final next?) {
+            emit(next);
+            return;
+          }
+        // The lookup has not caught up with the settle the bridge reported.
+        case PageLookupPending() || PageLookupUnknown():
+          break;
+      }
+      // ApiError is an expected transport failure despite extending Error.
+      // ignore: avoid_catching_errors
+    } on ApiError catch (error) {
+      if (isClosed) return;
+      logw("Failed to look page ${_source.pageId} up after it settled elsewhere", error);
+    }
+    _settle(page: from.page, draft: from.draft, reason: PageReadOnlyReason.answeredElsewhere);
   }
 
   /// A reconnect may have missed the page settling, so an open page asks again.

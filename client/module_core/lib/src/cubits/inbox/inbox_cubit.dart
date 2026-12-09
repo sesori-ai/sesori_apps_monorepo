@@ -77,7 +77,7 @@ class InboxCubit({
     ];
     final response = await _inboxRepository.submitPage(
       pageId: pageId,
-      revision: page.updatedAt,
+      revision: page.revision,
       answers: answers,
       note: null,
     );

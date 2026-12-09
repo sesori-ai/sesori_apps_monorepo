@@ -34,6 +34,7 @@ SesoriInboxPage _page({
   createdAt: DateTime.now().millisecondsSinceEpoch,
   openedAt: null,
   updatedAt: null,
+  revision: 0,
   state: state,
 );
 

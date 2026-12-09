@@ -46,6 +46,7 @@ _SesoriInboxPage _$SesoriInboxPageFromJson(Map json) => _SesoriInboxPage(
   createdAt: (json['createdAt'] as num).toInt(),
   openedAt: (json['openedAt'] as num?)?.toInt(),
   updatedAt: (json['updatedAt'] as num?)?.toInt(),
+  revision: (json['revision'] as num).toInt(),
   state: SesoriInboxPageState.fromJson(
     Map<String, dynamic>.from(json['state'] as Map),
   ),
@@ -59,6 +60,7 @@ Map<String, dynamic> _$SesoriInboxPageToJson(_SesoriInboxPage instance) =>
       'createdAt': instance.createdAt,
       'openedAt': ?instance.openedAt,
       'updatedAt': ?instance.updatedAt,
+      'revision': instance.revision,
       'state': instance.state.toJson(),
     };
 
@@ -218,7 +220,7 @@ Map<String, dynamic> _$OpenInboxPageRequestToJson(
 _SubmitInboxPageRequest _$SubmitInboxPageRequestFromJson(Map json) =>
     _SubmitInboxPageRequest(
       pageId: json['pageId'] as String,
-      revision: (json['revision'] as num?)?.toInt(),
+      revision: (json['revision'] as num).toInt(),
       answers: (json['answers'] as List<dynamic>)
           .map((e) => PageAnswer.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList(),
@@ -229,7 +231,7 @@ Map<String, dynamic> _$SubmitInboxPageRequestToJson(
   _SubmitInboxPageRequest instance,
 ) => <String, dynamic>{
   'pageId': instance.pageId,
-  'revision': ?instance.revision,
+  'revision': instance.revision,
   'answers': instance.answers.map((e) => e.toJson()).toList(),
   'note': ?instance.note,
 };

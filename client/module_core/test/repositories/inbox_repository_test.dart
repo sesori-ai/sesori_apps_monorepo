@@ -22,6 +22,7 @@ SesoriInboxPage _page({required String id, required SesoriInboxPageState state})
   createdAt: 1,
   openedAt: null,
   updatedAt: null,
+  revision: 0,
   state: state,
 );
 

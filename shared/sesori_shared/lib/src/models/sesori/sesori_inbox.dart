@@ -63,6 +63,10 @@ sealed class SesoriInboxPage with _$SesoriInboxPage {
     /// When Sesori last replaced the page's content, in UTC milliseconds. Null
     /// for a page Sesori never updated.
     required int? updatedAt,
+
+    /// Counts the changes to the page's content, 0 as filed: every update and
+    /// every added question moves it on. A submit sends the one it shows.
+    required int revision,
     required SesoriInboxPageState state,
   }) = _SesoriInboxPage;
 
@@ -163,10 +167,10 @@ sealed class SubmitInboxPageRequest with _$SubmitInboxPageRequest {
   const factory({
     required String pageId,
 
-    /// The page's `updatedAt` as the user saw it, null for a page never
-    /// updated. A page Sesori has updated since answers
-    /// [PageSubmitResult.changed], so answers apply only to what the user saw.
-    required int? revision,
+    /// The page's [SesoriInboxPage.revision] as the user saw it. A page Sesori
+    /// has changed since answers [PageSubmitResult.changed], so answers apply
+    /// only to what the user saw.
+    required int revision,
     required List<PageAnswer> answers,
     required String? note,
   }) = _SubmitInboxPageRequest;

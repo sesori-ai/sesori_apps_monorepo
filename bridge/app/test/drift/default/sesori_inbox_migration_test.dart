@@ -26,7 +26,7 @@ void main() {
     expect(profiles.read<int>("c"), 1);
   });
 
-  test("v38 to v39 adds the updated stamp to question pages and keeps the pages", () async {
+  test("v38 to v39 adds the updated stamp and revision to question pages and keeps the pages", () async {
     final verifier = SchemaVerifier(GeneratedHelper());
     final schema = await verifier.schemaAt(38);
     schema.rawDatabase.execute(
@@ -44,8 +44,11 @@ void main() {
     await verifier.migrateAndValidate(database, 39, options: const ValidationOptions(validateDropped: true));
 
     // Raw reads, so later versions adding columns do not break this test.
-    final page = await database.customSelect("SELECT status, updated_at FROM sesori_question_pages").getSingle();
+    final page = await database
+        .customSelect("SELECT status, updated_at, revision FROM sesori_question_pages")
+        .getSingle();
     expect(page.read<String>("status"), "pending");
     expect(page.read<int?>("updated_at"), isNull);
+    expect(page.read<int>("revision"), 0);
   });
 }

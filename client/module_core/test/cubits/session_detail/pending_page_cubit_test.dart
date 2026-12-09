@@ -226,6 +226,21 @@ void main() {
     expect(reportedEvents(), 0);
   });
 
+  test("an already settled submit looks the page up, so a page withdrawn meanwhile reads as dismissed", () async {
+    submitAnswers(const PageSubmitResult.alreadySettled());
+    final cubit = create();
+    await editing(cubit);
+    answerAll(cubit);
+    lookupAnswers(const PageLookupResponse.dismissed(page: page));
+    await cubit.submit();
+
+    final state = cubit.state as PageReadOnly;
+    expect(state.reason, PageReadOnlyReason.dismissed);
+    expect(state.draft.note, "Thanks");
+    expect(drafts.get(requestId: page.id), isNull);
+    expect(reportedEvents(), 0);
+  });
+
   test("unanswered required questions stay editable with the reason, which an answer clears", () async {
     final cubit = create();
     await editing(cubit);

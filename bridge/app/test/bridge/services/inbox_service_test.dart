@@ -56,9 +56,43 @@ PageAnswer _answer({required String questionId}) => PageAnswer(
   note: null,
 );
 
+/// Pages whose next answer or addition first lets [race] run, as if it
+/// landed between the service's checks and its write.
+class _RacingQuestionPages({required super.dao, required super.clock}) extends QuestionPageRepository {
+  Future<void> Function()? race;
+
+  Future<void> _runRace() async {
+    final pending = race;
+    race = null;
+    if (pending != null) await pending();
+  }
+
+  @override
+  Future<QuestionPage?> answer({
+    required String id,
+    required int revision,
+    required List<PageAnswer> answers,
+    required String? note,
+  }) async {
+    await _runRace();
+    return await super.answer(id: id, revision: revision, answers: answers, note: note);
+  }
+
+  @override
+  Future<QuestionPageExtension> addSections({
+    required String id,
+    required int revision,
+    required List<PageSection> sections,
+  }) async {
+    await _runRace();
+    return await super.addSections(id: id, revision: revision, sections: sections);
+  }
+}
+
 void main() {
   late AppDatabase db;
   late InboxService service;
+  late _RacingQuestionPages pages;
   late ScriptedSessionNotices notices;
   late SesoriAgent seo;
   late SesoriAgent otherAgent;
@@ -121,13 +155,14 @@ void main() {
     final profiles = await loadTestSesoriProfiles(database: db);
     final agents = await loadTestSesoriAgents(database: db);
     notices = ScriptedSessionNotices();
+    pages = _RacingQuestionPages(
+      dao: SesoriQuestionPageDao(database: db),
+      clock: ticking,
+    );
     service = InboxService(
       agents: agents,
       profiles: profiles,
-      pages: QuestionPageRepository(
-        dao: SesoriQuestionPageDao(database: db),
-        clock: ticking,
-      ),
+      pages: pages,
       todos: TodoRepository(
         dao: SesoriTodoDao(database: db),
         clock: ticking,
@@ -235,6 +270,100 @@ void main() {
     expect(await service.openPage(pageId: "question-page-missing"), isFalse);
   });
 
+  test("a one-tap answer to a page Sesori added questions to since is refused as changed", () async {
+    final pageId = await filePage(questions: [_question(id: "q1", isRequired: true)]);
+    final shown = (await service.inbox(profileId: seo.profileId)).pages.single;
+    expect(shown.revision, 0);
+
+    expect(await addQuestion(pageId: pageId, questionId: "q2"), isA<InboxPageWritten>());
+    final extended = (await service.inbox(profileId: seo.profileId)).pages.single;
+    expect(extended.revision, 1);
+    expect(extended.updatedAt, isNull, reason: "only an update marks the page updated");
+
+    expect(
+      await service.submitPage(
+        pageId: pageId,
+        revision: shown.revision,
+        answers: [_answer(questionId: "q1")],
+        note: null,
+      ),
+      const PageSubmitResult.changed(),
+    );
+    expect(
+      await service.submitPage(
+        pageId: pageId,
+        revision: extended.revision,
+        answers: [_answer(questionId: "q1")],
+        note: null,
+      ),
+      const PageSubmitResult.accepted(),
+    );
+  });
+
+  test("questions checked against a page that changes before they land are refused, not appended", () async {
+    final pageId = await filePage(questions: [_question(id: "q1", isRequired: true)]);
+    pages.race = () async {
+      expect(await addQuestion(pageId: pageId, questionId: "q2"), isA<InboxPageWritten>());
+    };
+
+    // Checked against the page without q2, so appending it would repeat the id.
+    await expectLater(
+      addQuestion(pageId: pageId, questionId: "q2"),
+      throwsA(isA<InboxRefusedException>().having((e) => e.reason, "reason", InboxRefusal.pageChanged)),
+    );
+    final page = (await service.inbox(profileId: seo.profileId)).pages.single;
+    expect(
+      [
+        for (final section in page.page.sections)
+          for (final question in section.questions) question.id,
+      ],
+      ["q1", "q2"],
+    );
+  });
+
+  test("a submit that loses a race to an update or a settle says which", () async {
+    final changedId = await filePage(questions: [_question(id: "q1", isRequired: true)]);
+    pages.race = () async {
+      final updated = await service.updatePage(
+        caller: _orchestrator,
+        pageId: changedId,
+        draft: PageDraft(
+          title: "Launch, revised",
+          intro: null,
+          sections: [
+            _section(questions: [_question(id: "q1", isRequired: false)]),
+          ],
+        ),
+      );
+      expect(updated, isA<InboxPageWritten>());
+    };
+    expect(
+      await service.submitPage(
+        pageId: changedId,
+        revision: 0,
+        answers: [_answer(questionId: "q1")],
+        note: null,
+      ),
+      const PageSubmitResult.changed(),
+    );
+    expect((await pages.find(id: changedId))?.state, isA<QuestionPagePending>());
+
+    final settledId = await filePage(questions: [_question(id: "q1", isRequired: true)]);
+    pages.race = () async {
+      expect(await service.rejectPage(pageId: settledId, note: null), const PageSubmitResult.accepted());
+    };
+    expect(
+      await service.submitPage(
+        pageId: settledId,
+        revision: 0,
+        answers: [_answer(questionId: "q1")],
+        note: null,
+      ),
+      const PageSubmitResult.alreadySettled(),
+    );
+    expect((await pages.find(id: settledId))?.state, isA<QuestionPageRejected>());
+  });
+
   test("a page can be submitted with required questions unanswered, once", () async {
     final pageId = await filePage(
       questions: [
@@ -246,7 +375,7 @@ void main() {
     expect(
       await service.submitPage(
         pageId: pageId,
-        revision: null,
+        revision: 0,
         answers: [_answer(questionId: "nope")],
         note: null,
       ),
@@ -255,18 +384,18 @@ void main() {
     expect(
       await service.submitPage(
         pageId: pageId,
-        revision: null,
+        revision: 0,
         answers: [_answer(questionId: "q1")],
         note: "later",
       ),
       const PageSubmitResult.accepted(),
     );
     expect(
-      await service.submitPage(pageId: pageId, revision: null, answers: const [], note: null),
+      await service.submitPage(pageId: pageId, revision: 0, answers: const [], note: null),
       const PageSubmitResult.alreadySettled(),
     );
     expect(
-      await service.submitPage(pageId: "question-page-missing", revision: null, answers: const [], note: null),
+      await service.submitPage(pageId: "question-page-missing", revision: 0, answers: const [], note: null),
       isNull,
     );
     await expectLater(
@@ -331,7 +460,7 @@ void main() {
     expect(
       await service.submitPage(
         pageId: pageId,
-        revision: null,
+        revision: 0,
         answers: [_answer(questionId: "q1")],
         note: null,
       ),
@@ -340,7 +469,7 @@ void main() {
     expect(
       await service.submitPage(
         pageId: pageId,
-        revision: updated.updatedAt,
+        revision: updated.revision,
         answers: [_answer(questionId: "q2")],
         note: null,
       ),
@@ -409,7 +538,7 @@ void main() {
     expect(page.state, isA<SesoriInboxPageWithdrawn>().having((s) => s.reason, "reason", "Answered in chat"));
     expect(await service.pendingPages(caller: _orchestrator), isEmpty);
     expect(
-      await service.submitPage(pageId: pageId, revision: null, answers: const [], note: null),
+      await service.submitPage(pageId: pageId, revision: 0, answers: const [], note: null),
       const PageSubmitResult.alreadySettled(),
     );
     expect(await service.rejectPage(pageId: pageId, note: null), const PageSubmitResult.alreadySettled());
@@ -596,7 +725,7 @@ void main() {
     final submit = SubmitInboxPageHandler(inbox: service);
     final submitted = await post(submit, "/inbox/page/submit", {
       "pageId": pageId,
-      "revision": null,
+      "revision": 0,
       "answers": <Object?>[],
       "note": null,
     });
@@ -634,6 +763,26 @@ void main() {
     expect(missing.status, 404);
   });
 
+  test("the reject route rejects a whole page once, trimming its note", () async {
+    final pageId = await filePage(questions: [_question(id: "q1", isRequired: true)]);
+    final reject = RejectInboxPageHandler(inbox: service);
+    Future<RelayResponse> post(Map<String, Object?> body) =>
+        reject.routeForTest(makeRequest("POST", "/inbox/page/reject", body: jsonEncode(body)));
+    PageSubmitResult resultOf(RelayResponse response) =>
+        PageSubmitResult.fromJson(jsonDecode(response.body ?? "") as Map<String, dynamic>);
+
+    expect((await post({"pageId": "", "note": null})).status, 400);
+    expect((await post({"pageId": pageId, "note": "x" * (InboxService.maxRejectNoteLength + 1)})).status, 400);
+    expect((await post({"pageId": "question-page-missing", "note": null})).status, 404);
+    final rejected = await post({"pageId": pageId, "note": "  Wrong project\n"});
+    expect(rejected.status, 200);
+    expect(resultOf(rejected), const PageSubmitAccepted());
+    expect(resultOf(await post({"pageId": pageId, "note": null})), const PageSubmitAlreadySettled());
+
+    final page = (await service.inbox(profileId: seo.profileId)).pages.single;
+    expect(page.state, isA<SesoriInboxPageRejected>().having((s) => s.note, "note", "Wrong project"));
+  });
+
   group("answers to Sesori", () {
     Future<String> fileTodo({
       required String title,
@@ -654,7 +803,7 @@ void main() {
       expect(
         await service.submitPage(
           pageId: pageId,
-          revision: null,
+          revision: 0,
           answers: [_answer(questionId: "q1")],
           note: null,
         ),
@@ -736,13 +885,14 @@ void main() {
         await service.rejectPage(pageId: withNote, note: "Wrong project"),
         const PageSubmitResult.accepted(),
       );
-      expect(await service.rejectPage(pageId: withoutNote, note: null), const PageSubmitResult.accepted());
+      // A blank note counts as none.
+      expect(await service.rejectPage(pageId: withoutNote, note: " \n "), const PageSubmitResult.accepted());
       expect(await service.rejectPage(pageId: withNote, note: null), const PageSubmitResult.alreadySettled());
       expect(await service.rejectPage(pageId: "question-page-missing", note: null), isNull);
       expect(
         await service.submitPage(
           pageId: withNote,
-          revision: null,
+          revision: 0,
           answers: [_answer(questionId: "q1")],
           note: null,
         ),

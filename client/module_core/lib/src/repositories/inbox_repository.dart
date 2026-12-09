@@ -30,10 +30,10 @@ class InboxRepository({required final InboxApi _api, required final ConnectionSe
       _api.openPage(request: OpenInboxPageRequest(pageId: pageId));
 
   /// The user's answers to page [pageId] as of [revision], the page's
-  /// `updatedAt` when the user loaded it; some answers may be missing.
+  /// revision when the user loaded it; some answers may be missing.
   Future<ApiResponse<PageSubmitResult>> submitPage({
     required String pageId,
-    required int? revision,
+    required int revision,
     required List<PageAnswer> answers,
     required String? note,
   }) => _api.submitPage(
