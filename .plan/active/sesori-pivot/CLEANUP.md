@@ -124,7 +124,8 @@ Each entry: what it is, where it lives, and why it is still needed.
   `session_fork_flow.dart` itself. Behind them in `client/module_core`:
   `SessionActionsCubit.canFork`/`forkSession`, `SessionActionService`'s fork
   capability refresh and `forkSession`, `SessionDetailCubit.forkSession`,
-  `supportsFork`/`forksMessages` in `SessionDetailLoadService`, the
+  `SessionDetailState.supportsFork` (filled from the load snapshot) and its
+  `forksMessages` getter, the
   repository/API fork call and `SessionForkResult`. They are 1.x-only: in 2.0
   each agent has one conversation, so nothing in the Sesori screens or the
   Sesori MCP tools forks. Sesori's own chat (`SesoriChatSession` on the phone,
