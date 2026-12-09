@@ -71,6 +71,10 @@ class CodexSessionService({
   /// may not have dropped the subscription. The next turn resumes them like
   /// any released thread, and a later release retries the unsubscribe.
   final Set<String> _unconfirmedUnsubscribes = {};
+
+  /// Threads with a `thread/resume` in flight. A release waits for none of
+  /// them: it skips them, so the unsubscribe never races the resume.
+  final Set<String> _resumingThreads = {};
   final Map<String, String> _threadModels = {};
   final Set<String> _announcedSubAgentThreadIds = {};
   final Set<String> _deletedSubAgentThreadIds = {};
@@ -608,22 +612,27 @@ class CodexSessionService({
     required bool force,
   }) async {
     if (!force && _loadedThreads.contains(threadId)) return null;
-    await _releasingThreads[threadId];
-    // The rollout's directory adds the thread's project config layers, whose
-    // developer_instructions the resume would otherwise replace.
-    final cwd = (await _catalogRepository.findSessionById(sessionId: threadId))?.cwd;
-    final sesoriMcp = _sesoriMcp.mint();
-    if (sesoriMcp != null) _sesoriMcp.bind(launch: sesoriMcp, backendSessionId: threadId);
-    await _loadSesoriSkills();
-    final resumed = await _connectedThreadRepository.resumeThread(
-      threadId: threadId,
-      developerInstructions: await _developerInstructions(cwd: cwd),
-      sesoriMcp: sesoriMcp,
-    );
-    _loadedThreads.add(threadId);
-    _unconfirmedUnsubscribes.remove(threadId);
-    _rememberThreadModel(threadId: threadId, model: resumed.thread.model);
-    return resumed;
+    _resumingThreads.add(threadId);
+    try {
+      await _releasingThreads[threadId];
+      // The rollout's directory adds the thread's project config layers, whose
+      // developer_instructions the resume would otherwise replace.
+      final cwd = (await _catalogRepository.findSessionById(sessionId: threadId))?.cwd;
+      final sesoriMcp = _sesoriMcp.mint();
+      if (sesoriMcp != null) _sesoriMcp.bind(launch: sesoriMcp, backendSessionId: threadId);
+      await _loadSesoriSkills();
+      final resumed = await _connectedThreadRepository.resumeThread(
+        threadId: threadId,
+        developerInstructions: await _developerInstructions(cwd: cwd),
+        sesoriMcp: sesoriMcp,
+      );
+      _loadedThreads.add(threadId);
+      _unconfirmedUnsubscribes.remove(threadId);
+      _rememberThreadModel(threadId: threadId, model: resumed.thread.model);
+      return resumed;
+    } finally {
+      _resumingThreads.remove(threadId);
+    }
   }
 
   /// The native turn [beforeMessageId] opens in [threadId], for
@@ -984,26 +993,34 @@ class CodexSessionService({
   /// Lets go of [threadId], so Codex unloads it once its own unload delay
   /// passes and other Codex apps can write to it again. The next turn resumes
   /// it, which subscribes this connection again. A refused unsubscribe leaves
-  /// the thread loaded, and an unanswered one leaves it to resume afresh;
-  /// either way a later release retries it.
+  /// the thread as it was before, and an unanswered one leaves it to resume
+  /// afresh; either way a later release retries it. A thread being resumed is
+  /// skipped.
   Future<void> releaseThread({required String threadId}) async {
     final repository = _threadRepository;
-    if (repository == null) return;
+    if (repository == null || _resumingThreads.contains(threadId)) return;
     final wasLoaded = _loadedThreads.remove(threadId);
     final wasUnconfirmed = _unconfirmedUnsubscribes.remove(threadId);
     if (!wasLoaded && !wasUnconfirmed) return;
-    final release = _unsubscribe(repository: repository, threadId: threadId);
+    final release = _unsubscribe(repository: repository, threadId: threadId, wasLoaded: wasLoaded);
     _releasingThreads[threadId] = release;
     await release;
     _releasingThreads.removeWhere((id, pending) => id == threadId && identical(pending, release));
   }
 
-  Future<void> _unsubscribe({required CodexThreadRepository repository, required String threadId}) async {
+  /// [wasLoaded] tells whether the thread was confirmed loaded before this
+  /// attempt; otherwise an earlier unsubscribe got no answer, and a refused
+  /// retry says nothing about whether that one took effect.
+  Future<void> _unsubscribe({
+    required CodexThreadRepository repository,
+    required String threadId,
+    required bool wasLoaded,
+  }) async {
     try {
       final result = await repository.unsubscribeThread(threadId: threadId);
       // A dropped connection already lost its subscription.
       if (result == CodexUnsubscribeResult.refused && identical(_threadRepository, repository)) {
-        _loadedThreads.add(threadId);
+        (wasLoaded ? _loadedThreads : _unconfirmedUnsubscribes).add(threadId);
       }
     } on Object catch (error, stackTrace) {
       Log.w("[codex] unsubscribe from idle thread $threadId got no answer", error, stackTrace);
