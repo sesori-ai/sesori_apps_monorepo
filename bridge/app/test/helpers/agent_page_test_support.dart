@@ -52,6 +52,40 @@ class RecordingSessionNotices() implements SessionNoticeService {
     return SessionNoticeOutcome.sent;
   }
 
+  /// How many times a [deliverDraft] build put its send off.
+  int waits = 0;
+
+  /// How many of the next deliveries end dropped, before they build.
+  int dropNext = 0;
+
+  /// Builds again right away on a [SessionNoticeWait], as at the session's
+  /// next idle.
+  @override
+  Future<SessionNoticeOutcome> deliverDraft({
+    required String sessionId,
+    required SessionNoticeTiming timing,
+    required Future<SessionNoticeDraft> Function() build,
+    required Future<void> Function()? onSent,
+  }) async {
+    if (dropNext > 0) {
+      dropNext--;
+      return SessionNoticeOutcome.dropped;
+    }
+    while (true) {
+      switch (await build()) {
+        case SessionNoticeSend(:final notice):
+          if (hold case final hold?) await hold;
+          delivered.add((sessionId: sessionId, notice: notice, timing: timing));
+          await onSent?.call();
+          return SessionNoticeOutcome.sent;
+        case SessionNoticeNothing():
+          return SessionNoticeOutcome.nothingToSend;
+        case SessionNoticeWait():
+          waits++;
+      }
+    }
+  }
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

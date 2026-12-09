@@ -3313,14 +3313,15 @@ void main() {
     );
     await _answerEntries(process);
     final prompt = await waitForCommand(process: process, type: "prompt");
-    await service.releaseProcess(sessionId: "one");
+    expect(await service.releaseProcess(sessionId: "one"), PluginSessionRelease.kept);
     expect(process.killed, isFalse);
 
     process.emitResponse(id: prompt.requestId, command: "prompt");
     process.emit(frame: {"type": "agent_settled"});
     await pump();
-    await service.releaseProcess(sessionId: "one");
+    expect(await service.releaseProcess(sessionId: "one"), PluginSessionRelease.released);
     expect(process.killed, isTrue);
+    expect(await service.releaseProcess(sessionId: "one"), PluginSessionRelease.notHeld);
     await service.dispose();
   });
 

@@ -1100,24 +1100,26 @@ final class ClaudeSessionService({
   /// Ends [sessionId]'s idle resident process now, as the idle reap would, so
   /// the next turn resumes it in a fresh process that lists its MCP tools
   /// again. Keeps a process that holds a turn, a queued prompt, a task or a
-  /// pending wakeup, all of which live only inside it, and one an abort or a
-  /// reap already ends. Never throws.
-  Future<void> releaseProcess({required String sessionId}) async {
-    if (_disposed || !_processes.isResident(sessionId: sessionId) || _teardownsBySession.containsKey(sessionId)) {
-      return;
-    }
+  /// pending wakeup, all of which live only inside it, and one an abort
+  /// already ends. Never throws.
+  Future<PluginSessionRelease> releaseProcess({required String sessionId}) async {
+    if (_disposed || !_processes.isResident(sessionId: sessionId)) return PluginSessionRelease.notHeld;
+    // A reap already ends it.
+    if (_teardownsBySession.containsKey(sessionId)) return PluginSessionRelease.released;
     final state = _turns[sessionId];
     if (state != null &&
         (state.keepsProcess || state.aborting != null || state.wakeupAt != null || state.queue.isNotEmpty)) {
       Log.i("[claude] kept the process of $sessionId on release: it holds work");
-      return;
+      return PluginSessionRelease.kept;
     }
     // Moving the generation on disarms the idle reap this release replaces.
     final generation = state == null ? 0 : ++state.idleGeneration;
     try {
       await _tearDownIdle(sessionId: sessionId, state: state, generation: generation);
+      return PluginSessionRelease.released;
     } on Object catch (error, stackTrace) {
       Log.w("[claude] releasing the process of $sessionId failed", error, stackTrace);
+      return _processes.isResident(sessionId: sessionId) ? PluginSessionRelease.kept : PluginSessionRelease.released;
     }
   }
 

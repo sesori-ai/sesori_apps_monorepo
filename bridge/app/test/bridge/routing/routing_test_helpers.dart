@@ -409,7 +409,8 @@ class FakeSessionRepository({
   }) async => null;
 
   @override
-  Future<void> releaseSessionProcess({required String sessionId}) => _plugin.releaseSession(sessionId: sessionId);
+  Future<PluginSessionRelease> releaseSessionProcess({required String sessionId}) =>
+      _plugin.releaseSession(sessionId: sessionId);
 
   @override
   Future<SessionMessagesSnapshot> getSessionMessages({required String sessionId}) async {

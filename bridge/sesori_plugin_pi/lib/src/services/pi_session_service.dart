@@ -1328,22 +1328,26 @@ final class PiSessionService({
 
   /// Ends [sessionId]'s idle resident process now, as the idle reap would, so
   /// the next turn starts a fresh process that lists its MCP tools again.
-  /// Keeps a process that holds work or that a reap already ends. Never
-  /// throws.
-  Future<void> releaseProcess({required String sessionId}) async {
+  /// Keeps a process that holds work. Never throws.
+  Future<PluginSessionRelease> releaseProcess({required String sessionId}) async {
     final state = _sessions[sessionId];
-    if (_disposed || state == null || state.residentGeneration == null || state.idleReap != null) return;
+    if (_disposed || state == null || state.residentGeneration == null) return PluginSessionRelease.notHeld;
+    // A reap already ends it.
+    if (state.idleReap != null) return PluginSessionRelease.released;
     if (state.hasWork) {
       Log.i("[pi] kept the process of $sessionId on release: it holds work");
-      return;
+      return PluginSessionRelease.kept;
     }
     // Moving the generation on disarms the idle reap this release replaces.
     final generation = ++state.idleGeneration;
     try {
       await _tearDownIdle(sessionId: sessionId, state: state, generation: generation);
     } on Object catch (error, stackTrace) {
+      // The session no longer counts the process as its own, so the next
+      // turn starts a fresh one either way.
       Log.w("[pi] releasing the process of $sessionId failed", error, stackTrace);
     }
+    return PluginSessionRelease.released;
   }
 
   /// Ends the idle [sessionId]'s process, and forgets [state] unless a turn

@@ -46,7 +46,8 @@ class const SesoriMessageRefusedException({required final SesoriMessageRefusal r
 /// notice carries every unsent message of one conversation and direction and
 /// marks them sent only after the send, so delivery is at least once: a
 /// dropped send stays unsent for the next delivery or [resumePending]. A
-/// paused agent gets nothing until it is resumed.
+/// paused agent gets nothing until it is resumed, nor an agent whose opening
+/// notice still waits.
 class SesoriMessageService({
   required final SesoriAgentRepository _agents,
   required final SesoriMessageRepository _messages,
@@ -176,7 +177,12 @@ class SesoriMessageService({
         // another delivery sent these meanwhile.
         final current = await _agents.agentById(agentId: agent.id);
         if (current == null) return null;
-        if (direction == SesoriMessageDirection.toAgent && current.pause != null) return null;
+        if (direction == SesoriMessageDirection.toAgent) {
+          if (current.pause != null) return null;
+          // The agent learns who it is first; its opening notice's delivery
+          // sends these once it is sent.
+          if (await _agents.pendingOpeningNotice(agentId: current.id) != null) return null;
+        }
         batch = await _messages.unsent(agentSessionId: current.sessionId, direction: direction);
         return batch.isEmpty ? null : _notice(agent: current, direction: direction, messages: batch);
       },

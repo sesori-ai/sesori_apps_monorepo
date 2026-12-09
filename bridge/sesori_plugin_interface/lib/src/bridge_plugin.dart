@@ -1,4 +1,5 @@
 import "bridge_sse_event.dart";
+import "lifecycle/plugin_session_release.dart";
 import "models/plugin_abort.dart";
 import "models/plugin_agent.dart";
 import "models/plugin_catalog_snapshot.dart";
@@ -257,12 +258,13 @@ sealed class BridgePluginApi() {
   /// changed, as when Sesori takes over a session started outside it: a
   /// harness lists MCP tools once per launch, and Sesori's MCP server cannot
   /// push a change. Releases nothing while the session holds work a release
-  /// would end, such as a turn or a background command. Completes once the
-  /// release ended; never throws.
+  /// would end, such as a turn or a background command, and answers
+  /// [PluginSessionRelease.kept] then, as for a harness that cannot let go.
+  /// Completes once the release ended; never throws.
   ///
-  /// The default does nothing: the plugin holds no process per session, or
-  /// cannot let go of one.
-  Future<void> releaseSession({required String sessionId}) async {}
+  /// The default answers [PluginSessionRelease.notHeld]: the plugin holds no
+  /// process per session.
+  Future<PluginSessionRelease> releaseSession({required String sessionId}) async => PluginSessionRelease.notHeld;
 
   /// Stops the session's in-progress work. [subAgents] scopes the stop for
   /// plugins whose sessions run sub-agents; every other plugin ignores it and

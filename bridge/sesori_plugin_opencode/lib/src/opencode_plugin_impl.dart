@@ -615,7 +615,7 @@ class OpenCodePlugin._({
 
   /// OpenCode's server is shared and holds no process per session.
   @override
-  Future<void> releaseSession({required String sessionId}) async {}
+  Future<PluginSessionRelease> releaseSession({required String sessionId}) async => PluginSessionRelease.notHeld;
 
   @override
   Future<bool> cancelQueuedPrompt({required String sessionId, required String promptId}) async => false;

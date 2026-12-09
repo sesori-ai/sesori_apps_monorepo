@@ -106,7 +106,7 @@ void main() {
     test("a release lets go of a thread at once, and the next prompt resumes it", () async {
       await runTurnToIdle(threadId: "t-handover");
 
-      await plugin.releaseSession(sessionId: "t-handover");
+      expect(await plugin.releaseSession(sessionId: "t-handover"), PluginSessionRelease.released);
       expect(fake.unsubscribedThreadIds, ["t-handover"]);
 
       await sendPrompt(threadId: "t-handover");
@@ -120,13 +120,24 @@ void main() {
       ];
       await runTurnToIdle(threadId: "t-terminal");
 
-      await plugin.releaseSession(sessionId: "t-running");
-      await plugin.releaseSession(sessionId: "t-terminal");
+      expect(await plugin.releaseSession(sessionId: "t-running"), PluginSessionRelease.kept);
+      expect(await plugin.releaseSession(sessionId: "t-terminal"), PluginSessionRelease.kept);
       // A thread this connection never loaded has nothing to release.
-      await plugin.releaseSession(sessionId: "t-unknown");
+      expect(await plugin.releaseSession(sessionId: "t-unknown"), PluginSessionRelease.notHeld);
 
       expect(fake.sentThreadIdsFor(method: "thread/backgroundTerminals/list"), contains("t-terminal"));
       expect(fake.unsubscribedThreadIds, isEmpty);
+    });
+
+    test("a release keeps a thread when Codex refuses the unsubscribe or cannot list background commands", () async {
+      await runTurnToIdle(threadId: "t-refused");
+      fake.errors["thread/unsubscribe"] = (code: -32603, message: "internal error");
+      expect(await plugin.releaseSession(sessionId: "t-refused"), PluginSessionRelease.kept);
+
+      await runTurnToIdle(threadId: "t-old");
+      fake.errors["thread/backgroundTerminals/list"] = (code: -32601, message: "method not found");
+      expect(await plugin.releaseSession(sessionId: "t-old"), PluginSessionRelease.kept);
+      expect(fake.unsubscribedThreadIds, ["t-refused"]);
     });
 
     test("keeps a thread whose turn is still running", () async {

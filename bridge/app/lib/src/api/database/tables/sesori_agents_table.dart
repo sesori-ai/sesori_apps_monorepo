@@ -49,8 +49,11 @@ class SesoriAgentsTable() extends Table {
   IntColumn get createdAt => integer()();
 
   /// The opening notice the agent has not been sent yet; null once it was
-  /// sent, and always for an orchestrator.
-  TextColumn get pendingOpeningNotice => textEnum<SesoriOpeningNoticeKind>().nullable()();
+  /// sent, and always for an orchestrator. A column check, since a migration
+  /// can add one with the column.
+  TextColumn get pendingOpeningNotice => textEnum<SesoriOpeningNoticeKind>().nullable().customConstraint(
+    "NULL CHECK (pending_opening_notice IS NULL OR kind = 'agent')",
+  )();
 
   @override
   Set<Column> get primaryKey => {id};

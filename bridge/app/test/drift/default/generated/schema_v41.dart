@@ -8203,7 +8203,8 @@ class SesoriAgents extends Table
         true,
         type: DriftSqlType.string,
         requiredDuringInsert: false,
-        $customConstraints: 'NULL',
+        $customConstraints:
+            'NULL CHECK (pending_opening_notice IS NULL OR kind = \'agent\')',
       );
   @override
   List<GeneratedColumn> get $columns => [

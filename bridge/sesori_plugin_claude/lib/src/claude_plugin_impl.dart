@@ -457,7 +457,8 @@ final class ClaudePlugin({
       _sessions.queuedPrompts(sessionId: sessionId);
 
   @override
-  Future<void> releaseSession({required String sessionId}) => _sessions.releaseProcess(sessionId: sessionId);
+  Future<PluginSessionRelease> releaseSession({required String sessionId}) =>
+      _sessions.releaseProcess(sessionId: sessionId);
 
   @override
   Future<PluginSessionReadiness> getSessionReadiness({required String sessionId}) async =>

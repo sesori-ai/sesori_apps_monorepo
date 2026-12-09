@@ -9264,7 +9264,8 @@ mixin $SesoriAgentsTableTableToColumns implements Insertable<SesoriAgentDto> {
   int get createdAt;
 
   /// The opening notice the agent has not been sent yet; null once it was
-  /// sent, and always for an orchestrator.
+  /// sent, and always for an orchestrator. A column check, since a migration
+  /// can add one with the column.
   SesoriOpeningNoticeKind? get pendingOpeningNotice;
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -9423,6 +9424,8 @@ class $SesoriAgentsTableTable extends SesoriAgentsTable
         true,
         type: DriftSqlType.string,
         requiredDuringInsert: false,
+        $customConstraints:
+            'NULL CHECK (pending_opening_notice IS NULL OR kind = \'agent\')',
       ).withConverter<SesoriOpeningNoticeKind?>(
         $SesoriAgentsTableTable.$converterpendingOpeningNoticen,
       );
@@ -9631,7 +9634,8 @@ class SesoriAgentDto extends DataClass with $SesoriAgentsTableTableToColumns {
   final int createdAt;
 
   /// The opening notice the agent has not been sent yet; null once it was
-  /// sent, and always for an orchestrator.
+  /// sent, and always for an orchestrator. A column check, since a migration
+  /// can add one with the column.
   @override
   final SesoriOpeningNoticeKind? pendingOpeningNotice;
   const SesoriAgentDto({

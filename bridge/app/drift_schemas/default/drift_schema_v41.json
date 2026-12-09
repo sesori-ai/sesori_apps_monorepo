@@ -2239,13 +2239,13 @@
             "getter_name": "pendingOpeningNotice",
             "moor_type": "string",
             "nullable": true,
-            "customConstraints": null,
+            "customConstraints": "NULL CHECK (pending_opening_notice IS NULL OR kind = 'agent')",
             "default_dart": null,
             "default_client_dart": null,
             "dsl_features": [],
             "type_converter": {
-              "dart_expr": "const EnumNameConverter<SesoriOpeningNotice>(SesoriOpeningNotice.values)",
-              "dart_type_name": "SesoriOpeningNotice"
+              "dart_expr": "const EnumNameConverter<SesoriOpeningNoticeKind>(SesoriOpeningNoticeKind.values)",
+              "dart_type_name": "SesoriOpeningNoticeKind"
             }
           }
         ],
@@ -3483,7 +3483,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"sesori_agents\" (\"id\" TEXT NOT NULL, \"profile_id\" TEXT NOT NULL REFERENCES sesori_profiles (id) ON DELETE CASCADE, \"kind\" TEXT NOT NULL, \"name\" TEXT NOT NULL, \"label\" TEXT NULL, \"session_id\" TEXT NOT NULL REFERENCES sessions_table (session_id) ON DELETE CASCADE, \"plugin_id\" TEXT NOT NULL, \"paused_at\" INTEGER NULL, \"pause_reason\" TEXT NULL, \"created_at\" INTEGER NOT NULL, \"pending_opening_notice\" TEXT NULL, PRIMARY KEY (\"id\"), CHECK ((paused_at IS NULL) = (pause_reason IS NULL))) WITHOUT ROWID;"
+          "sql": "CREATE TABLE IF NOT EXISTS \"sesori_agents\" (\"id\" TEXT NOT NULL, \"profile_id\" TEXT NOT NULL REFERENCES sesori_profiles (id) ON DELETE CASCADE, \"kind\" TEXT NOT NULL, \"name\" TEXT NOT NULL, \"label\" TEXT NULL, \"session_id\" TEXT NOT NULL REFERENCES sessions_table (session_id) ON DELETE CASCADE, \"plugin_id\" TEXT NOT NULL, \"paused_at\" INTEGER NULL, \"pause_reason\" TEXT NULL, \"created_at\" INTEGER NOT NULL, \"pending_opening_notice\" TEXT NULL CHECK (pending_opening_notice IS NULL OR kind = 'agent'), PRIMARY KEY (\"id\"), CHECK ((paused_at IS NULL) = (pause_reason IS NULL))) WITHOUT ROWID;"
         }
       ]
     },

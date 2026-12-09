@@ -502,10 +502,10 @@ void main() {
       first.emit(_result());
       await harness.waitForIdle();
 
-      await harness.service.releaseProcess(sessionId: testSessionId);
+      expect(await harness.service.releaseProcess(sessionId: testSessionId), PluginSessionRelease.released);
       expect(harness.repository.isResident(sessionId: testSessionId), isFalse);
       // Nothing left to release.
-      await harness.service.releaseProcess(sessionId: testSessionId);
+      expect(await harness.service.releaseProcess(sessionId: testSessionId), PluginSessionRelease.notHeld);
 
       unawaited(harness.enqueue("second"));
       final second = await harness.processAt(1);
@@ -518,13 +518,13 @@ void main() {
       final process = await harness.firstProcess;
       await waitForFrame(process, "user");
 
-      await harness.service.releaseProcess(sessionId: testSessionId);
+      expect(await harness.service.releaseProcess(sessionId: testSessionId), PluginSessionRelease.kept);
       expect(harness.repository.isResident(sessionId: testSessionId), isTrue);
 
       process.emit(_scheduleWakeupFrame(delaySeconds: 600));
       process.emit(_result());
       await harness.waitForIdle();
-      await harness.service.releaseProcess(sessionId: testSessionId);
+      expect(await harness.service.releaseProcess(sessionId: testSessionId), PluginSessionRelease.kept);
       expect(harness.repository.isResident(sessionId: testSessionId), isTrue);
     });
 

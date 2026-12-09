@@ -132,6 +132,33 @@ void main() {
     expect(prompts.sent, hasLength(1));
   });
 
+  test("a draft that waits builds again at the session's next idle, or once its wait passes", () async {
+    final drafts = <SessionNoticeDraft>[
+      const SessionNoticeWait(atMost: null),
+      const SessionNoticeWait(atMost: Duration(milliseconds: 20)),
+      const SessionNoticeSend(notice: _notice),
+    ];
+    var builds = 0;
+    final delivery = service.deliverDraft(
+      sessionId: "s1",
+      timing: SessionNoticeTiming.afterTurn,
+      build: () async {
+        builds++;
+        return drafts.removeAt(0);
+      },
+      onSent: null,
+    );
+    await pumpEventQueue();
+    expect(builds, 1);
+    expect(prompts.sent, isEmpty);
+
+    // The idle builds again; the timed wait then needs no idle.
+    events.idle(sessionId: "s1");
+    expect(await delivery, SessionNoticeOutcome.sent);
+    expect(builds, 3);
+    expect(prompts.sent, hasLength(1));
+  });
+
   test("a source error while the notice waits neither escapes nor drops it", () async {
     plugins.handling = PluginBusyPromptHandling.stopTurn;
     sessions.quietness = SessionQuietness.working;

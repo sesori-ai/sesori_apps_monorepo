@@ -1034,23 +1034,28 @@ class CodexSessionService({
   /// it, which subscribes this connection again. A refused unsubscribe leaves
   /// the thread as it was before, and an unanswered one leaves it to resume
   /// afresh; either way a later release retries it. A thread being resumed is
-  /// skipped.
-  Future<void> releaseThread({required String threadId}) async {
+  /// skipped. Answers whether the next turn resumes the thread afresh.
+  Future<PluginSessionRelease> releaseThread({required String threadId}) async {
     final repository = _threadRepository;
-    if (repository == null || _pendingResumes.containsKey(threadId)) return;
+    if (repository == null) return PluginSessionRelease.notHeld;
+    if (_pendingResumes.containsKey(threadId)) return PluginSessionRelease.kept;
     final wasLoaded = _loadedThreads.remove(threadId);
     final wasUnconfirmed = _unconfirmedUnsubscribes.remove(threadId);
-    if (!wasLoaded && !wasUnconfirmed) return;
+    if (!wasLoaded && !wasUnconfirmed) return PluginSessionRelease.notHeld;
     final release = _unsubscribe(repository: repository, threadId: threadId, wasLoaded: wasLoaded);
-    _releasingThreads[threadId] = release;
-    await release;
-    _releasingThreads.removeWhere((id, pending) => id == threadId && identical(pending, release));
+    final tracked = release.then((_) {});
+    _releasingThreads[threadId] = tracked;
+    final refused = await release;
+    _releasingThreads.removeWhere((id, pending) => id == threadId && identical(pending, tracked));
+    return refused ? PluginSessionRelease.kept : PluginSessionRelease.released;
   }
 
   /// [wasLoaded] tells whether the thread was confirmed loaded before this
   /// attempt; otherwise an earlier unsubscribe got no answer, and a refused
   /// retry says nothing about whether that one took effect.
-  Future<void> _unsubscribe({
+  /// Answers true when Codex refused the unsubscribe on the live connection,
+  /// so the thread stays as it was.
+  Future<bool> _unsubscribe({
     required CodexThreadRepository repository,
     required String threadId,
     required bool wasLoaded,
@@ -1060,11 +1065,13 @@ class CodexSessionService({
       // A dropped connection already lost its subscription.
       if (result == CodexUnsubscribeResult.refused && identical(_threadRepository, repository)) {
         (wasLoaded ? _loadedThreads : _unconfirmedUnsubscribes).add(threadId);
+        return true;
       }
     } on Object catch (error, stackTrace) {
       Log.w("[codex] unsubscribe from idle thread $threadId got no answer", error, stackTrace);
       if (identical(_threadRepository, repository)) _unconfirmedUnsubscribes.add(threadId);
     }
+    return false;
   }
 
   String directoryForSession({required String sessionId}) =>

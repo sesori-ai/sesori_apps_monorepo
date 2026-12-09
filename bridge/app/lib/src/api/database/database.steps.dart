@@ -12674,7 +12674,8 @@ i1.GeneratedColumn<String> _column_146(String aliasedName) =>
       aliasedName,
       true,
       type: i1.DriftSqlType.string,
-      $customConstraints: 'NULL',
+      $customConstraints:
+          'NULL CHECK (pending_opening_notice IS NULL OR kind = \'agent\')',
     );
 i0.MigrationStepWithVersion migrationSteps({
   required Future<void> Function(i1.Migrator m, Schema2 schema) from1To2,

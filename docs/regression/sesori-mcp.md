@@ -161,16 +161,22 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   session count as Sesori's. The override goes out to every client as an approval-override update, and pending
   approvals are approved. A second hand-over of the same session waits for the lane and is refused. The opening notice
   (the user started the conversation outside Sesori, it keeps it as context, call `get_brief`) is queued for after the
-  session's current turn, so the call returns at once even while the session works or waits for the user. Right
-  before sending it, on the session's lane, the bridge asks the plugin to release the session's idle process
-  (`BridgePlugin.releaseSession`): Claude Code and Pi end the resident process and Codex unsubscribes the thread, so the
-  notice's turn starts a fresh one that lists the agent tools; a process holding a turn, an abort, a wakeup or a queue
-  is kept. The roster row records the notice still owed (`pending_opening_notice`, `started` or `takenOver`, schema
-  v41) and clears it once sent, so startup and `resume_agent` send one a restart or a pause cut off, at least once.
-  The same holds for `create_agent`'s notice. The role cache drops a session whose roster row a session or profile
-  delete removed. The session
-  keeps its harness, folder, model and transcript, and no new session is created. It then no longer appears in
-  `list_outside_sessions`.
+  session's current turn, so the call returns at once even while the session works or waits for the user.
+- Right before the takeover notice is sent, on the session's lane, the bridge asks the plugin to release the session's
+  idle process (`BridgePlugin.releaseSession`, answering `released`, `notHeld` or `kept`). Claude Code and Pi end the
+  resident process and Codex unsubscribes the thread, so the notice's turn starts a fresh one that lists the agent
+  tools. A process that holds work (a turn, an abort, a ScheduleWakeup, a queued prompt, a background terminal), a
+  refused Codex unsubscribe and a Codex before 0.140 (no background-terminal list) answer `kept`: the notice then
+  waits and tries the release again at each of the session's idles. After 5 tries or 10 minutes it goes out anyway
+  with a warning in the log, and the bridge releases the process at the first later turn end where it holds no work.
+- The roster row records the notice still owed (`pending_opening_notice`: `started` or `takenOver`, schema v41; a
+  check keeps it null for an orchestrator) and clears it once the notice is sent. Startup sends a notice a restart
+  cut off, `resume_agent` sends one a pause held back, and a dropped send is tried again up to 5 times with a
+  doubling wait (from 2 s) while the row still owes it; delivery is at least once. The same holds for `create_agent`'s
+  notice. While an agent's notice is owed, Sesori's messages to it wait, and they go out right after the notice.
+- Deleting a session or a profile removes its roster rows, and the role cache then drops those sessions.
+- A taken-over session keeps its harness, folder, model and transcript, and no new session is created. It then no
+  longer appears in `list_outside_sessions`.
 - `message_agent` is the orchestrator's only and reaches only its own profile's agents; `message_sesori` is an agent's
   only. Both refuse text over 16,000 characters or holding a notice marker (`[SESORI NOTICE]`, `[FOR THE AGENT]`,
   `[END SESORI NOTICE]`), which could hide part of it from the user. A message is stored first (per agent, both
@@ -658,9 +664,9 @@ task to its start and compare it with the app's view of the session. Use fixture
 - On the ACP harnesses (Oh My Pi, Grok, GitHub Copilot) and OpenCode, a session the bridge already drove before the
   handover keeps the tool list it fetched then, without the agent tools: `releaseSession` is a no-op there (ACP keeps
   every session in one shared agent process; OpenCode lists tools per folder), and the MCP server advertises
-  `listChanged: false` with no stream to push `notifications/tools/list_changed`. On Claude Code, Pi and Codex a
-  process that holds work when the takeover notice goes out (a pending ScheduleWakeup, a queued prompt, a background
-  terminal) is kept, and the notice still goes out on it with the old tool list; it relists once that process ends.
+  `listChanged: false` with no stream to push `notifications/tools/list_changed`. A follow-up tracks these harnesses.
+- On Claude Code, Pi and Codex, a process that holds work for the whole wait (a long-running dev server, a recurring
+  ScheduleWakeup) gets the takeover notice on its old tool list; it relists at the first turn end where it is free.
 
 ## Harness Scope
 
