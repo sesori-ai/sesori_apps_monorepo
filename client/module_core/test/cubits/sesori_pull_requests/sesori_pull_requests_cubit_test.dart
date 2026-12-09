@@ -201,6 +201,42 @@ void main() {
     expect(cubit.state.showsTab, isTrue);
   });
 
+  test("a shown pull request keeps its place when its agent is renamed and its status changes", () {
+    SesoriPullRequest pullRequest({
+      required int number,
+      required PullRequestWatchStatus status,
+      required String name,
+    }) => SesoriPullRequest(
+      watch: _watch(number: number, status: status),
+      owner: SesoriPullRequestOwner.agent(agentId: "seo", name: name),
+    );
+    const reviewing = PullRequestWatchStatus.waiting();
+    const toMerge = PullRequestWatchStatus.needsYou(reasons: [PullRequestWatchNeed.readyWithoutAutoMerge]);
+    final shown = sesoriPullRequestSections(
+      pullRequests: [
+        pullRequest(number: 1, status: toMerge, name: "SEO"),
+        pullRequest(number: 2, status: reviewing, name: "SEO"),
+      ],
+      shown: null,
+    );
+
+    final renamed = pullRequest(number: 2, status: toMerge, name: "Growth");
+    final held = sesoriPullRequestSections(
+      pullRequests: [
+        pullRequest(number: 1, status: toMerge, name: "Growth"),
+        renamed,
+      ],
+      shown: shown,
+    );
+
+    expect(
+      [for (final section in held) section.group],
+      [SesoriPullRequestGroup.needsYou, SesoriPullRequestGroup.inReview],
+    );
+    expect(held.last.rows, [renamed], reason: "the same row, now under its new name, where it was shown");
+    expect(sesoriPullRequestsMisgrouped(sections: held), isTrue);
+  });
+
   test("groups pull requests by where they stand, merged newest first", () {
     SesoriPullRequest pullRequest({required int number, required PullRequestWatchStatus status}) => SesoriPullRequest(
       watch: _watch(number: number, status: status),

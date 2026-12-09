@@ -60,10 +60,21 @@ List<SesoriPullRequestSection> sesoriPullRequestSections({
   groups: SesoriPullRequestGroup.values,
   rows: pullRequests,
   shown: shown,
-  keyOf: (pullRequest) => (pullRequest.owner, pullRequest.watch.repository, pullRequest.watch.number),
+  keyOf: (pullRequest) => sesoriPullRequestKey(pullRequest: pullRequest),
   groupOf: _groupOf,
   order: _listOrder,
 );
+
+/// What tells a pull request apart in a list: who watches it, by the agent's
+/// id rather than its name, which can change, and which pull request it is.
+String sesoriPullRequestKey({required SesoriPullRequest pullRequest}) {
+  final SesoriPullRequest(:watch, :owner) = pullRequest;
+  final ownerKey = switch (owner) {
+    SesoriPullRequestOwnerSesori() => "sesori",
+    SesoriPullRequestOwnerAgent(:final agentId) => "agent-$agentId",
+  };
+  return "$ownerKey-${watch.repository}#${watch.number}";
+}
 
 /// Whether a pull request sits under another group than its status's, as
 /// one whose status changed while the list stayed open.

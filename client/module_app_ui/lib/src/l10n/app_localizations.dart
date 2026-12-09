@@ -9550,7 +9550,7 @@ abstract class AppLocalizations {
   /// **'Couldn\'t load the calendar.'**
   String get sesoriCalendarLoadFailed;
 
-  /// Title of the page listing the pull requests Sesori and its agents watch, and the label of the Sesori home header button and the agent Work tab heading for them.
+  /// Title of the Pull requests tab on Sesori's home, which lists the pull requests Sesori and its agents watch, and the heading of an agent's pull requests on its Work tab.
   ///
   /// In en, this message translates to:
   /// **'Pull requests'**

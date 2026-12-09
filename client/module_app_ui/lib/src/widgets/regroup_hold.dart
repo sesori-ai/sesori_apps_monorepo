@@ -3,12 +3,12 @@ import "dart:async";
 import "package:flutter/gestures.dart";
 import "package:material_ui/material_ui.dart";
 
-/// Holds a grouped list's rows where the user saw them while anything
-/// touches or scrolls the screen. The list arranges its rows against the
-/// sections it showed last and reports with [noteMisgrouped] whether a row
-/// now sits under the wrong group; once nothing has touched or scrolled for
-/// [regroupAfter], [regroup] runs in a [setState] so the next build arranges
-/// from scratch.
+/// Holds a grouped list's rows, or a bar's tabs, where the user saw them
+/// while anything touches or scrolls the screen. The widget arranges what it
+/// shows against what it showed last and reports with [noteMisgrouped]
+/// whether that now differs from what it should show; once nothing has
+/// touched or scrolled for [regroupAfter], [regroup] runs in a [setState] so
+/// the next build arranges from scratch.
 mixin RegroupHold<W extends StatefulWidget> on State<W> {
   /// How long nothing may touch or scroll before rows move to their groups.
   static const regroupAfter = Duration(seconds: 2);

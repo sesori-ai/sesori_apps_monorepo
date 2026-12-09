@@ -3733,7 +3733,7 @@
   "sesoriCalendarLoadFailed": "Couldn't load the calendar.",
   "@sesoriCalendarLoadFailed": {"description": "Calendar when its first load fails."},
   "sesoriPullRequests": "Pull requests",
-  "@sesoriPullRequests": {"description": "Title of the page listing the pull requests Sesori and its agents watch, and the label of the Sesori home header button and the agent Work tab heading for them."},
+  "@sesoriPullRequests": {"description": "Title of the Pull requests tab on Sesori's home, which lists the pull requests Sesori and its agents watch, and the heading of an agent's pull requests on its Work tab."},
   "sesoriPullRequestsLoadFailed": "Couldn't load the pull requests.",
   "@sesoriPullRequestsLoadFailed": {"description": "Pull requests page when its first load fails."},
   "sesoriPullRequestsRefreshFailed": "Couldn't refresh the pull requests",

@@ -63,7 +63,7 @@ class const SesoriHomeScreen({
           ),
         ),
       ],
-      child: _SesoriHomeView(
+      child: SesoriHomeView(
         chatBuilder: chatBuilder,
         onSwitchComputer: onSwitchComputer,
         onManageComputers: onManageComputers,
@@ -74,7 +74,10 @@ class const SesoriHomeScreen({
 
 typedef SesoriChatBuilder = Widget Function({required String projectId, required String sessionId});
 
-class const _SesoriHomeView({
+/// Sesori's home below the cubits [SesoriHomeScreen] provides.
+@visibleForTesting
+class const SesoriHomeView({
+  super.key,
   required final SesoriChatBuilder chatBuilder,
   required final ComputerSwitchCallback onSwitchComputer,
   required final HomeAction onManageComputers,
@@ -273,11 +276,12 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
     final counts = widget.counts;
     final orchestrator = profile.orchestrator;
     final media = MediaQuery.of(context);
-    final showsPullRequests = context.select<SesoriPullRequestsCubit, bool>((cubit) => cubit.state.showsTab);
-    // A profile without pull requests has no such tab to stay on. Chat stays
-    // selected for good, so the tab coming back later doesn't pull the user
-    // away from it.
-    if (_tab == SesoriTab.pullRequests && !showsPullRequests) _tab = SesoriTab.chat;
+    // The PRs tab shows once the profile has pull requests. While it is
+    // selected it stays, saying so when the last one ends, rather than
+    // moving the user to another tab; it goes once they leave it.
+    final showsPullRequests =
+        context.select<SesoriPullRequestsCubit, bool>((cubit) => cubit.state.showsTab) ||
+        _tab == SesoriTab.pullRequests;
     final tab = _tab;
     // The tabs run under the floating tab bar, so they treat it as their
     // bottom safe area. The keyboard covers the bar; like the system's own

@@ -146,10 +146,42 @@ void main() {
 
       SesoriTab? tapped;
       await tester.pumpWidget(prsBar(shows: true, selected: SesoriTab.chat, onSelect: (tab) => tapped = tab));
+      await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
       await tester.tap(find.text("PRs").first);
 
       expect(tapped, SesoriTab.pullRequests);
+    });
+
+    testWidgets("the PRs tab comes and goes only once nothing touches the bar", (tester) async {
+      Widget prsBar({required bool shows}) => _app(
+        child: SesoriTabBar(selected: SesoriTab.chat, counts: null, showsPullRequests: shows, onSelect: (_) {}),
+      );
+      await tester.pumpWidget(prsBar(shows: false));
+      final finger = await tester.startGesture(tester.getCenter(find.text("To-dos")));
+      // Where the pressed tab sits once its press has settled.
+      await tester.pumpAndSettle();
+      final todosAt = tester.getCenter(find.text("To-dos"));
+      await tester.pumpWidget(prsBar(shows: true));
+      await tester.pump(const Duration(seconds: 5));
+      expect(find.text("PRs"), findsNothing, reason: "the tabs never shift under a finger");
+      expect(tester.getCenter(find.text("To-dos")), todosAt);
+
+      await finger.cancel();
+      await tester.pump(const Duration(milliseconds: 1900));
+      expect(find.text("PRs"), findsNothing);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pumpAndSettle();
+      expect(find.text("PRs"), findsWidgets);
+
+      final again = await tester.startGesture(tester.getCenter(find.text("Chat").first));
+      await tester.pumpWidget(prsBar(shows: false));
+      await tester.pump(const Duration(seconds: 5));
+      expect(find.text("PRs"), findsWidgets);
+      await again.cancel();
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(find.text("PRs"), findsNothing);
     });
   });
 

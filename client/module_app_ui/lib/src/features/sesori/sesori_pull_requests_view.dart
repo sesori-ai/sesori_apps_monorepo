@@ -172,7 +172,7 @@ class _PullRequestGroupsSliverState()
       },
       itemKey: (entry) => switch (entry) {
         _HeadingEntry(:final group) => ValueKey(group),
-        _RowEntry(:final pullRequest) => ValueKey(_rowKey(pullRequest: pullRequest)),
+        _RowEntry(:final pullRequest) => ValueKey(sesoriPullRequestKey(pullRequest: pullRequest)),
       },
       itemBuilder: (context, index, entry) => switch (entry) {
         _HeadingEntry(:final group, :final count) => SessionListHeading(
@@ -211,16 +211,6 @@ final class const _RowEntry({
   required final bool isFirst,
   required final bool isLast,
 }) extends _Entry;
-
-/// What tells a pull request's row apart: who watches it, and which it is.
-String _rowKey({required SesoriPullRequest pullRequest}) {
-  final SesoriPullRequest(:watch, :owner) = pullRequest;
-  final ownerKey = switch (owner) {
-    SesoriPullRequestOwnerSesori() => "sesori",
-    SesoriPullRequestOwnerAgent(:final agentId) => agentId,
-  };
-  return "$ownerKey-${watch.repository}#${watch.number}";
-}
 
 /// Pull requests as one card of rows. A row says where its pull request
 /// stands and, when [showsOwner], who watches it; a tap opens it on GitHub.
@@ -305,7 +295,7 @@ class const _PullRequestRow({
     return Semantics(
       hint: loc.sesoriPullRequestOpenHint,
       child: PregoGroupedRow(
-        key: Key("sesori-pull-request-${_rowKey(pullRequest: pullRequest)}"),
+        key: Key("sesori-pull-request-${sesoriPullRequestKey(pullRequest: pullRequest)}"),
         leading: Icon(look.glyph, size: 20, color: look.color),
         leadingWidth: 20,
         title: Text(watch.title, maxLines: 2, overflow: TextOverflow.ellipsis),
