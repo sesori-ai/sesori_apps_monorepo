@@ -365,7 +365,7 @@ for a sub-agent's page.
 - The page slides up from the bottom over the session, covering it on a narrow
   window or as a wide panel over the dimmed session from 960 px. Reduced motion
   shows and hides it at once. A fixed header holds the title, "From <harness ·
-  session>", Close and a Page actions menu with Dismiss page. The intro and the
+  session>", Close and a Page actions menu with Reject page. The intro and the
   sections scroll below it. A sticky bar shows a "<n> left" pill beside Submit,
   counting unanswered required and optional questions, which cross-fades to a
   check mark ("All answered" to screen readers) once none is left, at once
@@ -409,20 +409,21 @@ for a sub-agent's page.
   Every other outcome keeps the page open with its reason: a failed or invalid
   Submit, one refused because the page settled elsewhere, and an archived
   session's refusal.
-- Dismiss page settles the page as dismissed through `/question/reject`. Once
+- Reject page settles the page as dismissed through `/question/reject`; it takes no note, because the agent's
+  reject carries none, and the page then reads "Rejected". Once
   the bridge accepts it, the page slides down at once as it was, like an
   accepted Submit, and the "You closed … without answering" line confirms it.
   A dismiss refused because the page settled elsewhere keeps the page open,
-  read-only. On a page with a pick, a typed answer or any note, Dismiss page
-  first asks "Dismiss without sending your answers?" in a floating sheet whose
-  question wraps rather than being cut, with Cancel and a destructive Dismiss;
+  read-only. On a page with a pick, a typed answer or any note, Reject page
+  first asks "Reject without sending your answers?" in a floating sheet whose
+  question wraps rather than being cut, with Cancel and a destructive Reject;
   Cancel leaves everything as it was. An untouched page dismisses in one tap. Close, Escape, Android back and a tap on the dimmed
   area only hide the page, so they never ask.
 - The first submit or dismiss on any surface wins. A page open on another
   surface turns read-only with that surface's own picks and "Answered on
-  another device" (or "Dismissed"), and a later Submit there gets the same
+  another device" (or "Rejected"), and a later Submit there gets the same
   result. A failed submit or dismiss looks the page up again before it shows
-  "Couldn't send your answers. Try again." or "Couldn't dismiss the page. Try
+  "Couldn't send your answers. Try again." or "Couldn't reject the page. Try
   again.", so a page settled meanwhile turns read-only without flashing the
   failure first. An open page also looks itself up again after a reconnect.
 - Archiving a session withdraws its pending pages for good, since archiving is
@@ -559,7 +560,7 @@ the prompt write is held, proving cancellation does not remove the later request
   accepts a Submit with a required question unanswered. It stays open after
   its own accepted Submit or dismiss, closes after a failed or refused one or
   one settled elsewhere, changes or folds anything while it slides down, or
-  its needs-you card flashes back as it leaves. Dismiss page throws away picks
+  its needs-you card flashes back as it leaves. Reject page throws away picks
   or notes without asking, asks on an untouched page, or cuts its question
   short. A note vanishes in one frame when the page settles elsewhere. A page answered on
   another surface stays editable, or a second submit sends a second notice.

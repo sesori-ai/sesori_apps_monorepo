@@ -4,17 +4,21 @@ import "package:sesori_shared/sesori_shared.dart";
 import "../../foundation/models/page_draft.dart";
 
 /// Why a page shows read-only.
-enum PageReadOnlyReason() {
-  /// The page was answered before it was opened, here or on another surface.
-  answered,
+sealed class const PageReadOnlyReason();
 
-  /// Another surface answered the page while it was open here.
-  answeredElsewhere,
+/// The page was answered before it was opened, here or on another surface.
+final class const PageAnsweredBefore() extends PageReadOnlyReason;
 
-  /// The page was dismissed before it was opened, or by another surface while
-  /// it was open here.
-  dismissed,
-}
+/// Another surface answered the page while it was open here.
+final class const PageAnsweredElsewhere() extends PageReadOnlyReason;
+
+/// The user rejected the page, before it was opened or on another surface
+/// while it was open here, with the [note] they left, if any. An agent's page
+/// carries no note.
+final class const PageRejected({required final String? note}) extends PageReadOnlyReason;
+
+/// Sesori took the page back, for [reason], before the user answered it.
+final class const PageWithdrawn({required final String reason}) extends PageReadOnlyReason;
 
 enum PageAction() {
   submit,

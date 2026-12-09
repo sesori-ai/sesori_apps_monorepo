@@ -253,15 +253,32 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
     required String? text,
   }) => fields[questionId] ??= TextEditingController(text: text);
 
-  /// Dismisses the page, asking first when the user has picked or written
-  /// something that dismissing would throw away.
+  /// Rejects the page. A page whose reject carries a note asks for one
+  /// first; otherwise it asks only when the user has picked or written
+  /// something that rejecting would throw away.
   Future<void> _dismiss() async {
     final cubit = context.read<PendingPageCubit>();
-    if (cubit.state case PageEditing(:final draft) when draft.hasInput) {
-      // The question is the sheet's own title, which wraps; a modal's
-      // header would cut it to one line.
-      final topInset = MediaQuery.paddingOf(context).top;
-      final loc = context.loc;
+    final hasInput = switch (cubit.state) {
+      PageEditing(:final draft) => draft.hasInput,
+      _ => false,
+    };
+    // The question is the sheet's own title, which wraps; a modal's header
+    // would cut it to one line.
+    final topInset = MediaQuery.paddingOf(context).top;
+    final loc = context.loc;
+    if (cubit.takesRejectNote) {
+      final reject = await showPregoModalRoute<({String? note})>(
+        context: context,
+        builder: (_) => _RejectSheet(
+          topInset: topInset,
+          title: hasInput ? loc.questionPageDismissConfirmTitle : loc.questionPageRejectTitle,
+        ),
+      );
+      if (!mounted || reject == null) return;
+      await cubit.dismiss(note: reject.note);
+      return;
+    }
+    if (hasInput) {
       final confirmed = await showPregoModalRoute<bool>(
         context: context,
         builder: (_) => _DecisionSheet(
@@ -275,7 +292,7 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
       );
       if (!mounted || confirmed != true) return;
     }
-    await cubit.dismiss();
+    await cubit.dismiss(note: null);
   }
 
   /// Submits the page, asking first when a question is left unanswered. Where
@@ -597,6 +614,65 @@ class const _DecisionSheet({
   }
 }
 
+/// Asks whether to reject the page, with an optional note for whoever asked.
+/// Pops the note, null when left empty, or nothing when cancelled.
+class const _RejectSheet({required final double topInset, required final String title}) extends StatefulWidget {
+  @override
+  State<_RejectSheet> createState() => _RejectSheetState();
+}
+
+class _RejectSheetState() extends State<_RejectSheet> {
+  final _note = TextEditingController();
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  void _reject() {
+    final note = _note.text.trim();
+    Navigator.of(context).pop((note: note.isEmpty ? null : note));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    return PregoActionSheet(
+      title: widget.title,
+      topInset: widget.topInset,
+      actions: PregoSheetActions(
+        secondary: PregoButtonsSolid(
+          key: const Key("question-page-dismiss-cancel"),
+          label: loc.questionPageDismissConfirmCancel,
+          hierarchy: PregoButtonsSolidHierarchy.secondary,
+          size: PregoButtonsSolidSize.lg,
+          fullWidth: true,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        primary: PregoButtonsSolid(
+          key: const Key("question-page-dismiss-confirm"),
+          label: loc.questionPageDismissConfirmAction,
+          hierarchy: PregoButtonsSolidHierarchy.primary,
+          type: PregoButtonsSolidType.destructive,
+          size: PregoButtonsSolidSize.lg,
+          fullWidth: true,
+          onPressed: _reject,
+        ),
+      ),
+      child: PregoInputField(
+        key: const Key("question-page-reject-note"),
+        controller: _note,
+        label: loc.questionPageRejectNoteLabel,
+        hintText: loc.questionPageRejectNoteHint,
+        textCapitalization: TextCapitalization.sentences,
+        textInputAction: TextInputAction.done,
+        onSubmitted: (_) => _reject(),
+      ),
+    );
+  }
+}
+
 class const _Message({required final String text, required final VoidCallback? onRetry}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -787,12 +863,16 @@ class const _Bar({
     );
     final duration = context.isReducedMotion ? Duration.zero : _contentDuration;
     final settled = switch (state) {
-      PageReadOnly(reason: PageReadOnlyReason.answered) => (TablerRegular.circle_check, loc.questionPageAnswered),
-      PageReadOnly(reason: PageReadOnlyReason.answeredElsewhere) => (
-        TablerRegular.circle_check,
-        loc.questionPageAnsweredElsewhere,
+      PageReadOnly(reason: PageAnsweredBefore()) => (TablerRegular.circle_check, loc.questionPageAnswered),
+      PageReadOnly(reason: PageAnsweredElsewhere()) => (TablerRegular.circle_check, loc.questionPageAnsweredElsewhere),
+      PageReadOnly(reason: PageRejected(:final note)) => (
+        TablerRegular.circle_x,
+        [loc.questionPageDismissed, ?note].join(" · "),
       ),
-      PageReadOnly(reason: PageReadOnlyReason.dismissed) => (TablerRegular.circle_x, loc.questionPageDismissed),
+      PageReadOnly(reason: PageWithdrawn(:final reason)) => (
+        TablerRegular.arrow_back_up,
+        loc.questionPageWithdrawn(reason),
+      ),
       _ => null,
     };
     final Widget content;
@@ -806,6 +886,8 @@ class const _Bar({
             child: Text(
               label,
               key: const Key("question-page-settled"),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
               style: prego.textTheme.textSm.medium.copyWith(color: prego.colors.textSecondary),
             ),
           ),

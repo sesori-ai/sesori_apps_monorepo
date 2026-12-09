@@ -5229,13 +5229,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get questionPageActions => 'Page actions';
 
   @override
-  String get questionPageDismiss => 'Dismiss page';
+  String get questionPageDismiss => 'Reject page';
 
   @override
-  String get questionPageDismissConfirmTitle => 'Dismiss without sending your answers?';
+  String get questionPageDismissConfirmTitle => 'Reject without sending your answers?';
 
   @override
-  String get questionPageDismissConfirmAction => 'Dismiss';
+  String get questionPageDismissConfirmAction => 'Reject';
+
+  @override
+  String get questionPageRejectTitle => 'Reject this page?';
+
+  @override
+  String get questionPageRejectNoteLabel => 'Note for Sesori (optional)';
+
+  @override
+  String get questionPageRejectNoteHint => 'Why not, or what to do instead';
+
+  @override
+  String questionPageWithdrawn(String reason) {
+    return 'Withdrawn by Sesori · $reason';
+  }
 
   @override
   String get questionPageDismissConfirmCancel => 'Cancel';
@@ -5294,7 +5308,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get questionPageAnsweredElsewhere => 'Answered on another device';
 
   @override
-  String get questionPageDismissed => 'Dismissed';
+  String get questionPageDismissed => 'Rejected';
 
   @override
   String get questionPageMissing => 'This page is no longer available.';
@@ -5353,14 +5367,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get questionPageSubmitFailed => 'Couldn\'t send your answers. Try again.';
 
   @override
-  String get questionPageDismissFailed => 'Couldn\'t dismiss the page. Try again.';
+  String get questionPageDismissFailed => 'Couldn\'t reject the page. Try again.';
 
   @override
   String get questionPageUnknownResult => 'Sesori didn\'t understand the reply. Update the app and try again.';
 
   @override
-  String get questionPageChanged =>
-      'Sesori updated this page while you had it open. Your answers are kept; check them and send again.';
+  String get questionPageChanged => 'Sesori updated this page. Your answers are kept; check them before you send.';
 
   @override
   String get questionPageImageUnavailable => 'Image unavailable';
@@ -5744,6 +5757,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String sesoriQuestionFrom(String agent) {
     return 'from $agent';
   }
+
+  @override
+  String get sesoriQuestionUpdated => 'Updated';
 
   @override
   String sesoriQuestionCount(int count) {

@@ -13,6 +13,7 @@ import "../../foundation/models/page_draft.dart";
 import "../../logging/logging.dart";
 import "../../repositories/file_preview_repository.dart";
 import "../../repositories/page_draft_repository.dart";
+import "../../services/question_page_lookup.dart";
 import "../../services/question_page_source.dart";
 import "pending_page_state.dart";
 
@@ -79,8 +80,14 @@ class PendingPageCubit({
   /// Whether a submit must answer every required question.
   bool get requiresAnswers => _source.requiresAnswers;
 
-  /// Whether the user may dismiss the page without answering.
+  /// Whether the user may reject the page without answering.
   bool get canDismiss => _source is DismissibleQuestionPageSource;
+
+  /// Whether a reject carries a note from the user.
+  bool get takesRejectNote => switch (_source) {
+    final DismissibleQuestionPageSource source => source.takesRejectNote,
+    _ => false,
+  };
 
   /// The questions [draft] leaves unanswered, required or optional, in page order.
   List<PageQuestion> unanswered({required PendingPage page, required PageDraft draft}) =>
@@ -122,14 +129,22 @@ class PendingPageCubit({
     }
   }
 
-  Future<void> dismiss() async {
+  /// Rejects the page with the user's [note], which is dropped unless
+  /// [takesRejectNote].
+  Future<void> dismiss({required String? note}) async {
     final current = state;
     final source = _source;
     if (current is! PageEditing || source is! DismissibleQuestionPageSource) return;
     emit(PageSubmitting(page: current.page, draft: current.draft, action: PageAction.dismiss));
     try {
-      await source.dismiss(page: current.page);
-      if (!isClosed) _settleHere(from: current, action: PageAction.dismiss);
+      final outcome = await source.dismiss(page: current.page, note: source.takesRejectNote ? note : null);
+      if (isClosed) return;
+      switch (outcome) {
+        case PageDismissOutcome.dismissed:
+          _settleHere(from: current, action: PageAction.dismiss);
+        case PageDismissOutcome.alreadySettled:
+          await _settledElsewhere(from: current);
+      }
       // ApiError is an expected transport failure despite extending Error.
       // ignore: avoid_catching_errors
     } on ApiError catch (error) {
@@ -202,21 +217,25 @@ class PendingPageCubit({
     }
   }
 
-  /// The bridge refused the submit because the page settled elsewhere: look
-  /// it up to show how, since it may have been answered, dismissed or
-  /// withdrawn. Without a settled lookup, it reads as answered elsewhere.
+  /// The bridge refused the submit or reject because the page settled
+  /// elsewhere: look it up to show how, since it may have been answered,
+  /// rejected or withdrawn. Without a settled lookup, it reads as answered
+  /// elsewhere.
   Future<void> _settledElsewhere({required PageEditing from}) async {
     try {
       final response = await _source.lookup();
       if (isClosed) return;
       switch (response) {
-        case PageLookupAnswered() || PageLookupDismissed() || PageLookupMissing():
+        case QuestionPageLookupAnswered() ||
+            QuestionPageLookupWithdrawn() ||
+            QuestionPageLookupRejected() ||
+            QuestionPageLookupMissing():
           if (_afterLookup(response: response, current: from) case final next?) {
             emit(next);
             return;
           }
         // The lookup has not caught up with the settle the bridge reported.
-        case PageLookupPending() || PageLookupUnknown():
+        case QuestionPageLookupPending() || QuestionPageLookupUnknown():
           break;
       }
       // ApiError is an expected transport failure despite extending Error.
@@ -225,7 +244,7 @@ class PendingPageCubit({
       if (isClosed) return;
       logw("Failed to look page ${_source.pageId} up after it settled elsewhere", error);
     }
-    _settle(page: from.page, draft: from.draft, reason: PageReadOnlyReason.answeredElsewhere);
+    _settle(page: from.page, draft: from.draft, reason: const PageAnsweredElsewhere());
   }
 
   /// A reconnect may have missed the page settling, so an open page asks again.
@@ -234,40 +253,61 @@ class PendingPageCubit({
   }
 
   /// The state [response] leads to from [current], or null to keep [current].
-  PendingPageState? _afterLookup({required PageLookupResponse response, required PendingPageState current}) {
+  PendingPageState? _afterLookup({required QuestionPageLookup response, required PendingPageState current}) {
     // A submit in flight or a settled page knows more than this lookup.
     if (current is PageSubmitting || current is PageSettledHere || current is PageReadOnly) return null;
     final editing = current is PageEditing ? current : null;
     switch (response) {
-      case PageLookupPending(:final page):
+      case QuestionPageLookupPending(:final page):
         return PageEditing(
           page: page,
           draft: editing?.draft ?? _drafts.get(requestId: _source.pageId) ?? PageDraft.empty,
-          feedback: editing?.feedback ?? const PageFeedbackNone(),
+          feedback: switch (editing) {
+            null => const PageFeedbackNone(),
+            // Sesori changed the page while it was open: show the new one,
+            // keeping the user's answers, and say so.
+            PageEditing(page: final shown) when shown != page => const PageFeedbackChanged(),
+            PageEditing(:final feedback) => feedback,
+          },
         );
-      case PageLookupAnswered(:final page, :final answers, :final note):
+      case QuestionPageLookupAnswered(:final page, :final answers, :final note):
         _drafts.remove(requestId: _source.pageId);
         if (editing != null) {
-          return PageReadOnly(page: page, draft: editing.draft, reason: PageReadOnlyReason.answeredElsewhere);
+          return PageReadOnly(page: page, draft: editing.draft, reason: const PageAnsweredElsewhere());
         }
         return PageReadOnly(
           page: page,
           draft: PageDraft(answers: {for (final answer in answers) answer.questionId: answer}, note: note),
-          reason: PageReadOnlyReason.answered,
+          reason: const PageAnsweredBefore(),
         );
-      case PageLookupDismissed(:final page):
-        _drafts.remove(requestId: _source.pageId);
-        return PageReadOnly(
+      case QuestionPageLookupRejected(:final page, :final note):
+        return _closed(
           page: page,
-          draft: editing?.draft ?? PageDraft.empty,
-          reason: PageReadOnlyReason.dismissed,
+          editing: editing,
+          reason: PageRejected(note: note),
         );
-      case PageLookupMissing():
+      case QuestionPageLookupWithdrawn(:final page, :final reason):
+        return _closed(
+          page: page,
+          editing: editing,
+          reason: PageWithdrawn(reason: reason),
+        );
+      case QuestionPageLookupMissing():
         _drafts.remove(requestId: _source.pageId);
         return const PageMissing();
-      case PageLookupUnknown():
+      case QuestionPageLookupUnknown():
         return editing == null ? const PageUnsupported() : null;
     }
+  }
+
+  /// A page settled without answers, keeping what the user had picked here.
+  PageReadOnly _closed({
+    required PendingPage page,
+    required PageEditing? editing,
+    required PageReadOnlyReason reason,
+  }) {
+    _drafts.remove(requestId: _source.pageId);
+    return PageReadOnly(page: page, draft: editing?.draft ?? PageDraft.empty, reason: reason);
   }
 
   void _onSettledElsewhere(PageSettledElsewhere settlement) {
@@ -275,8 +315,8 @@ class PendingPageCubit({
     // A submit in flight learns its own outcome from the bridge's answer.
     if (state case PageEditing(:final page, :final draft)) {
       final reason = switch (settlement) {
-        PageSettledElsewhere.answered => PageReadOnlyReason.answeredElsewhere,
-        PageSettledElsewhere.dismissed => PageReadOnlyReason.dismissed,
+        PageSettledElsewhere.answered => const PageAnsweredElsewhere(),
+        PageSettledElsewhere.dismissed => const PageRejected(note: null),
       };
       emit(PageReadOnly(page: page, draft: draft, reason: reason));
     }

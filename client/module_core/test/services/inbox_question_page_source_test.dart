@@ -69,11 +69,11 @@ void main() {
 
   test("opens a waiting page the first time only", () async {
     inboxHas(pages: [_entry(openedAt: null, state: const SesoriInboxPageState.pending())]);
-    expect(await source.lookup(), const PageLookupResponse.pending(page: _page));
+    expect(await source.lookup(), const QuestionPageLookup.pending(page: _page));
     verify(() => repository.openPage(pageId: "page")).called(1);
 
     inboxHas(pages: [_entry(openedAt: 2, state: const SesoriInboxPageState.pending())]);
-    expect(await source.lookup(), const PageLookupResponse.pending(page: _page));
+    expect(await source.lookup(), const QuestionPageLookup.pending(page: _page));
     verifyNever(() => repository.openPage(pageId: "page"));
   });
 
@@ -102,17 +102,36 @@ void main() {
     when(() => repository.loadInbox(profileId: "main")).thenAnswer(
       (_) async => ApiResponse.success(SesoriInbox(pages: [loads.removeAt(0)], todos: const [])),
     );
-    expect(await source.lookup(), const PageLookupResponse.pending(page: frozen));
+    expect(await source.lookup(), const QuestionPageLookup.pending(page: frozen));
   });
 
-  test("shows a page Sesori withdrew or the user rejected as dismissed", () async {
-    for (final state in const [
-      SesoriInboxPageState.withdrawn(reason: "Answered in chat", settledAt: 3),
-      SesoriInboxPageState.rejected(note: null, settledAt: 3),
+  test("shows a page Sesori withdrew with its reason, and one the user rejected with the note", () async {
+    for (final (state, response) in const [
+      (
+        SesoriInboxPageState.withdrawn(reason: "Answered in chat", settledAt: 3),
+        QuestionPageLookup.withdrawn(page: _page, reason: "Answered in chat"),
+      ),
+      (
+        SesoriInboxPageState.rejected(note: "Not now", settledAt: 3),
+        QuestionPageLookup.rejected(page: _page, note: "Not now"),
+      ),
     ]) {
       inboxHas(pages: [_entry(openedAt: 2, state: state)]);
-      expect(await source.lookup(), const PageLookupResponse.dismissed(page: _page));
+      expect(await source.lookup(), response);
     }
+  });
+
+  test("a reject sends the note, and a page already settled reads as such", () async {
+    expect(source.takesRejectNote, isTrue);
+    when(
+      () => repository.rejectPage(pageId: "page", note: "Not now"),
+    ).thenAnswer((_) async => ApiResponse.success(const PageSubmitResult.accepted()));
+    expect(await source.dismiss(page: _page, note: "Not now"), PageDismissOutcome.dismissed);
+
+    when(
+      () => repository.rejectPage(pageId: "page", note: null),
+    ).thenAnswer((_) async => ApiResponse.success(const PageSubmitResult.alreadySettled()));
+    expect(await source.dismiss(page: _page, note: null), PageDismissOutcome.alreadySettled);
   });
 
   test("shows an answered page with its answers, and a page no longer listed as missing", () async {
@@ -131,10 +150,10 @@ void main() {
         ),
       ],
     );
-    expect(await source.lookup(), const PageLookupResponse.answered(page: _page, answers: answers, note: "Go"));
+    expect(await source.lookup(), const QuestionPageLookup.answered(page: _page, answers: answers, note: "Go"));
 
     inboxHas(pages: []);
-    expect(await source.lookup(), const PageLookupResponse.missing());
+    expect(await source.lookup(), const QuestionPageLookup.missing());
   });
 
   test("a failed load throws, so the page can offer Try again", () async {

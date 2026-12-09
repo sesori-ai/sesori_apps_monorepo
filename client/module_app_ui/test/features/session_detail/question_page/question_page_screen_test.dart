@@ -24,6 +24,7 @@ class _MockSessionDetailCubit() extends MockCubit<SessionDetailState> implements
 void _stubUnanswered(_MockPendingPageCubit cubit) {
   when(() => cubit.requiresAnswers).thenReturn(true);
   when(() => cubit.canDismiss).thenReturn(true);
+  when(() => cubit.takesRejectNote).thenReturn(false);
   when(
     () => cubit.unanswered(
       page: any(named: "page"),
@@ -144,7 +145,7 @@ void main() {
     states = StreamController<PendingPageState>.broadcast();
     addTearDown(states.close);
     when(() => cubit.submit()).thenAnswer((_) async {});
-    when(() => cubit.dismiss()).thenAnswer((_) async {});
+    when(() => cubit.dismiss(note: any(named: "note"))).thenAnswer((_) async {});
     when(() => cubit.retry()).thenAnswer((_) async {});
     _stubUnanswered(cubit);
   });
@@ -500,9 +501,9 @@ void main() {
   );
 
   for (final (reason, label) in [
-    (PageReadOnlyReason.answered, "Answered"),
-    (PageReadOnlyReason.answeredElsewhere, "Answered on another device"),
-    (PageReadOnlyReason.dismissed, "Dismissed"),
+    (const PageAnsweredBefore(), "Answered"),
+    (const PageAnsweredElsewhere(), "Answered on another device"),
+    (const PageRejected(note: null), "Rejected"),
   ]) {
     testWidgets("read-only $reason fills in the answers and disables the controls", (tester) async {
       final draft = PageDraft(
@@ -553,7 +554,7 @@ void main() {
     await pumpScreen(tester, state: editing(draft: draft));
     final before = tester.getRect(find.text("Rollout plan"));
 
-    states.add(PageReadOnly(page: _questionsPage, draft: draft, reason: PageReadOnlyReason.answeredElsewhere));
+    states.add(PageReadOnly(page: _questionsPage, draft: draft, reason: const PageAnsweredElsewhere()));
     // The fold starts on the frame after the state arrives.
     await tester.pump();
     await tester.pump();
@@ -581,7 +582,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key("question-page-menu")));
     await tester.pumpAndSettle();
-    await tester.tap(find.text("Dismiss page"));
+    await tester.tap(find.text("Reject page"));
     await emit(
       tester,
       PageSubmitting(page: _questionsPage, draft: PageDraft.empty, action: PageAction.dismiss),
@@ -593,10 +594,10 @@ void main() {
     // The cubit looks the page up before it would show the failure.
     await emit(
       tester,
-      PageReadOnly(page: _questionsPage, draft: PageDraft.empty, reason: PageReadOnlyReason.dismissed),
+      PageReadOnly(page: _questionsPage, draft: PageDraft.empty, reason: const PageRejected(note: null)),
     );
 
-    expect(find.text("Dismissed"), findsOneWidget);
+    expect(find.text("Rejected"), findsOneWidget);
     expect(find.textContaining("Couldn't"), findsNothing);
     expect(settledHere, 0);
     expect(tester.getRect(find.text("Rollout plan")), before);
@@ -714,7 +715,7 @@ void main() {
     ),
     (
       "finds the page answered elsewhere",
-      PageReadOnly(page: _questionsPage, draft: PageDraft.empty, reason: PageReadOnlyReason.answeredElsewhere),
+      PageReadOnly(page: _questionsPage, draft: PageDraft.empty, reason: const PageAnsweredElsewhere()),
     ),
     ("finds the page archived", const PageMissing() as PendingPageState),
   ]) {
@@ -742,7 +743,7 @@ void main() {
   Future<void> tapDismiss(WidgetTester tester) async {
     await tester.tap(find.byKey(const Key("question-page-menu")));
     await tester.pumpAndSettle();
-    await tester.tap(find.text("Dismiss page"));
+    await tester.tap(find.text("Reject page"));
     await tester.pumpAndSettle();
   }
 
@@ -758,35 +759,35 @@ void main() {
     );
 
     await tapDismiss(tester);
-    final title = tester.widget<Text>(find.text("Dismiss without sending your answers?"));
+    final title = tester.widget<Text>(find.text("Reject without sending your answers?"));
     expect(title.maxLines, isNull);
     expect(title.overflow, isNot(TextOverflow.ellipsis));
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets("Dismiss page on an untouched page dismisses at once", (tester) async {
+  testWidgets("Reject page on an untouched page rejects at once", (tester) async {
     await pumpScreen(tester, state: editing(draft: PageDraft.empty));
 
     await tapDismiss(tester);
-    expect(find.text("Dismiss without sending your answers?"), findsNothing);
-    verify(() => cubit.dismiss()).called(1);
+    expect(find.text("Reject without sending your answers?"), findsNothing);
+    verify(() => cubit.dismiss(note: null)).called(1);
   });
 
   for (final (name, draft) in [
     ("a pick", PageDraft.empty.withChoice(questionId: "plan", optionId: "canary")),
     ("a closing note", PageDraft.empty.withNote(note: "Fixture note")),
   ]) {
-    testWidgets("Dismiss page with $name asks first, and Cancel keeps it all", (tester) async {
+    testWidgets("Reject page with $name asks first, and Cancel keeps it all", (tester) async {
       await pumpScreen(tester, state: editing(draft: draft));
 
       await tapDismiss(tester);
-      expect(find.text("Dismiss without sending your answers?"), findsOneWidget);
-      verifyNever(() => cubit.dismiss());
+      expect(find.text("Reject without sending your answers?"), findsOneWidget);
+      verifyNever(() => cubit.dismiss(note: null));
 
       await tester.tap(find.byKey(const Key("question-page-dismiss-cancel")));
       await tester.pumpAndSettle();
-      expect(find.text("Dismiss without sending your answers?"), findsNothing);
-      verifyNever(() => cubit.dismiss());
+      expect(find.text("Reject without sending your answers?"), findsNothing);
+      verifyNever(() => cubit.dismiss(note: null));
       verifyNever(() => cubit.setNote(note: any(named: "note")));
       verifyNever(
         () => cubit.setChoice(
@@ -798,7 +799,50 @@ void main() {
       await tapDismiss(tester);
       await tester.tap(find.byKey(const Key("question-page-dismiss-confirm")));
       await tester.pumpAndSettle();
-      verify(() => cubit.dismiss()).called(1);
+      verify(() => cubit.dismiss(note: null)).called(1);
+    });
+  }
+
+  testWidgets("Reject page on one of Sesori's pages asks for an optional note and sends it", (tester) async {
+    when(() => cubit.takesRejectNote).thenReturn(true);
+    await pumpScreen(tester, state: editing(draft: PageDraft.empty));
+
+    await tapDismiss(tester);
+    expect(find.text("Reject this page?"), findsOneWidget);
+    verifyNever(() => cubit.dismiss(note: any(named: "note")));
+
+    await tester.enterText(find.byKey(const Key("question-page-reject-note")), "  Not this week  ");
+    await tester.tap(find.byKey(const Key("question-page-dismiss-confirm")));
+    await tester.pumpAndSettle();
+    verify(() => cubit.dismiss(note: "Not this week")).called(1);
+  });
+
+  testWidgets("Reject page on one of Sesori's pages sends no note when it is left empty", (tester) async {
+    when(() => cubit.takesRejectNote).thenReturn(true);
+    await pumpScreen(
+      tester,
+      state: editing(
+        draft: PageDraft.empty.withChoice(questionId: "plan", optionId: "canary"),
+      ),
+    );
+
+    await tapDismiss(tester);
+    expect(find.text("Reject without sending your answers?"), findsOneWidget);
+    await tester.tap(find.byKey(const Key("question-page-dismiss-confirm")));
+    await tester.pumpAndSettle();
+    verify(() => cubit.dismiss(note: null)).called(1);
+  });
+
+  for (final (reason, label) in [
+    (const PageRejected(note: "Not now"), "Rejected · Not now"),
+    (const PageWithdrawn(reason: "Answered in chat"), "Withdrawn by Sesori · Answered in chat"),
+  ]) {
+    testWidgets("a page settled as ${reason.runtimeType} says so with its note or reason", (tester) async {
+      await pumpScreen(
+        tester,
+        state: PageReadOnly(page: _questionsPage, draft: PageDraft.empty, reason: reason),
+      );
+      expect(find.text(label), findsOneWidget);
     });
   }
 

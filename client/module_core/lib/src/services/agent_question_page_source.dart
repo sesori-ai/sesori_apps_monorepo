@@ -4,6 +4,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "../capabilities/server_connection/connection_service.dart";
 import "../foundation/models/page_draft.dart";
 import "pending_page_service.dart";
+import "question_page_lookup.dart";
 import "question_page_source.dart";
 
 /// An agent's question page [requestId], asked in session [sessionId] through
@@ -31,12 +32,31 @@ class AgentQuestionPageSource({
   );
 
   @override
-  Future<PageLookupResponse> lookup() => _service.lookup(requestId: requestId, sessionId: sessionId);
+  Future<QuestionPageLookup> lookup() async =>
+      switch (await _service.lookup(requestId: requestId, sessionId: sessionId)) {
+        PageLookupPending(:final page) => QuestionPageLookupPending(page: page),
+        PageLookupAnswered(:final page, :final answers, :final note) => QuestionPageLookupAnswered(
+          page: page,
+          answers: answers,
+          note: note,
+        ),
+        // The harness's reject carries no note.
+        PageLookupDismissed(:final page) => QuestionPageLookupRejected(page: page, note: null),
+        PageLookupMissing() => const QuestionPageLookupMissing(),
+        PageLookupUnknown() => const QuestionPageLookupUnknown(),
+      };
 
   @override
   Future<PageSubmitResult> submit({required PendingPage page, required PageDraft draft}) =>
       _service.submit(page: page, draft: draft);
 
+  /// The harness's question reject has no room for text.
   @override
-  Future<void> dismiss({required PendingPage page}) => _service.dismiss(page: page);
+  bool get takesRejectNote => false;
+
+  @override
+  Future<PageDismissOutcome> dismiss({required PendingPage page, required String? note}) async {
+    await _service.dismiss(page: page);
+    return PageDismissOutcome.dismissed;
+  }
 }

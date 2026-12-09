@@ -4,19 +4,20 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../foundation/models/page_draft.dart";
 import "../repositories/inbox_repository.dart";
+import "question_page_lookup.dart";
 import "question_page_source.dart";
 
 /// Page [pageId] in profile [profileId]'s Questions. Opening it stops Sesori
-/// adding questions to it, and any subset of its answers may be sent. This
-/// surface does not dismiss it yet, and a page settled elsewhere (answered,
-/// rejected, or withdrawn by Sesori) shows once a submit here is refused or
-/// the page is looked up again.
+/// adding questions to it, any subset of its answers may be sent, and the user
+/// may reject it with a note for Sesori. A page changed or settled elsewhere
+/// (answered, rejected, or withdrawn by Sesori) shows once a submit here is
+/// refused or the page is looked up again.
 @injectable
 class InboxQuestionPageSource({
   required final InboxRepository _repository,
   @factoryParam required final String profileId,
   @factoryParam @override required final String pageId,
-}) implements QuestionPageSource {
+}) implements DismissibleQuestionPageSource {
   /// The revision of each version of the page a lookup returned, by its
   /// content. A submit sends the revision of the version it answers, which
   /// need not be the newest: a lookup may land while the user still sees an
@@ -30,7 +31,7 @@ class InboxQuestionPageSource({
   Stream<PageSettledElsewhere> get settledElsewhere => const Stream.empty();
 
   @override
-  Future<PageLookupResponse> lookup() async {
+  Future<QuestionPageLookup> lookup() async {
     final entry = await _entry();
     if (entry case SesoriInboxPage(state: SesoriInboxPagePending(), openedAt: null)) {
       if (await _repository.openPage(pageId: pageId) case ErrorResponse(:final error)) throw error;
@@ -49,25 +50,29 @@ class InboxQuestionPageSource({
     return inbox.pages.where((page) => page.page.id == pageId).firstOrNull;
   }
 
-  PageLookupResponse _respond({required SesoriInboxPage? entry}) {
+  QuestionPageLookup _respond({required SesoriInboxPage? entry}) {
     if (entry != null) _revisions[entry.page] = entry.revision;
     return _response(entry: entry);
   }
 
-  PageLookupResponse _response({required SesoriInboxPage? entry}) => switch (entry) {
-    null => const PageLookupMissing(),
-    SesoriInboxPage(state: SesoriInboxPagePending(), :final page) => PageLookupPending(page: page),
-    SesoriInboxPage(state: SesoriInboxPageAnswered(:final answers, :final note), :final page) => PageLookupAnswered(
+  QuestionPageLookup _response({required SesoriInboxPage? entry}) => switch (entry) {
+    null => const QuestionPageLookupMissing(),
+    SesoriInboxPage(state: SesoriInboxPagePending(), :final page) => QuestionPageLookupPending(page: page),
+    SesoriInboxPage(state: SesoriInboxPageAnswered(:final answers, :final note), :final page) =>
+      QuestionPageLookupAnswered(
+        page: page,
+        answers: answers,
+        note: note,
+      ),
+    SesoriInboxPage(state: SesoriInboxPageWithdrawn(:final reason), :final page) => QuestionPageLookupWithdrawn(
       page: page,
-      answers: answers,
+      reason: reason,
+    ),
+    SesoriInboxPage(state: SesoriInboxPageRejected(:final note), :final page) => QuestionPageLookupRejected(
+      page: page,
       note: note,
     ),
-    // Withdrawn by Sesori or rejected by the user: either way nothing is left
-    // to answer. Neither shows its reason or note here yet.
-    SesoriInboxPage(state: SesoriInboxPageWithdrawn() || SesoriInboxPageRejected(), :final page) => PageLookupDismissed(
-      page: page,
-    ),
-    SesoriInboxPage(state: SesoriInboxPageUnknown()) => const PageLookupUnknown(),
+    SesoriInboxPage(state: SesoriInboxPageUnknown()) => const QuestionPageLookupUnknown(),
   };
 
   @override
@@ -83,6 +88,20 @@ class InboxQuestionPageSource({
       note: draft.note,
     )) {
       SuccessResponse(:final data) => data,
+      ErrorResponse(:final error) => throw error,
+    };
+  }
+
+  @override
+  bool get takesRejectNote => true;
+
+  @override
+  Future<PageDismissOutcome> dismiss({required PendingPage page, required String? note}) async {
+    return switch (await _repository.rejectPage(pageId: pageId, note: note)) {
+      SuccessResponse(data: PageSubmitAccepted()) => PageDismissOutcome.dismissed,
+      // The reject route answers only accepted or already settled; anything
+      // else also leaves the page to a lookup.
+      SuccessResponse() => PageDismissOutcome.alreadySettled,
       ErrorResponse(:final error) => throw error,
     };
   }

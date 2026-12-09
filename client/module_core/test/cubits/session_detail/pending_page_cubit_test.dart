@@ -220,7 +220,7 @@ void main() {
     await cubit.submit();
 
     final state = cubit.state as PageReadOnly;
-    expect(state.reason, PageReadOnlyReason.answeredElsewhere);
+    expect(state.reason, const PageAnsweredElsewhere());
     expect(state.draft.answers.keys, unorderedEquals(["plan", "why"]));
     expect(drafts.get(requestId: page.id), isNull);
     expect(reportedEvents(), 0);
@@ -235,7 +235,7 @@ void main() {
     await cubit.submit();
 
     final state = cubit.state as PageReadOnly;
-    expect(state.reason, PageReadOnlyReason.dismissed);
+    expect(state.reason, isA<PageRejected>().having((r) => r.note, "note", isNull));
     expect(state.draft.note, "Thanks");
     expect(drafts.get(requestId: page.id), isNull);
     expect(reportedEvents(), 0);
@@ -313,7 +313,7 @@ void main() {
     lookupAnswers(const PageLookupResponse.answered(page: page, answers: [], note: null));
     await cubit.submit();
     final state = cubit.state as PageReadOnly;
-    expect(state.reason, PageReadOnlyReason.answeredElsewhere);
+    expect(state.reason, const PageAnsweredElsewhere());
     expect(state.draft.note, "Thanks");
     expect(reportedEvents(), 0);
   });
@@ -323,7 +323,7 @@ void main() {
         .thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
     final cubit = create();
     await editing(cubit);
-    await cubit.dismiss();
+    await cubit.dismiss(note: null);
     expect(
       (cubit.state as PageEditing).feedback,
       isA<PageFeedbackFailed>().having((f) => f.action, "action", PageAction.dismiss),
@@ -332,7 +332,7 @@ void main() {
 
     when(() => repository.rejectQuestion(requestId: page.id, sessionId: "owner"))
         .thenAnswer((_) async => ApiResponse.success(null));
-    await cubit.dismiss();
+    await cubit.dismiss(note: null);
     expect(cubit.state, isA<PageSettledHere>().having((s) => s.action, "action", PageAction.dismiss));
     expect(drafts.get(requestId: page.id), isNull);
     expect(reportedEvents(), 1);
@@ -346,11 +346,11 @@ void main() {
     lookupAnswers(const PageLookupResponse.dismissed(page: page));
     final states = <PendingPageState>[];
     final sub = cubit.stream.listen(states.add);
-    await cubit.dismiss();
+    await cubit.dismiss(note: null);
     await Future<void>.delayed(Duration.zero);
     await sub.cancel();
     expect(states, [isA<PageSubmitting>(), isA<PageReadOnly>()]);
-    expect((cubit.state as PageReadOnly).reason, PageReadOnlyReason.dismissed);
+    expect((cubit.state as PageReadOnly).reason, isA<PageRejected>().having((r) => r.note, "note", isNull));
   });
 
   group("a page archived while open is refused with 409, then missing, without the failure", () {
@@ -384,7 +384,7 @@ void main() {
         () => repository.rejectQuestion(requestId: page.id, sessionId: "owner"),
       ).thenAnswer((_) async => ApiResponse.error(archived));
 
-      expect(await act(action: (cubit) => cubit.dismiss()), [isA<PageSubmitting>(), isA<PageMissing>()]);
+      expect(await act(action: (cubit) => cubit.dismiss(note: null)), [isA<PageSubmitting>(), isA<PageMissing>()]);
     });
   });
 
@@ -407,7 +407,7 @@ void main() {
       ),
     );
     final state = await until<PageReadOnly>(create());
-    expect(state.reason, PageReadOnlyReason.answered);
+    expect(state.reason, const PageAnsweredBefore());
     expect(state.draft.answers["why"]?.value, const PageTextAnswer(text: "Faster"));
     expect(state.draft.note, "Thanks");
     expect(drafts.get(requestId: page.id), isNull);
@@ -416,7 +416,7 @@ void main() {
   test("a dismissed page opens read-only with nothing filled in", () async {
     lookupAnswers(const PageLookupResponse.dismissed(page: page));
     final state = await until<PageReadOnly>(create());
-    expect(state.reason, PageReadOnlyReason.dismissed);
+    expect(state.reason, isA<PageRejected>().having((r) => r.note, "note", isNull));
     expect(state.draft.answers, isEmpty);
   });
 
@@ -445,14 +445,14 @@ void main() {
   for (final (event, reason) in [
     (
       SesoriSseEvent.questionReplied(requestID: page.id, sessionID: "owner", displaySessionId: "root"),
-      PageReadOnlyReason.answeredElsewhere,
+      const PageAnsweredElsewhere(),
     ),
     (
       SesoriSseEvent.questionRejected(requestID: page.id, sessionID: "owner", displaySessionId: "root"),
-      PageReadOnlyReason.dismissed,
+      const PageRejected(note: null),
     ),
   ]) {
-    test("settling elsewhere while open turns read-only as ${reason.name} and keeps the local picks", () async {
+    test("settling elsewhere while open turns read-only as ${reason.runtimeType} and keeps the local picks", () async {
       final cubit = create();
       await editing(cubit);
       cubit.setChoice(questionId: "plan", optionId: "a");
@@ -500,7 +500,7 @@ void main() {
       ..add(_reconnecting)
       ..add(_connected);
     final state = await until<PageReadOnly>(cubit);
-    expect(state.reason, PageReadOnlyReason.answeredElsewhere);
+    expect(state.reason, const PageAnsweredElsewhere());
     expect(state.draft.answers["plan"]?.value, const PageChoiceAnswer(optionId: "b"));
   });
 
@@ -513,6 +513,82 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     verify(() => repository.lookupPage(request: any(named: "request"))).called(2);
     expect((cubit.state as PageEditing).draft.answers["plan"]?.value, const PageChoiceAnswer(optionId: "b"));
+  });
+
+  test("a reconnect that finds the page changed shows the new one, keeps the edits and says so", () async {
+    final cubit = create();
+    await editing(cubit);
+    cubit.setChoice(questionId: "plan", optionId: "b");
+    final revised = PendingPage(
+      id: page.id,
+      sessionId: page.sessionId,
+      displaySessionId: page.displaySessionId,
+      title: "Revised",
+      intro: page.intro,
+      sections: page.sections,
+    );
+    lookupAnswers(PageLookupResponse.pending(page: revised));
+    connection.emitDataMayBeStale();
+    final state = await awaitState(
+      cubit: cubit,
+      predicate: (state) => state is PageEditing && state.page == revised,
+      description: "the revised page",
+    ) as PageEditing;
+    expect(state.feedback, isA<PageFeedbackChanged>());
+    expect(state.draft.answers["plan"]?.value, const PageChoiceAnswer(optionId: "b"));
+  });
+
+  group("a page whose reject takes a note", () {
+    late _FakeNotedSource source;
+
+    PendingPageCubit createNoted() {
+      final cubit = PendingPageCubit(
+        source: source,
+        drafts: drafts,
+        filePreviews: previews,
+        connectionService: connection,
+      );
+      addTearDown(cubit.close);
+      return cubit;
+    }
+
+    setUp(() => source = _FakeNotedSource());
+
+    test("a reconnect that finds the page withdrawn turns read-only with the reason and keeps the picks", () async {
+      final cubit = createNoted();
+      await editing(cubit);
+      cubit.setChoice(questionId: "plan", optionId: "b");
+      source.response = const QuestionPageLookup.withdrawn(page: page, reason: "Answered in chat");
+      connection.emitDataMayBeStale();
+      final state = await until<PageReadOnly>(cubit);
+      expect(state.reason, isA<PageWithdrawn>().having((r) => r.reason, "reason", "Answered in chat"));
+      expect(state.draft.answers["plan"]?.value, const PageChoiceAnswer(optionId: "b"));
+      expect(drafts.get(requestId: page.id), isNull);
+    });
+
+    test("a rejected page opens read-only with the user's note", () async {
+      source.response = const QuestionPageLookup.rejected(page: page, note: "Not now");
+      final state = await until<PageReadOnly>(createNoted());
+      expect(state.reason, isA<PageRejected>().having((r) => r.note, "note", "Not now"));
+    });
+
+    test("sends the note and settles here", () async {
+      final cubit = createNoted();
+      await editing(cubit);
+      expect(cubit.takesRejectNote, isTrue);
+      await cubit.dismiss(note: "Not now");
+      expect(source.notes, ["Not now"]);
+      expect(cubit.state, isA<PageSettledHere>().having((s) => s.action, "action", PageAction.dismiss));
+    });
+
+    test("one already settled elsewhere looks the page up to show how", () async {
+      source.outcome = PageDismissOutcome.alreadySettled;
+      final cubit = createNoted();
+      await editing(cubit);
+      source.response = const QuestionPageLookup.withdrawn(page: page, reason: "Stale");
+      await cubit.dismiss(note: null);
+      expect((cubit.state as PageReadOnly).reason, isA<PageWithdrawn>());
+    });
   });
 
   test("images load once while open, and a failed read may load again", () async {
@@ -530,4 +606,36 @@ void main() {
     expect(await cubit.loadImage(image: pageImage), bytes);
     expect(reads, 2);
   });
+}
+
+/// A Sesori page source: its reject carries a note. Lookups answer [response].
+class _FakeNotedSource() implements DismissibleQuestionPageSource {
+  QuestionPageLookup response = const QuestionPageLookup.pending(page: page);
+  final List<String?> notes = [];
+  PageDismissOutcome outcome = PageDismissOutcome.dismissed;
+
+  @override
+  String get pageId => page.id;
+
+  @override
+  bool get requiresAnswers => false;
+
+  @override
+  bool get takesRejectNote => true;
+
+  @override
+  Stream<PageSettledElsewhere> get settledElsewhere => const Stream.empty();
+
+  @override
+  Future<QuestionPageLookup> lookup() async => response;
+
+  @override
+  Future<PageSubmitResult> submit({required PendingPage page, required PageDraft draft}) async =>
+      const PageSubmitResult.accepted();
+
+  @override
+  Future<PageDismissOutcome> dismiss({required PendingPage page, required String? note}) async {
+    notes.add(note);
+    return outcome;
+  }
 }

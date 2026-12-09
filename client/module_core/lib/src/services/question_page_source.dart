@@ -1,6 +1,7 @@
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../foundation/models/page_draft.dart";
+import "question_page_lookup.dart";
 
 /// Where one question page loads from and submits to: an agent's page in its
 /// session, or a page Sesori filed in the profile's Questions. The bridge's
@@ -17,16 +18,30 @@ abstract interface class QuestionPageSource() {
   Stream<PageSettledElsewhere> get settledElsewhere;
 
   /// Throws the [ApiError] when the lookup fails.
-  Future<PageLookupResponse> lookup();
+  Future<QuestionPageLookup> lookup();
 
   /// Throws the [ApiError] when the request fails.
   Future<PageSubmitResult> submit({required PendingPage page, required PageDraft draft});
 }
 
-/// A page the user may dismiss without answering.
+/// A page the user may reject without answering.
 abstract interface class DismissibleQuestionPageSource() implements QuestionPageSource {
-  /// Throws the [ApiError] when the request fails.
-  Future<void> dismiss({required PendingPage page});
+  /// Whether a reject carries the user's note to whoever asked.
+  bool get takesRejectNote;
+
+  /// [note] is null unless [takesRejectNote]. Throws the [ApiError] when the
+  /// request fails.
+  Future<PageDismissOutcome> dismiss({required PendingPage page, required String? note});
+}
+
+/// What a reject from this surface did.
+enum PageDismissOutcome() {
+  /// The page settled as rejected here.
+  dismissed,
+
+  /// The page had already settled, so the reject changed nothing; a lookup
+  /// shows how it settled.
+  alreadySettled,
 }
 
 /// How another surface settled a page.
