@@ -14,8 +14,12 @@ Each entry: what it is, where it lives, and why it is still needed.
   `list_outside_sessions` reads them. Removable with 1.x: the project routes,
   the import routes, the project glossary and the `POST /sessions/page`
   route.
-- Fork, send-to-session, pins, new-session defaults, session search and the
-  prompt index: v1.16 session list and composer features. Fork lost its last
+- Fork, send-to-session, pins, new-session defaults and session search: v1.16
+  session list and composer features. (The prompt index, `/session/prompts`
+  and `/session/prompts/search`, is not 1.x-only: the user kept the prompts
+  sheet in Sesori's chat, so step 29 kept it.) Session search's
+  `POST /sessions/page` query lost its last caller in this app in step 29,
+  with the session window. Fork lost its last
   caller in this app in step 28 but v1.16 apps still call it: the
   `/session/fork` route, `SessionForkService`, the plugins' fork APIs and
   `SessionBranchingOperation.fork`, and the shared `ForkSessionRequest`,
@@ -72,8 +76,10 @@ Each entry: what it is, where it lives, and why it is still needed.
   `/filesystem/directory`, with the shared `OpenProjectRequest`,
   `RenameProjectRequest`, `ProjectIdRequest`, `FilesystemSuggestionsRequest` and
   `FilesystemCreateDirectoryRequest`. v1.16 apps still add, rename and hide
-  projects through them. The app still calls `/projects`, `/project/current` and the
-  project session list through `ProjectApi` (the inventory below).
+  projects through them. The app still calls `/projects` and `/project/current`
+  through `ProjectApi` (the inventory below); the project session list
+  (`POST /sessions`) lost its last caller in this app in step 29, with the
+  session window.
 - `SessionMetadataRepository` and `SesoriServerApi.generateSessionMetadata`
   (`POST /sessions/generate-metadata`): only `SessionCreationService` calls
   them, for 1.x New-session and for scheduled-task runs with a text prompt.
@@ -89,8 +95,7 @@ Each entry: what it is, where it lives, and why it is still needed.
   the defaults on response models the app decodes (`shared/sesori_shared`
   models whose marker names an older *bridge*) and the marked branches in
   `client/module_core` and `client/module_app_ui` (for example `SessionApi`,
-  `SessionRepository`, `PluginRepository`, `SessionDetailLoadService`,
-  `SessionWindowService`). The gate in `SesoriProfileService` covers only the
+  `SessionRepository`, `PluginRepository` and `SessionDetailLoadService`). The gate in `SesoriProfileService` covers only the
   Sesori screens; the 1.x screens still reach pre-2.0 bridges through these
   paths. They become removable once steps 25–31 have removed the 1.x screens,
   so that every remaining client path to a computer passes the 2.0.0 gate.
@@ -119,8 +124,12 @@ Each entry: what it is, where it lives, and why it is still needed.
   for the computer's status. Step 26 removed the project screens but kept
   `ProjectListCubit` and `ProjectInventoryService` for this status, because the
   session page, the desktop palette's search and the pull request list still
-  read the inventory. Once those go (steps 29–31), move them to whatever then
-  reports the computer's status.
+  read the inventory. Step 29 removed the palette's search and the session
+  window (the session page's only tie to the inventory), but the pull request
+  list (step 30) and the desktop sidebar footer's recovery card
+  (`DesktopSidebar` watches `ProjectListCubit`, step 31) still read it, so the
+  move still waits. Once those go, move them to whatever then reports the
+  computer's status.
 - Sesori's home picks its disconnected page in the widget
   (`_ when <ProjectListCubit is disconnected>` in
   `client/app/lib/features/sesori/sesori_home_screen.dart` and
@@ -186,25 +195,26 @@ Each entry: what it is, where it lives, and why it is still needed.
   from the bridge's `sending` (`SessionSending`, `SseEventTracker`'s
   `ActiveSessionSending` mapping, `AllSessionsRow.sending`, `sessionListSending`).
   Those go with the 1.x session screens unless the transcript view reuses
-  them. Left for step 29 (search): `SessionSearchCubit`'s
-  `excludedSessionId`, `RunningTarget` and its plugin listing only served the
-  merge picker. The saved `send_session_archive_after_v1` preference stays on
+  them. (`SessionSearchCubit`'s merge-only `excludedSessionId`, `RunningTarget`
+  and plugin listing went with the cubit in step 29.) The saved `send_session_archive_after_v1` preference stays on
   disk unread. The auth server keeps accepting `session_sent_to_session` from
   v1.16 apps until they are gone.
-- Step 25 left session-list plumbing that no screen calls any more, because
-  each piece also sits in a shared service and trimming it is larger than the
-  removal: `SessionWindowService`'s `renameSession`, `setPinned`, `movePin`,
-  their optimistic rename and pin trackers and `AllSessionsMode.archived`
-  (its active window's paging, search and filters still feed the desktop
-  palette through `SessionSearchCubit`, so they stay until the palette goes);
+- Step 25 left session-list plumbing that no screen calls any more. Step 29
+  removed the session window (`SessionWindowService`, its state, keys and
+  quick filters, `AllSessionsMode`, `OptimisticRenameTracker`, the session
+  page's rename-title follow-up), together with the client calls only it made:
+  `SessionRepository`/`SessionApi`'s session page, rename, pin and pin-order
+  calls and `ProjectRepository`/`ProjectApi`'s project session list. What is
+  still left, because each piece sits in a shared service:
   `SessionActionService` (only `deleteSession` and `markSessionSeen` are left
   after step 28); `SessionCleanupService`'s archive and delete, whose Undo
-  window and refusal alerts went with this step; and the
-  `SessionRepository`/`SessionApi` rename, pin, pin-order, delete and
-  mark-seen calls (`client/module_core/lib/src/`). `CatalogRescanService`'s
-  manual scan lost its only button with the sidebar's scan row. Remove them
-  with the session window when the remaining session screens go (steps
-  28–31).
+  window and refusal alerts went with step 25; the `SessionRepository`/
+  `SessionApi` archive, delete and mark-seen calls
+  (`client/module_core/lib/src/`); `CatalogRescanService`'s manual scan, which
+  lost its only button with the sidebar's scan row; and
+  `SessionUnseenTracker.seedSessions`, whose only production caller was the
+  window (the inventory still reads the tracker). Remove them when the
+  remaining session screens go (steps 30–31).
 - `SessionLaunchService`, `SessionLaunchCubit` and `SessionLaunchFailureAlerts`
   (`client/module_core` `services/session_launch_service.dart` and
   `cubits/session_launch`, `client/module_app_ui`
@@ -220,10 +230,11 @@ Each entry: what it is, where it lives, and why it is still needed.
   `SessionDetailCubit` still reads the service's launch handoff and follow-ups
   for its session page. They go with the 1.x session pages.
 - The project inventory (`ProjectInventoryService`, `ProjectListService`,
-  `ProjectListCubit`, `ProjectRepository`/`ProjectApi`'s list, get and session
-  calls, `ProjectListState`): step 26 removed every project screen, but the
-  inventory still feeds the session window and desktop search (steps 29 and
-  31), the pull request list (step 30) and the computer status above, and
+  `ProjectListCubit`, `ProjectRepository`/`ProjectApi`'s list and get calls,
+  `ProjectListState`): step 26 removed every project screen, and step 29 the
+  session window and desktop search it fed, but the inventory still feeds the
+  pull request list (step 30), the desktop sidebar (step 31) and the computer
+  status above, and
   voice transcription still looks a project up through `ProjectRepository`
   directly. `projectDisplayName`
   (`client/module_app_ui/lib/src/utils/project_display_name.dart`) still names
@@ -242,17 +253,23 @@ Each entry: what it is, where it lives, and why it is still needed.
   still shows them. Rename the folder when convenient.
 - `AnalyticsScreen.newSession` and the `new_session` screen wire value stay in
   the analytics enum so the warehouse keeps decoding past events; no route
-  reports it any more.
+  reports it any more. The same holds for `ProductAnalyticsEvent.sessionPinChanged`
+  (`session_pin_changed`), whose only emitter, the session window, went with
+  step 29.
 - `session_list_headings.dart`, `session_date_label.dart` and the
   `session_list` folder name in `client/module_app_ui` outlive the session
   list: the headings and date labels serve Sesori's agent, inbox, calendar and
   pull-request views and the pull request watch list. (`SessionListActionDispatcher`
   went with step 27, which took its last entry, Past runs.) Move them to a shared home and rename the
   folder; they are not removed with the 1.x session screens.
-- The desktop command palette's cross-project session search is the only
-  sidebar or search way left on desktop to reopen an older 1.x session after
-  step 25; notifications still open a session's page directly. It goes, or
-  becomes an agent search, with the 1.x sidebar (step 31).
+- Step 29 removed the desktop command palette's cross-project session search
+  (feature 6, approved). Cmd/Ctrl+K and the 1.x sidebar's Search row still open
+  the palette, which lists the app-wide commands and the other computers; the
+  Search row goes with the 1.x sidebar (step 31), and the palette's agents,
+  profiles and panel tabs come with feature 48. Nothing 1.x-only is left in the
+  palette. On desktop, a 1.x session's page is now reached only from its
+  notification and, until step 30, the pull request list's session rows (accepted 2026-12-09: 1.x sessions go away with the pivot); step 31
+  and the cleanup plan must not count on any other desktop way back to one.
 - `session_message_sent` and `session_created_with_message` stopped being
   activation in step 24b; they and their `harness` parameter go with the 1.x
   session screens. The old Singular claim marker `first_session_run_v1` stays

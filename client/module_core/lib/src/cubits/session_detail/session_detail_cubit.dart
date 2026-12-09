@@ -60,7 +60,6 @@ import "../../services/session_interaction_calculator.dart";
 import "../../services/session_launch_service.dart";
 import "../../services/session_selection_calculator.dart";
 import "../../services/session_viewing_service.dart";
-import "../../services/session_window_service.dart";
 import "../../services/sse_event_tracker.dart";
 import "../../services/transcript_snapshot_calculator.dart";
 import "deferred_part_event_buffer.dart";
@@ -138,10 +137,6 @@ class SessionDetailCubit(
   required final SessionLaunchService _sessionLaunchService,
   required final FileReferenceOpenService _fileReferenceOpenService,
   required final MessageComposerRestoreService _composerRestore,
-
-  /// The window of the scope this page opened in, whose renames its title
-  /// follows the way the session's row does.
-  required final SessionWindowService _window,
 
   /// Cooldown between silent refreshes triggered by staleness events.
   /// Overridable so tests can exercise the coalescing without real waits.
@@ -365,11 +360,6 @@ class SessionDetailCubit(
       ..add(_bridgeSettingsService.yoloSettings.listen(_onYoloSettings))
       ..add(_sseEventTracker.sessionActivity.listen(_onSessionActivity))
       ..add(_sessionLaunchService.watchForSession(sessionId: _sessionId).listen(_onLaunchFollowUps))
-      ..add(
-        _window.renameTitles
-            .where((rename) => rename.sessionId == _sessionId)
-            .listen((rename) => _onRenamed(title: rename.title)),
-      )
       ..add(_composerDraftRepository.appended.where((sessionId) => sessionId == _sessionId).listen(_onDraftAppended));
     unawaited(_pluginManagementService.refresh());
     unawaited(_loadMessages(isReload: false));
@@ -2072,31 +2062,11 @@ class SessionDetailCubit(
     globalEvents.forEach(_processGlobalEvent);
   }
 
-  void _onRenamed({required String? title}) {
-    if (_sessionMetadata case final session?) _onSessionUpdated(session.copyWith(title: title));
-  }
+  Future<SessionDetailMetadataLoadResult> _loadMetadata() => _loadService.loadMetadata(sessionId: _sessionId);
 
-  /// [session] as its row shows it: a rename the bridge has not answered keeps
-  /// its title over what a load or an update read.
-  Session _withPendingTitle({required Session session}) => switch (_window.pendingTitle(sessionId: _sessionId)) {
-    final title? => session.copyWith(title: title),
-    null => session,
-  };
-
-  Future<SessionDetailMetadataLoadResult> _loadMetadata() async {
-    final result = await _loadService.loadMetadata(sessionId: _sessionId);
-    return switch (result) {
-      SessionDetailMetadataFound(:final session) => SessionDetailMetadataFound(
-        session: _withPendingTitle(session: session),
-      ),
-      SessionDetailMetadataWaitingForConnection() || SessionDetailMetadataFailed() => result,
-    };
-  }
-
-  void _onSessionUpdated(Session update) {
+  void _onSessionUpdated(Session session) {
     final current = state;
     if (isClosed) return;
-    final session = _withPendingTitle(session: update);
     _sessionMetadata = session;
     // The unavailable shell still offers the session's actions, so a rename or
     // an archive has to reach it too.

@@ -16,7 +16,7 @@ import "package:sesori_dart_core/testing.dart";
 
 import "package:sesori_mobile/core/di/injection.dart";
 import "package:sesori_mobile/features/sesori/sesori_home_screen.dart";
-import "package:sesori_shared/sesori_shared.dart" show FailureReporter, SessionPageRequest;
+import "package:sesori_shared/sesori_shared.dart" show FailureReporter;
 export "package:sesori_dart_core/testing.dart";
 
 // ---------------------------------------------------------------------------
@@ -153,30 +153,6 @@ void _registerListServices({
       catalogRescanService: getIt<CatalogRescanService>(),
     ),
   );
-  if (getIt.isRegistered<SessionWindowService>()) {
-    getIt.unregister<SessionWindowService>();
-  }
-  // The test bridges predate session pages: the window lists each project.s
-  // sessions through [projectRepository], as the screens stub them.
-  getIt.registerFactoryParam<SessionWindowService, AllSessionsMode, ProjectInventoryService>(
-    (mode, projectInventory) => SessionWindowService(
-      mode: mode,
-      projectInventory: projectInventory,
-      sessionRepository: _PagelessSessionRepository(),
-      projectRepository: projectRepository,
-      connectionService: getIt<ConnectionService>(),
-      sseEventTracker: getIt<SseEventTracker>(),
-      sessionUnseenTracker: getIt<SessionUnseenTracker>(),
-      productAnalyticsService: getIt<ProductAnalyticsService>(),
-      catalogRescanService: getIt<CatalogRescanService>(),
-    ),
-  );
-}
-
-class _PagelessSessionRepository() extends Mock implements SessionRepository {
-  @override
-  Future<SessionPageResult> getSessionPage({required SessionPageRequest request}) async =>
-      const SessionPageUnsupported();
 }
 
 /// A computer with no watched pull requests, so the home's button stays hidden.
@@ -200,8 +176,6 @@ Widget testHome() {
     pullRequestWatchRepository: noPullRequestWatches(),
     sessionRepository: MockSessionRepository(),
     createProjectInventory: getIt.call<ProjectInventoryService>,
-    createSessionWindow: ({required mode, required projectInventory}) =>
-        getIt<SessionWindowService>(param1: mode, param2: projectInventory),
     sessionLaunchService: idleSessionLaunchService(),
     connectionService: getIt<ConnectionService>(),
     alertNavigatorKey: null,

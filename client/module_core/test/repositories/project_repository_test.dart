@@ -13,23 +13,14 @@ void main() {
     const project = Project(id: "project-1", name: "Project 1", path: "/project-1", time: null, voiceGlossaryKey: null);
     const projectSummary = ProjectSummary(id: "project-1", name: "Project 1", path: "/project-1", time: null);
     const projects = Projects(data: [projectSummary]);
-    const sessions = SessionListResponse(items: []);
 
     when(api.listProjects).thenAnswer((_) async => ApiResponse.success(projects));
     when(() => api.getProject(projectId: "project-1")).thenAnswer((_) async => ApiResponse.success(project));
-    when(
-      () => api.listSessions(projectId: "project-1"),
-    ).thenAnswer((_) async => ApiResponse.success(sessions));
 
     expect(await repository.listProjects(), ApiResponse<Projects>.success(projects));
     expect(await repository.getProject(projectId: "project-1"), ApiResponse<Project>.success(project));
-    expect(
-      await repository.listSessions(projectId: "project-1"),
-      ApiResponse<SessionListResponse>.success(sessions),
-    );
 
     verify(api.listProjects).called(1);
     verify(() => api.getProject(projectId: "project-1")).called(1);
-    verify(() => api.listSessions(projectId: "project-1")).called(1);
   });
 }

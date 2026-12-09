@@ -6,21 +6,15 @@ import "package:sesori_dart_core/sesori_dart_core.dart";
 
 import "session_launch_failure_alerts.dart";
 
-/// The signed-in session scope: the project inventory, the active sessions
-/// window, the cubits every signed-in surface shares, and the alerts they
-/// raise.
+/// The signed-in session scope: the project inventory, the cubits every
+/// signed-in surface shares, and the alerts they raise.
 ///
 /// Product shells mount it under auth, above every route that opens or
-/// launches sessions, so no route creates its own inventory or active window.
+/// launches sessions, so no route creates its own inventory.
 /// It outlives each page, so a launch's failure alert survives navigation.
 class const SessionScope({
   super.key,
   required final ProjectInventoryService Function() createProjectInventory,
-  required final SessionWindowService Function({
-    required AllSessionsMode mode,
-    required ProjectInventoryService projectInventory,
-  })
-  createSessionWindow,
   required final SessionLaunchService sessionLaunchService,
   required final ConnectionService connectionService,
 
@@ -39,31 +33,23 @@ class const SessionScope({
   Widget build(BuildContext context) => RepositoryProvider<ProjectInventoryService>(
     create: (_) => createProjectInventory(),
     dispose: (inventory) => unawaited(inventory.dispose()),
-    // The active sessions window every all-projects surface shares.
-    child: RepositoryProvider<SessionWindowService>(
-      create: (context) => createSessionWindow(
-        mode: AllSessionsMode.active,
-        projectInventory: context.read<ProjectInventoryService>(),
-      ),
-      dispose: (window) => unawaited(window.dispose()),
-      child: MultiBlocProvider(
-        providers: [
-          BlocProvider(
-            create: (context) => ProjectListCubit(inventoryService: context.read<ProjectInventoryService>()),
-          ),
-          BlocProvider(create: (_) => SessionLaunchCubit(launchService: sessionLaunchService)),
-          BlocProvider(
-            create: (_) => PullRequestWatchListCubit(
-              repository: pullRequestWatchRepository,
-              sessionRepository: sessionRepository,
-              connectionService: connectionService,
-            ),
-          ),
-        ],
-        child: SessionLaunchFailureAlerts(
-          navigatorKey: alertNavigatorKey,
-          child: child,
+    child: MultiBlocProvider(
+      providers: [
+        BlocProvider(
+          create: (context) => ProjectListCubit(inventoryService: context.read<ProjectInventoryService>()),
         ),
+        BlocProvider(create: (_) => SessionLaunchCubit(launchService: sessionLaunchService)),
+        BlocProvider(
+          create: (_) => PullRequestWatchListCubit(
+            repository: pullRequestWatchRepository,
+            sessionRepository: sessionRepository,
+            connectionService: connectionService,
+          ),
+        ),
+      ],
+      child: SessionLaunchFailureAlerts(
+        navigatorKey: alertNavigatorKey,
+        child: child,
       ),
     ),
   );

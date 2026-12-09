@@ -318,8 +318,6 @@ List<RouteBase> _buildAppRoutes({required GlobalKey<NavigatorState> signedInNavi
         navigatorKey: signedInNavigatorKey,
         child: SessionScope(
           createProjectInventory: getIt.call<ProjectInventoryService>,
-          createSessionWindow: ({required mode, required projectInventory}) =>
-              getIt<SessionWindowService>(param1: mode, param2: projectInventory),
           sessionLaunchService: getIt<SessionLaunchService>(),
           connectionService: getIt<ConnectionService>(),
           pullRequestWatchRepository: getIt<PullRequestWatchRepository>(),

@@ -31,12 +31,6 @@ class MockPermissionRepository() extends Mock implements PermissionRepository;
 
 class MockMcpService() extends Mock implements McpService;
 
-class _MockSessionWindowService() extends Mock implements SessionWindowService {
-  this {
-    when(() => renameTitles).thenAnswer((_) => const Stream.empty());
-  }
-}
-
 Widget _buildApp({
   required String? sessionTitle,
   required GlobalKey<NavigatorState>? navigatorKey,
@@ -45,7 +39,6 @@ Widget _buildApp({
     providers: [
       BlocProvider<ConnectionOverlayCubit>(create: (_) => StubConnectionOverlayCubit()),
       BlocProvider<ChatInputModeCubit>(create: (_) => StubChatInputModeCubit()),
-      RepositoryProvider<SessionWindowService>.value(value: _MockSessionWindowService()),
     ],
     child: MaterialApp(
       navigatorKey: navigatorKey,

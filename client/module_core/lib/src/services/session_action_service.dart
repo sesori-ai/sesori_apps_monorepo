@@ -13,7 +13,7 @@ import "session_cleanup_service.dart";
 import "session_unseen_tracker.dart";
 
 /// Deletes sessions and marks them read or unread.
-/// The rows they change live in the session windows and the trackers; this
+/// The rows they change live in the trackers; this
 /// holds nothing a list shows.
 @lazySingleton
 class SessionActionService({

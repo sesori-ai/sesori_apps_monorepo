@@ -158,15 +158,6 @@ class AdaptiveSessionRouterTestHarness() {
     when(() => registeredBridgesService.getRegisteredBridges()).thenAnswer((_) async => const []);
     when(() => registeredBridgesService.bridges).thenAnswer((_) => BehaviorSubject.seeded(const <BridgeSummary>[]));
 
-    when(
-      () => projectRepository.listSessions(
-        projectId: any(named: "projectId"),
-      ),
-    ).thenAnswer((invocation) async {
-      final projectId = invocation.namedArguments[#projectId] as String;
-      return ApiResponse.success(SessionListResponse(items: sessionsByProject[projectId] ?? const []));
-    });
-
     Future<SessionDetailLoadResult> loadSnapshot(Invocation invocation) async {
       final projectId = invocation.namedArguments[#projectId] as String;
       final sessionId = (invocation.namedArguments[#session] as Session).id;
