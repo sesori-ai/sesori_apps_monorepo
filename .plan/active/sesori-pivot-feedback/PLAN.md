@@ -26,6 +26,9 @@ These are the user's first impressions from testing 2.0:
    (`InboxService.settledLimit`), with no way to reach older ones.
 10. (Item F) A To-do offers only "Mark done" or "Can't do". The user needs to ask a question so Sesori can refine it.
     For example, a To-do to set up a store service account was filed, and the user had no way to ask how.
+11. (Item H) A duty has one free-text label, which ends up repeating the task ("VESPR deps"). Labels need two
+    dimensions: the **projects** a duty targets (one or more, e.g. an SEO duty for both Sesori and VESPR) and one
+    generic, reusable **category** (Development, Maintenance, Monitoring, Support, SEO, Marketing, Growth…).
 
 ## Current behavior
 
@@ -261,6 +264,26 @@ The user said "Both".
 ### 10. 🌿 PRs on desktop (item 7)
 
 Depends on pivot step 23 merging. The same PRs entry and Work-tab section go in desktop D1's right panel.
+
+### 10.b ⚙️ Duty projects and category: bridge (item 11, H)
+
+After step 7 and the open PRs. Sesori's calls, delegated to it.
+
+- The duty `label` becomes `category`, in the same migration as the projects column (rename, keeping values; Sesori
+  already relabelled every duty to a category).
+- New `projects`: one or more of the profile's known projects, meaning the project folders of its agents' sessions.
+  It is stored as a list on the duty. When the writer gives none, it defaults to the owner agent's project, or to
+  no projects for an orchestrator-owned duty.
+- `create_duty` and `update_duty` take `category` (short free text) and `projects` (from the known list; an unknown
+  one is refused with the list). Their descriptions, `list_duties` and the orchestrator playbook explain both
+  dimensions. The category is a generic, reusable kind of work, never the task's name. `list_duties` shows the
+  categories already in use so they get reused.
+- Wire: the duty model carries `category` and `projects` with no compatibility defaults (2.0 is unreleased).
+
+### 10.c ⚙️ Duty projects and category: app (item 11, H)
+
+- Calendar and duty rows show the category chip plus one chip per project.
+- The Calendar filters by category and by project.
 
 ### 11. 🌱 Regression docs
 

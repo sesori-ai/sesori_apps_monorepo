@@ -14,5 +14,7 @@
 | 8.f | ⚙️ Ask, update and withdraw To-dos: app | pending (after 8.e) |
 | 9 | ⚙️ PRs on the phone | pending |
 | 10 | 🌿 PRs on desktop | pending (after pivot step 23) |
+| 10.b | ⚙️ Duty projects and category: bridge | pending (after 7 and the open PRs) |
+| 10.c | ⚙️ Duty projects and category: app | pending (after 10.b) |
 | 11 | 🌱 Regression docs | pending |
 | 12 | 🌱 Verify and retire | pending |
