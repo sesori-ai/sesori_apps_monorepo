@@ -294,7 +294,7 @@ String toString() {
 /// @nodoc
 mixin _$V2ClientMcpToolList {
 
- List<Object?> get tools;
+ List<V2ClientMcpListedTool> get tools;
 
 
 
@@ -328,11 +328,11 @@ String toString() {
 @JsonSerializable(createToJson: false)
 
 class _V2ClientMcpToolList implements V2ClientMcpToolList {
-  const _V2ClientMcpToolList({required  List<Object?> tools}): _tools = tools;
+  const _V2ClientMcpToolList({required  List<V2ClientMcpListedTool> tools}): _tools = tools;
   factory _V2ClientMcpToolList.fromJson(Map<String, dynamic> json) => _$V2ClientMcpToolListFromJson(json);
 
- final  List<Object?> _tools;
-@override List<Object?> get tools {
+ final  List<V2ClientMcpListedTool> _tools;
+@override List<V2ClientMcpListedTool> get tools {
   if (_tools is EqualUnmodifiableListView) return _tools;
   // ignore: implicit_dynamic_type
   return EqualUnmodifiableListView(_tools);
@@ -356,6 +356,74 @@ int get hashCode {
 @override
 String toString() {
     return 'V2ClientMcpToolList(tools: $tools)';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+mixin _$V2ClientMcpListedTool {
+
+ String get name;
+
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as V2ClientMcpListedTool;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is V2ClientMcpListedTool&&(identical(other.name, _this.name) || other.name == _this.name));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as V2ClientMcpListedTool;
+  return Object.hash(runtimeType,_this.name);
+}
+
+@override
+String toString() {
+  final _this = this as V2ClientMcpListedTool;
+  return 'V2ClientMcpListedTool(name: ${_this.name})';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+@JsonSerializable(createToJson: false)
+
+class _V2ClientMcpListedTool implements V2ClientMcpListedTool {
+  const _V2ClientMcpListedTool({required this.name});
+  factory _V2ClientMcpListedTool.fromJson(Map<String, dynamic> json) => _$V2ClientMcpListedToolFromJson(json);
+
+@override final  String name;
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _V2ClientMcpListedTool&&(identical(other.name, name) || other.name == name));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,name);
+}
+
+@override
+String toString() {
+    return 'V2ClientMcpListedTool(name: $name)';
 }
 
 

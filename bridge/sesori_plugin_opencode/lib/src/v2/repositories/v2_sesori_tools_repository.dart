@@ -53,11 +53,13 @@ class V2SesoriToolsRepository({required final OpenCodeV2Api _api, required final
   Future<String> forward({required V2ClientMcpRequest request, required SesoriMcpLaunch launch}) =>
       _bridge.send(launch: launch, message: request.frame);
 
-  /// Whether [reply] is a `tools/list` result rather than a JSON-RPC error
-  /// or anything else.
-  bool isToolList({required String reply}) {
+  /// Whether [reply] is a `tools/list` result that holds Sesori's agent
+  /// tools, rather than a JSON-RPC error, a list without them, or anything
+  /// else.
+  bool listsAgentTools({required String reply}) {
     try {
-      return V2ClientMcpListReply.fromJson(jsonDecodeMap(reply)).result != null;
+      final tools = V2ClientMcpListReply.fromJson(jsonDecodeMap(reply)).result?.tools ?? const [];
+      return tools.any((tool) => tool.name == sesoriMcpBriefToolName);
     } on Object catch (error, stackTrace) {
       Log.w("[opencode-v2] the Sesori bridge answered a tools/list with something else", error, stackTrace);
       return false;

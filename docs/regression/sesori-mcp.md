@@ -182,22 +182,25 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   rather than fail, so the notice is never lost. An agent that rejects `session/load` outright answers `notHeld` and
   runs turns as before. A session deleted while its reload runs, between the close and the second load included, is
   closed on the agent again and not marked resident; a release queued behind a reload that outlived its one-minute wait
-  loads nothing once the session is deleted. The close fallback drops the session's residency before it closes, so a
-  close that times out after the agent did close it still leaves the next turn to load it again. A session with a turn running or queued, an autonomous turn, a question waiting for an answer, or a
+  loads nothing once the session is deleted. A result arriving after the delete is never captured into the model or variant caches, and a deleted session holds
+  nothing to release. The close fallback drops the session's residency before it closes, and handles an "already
+  loaded" refusal whether or not the session still counts as resident, so a
+  close that fails leaves the next try to load it again, closing it once more if the agent still holds it. A session with a turn running or queued, an autonomous turn, a question waiting for an answer, or a
   sub-agent still working answers `kept`; a harness that takes no Sesori server (Antigravity, Cursor, DeepSeek,
   Hermes), an agent that can neither load nor resume a session, and a session the process never activated answer
   `notHeld`.
   OpenCode v2 lists Sesori's tools per folder on an unbound grant, which carries the agent tools when Sesori already
   had a profile as it was minted, and checks each call against its root session's own grant. So it answers `notHeld`
   unless the folder's socket was opened before the first profile existed (the upgrade path: a 1.x bridge with folders
-  open sets Sesori up), or OpenCode's listing on it got no tool list from the bridge (a failed request or a JSON-RPC error). While that socket relays a Sesori
+  open sets Sesori up), or OpenCode's listing on it got no list holding the agent tools (`get_brief`) from the bridge (a failed request, a JSON-RPC error, or a list without them). While that socket relays a Sesori
   tool call, or any session of its folder has a turn running (on OpenCode's active list, or a prompt the bridge saw it accept
-  that the list does not show yet), it answers `kept`, since closing the socket would drop
-  their calls. Otherwise it closes that socket and
+  that the list does not show yet, or that check not answering within the attach wait), it answers `kept`, since
+  closing the socket would drop their calls. A tool call reaching the old socket once the swap starts is refused unrun,
+  so it cannot act with its reply lost; the idle sweep also keeps a socket with a call in flight. Otherwise it closes that socket and
   opens one on a fresh grant, after letting any connect in flight settle for up to the attach wait; activity during
   the swap waits for the new socket, so the folder never holds two. A folder whose socket failed connects again at
-  once instead of after its backoff. Either way it answers `released` once the bridge has answered OpenCode's listing with a tool
-  list on a socket with the agent tools, and `kept` while that has not happened within the attach wait, or the session
+  once instead of after its backoff. Either way it answers `released` once the bridge has answered OpenCode's listing with the agent
+  tools on a socket with the agent tools, and `kept` while that has not happened within the attach wait, or the session
   lookup fails; each later try picks up from the folder's state, so the notice keeps waiting until a listing
   succeeds. A session OpenCode no longer has answers `notHeld`. The session's own call grant, cached per root session,
   is dropped when it was minted before the first profile, since a bound grant keeps only the groups it was minted

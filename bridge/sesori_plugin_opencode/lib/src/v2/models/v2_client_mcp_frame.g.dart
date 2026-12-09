@@ -37,4 +37,15 @@ _V2ClientMcpListReply _$V2ClientMcpListReplyFromJson(Map json) =>
     );
 
 _V2ClientMcpToolList _$V2ClientMcpToolListFromJson(Map json) =>
-    _V2ClientMcpToolList(tools: json['tools'] as List<dynamic>);
+    _V2ClientMcpToolList(
+      tools: (json['tools'] as List<dynamic>)
+          .map(
+            (e) => V2ClientMcpListedTool.fromJson(
+              Map<String, dynamic>.from(e as Map),
+            ),
+          )
+          .toList(),
+    );
+
+_V2ClientMcpListedTool _$V2ClientMcpListedToolFromJson(Map json) =>
+    _V2ClientMcpListedTool(name: json['name'] as String);

@@ -45,10 +45,17 @@ sealed class V2ClientMcpListReply with _$V2ClientMcpListReply {
 
 @Freezed(copyWith: false, toJson: false)
 sealed class V2ClientMcpToolList with _$V2ClientMcpToolList {
-  /// Each tool as listed; only their presence is checked.
-  const factory({required List<Object?> tools}) = _V2ClientMcpToolList;
+  const factory({required List<V2ClientMcpListedTool> tools}) = _V2ClientMcpToolList;
 
   factory fromJson(Map<String, dynamic> json) => _$V2ClientMcpToolListFromJson(json);
+}
+
+/// One tool of a `tools/list` result; only its name is checked.
+@Freezed(copyWith: false, toJson: false)
+sealed class V2ClientMcpListedTool with _$V2ClientMcpListedTool {
+  const factory({required String name}) = _V2ClientMcpListedTool;
+
+  factory fromJson(Map<String, dynamic> json) => _$V2ClientMcpListedToolFromJson(json);
 }
 
 String? _textOrNull(Object? value) => value is String ? value : null;

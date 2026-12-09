@@ -230,10 +230,9 @@ class OpenCodeV2Service({
         // The tracker also counts a prompt OpenCode accepted but does not
         // list as active yet, as [compactIfQuiet] does.
         folderBusy: () async {
-          for (final id in {..._tracker.workingSessionIds, ...await _repository.getActiveSessionIds()}) {
-            if (await _directory(sessionId: id) == directory) return true;
-          }
-          return false;
+          final working = {..._tracker.workingSessionIds, ...await _repository.getActiveSessionIds()};
+          final directories = await Future.wait([for (final id in working) _directory(sessionId: id)]);
+          return directories.contains(directory);
         },
       );
     } on Object catch (error, stackTrace) {

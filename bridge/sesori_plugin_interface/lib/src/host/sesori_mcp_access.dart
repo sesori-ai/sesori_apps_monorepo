@@ -4,6 +4,10 @@
 /// restrict names to `[A-Za-z0-9_-]` all see the same name.
 const String sesoriMcpServerName = "sesori_bridge";
 
+/// The agent tool every Sesori agent calls first, so a harness listing it
+/// has Sesori's agent tools.
+const String sesoriMcpBriefToolName = "get_brief";
+
 /// Sesori's tool names are snake case: lowercase words joined by single
 /// underscores.
 final RegExp _sesoriToolNamePattern = RegExp(r"^[a-z][a-z0-9]*(_[a-z0-9]+)*$");

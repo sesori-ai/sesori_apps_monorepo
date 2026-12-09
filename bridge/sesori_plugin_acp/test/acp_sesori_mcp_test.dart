@@ -541,6 +541,96 @@ void main() {
       ]);
     });
 
+    test("a session deleted while its resume runs is closed again, its result never captured", () async {
+      plugin = buildPlugin(replaysOnLiveProcess: false);
+      await connect(
+        capabilities: {
+          "sessionCapabilities": {"resume": <String, dynamic>{}, "close": <String, dynamic>{}},
+        },
+      );
+      await create("s1");
+
+      final releasing = plugin.releaseSession(sessionId: "s1");
+      final resume = await waitForFrame(live, "session/resume");
+      final deleting = plugin.deleteSession("s1");
+      await respond(live, "session/close", {});
+      await deleting;
+      live().emit({
+        "jsonrpc": "2.0",
+        "id": resume["id"],
+        "result": {"sessionId": "s1"},
+      });
+      await untilWritten("session/close", 2);
+      live().emit({"jsonrpc": "2.0", "id": written("session/close").last["id"], "result": <String, dynamic>{}});
+      expect(await releasing, PluginSessionRelease.notHeld);
+      expect((plugin as _SesoriMcpTestPlugin).captured, isEmpty);
+
+      // Not resident, so a later turn resumes it first.
+      final sending = prompt(sessionId: "s1", promptId: "prompt-1");
+      await untilWritten("session/resume", 2);
+      await respond(live, "session/resume", {"sessionId": "s1"});
+      await respond(live, "session/prompt", {"stopReason": "end_turn"});
+      await sending;
+      expect((plugin as _SesoriMcpTestPlugin).captured, ["s1"]);
+    });
+
+    test("a load result arriving after the delete is never captured", () async {
+      plugin = buildPlugin(replaysOnLiveProcess: false);
+      await connect(capabilities: closeCapable);
+      await create("s1");
+
+      final releasing = plugin.releaseSession(sessionId: "s1");
+      final load = await waitForFrame(live, "session/load");
+      final deleting = plugin.deleteSession("s1");
+      await respond(live, "session/close", {});
+      await deleting;
+      live().emit({
+        "jsonrpc": "2.0",
+        "id": load["id"],
+        "result": {"sessionId": "s1"},
+      });
+      await untilWritten("session/close", 2);
+      live().emit({"jsonrpc": "2.0", "id": written("session/close").last["id"], "result": <String, dynamic>{}});
+      expect(await releasing, PluginSessionRelease.notHeld);
+      expect((plugin as _SesoriMcpTestPlugin).captured, isEmpty);
+    });
+
+    test("a deleted session holds nothing to release", () async {
+      plugin = buildPlugin(replaysOnLiveProcess: false);
+      await connect(capabilities: closeCapable);
+      await create("s1");
+      final deleting = plugin.deleteSession("s1");
+      await respond(live, "session/close", {});
+      await deleting;
+
+      expect(await plugin.releaseSession(sessionId: "s1"), PluginSessionRelease.notHeld);
+      expect(written("session/load"), isEmpty);
+      expect(access.minted, 1);
+    });
+
+    test("after a failed close, an agent still holding the session gets it closed again on the next try", () async {
+      plugin = buildPlugin(replaysOnLiveProcess: false);
+      await connect(capabilities: closeCapable);
+      await create("s1");
+
+      final releasing = plugin.releaseSession(sessionId: "s1");
+      failLoad(await waitForFrame(live, "session/load"), code: -32602, message: "Session s1 is already loaded");
+      // The close fails, though the agent may or may not have closed it.
+      failLoad(await waitForFrame(live, "session/close"));
+      expect(await releasing, PluginSessionRelease.kept);
+
+      // The agent did not close it: the next try closes it and loads again.
+      final again = plugin.releaseSession(sessionId: "s1");
+      await untilWritten("session/load", 2);
+      failLoad(written("session/load").last, code: -32602, message: "Session s1 is already loaded");
+      await untilWritten("session/close", 2);
+      await respond(live, "session/close", {});
+      await untilWritten("session/load", 3);
+      final params = await respond(live, "session/load", {"sessionId": "s1"});
+      expect(await again, PluginSessionRelease.released);
+      expect(params["mcpServers"], [httpServer("token-2")]);
+    });
+
     test(
       "an agent that refuses to reload a session it holds gets it closed, then loaded again with the fresh launch",
       () async {
@@ -669,8 +759,16 @@ class _SesoriMcpTestPlugin({
   required super.processFactory,
   required super.sesoriMcp,
 }) extends TestAcpPlugin {
+  /// Sessions whose load or resume result was captured, in order.
+  final List<String?> captured = [];
+
   @override
   bool get replaysResidentHistoryOnLiveProcess => replaysOnLiveProcess;
+
+  @override
+  void captureSessionConfig(AcpNewSessionResult result, {required String? sessionId, required bool fromNewSession}) {
+    if (!fromNewSession) captured.add(sessionId);
+  }
 
   @override
   Map<String, dynamic>? sessionActivationMeta({required SesoriSkillBundle? skills}) => switch (skills) {

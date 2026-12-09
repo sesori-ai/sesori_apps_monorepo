@@ -1,3 +1,4 @@
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show sesoriMcpBriefToolName;
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolDefinition;
 
 import "../../../../services/outside_session_service.dart";
@@ -14,7 +15,7 @@ enum AgentTool({
   required final Map<String, Object?> inputSchema,
 }) {
   getBrief(
-    wireName: "get_brief",
+    wireName: sesoriMcpBriefToolName,
     readOnly: true,
     description:
         "Who you are in Sesori and your instructions. Call it when your conversation starts and again after every "

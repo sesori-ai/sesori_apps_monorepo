@@ -1452,12 +1452,13 @@ abstract class AcpPlugin({
     if (_isSessionWorking(sessionId: sessionId) || childSessionTracker.hasActiveWorkForRoot(sessionId: sessionId)) {
       return PluginSessionRelease.kept;
     }
+    bool holdsNothing() => !_residentSessions.contains(sessionId) && !_sesoriMcpLaunches.containsKey(sessionId);
     if (_residentSessions.contains(sessionId)) {
       final capabilities = _initResult?.agentCapabilities;
       if (capabilities == null || !(capabilities.loadSession || capabilities.resumeSession)) {
         return PluginSessionRelease.notHeld;
       }
-    } else if (!_sesoriMcpLaunches.containsKey(sessionId)) {
+    } else if (holdsNothing()) {
       return PluginSessionRelease.notHeld;
     }
     final AcpStdioClient client;
@@ -1468,8 +1469,9 @@ abstract class AcpPlugin({
       return PluginSessionRelease.kept;
     }
     // A prompt sent while the agent connected would put the reload behind its
-    // whole turn; checked after the last await, so the chaining below sees
-    // the same state.
+    // whole turn, and a session deleted meanwhile holds nothing; checked
+    // after the last await, so the chaining below sees the same state.
+    if (holdsNothing()) return PluginSessionRelease.notHeld;
     if (_isSessionWorking(sessionId: sessionId) || childSessionTracker.hasActiveWorkForRoot(sessionId: sessionId)) {
       return PluginSessionRelease.kept;
     }
@@ -1484,6 +1486,7 @@ abstract class AcpPlugin({
       Log.w("[$id] the reload of $sessionId with Sesori's tools is still running; keeping it for now");
       return PluginSessionRelease.kept;
     }
+    if (!identical(_turnStates[sessionId], state)) return PluginSessionRelease.notHeld;
     if (failure == null) return PluginSessionRelease.released;
     // A load the agent refused for good cleared the mark; one that failed for
     // now left it for the next attempt.
@@ -1721,6 +1724,7 @@ abstract class AcpPlugin({
     // the prior fallback behaviour remains.
     if (knownSessionDirectory(sessionId: sessionId) == null) {
       await listAllSessions(knownDirectories: const {});
+      if (!identical(_turnStates[sessionId], state)) return null;
     }
     if (resumeSupported && (!loadSupported || residencyPreference == AcpResidencyPreference.resumeFirst)) {
       // Preferred/only available resume re-activates the session with NO
@@ -1731,12 +1735,13 @@ abstract class AcpPlugin({
     _suppressedReplayCounts.remove(sessionId);
     try {
       final result = await _loadOnLiveProcess(client: client, sessionId: sessionId, refreshing: refreshing);
-      // A resume load: capture the catalog + this session's own model, but do
-      // not let it redefine the new-session default.
-      captureSessionConfig(result, sessionId: sessionId, fromNewSession: false);
       // Keep suppressing until the (post-response) replay stream goes quiet.
       await _drainReplay(() => _suppressedReplayCounts[sessionId] ?? 0);
       if (await _deletedDuringLoad(client: client, sessionId: sessionId, state: state)) return null;
+      // A resume load: capture the catalog + this session's own model, but do
+      // not let it redefine the new-session default. Only now, so a deleted
+      // session's selection never lands back in a cache.
+      captureSessionConfig(result, sessionId: sessionId, fromNewSession: false);
       _markResident(sessionId: sessionId);
     } on AcpRpcException catch (error, stack) {
       if (error.code == _rpcMethodNotFound || error.code == _rpcInvalidParams) {
@@ -1768,7 +1773,9 @@ abstract class AcpPlugin({
   /// it is already loaded (GitHub Copilot, -32602) gets it closed and loaded
   /// once more, with the same fresh launch; any other failure is left to the
   /// caller. Once closed, the session is no longer resident until a load
-  /// succeeds. It runs chained on the session's turns (a turn's own load, or
+  /// succeeds. The refusal is handled whether or not the session still counts
+  /// as resident here: after a close that timed out, the agent may hold it
+  /// still. It runs chained on the session's turns (a turn's own load, or
   /// [releaseSession]'s), so no prompt is in flight for a Stop to reach, and a
   /// live-process history read, chained the same way, waits for it; other
   /// agents read history on the short-lived history process.
@@ -1787,7 +1794,7 @@ abstract class AcpPlugin({
       timeout: const Duration(minutes: 2),
     );
     final canClose = _initResult?.agentCapabilities.closeSession ?? false;
-    if (!refreshing || !canClose || !_residentSessions.contains(sessionId)) return await load();
+    if (!refreshing || !canClose) return await load();
     try {
       return await load();
     } on AcpRpcException catch (error, stack) {
@@ -1834,9 +1841,9 @@ abstract class AcpPlugin({
       );
       // The resume result carries the modes/configOptions catalog (and this
       // session's current selection) — capture it, but never as the
-      // new-session default.
-      captureSessionConfig(result, sessionId: sessionId, fromNewSession: false);
+      // new-session default, and only for a session not deleted meanwhile.
       if (await _deletedDuringLoad(client: client, sessionId: sessionId, state: state)) return null;
+      captureSessionConfig(result, sessionId: sessionId, fromNewSession: false);
       _markResident(sessionId: sessionId);
     } on AcpRpcException catch (error, stack) {
       if (error.code == _rpcMethodNotFound || error.code == _rpcInvalidParams) {
@@ -2807,6 +2814,7 @@ abstract class AcpPlugin({
     _syntheticInitialPromptTimes.remove(sessionId);
     _residentSessions.remove(sessionId);
     _sesoriReloads.remove(sessionId);
+    _sesoriMcpLaunches.remove(sessionId);
     _sessionDirectories.remove(sessionId);
     _recoveredSessionDirectories.remove(sessionId);
     // Drops the session's project attribution, its model/provider override and

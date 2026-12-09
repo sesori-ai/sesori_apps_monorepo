@@ -167,6 +167,32 @@ void main() {
       expect(fixture.sockets, hasLength(4));
     });
 
+    test("does not count a listing without the agent tools, until one has them", () async {
+      fixture.listedTools = const [];
+      await service.attach(directory: _directory);
+
+      expect(await service.releaseFor(directory: _directory, folderBusy: _idle), PluginSessionRelease.kept);
+      fixture.listedTools = const ["list_projects"];
+      expect(await service.releaseFor(directory: _directory, folderBusy: _idle), PluginSessionRelease.kept);
+      fixture.listedTools = const ["get_brief", "message_sesori"];
+      expect(await service.releaseFor(directory: _directory, folderBusy: _idle), PluginSessionRelease.released);
+      expect(fixture.sockets, hasLength(4));
+    });
+
+    test("keeps a folder whose busy check does not answer within the attach wait", () async {
+      await service.dispose();
+      service = build(attachWait: const Duration(milliseconds: 100));
+      access.agentTools = false;
+      await service.attach(directory: _directory);
+      access.agentTools = true;
+
+      expect(
+        await service.releaseFor(directory: _directory, folderBusy: () => Completer<bool>().future),
+        PluginSessionRelease.kept,
+      );
+      expect(fixture.sockets, hasLength(1));
+    });
+
     test("drops a session's call grant minted before Sesori had a profile, and keeps a fresh one", () async {
       access.agentTools = false;
       await service.attach(directory: _directory);
@@ -426,6 +452,27 @@ void main() {
     await fixture.sockets.single.closed.timeout(const Duration(seconds: 5));
   });
 
+  test("keeps an idle folder's socket while a Sesori tool call runs on it", () async {
+    await service.dispose();
+    service = build(idleRelease: const Duration(milliseconds: 120));
+    await service.attach(directory: _directory);
+    final socket = fixture.sockets.single;
+    fixture.holdBridge = Completer<void>();
+    final call = socket.request(
+      method: "tools/call",
+      params: _call(sessionId: "ses_a"),
+    );
+    await fixture.bridgeHeld.future.timeout(const Duration(seconds: 5));
+
+    var closed = false;
+    unawaited(socket.closed.then((_) => closed = true));
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    expect(closed, isFalse);
+    fixture.holdBridge?.complete();
+    expect(_text(await call), "token-2 tools/call");
+    await socket.closed.timeout(const Duration(seconds: 5));
+  });
+
   test("closes its sockets on dispose", () async {
     await service.attach(directory: _directory);
     await service.dispose();
@@ -479,6 +526,9 @@ class _Fixture({required final HttpServer _server}) {
 
   /// Has the bridge's MCP endpoint answer `tools/list` with a JSON-RPC error.
   bool listError = false;
+
+  /// The tool names the bridge's MCP endpoint lists.
+  List<String> listedTools = const ["get_brief", "message_sesori"];
 
   /// While set, the bridge's MCP endpoint answers only once it completes.
   Completer<void>? holdBridge;
@@ -609,7 +659,10 @@ class _Fixture({required final HttpServer _server}) {
           "jsonrpc": "2.0",
           "id": message["id"],
           "result": {
-            if (message["method"] == "tools/list") "tools": <Object>[],
+            if (message["method"] == "tools/list")
+              "tools": [
+                for (final name in listedTools) {"name": name},
+              ],
             "content": [
               {"type": "text", "text": "$token ${message["method"]}"},
             ],
