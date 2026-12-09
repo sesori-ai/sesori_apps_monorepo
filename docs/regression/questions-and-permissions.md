@@ -409,8 +409,11 @@ for a sub-agent's page.
   Every other outcome keeps the page open with its reason: a failed or invalid
   Submit, one refused because the page settled elsewhere, and an archived
   session's refusal.
-- Reject page rejects the page through `/question/reject` (stored as the `dismissed` wire state); it takes no
-  note, because the agent's reject carries none, and the page then reads "Rejected". Once
+- On an agent's session page, Reject page rejects the page through `/question/reject` (stored as the
+  `dismissed` wire state); it takes no note, because the agent's reject carries none, and the page then reads
+  "Rejected". A page Sesori filed in Questions instead opens a sheet with an optional note for Sesori (at most
+  4000 characters once trimmed; a longer one keeps the sheet open with the limit under the field), sends it
+  through `/inbox/page/reject`, and reads "Rejected · note"; tapping it shows the full note. Once
   the bridge accepts it, the page slides down at once as it was, like an
   accepted Submit, and the "You closed … without answering" line confirms it.
   A reject refused because the page settled elsewhere keeps the page open,
