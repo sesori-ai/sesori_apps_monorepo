@@ -651,81 +651,83 @@ class const _FlatMenuTile({
     final trailing = this.trailing;
     return Opacity(
       opacity: isEnabled ? 1 : _dimmedOpacity,
-      child: InkWell(
-        mouseCursor: WidgetStateMouseCursor.clickable,
-        onTap: isEnabled ? onTap : null,
-        // The enclosing Material clips the menu to its configured radius. A
-        // second radius here would round the shared edges between adjacent rows;
-        // compact rows sit apart inside the panel's margin and round their own.
-        borderRadius: BorderRadius.circular(compact ? PregoRadius.sm : 0),
-        child: ConstrainedBox(
-          // 54px is the Figma touch target; a pointer needs no more than 30.
-          constraints: BoxConstraints(minHeight: compact ? 30 : 54),
-          child: Padding(
-            padding: compact
-                ? const EdgeInsets.symmetric(horizontal: _compactRowInset, vertical: 5)
-                : const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Row(
-              children: [
-                if (leading != null) ...[
-                  ?_dimmedIf(dim: looksUnavailable, mark: leading),
-                  SizedBox(width: compact ? 8 : 12),
-                ] else if (leadingIcon != null) ...[
-                  ?_dimmedIf(
-                    dim: looksUnavailable,
-                    mark: Icon(
-                      leadingIcon,
-                      size: compact ? 16 : 20,
-                      color: _iconColor(prego, isDestructive: isDestructive, isWarning: isWarning),
+      child: SelectionContainer.disabled(
+        child: InkWell(
+          mouseCursor: WidgetStateMouseCursor.clickable,
+          onTap: isEnabled ? onTap : null,
+          // The enclosing Material clips the menu to its configured radius. A
+          // second radius here would round the shared edges between adjacent rows;
+          // compact rows sit apart inside the panel's margin and round their own.
+          borderRadius: BorderRadius.circular(compact ? PregoRadius.sm : 0),
+          child: ConstrainedBox(
+            // 54px is the Figma touch target; a pointer needs no more than 30.
+            constraints: BoxConstraints(minHeight: compact ? 30 : 54),
+            child: Padding(
+              padding: compact
+                  ? const EdgeInsets.symmetric(horizontal: _compactRowInset, vertical: 5)
+                  : const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Row(
+                children: [
+                  if (leading != null) ...[
+                    ?_dimmedIf(dim: looksUnavailable, mark: leading),
+                    SizedBox(width: compact ? 8 : 12),
+                  ] else if (leadingIcon != null) ...[
+                    ?_dimmedIf(
+                      dim: looksUnavailable,
+                      mark: Icon(
+                        leadingIcon,
+                        size: compact ? 16 : 20,
+                        color: _iconColor(prego, isDestructive: isDestructive, isWarning: isWarning),
+                      ),
+                    ),
+                    SizedBox(width: compact ? 8 : 12),
+                  ],
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: _dimmedStyleIf(
+                            dim: looksUnavailable,
+                            style: _titleStyle(prego, isDestructive: isDestructive, isWarning: isWarning),
+                          ),
+                        ),
+                        if (subtitle != null && subtitle.isNotEmpty)
+                          switch (subtitleStatus) {
+                            final status? => PregoStatusLabel(
+                              status: status,
+                              text: subtitle,
+                              style: _subtitleStyle(prego),
+                              maxLines: 1,
+                            ),
+                            null => Text(
+                              subtitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: _subtitleStyle(prego),
+                            ),
+                          },
+                      ],
                     ),
                   ),
-                  SizedBox(width: compact ? 8 : 12),
+                  if (shortcutLabel != null) ...[
+                    const SizedBox(width: 12),
+                    Text(shortcutLabel, style: _subtitleStyle(prego)),
+                  ],
+                  if (trailing != null) ...[
+                    const SizedBox(width: 12),
+                    trailing,
+                  ],
+                  if (isSelected) ...[
+                    const SizedBox(width: 8),
+                    _selectedCheck(prego),
+                  ],
                 ],
-                Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: _dimmedStyleIf(
-                          dim: looksUnavailable,
-                          style: _titleStyle(prego, isDestructive: isDestructive, isWarning: isWarning),
-                        ),
-                      ),
-                      if (subtitle != null && subtitle.isNotEmpty)
-                        switch (subtitleStatus) {
-                          final status? => PregoStatusLabel(
-                            status: status,
-                            text: subtitle,
-                            style: _subtitleStyle(prego),
-                            maxLines: 1,
-                          ),
-                          null => Text(
-                            subtitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: _subtitleStyle(prego),
-                          ),
-                        },
-                    ],
-                  ),
-                ),
-                if (shortcutLabel != null) ...[
-                  const SizedBox(width: 12),
-                  Text(shortcutLabel, style: _subtitleStyle(prego)),
-                ],
-                if (trailing != null) ...[
-                  const SizedBox(width: 12),
-                  trailing,
-                ],
-                if (isSelected) ...[
-                  const SizedBox(width: 8),
-                  _selectedCheck(prego),
-                ],
-              ],
+              ),
             ),
           ),
         ),

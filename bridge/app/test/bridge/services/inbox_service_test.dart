@@ -723,11 +723,11 @@ void main() {
     expect((await wire(todoId)).updatedAt, isNull);
 
     // A reply needs a question to answer, and an update needs something to change.
-    expect((await call("update_todo", {"todo_id": todoId, "reply": "Done below"})).text, contains("asked none"));
+    expect((await call("update_todo", {"todo_id": todoId, "reply": "Done below"})).text, contains("sent none"));
     // Nor can it name a question when none was asked.
     expect(
       (await call("update_todo", {"todo_id": todoId, "summary": "S", "question_revision": 1})).text,
-      contains("No question is open on this To-do; omit question_revision."),
+      contains("No refine request is open on this To-do; omit question_revision."),
     );
     // Blank details from a strict-schema provider mean absent, not empty.
     final blank = await call("update_todo", {
@@ -795,7 +795,7 @@ void main() {
     expect(notices.sent, isEmpty);
   });
 
-  test("the ask route asks about an open To-do and refuses a settled one", () async {
+  test("the refine route sends an open To-do back, with or without a note, and refuses a settled one", () async {
     final todo = await service.fileTodo(
       caller: _orchestrator,
       title: "Sign",
@@ -811,9 +811,14 @@ void main() {
         TodoSettleResult.fromJson(jsonDecode(response.body ?? "") as Map<String, dynamic>);
 
     expect((await post({"todoId": "", "question": "How?"})).status, 400);
-    expect((await post({"todoId": todo.id, "question": " \n"})).status, 400);
     expect((await post({"todoId": todo.id, "question": "x" * (InboxService.maxTodoQuestionLength + 1)})).status, 400);
     expect((await post({"todoId": "todo-missing", "question": "How?"})).status, 404);
+    // The note is optional: a blank one sends the To-do back with none.
+    expect(resultOf(await post({"todoId": todo.id, "question": " \n"})), const TodoSettleAccepted());
+    expect(
+      (await service.inbox(profileId: seo.profileId)).todos.single.question,
+      isA<SesoriInboxTodoQuestionAsked>().having((q) => q.question, "question", ""),
+    );
     final asked = await post({"todoId": todo.id, "question": "  Which pen?\n"});
     expect(resultOf(asked), const TodoSettleAccepted());
     final wire = (await service.inbox(profileId: seo.profileId)).todos.single;
@@ -822,6 +827,45 @@ void main() {
 
     await service.settleTodo(todoId: todo.id, outcome: const TodoOutcomeDone(note: null));
     expect(resultOf(await post({"todoId": todo.id, "question": "And now?"})), const TodoSettleAlreadySettled());
+  });
+
+  test("a note at the cap is taken, counted once trimmed", () async {
+    Future<String> file() async => (await service.fileTodo(
+      caller: _orchestrator,
+      title: "Sign",
+      details: "",
+      summary: null,
+      priority: SesoriInboxPriority.normal,
+      forAgentId: null,
+    )).id;
+    final settle = SettleTodoHandler(inbox: service);
+    final ask = AskTodoHandler(inbox: service);
+    Future<int> post(RequestHandlerBase handler, String path, Map<String, Object?> body) async =>
+        (await handler.routeForTest(makeRequest("POST", path, body: jsonEncode(body)))).status;
+    const cap = InboxService.maxTodoNoteLength;
+    // Exactly the cap, padding included, and the cap with padding beyond it.
+    final atCap = " ${"x" * (cap - 2)}\n";
+    final padded = "  ${"x" * cap}\n ";
+
+    final refined = await file();
+    expect(await post(ask, "/todo/ask", {"todoId": refined, "question": atCap}), 200);
+    expect(await post(ask, "/todo/ask", {"todoId": refined, "question": padded}), 200);
+    for (final (type, note) in [("done", atCap), ("done", padded), ("cantDo", atCap), ("cantDo", padded)]) {
+      final todo = await file();
+      final status = await post(settle, "/todo/settle", {
+        "todoId": todo,
+        "outcome": {"type": type, "note": note},
+      });
+      expect(status, 200, reason: "$type with ${note.length} characters");
+    }
+    final notes = [
+      for (final todo in (await service.inbox(profileId: seo.profileId)).todos)
+        switch (todo.state) {
+          SesoriInboxTodoDone(:final String note) || SesoriInboxTodoCantDo(:final String note) => note,
+          _ => null,
+        },
+    ].nonNulls;
+    expect(notes.map((note) => note.length), unorderedEquals([cap - 2, cap, cap - 2, cap]));
   });
 
   test("the inbox routes read, open, submit and settle", () async {
@@ -870,11 +914,14 @@ void main() {
     expect((await post(reject, "/inbox/page/reject", {"pageId": "question-page-missing", "note": null})).status, 404);
 
     final settle = SettleTodoHandler(inbox: service);
-    final noNote = await post(settle, "/todo/settle", {
-      "todoId": todo.id,
-      "outcome": {"type": "cantDo", "note": ""},
-    });
-    expect(noNote.status, 400);
+    // Every outcome's note is capped, once trimmed.
+    for (final type in ["cantDo", "done"]) {
+      final tooLong = await post(settle, "/todo/settle", {
+        "todoId": todo.id,
+        "outcome": {"type": type, "note": "x" * (InboxService.maxTodoNoteLength + 1)},
+      });
+      expect(tooLong.status, 400, reason: type);
+    }
     final settled = await post(settle, "/todo/settle", {
       "todoId": todo.id,
       "outcome": {"type": "cantDo", "note": "No pen"},
@@ -969,14 +1016,14 @@ void main() {
       expect(sent.sessionId, "orchestrator-a");
       expect(sent.timing, SessionNoticeTiming.derived);
       expect(sent.notice.detail, SesoriNotice.pagesAnswered(pageIds: [first, second], todoIds: [todo]));
-      expect(sent.notice.summary, "You answered “Launch” and “Launch”. You can't do “Sign the contract”.");
+      expect(sent.notice.summary, "You answered “Launch” and “Launch”. You rejected “Sign the contract”.");
       expect(sent.notice.guidance, contains("Question page “Launch” (id: $first), for “SEO” (agent id: ${seo.id}):"));
       expect(sent.notice.guidance, contains("Question page “Launch” (id: $second):"));
       expect(sent.notice.guidance, contains("- q1 “Question q1”: “yes”"));
       expect(
         sent.notice.guidance,
         contains(
-          "To-do “Sign the contract” (id: $todo), for “SEO” (agent id: ${seo.id}): Can't do, the user closed it "
+          "To-do “Sign the contract” (id: $todo), for “SEO” (agent id: ${seo.id}): Rejected, the user closed it "
           "without doing it; take it as cancelled. Their note: “No pen / at home”",
         ),
       );
@@ -1001,6 +1048,52 @@ void main() {
         notices.sent[1].notice.guidance,
         contains("To-do “Renew the domain” (id: $later): Done, the user finished it. Their note: “Paid”"),
       );
+    });
+
+    test("a To-do rejected or sent back without a note tells Sesori there is none", () async {
+      final rejected = await fileTodo(title: "Sign the contract");
+      final refined = await fileTodo(title: "Set up the store account");
+      final done = await fileTodo(title: "Renew the domain");
+
+      expect(
+        await service.settleTodo(
+          todoId: rejected,
+          outcome: const TodoOutcomeCantDo(note: " \n "),
+        ),
+        const TodoSettleResult.accepted(),
+      );
+      expect(
+        await service.settleTodo(
+          todoId: done,
+          outcome: const TodoOutcomeDone(note: "  "),
+        ),
+        const TodoSettleResult.accepted(),
+      );
+      await pumpEventQueue();
+      final settled = notices.sent.map((sent) => sent.notice).toList();
+      expect(settled.map((notice) => notice.summary).join(" "), contains("You rejected “Sign the contract”."));
+      expect(
+        settled.map((notice) => notice.guidance).join("\n"),
+        contains(
+          "To-do “Sign the contract” (id: $rejected): Rejected, the user closed it without doing it and left no "
+          "note; take it as cancelled.",
+        ),
+      );
+      expect(
+        settled.map((notice) => notice.guidance).join("\n"),
+        contains("To-do “Renew the domain” (id: $done): Done, the user finished it.\n"),
+      );
+      final wire = (await service.inbox(profileId: seo.profileId)).todos;
+      expect(
+        wire.where((todo) => todo.id == rejected).single.state,
+        isA<SesoriInboxTodoCantDo>().having((state) => state.note, "note", ""),
+      );
+
+      expect(await service.askTodo(todoId: refined, question: "  "), const TodoSettleResult.accepted());
+      await pumpEventQueue();
+      final asked = notices.sent.last.notice;
+      expect(asked.summary, "You sent “Set up the store account” back to refine.");
+      expect(asked.guidance, contains("They left no note: make it clearer and easier to do."));
     });
 
     test("a rejected page applies no answers and tells Sesori to act on none of it", () async {
@@ -1058,7 +1151,7 @@ void main() {
       expect(sent.guidance, isNot(contains("- q1")));
     });
 
-    test("a question on a To-do reaches Sesori on its own, and update_todo answers it", () async {
+    test("a To-do sent back to refine reaches Sesori on its own, and update_todo answers it", () async {
       final todo = await fileTodo(title: "Set up the store account", forAgentId: seo.id);
       final turnEnds = Completer<void>();
       notices.turnEnds = turnEnds.future;
@@ -1086,14 +1179,17 @@ void main() {
           question: "Where\nis the console?",
         ),
       );
-      expect(sent.notice.summary, "You asked about “Set up the store account”: “Where is the console?”");
+      expect(sent.notice.summary, "You sent “Set up the store account” back to refine: “Where is the console?”");
       expect(
         sent.notice.guidance,
-        contains("To-do “Set up the store account” (id: $todo), for “SEO” (agent id: ${seo.id}). It stays open"),
+        contains(
+          "The user sent To-do “Set up the store account” (id: $todo), for “SEO” (agent id: ${seo.id}) back for "
+          "you to refine: change or clarify it. It stays open",
+        ),
       );
-      expect(sent.notice.guidance, contains("Their question: “Where / is the console?”"));
-      // The second question is the To-do's second.
-      expect(sent.notice.guidance, contains("Answer with update_todo, with question_revision 2"));
+      expect(sent.notice.guidance, contains("Their note: “Where / is the console?”"));
+      // The second request is the To-do's second.
+      expect(sent.notice.guidance, contains("Refine it with update_todo, with question_revision 2"));
       // The question is told once.
       await service.resumePending();
       expect(notices.sent, hasLength(1));
@@ -1101,9 +1197,12 @@ void main() {
       final group = InboxToolGroup(inbox: service);
       Future<SesoriToolResult> update(Map<String, Object?> arguments) =>
           group.call(tool: "update_todo", caller: _orchestrator, arguments: {"todo_id": todo, ...arguments});
+      // The multi-line note stays on the To-do's one line.
       expect(
         (await group.call(tool: "list_todos", caller: _orchestrator, arguments: {})).text,
-        contains("the user asks: “Where\nis the console?” (answer with update_todo, question_revision 2)"),
+        contains(
+          "the user sent it back to refine: “Where / is the console?” (refine with update_todo, question_revision 2)",
+        ),
       );
       // While a question is open, an update must name it: one naming none, or
       // the replaced first question, changes nothing.
@@ -1144,7 +1243,7 @@ void main() {
       expect(wire.question, isA<SesoriInboxTodoQuestionAnswered>().having((q) => q.reply, "reply", "Steps added"));
       expect(
         (await update({"summary": "Old", "question_revision": 1})).text,
-        contains("No question is open on this To-do"),
+        contains("No refine request is open on this To-do"),
       );
 
       // Asking again opens a new question, without the old reply.

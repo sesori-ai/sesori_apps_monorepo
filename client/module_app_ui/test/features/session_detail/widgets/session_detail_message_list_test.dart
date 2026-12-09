@@ -1888,9 +1888,11 @@ void main() {
     Widget withActions({
       required Widget child,
       List<List<String>>? opened,
+      List<String>? openedTodos,
       Future<SkillShareUndo> Function({required String skillId})? undo,
     }) => SesoriChatActions(
       openAnsweredPages: ({required pageIds}) => opened?.add(pageIds),
+      openTodo: ({required todoId}) => openedTodos?.add(todoId),
       undoSkillShare: undo ?? ({required skillId}) async => SkillShareUndo.undone,
       composerTakesKeyboard: false,
       child: child,
@@ -2154,9 +2156,11 @@ void main() {
 
     testWidgets("notices show as cards and dividers, and answered pages open from the shell", (tester) async {
       final opened = <List<String>>[];
+      final openedTodos = <String>[];
       await tester.pumpWidget(
         withActions(
           opened: opened,
+          openedTodos: openedTodos,
           child: _SessionDetailMessageListHarness(
             initialMessages: [
               sesoriRow(
@@ -2188,6 +2192,11 @@ void main() {
                 notice: const SesoriNotice.pagesAnswered(pageIds: ["p1"], todoIds: []),
                 parts: [text("answers", "You answered “Tax ID”.")],
               ),
+              sesoriRow(
+                "ask",
+                notice: const SesoriNotice.todoQuestion(todoId: "t1", todoTitle: "Add DNS", question: "Which zone?"),
+                parts: [text("ask", "You asked about “Add DNS”: Which zone?")],
+              ),
             ],
             initialStreamingText: const {},
           ),
@@ -2210,6 +2219,10 @@ void main() {
       expect(opened, [
         ["p1"],
       ]);
+
+      await tester.tap(find.text("You sent “Add DNS” back to refine"));
+      expect(openedTodos, ["t1"]);
+      expect(find.textContaining("Which zone?", findRichText: true), findsOneWidget);
     });
 
     testWidgets("a shared skill offers Undo only where the shell can take it back", (tester) async {
@@ -6406,6 +6419,25 @@ void main() {
       debugDisableShadows = true;
     });
 
+    testWidgets("hides the rows beside the compacted pin under a band of the page", (tester) async {
+      await _pumpTurns(tester, messages: tallTurns);
+      await _scrollRowTo(tester, rowId: "a6-1", top: _topInset - 100);
+
+      final pin = pinOf(tester, "u6") ?? fail("u6 is not pinned");
+      expect(pin.elevation, 1);
+      final width = pins(tester).size.width;
+      // Across the whole row, under the bubble and its halo, with the rows
+      // fading into it above and below.
+      expect(
+        pins(tester),
+        paints
+          ..rect(rect: Rect.fromLTRB(0, pin.top - 24, width, pin.top))
+          ..rect(rect: Rect.fromLTWH(0, pin.top, width, pin.height))
+          ..rect(rect: Rect.fromLTRB(0, pin.top + pin.height, width, pin.top + pin.height + 24))
+          ..rrect(),
+      );
+    });
+
     testWidgets("compacts a long prompt to a three-line bubble", (tester) async {
       await _pumpTurns(tester, messages: tallTurns);
       await _scrollRowTo(tester, rowId: "a6-1", top: _topInset - 100);
@@ -6472,12 +6504,15 @@ void main() {
             pinnedBubble(tester, "u6"),
             const Radius.circular(UserMessageBubble.radius),
           ).inflate(14);
-          // The rows fade out at the top edge, then the halo lifts the bubble
-          // off them, rather than a band hiding the rows across the column.
+          // The rows fade out at the top edge, then into the pin's soft-edged
+          // band, and the halo lifts the bubble off them.
           expect(
             pins(tester),
             paints
               ..rect(rect: Rect.fromLTWH(0, 0, width, 10))
+              ..rect(rect: Rect.fromLTRB(0, pin.top - 24, width, pin.top))
+              ..rect(rect: Rect.fromLTWH(0, pin.top, width, pin.height))
+              ..rect(rect: Rect.fromLTRB(0, pin.top + pin.height, width, pin.top + pin.height + 24))
               ..rrect(rrect: halo),
           );
           debugDisableShadows = true;
@@ -6734,6 +6769,20 @@ void main() {
       expect(ownBubble(tester, "u8").top, moreOrLessEquals(pinTop, epsilon: 0.5));
     });
 
+    testWidgets("a mouse held on the bubble past a long-press still glides back on release", (tester) async {
+      await _pumpTurns(tester, messages: shortTurns);
+      await _scrollRowTo(tester, rowId: "a8-0", top: _topInset - 100);
+
+      final mouse = await tester.startGesture(pinnedBubble(tester, "u8").center, kind: PointerDeviceKind.mouse);
+      await tester.pump(PregoContextMenu.longPressDuration + const Duration(milliseconds: 200));
+      await mouse.up();
+      await tester.pumpAndSettle(const Duration(milliseconds: 16));
+
+      expect(ownBubble(tester, "u8").top, moreOrLessEquals(pinTop, epsilon: 0.5));
+      final pin = pinOf(tester, "u8") ?? fail("u8 is not pinned");
+      expect(pin.height, pin.fullHeight, reason: "the pin has grown back into its bubble");
+    });
+
     testWidgets("a tap on the band beside the bubble does nothing", (tester) async {
       await _pumpTurns(tester, messages: shortTurns);
       await _scrollRowTo(tester, rowId: "a8-0", top: _topInset - 100);
@@ -6744,6 +6793,27 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(_position(tester).pixels, offset);
+      expect(pinOf(tester, "u8"), isNotNull);
+    });
+
+    testWidgets("a long-press or a right-click on the band never opens the hidden reply's menu", (tester) async {
+      await _pumpTurns(tester, messages: shortTurns);
+      await _scrollRowTo(tester, rowId: "a8-0", top: _topInset - 100);
+      final bubble = pinnedBubble(tester, "u8");
+      final beside = Offset(bubble.left / 2, bubble.center.dy);
+      expect(
+        tester.hitTestOnBinding(beside).path.any((entry) => entry.target is RenderParagraph),
+        isTrue,
+        reason: "a reply's words must lie under the band",
+      );
+
+      await tester.longPressAt(beside);
+      await tester.pumpAndSettle();
+      expect(find.text("Copy"), findsNothing);
+
+      await tester.tapAt(beside, buttons: kSecondaryMouseButton);
+      await tester.pumpAndSettle();
+      expect(find.text("Copy"), findsNothing);
       expect(pinOf(tester, "u8"), isNotNull);
     });
 

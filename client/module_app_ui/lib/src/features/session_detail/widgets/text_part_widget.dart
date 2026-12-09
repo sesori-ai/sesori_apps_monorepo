@@ -153,7 +153,7 @@ class _MarkdownMessageImageState() extends State<MarkdownMessageImage> {
       button: _isDecoded,
       label: context.loc.sessionDetailImageOpen,
       child: MouseRegion(
-        cursor: _isDecoded ? SystemMouseCursors.click : MouseCursor.defer,
+        cursor: _isDecoded ? SystemMouseCursors.click : SystemMouseCursors.basic,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: !_isDecoded

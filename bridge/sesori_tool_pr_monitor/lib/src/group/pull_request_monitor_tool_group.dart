@@ -263,6 +263,7 @@ class PullRequestMonitorToolGroup({
           null => null,
         },
       },
+      replyLogins: _logins(value: arguments["reply_logins"], field: "reply_logins"),
     );
   }
 
@@ -299,6 +300,30 @@ class PullRequestMonitorToolGroup({
     final bool flag => flag,
     _ => throw InvalidToolArguments(reason: "$field must be true or false."),
   };
+
+  static final RegExp _loginPattern = RegExp(r"^[a-z0-9][a-z0-9-]*(\[bot\])?$");
+
+  /// Lowercased, deduplicated GitHub logins, or null when absent. An empty
+  /// list is absent too: strict-schema providers send one for a field left
+  /// out.
+  List<String>? _logins({required Object? value, required String field}) {
+    final entries = switch (value) {
+      null || "" => const <Object?>[],
+      final List<Object?> list => list,
+      _ => throw InvalidToolArguments(reason: "$field must be a list of GitHub logins."),
+    };
+    if (entries.isEmpty) return null;
+    final logins = <String>{
+      for (final entry in entries)
+        switch (entry) {
+          final String login when _loginPattern.hasMatch(login.trim().toLowerCase()) => login.trim().toLowerCase(),
+          _ => throw InvalidToolArguments(
+            reason: "$field entries must be GitHub logins, such as octocat or sesori-bot[bot]; got $entry.",
+          ),
+        },
+    };
+    return logins.toList();
+  }
 
   String? _text({required Object? value, required String field}) => switch (value) {
     null => null,

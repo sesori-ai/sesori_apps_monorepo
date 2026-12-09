@@ -35,6 +35,7 @@ class PullRequestSnapshotRepository({required final GhCliApi _api}) {
   Future<PullRequestSnapshot> fetchSnapshot({
     required PullRequestTarget target,
     required String selfLogin,
+    required List<String> replyLogins,
   }) async {
     final pullRequest = await _api.fetchPullRequest(target: target);
     final firstCommit = pullRequest.commits.nodes.firstOrNull;
@@ -88,6 +89,7 @@ class PullRequestSnapshotRepository({required final GhCliApi _api}) {
       threads: threads,
       labels: labels,
       selfLogin: selfLogin,
+      replyLogins: replyLogins,
     );
   }
 
@@ -130,8 +132,9 @@ class PullRequestSnapshotRepository({required final GhCliApi _api}) {
     required List<GhReviewThreadDto> threads,
     required List<GhLabelDto> labels,
     required String selfLogin,
+    required List<String> replyLogins,
   }) {
-    final commentMapper = _PullRequestCommentMapper(selfLogin: selfLogin);
+    final commentMapper = _PullRequestCommentMapper(selfLogin: selfLogin, replyLogins: replyLogins);
     // GitHub sets submittedAt on every submitted review, so a review without
     // one is still pending and is left out with the PENDING ones.
     final submittedReviews = [
@@ -263,8 +266,16 @@ PullRequestReviewState _reviewState({required GhReviewStateDto state}) => switch
   GhReviewStateDto.unknown => PullRequestReviewState.unknown,
 };
 
-class _PullRequestCommentMapper({required final String _selfLogin}) {
+class _PullRequestCommentMapper({required final String _selfLogin, required final List<String> _replyLogins}) {
   static const String _ghostLogin = "ghost";
+
+  /// Whether a [_replyLogins] account wrote it. GraphQL drops the `[bot]`
+  /// suffix that REST, and so the setting, uses for an app's login.
+  bool _isReplyAccount({required GhActorDto author}) {
+    final login = author.login.toLowerCase();
+    final restLogin = author.kind == GhActorKindDto.bot && !login.endsWith("[bot]") ? "$login[bot]" : login;
+    return _replyLogins.any((replyLogin) => replyLogin.toLowerCase() == restLogin);
+  }
 
   PullRequestComment mapComment({required GhCommentDto comment}) => map(
     id: comment.id,
@@ -286,16 +297,19 @@ class _PullRequestCommentMapper({required final String _selfLogin}) {
   }) {
     final login = author?.login ?? _ghostLogin;
     final isLocal = login.toLowerCase() == _selfLogin.toLowerCase();
+    final isReplyAccount = author != null && _isReplyAccount(author: author);
+    // A reply account may also review, so only its prefixed comments are
+    // replies; the rest are feedback like anyone else's.
     return PullRequestComment(
       id: id,
       author: login,
       isBot: author?.kind == GhActorKindDto.bot,
       createdAt: createdAt,
       body: body,
-      origin: switch ((isLocal, body.startsWith(sesoriReplyPrefix))) {
-        (false, _) => PullRequestCommentOrigin.other,
-        (true, false) => PullRequestCommentOrigin.local,
-        (true, true) => PullRequestCommentOrigin.agentReply,
+      origin: switch ((isLocal, isReplyAccount, body.startsWith(sesoriReplyPrefix))) {
+        (true, _, true) || (_, true, true) => PullRequestCommentOrigin.agentReply,
+        (true, _, false) => PullRequestCommentOrigin.local,
+        (false, _, _) => PullRequestCommentOrigin.other,
       },
       reviewState: reviewState,
     );

@@ -133,18 +133,20 @@ class const _LinkRow({super.key, required final VoidCallback onTap, required fin
     button: true,
     child: Material(
       type: MaterialType.transparency,
-      child: InkWell(
-        mouseCursor: WidgetStateMouseCursor.clickable,
-        borderRadius: BorderRadius.circular(PregoRadius.xs),
-        onTap: onTap,
-        // A button's minimum tap target, which the step row already has.
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 44),
-          child: Row(
-            children: [
-              Expanded(child: child),
-              Icon(TablerRegular.chevron_right, size: PregoIconSize.md, color: context.prego.colors.textSecondary),
-            ],
+      child: SelectionContainer.disabled(
+        child: InkWell(
+          mouseCursor: WidgetStateMouseCursor.clickable,
+          borderRadius: BorderRadius.circular(PregoRadius.xs),
+          onTap: onTap,
+          // A button's minimum tap target, which the step row already has.
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Row(
+              children: [
+                Expanded(child: child),
+                Icon(TablerRegular.chevron_right, size: PregoIconSize.md, color: context.prego.colors.textSecondary),
+              ],
+            ),
           ),
         ),
       ),

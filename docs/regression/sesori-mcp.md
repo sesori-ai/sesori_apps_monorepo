@@ -36,6 +36,8 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
 | `create_agent` | Orchestrator: starts a long-lived agent from `name`, `role`, `harness` and optional `model` (`provider/model`), `folder` and `label`. |
 | `list_agents` | Orchestrator: its profile's agents with id, label, harness and whether each is paused and why. |
 | `resume_agent` | Orchestrator: clears the pause of one of its profile's agents by `agent_id`. |
+| `list_outside_sessions` | Orchestrator: the newest active root sessions on this computer that are no profile's orchestrator or agent (terminal, IDE and 1.x app sessions, any harness), with session id, harness, folder, title, last activity and running or idle. Optional `harness`, `folder` (absolute), `limit` (default 20, 1–50) and `rescan`. |
+| `create_agent_from_session` | Orchestrator: hands one of those sessions to a new agent by `session_id`, `name`, `role` and optional `label`; the session itself becomes the agent's conversation. |
 | `pause_self` | Agent: pauses itself with a `reason` until the orchestrator resumes it. |
 | `message_agent` | Orchestrator: sends one of its profile's agents a message by `agent_id` and `text`. |
 | `message_sesori` | Agent: sends the orchestrator a message with `text`. |
@@ -143,6 +145,25 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   pause (time in UTC milliseconds), and answers 400 without a profile.
 - `create_agent` sends the new agent an opening notice that starts its first turn: who it is, to call `get_brief`, and
   to wait for Sesori's first message.
+- `list_outside_sessions` reads the catalog the 1.x all-sessions list reads (`SessionRepository.getSessionPage`, active
+  roots of visible projects, newest first) and leaves out every profile's orchestrator and agent sessions; `harness`,
+  `folder` and `limit` are applied after that, paging by 500 until `limit` match or the catalog ends. An unknown
+  harness id is refused. `folder` matches its catalog project, resolved the way opening a folder does without opening
+  it, or a session's own folder exactly, so a worktree folder the list shows finds that session; a relative one is
+  refused. Running is the Running filter's rule. `rescan: true` first rescans every harness that can import (as the
+  app's pull-to-refresh does; a harness already importing is scanned again once that import ends) and waits up to
+  30 s; a rescan still going is named at the top of the result and keeps running. An agent is refused.
+- `create_agent_from_session` makes the named session the new agent's one conversation: it checks name, label, role
+  and the session's harness as `create_agent` does, refuses an unknown session, a subagent session, an archived one and
+  one already any profile's orchestrator's or agent's. Then, on the session's own lane (which archive and delete also
+  take, and which re-check that the session is not Sesori's), it checks the session again and, in one transaction,
+  adds the roster row, sets the YOLO override and saves the role as instructions; only after the commit does the
+  session count as Sesori's. The override goes out to every client as an approval-override update, and pending
+  approvals are approved. A second hand-over of the same session waits for the lane and is refused. The opening notice
+  (the user started the conversation outside Sesori, it keeps it as context, call `get_brief`) is queued for after the
+  session's current turn, so the call returns at once even while the session works or waits for the user. The session
+  keeps its harness, folder, model and transcript, and no new session is created. It then no longer appears in
+  `list_outside_sessions`.
 - `message_agent` is the orchestrator's only and reaches only its own profile's agents; `message_sesori` is an agent's
   only. Both refuse text over 16,000 characters or holding a notice marker (`[SESORI NOTICE]`, `[FOR THE AGENT]`,
   `[END SESORI NOTICE]`), which could hide part of it from the user. A message is stored first (per agent, both
@@ -267,17 +288,24 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   (null once that agent is gone) and UTC-millisecond times. `POST /inbox/page/open` stamps the first open;
   `POST /inbox/page/submit` takes `/page/submit`'s answers and note but allows unanswered required questions, refuses
   answers to unknown questions or options with `invalid`, and a second submit gets `alreadySettled`;
-  `POST /todo/settle` takes `done` with an optional note or `cantDo` with a required note, and the first settle wins.
-  Unknown ids answer 404.
+  `POST /todo/settle` takes `done` or `cantDo` (shown as Reject), each with an optional note of at most 4,000
+  characters (longer answers 400), and the first settle wins. `POST /todo/ask` (shown as Refine) takes an optional
+  message of at most 4,000 characters, which may be empty. Unknown ids answer 404.
+- The To-do detail shows one multi-line Note (optional) field above Done, Reject and Refine; each button sends the
+  note, Done stays one tap with it empty, and a note over 4,000 characters is pointed out before sending. Refine keeps
+  the To-do open with a Refining tag and clears the note; Done and Reject close it.
 - Filing, answering or settling an item sends the `sesori.inbox.counts` SSE event with the profile's waiting page
   and open To-do counts. Older apps skip the unknown event type.
 - Each answer or settle then tells the profile's orchestrator, resolved at that moment, in one
   `pagesAnswered{pageIds, todoIds}` notice carrying every answered page and settled To-do it has not heard yet: the
-  answers by page with their `for` agent tags, then the To-do outcomes and Can't do notes. It steers into Sesori's
-  running turn where the harness can; on a harness that stops its turn, answers given during the turn arrive together
-  once it ends. Items are stamped `notifiedAt` only after the send, so a dropped notice goes out with the next answer
-  or at the next start, and a crash between the send and the stamp sends that notice again. Answers wait while the
-  profile has no orchestrator and reach the recovered one at the next start.
+  answers by page with their `for` agent tags, then the To-do outcomes (done or rejected) with their notes, or a line
+  that none was left. It steers into Sesori's running turn where the harness can; on a harness that stops its turn,
+  answers given during the turn arrive together once it ends. Items are stamped `notifiedAt` only after the send, so a
+  dropped notice goes out with the next answer or at the next start, and a crash between the send and the stamp sends
+  that notice again. Answers wait while the profile has no orchestrator and reach the recovered one at the next start.
+- Refine is not an outcome: the To-do stays open and Sesori gets its own `todoQuestion{todoId, todoTitle, question}`
+  notice, "You sent “<title>” back to refine", quoting the note or saying none was left, with the `question_revision`
+  to name in `update_todo`.
 - An urgent page or To-do sends one push titled `Sesori · <profile>` with the item title, event type
   `inbox_urgent`, collapsed per item; other priorities never push. A v1.16 app decodes the type as `unknown` and a tap
   just opens the app.
@@ -616,6 +644,14 @@ task to its start and compare it with the app's view of the session. Use fixture
   moment can outlive it. A command a shutdown kills loses that time's notice, and a task run's prompt; the run stays
   started with no session. Windows `cmd.exe` quoting and `taskkill /T` are not covered by tests.
 - `get_task` and `list_tasks` cover tasks not yet done; a finished one-off task is not listed.
+- `list_outside_sessions` sees only what the catalog holds: a session started since the last import appears only after
+  a rescan, and a session the user has open in a terminal or IDE reads as idle unless the bridge itself runs its turn.
+  `create_agent_from_session` cannot tell whether the session is still open there; the tool tells Sesori to ask the
+  user to close it first, since two writers to one harness session can diverge.
+- A harness process the bridge already holds for a handed-over session (for example one the 1.x app drove) keeps the
+  tool list it fetched before the handover, without the agent tools, until the bridge releases the idle process: the
+  MCP server advertises `listChanged: false` and has no stream to push `notifications/tools/list_changed`. The
+  opening notice is not kept across a bridge restart.
 
 ## Harness Scope
 

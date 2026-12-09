@@ -91,145 +91,149 @@ class const PromptSpineRow({
     final textStyle = prego.textTheme.textSm.regular.copyWith(
       color: isFollowUp ? colors.textSecondary : colors.textPrimary,
     );
-    return Semantics(
-      container: true,
-      button: true,
-      label: label,
-      // Announced as the spinner shows, so a long load does not seem ignored.
-      value: loading ? loc.transcriptPromptsLoading : null,
-      liveRegion: loading,
-      hint: loc.transcriptStickyPromptJumpHint,
-      onTap: onTap,
-      excludeSemantics: true,
-      child: Material(
-        color: highlighted ? colors.bgSecondary : Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          child: Stack(
-            children: [
-              PositionedDirectional(
-                start: _kRailX,
-                top: 0,
-                bottom: 0,
-                child: SizedBox(width: 1, child: ColoredBox(color: colors.borderSecondary)),
-              ),
-              PositionedDirectional(
-                start: dotX + 0.5 - dotSize / 2,
-                top: _kVerticalPadding,
-                height: _lineExtent(textScaler: MediaQuery.textScalerOf(context)),
-                child: Center(
-                  child: Container(
-                    width: dotSize,
-                    height: dotSize,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: isFollowUp ? colors.fgQuaternary : colors.fgTertiary,
+    // The row is a control: a page drag selects around it, never its labels.
+    return SelectionContainer.disabled(
+      child: Semantics(
+        container: true,
+        button: true,
+        label: label,
+        // Announced as the spinner shows, so a long load does not seem ignored.
+        value: loading ? loc.transcriptPromptsLoading : null,
+        liveRegion: loading,
+        hint: loc.transcriptStickyPromptJumpHint,
+        onTap: onTap,
+        excludeSemantics: true,
+        child: Material(
+          color: highlighted ? colors.bgSecondary : Colors.transparent,
+          child: InkWell(
+            mouseCursor: WidgetStateMouseCursor.clickable,
+            onTap: onTap,
+            child: Stack(
+              children: [
+                PositionedDirectional(
+                  start: _kRailX,
+                  top: 0,
+                  bottom: 0,
+                  child: SizedBox(width: 1, child: ColoredBox(color: colors.borderSecondary)),
+                ),
+                PositionedDirectional(
+                  start: dotX + 0.5 - dotSize / 2,
+                  top: _kVerticalPadding,
+                  height: _lineExtent(textScaler: MediaQuery.textScalerOf(context)),
+                  child: Center(
+                    child: Container(
+                      width: dotSize,
+                      height: dotSize,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: isFollowUp ? colors.fgQuaternary : colors.fgTertiary,
+                      ),
                     ),
                   ),
                 ),
-              ),
-              // Laid out at full height from the top, so a row the list is
-              // still growing or folding away cuts its bottom rather than
-              // squeezing its lines.
-              PositionedDirectional(
-                start: dotX + PregoSpacing.xl,
-                end: PregoSpacing.xl,
-                top: _kVerticalPadding,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        if (number != null)
-                          Padding(
-                            padding: const EdgeInsetsDirectional.only(end: PregoSpacing.md),
-                            child: Text(
-                              "$number",
-                              style: prego.textTheme.textSm.medium.copyWith(color: colors.textTertiary),
-                            ),
-                          ),
-                        if (invocation != null)
-                          Padding(
-                            padding: const EdgeInsetsDirectional.only(end: PregoSpacing.xs),
-                            child: Icon(invocation.source.icon, size: PregoIconSize.sm, color: colors.textTertiary),
-                          ),
-                        Expanded(
-                          child: switch (invocation) {
-                            CommandInvocation(:final name) => Text.rich(
-                              TextSpan(
-                                children: [
-                                  TextSpan(
-                                    text: "/$name",
-                                    style: const TextStyle(fontWeight: FontWeight.w500),
-                                  ),
-                                  if (arguments != null) TextSpan(text: " $arguments"),
-                                ],
+                // Laid out at full height from the top, so a row the list is
+                // still growing or folding away cuts its bottom rather than
+                // squeezing its lines.
+                PositionedDirectional(
+                  start: dotX + PregoSpacing.xl,
+                  end: PregoSpacing.xl,
+                  top: _kVerticalPadding,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          if (number != null)
+                            Padding(
+                              padding: const EdgeInsetsDirectional.only(end: PregoSpacing.md),
+                              child: Text(
+                                "$number",
+                                style: prego.textTheme.textSm.medium.copyWith(color: colors.textTertiary),
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: textStyle,
                             ),
-                            null => Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: textStyle),
-                          },
-                        ),
-                        if (loading)
-                          Padding(
-                            padding: const EdgeInsetsDirectional.only(start: PregoSpacing.lg),
-                            child: SizedBox.square(
-                              dimension: _lineExtent(textScaler: MediaQuery.textScalerOf(context)),
-                              child: const PregoActivityIndicator(color: null),
+                          if (invocation != null)
+                            Padding(
+                              padding: const EdgeInsetsDirectional.only(end: PregoSpacing.xs),
+                              child: Icon(invocation.source.icon, size: PregoIconSize.sm, color: colors.textTertiary),
                             ),
-                          ),
-                        if (time != null)
-                          Padding(
-                            padding: const EdgeInsetsDirectional.only(start: PregoSpacing.lg),
-                            child: Text(
-                              time,
-                              style: prego.textTheme.textSm.regular.copyWith(color: colors.textTertiary),
-                            ),
-                          ),
-                      ],
-                    ),
-                    if (excerpt != null && grown > 0)
-                      Padding(
-                        padding: const EdgeInsetsDirectional.only(top: _kExcerptGap),
-                        child: Opacity(
-                          opacity: grown,
-                          child: LayoutBuilder(
-                            builder: (context, constraints) => Text.rich(
-                              TextSpan(
-                                children: [
-                                  TextSpan(
-                                    text: _fittedLead(
-                                      context: context,
-                                      before: excerpt.before,
-                                      style: excerptStyle,
-                                      width: constraints.maxWidth * _kExcerptLeadShare,
+                          Expanded(
+                            child: switch (invocation) {
+                              CommandInvocation(:final name) => Text.rich(
+                                TextSpan(
+                                  children: [
+                                    TextSpan(
+                                      text: "/$name",
+                                      style: const TextStyle(fontWeight: FontWeight.w500),
                                     ),
-                                  ),
-                                  TextSpan(
-                                    text: excerpt.match,
-                                    style: TextStyle(
-                                      color: colors.textPrimary,
-                                      fontWeight: FontWeight.w600,
-                                      backgroundColor: colors.bgBrandSecondary,
-                                    ),
-                                  ),
-                                  TextSpan(text: excerpt.after),
-                                ],
+                                    if (arguments != null) TextSpan(text: " $arguments"),
+                                  ],
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: textStyle,
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: excerptStyle,
-                            ),
+                              null => Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: textStyle),
+                            },
                           ),
-                        ),
+                          if (loading)
+                            Padding(
+                              padding: const EdgeInsetsDirectional.only(start: PregoSpacing.lg),
+                              child: SizedBox.square(
+                                dimension: _lineExtent(textScaler: MediaQuery.textScalerOf(context)),
+                                child: const PregoActivityIndicator(color: null),
+                              ),
+                            ),
+                          if (time != null)
+                            Padding(
+                              padding: const EdgeInsetsDirectional.only(start: PregoSpacing.lg),
+                              child: Text(
+                                time,
+                                style: prego.textTheme.textSm.regular.copyWith(color: colors.textTertiary),
+                              ),
+                            ),
+                        ],
                       ),
-                  ],
+                      if (excerpt != null && grown > 0)
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(top: _kExcerptGap),
+                          child: Opacity(
+                            opacity: grown,
+                            child: LayoutBuilder(
+                              builder: (context, constraints) => Text.rich(
+                                TextSpan(
+                                  children: [
+                                    TextSpan(
+                                      text: _fittedLead(
+                                        context: context,
+                                        before: excerpt.before,
+                                        style: excerptStyle,
+                                        width: constraints.maxWidth * _kExcerptLeadShare,
+                                      ),
+                                    ),
+                                    TextSpan(
+                                      text: excerpt.match,
+                                      style: TextStyle(
+                                        color: colors.textPrimary,
+                                        fontWeight: FontWeight.w600,
+                                        backgroundColor: colors.bgBrandSecondary,
+                                      ),
+                                    ),
+                                    TextSpan(text: excerpt.after),
+                                  ],
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: excerptStyle,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

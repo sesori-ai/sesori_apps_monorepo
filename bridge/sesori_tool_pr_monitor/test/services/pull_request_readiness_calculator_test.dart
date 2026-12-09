@@ -4,6 +4,8 @@ import "package:test/test.dart";
 
 import "../support/pull_request_builders.dart";
 
+const _prefixedReply = "a prefixed reply from the local GitHub account or a configured reply login";
+
 void main() {
   test("a watched PR needs the user for every current reason, and is otherwise ready or waiting", () {
     final ready = emptySnapshot.copyWith(labels: ["agent-ready"]);
@@ -147,8 +149,8 @@ void main() {
       "PR is closed",
       "CI is running",
       "the PR has a merge conflict",
-      "2 review threads await a prefixed reply from the local GitHub account",
-      "issue or review-summary feedback awaits a prefixed reply from the local GitHub account",
+      "2 review threads await $_prefixedReply",
+      "issue or review-summary feedback awaits $_prefixedReply",
     ]);
     expect(
       readiness
@@ -210,7 +212,7 @@ void main() {
       isTrue,
     );
     expect(readiness.assess(snapshot: changed).blockers, [
-      "1 review thread awaits a prefixed reply from the local GitHub account",
+      "1 review thread awaits $_prefixedReply",
     ]);
   });
 

@@ -626,18 +626,20 @@ class const _Breadcrumb({
                     else
                       Semantics(
                         button: true,
-                        child: InkWell(
-                          mouseCursor: WidgetStateMouseCursor.clickable,
-                          borderRadius: BorderRadius.circular(PregoRadius.sm),
-                          onTap: () => onNavigate(crumb.path),
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(minWidth: minTarget, minHeight: minTarget),
-                            child: Center(
-                              widthFactor: 1,
-                              heightFactor: 1,
-                              child: Padding(
-                                padding: const EdgeInsets.all(PregoSpacing.xs),
-                                child: Text(crumb.label, style: segmentStyle),
+                        child: SelectionContainer.disabled(
+                          child: InkWell(
+                            mouseCursor: WidgetStateMouseCursor.clickable,
+                            borderRadius: BorderRadius.circular(PregoRadius.sm),
+                            onTap: () => onNavigate(crumb.path),
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(minWidth: minTarget, minHeight: minTarget),
+                              child: Center(
+                                widthFactor: 1,
+                                heightFactor: 1,
+                                child: Padding(
+                                  padding: const EdgeInsets.all(PregoSpacing.xs),
+                                  child: Text(crumb.label, style: segmentStyle),
+                                ),
                               ),
                             ),
                           ),
@@ -734,63 +736,65 @@ class const _FolderTile({
     return MergeSemantics(
       child: Semantics(
         button: true,
-        child: InkWell(
-          mouseCursor: WidgetStateMouseCursor.clickable,
-          onTap: onTap,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: prego.colors.borderTertiary)),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: PregoSpacing.xl,
-                vertical: PregoSpacing.lg,
+        child: SelectionContainer.disabled(
+          child: InkWell(
+            mouseCursor: WidgetStateMouseCursor.clickable,
+            onTap: onTap,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border(bottom: BorderSide(color: prego.colors.borderTertiary)),
               ),
-              child: Row(
-                children: [
-                  // The name block claims the row and lays its parts out from
-                  // the start, leaving the slack between the tag and the
-                  // chevron rather than after the chevron.
-                  Expanded(
-                    child: Row(
-                      children: [
-                        ExcludeSemantics(
-                          child: Icon(
-                            TablerSolid.folder,
-                            size: _folderIconSize,
-                            color: prego.colors.textSecondary,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: PregoSpacing.xl,
+                  vertical: PregoSpacing.lg,
+                ),
+                child: Row(
+                  children: [
+                    // The name block claims the row and lays its parts out from
+                    // the start, leaving the slack between the tag and the
+                    // chevron rather than after the chevron.
+                    Expanded(
+                      child: Row(
+                        children: [
+                          ExcludeSemantics(
+                            child: Icon(
+                              TablerSolid.folder,
+                              size: _folderIconSize,
+                              color: prego.colors.textSecondary,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: PregoSpacing.sm),
-                        // Yields to the tag, so a long folder name ellipsizes
-                        // instead of pushing the tag off the row.
-                        Flexible(
-                          child: Text(
-                            entry.name,
-                            style: prego.textTheme.textMd.regular.copyWith(color: prego.colors.textPrimary),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                          const SizedBox(width: PregoSpacing.sm),
+                          // Yields to the tag, so a long folder name ellipsizes
+                          // instead of pushing the tag off the row.
+                          Flexible(
+                            child: Text(
+                              entry.name,
+                              style: prego.textTheme.textMd.regular.copyWith(color: prego.colors.textPrimary),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
-                        ),
-                        if (entry.isGitRepo) ...[
-                          const SizedBox(width: PregoSpacing.lg),
-                          // The bridge reports only that a repository is
-                          // present, so the label stays "Git" even though the
-                          // glyph is GitHub's.
-                          PregoTag(icon: TablerSolid.brand_github, label: loc.gitRepoBadge),
+                          if (entry.isGitRepo) ...[
+                            const SizedBox(width: PregoSpacing.lg),
+                            // The bridge reports only that a repository is
+                            // present, so the label stays "Git" even though the
+                            // glyph is GitHub's.
+                            PregoTag(icon: TablerSolid.brand_github, label: loc.gitRepoBadge),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: PregoSpacing.md),
-                  ExcludeSemantics(
-                    child: Icon(
-                      TablerLight.chevron_right,
-                      size: _chevronSize,
-                      color: prego.colors.textSecondary,
+                    const SizedBox(width: PregoSpacing.md),
+                    ExcludeSemantics(
+                      child: Icon(
+                        TablerLight.chevron_right,
+                        size: _chevronSize,
+                        color: prego.colors.textSecondary,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

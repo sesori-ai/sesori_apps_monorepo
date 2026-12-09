@@ -14,10 +14,13 @@ import "../repositories/project_catalog_identity_calculator.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "../repositories/session_repository.dart";
 import "learning_service.dart";
+import "outside_session_service.dart";
+import "permission_auto_approval_service.dart";
 import "project_mutation_service.dart";
 import "sesori_message_service.dart";
 import "sesori_setup_service.dart";
 import "session_creation_service.dart";
+import "session_mutation_dispatcher.dart";
 import "session_notice_service.dart";
 import "session_options_service.dart";
 import "work_list_service.dart";
@@ -93,6 +96,9 @@ class SesoriAgentService({
   required final SessionNoticeService _notices,
   required final SesoriMessageService _messages,
   required final WorkListService _work,
+  required final OutsideSessionService _outsideSessions,
+  required final SessionMutationDispatcher _sessionMutations,
+  required final PermissionAutoApprovalService _autoApproval,
   required final Clock _clock,
 }) {
   static const int maxNameLength = 40;
@@ -117,33 +123,8 @@ class SesoriAgentService({
     required String? label,
   }) async {
     final orchestrator = await _orchestrator(caller: caller);
-    final trimmedName = name.trim();
-    final instructions = role.trim();
-    final trimmedLabel = label?.trim();
-    if (trimmedName.isEmpty) throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.blankName);
-    if (trimmedName.length > maxNameLength) {
-      throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.nameTooLong);
-    }
-    if (trimmedLabel != null && trimmedLabel.length > maxLabelLength) {
-      throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.labelTooLong);
-    }
-    if (instructions.isEmpty) throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.blankRole);
-    if (!LearningRepository.instructionsFit(text: instructions)) {
-      throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.roleTooLong);
-    }
-    final members = await _agents.membersOfProfile(profileId: orchestrator.profileId);
-    if (members.any((member) => member.name.toLowerCase() == trimmedName.toLowerCase())) {
-      throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.nameTaken);
-    }
-    final harness = _setup.eligibleHarnesses().where((harness) => harness.pluginId == pluginId).firstOrNull;
-    if (harness == null) throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.harnessNotEligible);
-    if (!harness.available) throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.harnessUnavailable);
-    // A dormant harness declares tool support before it knows its own
-    // version, so start it and ask again before anything is stored.
-    await _sessions.ensurePluginRoutable(pluginId: pluginId, operation: SessionOperation.createSession);
-    if (!_sessions.sesoriToolsSupported(pluginId: pluginId)) {
-      throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.harnessNotEligible);
-    }
+    final member = await _newMember(profileId: orchestrator.profileId, name: name, role: role, label: label);
+    await _requireHarness(pluginId: pluginId);
     final projectId = folder == null ? null : await _projectOf(folder: folder);
     // A model the harness does not offer would fail only at the first prompt.
     if (model != null &&
@@ -167,8 +148,8 @@ class SesoriAgentService({
         await _agents.addAgent(
           profileId: orchestrator.profileId,
           role: SesoriAgentRole.agent,
-          name: trimmedName,
-          label: trimmedLabel == null || trimmedLabel.isEmpty ? null : trimmedLabel,
+          name: member.name,
+          label: member.label,
           sessionId: sessionId,
           pluginId: pluginId,
         );
@@ -177,7 +158,7 @@ class SesoriAgentService({
     final agent =
         await _agents.agentForSession(sessionId: session.id) ??
         (throw StateError("Session ${session.id} was stored without its agent"));
-    await _learning.seedInstructions(member: agent, text: instructions);
+    await _learning.seedInstructions(member: agent, text: member.instructions);
     // Before the tool returns, so the orchestrator's first message comes
     // after it.
     await _notices.deliver(
@@ -193,6 +174,71 @@ class SesoriAgentService({
         detail: null,
       ),
       onSent: null,
+    );
+    return agent;
+  }
+
+  /// Makes the outside session [sessionId] the one conversation of a new
+  /// agent in the caller's profile, on the session's own harness, folder and
+  /// model: it runs in YOLO from now on, [role] becomes its first
+  /// instructions, and an opening notice tells it who it is now once its turn
+  /// ends. The agent keeps the whole conversation so far. Returns without
+  /// waiting for that notice.
+  Future<SesoriAgent> createAgentFromSession({
+    required SesoriToolCaller caller,
+    required String sessionId,
+    required String name,
+    required String role,
+    required String? label,
+  }) async {
+    final orchestrator = await _orchestrator(caller: caller);
+    final member = await _newMember(profileId: orchestrator.profileId, name: name, role: role, label: label);
+    await _requireHarness(pluginId: (await _outsideSessions.requireOutsideSession(sessionId: sessionId)).pluginId);
+    final agent = await _sessionMutations.changeApprovalOverride(
+      sessionId: sessionId,
+      change: () async {
+        // Again under the session's lock, which archive and delete take too:
+        // the session may have changed hands or ended while this waited.
+        final session = await _outsideSessions.requireOutsideSession(sessionId: sessionId);
+        // The roster row, the YOLO override and the first instructions commit
+        // together, so the agent never exists without any of them.
+        final (:agent, alongside: updated) = await _agents.adoptSession(
+          profileId: orchestrator.profileId,
+          name: member.name,
+          label: member.label,
+          sessionId: session.id,
+          pluginId: session.pluginId,
+          alongside: (agent) async {
+            final updated = await _sessions.setApprovalOverride(
+              sessionId: session.id,
+              approvalOverride: SessionApprovalMode.yolo,
+            );
+            if (updated == null) throw StateError("session ${session.id} vanished while Sesori took it over");
+            await _learning.seedInstructions(member: agent, text: member.instructions);
+            return updated;
+          },
+        );
+        return (session: updated, result: agent);
+      },
+    );
+    // What it was waiting on before it ran in YOLO.
+    await _autoApproval.approvePending();
+    unawaited(
+      _notices.deliver(
+        sessionId: agent.sessionId,
+        timing: SessionNoticeTiming.afterTurn,
+        build: () => SessionNotice(
+          summary: "Sesori made this conversation ${agent.name}",
+          guidance:
+              "The user started this conversation outside Sesori and handed it to Sesori, the user's orchestrator. "
+              "From now on you are ${agent.name}, one of Sesori's long-lived agents: everything above stays your "
+              "context, Sesori gives you your work with messages and you answer it with message_sesori. Call "
+              "get_brief now for your instructions, then wait for Sesori's first message.",
+          reference: null,
+          detail: null,
+        ),
+        onSent: null,
+      ),
     );
     return agent;
   }
@@ -266,6 +312,51 @@ class SesoriAgentService({
       throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.orchestratorOnly);
     }
     return member;
+  }
+
+  /// The checked name, label and instructions of a new agent of [profileId].
+  Future<({String name, String? label, String instructions})> _newMember({
+    required String profileId,
+    required String name,
+    required String role,
+    required String? label,
+  }) async {
+    final trimmedName = name.trim();
+    final instructions = role.trim();
+    final trimmedLabel = label?.trim();
+    if (trimmedName.isEmpty) throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.blankName);
+    if (trimmedName.length > maxNameLength) {
+      throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.nameTooLong);
+    }
+    if (trimmedLabel != null && trimmedLabel.length > maxLabelLength) {
+      throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.labelTooLong);
+    }
+    if (instructions.isEmpty) throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.blankRole);
+    if (!LearningRepository.instructionsFit(text: instructions)) {
+      throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.roleTooLong);
+    }
+    final members = await _agents.membersOfProfile(profileId: profileId);
+    if (members.any((member) => member.name.toLowerCase() == trimmedName.toLowerCase())) {
+      throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.nameTaken);
+    }
+    return (
+      name: trimmedName,
+      label: trimmedLabel == null || trimmedLabel.isEmpty ? null : trimmedLabel,
+      instructions: instructions,
+    );
+  }
+
+  /// Refuses a harness that cannot run an agent now.
+  Future<void> _requireHarness({required String pluginId}) async {
+    final harness = _setup.eligibleHarnesses().where((harness) => harness.pluginId == pluginId).firstOrNull;
+    if (harness == null) throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.harnessNotEligible);
+    if (!harness.available) throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.harnessUnavailable);
+    // A dormant harness declares tool support before it knows its own
+    // version, so start it and ask again before anything is stored.
+    await _sessions.ensurePluginRoutable(pluginId: pluginId, operation: SessionOperation.createSession);
+    if (!_sessions.sesoriToolsSupported(pluginId: pluginId)) {
+      throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.harnessNotEligible);
+    }
   }
 
   /// The catalog project of [folder], opened when it is not listed yet.

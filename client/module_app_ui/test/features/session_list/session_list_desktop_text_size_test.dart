@@ -1,3 +1,4 @@
+import "package:flutter/gestures.dart";
 import "package:flutter/rendering.dart";
 import "package:flutter/services.dart" show FontLoader, rootBundle;
 import "package:flutter_test/flutter_test.dart";
@@ -236,4 +237,60 @@ void main() {
       );
     }
   }
+
+  testWidgets("in a desktop page, a heading's action and a session row show the hand and stay out of a copy", (
+    tester,
+  ) async {
+    var actions = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(extensions: [PregoDesignSystem.desktopLight]),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Material(
+          child: PregoInteractionScope(
+            mode: PregoInteractionMode.pointer,
+            child: PregoReadableSelectionArea(
+              page: true,
+              child: Column(
+                children: [
+                  SessionListHeading(
+                    heading: "Today",
+                    isFirst: true,
+                    action: (label: "Clear", onTap: () => actions++),
+                    accent: null,
+                  ),
+                  tile(title: "Refactor the bridge supervisor"),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    Future<MouseCursor?> cursorOver(Finder finder) async {
+      await mouse.moveTo(tester.getCenter(finder));
+      await tester.pump();
+      return RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1);
+    }
+
+    expect(await cursorOver(find.text("Clear")), SystemMouseCursors.click);
+    expect(await cursorOver(find.text("Refactor the bridge supervisor")), SystemMouseCursors.click);
+    expect(await cursorOver(find.text("Today")), SystemMouseCursors.text);
+    await mouse.down(tester.getCenter(find.text("Clear")));
+    await mouse.up();
+    await tester.pump();
+    expect(actions, 1);
+
+    final page = tester.state<PregoReadableSelectionAreaState>(find.byType(PregoReadableSelectionArea));
+    page.selectAll();
+    await tester.pump();
+    expect(page.selectedText, "Today");
+    await tester.pumpAndSettle();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 }

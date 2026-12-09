@@ -192,7 +192,7 @@ class const _HarnessSwitch({
       container: true,
       label: context.loc.harnessesEnabledLabel(plugin.setup.displayName),
       child: MouseRegion(
-        cursor: interactive ? SystemMouseCursors.click : MouseCursor.defer,
+        cursor: interactive ? SystemMouseCursors.click : SystemMouseCursors.basic,
         child: GestureDetector(
           key: Key("harness_management_enabled_target_${plugin.setup.id}"),
           behavior: HitTestBehavior.opaque,

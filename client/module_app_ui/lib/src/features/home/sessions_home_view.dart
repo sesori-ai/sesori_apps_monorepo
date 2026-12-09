@@ -208,10 +208,13 @@ class const SessionsHomeView({
       largeTitleTrailingIcon: TablerRegular.chevron_down,
       // The title is the filter.
       largeTitleBuilder: (context, title) => switcher(
-        triggerBuilder: (context, open) => GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: open,
-          child: Semantics(button: true, child: title),
+        triggerBuilder: (context, open) => MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: open,
+            child: Semantics(button: true, child: title),
+          ),
         ),
       ),
       banner: _bannerFor(context: context, state: projects, page: page),
@@ -311,24 +314,27 @@ class const _SidebarNewSession({super.key, required final VoidCallback onPressed
       padding: const EdgeInsetsDirectional.fromSTEB(PregoSpacing.md, PregoSpacing.md, PregoSpacing.md, 0),
       child: Semantics(
         button: true,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(PregoRadius.md),
-          onTap: onPressed,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.md, vertical: PregoSpacing.md),
-            child: Row(
-              spacing: PregoSpacing.md,
-              children: [
-                Icon(TablerRegular.plus, size: PregoIconSize.md, color: prego.colors.textPrimary),
-                Expanded(
-                  child: Text(
-                    context.loc.sessionListNewSession,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: prego.textTheme.textMd.medium.copyWith(color: prego.colors.textPrimary),
+        child: SelectionContainer.disabled(
+          child: InkWell(
+            mouseCursor: WidgetStateMouseCursor.clickable,
+            borderRadius: BorderRadius.circular(PregoRadius.md),
+            onTap: onPressed,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.md, vertical: PregoSpacing.md),
+              child: Row(
+                spacing: PregoSpacing.md,
+                children: [
+                  Icon(TablerRegular.plus, size: PregoIconSize.md, color: prego.colors.textPrimary),
+                  Expanded(
+                    child: Text(
+                      context.loc.sessionListNewSession,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: prego.textTheme.textMd.medium.copyWith(color: prego.colors.textPrimary),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -350,27 +356,30 @@ class const _SidebarSwitcherHeading({required final String title, required final
         alignment: AlignmentDirectional.centerStart,
         child: Semantics(
           button: true,
-          child: InkWell(
-            key: const Key("home-sidebar-switcher"),
-            borderRadius: BorderRadius.circular(PregoRadius.md),
-            onTap: onPressed,
-            child: Padding(
-              // Lines the title up with the search field and the rows.
-              padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.md, vertical: PregoSpacing.xs),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: PregoSpacing.xs,
-                children: [
-                  Flexible(
-                    child: Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: prego.textTheme.textLg.bold.copyWith(color: prego.colors.textPrimary),
+          child: SelectionContainer.disabled(
+            child: InkWell(
+              mouseCursor: WidgetStateMouseCursor.clickable,
+              key: const Key("home-sidebar-switcher"),
+              borderRadius: BorderRadius.circular(PregoRadius.md),
+              onTap: onPressed,
+              child: Padding(
+                // Lines the title up with the search field and the rows.
+                padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.md, vertical: PregoSpacing.xs),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: PregoSpacing.xs,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: prego.textTheme.textLg.bold.copyWith(color: prego.colors.textPrimary),
+                      ),
                     ),
-                  ),
-                  Icon(TablerRegular.chevron_down, size: PregoIconSize.sm, color: prego.colors.textTertiary),
-                ],
+                    Icon(TablerRegular.chevron_down, size: PregoIconSize.sm, color: prego.colors.textTertiary),
+                  ],
+                ),
               ),
             ),
           ),

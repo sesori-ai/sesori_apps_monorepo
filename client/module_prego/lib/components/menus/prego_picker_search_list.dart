@@ -440,33 +440,36 @@ class const _PointerFooterRow({
     return Semantics(
       selected: action.isSelected,
       button: true,
-      child: InkWell(
-        key: ValueKey(action.label),
-        mouseCursor: WidgetStateMouseCursor.clickable,
-        onTap: action.onPick,
-        hoverColor: highlight,
-        focusColor: highlight,
-        borderRadius: radius,
-        child: DecoratedBox(
-          decoration: BoxDecoration(color: isHighlighted ? highlight : null, borderRadius: radius),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 30),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              child: Row(
-                spacing: 8,
-                children: [
-                  Icon(action.icon, size: PregoIconSize.sm, color: colors.textSecondary),
-                  Expanded(
-                    child: Text(
-                      action.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: prego.textTheme.textSm.regular.copyWith(color: colors.textPrimary),
+      child: SelectionContainer.disabled(
+        child: InkWell(
+          key: ValueKey(action.label),
+          mouseCursor: WidgetStateMouseCursor.clickable,
+          onTap: action.onPick,
+          hoverColor: highlight,
+          focusColor: highlight,
+          borderRadius: radius,
+          child: DecoratedBox(
+            decoration: BoxDecoration(color: isHighlighted ? highlight : null, borderRadius: radius),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 30),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                child: Row(
+                  spacing: 8,
+                  children: [
+                    Icon(action.icon, size: PregoIconSize.sm, color: colors.textSecondary),
+                    Expanded(
+                      child: Text(
+                        action.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: prego.textTheme.textSm.regular.copyWith(color: colors.textPrimary),
+                      ),
                     ),
-                  ),
-                  if (action.isSelected) Icon(TablerRegular.check, size: PregoIconSize.sm, color: colors.bgBrandSolid),
-                ],
+                    if (action.isSelected)
+                      Icon(TablerRegular.check, size: PregoIconSize.sm, color: colors.bgBrandSolid),
+                  ],
+                ),
               ),
             ),
           ),
@@ -525,41 +528,43 @@ class const _OptionRow({
       selected: option.isSelected,
       // Only a moving mouse takes the highlight, so rows that scroll under a
       // resting one leave the keyboard's highlight alone.
-      child: MouseRegion(
-        onHover: pointer ? (_) => onHover() : null,
-        child: InkWell(
-          mouseCursor: WidgetStateMouseCursor.clickable,
-          onTap: option.onPick,
-          hoverColor: pointer ? Colors.transparent : null,
-          borderRadius: radius,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              // The secondary hover grey is lost on the popover surface. Light
-              // takes the stronger gray hover; dark, the sidebar's selected tint.
-              // A hovering pointer moves this highlight; the ink hover stays clear.
-              color: !isHighlighted
-                  ? null
-                  : Theme.of(context).brightness == Brightness.dark
-                  ? (pointer
-                        ? prego.colors.pointerSelectionFill
-                        : prego.colors.textBrandPrimary.withValues(alpha: 0.14))
-                  : prego.colors.bgGrayHover,
-              borderRadius: radius,
-            ),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: pointer ? 30 : PregoPickerSearchOption.touchMinHeight),
-              child: Padding(
-                padding: pointer
-                    ? const EdgeInsets.symmetric(horizontal: 10, vertical: 5)
-                    : PregoPickerSearchOption.touchPadding,
-                child: Row(
-                  children: [
-                    Expanded(child: option.child),
-                    if (option.isSelected) ...[
-                      const SizedBox(width: 8),
-                      Icon(TablerRegular.check, size: PregoIconSize.sm, color: prego.colors.bgBrandSolid),
+      child: SelectionContainer.disabled(
+        child: MouseRegion(
+          onHover: pointer ? (_) => onHover() : null,
+          child: InkWell(
+            mouseCursor: WidgetStateMouseCursor.clickable,
+            onTap: option.onPick,
+            hoverColor: pointer ? Colors.transparent : null,
+            borderRadius: radius,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                // The secondary hover grey is lost on the popover surface. Light
+                // takes the stronger gray hover; dark, the sidebar's selected tint.
+                // A hovering pointer moves this highlight; the ink hover stays clear.
+                color: !isHighlighted
+                    ? null
+                    : Theme.of(context).brightness == Brightness.dark
+                    ? (pointer
+                          ? prego.colors.pointerSelectionFill
+                          : prego.colors.textBrandPrimary.withValues(alpha: 0.14))
+                    : prego.colors.bgGrayHover,
+                borderRadius: radius,
+              ),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: pointer ? 30 : PregoPickerSearchOption.touchMinHeight),
+                child: Padding(
+                  padding: pointer
+                      ? const EdgeInsets.symmetric(horizontal: 10, vertical: 5)
+                      : PregoPickerSearchOption.touchPadding,
+                  child: Row(
+                    children: [
+                      Expanded(child: option.child),
+                      if (option.isSelected) ...[
+                        const SizedBox(width: 8),
+                        Icon(TablerRegular.check, size: PregoIconSize.sm, color: prego.colors.bgBrandSolid),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
             ),

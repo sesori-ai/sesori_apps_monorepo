@@ -1243,34 +1243,36 @@ class const _WorktreeChip({required final bool value, required final ValueChange
         ),
         child: Material(
           type: MaterialType.transparency,
-          child: InkWell(
-            key: const Key("new_session_dedicated_workspace"),
-            mouseCursor: WidgetStateMouseCursor.clickable,
-            borderRadius: shape,
-            onTap: () => onChanged(!value),
-            child: SizedBox(
-              height: _DedicatedWorkspaceRow.height,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.md),
-                child: Stack(
-                  alignment: AlignmentDirectional.centerStart,
-                  children: [
-                    face(
-                      shown: value,
-                      children: [
-                        Icon(TablerRegular.git_branch, size: PregoIconSize.sm, color: foreground),
-                        Text(loc.newSessionDedicatedWorkspace, maxLines: 1, style: style),
-                        Icon(TablerRegular.check, size: PregoIconSize.sm, color: foreground),
-                      ],
-                    ),
-                    face(
-                      shown: !value,
-                      children: [
-                        Icon(TablerRegular.git_branch, size: PregoIconSize.sm, color: foreground),
-                        Text(loc.newSessionCurrentCheckout, maxLines: 1, style: style),
-                      ],
-                    ),
-                  ],
+          child: SelectionContainer.disabled(
+            child: InkWell(
+              key: const Key("new_session_dedicated_workspace"),
+              mouseCursor: WidgetStateMouseCursor.clickable,
+              borderRadius: shape,
+              onTap: () => onChanged(!value),
+              child: SizedBox(
+                height: _DedicatedWorkspaceRow.height,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.md),
+                  child: Stack(
+                    alignment: AlignmentDirectional.centerStart,
+                    children: [
+                      face(
+                        shown: value,
+                        children: [
+                          Icon(TablerRegular.git_branch, size: PregoIconSize.sm, color: foreground),
+                          Text(loc.newSessionDedicatedWorkspace, maxLines: 1, style: style),
+                          Icon(TablerRegular.check, size: PregoIconSize.sm, color: foreground),
+                        ],
+                      ),
+                      face(
+                        shown: !value,
+                        children: [
+                          Icon(TablerRegular.git_branch, size: PregoIconSize.sm, color: foreground),
+                          Text(loc.newSessionCurrentCheckout, maxLines: 1, style: style),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

@@ -335,6 +335,21 @@ class _SesoriChatState() extends State<_SesoriChat> {
     showQuestions: () => unawaited(context.read<DesktopSidePanelCubit>().selectTab(tab: DesktopSidePanelTab.questions)),
   );
 
+  /// Opens the To-do [todoId] from a card in the chat: in the panel, beside
+  /// the chat, or over it when the page is too narrow for the panel.
+  void _openTodo({required String todoId}) => openInboxTodo(
+    inbox: context.read<InboxCubit>().state,
+    todoId: todoId,
+    openTodo: ({required todo}) {
+      if (!_panelAutoHidden) {
+        _panel.currentState?.openTodo(todo: todo);
+        return;
+      }
+      unawaited(showSesoriTodo(context: context, todo: todo, openExternalLink: openDesktopExternalLink));
+    },
+    showTodos: () => unawaited(context.read<DesktopSidePanelCubit>().selectTab(tab: DesktopSidePanelTab.todos)),
+  );
+
   /// Opens an agent's page on its Messages tab from a talk in the chat: in the
   /// panel, beside the chat, or over the chat when the page is too narrow for
   /// the panel.
@@ -408,6 +423,7 @@ class _SesoriChatState() extends State<_SesoriChat> {
                   openAgentMessages: _openAgentMessages,
                   child: SesoriChatActions(
                     openAnsweredPages: _openAnswered,
+                    openTodo: _openTodo,
                     undoSkillShare: context.read<SesoriHomeCubit>().undoSkillShare,
                     // The user types next: Ask Sesori leaves the caret in the composer.
                     composerTakesKeyboard: true,
@@ -660,36 +676,38 @@ class const _ProfileSwitcher({
     return PregoAnchorMenu(
       flat: true,
       menuWidth: 264,
-      triggerBuilder: (context, toggle) => Semantics(
-        header: true,
-        child: Tooltip(
-          message: loc.sesoriProfilesTitle,
-          child: InkWell(
-            key: const Key("desktop-sesori-profile-switcher"),
-            mouseCursor: WidgetStateMouseCursor.clickable,
-            onTap: toggle,
-            borderRadius: BorderRadius.circular(PregoRadius.sm),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.xs, vertical: PregoSpacing.xxs),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: PregoSpacing.xs,
-                children: [
-                  Flexible(
-                    child: Text(
-                      profile.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: prego.textTheme.textMd.bold.copyWith(color: prego.colors.textPrimary),
+      triggerBuilder: (context, toggle) => SelectionContainer.disabled(
+        child: Semantics(
+          header: true,
+          child: Tooltip(
+            message: loc.sesoriProfilesTitle,
+            child: InkWell(
+              key: const Key("desktop-sesori-profile-switcher"),
+              mouseCursor: WidgetStateMouseCursor.clickable,
+              onTap: toggle,
+              borderRadius: BorderRadius.circular(PregoRadius.sm),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.xs, vertical: PregoSpacing.xxs),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: PregoSpacing.xs,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        profile.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: prego.textTheme.textMd.bold.copyWith(color: prego.colors.textPrimary),
+                      ),
                     ),
-                  ),
-                  Icon(TablerLight.selector, size: PregoIconSize.sm, color: prego.colors.textTertiary),
-                  AnimatedOpacity(
-                    opacity: othersWaiting ? 1 : 0,
-                    duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200),
-                    child: _Dot(key: const Key("desktop-sesori-others-waiting"), color: prego.colors.waitingDot),
-                  ),
-                ],
+                    Icon(TablerLight.selector, size: PregoIconSize.sm, color: prego.colors.textTertiary),
+                    AnimatedOpacity(
+                      opacity: othersWaiting ? 1 : 0,
+                      duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200),
+                      child: _Dot(key: const Key("desktop-sesori-others-waiting"), color: prego.colors.waitingDot),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

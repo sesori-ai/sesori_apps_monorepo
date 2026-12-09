@@ -238,6 +238,33 @@ sealed class CreateAgentArguments with _$CreateAgentArguments {
   factory fromJson(Map<String, dynamic> json) => _$CreateAgentArgumentsFromJson(json);
 }
 
+/// `harness` is a harness id; `folder` an absolute path.
+@Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
+sealed class ListOutsideSessionsArguments with _$ListOutsideSessionsArguments {
+  @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+  const factory({
+    required String? harness,
+    required String? folder,
+    required int? limit,
+    required bool? rescan,
+  }) = _ListOutsideSessionsArguments;
+
+  factory fromJson(Map<String, dynamic> json) => _$ListOutsideSessionsArgumentsFromJson(json);
+}
+
+@Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
+sealed class CreateAgentFromSessionArguments with _$CreateAgentFromSessionArguments {
+  @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+  const factory({
+    @JsonKey(name: "session_id") required String sessionId,
+    required String name,
+    required String role,
+    required String? label,
+  }) = _CreateAgentFromSessionArguments;
+
+  factory fromJson(Map<String, dynamic> json) => _$CreateAgentFromSessionArgumentsFromJson(json);
+}
+
 @Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
 sealed class AgentIdArguments with _$AgentIdArguments {
   @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)

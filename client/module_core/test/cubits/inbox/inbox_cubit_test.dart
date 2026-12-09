@@ -92,6 +92,12 @@ final _settled = _todo(
   createdAt: 1,
   state: const SesoriInboxTodoState.done(note: null, settledAt: 4),
 );
+final _withdrawn = _todo(
+  id: "withdrawn",
+  priority: SesoriInboxPriority.normal,
+  createdAt: 1,
+  state: const SesoriInboxTodoState.withdrawn(reason: "Not needed", settledAt: 6),
+);
 
 void main() {
   late _MockSesoriProfileService profileService;
@@ -122,7 +128,10 @@ void main() {
     status = BehaviorSubject.seeded(_connected());
     countChanges = StreamController<InboxCounts>.broadcast();
     inboxes = {
-      "main": SesoriInbox(pages: [_normalOld, _answered, _urgentNew, _normalNew], todos: [_whenever, _settled, _high]),
+      "main": SesoriInbox(
+        pages: [_normalOld, _answered, _urgentNew, _normalNew],
+        todos: [_whenever, _settled, _high, _withdrawn],
+      ),
       "work": const SesoriInbox(pages: [], todos: []),
     };
     when(() => profileService.computer).thenAnswer((_) => computer.stream);
@@ -140,7 +149,7 @@ void main() {
     await countChanges.close();
   });
 
-  test("loads the open profile's lists, waiting items most urgent then oldest first", () async {
+  test("loads the open profile's lists, waiting items most urgent then oldest first, settled newest first", () async {
     final cubit = createCubit();
     expect(cubit.state, const InboxState.loading());
     await pumpEventQueue();
@@ -151,6 +160,7 @@ void main() {
         waitingPages: [_urgentNew, _normalOld, _normalNew],
         answeredPages: [_answered],
         openTodos: [_high, _whenever],
+        settledTodos: [_withdrawn, _settled],
         quickAnswers: const {},
         todoOutcomes: const {},
       ),
@@ -179,7 +189,14 @@ void main() {
     await pumpEventQueue();
     expect(states, [
       const InboxState.loading(),
-      const InboxState.loaded(waitingPages: [], answeredPages: [], openTodos: [], quickAnswers: {}, todoOutcomes: {}),
+      const InboxState.loaded(
+        waitingPages: [],
+        answeredPages: [],
+        openTodos: [],
+        settledTodos: [],
+        quickAnswers: {},
+        todoOutcomes: {},
+      ),
     ]);
   });
 
@@ -320,20 +337,54 @@ void main() {
   });
 
   group("To-dos", () {
-    test("Done removes the To-do once the bridge takes it", () async {
+    test("Done moves the To-do to history once the bridge takes it", () async {
+      final reload = Completer<ApiResponse<SesoriInbox>>();
+      var calls = 0;
+      when(() => inboxRepository.loadInbox(profileId: "main")).thenAnswer((_) {
+        calls++;
+        return calls == 1 ? Future.value(ApiResponse.success(inboxes["main"] ?? fail("missing"))) : reload.future;
+      });
       when(
         () => inboxRepository.settleTodo(todoId: "high", outcome: const SesoriTodoOutcome.done(note: null)),
       ).thenAnswer((_) async => ApiResponse.success(const TodoSettleResult.accepted()));
       final cubit = createCubit();
       await pumpEventQueue();
-      inboxes["main"] = SesoriInbox(pages: const [], todos: [_whenever]);
 
-      await cubit.markDone(todoId: "high");
+      // A blank note is none.
+      expect(await cubit.markDone(todoId: "high", note: " \n"), TodoOutcomeResult.sent);
 
-      expect((cubit.state as InboxLoaded).openTodos, [_whenever]);
+      final loaded = cubit.state as InboxLoaded;
+      expect(loaded.openTodos, [_whenever]);
+      expect(loaded.settledTodos.map((todo) => todo.id), ["high", "withdrawn", "settled"]);
+      expect(loaded.settledTodos.first.state, isA<SesoriInboxTodoDone>());
     });
 
-    test("Can't do sends the note, and a failure keeps the To-do with its failure", () async {
+    test("a Done whose reload landed first shows the To-do once", () async {
+      final settle = Completer<ApiResponse<TodoSettleResult>>();
+      when(
+        () => inboxRepository.settleTodo(todoId: "high", outcome: const SesoriTodoOutcome.done(note: null)),
+      ).thenAnswer((_) => settle.future);
+      final cubit = createCubit();
+      await pumpEventQueue();
+
+      final done = cubit.markDone(todoId: "high", note: "");
+      inboxes["main"] = SesoriInbox(
+        pages: const [],
+        todos: [
+          _whenever,
+          _high.copyWith(state: const SesoriInboxTodoState.done(note: null, settledAt: 9)),
+        ],
+      );
+      countChanges.add(const InboxCounts(profileId: "main", questions: 0, todos: 1));
+      await pumpEventQueue();
+      settle.complete(ApiResponse.success(const TodoSettleResult.accepted()));
+
+      expect(await done, TodoOutcomeResult.sent);
+      final loaded = cubit.state as InboxLoaded;
+      expect(loaded.settledTodos.where((todo) => todo.id == "high"), hasLength(1));
+    });
+
+    test("Reject sends the trimmed note as can't do, and a failure keeps the To-do with its failure", () async {
       when(
         () => inboxRepository.settleTodo(
           todoId: "high",
@@ -343,7 +394,7 @@ void main() {
       final cubit = createCubit();
       await pumpEventQueue();
 
-      expect(await cubit.cantDo(todoId: "high", note: "No card"), isFalse);
+      expect(await cubit.reject(todoId: "high", note: "  No card\n"), TodoOutcomeResult.failed);
       await pumpEventQueue();
 
       verify(
@@ -354,21 +405,170 @@ void main() {
       ).called(1);
       final loaded = cubit.state as InboxLoaded;
       expect(loaded.openTodos, contains(_high));
-      expect(loaded.todoOutcomes, {"high": const InboxSendFailed(choice: TodoOutcomeKind.cantDo)});
+      expect(loaded.todoOutcomes, {"high": const InboxSendFailed(choice: TodoOutcomeKind.reject)});
     });
 
-    test("an already settled To-do counts as settled", () async {
+    test("an already settled To-do reports it, and shows how it closed once reloaded", () async {
       when(
         () => inboxRepository.settleTodo(
           todoId: "high",
           outcome: any(named: "outcome"),
         ),
-      ).thenAnswer((_) async => ApiResponse.success(const TodoSettleResult.alreadySettled()));
+      ).thenAnswer((_) async {
+        // Sesori withdrew it before the user's outcome reached the computer.
+        inboxes["main"] = SesoriInbox(
+          pages: const [],
+          todos: [
+            _whenever,
+            _high.copyWith(state: const SesoriInboxTodoState.withdrawn(reason: "Fixed it", settledAt: 9)),
+          ],
+        );
+        return ApiResponse.success(const TodoSettleResult.alreadySettled());
+      });
       final cubit = createCubit();
       await pumpEventQueue();
-      inboxes["main"] = SesoriInbox(pages: const [], todos: [_whenever]);
 
-      expect(await cubit.cantDo(todoId: "high", note: "Done elsewhere"), isTrue);
+      expect(await cubit.reject(todoId: "high", note: ""), TodoOutcomeResult.alreadySettled);
+
+      final loaded = cubit.state as InboxLoaded;
+      expect(loaded.openTodos, [_whenever]);
+      expect(
+        loaded.todoById(id: "high")?.state,
+        const SesoriInboxTodoState.withdrawn(reason: "Fixed it", settledAt: 9),
+      );
+      expect(loaded.todoOutcomes, isEmpty);
+    });
+
+    test("Done sends its note, trimmed", () async {
+      when(
+        () => inboxRepository.settleTodo(
+          todoId: "high",
+          outcome: const SesoriTodoOutcome.done(note: "Paid"),
+        ),
+      ).thenAnswer((_) async => ApiResponse.success(const TodoSettleResult.accepted()));
+      final cubit = createCubit();
+      await pumpEventQueue();
+
+      expect(await cubit.markDone(todoId: "high", note: " Paid "), TodoOutcomeResult.sent);
+      expect(
+        (cubit.state as InboxLoaded).todoById(id: "high")?.state,
+        isA<SesoriInboxTodoDone>().having((state) => state.note, "note", "Paid"),
+      );
+    });
+
+    test("Refine shows the request on the open To-do once the bridge takes it", () async {
+      final reload = Completer<ApiResponse<SesoriInbox>>();
+      var calls = 0;
+      when(() => inboxRepository.loadInbox(profileId: "main")).thenAnswer((_) {
+        calls++;
+        return calls == 1 ? Future.value(ApiResponse.success(inboxes["main"] ?? fail("missing"))) : reload.future;
+      });
+      when(
+        () => inboxRepository.askTodo(todoId: "high", question: "Which card?"),
+      ).thenAnswer((_) async => ApiResponse.success(const TodoSettleResult.accepted()));
+      final cubit = createCubit();
+      await pumpEventQueue();
+
+      final refined = cubit.refine(todoId: "high", note: " Which card? ");
+      expect((cubit.state as InboxLoaded).todoOutcomes, {"high": const InboxSending(choice: TodoOutcomeKind.refine)});
+      expect(await refined, TodoRefineResult.sent);
+      expect((cubit.state as InboxLoaded).todoOutcomes, isEmpty);
+
+      final high = (cubit.state as InboxLoaded).openTodos.firstWhere((todo) => todo.id == "high");
+      expect(high.question, isA<SesoriInboxTodoQuestionAsked>().having((q) => q.question, "question", "Which card?"));
+    });
+
+    test("Refine sends an empty note when the user left none", () async {
+      when(
+        () => inboxRepository.askTodo(todoId: "high", question: ""),
+      ).thenAnswer((_) async => ApiResponse.success(const TodoSettleResult.accepted()));
+      final cubit = createCubit();
+      await pumpEventQueue();
+
+      expect(await cubit.refine(todoId: "high", note: "  "), TodoRefineResult.sent);
+      final high = (cubit.state as InboxLoaded).openTodos.firstWhere((todo) => todo.id == "high");
+      expect(high.question, isA<SesoriInboxTodoQuestionAsked>().having((q) => q.question, "question", ""));
+    });
+
+    test("Refine whose reload brought Sesori's answer first keeps the answer", () async {
+      final ask = Completer<ApiResponse<TodoSettleResult>>();
+      when(
+        () => inboxRepository.askTodo(todoId: "high", question: "Which card?"),
+      ).thenAnswer((_) => ask.future);
+      final cubit = createCubit();
+      await pumpEventQueue();
+
+      final asked = cubit.refine(todoId: "high", note: "Which card?");
+      const answer = SesoriInboxTodoQuestion.answered(
+        question: "Which card?",
+        askedAt: 3,
+        reply: "The blue one",
+        answeredAt: 4,
+      );
+      inboxes["main"] = SesoriInbox(
+        pages: const [],
+        todos: [
+          _whenever,
+          _high.copyWith(question: answer),
+        ],
+      );
+      countChanges.add(const InboxCounts(profileId: "main", questions: 0, todos: 2));
+      await pumpEventQueue();
+      ask.complete(ApiResponse.success(const TodoSettleResult.accepted()));
+
+      expect(await asked, TodoRefineResult.sent);
+      final high = (cubit.state as InboxLoaded).openTodos.firstWhere((todo) => todo.id == "high");
+      expect(high.question, answer);
+    });
+
+    test("Refine again after Sesori answered the same request shows it waiting, not the old answer", () async {
+      const earlier = SesoriInboxTodoQuestion.answered(question: "", askedAt: 1, reply: "Clearer now", answeredAt: 2);
+      final first = SesoriInbox(
+        pages: const [],
+        todos: [
+          _whenever,
+          _high.copyWith(question: earlier),
+        ],
+      );
+      final reload = Completer<ApiResponse<SesoriInbox>>();
+      var calls = 0;
+      when(() => inboxRepository.loadInbox(profileId: "main")).thenAnswer((_) {
+        calls++;
+        return calls == 1 ? Future.value(ApiResponse.success(first)) : reload.future;
+      });
+      when(
+        () => inboxRepository.askTodo(todoId: "high", question: ""),
+      ).thenAnswer((_) async => ApiResponse.success(const TodoSettleResult.accepted()));
+      final cubit = createCubit();
+      await pumpEventQueue();
+
+      expect(await cubit.refine(todoId: "high", note: ""), TodoRefineResult.sent);
+      final high = (cubit.state as InboxLoaded).openTodos.firstWhere((todo) => todo.id == "high");
+      expect(high.question, isA<SesoriInboxTodoQuestionAsked>().having((q) => q.question, "question", ""));
+    });
+
+    test("Refine on a To-do settled meanwhile reports it settled, and a failure marks it failed", () async {
+      when(
+        () => inboxRepository.askTodo(
+          todoId: "high",
+          question: any(named: "question"),
+        ),
+      ).thenAnswer((_) async => ApiResponse.success(const TodoSettleResult.alreadySettled()));
+      when(
+        () => inboxRepository.askTodo(
+          todoId: "whenever",
+          question: any(named: "question"),
+        ),
+      ).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+      final cubit = createCubit();
+      await pumpEventQueue();
+
+      expect(await cubit.refine(todoId: "high", note: "Why?"), TodoRefineResult.settled);
+      expect(await cubit.refine(todoId: "whenever", note: "Why?"), TodoRefineResult.failed);
+      await pumpEventQueue();
+      final loaded = cubit.state as InboxLoaded;
+      expect(loaded.openTodos.every((todo) => todo.question == null), isTrue);
+      expect(loaded.todoOutcomes, {"whenever": const InboxSendFailed(choice: TodoOutcomeKind.refine)});
     });
   });
 }

@@ -283,6 +283,7 @@ import "services/learning_service.dart";
 import "services/legacy_task_adoption_service.dart";
 import "services/mcp_authentication_service.dart";
 import "services/mcp_service.dart";
+import "services/outside_session_service.dart";
 import "services/page_answer_text_builder.dart";
 import "services/page_draft_service.dart";
 import "services/page_submission_validator.dart";
@@ -1160,6 +1161,12 @@ class Orchestrator({
       contentBuilder: pushContentBuilder,
       dispatcher: pushDispatcher,
     );
+    final outsideSessionService = OutsideSessionService(
+      sessions: sessionRepository,
+      projects: projectRepository,
+      agents: _sesoriAgents,
+      catalogImport: catalogImportService,
+    );
     final sesoriAgentService = SesoriAgentService(
       agents: _sesoriAgents,
       learning: learningService,
@@ -1172,6 +1179,9 @@ class Orchestrator({
       notices: sessionNoticeService,
       messages: sesoriMessageService,
       work: workListService,
+      outsideSessions: outsideSessionService,
+      sessionMutations: sessionMutationDispatcher,
+      autoApproval: permissionAutoApprovalService,
       clock: clock,
     );
     final toolGroups = <SesoriToolGroup>[
@@ -1184,7 +1194,7 @@ class Orchestrator({
         reports: pullRequestReports,
         configDescriptions: const PullRequestConfigDescriptionBuilder(),
       ),
-      AgentToolGroup(agents: sesoriAgentService),
+      AgentToolGroup(agents: sesoriAgentService, outsideSessions: outsideSessionService),
       MessageToolGroup(messages: sesoriMessageService),
       WorkToolGroup(work: workListService),
       InboxToolGroup(inbox: inboxService),

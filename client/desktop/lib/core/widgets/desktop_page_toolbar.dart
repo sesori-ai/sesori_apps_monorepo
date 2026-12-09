@@ -183,6 +183,8 @@ class const DesktopToolbarBand({super.key, required final Widget child}) extends
       color: Theme.of(context).scaffoldBackgroundColor,
       border: Border(bottom: BorderSide(color: context.prego.colors.borderSecondary)),
     ),
-    child: DesktopSidebarRestoreInset(child: child),
+    // The band is the window's drag area: a drag on its title or breadcrumb
+    // moves the window rather than selecting the text.
+    child: SelectionContainer.disabled(child: DesktopSidebarRestoreInset(child: child)),
   );
 }

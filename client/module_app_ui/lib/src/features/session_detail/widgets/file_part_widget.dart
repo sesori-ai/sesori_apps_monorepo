@@ -211,45 +211,47 @@ class const _FilePartContent({required final MessageAttachment attachment}) exte
     return Semantics(
       button: onTap != null,
       label: label,
-      child: MouseRegion(
-        cursor: onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: AspectRatio(
-            aspectRatio: 1,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(prego.radius.xs),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  ColoredBox(
-                    color: prego.colors.bgSurface2,
-                    child: Center(
-                      child: loading
-                          ? const PregoActivityIndicator(color: null)
-                          : Icon(icon, size: prego.spacing.x6l, color: prego.colors.textSecondary),
-                    ),
-                  ),
-                  ExcludeSemantics(
-                    child: _AttachmentMetadataOverlay(
-                      filename: filename,
-                      mime: mime,
-                      byteLength: byteLength,
-                    ),
-                  ),
-                  if (retryable) Center(child: _retryButton(context: context)),
-                  if (uri != null)
-                    PositionedDirectional(
-                      top: prego.spacing.md,
-                      end: prego.spacing.md,
-                      child: Icon(
-                        TablerRegular.external_link,
-                        size: prego.spacing.x2l,
-                        color: prego.colors.textPrimary,
+      child: SelectionContainer.disabled(
+        child: MouseRegion(
+          cursor: onTap == null ? SystemMouseCursors.basic : SystemMouseCursors.click,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onTap,
+            child: AspectRatio(
+              aspectRatio: 1,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(prego.radius.xs),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    ColoredBox(
+                      color: prego.colors.bgSurface2,
+                      child: Center(
+                        child: loading
+                            ? const PregoActivityIndicator(color: null)
+                            : Icon(icon, size: prego.spacing.x6l, color: prego.colors.textSecondary),
                       ),
                     ),
-                ],
+                    ExcludeSemantics(
+                      child: _AttachmentMetadataOverlay(
+                        filename: filename,
+                        mime: mime,
+                        byteLength: byteLength,
+                      ),
+                    ),
+                    if (retryable) Center(child: _retryButton(context: context)),
+                    if (uri != null)
+                      PositionedDirectional(
+                        top: prego.spacing.md,
+                        end: prego.spacing.md,
+                        child: Icon(
+                          TablerRegular.external_link,
+                          size: prego.spacing.x2l,
+                          color: prego.colors.textPrimary,
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -398,7 +400,7 @@ class _LoadedImageAttachmentState() extends State<_LoadedImageAttachment> {
       button: _isDecoded,
       label: context.loc.sessionDetailImageOpen,
       child: MouseRegion(
-        cursor: _isDecoded ? SystemMouseCursors.click : MouseCursor.defer,
+        cursor: _isDecoded ? SystemMouseCursors.click : SystemMouseCursors.basic,
         child: GestureDetector(
           key: FilePartWidget.previewTapTargetKey,
           behavior: HitTestBehavior.opaque,

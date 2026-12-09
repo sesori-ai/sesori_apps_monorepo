@@ -140,62 +140,65 @@ class _LoadedState() extends State<_Loaded> {
     return Semantics(
       button: true,
       label: context.loc.sessionDetailImageOpen,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: _shown
-            ? () => unawaited(
-                showImageAttachmentViewer(
-                  context: context,
-                  // Bounded like the chat's attachment viewer, so a huge
-                  // image cannot exhaust memory when decoded.
-                  image: ViewOnlyMessageImage(
-                    provider: ResizeImage(
-                      bytes,
-                      width: _maxDecodedImageDimension,
-                      height: _maxDecodedImageDimension,
-                      policy: ResizeImagePolicy.fit,
+      child: MouseRegion(
+        cursor: _shown ? SystemMouseCursors.click : SystemMouseCursors.basic,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _shown
+              ? () => unawaited(
+                  showImageAttachmentViewer(
+                    context: context,
+                    // Bounded like the chat's attachment viewer, so a huge
+                    // image cannot exhaust memory when decoded.
+                    image: ViewOnlyMessageImage(
+                      provider: ResizeImage(
+                        bytes,
+                        width: _maxDecodedImageDimension,
+                        height: _maxDecodedImageDimension,
+                        policy: ResizeImagePolicy.fit,
+                      ),
+                      originalUri: null,
                     ),
-                    originalUri: null,
+                    heroPresentation: ImageAttachmentHeroPresentation.contained,
+                    filename: widget.caption,
+                    heroTag: widget.heroTag,
                   ),
-                  heroPresentation: ImageAttachmentHeroPresentation.contained,
-                  filename: widget.caption,
-                  heroTag: widget.heroTag,
-                ),
-              )
-            : null,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            _Loading(leaving: _shown),
-            Hero(
-              tag: widget.heroTag,
-              child: Image(
-                image: ResizeImage(
-                  bytes,
-                  width: widget.decodeWidth,
-                  height: widget.decodeHeight,
-                  policy: ResizeImagePolicy.fit,
-                ),
-                fit: BoxFit.cover,
-                gaplessPlayback: true,
-                frameBuilder: (context, child, frame, _) {
-                  if (frame != null && !_shown) {
+                )
+              : null,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              _Loading(leaving: _shown),
+              Hero(
+                tag: widget.heroTag,
+                child: Image(
+                  image: ResizeImage(
+                    bytes,
+                    width: widget.decodeWidth,
+                    height: widget.decodeHeight,
+                    policy: ResizeImagePolicy.fit,
+                  ),
+                  fit: BoxFit.cover,
+                  gaplessPlayback: true,
+                  frameBuilder: (context, child, frame, _) {
+                    if (frame != null && !_shown) {
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (mounted) setState(() => _shown = true);
+                      });
+                    }
+                    return AnimatedOpacity(opacity: frame == null ? 0 : 1, duration: duration, child: child);
+                  },
+                  errorBuilder: (context, error, stackTrace) {
+                    logw("Failed to decode a question page image", error, stackTrace);
                     WidgetsBinding.instance.addPostFrameCallback((_) {
-                      if (mounted) setState(() => _shown = true);
+                      if (mounted) setState(() => _failed = true);
                     });
-                  }
-                  return AnimatedOpacity(opacity: frame == null ? 0 : 1, duration: duration, child: child);
-                },
-                errorBuilder: (context, error, stackTrace) {
-                  logw("Failed to decode a question page image", error, stackTrace);
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (mounted) setState(() => _failed = true);
-                  });
-                  return const SizedBox.shrink();
-                },
+                    return const SizedBox.shrink();
+                  },
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

@@ -10,8 +10,11 @@ const String sesoriPlaybook =
     "Think beyond the literal request: what else does this project need to succeed?\n"
     "- Propose new agents and duties on a question page (file_question_page), and create them only after the user "
     "approves. Work for existing agents needs no approval: add it to their work lists or message them.\n"
+    "- When the user asks you to pick up a session they started in a terminal, an IDE or the older Sesori app, find "
+    "it with list_outside_sessions, ask them to close it in that terminal or IDE first, then hand it to an agent "
+    "with create_agent_from_session; their request is the approval.\n"
     "- Ask instead of guessing what only the user knows: priorities, constraints and deadlines.\n"
     "- Keep the user's Questions current: when a page you filed goes stale, or the user answers it in chat, update "
     "it (update_question_page) or withdraw it (dismiss_question_page) instead of leaving it waiting.\n"
-    "- Write To-dos as step-by-step instructions with links, with a one-line summary. When the user asks about one, "
-    "answer with update_todo. Withdraw a stale To-do (withdraw_todo) instead of filing a second one.";
+    "- Write To-dos as step-by-step instructions with links, with a one-line summary. When the user sends one back to "
+    "refine, change it with update_todo. Withdraw a stale To-do (withdraw_todo) instead of filing a second one.";

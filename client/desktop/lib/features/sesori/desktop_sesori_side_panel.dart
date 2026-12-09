@@ -5,7 +5,7 @@ import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_desktop_core/sesori_desktop_core.dart";
-import "package:sesori_shared/sesori_shared.dart" show SesoriInboxPage;
+import "package:sesori_shared/sesori_shared.dart" show SesoriInboxPage, SesoriInboxTodo;
 import "package:theme_prego/module_prego.dart";
 
 import "../../core/external_link.dart";
@@ -21,7 +21,8 @@ class const DesktopSesoriPanelContent({
 /// once the profile has any, Pull requests under a strip of tabs. A tab is
 /// built on its first visit and kept, so each keeps its scroll and pages;
 /// switching cross-fades between them. An agent's page opens within the
-/// Agents tab, so the chat stays in view beside it. It reads the
+/// Agents tab, and a To-do within the To-dos tab, so the chat stays in view
+/// beside them. It reads the
 /// [SesoriPullRequestsCubit] above it.
 class const DesktopSesoriSidePanel({
   super.key,
@@ -40,10 +41,14 @@ class const DesktopSesoriSidePanel({
 class DesktopSesoriSidePanelState() extends State<DesktopSesoriSidePanel> {
   final _visited = <DesktopSidePanelTab>{};
   final _agentsNavigator = GlobalKey<NavigatorState>();
+  final _todosNavigator = GlobalKey<NavigatorState>();
 
   /// An agent's page asked for before the Agents tab was first built, which
   /// its navigator opens with.
   Route<void>? _firstAgentRoute;
+
+  /// As [_firstAgentRoute], for a To-do.
+  Route<void>? _firstTodoRoute;
 
   /// Whether the open profile has shown pull requests since it opened. The
   /// PRs tab stays selected through the last one ending only then; one
@@ -104,6 +109,25 @@ class DesktopSesoriSidePanelState() extends State<DesktopSesoriSidePanel> {
     navigator.pushAndRemoveUntil(route, (route) => route.isFirst);
   }
 
+  Route<void> _todoRoute({required SesoriInboxTodo todo}) => MaterialPageRoute<void>(
+    builder: (_) => SesoriTodoPage(
+      todo: todo,
+      openExternalLink: openDesktopExternalLink,
+    ),
+  );
+
+  /// Shows [todo] in the To-dos tab, as [openAgent] does an agent's page.
+  void openTodo({required SesoriInboxTodo todo}) {
+    unawaited(context.read<DesktopSidePanelCubit>().selectTab(tab: DesktopSidePanelTab.todos));
+    final route = _todoRoute(todo: todo);
+    final navigator = _todosNavigator.currentState;
+    if (navigator == null) {
+      _firstTodoRoute = route;
+      return;
+    }
+    navigator.pushAndRemoveUntil(route, (route) => route.isFirst);
+  }
+
   Widget _page({required DesktopSidePanelTab tab}) {
     final content = widget.content;
     return switch (tab) {
@@ -113,9 +137,25 @@ class DesktopSesoriSidePanelState() extends State<DesktopSesoriSidePanel> {
         // The tab strip names the tab and counts what waits in it.
         showsHeading: false,
       ),
-      DesktopSidePanelTab.todos => const SesoriTodosView(
-        openExternalLink: openDesktopExternalLink,
-        showsHeading: false,
+      DesktopSidePanelTab.todos => Navigator(
+        key: _todosNavigator,
+        onGenerateInitialRoutes: (_, _) {
+          final todo = _firstTodoRoute;
+          _firstTodoRoute = null;
+          return [
+            MaterialPageRoute<void>(
+              builder: (context) => ColoredBox(
+                // As the To-do's page, so it covers the list as it slides in.
+                color: context.prego.colors.bgSurface1,
+                child: SesoriTodosView(
+                  onOpenTodo: ({required todo}) => _todosNavigator.currentState?.push(_todoRoute(todo: todo)),
+                  showsHeading: false,
+                ),
+              ),
+            ),
+            ?todo,
+          ];
+        },
       ),
       DesktopSidePanelTab.calendar => SesoriCalendarView(createCubit: content.createCalendarCubit),
       DesktopSidePanelTab.agents => Navigator(
@@ -152,6 +192,11 @@ class DesktopSesoriSidePanelState() extends State<DesktopSesoriSidePanel> {
         selected == DesktopSidePanelTab.pullRequests;
     return MultiBlocListener(
       listeners: [
+        // A To-do left open from another profile would act on it: back to the list.
+        BlocListener<InboxCubit, InboxState>(
+          listenWhen: (_, current) => current is InboxLoading,
+          listener: (_, _) => _todosNavigator.currentState?.popUntil((route) => route.isFirst),
+        ),
         BlocListener<SesoriPullRequestsCubit, SesoriPullRequestsState>(
           listener: (_, state) {
             _notePullRequests(state: state);
@@ -310,37 +355,39 @@ class const _TabButton({
         ],
       ),
     };
-    final button = Semantics(
-      button: true,
-      selected: isSelected,
-      label: count > 0 ? loc.sesoriTabWaiting(label, count) : label,
-      onTap: onPressed,
-      excludeSemantics: true,
-      child: InkWell(
-        mouseCursor: WidgetStateMouseCursor.clickable,
+    final button = SelectionContainer.disabled(
+      child: Semantics(
+        button: true,
+        selected: isSelected,
+        label: count > 0 ? loc.sesoriTabWaiting(label, count) : label,
         onTap: onPressed,
-        borderRadius: BorderRadius.circular(PregoRadius.sm),
-        child: Stack(
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.md),
-              child: SizedBox(
-                height: _TabStrip.height,
-                child: Center(widthFactor: 1, child: face),
+        excludeSemantics: true,
+        child: InkWell(
+          mouseCursor: WidgetStateMouseCursor.clickable,
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(PregoRadius.sm),
+          child: Stack(
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.md),
+                child: SizedBox(
+                  height: _TabStrip.height,
+                  child: Center(widthFactor: 1, child: face),
+                ),
               ),
-            ),
-            // The selected tab's underline fades in rather than jumping across.
-            PositionedDirectional(
-              start: PregoSpacing.sm,
-              end: PregoSpacing.sm,
-              bottom: 0,
-              child: AnimatedOpacity(
-                opacity: isSelected ? 1 : 0,
-                duration: duration,
-                child: Container(height: 2, color: prego.colors.textPrimary),
+              // The selected tab's underline fades in rather than jumping across.
+              PositionedDirectional(
+                start: PregoSpacing.sm,
+                end: PregoSpacing.sm,
+                bottom: 0,
+                child: AnimatedOpacity(
+                  opacity: isSelected ? 1 : 0,
+                  duration: duration,
+                  child: Container(height: 2, color: prego.colors.textPrimary),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

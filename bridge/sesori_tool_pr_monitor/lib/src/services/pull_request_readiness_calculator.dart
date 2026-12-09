@@ -50,14 +50,17 @@ class const PullRequestReadinessCalculator({required final PullRequestActivityCa
     if (awaitingThreadReplies > 0) {
       blockers.add(
         "$awaitingThreadReplies review ${awaitingThreadReplies == 1 ? "thread awaits" : "threads await"} "
-        "a prefixed reply from the local GitHub account",
+        "a prefixed reply from the local GitHub account or a configured reply login",
       );
     }
 
     final unthreaded = _unthreaded(snapshot: snapshot);
     final awaitingUnthreadedReply = unthreaded.isNotEmpty && !channelIsAcknowledged(comments: unthreaded);
     if (awaitingUnthreadedReply) {
-      blockers.add("issue or review-summary feedback awaits a prefixed reply from the local GitHub account");
+      blockers.add(
+        "issue or review-summary feedback awaits a prefixed reply from the local GitHub account or a configured "
+        "reply login",
+      );
     }
 
     return PullRequestReadinessAssessment(

@@ -1,5 +1,7 @@
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolDefinition;
 
+import "../../../../services/outside_session_service.dart";
+
 /// The roster tools Sesori's MCP server offers its orchestrators and agents.
 enum AgentTool({
   required final String wireName,
@@ -81,6 +83,69 @@ enum AgentTool({
         "agent_id": {"type": "string"},
       },
       "required": ["agent_id"],
+      "additionalProperties": false,
+    },
+  ),
+  listOutsideSessions(
+    wireName: "list_outside_sessions",
+    readOnly: true,
+    description:
+        "List the newest sessions on this computer that no Sesori orchestrator or agent owns: the ones the user "
+        "started in a terminal, an IDE or the older Sesori app, on any harness. Each has its session id, harness, "
+        "folder, title, last activity and whether it is running. Sessions reach this list through Sesori's imports; "
+        "pass rescan when one the user means is missing. Sesori only.",
+    inputSchema: {
+      "type": "object",
+      "properties": {
+        "harness": {"type": "string", "description": "Only sessions of this harness id (see list_harnesses)."},
+        "folder": {
+          "type": "string",
+          "description":
+              "Only sessions of the project in this absolute folder, or in this very folder, such as a "
+              "worktree the list showed.",
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": OutsideSessionService.maxLimit,
+          "description": "At most this many, ${OutsideSessionService.defaultLimit} when left out.",
+        },
+        "rescan": {
+          "type": "boolean",
+          "description":
+              "Import the sessions every harness has started since the last import first. Slower, so only when "
+              "a session the user means is missing.",
+        },
+      },
+      "additionalProperties": false,
+    },
+  ),
+  createAgentFromSession(
+    wireName: "create_agent_from_session",
+    readOnly: false,
+    description:
+        "Hand a session from list_outside_sessions to a new long-lived agent in your profile: the session itself "
+        "becomes the agent's one conversation, so it keeps everything said so far, on the session's own harness, "
+        "folder and model, with every action approved from now on. Its role becomes its first instructions. Ask "
+        "the user to close the session in their terminal or IDE first, since both would write to it. Sesori only.",
+    inputSchema: {
+      "type": "object",
+      "properties": {
+        "session_id": {"type": "string", "description": "A session id from list_outside_sessions."},
+        "name": {
+          "type": "string",
+          "description": "A short name, unique in your profile, in up to 40 characters. The user sees it.",
+        },
+        "role": {
+          "type": "string",
+          "description": "What the agent is for and how it works, in up to 4 KB. It becomes its instructions.",
+        },
+        "label": {
+          "type": "string",
+          "description": "A short tag the user sees beside the name, in up to 40 characters.",
+        },
+      },
+      "required": ["session_id", "name", "role"],
       "additionalProperties": false,
     },
   ),
