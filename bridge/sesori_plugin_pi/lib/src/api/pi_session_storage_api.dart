@@ -12,6 +12,21 @@ import "models/pi_session_history_dto.dart";
 import "models/pi_session_metadata_dto.dart";
 import "pi_launch_spec.dart";
 
+/// Where Pi keeps the sessions no project setting moves.
+sealed class const PiSessionsRoot({required final String path});
+
+/// Pi's default tree: a folder per project, named after its path. When
+/// [projectRelativeDirectory] is set, the global setting sends new sessions
+/// to that folder inside each project instead.
+final class const PiProjectFolderSessionsRoot({
+  required super.path,
+  required final String? projectRelativeDirectory,
+}) extends PiSessionsRoot;
+
+/// A configured directory holding every project's session files directly;
+/// each file's header names its project.
+final class const PiFlatSessionsRoot({required super.path}) extends PiSessionsRoot;
+
 final class const PiSessionMetadata({
   required final String id,
   required final String cwd,
@@ -106,21 +121,31 @@ class PiSessionStorageApi({required Map<String, String> environment}) {
   /// agent directory's `settings.json`, else the agent directory's
   /// `sessions`. A project's `.pi/settings.json` can still move its own
   /// sessions elsewhere. Null when no home directory resolves.
-  String? get sessionsRoot {
+  ///
+  /// Pi resolves a relative session directory against the folder it runs
+  /// in, so a relative global one names a folder inside each project; the
+  /// root then stays the agent directory's `sessions`, which still holds
+  /// whatever Pi wrote there before.
+  PiSessionsRoot? get sessionsRoot {
     final home = resolveUserHomeDirectory(environment: _environment);
-    final explicit = _pathValue(_environment["PI_CODING_AGENT_SESSION_DIR"]);
-    if (explicit != null) return _resolvePath(value: explicit, home: home, baseDirectory: null);
     final agentDirectory = _resolveAgentDirectory(environment: _environment, home: home, baseDirectory: null);
-    if (agentDirectory == null) return null;
-    final globalSettings = _readSettings(
-      path: p.join(agentDirectory, "settings.json"),
-      diagnostics: _PiScanDiagnostics(),
-    );
-    if (globalSettings case _PiSettingsConfigured(:final sessionDirectory)) {
-      final configured = _pathValue(sessionDirectory);
-      if (configured != null) return _resolvePath(value: configured, home: home, baseDirectory: null);
+    var configured = _pathValue(_environment["PI_CODING_AGENT_SESSION_DIR"]);
+    if (configured == null && agentDirectory != null) {
+      final globalSettings = _readSettings(
+        path: p.join(agentDirectory, "settings.json"),
+        diagnostics: _PiScanDiagnostics(),
+      );
+      if (globalSettings case _PiSettingsConfigured(:final sessionDirectory)) configured = _pathValue(sessionDirectory);
     }
-    return _absolute(p.join(agentDirectory, "sessions"));
+    if (configured != null) {
+      final absolute = _resolvePath(value: configured, home: home, baseDirectory: null);
+      if (absolute != null) return PiFlatSessionsRoot(path: absolute);
+    }
+    if (agentDirectory == null) return null;
+    return PiProjectFolderSessionsRoot(
+      path: _absolute(p.join(agentDirectory, "sessions")),
+      projectRelativeDirectory: configured,
+    );
   }
 
   /// Lists and stats every session file in an isolate that reads only the

@@ -526,6 +526,25 @@ void main() {
         environment: {"PI_CODING_AGENT_DIR": agentDirectory.path},
       );
       expect(store?.path, moved.path);
+      expect(store?.layout, contains("directly in this folder for every project"));
+      expect(store?.layout, contains('header whose "cwd" names its project'));
+    });
+
+    test("a relative settings sessionDir keeps the default tree and names the per-project folder", () async {
+      final agentDirectory = Directory.systemTemp.createTempSync("pi-history-");
+      addTearDown(() => agentDirectory.deleteSync(recursive: true));
+      final sessions = Directory(p.join(agentDirectory.path, "sessions"))..createSync();
+      File(
+        p.join(agentDirectory.path, "settings.json"),
+      ).writeAsStringSync(jsonEncode({"sessionDir": ".pi/sessions"}));
+      const config = PluginConfig(values: {PiPluginDescriptor.binOption: null});
+
+      final store = await PiPluginDescriptor.production().sessionHistoryStore(
+        config: config,
+        environment: {"PI_CODING_AGENT_DIR": agentDirectory.path},
+      );
+      expect(store?.path, sessions.path);
+      expect(store?.layout, contains('send sessions to ".pi/sessions" inside each project'));
     });
 
     test("PI_CODING_AGENT_SESSION_DIR wins over the settings", () async {

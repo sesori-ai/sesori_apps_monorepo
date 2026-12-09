@@ -322,15 +322,24 @@ final class const PiPluginDescriptor({
     required PluginConfig config,
     required Map<String, String> environment,
   }) async {
-    final sessions = PiSessionStorageApi(environment: environment).sessionsRoot;
-    if (sessions == null || !io.Directory(sessions).existsSync()) return null;
-    return PluginSessionHistoryStore(
-      path: sessions,
-      layout:
-          "one JSONL file per session, in a folder per project named after its path. A project can keep its "
-          'sessions elsewhere through "sessionDir" in its own .pi/settings.json, relative to the project folder: '
-          "check that file in each project folder you find in any store",
-    );
+    final root = PiSessionStorageApi(environment: environment).sessionsRoot;
+    if (root == null || !io.Directory(root.path).existsSync()) return null;
+    const projectOverride =
+        'A project can keep its sessions elsewhere through "sessionDir" in its own .pi/settings.json, relative to '
+        "the project folder, with the files directly in that folder: check that file in each project you find";
+    final layout = switch (root) {
+      PiFlatSessionsRoot() =>
+        "one JSONL file per session, directly in this folder for every project; "
+            'the first line of each file is a header whose "cwd" names its project. $projectOverride',
+      PiProjectFolderSessionsRoot(projectRelativeDirectory: null) =>
+        "one JSONL file per session, in a folder per project named after its path. $projectOverride",
+      PiProjectFolderSessionsRoot(:final String projectRelativeDirectory) =>
+        "one JSONL file per session, in a folder per project named after its path. Pi's global settings now "
+            'send sessions to "$projectRelativeDirectory" inside each project, with the files directly in that '
+            "folder: check it in each project you find, along with any \"sessionDir\" in the project's own "
+            ".pi/settings.json, which wins",
+    };
+    return PluginSessionHistoryStore(path: root.path, layout: layout);
   }
 
   HostProcessCommandExecutor _commandExecutor({required HostProcessService processes}) => HostProcessCommandExecutor(
