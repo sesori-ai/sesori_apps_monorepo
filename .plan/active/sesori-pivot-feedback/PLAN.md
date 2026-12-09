@@ -16,6 +16,10 @@ These are the user's first impressions from testing 2.0:
 3. The agent page's Talk tab was unclear, and the user could not find the Sesori↔agent conversation. On hold until
    the user answers the question page Sesori filed.
 4. The Skills tab shows too much: show the first lines of instructions and skill bodies, with "Show all".
+5. Sesori should be able to modify or dismiss question pages it has already sent.
+6. Question pages read like "a big blob of text, a single big paragraph with very little formatting".
+7. 2.0 dropped the `/pull-requests` screen with no replacement. Show watched PRs again, without surfacing them to
+   people who don't use Sesori for programming.
 
 ## Current behavior
 
@@ -111,13 +115,77 @@ Bridge only, prompt text.
 
 Waiting on the user's answer. It gets scoped here when the answer arrives (it may split or drop).
 
-### 6. 🌱 Regression docs
+### 6. Question pages that read well (item 6)
 
-Update `docs/regression/sesori-mcp.md` with the orchestrator playbook in `get_brief`, the check-in goal check, and
-the first-run reading. Add the Skills tab's collapse to whichever 2.0 phone-screen regression doc exists by then. If
-none exists (the pivot's step 32 creates them), record the collapse in this plan's notes for step 32.
+The page body (intro, section body, question body) renders Markdown through `QuestionPageMarkdown`. The option
+description (`question_page_question.dart` ~l.326, into the Prego option widget) and the section heading are plain
+`Text`, so a writer's `**bold**` shows as raw asterisks.
 
-### 7. 🌱 Verify and retire
+- The clear fixes:
+  - render Markdown in option descriptions;
+  - fix whatever else the investigation turns up;
+  - add tool-description guidance in `file_question_page` and `add_to_question_page`: an intro of at most 2 short
+    sentences, one idea per option description, bullets over paragraphs.
+- A visual-hierarchy change (intro, section heading, question, options with their descriptions subordinate) goes
+  through Sesori's question page when it involves a real choice.
+- Before and after on a headless iOS simulator, reproducing `question-page-3cf46c91294a427369d12e2ac442829a` on a
+  dev bridge.
+- The scope is finalised from the investigation, and the step may split into 6.a (fixes and guidance) and 6.b
+  (hierarchy).
+
+### 7. 🚧 Update and dismiss sent question pages: bridge (item 5)
+
+- New tool `update_question_page`:
+  - replaces an unanswered page's content, even after the user opened it;
+  - keeps draft answers to questions whose ids survive;
+  - marks the page updated (a timestamp the inbox shows);
+  - an answered page is refused.
+- New tool `dismiss_question_page`:
+  - withdraws an unanswered page with a short reason;
+  - the page settles as dismissed and appears in Answered/history with that reason.
+  - This brings back a `dismissed` status, which step 11 of the pivot left out because nothing dismissed pages.
+- Both appear in the tool descriptions and in the playbook: when a page goes stale, or the user answered in chat,
+  update or dismiss it rather than leaving it.
+- Wire: the inbox page summary gains the updated mark and the dismissed status with its reason. 2.0 is unreleased,
+  so there is no compatibility code.
+- Schema change for the dismissed reason and the updated timestamp.
+
+### 8. ⚙️ Update and dismiss sent question pages: app
+
+- Questions tab: an "Updated" mark on a page Sesori changed.
+- Answered: a dismissed page shows "Withdrawn · <reason>".
+- An open page that gets updated or dismissed reloads or closes with a note on the next lookup. It is not live,
+  matching how step 21 handles a page settled elsewhere.
+
+### 9. ⚙️ PRs on the phone (item 7)
+
+The user said "Both".
+
+- Reuse the 1.x `pull_request_watches` data (`SessionViewService.pullRequestWatches`, each row keyed by
+  `sessionId`). Route it through the 2.0 repositories, scoped to a profile: only watches from the sessions of that
+  profile's orchestrator and agents, each tagged with its agent.
+- Add `?profile=` to the existing route, or a new route if that one is too 1.x-shaped. Decided at implementation.
+- The 1.x screen is not revived.
+- A **PRs** entry next to Inbox and Calendar lists them grouped by status: needs you, in review, ready, merged.
+- The entry is hidden until the profile has at least one watched PR, current or past. In the user's words, it "should
+  not show up to users that may not even use Sesori for programming".
+- Each agent's **Work** tab shows that agent's PRs next to its work items, only when it has any.
+- A row opens the PR on GitHub. Whether to keep the 1.x detail's actions (auto-merge, stop watching) is decided at
+  implementation from what the 1.x detail offers.
+
+### 10. 🌿 PRs on desktop (item 7)
+
+Depends on pivot step 23 merging. The same PRs entry and Work-tab section go in desktop D1's right panel.
+
+### 11. 🌱 Regression docs
+
+- Update `docs/regression/sesori-mcp.md` with the first-run reading, the page update and dismiss tools, and the
+  question-page writing guidance.
+- Add the Skills tab's collapse, the page rendering, the Updated and Withdrawn marks and the PRs screens to whichever
+  2.0 phone-screen regression doc exists by then. If none exists (the pivot's step 32 creates them), record them in
+  this plan's notes for step 32.
+
+### 12. 🌱 Verify and retire
 
 Run the matrix below, record the results, and move the plan to `.plan/completed/`.
 
@@ -133,12 +201,22 @@ Run the matrix below, record the results, and move the plan to `.plan/completed/
   - A forced check-in names a gap against a success skill.
 - **Skills tab:** a headless iOS simulator only (assigned device), with long instructions, a long skill body and
   short text.
-- No other platform cells: nothing here is platform-specific.
+- **Question pages:** on the iOS simulator, the reproduced page, before and after.
+- **Update and dismiss, live:** Sesori updates an opened page, then dismisses another one. The app shows Updated and
+  Withdrawn.
+- **PRs:**
+  - A profile with no watches shows no PRs entry.
+  - After an agent watches a PR, the entry and that agent's Work-tab section appear.
+  - Desktop D1's right panel shows the same (step 10's own check on macOS, platform-specific).
+- No other platform cells.
 
 ## Complexity budget
 
-- No new persistent or in-memory state, no wire change, no schema change.
-- Steps 3–4 are prompt text. Step 2 adds one widget's local expanded flag.
+- Steps 2–4: no new state, no wire change, no schema change. Steps 3–4 are prompt text, and step 2 adds one
+  widget's local expanded flag.
+- Step 7: a dismissed status, its reason and an updated timestamp on the page row (persisted). These are the minimum
+  for the user's ask.
+- Step 9: no new storage. It filters existing watches by the profile's sessions.
 - Deliberately not added:
   - a bridge-side cross-harness session indexer (later phase);
   - a typed "success definition" model (a skill is enough);
@@ -147,7 +225,7 @@ Run the matrix below, record the results, and move the plan to `.plan/completed/
 ## Risks and decisions
 
 - **Evidence:** user feedback from first testing (observed).
-- Prompt-only behavior depends on the model following it. Step 7's live run is the check, and the wording is tuned
+- Prompt-only behavior depends on the model following it. Step 12's live run is the check, and the wording is tuned
   there.
 - First-run reading costs tokens and time on a big history. It is bounded to ~35 days and first messages, through
   subagents.
