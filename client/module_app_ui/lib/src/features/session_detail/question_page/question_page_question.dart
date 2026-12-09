@@ -230,10 +230,12 @@ class const QuestionPageQuestion({
         ),
         if (body != null) ...[
           const SizedBox(height: PregoSpacing.sm),
-          QuestionPageMarkdown(
-            key: Key("question-page-body-${question.id}"),
-            data: body,
-            textStyle: questionPageBodyStyle(prego: prego),
+          PregoReadableSelectionArea(
+            child: QuestionPageMarkdown(
+              key: Key("question-page-body-${question.id}"),
+              data: body,
+              textStyle: questionPageBodyStyle(prego: prego),
+            ),
           ),
         ],
         for (final image in question.images) ...[

@@ -804,10 +804,12 @@ class const _PageBody({
                       ),
                       if (intro != null) ...[
                         const SizedBox(height: PregoSpacing.md),
-                        QuestionPageMarkdown(
-                          key: const Key("question-page-intro"),
-                          data: intro,
-                          textStyle: questionPageBodyStyle(prego: prego),
+                        PregoReadableSelectionArea(
+                          child: QuestionPageMarkdown(
+                            key: const Key("question-page-intro"),
+                            data: intro,
+                            textStyle: questionPageBodyStyle(prego: prego),
+                          ),
                         ),
                       ],
                       for (final (sectionIndex, section) in page.sections.indexed) ...[
@@ -821,9 +823,11 @@ class const _PageBody({
                           const SizedBox(height: PregoSpacing.sm),
                         ],
                         if (section.body case final body?) ...[
-                          QuestionPageMarkdown(
-                            data: body,
-                            textStyle: questionPageBodyStyle(prego: prego),
+                          PregoReadableSelectionArea(
+                            child: QuestionPageMarkdown(
+                              data: body,
+                              textStyle: questionPageBodyStyle(prego: prego),
+                            ),
                           ),
                           const SizedBox(height: PregoSpacing.md),
                         ],
