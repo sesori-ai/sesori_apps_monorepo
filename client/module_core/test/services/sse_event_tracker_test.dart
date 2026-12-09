@@ -312,10 +312,8 @@ void main() {
     test("a summary equal to the previous one emits nothing", () async {
       final tracker = SseEventTracker(mockConnectionService, failureReporter: mockFailureReporter);
       final sessionEmissions = <Map<String, Map<String, SessionActivityInfo>>>[];
-      final projectEmissions = <Map<String, int>>[];
       final subscriptions = [
         tracker.sessionActivity.skip(1).listen(sessionEmissions.add),
-        tracker.projectActivity.skip(1).listen(projectEmissions.add),
       ];
       // A new instance each time, as each event decodes its own.
       SseEvent summary({required bool running}) => SseEvent(
@@ -345,116 +343,10 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 10));
 
       expect([for (final activity in sessionEmissions) activity["/foo"]?["s1"]?.mainAgentRunning], [true, false]);
-      expect(projectEmissions, [
-        {"/foo": 1},
-      ], reason: "the count never changed after the first summary");
 
       for (final subscription in subscriptions) {
         await subscription.cancel();
       }
-      await tracker.onDispose();
-    });
-
-    // -------------------------------------------------------------------------
-    // 6. projectActivity defaults to empty map
-    // -------------------------------------------------------------------------
-
-    test("projectActivity defaults to empty map", () async {
-      final tracker = SseEventTracker(mockConnectionService, failureReporter: mockFailureReporter);
-      expect(tracker.projectActivity.value, isEmpty);
-      await tracker.onDispose();
-    });
-
-    // -------------------------------------------------------------------------
-    // 7. projectActivity emits active session counts from projectsSummary event
-    // -------------------------------------------------------------------------
-
-    test("projectActivity emits active session counts from projectsSummary event", () async {
-      final tracker = SseEventTracker(mockConnectionService, failureReporter: mockFailureReporter);
-
-      final completer = Completer<Map<String, int>>();
-      final subscription = tracker.projectActivity.listen((activity) {
-        if (activity.isNotEmpty) {
-          completer.complete(activity);
-        }
-      });
-
-      // Emit a projectsSummary event with active sessions for "/foo"
-      final event = SseEvent(
-        data: const SesoriProjectsSummary(
-          projects: [
-            ProjectActivitySummary(
-              id: "/foo",
-              activeSessions: [
-                ActiveSession(
-                  sending: null,
-                  id: "s1",
-                  mainAgentRunning: false,
-                  childSessionIds: [],
-                  lastUserActivityAt: null,
-                  updatedAt: null,
-                ),
-                ActiveSession(
-                  sending: null,
-                  id: "s2",
-                  mainAgentRunning: true,
-                  childSessionIds: [],
-                  lastUserActivityAt: null,
-                  updatedAt: null,
-                ),
-                ActiveSession(
-                  sending: null,
-                  id: "s3",
-                  mainAgentRunning: false,
-                  childSessionIds: [],
-                  lastUserActivityAt: null,
-                  updatedAt: null,
-                ),
-              ],
-            ),
-          ],
-        ),
-      );
-      eventController.add(event);
-
-      final activity = await completer.future;
-      expect(activity, {"/foo": 3});
-
-      await subscription.cancel();
-      await tracker.onDispose();
-    });
-
-    // -------------------------------------------------------------------------
-    // 8. projectActivity excludes projects with no active sessions
-    // -------------------------------------------------------------------------
-
-    test("projectActivity excludes projects with no active sessions", () async {
-      final tracker = SseEventTracker(mockConnectionService, failureReporter: mockFailureReporter);
-
-      final completer = Completer<Map<String, int>>();
-      final subscription = tracker.projectActivity.listen((activity) {
-        if (activity.isEmpty) {
-          completer.complete(activity);
-        }
-      });
-
-      // Emit a projectsSummary event with no active sessions for "/bar"
-      final event = SseEvent(
-        data: const SesoriProjectsSummary(
-          projects: [
-            ProjectActivitySummary(
-              id: "/bar",
-              activeSessions: [],
-            ),
-          ],
-        ),
-      );
-      eventController.add(event);
-
-      final activity = await completer.future;
-      expect(activity, isEmpty);
-
-      await subscription.cancel();
       await tracker.onDispose();
     });
 
@@ -796,14 +688,12 @@ void main() {
 
     test("onDispose closes every exposed stream", () async {
       final tracker = SseEventTracker(mockConnectionService, failureReporter: mockFailureReporter);
-      final projectActivityDone = tracker.projectActivity.drain<void>();
       final sessionActivityDone = tracker.sessionActivity.drain<void>();
       final timestampUpdatesDone = tracker.projectTimestampUpdates.drain<void>();
 
       await tracker.onDispose();
 
       await Future.wait([
-        projectActivityDone,
         sessionActivityDone,
         timestampUpdatesDone,
       ]);
@@ -812,7 +702,6 @@ void main() {
     test("onDispose closes every exposed stream when event cancellation throws", () async {
       final tracker = SseEventTracker(mockConnectionService, failureReporter: mockFailureReporter);
       var closedStreamCount = 0;
-      tracker.projectActivity.listen((_) {}, onDone: () => closedStreamCount++);
       tracker.sessionActivity.listen((_) {}, onDone: () => closedStreamCount++);
       tracker.projectTimestampUpdates.listen((_) {}, onDone: () => closedStreamCount++);
       throwOnEventCancel = true;
@@ -820,7 +709,7 @@ void main() {
       await expectLater(tracker.onDispose(), throwsA(isA<StateError>()));
       await Future<void>.delayed(Duration.zero);
 
-      expect(closedStreamCount, 3);
+      expect(closedStreamCount, 2);
     });
 
     test("switching to another computer clears what the previous one reported", () async {

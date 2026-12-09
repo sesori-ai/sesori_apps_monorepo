@@ -12,7 +12,7 @@ import "package:theme_prego/module_prego.dart";
 import "../../core/di/injection.dart";
 import "../../core/external_link.dart";
 import "../../core/routing/app_router.dart";
-import "../onboarding/bridge_onboarding.dart";
+import "onboarding/bridge_onboarding.dart";
 import "sesori_agents_screen.dart";
 
 /// Sesori's home: connecting a computer while none is connected, the first run
@@ -88,12 +88,17 @@ class const SesoriHomeView({
   Widget build(BuildContext context) {
     final loc = context.loc;
     final state = context.watch<SesoriHomeCubit>().state;
-    final projects = context.watch<ProjectListCubit>().state;
+    final disconnected = context.select(
+      (ProjectListCubit cubit) => switch (cubit.state) {
+        final ProjectListBridgeDisconnected state => state,
+        _ => null,
+      },
+    );
     final Widget body = switch (state) {
-      // No computer to load Sesori from: set one up, or bring one back online.
-      SesoriHomeLoading() when projects is ProjectListBridgeDisconnected => _DisconnectedHome(
+      // No computer to reach Sesori on: set one up, or bring one back online.
+      _ when disconnected != null => _DisconnectedHome(
         key: const ValueKey("disconnected"),
-        state: projects,
+        state: disconnected,
         onSwitchComputer: onSwitchComputer,
         onManageComputers: onManageComputers,
       ),

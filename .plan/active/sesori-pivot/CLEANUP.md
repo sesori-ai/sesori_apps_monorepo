@@ -76,6 +76,12 @@ Each entry: what it is, where it lives, and why it is still needed.
   Sesori's home header and its disconnected state. They read `ProjectListCubit`
   for the computer's status; when step 26 removes projects, move them to
   whatever then reports the computer's status.
+- Sesori's home picks its disconnected page in the widget
+  (`_ when <ProjectListCubit is disconnected>` in
+  `client/app/lib/features/sesori/sesori_home_screen.dart` and
+  `client/desktop/lib/features/sesori/desktop_sesori_screen.dart`). When step
+  26 takes computer status off `ProjectListCubit`, make it a
+  `SesoriHomeState` variant.
 - `AgentQuestionPageSource` and `DismissibleQuestionPageSource`
   (`client/module_core/lib/src/services/`) feed an agent's 1.x session page
   (`send_page`) to the shared question page. They go with session pages,

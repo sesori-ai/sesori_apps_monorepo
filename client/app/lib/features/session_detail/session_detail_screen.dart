@@ -272,20 +272,13 @@ class const _MobileSessionDetailBody({
                     ),
                     createService: getIt.call<McpService>,
                     authenticationService: getIt.call<McpAuthenticationService>,
-                    mutationsAllowed:
-                        !readOnly &&
-                        session.parentID == null &&
-                        session.time?.archived == null &&
-                        !(state is SessionDetailLoaded && state.isArchived),
+                    mutationsAllowed: !readOnly && session.parentID == null && !state.sessionArchived(session: session),
                   );
                 },
               ),
           ];
           // An archived session still forks, and offers nothing else.
-          final archived = switch (context.read<SessionDetailCubit>().state) {
-            SessionDetailLoaded(:final isArchived) => isArchived,
-            _ => session.time?.archived != null,
-          };
+          final archived = context.read<SessionDetailCubit>().state.sessionArchived(session: session);
           if (readOnly || archived || session.parentID != null) {
             return [
               ...pageEntries,

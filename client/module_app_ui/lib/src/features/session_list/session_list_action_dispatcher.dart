@@ -31,7 +31,7 @@ typedef TaskRunsOpener = void Function({required BuildContext context, required 
 /// A session page's menu actions.
 class const SessionListActionDispatcher({
   /// Told once a send archives its source, so the source's page can close.
-  required final SessionArchivedRouteHandler? onSessionArchived,
+  required final SessionArchivedRouteHandler onSessionArchived,
 
   /// Opens the session a send went into, from the sent alert.
   required final SentSessionOpener openSession,

@@ -508,12 +508,6 @@ abstract class AppLocalizations {
   /// **'This computer'**
   String get desktopSettingsThisComputer;
 
-  /// No description provided for @projectListTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Projects'**
-  String get projectListTitle;
-
   /// No description provided for @projectListLoadingSemantics.
   ///
   /// In en, this message translates to:

@@ -24,7 +24,7 @@ void _sendToAnother({
   required bool isRunning,
   required SessionSearchCubitFactory createSearch,
   required SentSessionOpener openSession,
-  required SessionArchivedRouteHandler? onSessionArchived,
+  required SessionArchivedRouteHandler onSessionArchived,
   required List<Session> alongside,
 }) {
   final loc = context.loc;
@@ -114,7 +114,7 @@ void _sendToAnother({
           // Undo stands for the archive's window, so the alert ends with it.
           duration: PendingSessionArchiveCubit.undoWindow,
         );
-        if (context.mounted) onSessionArchived?.call(context: context, sessionId: source.id);
+        if (context.mounted) onSessionArchived(context: context, sessionId: source.id);
       case SendToSessionSent():
         presenter.show(
           title: loc.sendSessionSent(targetName),

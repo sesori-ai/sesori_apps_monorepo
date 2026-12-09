@@ -1,7 +1,6 @@
 import "dart:async";
 
 import "package:bloc_test/bloc_test.dart";
-import "package:flutter/foundation.dart";
 import "package:flutter/services.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
@@ -71,10 +70,7 @@ class _MockComposerAttachmentDispatcher() extends Mock implements ComposerAttach
 class _MockSessionRepository() extends Mock implements SessionRepository;
 
 const _actions = SessionListActionDispatcher(
-  deleteConfirmation: SessionDeleteConfirmation.sheet,
-  onSessionArchived: null,
-  onSessionDeleted: null,
-  onSessionMarkedUnread: null,
+  onSessionArchived: _archivedNothing,
   openSession: _openNothing,
   createSessionSearch: _searchNothing,
   openTaskRuns: _openNoTaskRuns,
@@ -303,7 +299,6 @@ void main() {
               sessionId: "session-1",
               sessionTitle: "Desktop session",
               sessionActions: _actions,
-              onMarkedUnread: () {},
               hasToolbar: true,
               readOnly: false,
               onOpenParentSession: ({required parentSessionId}) {},
@@ -434,7 +429,6 @@ void main() {
                 sessionId: "session-1",
                 sessionTitle: "Desktop session",
                 sessionActions: _actions,
-                onMarkedUnread: () {},
                 hasToolbar: true,
                 readOnly: false,
                 onOpenParentSession: ({required parentSessionId}) {},
@@ -486,8 +480,6 @@ void main() {
   group("page", () {
     late _MockSessionDetailCubit cubit;
     late _MockSessionActionsCubit actions;
-    late List<Session> markedUnread;
-    late int leftPage;
     late List<String> openedParents;
     late MockSideChatRepository sideChats;
     late List<SideChatCubit> createdSideChats;
@@ -500,7 +492,6 @@ void main() {
       WidgetTester tester, {
       required Session session,
       bool readOnly = false,
-      bool offersMarkUnread = true,
       SessionPromptDefaults? promptDefaults,
       SessionDetailState? initialState,
       Stream<SessionDetailState> states = const Stream.empty(),
@@ -519,15 +510,6 @@ void main() {
       when(cubit.clearNotifications).thenReturn(null);
       when(() => cubit.composerDraft).thenReturn(ComposerDraft.typed(text: ""));
       actions = _MockSessionActionsCubit();
-      when(
-        () => actions.markSessionSeen(
-          projectId: any(named: "projectId"),
-          sessionId: any(named: "sessionId"),
-          read: any(named: "read"),
-        ),
-      ).thenAnswer((_) async {});
-      markedUnread = [];
-      leftPage = 0;
       openedParents = [];
       sideChats = MockSideChatRepository();
       when(
@@ -555,16 +537,7 @@ void main() {
           projectName: null,
           sessionId: "session-1",
           sessionTitle: "Desktop session",
-          sessionActions: SessionListActionDispatcher(
-            deleteConfirmation: SessionDeleteConfirmation.sheet,
-            onSessionArchived: null,
-            onSessionDeleted: null,
-            onSessionMarkedUnread: ({required context, required session}) => markedUnread.add(session),
-            openSession: _openNothing,
-            createSessionSearch: _searchNothing,
-            openTaskRuns: _openNoTaskRuns,
-          ),
-          onMarkedUnread: offersMarkUnread ? () => leftPage++ : null,
+          sessionActions: _actions,
           hasToolbar: true,
           readOnly: readOnly,
           onOpenParentSession: ({required parentSessionId}) => openedParents.add(parentSessionId),
@@ -771,74 +744,6 @@ void main() {
       });
     }
 
-    testWidgets("Mark unread from the menu shows its shortcut, sends read: false and leaves the page", (
-      tester,
-    ) async {
-      await pumpPage(tester, session: _session);
-      expect(find.byKey(const Key("desktop-session-page-mark-unread")), findsNothing);
-
-      await tester.tap(find.byKey(const Key("desktop-session-page-more")));
-      await tester.pumpAndSettle();
-      expect(find.text("Ctrl+Shift+U"), findsOneWidget);
-      await tester.tap(find.text("Mark as unread"));
-      await tester.pumpAndSettle();
-
-      verify(
-        () => actions.markSessionSeen(
-          projectId: any(named: "projectId"),
-          sessionId: "session-1",
-          read: false,
-        ),
-      ).called(1);
-      expect(markedUnread, [_session]);
-      expect(leftPage, 1);
-    });
-
-    testWidgets("Shift+Ctrl+U marks the open session unread", (tester) async {
-      await pumpPage(tester, session: _session);
-      await tester.tap(find.text("Follow up..."));
-      await tester.pumpAndSettle();
-
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-      await tester.sendKeyEvent(LogicalKeyboardKey.keyU);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
-
-      verify(
-        () => actions.markSessionSeen(
-          projectId: any(named: "projectId"),
-          sessionId: "session-1",
-          read: false,
-        ),
-      ).called(1);
-      expect(leftPage, 1);
-    });
-
-    testWidgets("a page with nowhere to leave to offers no Mark unread, from the menu or the shortcut", (tester) async {
-      await pumpPage(tester, session: _session, offersMarkUnread: false);
-      await tester.tap(find.text("Follow up..."));
-      await tester.pumpAndSettle();
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-      await tester.sendKeyEvent(LogicalKeyboardKey.keyU);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
-
-      verifyNever(
-        () => actions.markSessionSeen(
-          projectId: any(named: "projectId"),
-          sessionId: any(named: "sessionId"),
-          read: false,
-        ),
-      );
-      expect(leftPage, 0);
-
-      await tester.tap(find.byKey(const Key("desktop-session-page-more")));
-      await tester.pumpAndSettle();
-      expect(find.text("Mark as unread"), findsNothing);
-    });
-
     testWidgets("the Prompts button sits before More and opens the Prompts screen over the page", (tester) async {
       when(() => cubit.reportPromptsOpened(entry: AnalyticsPromptsEntry.sessionBar)).thenReturn(null);
       await pumpPage(tester, session: _session);
@@ -931,57 +836,6 @@ void main() {
       expect(tester.getRect(more).left - tester.getRect(title).right, PregoSpacing.md);
     });
 
-    testWidgets(
-      "Shift+Cmd/Ctrl+U marks the session unread before the composer is focused",
-      (tester) async {
-        await pumpPage(tester, session: _session);
-        // The page holds focus for its shortcuts but is no Tab stop.
-        expect(FocusManager.instance.primaryFocus?.skipTraversal, isTrue);
-        final modifier = defaultTargetPlatform == TargetPlatform.macOS
-            ? LogicalKeyboardKey.metaLeft
-            : LogicalKeyboardKey.controlLeft;
-        Future<void> markUnread() async {
-          await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
-          await tester.sendKeyDownEvent(modifier);
-          await tester.sendKeyEvent(LogicalKeyboardKey.keyU);
-          await tester.sendKeyUpEvent(modifier);
-          await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
-        }
-
-        await markUnread();
-        verify(
-          () => actions.markSessionSeen(
-            projectId: any(named: "projectId"),
-            sessionId: "session-1",
-            read: false,
-          ),
-        ).called(1);
-
-        // Focus that left the page, as to the sidebar, returns with a click in it.
-        FocusManager.instance.primaryFocus?.unfocus();
-        await tester.pump();
-        await markUnread();
-        verifyNever(
-          () => actions.markSessionSeen(
-            projectId: any(named: "projectId"),
-            sessionId: "session-1",
-            read: false,
-          ),
-        );
-        await tester.tapAt(tester.getCenter(find.byType(Scaffold).last));
-        await tester.pump();
-        await markUnread();
-        verify(
-          () => actions.markSessionSeen(
-            projectId: any(named: "projectId"),
-            sessionId: "session-1",
-            read: false,
-          ),
-        ).called(1);
-      },
-      variant: const TargetPlatformVariant({TargetPlatform.macOS, TargetPlatform.linux}),
-    );
-
     testWidgets("offers MCP in the menu", (tester) async {
       await pumpPage(tester, session: _session);
       await tester.tap(find.byKey(const Key("desktop-session-page-more")));
@@ -991,28 +845,36 @@ void main() {
     });
 
     testWidgets("leaves MCP out of the menu for a harness that answers no MCP for a session", (tester) async {
+      // A top-level session, so its menu still lists Merge into.
+      final root = _session.copyWith(parentID: null);
       await pumpPage(
         tester,
-        session: _session,
-        initialState: _loadedState(session: _session).copyWith(offersSessionMcp: false),
+        session: root,
+        initialState: _loadedState(session: root).copyWith(offersSessionMcp: false),
       );
       await tester.tap(find.byKey(const Key("desktop-session-page-more")));
       await tester.pumpAndSettle();
       expect(find.text("MCP"), findsNothing);
-      expect(find.text("Mark as unread"), findsOneWidget);
+      expect(find.text("Merge into…"), findsOneWidget);
     });
 
-    testWidgets("offers the session's actions with Mark as unread, never Mark as read", (tester) async {
-      await pumpPage(tester, session: _session);
+    testWidgets("offers the session's remaining actions, without the session list's", (tester) async {
+      final root = _session.copyWith(parentID: null);
+      await pumpPage(
+        tester,
+        session: root,
+        initialState: _loadedState(session: root),
+      );
 
       await tester.tap(find.byKey(const Key("desktop-session-page-more")));
       await tester.pumpAndSettle();
 
-      expect(find.text("Rename"), findsOneWidget);
-      expect(find.text("Archive"), findsOneWidget);
-      expect(find.text("Delete"), findsOneWidget);
+      expect(find.text("Merge into…"), findsOneWidget);
+      expect(find.text("Rename"), findsNothing);
+      expect(find.text("Archive"), findsNothing);
+      expect(find.text("Delete"), findsNothing);
       expect(find.text("Mark as read"), findsNothing);
-      expect(find.text("Mark as unread"), findsOneWidget);
+      expect(find.text("Mark as unread"), findsNothing);
     });
 
     group("side chats", () {
@@ -1079,7 +941,7 @@ void main() {
         await tester.tap(find.byKey(const Key("desktop-session-page-more")));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
-        expect(find.text("Mark as unread"), findsOneWidget);
+        expect(find.text("Merge into…"), findsOneWidget);
       });
 
       testWidgets("the panel's bottom edge follows the composer as a draft grows and folds", (tester) async {
@@ -1352,5 +1214,7 @@ SessionSearchCubit _searchNothing({
   required ProjectInventoryService projectInventory,
   required String? excludedSessionId,
 }) => throw UnimplementedError("These tests do not send sessions");
+
+void _archivedNothing({required BuildContext context, required String sessionId}) {}
 
 void _openNoTaskRuns({required BuildContext context, required String taskId}) {}

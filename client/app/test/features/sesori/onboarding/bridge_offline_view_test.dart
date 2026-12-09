@@ -10,7 +10,7 @@ import "package:sesori_mobile/core/di/injection.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/module_prego.dart";
 
-import "../../helpers/test_helpers.dart";
+import "../../../helpers/test_helpers.dart";
 
 // ---------------------------------------------------------------------------
 // Behaviour guards for the bridge-offline recovery view: the heading naming

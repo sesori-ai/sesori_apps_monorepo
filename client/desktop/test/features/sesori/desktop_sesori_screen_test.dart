@@ -9,6 +9,7 @@ import "package:mocktail/mocktail.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_desktop/core/widgets/desktop_connection_pill_slot.dart";
+import "package:sesori_desktop/features/sesori/desktop_disconnected_pane.dart";
 import "package:sesori_desktop/features/sesori/desktop_sesori_screen.dart";
 import "package:sesori_desktop/features/sesori/desktop_sesori_side_panel.dart";
 import "package:sesori_desktop_core/sesori_desktop_core.dart";
@@ -24,6 +25,7 @@ void main() {
   late _MockAgentsCubit agents;
   late _MockAgentDetailCubit agent;
   late _MockSesoriPullRequestsCubit pullRequests;
+  late _MockProjectListCubit projectList;
   late StreamController<SesoriHomeState> homeStates;
   late Map<String, bool> chatVisible;
 
@@ -104,9 +106,19 @@ void main() {
       const Stream<SesoriPullRequestsState>.empty(),
       initialState: const SesoriPullRequestsState.loaded(pullRequests: []),
     );
+    projectList = _MockProjectListCubit();
+    whenListen(
+      projectList,
+      const Stream<ProjectListState>.empty(),
+      initialState: const ProjectListState.loaded(projects: [], folderProjects: [], scratchProject: null),
+    );
   });
 
-  Future<void> pumpPage(WidgetTester tester, {double width = 1200}) async {
+  Future<void> pumpPage(
+    WidgetTester tester, {
+    double width = 1200,
+    List<BlocProvider<StateStreamableSource<Object?>>> extraProviders = const [],
+  }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = Size(width, 800);
     addTearDown(tester.view.resetPhysicalSize);
@@ -126,6 +138,8 @@ void main() {
             BlocProvider<ProfileSwitcherCubit>.value(value: switcher),
             BlocProvider<InboxCubit>.value(value: inbox),
             BlocProvider<SesoriPullRequestsCubit>.value(value: pullRequests),
+            BlocProvider<ProjectListCubit>.value(value: projectList),
+            ...extraProviders,
           ],
           child: DesktopSesoriView(
             chatBuilder: ({required projectId, required sessionId}) => Builder(
@@ -147,7 +161,7 @@ void main() {
                 );
               },
             ),
-            onOpenSessions: () {},
+            onOpenSettings: () {},
             onOpenHarnessSettings: () async {},
             onNewProfile: () {},
             createPendingPageCubit: ({required profileId, required pageId}) => throw UnimplementedError(),
@@ -168,6 +182,56 @@ void main() {
   final resize = find.byKey(const Key("desktop-sesori-panel-resize"));
   final toggle = find.byKey(const Key("desktop-sesori-panel-toggle"));
   double chatWidth(WidgetTester tester) => tester.getSize(chat).width;
+
+  for (final (name, homeState) in [
+    ("while Sesori loads", const SesoriHomeState.loading()),
+    ("once Sesori's chat has loaded", const SesoriHomeState.chat(profile: profile, counts: null)),
+  ]) {
+    testWidgets("$name, a lost computer gives the page to bringing one back", (tester) async {
+      whenListen(home, homeStates.stream, initialState: homeState);
+      whenListen(
+        projectList,
+        const Stream<ProjectListState>.empty(),
+        initialState: const ProjectListState.bridgeDisconnected(hasRegisteredBridges: false),
+      );
+      final bridgeControl = _MockBridgeControlCubit();
+      whenListen(bridgeControl, const Stream<BridgeControlState>.empty(), initialState: _bridgeControlState);
+      final fileAccess = _MockFileAccessCubit();
+      whenListen(
+        fileAccess,
+        const Stream<FileAccessState>.empty(),
+        initialState: const FileAccessState(status: FileAccessStatus.unsupported, dismissed: false),
+      );
+      final startup = _MockLocalBridgeStartupCubit();
+      whenListen(startup, const Stream<LocalBridgeStartupState>.empty(), initialState: LocalBridgeStartupState.settled);
+      final identity = _MockBridgeIdentityCubit();
+      whenListen(
+        identity,
+        const Stream<BridgeIdentityState>.empty(),
+        initialState: const BridgeIdentityState.unnamed(),
+      );
+      final computers = _MockComputerSwitcherCubit();
+      whenListen(
+        computers,
+        const Stream<ComputerSwitcherState>.empty(),
+        initialState: const ComputerSwitcherState(computers: [], targetId: null, localId: null),
+      );
+      await pumpPage(
+        tester,
+        extraProviders: [
+          BlocProvider<BridgeControlCubit>.value(value: bridgeControl),
+          BlocProvider<FileAccessCubit>.value(value: fileAccess),
+          BlocProvider<LocalBridgeStartupCubit>.value(value: startup),
+          BlocProvider<BridgeIdentityCubit>.value(value: identity),
+          BlocProvider<ComputerSwitcherCubit>.value(value: computers),
+        ],
+      );
+
+      expect(find.byType(DesktopDisconnectedPane), findsOneWidget);
+      expect(find.text("Start the bridge"), findsOneWidget);
+      expect(chat, findsNothing);
+    });
+  }
 
   testWidgets("restores the panel's width, hidden state and tab beside the chat", (tester) async {
     when(repository.readSidePanelLayout).thenAnswer(
@@ -439,3 +503,28 @@ class _MockAgentDetailCubit() extends MockCubit<AgentDetailState> implements Age
 class _MockCalendarCubit() extends MockCubit<CalendarState> implements CalendarCubit;
 
 class _MockSesoriPullRequestsCubit() extends MockCubit<SesoriPullRequestsState> implements SesoriPullRequestsCubit;
+
+class _MockProjectListCubit() extends MockCubit<ProjectListState> implements ProjectListCubit;
+
+class _MockBridgeControlCubit() extends MockCubit<BridgeControlState> implements BridgeControlCubit;
+
+class _MockFileAccessCubit() extends MockCubit<FileAccessState> implements FileAccessCubit;
+
+class _MockLocalBridgeStartupCubit() extends MockCubit<LocalBridgeStartupState> implements LocalBridgeStartupCubit;
+
+class _MockBridgeIdentityCubit() extends MockCubit<BridgeIdentityState> implements BridgeIdentityCubit;
+
+class _MockComputerSwitcherCubit() extends MockCubit<ComputerSwitcherState> implements ComputerSwitcherCubit;
+
+const BridgeControlState _bridgeControlState = BridgeControlState(
+  trayAvailability: SystemTrayAvailability.available,
+  activity: BridgeControlActivity.idle,
+  statusLabel: "Bridge: Off",
+  statusDetail: null,
+  processState: BridgeProcessStopped(),
+  desiredState: BridgeProcessDesiredState.off,
+  toggleTarget: BridgeProcessDesiredState.on,
+  launchAtLoginEnabled: false,
+  controlStatus: BridgeControlStatus.offline,
+  updateState: DesktopUpdateManagedBySystem(),
+);

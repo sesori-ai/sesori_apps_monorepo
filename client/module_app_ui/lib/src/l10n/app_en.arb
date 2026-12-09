@@ -137,7 +137,6 @@
   "@desktopSettingsConnectedBridgeDescription": {"description": "Scope explanation above connected-bridge configuration."},
   "desktopSettingsThisComputer": "This computer",
   "@desktopSettingsThisComputer": {"description": "Separates local supervised-bridge status and diagnostics from connected-bridge settings."},
-  "projectListTitle": "Projects",
   "projectListLoadingSemantics": "Loading projects",
   "projectListDefaultName": "Default project",
   "projectListErrorTitle": "Failed to load projects",

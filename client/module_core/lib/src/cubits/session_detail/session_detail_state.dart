@@ -274,6 +274,15 @@ extension SessionDetailStateX on SessionDetailState {
     SessionDetailLoading() || SessionDetailFailed() => null,
   };
 
+  /// Whether [session] is archived: the loaded session says so once loaded,
+  /// [session]'s own record until then.
+  bool sessionArchived({required Session session}) => switch (this) {
+    SessionDetailLoaded(:final isArchived) => isArchived,
+    SessionDetailLoading() ||
+    SessionDetailHarnessUnavailable() ||
+    SessionDetailFailed() => session.time?.archived != null,
+  };
+
   /// Whether the session menu offers MCP. Until the session loads, nothing
   /// says its harness lacks MCP, so the entry stays.
   bool get offersMcp => switch (this) {

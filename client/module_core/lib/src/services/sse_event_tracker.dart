@@ -24,8 +24,6 @@ class SseEventTracker(
   late final StreamSubscription<SseEvent> _eventSubscription;
   late final StreamSubscription<ConnectionStatus> _connectionStatusSubscription;
 
-  final BehaviorSubject<Map<String, int>> _projectActivity = BehaviorSubject.seeded(const {});
-
   /// Map of project ID -> (session ID -> activity info).
   final BehaviorSubject<Map<String, Map<String, SessionActivityInfo>>> _sessionActivity = BehaviorSubject.seeded(
     const {},
@@ -43,12 +41,6 @@ class SseEventTracker(
     _eventSubscription = _connectionService.events.listen(_handleEvent);
     _connectionStatusSubscription = _connectionService.status.listen(_handleConnectionStatus);
   }
-
-  /// Map of project ID -> active session count.
-  ///
-  /// Only includes projects with active sessions (root sessions only).
-  /// Late subscribers immediately receive the latest cached value.
-  ValueStream<Map<String, int>> get projectActivity => _projectActivity.stream;
 
   /// Map of project ID -> (session ID -> activity info).
   ///
@@ -77,7 +69,6 @@ class SseEventTracker(
   void _handleConnectionStatus(ConnectionStatus status) {
     if (_targetChange.changed(status: status)) {
       // Another computer: nothing the previous one reported applies anymore.
-      _projectActivity.add(const {});
       _sessionActivity.add(const {});
       _projectTimestampUpdates.add(const {});
       return;
@@ -172,11 +163,9 @@ class SseEventTracker(
   }
 
   void _updateActivityFromSummary(List<ProjectActivitySummary> projects) {
-    final projectMap = <String, int>{};
     final sessionMap = <String, Map<String, SessionActivityInfo>>{};
     for (final summary in projects) {
       if (summary.activeSessions.isNotEmpty) {
-        projectMap[summary.id] = summary.activeSessions.length;
         final infoMap = <String, SessionActivityInfo>{};
         for (final session in summary.activeSessions) {
           infoMap[session.id] = SessionActivityInfo(
@@ -200,7 +189,6 @@ class SseEventTracker(
     // The bridge repeats a summary that changed nothing; listeners rebuild
     // only on a change.
     const equality = DeepCollectionEquality();
-    if (!equality.equals(projectMap, _projectActivity.value)) _projectActivity.add(projectMap);
     if (!equality.equals(sessionMap, _sessionActivity.value)) _sessionActivity.add(sessionMap);
   }
 
@@ -213,7 +201,6 @@ class SseEventTracker(
       ]);
     } finally {
       await Future.wait([
-        _projectActivity.close(),
         _sessionActivity.close(),
         _projectTimestampUpdates.close(),
       ]);

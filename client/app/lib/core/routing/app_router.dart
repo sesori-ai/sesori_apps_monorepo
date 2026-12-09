@@ -9,8 +9,8 @@ import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../../features/login/login_screen.dart";
-import "../../features/onboarding/bridge_onboarding.dart";
 import "../../features/scheduled_tasks/scheduled_tasks_screen.dart";
+import "../../features/sesori/onboarding/bridge_onboarding.dart";
 import "../../features/sesori/sesori_agents_screen.dart";
 import "../../features/sesori/sesori_home_screen.dart";
 import "../../features/sesori/sesori_new_profile_screen.dart";

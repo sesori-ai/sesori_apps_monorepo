@@ -139,8 +139,9 @@ class const DesktopSesoriView({
     }
 
     final Widget body = switch (state) {
-      // No computer to load Sesori from: bring one back, or start this one.
-      SesoriHomeLoading() when isDisconnected => const DesktopDisconnectedPane(key: ValueKey("disconnected")),
+      // No computer to reach Sesori on: bring one back, or start this one. The
+      // sidebar's footer leaves the lost bridge to this page.
+      _ when isDisconnected => const DesktopDisconnectedPane(key: ValueKey("disconnected")),
       SesoriHomeLoading() => SesoriStatusView(
         key: const ValueKey("loading"),
         leading: const PregoActivityIndicator(color: null),

@@ -241,9 +241,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopSettingsThisComputer => 'This computer';
 
   @override
-  String get projectListTitle => 'Projects';
-
-  @override
   String get projectListLoadingSemantics => 'Loading projects';
 
   @override

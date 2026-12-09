@@ -50,6 +50,7 @@ const _pullRequest = SesoriPullRequest(
 
 void main() {
   late StreamController<SesoriPullRequestsState> pullRequestStates;
+  late StreamController<ProjectListState> projectStates;
   late Widget app;
   late _MockSesoriPullRequestsCubit pullRequests;
 
@@ -79,7 +80,9 @@ void main() {
     final identity = _MockBridgeIdentityCubit();
     whenListen(identity, const Stream<BridgeIdentityState>.empty(), initialState: const BridgeIdentityState.unnamed());
     final projects = _MockProjectListCubit();
-    whenListen(projects, const Stream<ProjectListState>.empty(), initialState: const ProjectListState.loading());
+    projectStates = StreamController<ProjectListState>();
+    addTearDown(projectStates.close);
+    whenListen(projects, projectStates.stream, initialState: const ProjectListState.loading());
     final computers = _MockComputerSwitcherCubit();
     whenListen(
       computers,
@@ -115,6 +118,17 @@ void main() {
         ),
       ),
     );
+  });
+
+  testWidgets("a computer lost once the chat has loaded gives the page to bringing one back", (tester) async {
+    await tester.pumpWidget(app);
+    await tester.pumpAndSettle();
+    expect(find.text("the chat"), findsOneWidget);
+
+    projectStates.add(const ProjectListState.bridgeDisconnected(hasRegisteredBridges: true));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey("disconnected")), findsOneWidget);
+    expect(find.text("the chat"), findsNothing);
   });
 
   testWidgets("the PRs tab stays, saying it is empty, while selected, and goes once the user leaves it", (

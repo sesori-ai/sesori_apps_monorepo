@@ -68,7 +68,7 @@ void main() {
     desktopInstanceRepository = _MockDesktopInstanceRepository();
     authSession = _MockAuthSession();
     routeDispatcher = _MockRouteDispatcher();
-    when(() => routeDispatcher.homePath).thenReturn(const AppRoute.home().buildPath());
+    when(() => routeDispatcher.homePath).thenReturn(const AppRoute.sesori().buildPath());
     routeSource = _MockRouteSource();
     connectionEvents = StreamController<SseEvent>.broadcast(sync: true);
     windowStates = StreamController<WindowHostState>.broadcast(sync: true);
@@ -1141,14 +1141,13 @@ void main() {
     expect(
       captured.paths,
       <String>[
-        const AppRoute.home().buildPath(),
+        const AppRoute.sesori().buildPath(),
         const AppRoute.sessionDetail(
           projectId: "project-1",
           projectName: null,
           sessionId: "session-root",
           sessionTitle: "Fix the build",
           readOnly: false,
-          fromLaunch: false,
         ).buildPath(),
       ],
     );
@@ -1162,7 +1161,6 @@ void main() {
         sessionId: "session-root",
         sessionTitle: "Existing session title",
         readOnly: false,
-        fromLaunch: false,
       ).buildPath(),
     );
     await service.start();

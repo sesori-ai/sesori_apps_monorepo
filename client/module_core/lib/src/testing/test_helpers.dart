@@ -409,14 +409,10 @@ class MockRouteSource({
 }
 
 class MockSseEventTracker() extends Mock implements SseEventTracker {
-  final BehaviorSubject<Map<String, int>> _projectActivity = BehaviorSubject.seeded(const {});
   final BehaviorSubject<Map<String, Map<String, SessionActivityInfo>>> _sessionActivity = BehaviorSubject.seeded(
     const {},
   );
   final BehaviorSubject<Map<String, int>> _projectTimestampUpdates = BehaviorSubject.seeded(const {});
-
-  @override
-  ValueStream<Map<String, int>> get projectActivity => _projectActivity.stream;
 
   @override
   ValueStream<Map<String, Map<String, SessionActivityInfo>>> get sessionActivity => _sessionActivity.stream;
@@ -430,8 +426,6 @@ class MockSseEventTracker() extends Mock implements SseEventTracker {
   @override
   Map<String, int> get currentProjectTimestampUpdates => _projectTimestampUpdates.value;
 
-  void emitProjectActivity(Map<String, int> activity) => _projectActivity.add(activity);
-
   void emitSessionActivity(Map<String, Map<String, SessionActivityInfo>> activity) => _sessionActivity.add(activity);
 
   void emitProjectTimestampUpdate(Map<String, int> update) => _projectTimestampUpdates.add(update);
@@ -439,7 +433,6 @@ class MockSseEventTracker() extends Mock implements SseEventTracker {
   @override
   Future<void> onDispose() async {
     await Future.wait([
-      if (!_projectActivity.isClosed) _projectActivity.close(),
       if (!_sessionActivity.isClosed) _sessionActivity.close(),
       if (!_projectTimestampUpdates.isClosed) _projectTimestampUpdates.close(),
     ]);

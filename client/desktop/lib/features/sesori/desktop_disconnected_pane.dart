@@ -65,11 +65,10 @@ class const DesktopDisconnectedPane({super.key}) extends StatelessWidget {
     ],
   );
 
-  /// The loader centred as for any load, with equal room above and below it.
-  /// [_SlowStartLine] waits in the room below, so it fades in and out without
-  /// moving the loader. Every load builds the same page, so a load turning
-  /// into a launch, or back, keeps the running loader and the line.
-  static Widget _loading({required BuildContext context, required bool startingThisComputer}) => _statusPage(
+  /// The loader while this computer's bridge starts, centred with equal room
+  /// above and below it. [_SlowStartLine] waits in the room below, so it fades
+  /// in without moving the loader.
+  static Widget _starting({required BuildContext context}) => _statusPage(
     key: const Key("desktop-home-loading"),
     status: Column(
       children: [
@@ -78,7 +77,7 @@ class const DesktopDisconnectedPane({super.key}) extends StatelessWidget {
           label: context.loc.projectListLoadingSemantics,
           child: const PregoAiLoader(size: 32),
         ),
-        Expanded(child: _SlowStartLine(starting: startingThisComputer)),
+        const Expanded(child: _SlowStartLine()),
       ],
     ),
   );
@@ -98,7 +97,7 @@ class const DesktopDisconnectedPane({super.key}) extends StatelessWidget {
       );
     }
     if (context.select((LocalBridgeStartupCubit cubit) => cubit.state == LocalBridgeStartupState.starting)) {
-      return _loading(context: context, startingThisComputer: true);
+      return _starting(context: context);
     }
     return _statusPage(
       key: const Key("desktop-home-recovery"),
@@ -116,9 +115,8 @@ class const DesktopDisconnectedPane({super.key}) extends StatelessWidget {
 /// Under the loader: once a launch of this computer's bridge has gone on for
 /// [delay] without the app reaching it (a registration retry, say), a line
 /// fades in to say it is still under way. A normal start connects well before
-/// then, so it never shows. When the launch gives way to an ordinary load, the
-/// line fades out and its wait is dropped; a later launch waits afresh.
-class const _SlowStartLine({required final bool starting}) extends StatefulWidget {
+/// then, so it never shows.
+class const _SlowStartLine() extends StatefulWidget {
   static const Duration delay = Duration(seconds: 10);
 
   @override
@@ -126,32 +124,19 @@ class const _SlowStartLine({required final bool starting}) extends StatefulWidge
 }
 
 class _SlowStartLineState() extends State<_SlowStartLine> {
-  Timer? _timer;
+  late final Timer _timer;
   bool _shown = false;
 
   @override
   void initState() {
     super.initState();
-    _wait();
-  }
-
-  @override
-  void didUpdateWidget(_SlowStartLine oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.starting != widget.starting) _wait();
+    _timer = Timer(_SlowStartLine.delay, () => setState(() => _shown = true));
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _timer.cancel();
     super.dispose();
-  }
-
-  /// Hides the line, and while [_SlowStartLine.starting] waits to show it.
-  void _wait() {
-    _timer?.cancel();
-    _shown = false;
-    _timer = widget.starting ? Timer(_SlowStartLine.delay, () => setState(() => _shown = true)) : null;
   }
 
   @override
