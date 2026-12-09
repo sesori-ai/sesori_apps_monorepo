@@ -139,6 +139,7 @@ _SesoriInboxTodo _$SesoriInboxTodoFromJson(Map json) => _SesoriInboxTodo(
   id: json['id'] as String,
   title: json['title'] as String,
   details: json['details'] as String,
+  summary: json['summary'] as String?,
   priority: $enumDecode(
     _$SesoriInboxPriorityEnumMap,
     json['priority'],
@@ -150,6 +151,12 @@ _SesoriInboxTodo _$SesoriInboxTodoFromJson(Map json) => _SesoriInboxTodo(
           Map<String, dynamic>.from(json['forAgent'] as Map),
         ),
   createdAt: (json['createdAt'] as num).toInt(),
+  updatedAt: (json['updatedAt'] as num?)?.toInt(),
+  question: json['question'] == null
+      ? null
+      : SesoriInboxTodoQuestion.fromJson(
+          Map<String, dynamic>.from(json['question'] as Map),
+        ),
   state: SesoriInboxTodoState.fromJson(
     Map<String, dynamic>.from(json['state'] as Map),
   ),
@@ -160,9 +167,12 @@ Map<String, dynamic> _$SesoriInboxTodoToJson(_SesoriInboxTodo instance) =>
       'id': instance.id,
       'title': instance.title,
       'details': instance.details,
+      'summary': ?instance.summary,
       'priority': _$SesoriInboxPriorityEnumMap[instance.priority]!,
       'forAgent': ?instance.forAgent?.toJson(),
       'createdAt': instance.createdAt,
+      'updatedAt': ?instance.updatedAt,
+      'question': ?instance.question?.toJson(),
       'state': instance.state.toJson(),
     };
 
@@ -207,6 +217,64 @@ Map<String, dynamic> _$SesoriInboxTodoCantDoToJson(
 ) => <String, dynamic>{
   'note': instance.note,
   'settledAt': instance.settledAt,
+  'type': instance.$type,
+};
+
+SesoriInboxTodoWithdrawn _$SesoriInboxTodoWithdrawnFromJson(Map json) =>
+    SesoriInboxTodoWithdrawn(
+      reason: json['reason'] as String,
+      settledAt: (json['settledAt'] as num).toInt(),
+      $type: json['type'] as String?,
+    );
+
+Map<String, dynamic> _$SesoriInboxTodoWithdrawnToJson(
+  SesoriInboxTodoWithdrawn instance,
+) => <String, dynamic>{
+  'reason': instance.reason,
+  'settledAt': instance.settledAt,
+  'type': instance.$type,
+};
+
+SesoriInboxTodoQuestionUnknown _$SesoriInboxTodoQuestionUnknownFromJson(
+  Map json,
+) => SesoriInboxTodoQuestionUnknown($type: json['type'] as String?);
+
+Map<String, dynamic> _$SesoriInboxTodoQuestionUnknownToJson(
+  SesoriInboxTodoQuestionUnknown instance,
+) => <String, dynamic>{'type': instance.$type};
+
+SesoriInboxTodoQuestionAsked _$SesoriInboxTodoQuestionAskedFromJson(Map json) =>
+    SesoriInboxTodoQuestionAsked(
+      question: json['question'] as String,
+      askedAt: (json['askedAt'] as num).toInt(),
+      $type: json['type'] as String?,
+    );
+
+Map<String, dynamic> _$SesoriInboxTodoQuestionAskedToJson(
+  SesoriInboxTodoQuestionAsked instance,
+) => <String, dynamic>{
+  'question': instance.question,
+  'askedAt': instance.askedAt,
+  'type': instance.$type,
+};
+
+SesoriInboxTodoQuestionAnswered _$SesoriInboxTodoQuestionAnsweredFromJson(
+  Map json,
+) => SesoriInboxTodoQuestionAnswered(
+  question: json['question'] as String,
+  askedAt: (json['askedAt'] as num).toInt(),
+  reply: json['reply'] as String?,
+  answeredAt: (json['answeredAt'] as num).toInt(),
+  $type: json['type'] as String?,
+);
+
+Map<String, dynamic> _$SesoriInboxTodoQuestionAnsweredToJson(
+  SesoriInboxTodoQuestionAnswered instance,
+) => <String, dynamic>{
+  'question': instance.question,
+  'askedAt': instance.askedAt,
+  'reply': ?instance.reply,
+  'answeredAt': instance.answeredAt,
   'type': instance.$type,
 };
 
@@ -258,6 +326,14 @@ Map<String, dynamic> _$SettleTodoRequestToJson(_SettleTodoRequest instance) =>
       'todoId': instance.todoId,
       'outcome': instance.outcome.toJson(),
     };
+
+_AskTodoRequest _$AskTodoRequestFromJson(Map json) => _AskTodoRequest(
+  todoId: json['todoId'] as String,
+  question: json['question'] as String,
+);
+
+Map<String, dynamic> _$AskTodoRequestToJson(_AskTodoRequest instance) =>
+    <String, dynamic>{'todoId': instance.todoId, 'question': instance.question};
 
 SesoriTodoOutcomeUnknown _$SesoriTodoOutcomeUnknownFromJson(Map json) =>
     SesoriTodoOutcomeUnknown($type: json['type'] as String?);

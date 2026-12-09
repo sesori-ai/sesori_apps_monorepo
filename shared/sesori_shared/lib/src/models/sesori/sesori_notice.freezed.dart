@@ -60,6 +60,10 @@ SesoriNotice _$SesoriNoticeFromJson(
           return SesoriNoticePagesAnswered.fromJson(
             json
           );
+                case 'todoQuestion':
+          return SesoriNoticeTodoQuestion.fromJson(
+            json
+          );
         
           default:
             return SesoriNoticeUnknown.fromJson(
@@ -913,6 +917,85 @@ class _$SesoriNoticePagesAnsweredCopyWithImpl<$Res>
 pageIds: null == pageIds ? _self._pageIds : pageIds // ignore: cast_nullable_to_non_nullable
 as List<String>,todoIds: null == todoIds ? _self._todoIds : todoIds // ignore: cast_nullable_to_non_nullable
 as List<String>,
+  ));
+}
+
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class SesoriNoticeTodoQuestion implements SesoriNotice {
+  const SesoriNoticeTodoQuestion({required this.todoId, required this.todoTitle, required this.question,  String? $type}): $type = $type ?? 'todoQuestion';
+  factory SesoriNoticeTodoQuestion.fromJson(Map<String, dynamic> json) => _$SesoriNoticeTodoQuestionFromJson(json);
+
+ final  String todoId;
+ final  String todoTitle;
+ final  String question;
+
+@JsonKey(name: 'kind')
+final String $type;
+
+
+/// Create a copy of SesoriNotice
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriNoticeTodoQuestionCopyWith<SesoriNoticeTodoQuestion> get copyWith => _$SesoriNoticeTodoQuestionCopyWithImpl<SesoriNoticeTodoQuestion>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriNoticeTodoQuestionToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriNoticeTodoQuestion&&(identical(other.todoId, todoId) || other.todoId == todoId)&&(identical(other.todoTitle, todoTitle) || other.todoTitle == todoTitle)&&(identical(other.question, question) || other.question == question));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,todoId,todoTitle,question);
+}
+
+@override
+String toString() {
+    return 'SesoriNotice.todoQuestion(todoId: $todoId, todoTitle: $todoTitle, question: $question)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriNoticeTodoQuestionCopyWith<$Res> implements $SesoriNoticeCopyWith<$Res> {
+  factory $SesoriNoticeTodoQuestionCopyWith(SesoriNoticeTodoQuestion value, $Res Function(SesoriNoticeTodoQuestion) _then) = _$SesoriNoticeTodoQuestionCopyWithImpl;
+@useResult
+$Res call({
+ String todoId, String todoTitle, String question
+});
+
+
+
+
+}
+/// @nodoc
+class _$SesoriNoticeTodoQuestionCopyWithImpl<$Res>
+    implements $SesoriNoticeTodoQuestionCopyWith<$Res> {
+  _$SesoriNoticeTodoQuestionCopyWithImpl(this._self, this._then);
+
+  final SesoriNoticeTodoQuestion _self;
+  final $Res Function(SesoriNoticeTodoQuestion) _then;
+
+/// Create a copy of SesoriNotice
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? todoId = null,Object? todoTitle = null,Object? question = null,}) {
+  return _then(SesoriNoticeTodoQuestion(
+todoId: null == todoId ? _self.todoId : todoId // ignore: cast_nullable_to_non_nullable
+as String,todoTitle: null == todoTitle ? _self.todoTitle : todoTitle // ignore: cast_nullable_to_non_nullable
+as String,question: null == question ? _self.question : question // ignore: cast_nullable_to_non_nullable
+as String,
   ));
 }
 

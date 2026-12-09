@@ -584,11 +584,18 @@ _FileTodoArguments _$FileTodoArgumentsFromJson(Map json) =>
     $checkedCreate('_FileTodoArguments', json, ($checkedConvert) {
       $checkKeys(
         json,
-        allowedKeys: const ['title', 'details', 'priority', 'for_agent'],
+        allowedKeys: const [
+          'title',
+          'details',
+          'summary',
+          'priority',
+          'for_agent',
+        ],
       );
       final val = _FileTodoArguments(
         title: $checkedConvert('title', (v) => v as String),
         details: $checkedConvert('details', (v) => v as String),
+        summary: $checkedConvert('summary', (v) => v as String?),
         priority: $checkedConvert(
           'priority',
           (v) => $enumDecodeNullable(_$SesoriInboxPriorityEnumMap, v) ?? SesoriInboxPriority.normal,
@@ -597,3 +604,48 @@ _FileTodoArguments _$FileTodoArgumentsFromJson(Map json) =>
       );
       return val;
     }, fieldKeyMap: const {'forAgent': 'for_agent'});
+
+_UpdateTodoArguments _$UpdateTodoArgumentsFromJson(Map json) => $checkedCreate(
+  '_UpdateTodoArguments',
+  json,
+  ($checkedConvert) {
+    $checkKeys(
+      json,
+      allowedKeys: const [
+        'todo_id',
+        'details',
+        'append_details',
+        'summary',
+        'reply',
+        'question_revision',
+      ],
+    );
+    final val = _UpdateTodoArguments(
+      todoId: $checkedConvert('todo_id', (v) => v as String),
+      details: $checkedConvert('details', (v) => v as String?),
+      appendDetails: $checkedConvert('append_details', (v) => v as String?),
+      summary: $checkedConvert('summary', (v) => v as String?),
+      reply: $checkedConvert('reply', (v) => v as String?),
+      questionRevision: $checkedConvert(
+        'question_revision',
+        (v) => (v as num?)?.toInt(),
+      ),
+    );
+    return val;
+  },
+  fieldKeyMap: const {
+    'todoId': 'todo_id',
+    'appendDetails': 'append_details',
+    'questionRevision': 'question_revision',
+  },
+);
+
+_WithdrawTodoArguments _$WithdrawTodoArgumentsFromJson(Map json) =>
+    $checkedCreate('_WithdrawTodoArguments', json, ($checkedConvert) {
+      $checkKeys(json, allowedKeys: const ['todo_id', 'reason']);
+      final val = _WithdrawTodoArguments(
+        todoId: $checkedConvert('todo_id', (v) => v as String),
+        reason: $checkedConvert('reason', (v) => v as String),
+      );
+      return val;
+    }, fieldKeyMap: const {'todoId': 'todo_id'});

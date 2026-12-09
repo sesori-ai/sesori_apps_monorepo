@@ -51,4 +51,43 @@ void main() {
     expect(page.read<int?>("updated_at"), isNull);
     expect(page.read<int>("revision"), 0);
   });
+
+  test("v39 to v40 adds the To-do summary, update, question and withdraw columns and keeps the To-dos", () async {
+    final verifier = SchemaVerifier(GeneratedHelper());
+    final schema = await verifier.schemaAt(39);
+    schema.rawDatabase.execute(
+      "INSERT INTO sesori_profiles (id, name, orchestrator_plugin_id, created_at) VALUES (?, ?, ?, ?)",
+      ["profile-1", "Work", "codex", 100],
+    );
+    schema.rawDatabase.execute(
+      "INSERT INTO sesori_todos (id, profile_id, title, details, priority, status, created_at) "
+      "VALUES (?, ?, ?, ?, ?, ?, ?)",
+      ["todo-1", "profile-1", "Sign", "The contract", "normal", "open", 200],
+    );
+
+    final database = AppDatabase(schema.newConnection());
+    addTearDown(database.close);
+    await verifier.migrateAndValidate(database, 40, options: const ValidationOptions(validateDropped: true));
+
+    // Raw reads, so later versions adding columns do not break this test.
+    final todo = await database
+        .customSelect(
+          "SELECT status, details, summary, updated_at, question, asked_at, question_notified_at, answered_at, "
+          "reply, withdraw_reason FROM sesori_todos",
+        )
+        .getSingle();
+    expect((todo.read<String>("status"), todo.read<String>("details")), ("open", "The contract"));
+    for (final column in [
+      "summary",
+      "updated_at",
+      "question",
+      "asked_at",
+      "question_notified_at",
+      "answered_at",
+      "reply",
+      "withdraw_reason",
+    ]) {
+      expect(todo.data[column], isNull, reason: column);
+    }
+  });
 }

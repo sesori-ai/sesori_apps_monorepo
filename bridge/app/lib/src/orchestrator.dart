@@ -144,6 +144,7 @@ import "repositories/work_list_repository.dart";
 import "repositories/worktree_repository.dart";
 import "routing/abort_session_handler.dart";
 import "routing/ask_side_question_handler.dart";
+import "routing/ask_todo_handler.dart";
 import "routing/cancel_catalog_import_handler.dart";
 import "routing/cancel_queued_prompt_handler.dart";
 import "routing/cancel_session_wake_up_handler.dart";
@@ -1361,6 +1362,7 @@ class Orchestrator({
         SubmitInboxPageHandler(inbox: inboxService),
         RejectInboxPageHandler(inbox: inboxService),
         SettleTodoHandler(inbox: inboxService),
+        AskTodoHandler(inbox: inboxService),
         GetBaseBranchHandler(projectRepository: projectRepository),
         SetBaseBranchHandler(projectRepository: projectRepository),
         FilesystemSuggestionsHandler(filesystemRepository: filesystemRepository),

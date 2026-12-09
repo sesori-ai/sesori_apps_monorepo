@@ -9,12 +9,21 @@ final class const Todo({
 
   /// Markdown.
   required final String details,
+
+  /// Sesori's one-line summary for the list row; null when it gave none.
+  required final String? summary,
   required final SesoriInboxPriority priority,
 
   /// The id of the agent the To-do is for. Null for none, or once the
   /// agent is gone.
   required final String? forAgentId,
   required final DateTime createdAt,
+
+  /// When Sesori last changed it; null if it never did.
+  required final DateTime? updatedAt,
+
+  /// The user's latest question about it; null if they never asked.
+  required final TodoQuestion? question,
   required final TodoState state,
 });
 
@@ -27,9 +36,77 @@ final class const TodoDone({required final String? note, required final DateTime
 /// The user can't do it, and says why.
 final class const TodoCantDo({required final String note, required final DateTime settledAt}) extends TodoState;
 
+/// Sesori took it back, for [reason], before the user settled it.
+final class const TodoWithdrawn({required final String reason, required final DateTime settledAt}) extends TodoState;
+
+/// A question the user asked about a To-do. [revision] counts the questions
+/// on the To-do, so it tells this one from any it replaced.
+sealed class const TodoQuestion({
+  required final String text,
+  required final DateTime askedAt,
+  required final int revision,
+});
+
+/// Waiting for Sesori to answer by updating the To-do.
+final class const TodoQuestionOpen({
+  required super.text,
+  required super.askedAt,
+  required super.revision,
+}) extends TodoQuestion;
+
+/// Sesori updated the To-do after the question, with an optional short
+/// [reply].
+final class const TodoQuestionAnswered({
+  required super.text,
+  required super.askedAt,
+  required super.revision,
+  required final String? reply,
+  required final DateTime answeredAt,
+}) extends TodoQuestion;
+
 /// How the user settles a To-do.
 sealed class const TodoOutcome();
 
 final class const TodoOutcomeDone({required final String? note}) extends TodoOutcome;
 
 final class const TodoOutcomeCantDo({required final String note}) extends TodoOutcome;
+
+/// How Sesori changes an open To-do's details.
+sealed class const TodoDetailsChange();
+
+final class const TodoDetailsReplaced({required final String details}) extends TodoDetailsChange;
+
+/// [text] goes after the current details, separated by a blank line.
+final class const TodoDetailsAppended({required final String text}) extends TodoDetailsChange;
+
+/// What [TodoRepository.update] did.
+sealed class const TodoUpdateResult();
+
+final class const TodoUpdated({required final Todo todo}) extends TodoUpdateResult;
+
+final class const TodoUpdateRefused({required final TodoUpdateRefusal reason}) extends TodoUpdateResult;
+
+/// Why [TodoRepository.update] left a To-do as it was.
+enum TodoUpdateRefusal() {
+  /// The To-do is missing or no longer open.
+  notOpen,
+
+  /// The details would be longer than allowed.
+  detailsTooLong,
+
+  /// A reply was given, but no question is open: none was asked, or it is
+  /// already answered.
+  noOpenQuestion,
+
+  /// The question the update names is not the open one: the user asked a
+  /// newer one, or the update names none while one is open.
+  questionChanged,
+
+  /// The update names a question, but none is open and it is not the one
+  /// already answered.
+  questionNotOpen,
+
+  /// The update appends and names the question already answered: most likely
+  /// a retry of the answer that already appended.
+  questionAnswered,
+}

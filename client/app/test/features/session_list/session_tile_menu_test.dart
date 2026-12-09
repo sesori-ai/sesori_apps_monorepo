@@ -16,13 +16,7 @@ import "../../helpers/test_helpers.dart";
 /// beside the menu — the same treatment project rows get. The entries come
 /// from the real [SessionListActionDispatcher], so this covers the wiring from
 /// the row all the way to the actions it dispatches.
-class _MockSessionActionsCubit() extends MockCubit<void> implements SessionActionsCubit {
-  /// Whether the session's harness forks it; a test sets it before opening the menu.
-  bool forks = false;
-
-  @override
-  bool canFork({required Session session}) => forks;
-}
+class _MockSessionActionsCubit() extends MockCubit<void> implements SessionActionsCubit;
 
 void main() {
   late _MockSessionActionsCubit actions;
@@ -42,8 +36,6 @@ void main() {
           onSessionArchived: null,
           onSessionDeleted: null,
           onSessionMarkedUnread: null,
-          openSession: _openNothing,
-          createSessionSearch: _searchNothing,
           openTaskRuns: _openTaskRuns,
         ),
         session: session,
@@ -70,7 +62,8 @@ void main() {
     // Every action lands in the flat anchored panel's InkWell rows…
     expect(find.widgetWithText(InkWell, "Rename"), findsOneWidget);
     expect(find.widgetWithText(InkWell, "Mark as unread"), findsOneWidget);
-    expect(find.widgetWithText(InkWell, "Merge into…"), findsOneWidget);
+    // Merging by hand went with Sesori 2.0.
+    expect(find.widgetWithText(InkWell, "Merge into…"), findsNothing);
     expect(find.widgetWithText(InkWell, "Archive"), findsOneWidget);
     expect(find.widgetWithText(InkWell, "Delete"), findsOneWidget);
     expect(find.byType(PregoBottomSheet), findsNothing);
@@ -90,25 +83,6 @@ void main() {
 
     expect(find.widgetWithText(InkWell, "Rename"), findsOneWidget);
     expect(find.widgetWithText(InkWell, "Delete"), findsOneWidget);
-  });
-
-  testWidgets("right-clicking a session whose harness forks offers Fork", (tester) async {
-    actions.forks = true;
-
-    await pumpRow(tester, session: testSession(title: "My Session"));
-    await tester.tap(find.widgetWithText(SessionTile, "My Session"), buttons: kSecondaryMouseButton);
-    await tester.pumpAndSettle();
-
-    expect(find.widgetWithText(InkWell, "Fork"), findsOneWidget);
-  });
-
-  testWidgets("right-clicking a session whose harness cannot fork leaves Fork out", (tester) async {
-    await pumpRow(tester, session: testSession(title: "My Session"));
-    await tester.tap(find.widgetWithText(SessionTile, "My Session"), buttons: kSecondaryMouseButton);
-    await tester.pumpAndSettle();
-
-    expect(find.widgetWithText(InkWell, "Rename"), findsOneWidget);
-    expect(find.widgetWithText(InkWell, "Fork"), findsNothing);
   });
 
   testWidgets("Delete is the only entry tinted as destructive", (tester) async {
@@ -161,18 +135,7 @@ void main() {
     expect(find.widgetWithText(InkWell, "Rename"), findsNothing);
     expect(find.widgetWithText(InkWell, "Unarchive"), findsNothing);
     expect(find.widgetWithText(InkWell, "Archive"), findsNothing);
-    expect(find.widgetWithText(InkWell, "Merge into…"), findsNothing);
     expect(find.widgetWithText(InkWell, "Delete"), findsOneWidget);
-  });
-
-  testWidgets("a sub-agent's session cannot be sent on its own", (tester) async {
-    final session = testSession(title: "Sub-agent", parentID: "parent");
-
-    await pumpRow(tester, session: session);
-    await longPressTile(tester, title: "Sub-agent");
-
-    expect(find.widgetWithText(InkWell, "Rename"), findsOneWidget);
-    expect(find.widgetWithText(InkWell, "Merge into…"), findsNothing);
   });
 
   testWidgets("archiving a recurring task's row archives the runs folded into it too", (tester) async {
@@ -260,14 +223,6 @@ void main() {
     );
   });
 }
-
-void _openNothing({required String projectId, required String projectName, required Session session}) {}
-
-SessionSearchCubit _searchNothing({
-  required SessionWindowService window,
-  required ProjectInventoryService projectInventory,
-  required String? excludedSessionId,
-}) => throw UnimplementedError("These tests do not send sessions");
 
 /// The tasks whose runs the menu asked to open, newest last.
 final List<String> _openedTaskRuns = [];

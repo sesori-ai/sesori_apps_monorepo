@@ -3,6 +3,7 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart";
 
 import "../../../../repositories/models/question_page.dart";
 import "../../../../repositories/models/sesori_tool_group_ids.dart";
+import "../../../../repositories/models/todo.dart";
 import "../../../../services/inbox_service.dart";
 import "../../models/sesori_mcp_tool_arguments.dart";
 import "../pages/page_draft_arguments_mapper.dart";
@@ -28,8 +29,8 @@ class InboxToolGroup({required final InboxService _inbox}) implements SesoriTool
   @override
   String get instructions =>
       "Sesori asks the user with file_question_page and hands them work only they can do with file_todo. "
-      "Neither blocks: answers and outcomes come back later as Sesori notices. Keep waiting pages current: update "
-      "or withdraw one that went stale.";
+      "Neither blocks: answers, outcomes and the user's questions about To-dos come back later as Sesori notices. "
+      "Keep waiting pages and To-dos current: update or withdraw one that went stale.";
 
   @override
   List<SesoriToolDefinition> get tools => [for (final tool in InboxTool.values) tool.definition];
@@ -114,11 +115,50 @@ class InboxToolGroup({required final InboxService _inbox}) implements SesoriTool
           caller: caller,
           title: requiredToolText(value: args.title, field: "title"),
           details: args.details,
+          summary: optionalToolText(value: args.summary),
           priority: _priority(value: args.priority),
           forAgentId: optionalToolText(value: args.forAgent),
         );
         return SesoriToolSuccess(
           text: "Filed To-do ${todo.id} for the user. Their outcome comes back to you as a Sesori notice.",
+        );
+      case InboxTool.listTodos:
+        final todos = await _inbox.openTodos(caller: caller);
+        if (todos.isEmpty) return const SesoriToolSuccess(text: "No To-do is waiting for the user.");
+        return SesoriToolSuccess(text: [for (final todo in todos) _todoLine(todo: todo)].join("\n"));
+      case InboxTool.updateTodo:
+        final args = _arguments.parse(json: arguments, fromJson: UpdateTodoArguments.fromJson);
+        final details = switch ((optionalToolText(value: args.details), optionalToolText(value: args.appendDetails))) {
+          (final details?, null) => TodoDetailsReplaced(details: details),
+          (null, final text?) => TodoDetailsAppended(text: text),
+          (null, null) => null,
+          (_?, _?) => throw const InvalidToolArguments(reason: "give details or append_details, not both."),
+        };
+        final summary = optionalToolText(value: args.summary);
+        final reply = optionalToolText(value: args.reply);
+        if (details == null && summary == null && reply == null) {
+          throw const InvalidToolArguments(reason: "give at least one of details, append_details, summary or reply.");
+        }
+        final todo = await _inbox.updateTodo(
+          caller: caller,
+          todoId: args.todoId,
+          details: details,
+          summary: summary,
+          reply: reply,
+          questionRevision: args.questionRevision,
+        );
+        return SesoriToolSuccess(
+          text: "Updated To-do ${todo.id} (“${todo.title}”). The user sees it marked updated.",
+        );
+      case InboxTool.withdrawTodo:
+        final args = _arguments.parse(json: arguments, fromJson: WithdrawTodoArguments.fromJson);
+        final todo = await _inbox.withdrawTodo(
+          caller: caller,
+          todoId: args.todoId,
+          reason: requiredToolText(value: args.reason, field: "reason"),
+        );
+        return SesoriToolSuccess(
+          text: "Withdrew To-do ${todo.id} (“${todo.title}”). The user sees it as withdrawn.",
         );
     }
   }
@@ -150,6 +190,16 @@ class InboxToolGroup({required final InboxService _inbox}) implements SesoriTool
     return "- ${page.page.id}: “${page.page.title}”, ${page.priority.name}, $questions questions, $opened$updated";
   }
 
+  static String _todoLine({required Todo todo}) {
+    final question = switch (todo.question) {
+      TodoQuestionOpen(:final text, :final revision) =>
+        ", the user asks: “$text” (answer with update_todo, question_revision $revision)",
+      TodoQuestionAnswered() || null => "",
+    };
+    final updated = todo.updatedAt == null ? "" : ", changed by you since filing";
+    return "- ${todo.id}: “${todo.title}”, ${todo.priority.name}$updated$question";
+  }
+
   String _refusal({required InboxRefusal reason}) {
     return switch (reason) {
       InboxRefusal.notSesori || InboxRefusal.orchestratorOnly => "Only Sesori, the orchestrator, uses the inbox.",
@@ -169,6 +219,24 @@ class InboxToolGroup({required final InboxService _inbox}) implements SesoriTool
       InboxRefusal.reasonTooLong => "reason is longer than ${InboxService.maxWithdrawReasonLength} characters.",
       // Only the user's reject route refuses a note; no tool takes one.
       InboxRefusal.noteTooLong => "note is longer than ${InboxService.maxRejectNoteLength} characters.",
+      InboxRefusal.unknownTodo => "Your profile has no To-do of that id. Find ids with list_todos.",
+      InboxRefusal.todoSettled =>
+        "That To-do no longer waits: the user did it or can't, or it was withdrawn. File a new one with file_todo "
+            "if the user still needs to do something.",
+      InboxRefusal.noTodoQuestion =>
+        "No question about that To-do waits for an answer: the user asked none, or you already answered it. Put "
+            "what they need in its details instead.",
+      InboxRefusal.todoQuestionChanged =>
+        "That To-do's open question is not the one you named: the user asked a newer one, or you named none while "
+            "one is open. Nothing changed. Read it with list_todos and update again with its question_revision.",
+      InboxRefusal.todoQuestionNotOpen => "No question is open on this To-do; omit question_revision. Nothing changed.",
+      InboxRefusal.todoQuestionAnswered =>
+        "That question is already answered, so an earlier update_todo already made its change; this append was not "
+            "repeated. Check the To-do with list_todos, and omit question_revision to add more.",
+      InboxRefusal.summaryTooLong => "summary is longer than ${InboxService.maxTodoSummaryLength} characters.",
+      InboxRefusal.replyTooLong => "reply is longer than ${InboxService.maxTodoReplyLength} characters.",
+      // Only the user's ask route refuses a question; no tool takes one.
+      InboxRefusal.questionTooLong => "question is longer than ${InboxService.maxTodoQuestionLength} characters.",
     };
   }
 }

@@ -74,7 +74,7 @@ class AppDatabase(super.e) extends _$AppDatabase {
   static const _readPoolSize = 4;
 
   @override
-  int get schemaVersion => 39;
+  int get schemaVersion => 40;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -478,6 +478,29 @@ class AppDatabase(super.e) extends _$AppDatabase {
         // change, as the status is free text.
         await m.addColumn(schema.sesoriQuestionPages, schema.sesoriQuestionPages.updatedAt);
         await m.addColumn(schema.sesoriQuestionPages, schema.sesoriQuestionPages.revision);
+      },
+      from39To40: (m, schema) async {
+        // Every To-do so far was filed without a summary, never updated, asked
+        // about or withdrawn, so the new columns start null. The table is
+        // rebuilt for its new checks; the withdrawn status needs no change, as
+        // the status is free text.
+        final todos = schema.sesoriTodos;
+        await m.alterTable(
+          TableMigration(
+            todos,
+            newColumns: [
+              todos.summary,
+              todos.updatedAt,
+              todos.question,
+              todos.askedAt,
+              todos.questionRevision,
+              todos.questionNotifiedAt,
+              todos.answeredAt,
+              todos.reply,
+              todos.withdrawReason,
+            ],
+          ),
+        );
       },
     ),
     beforeOpen: (details) async {

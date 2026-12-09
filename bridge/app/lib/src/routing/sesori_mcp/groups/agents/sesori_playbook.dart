@@ -15,4 +15,6 @@ const String sesoriPlaybook =
     "with create_agent_from_session; their request is the approval.\n"
     "- Ask instead of guessing what only the user knows: priorities, constraints and deadlines.\n"
     "- Keep the user's Questions current: when a page you filed goes stale, or the user answers it in chat, update "
-    "it (update_question_page) or withdraw it (dismiss_question_page) instead of leaving it waiting.";
+    "it (update_question_page) or withdraw it (dismiss_question_page) instead of leaving it waiting.\n"
+    "- Write To-dos as step-by-step instructions with links, with a one-line summary. When the user asks about one, "
+    "answer with update_todo. Withdraw a stale To-do (withdraw_todo) instead of filing a second one.";

@@ -923,9 +923,14 @@ as int,
 mixin _$SesoriInboxTodo {
 
  String get id; String get title;/// Markdown.
- String get details;@JsonKey(unknownEnumValue: SesoriInboxPriority.unknown) SesoriInboxPriority get priority;/// Null when the To-do is for no agent in particular, or its agent is gone.
+ String get details;/// Sesori's one-line summary for the list row. Null when it gave none:
+/// show the first line of [details] instead.
+ String? get summary;@JsonKey(unknownEnumValue: SesoriInboxPriority.unknown) SesoriInboxPriority get priority;/// Null when the To-do is for no agent in particular, or its agent is gone.
  SesoriInboxAgentTag? get forAgent;/// UTC milliseconds.
- int get createdAt; SesoriInboxTodoState get state;
+ int get createdAt;/// When Sesori last changed the To-do in place, in UTC milliseconds. Null
+/// for a To-do Sesori never updated.
+ int? get updatedAt;/// The user's latest question about the To-do; null if they never asked.
+ SesoriInboxTodoQuestion? get question; SesoriInboxTodoState get state;
 /// Create a copy of SesoriInboxTodo
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -939,20 +944,20 @@ $SesoriInboxTodoCopyWith<SesoriInboxTodo> get copyWith => _$SesoriInboxTodoCopyW
 @override
 bool operator ==(Object other) {
   final _this = this as SesoriInboxTodo;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriInboxTodo&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.details, _this.details) || other.details == _this.details)&&(identical(other.priority, _this.priority) || other.priority == _this.priority)&&(identical(other.forAgent, _this.forAgent) || other.forAgent == _this.forAgent)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.state, _this.state) || other.state == _this.state));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriInboxTodo&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.details, _this.details) || other.details == _this.details)&&(identical(other.summary, _this.summary) || other.summary == _this.summary)&&(identical(other.priority, _this.priority) || other.priority == _this.priority)&&(identical(other.forAgent, _this.forAgent) || other.forAgent == _this.forAgent)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt)&&(identical(other.question, _this.question) || other.question == _this.question)&&(identical(other.state, _this.state) || other.state == _this.state));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as SesoriInboxTodo;
-  return Object.hash(runtimeType,_this.id,_this.title,_this.details,_this.priority,_this.forAgent,_this.createdAt,_this.state);
+  return Object.hash(runtimeType,_this.id,_this.title,_this.details,_this.summary,_this.priority,_this.forAgent,_this.createdAt,_this.updatedAt,_this.question,_this.state);
 }
 
 @override
 String toString() {
   final _this = this as SesoriInboxTodo;
-  return 'SesoriInboxTodo(id: ${_this.id}, title: ${_this.title}, details: ${_this.details}, priority: ${_this.priority}, forAgent: ${_this.forAgent}, createdAt: ${_this.createdAt}, state: ${_this.state})';
+  return 'SesoriInboxTodo(id: ${_this.id}, title: ${_this.title}, details: ${_this.details}, summary: ${_this.summary}, priority: ${_this.priority}, forAgent: ${_this.forAgent}, createdAt: ${_this.createdAt}, updatedAt: ${_this.updatedAt}, question: ${_this.question}, state: ${_this.state})';
 }
 
 
@@ -963,11 +968,11 @@ abstract mixin class $SesoriInboxTodoCopyWith<$Res>  {
   factory $SesoriInboxTodoCopyWith(SesoriInboxTodo value, $Res Function(SesoriInboxTodo) _then) = _$SesoriInboxTodoCopyWithImpl;
 @useResult
 $Res call({
- String id, String title, String details,@JsonKey(unknownEnumValue: SesoriInboxPriority.unknown) SesoriInboxPriority priority, SesoriInboxAgentTag? forAgent, int createdAt, SesoriInboxTodoState state
+ String id, String title, String details, String? summary,@JsonKey(unknownEnumValue: SesoriInboxPriority.unknown) SesoriInboxPriority priority, SesoriInboxAgentTag? forAgent, int createdAt, int? updatedAt, SesoriInboxTodoQuestion? question, SesoriInboxTodoState state
 });
 
 
-$SesoriInboxAgentTagCopyWith<$Res>? get forAgent;$SesoriInboxTodoStateCopyWith<$Res> get state;
+$SesoriInboxAgentTagCopyWith<$Res>? get forAgent;$SesoriInboxTodoQuestionCopyWith<$Res>? get question;$SesoriInboxTodoStateCopyWith<$Res> get state;
 
 }
 /// @nodoc
@@ -980,15 +985,18 @@ class _$SesoriInboxTodoCopyWithImpl<$Res>
 
 /// Create a copy of SesoriInboxTodo
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? title = null,Object? details = null,Object? priority = null,Object? forAgent = freezed,Object? createdAt = null,Object? state = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? title = null,Object? details = null,Object? summary = freezed,Object? priority = null,Object? forAgent = freezed,Object? createdAt = null,Object? updatedAt = freezed,Object? question = freezed,Object? state = null,}) {
   return _then(SesoriInboxTodo(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
 as String,details: null == details ? _self.details : details // ignore: cast_nullable_to_non_nullable
-as String,priority: null == priority ? _self.priority : priority // ignore: cast_nullable_to_non_nullable
+as String,summary: freezed == summary ? _self.summary : summary // ignore: cast_nullable_to_non_nullable
+as String?,priority: null == priority ? _self.priority : priority // ignore: cast_nullable_to_non_nullable
 as SesoriInboxPriority,forAgent: freezed == forAgent ? _self.forAgent : forAgent // ignore: cast_nullable_to_non_nullable
 as SesoriInboxAgentTag?,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
-as int,state: null == state ? _self.state : state // ignore: cast_nullable_to_non_nullable
+as int,updatedAt: freezed == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
+as int?,question: freezed == question ? _self.question : question // ignore: cast_nullable_to_non_nullable
+as SesoriInboxTodoQuestion?,state: null == state ? _self.state : state // ignore: cast_nullable_to_non_nullable
 as SesoriInboxTodoState,
   ));
 }
@@ -1008,6 +1016,18 @@ $SesoriInboxAgentTagCopyWith<$Res>? get forAgent {
 /// with the given fields replaced by the non-null parameter values.
 @override
 @pragma('vm:prefer-inline')
+$SesoriInboxTodoQuestionCopyWith<$Res>? get question {
+    if (_self.question == null) {
+    return null;
+  }
+
+  return $SesoriInboxTodoQuestionCopyWith<$Res>(_self.question!, (value) {
+    return _then(_self.copyWith(question: value));
+  });
+}/// Create a copy of SesoriInboxTodo
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
 $SesoriInboxTodoStateCopyWith<$Res> get state {
   
   return $SesoriInboxTodoStateCopyWith<$Res>(_self.state, (value) {
@@ -1022,18 +1042,26 @@ $SesoriInboxTodoStateCopyWith<$Res> get state {
 @JsonSerializable()
 
 class _SesoriInboxTodo implements SesoriInboxTodo {
-  const _SesoriInboxTodo({required this.id, required this.title, required this.details, @JsonKey(unknownEnumValue: SesoriInboxPriority.unknown) required this.priority, required this.forAgent, required this.createdAt, required this.state});
+  const _SesoriInboxTodo({required this.id, required this.title, required this.details, required this.summary, @JsonKey(unknownEnumValue: SesoriInboxPriority.unknown) required this.priority, required this.forAgent, required this.createdAt, required this.updatedAt, required this.question, required this.state});
   factory _SesoriInboxTodo.fromJson(Map<String, dynamic> json) => _$SesoriInboxTodoFromJson(json);
 
 @override final  String id;
 @override final  String title;
 /// Markdown.
 @override final  String details;
+/// Sesori's one-line summary for the list row. Null when it gave none:
+/// show the first line of [details] instead.
+@override final  String? summary;
 @override@JsonKey(unknownEnumValue: SesoriInboxPriority.unknown) final  SesoriInboxPriority priority;
 /// Null when the To-do is for no agent in particular, or its agent is gone.
 @override final  SesoriInboxAgentTag? forAgent;
 /// UTC milliseconds.
 @override final  int createdAt;
+/// When Sesori last changed the To-do in place, in UTC milliseconds. Null
+/// for a To-do Sesori never updated.
+@override final  int? updatedAt;
+/// The user's latest question about the To-do; null if they never asked.
+@override final  SesoriInboxTodoQuestion? question;
 @override final  SesoriInboxTodoState state;
 
 /// Create a copy of SesoriInboxTodo
@@ -1049,18 +1077,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriInboxTodo&&(identical(other.id, id) || other.id == id)&&(identical(other.title, title) || other.title == title)&&(identical(other.details, details) || other.details == details)&&(identical(other.priority, priority) || other.priority == priority)&&(identical(other.forAgent, forAgent) || other.forAgent == forAgent)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.state, state) || other.state == state));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriInboxTodo&&(identical(other.id, id) || other.id == id)&&(identical(other.title, title) || other.title == title)&&(identical(other.details, details) || other.details == details)&&(identical(other.summary, summary) || other.summary == summary)&&(identical(other.priority, priority) || other.priority == priority)&&(identical(other.forAgent, forAgent) || other.forAgent == forAgent)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.question, question) || other.question == question)&&(identical(other.state, state) || other.state == state));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,title,details,priority,forAgent,createdAt,state);
+    return Object.hash(runtimeType,id,title,details,summary,priority,forAgent,createdAt,updatedAt,question,state);
 }
 
 @override
 String toString() {
-    return 'SesoriInboxTodo(id: $id, title: $title, details: $details, priority: $priority, forAgent: $forAgent, createdAt: $createdAt, state: $state)';
+    return 'SesoriInboxTodo(id: $id, title: $title, details: $details, summary: $summary, priority: $priority, forAgent: $forAgent, createdAt: $createdAt, updatedAt: $updatedAt, question: $question, state: $state)';
 }
 
 
@@ -1071,11 +1099,11 @@ abstract mixin class _$SesoriInboxTodoCopyWith<$Res> implements $SesoriInboxTodo
   factory _$SesoriInboxTodoCopyWith(_SesoriInboxTodo value, $Res Function(_SesoriInboxTodo) _then) = __$SesoriInboxTodoCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String title, String details,@JsonKey(unknownEnumValue: SesoriInboxPriority.unknown) SesoriInboxPriority priority, SesoriInboxAgentTag? forAgent, int createdAt, SesoriInboxTodoState state
+ String id, String title, String details, String? summary,@JsonKey(unknownEnumValue: SesoriInboxPriority.unknown) SesoriInboxPriority priority, SesoriInboxAgentTag? forAgent, int createdAt, int? updatedAt, SesoriInboxTodoQuestion? question, SesoriInboxTodoState state
 });
 
 
-@override $SesoriInboxAgentTagCopyWith<$Res>? get forAgent;@override $SesoriInboxTodoStateCopyWith<$Res> get state;
+@override $SesoriInboxAgentTagCopyWith<$Res>? get forAgent;@override $SesoriInboxTodoQuestionCopyWith<$Res>? get question;@override $SesoriInboxTodoStateCopyWith<$Res> get state;
 
 }
 /// @nodoc
@@ -1088,15 +1116,18 @@ class __$SesoriInboxTodoCopyWithImpl<$Res>
 
 /// Create a copy of SesoriInboxTodo
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? title = null,Object? details = null,Object? priority = null,Object? forAgent = freezed,Object? createdAt = null,Object? state = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? title = null,Object? details = null,Object? summary = freezed,Object? priority = null,Object? forAgent = freezed,Object? createdAt = null,Object? updatedAt = freezed,Object? question = freezed,Object? state = null,}) {
   return _then(_SesoriInboxTodo(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
 as String,details: null == details ? _self.details : details // ignore: cast_nullable_to_non_nullable
-as String,priority: null == priority ? _self.priority : priority // ignore: cast_nullable_to_non_nullable
+as String,summary: freezed == summary ? _self.summary : summary // ignore: cast_nullable_to_non_nullable
+as String?,priority: null == priority ? _self.priority : priority // ignore: cast_nullable_to_non_nullable
 as SesoriInboxPriority,forAgent: freezed == forAgent ? _self.forAgent : forAgent // ignore: cast_nullable_to_non_nullable
 as SesoriInboxAgentTag?,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
-as int,state: null == state ? _self.state : state // ignore: cast_nullable_to_non_nullable
+as int,updatedAt: freezed == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
+as int?,question: freezed == question ? _self.question : question // ignore: cast_nullable_to_non_nullable
+as SesoriInboxTodoQuestion?,state: null == state ? _self.state : state // ignore: cast_nullable_to_non_nullable
 as SesoriInboxTodoState,
   ));
 }
@@ -1112,6 +1143,18 @@ $SesoriInboxAgentTagCopyWith<$Res>? get forAgent {
 
   return $SesoriInboxAgentTagCopyWith<$Res>(_self.forAgent!, (value) {
     return _then(_self.copyWith(forAgent: value));
+  });
+}/// Create a copy of SesoriInboxTodo
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$SesoriInboxTodoQuestionCopyWith<$Res>? get question {
+    if (_self.question == null) {
+    return null;
+  }
+
+  return $SesoriInboxTodoQuestionCopyWith<$Res>(_self.question!, (value) {
+    return _then(_self.copyWith(question: value));
   });
 }/// Create a copy of SesoriInboxTodo
 /// with the given fields replaced by the non-null parameter values.
@@ -1139,6 +1182,10 @@ SesoriInboxTodoState _$SesoriInboxTodoStateFromJson(
           );
                 case 'cantDo':
           return SesoriInboxTodoCantDo.fromJson(
+            json
+          );
+                case 'withdrawn':
+          return SesoriInboxTodoWithdrawn.fromJson(
             json
           );
         
@@ -1410,6 +1457,338 @@ class _$SesoriInboxTodoCantDoCopyWithImpl<$Res>
   return _then(SesoriInboxTodoCantDo(
 note: null == note ? _self.note : note // ignore: cast_nullable_to_non_nullable
 as String,settledAt: null == settledAt ? _self.settledAt : settledAt // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class SesoriInboxTodoWithdrawn implements SesoriInboxTodoState {
+  const SesoriInboxTodoWithdrawn({required this.reason, required this.settledAt,  String? $type}): $type = $type ?? 'withdrawn';
+  factory SesoriInboxTodoWithdrawn.fromJson(Map<String, dynamic> json) => _$SesoriInboxTodoWithdrawnFromJson(json);
+
+ final  String reason;
+/// UTC milliseconds.
+ final  int settledAt;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+/// Create a copy of SesoriInboxTodoState
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriInboxTodoWithdrawnCopyWith<SesoriInboxTodoWithdrawn> get copyWith => _$SesoriInboxTodoWithdrawnCopyWithImpl<SesoriInboxTodoWithdrawn>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriInboxTodoWithdrawnToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriInboxTodoWithdrawn&&(identical(other.reason, reason) || other.reason == reason)&&(identical(other.settledAt, settledAt) || other.settledAt == settledAt));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,reason,settledAt);
+}
+
+@override
+String toString() {
+    return 'SesoriInboxTodoState.withdrawn(reason: $reason, settledAt: $settledAt)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriInboxTodoWithdrawnCopyWith<$Res> implements $SesoriInboxTodoStateCopyWith<$Res> {
+  factory $SesoriInboxTodoWithdrawnCopyWith(SesoriInboxTodoWithdrawn value, $Res Function(SesoriInboxTodoWithdrawn) _then) = _$SesoriInboxTodoWithdrawnCopyWithImpl;
+@useResult
+$Res call({
+ String reason, int settledAt
+});
+
+
+
+
+}
+/// @nodoc
+class _$SesoriInboxTodoWithdrawnCopyWithImpl<$Res>
+    implements $SesoriInboxTodoWithdrawnCopyWith<$Res> {
+  _$SesoriInboxTodoWithdrawnCopyWithImpl(this._self, this._then);
+
+  final SesoriInboxTodoWithdrawn _self;
+  final $Res Function(SesoriInboxTodoWithdrawn) _then;
+
+/// Create a copy of SesoriInboxTodoState
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? reason = null,Object? settledAt = null,}) {
+  return _then(SesoriInboxTodoWithdrawn(
+reason: null == reason ? _self.reason : reason // ignore: cast_nullable_to_non_nullable
+as String,settledAt: null == settledAt ? _self.settledAt : settledAt // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+
+}
+
+SesoriInboxTodoQuestion _$SesoriInboxTodoQuestionFromJson(
+  Map<String, dynamic> json
+) {
+        switch (json['type']) {
+                  case 'asked':
+          return SesoriInboxTodoQuestionAsked.fromJson(
+            json
+          );
+                case 'answered':
+          return SesoriInboxTodoQuestionAnswered.fromJson(
+            json
+          );
+        
+          default:
+            return SesoriInboxTodoQuestionUnknown.fromJson(
+  json
+);
+        }
+      
+}
+
+/// @nodoc
+mixin _$SesoriInboxTodoQuestion {
+
+
+
+  /// Serializes this SesoriInboxTodoQuestion to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriInboxTodoQuestion);
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'SesoriInboxTodoQuestion()';
+}
+
+
+}
+
+/// @nodoc
+class $SesoriInboxTodoQuestionCopyWith<$Res>  {
+$SesoriInboxTodoQuestionCopyWith(SesoriInboxTodoQuestion _, $Res Function(SesoriInboxTodoQuestion) __);
+}
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class SesoriInboxTodoQuestionUnknown implements SesoriInboxTodoQuestion {
+  const SesoriInboxTodoQuestionUnknown({ String? $type}): $type = $type ?? 'unknown';
+  factory SesoriInboxTodoQuestionUnknown.fromJson(Map<String, dynamic> json) => _$SesoriInboxTodoQuestionUnknownFromJson(json);
+
+
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriInboxTodoQuestionUnknownToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriInboxTodoQuestionUnknown);
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'SesoriInboxTodoQuestion.unknown()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class SesoriInboxTodoQuestionAsked implements SesoriInboxTodoQuestion {
+  const SesoriInboxTodoQuestionAsked({required this.question, required this.askedAt,  String? $type}): $type = $type ?? 'asked';
+  factory SesoriInboxTodoQuestionAsked.fromJson(Map<String, dynamic> json) => _$SesoriInboxTodoQuestionAskedFromJson(json);
+
+ final  String question;
+/// UTC milliseconds.
+ final  int askedAt;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+/// Create a copy of SesoriInboxTodoQuestion
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriInboxTodoQuestionAskedCopyWith<SesoriInboxTodoQuestionAsked> get copyWith => _$SesoriInboxTodoQuestionAskedCopyWithImpl<SesoriInboxTodoQuestionAsked>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriInboxTodoQuestionAskedToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriInboxTodoQuestionAsked&&(identical(other.question, question) || other.question == question)&&(identical(other.askedAt, askedAt) || other.askedAt == askedAt));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,question,askedAt);
+}
+
+@override
+String toString() {
+    return 'SesoriInboxTodoQuestion.asked(question: $question, askedAt: $askedAt)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriInboxTodoQuestionAskedCopyWith<$Res> implements $SesoriInboxTodoQuestionCopyWith<$Res> {
+  factory $SesoriInboxTodoQuestionAskedCopyWith(SesoriInboxTodoQuestionAsked value, $Res Function(SesoriInboxTodoQuestionAsked) _then) = _$SesoriInboxTodoQuestionAskedCopyWithImpl;
+@useResult
+$Res call({
+ String question, int askedAt
+});
+
+
+
+
+}
+/// @nodoc
+class _$SesoriInboxTodoQuestionAskedCopyWithImpl<$Res>
+    implements $SesoriInboxTodoQuestionAskedCopyWith<$Res> {
+  _$SesoriInboxTodoQuestionAskedCopyWithImpl(this._self, this._then);
+
+  final SesoriInboxTodoQuestionAsked _self;
+  final $Res Function(SesoriInboxTodoQuestionAsked) _then;
+
+/// Create a copy of SesoriInboxTodoQuestion
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? question = null,Object? askedAt = null,}) {
+  return _then(SesoriInboxTodoQuestionAsked(
+question: null == question ? _self.question : question // ignore: cast_nullable_to_non_nullable
+as String,askedAt: null == askedAt ? _self.askedAt : askedAt // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class SesoriInboxTodoQuestionAnswered implements SesoriInboxTodoQuestion {
+  const SesoriInboxTodoQuestionAnswered({required this.question, required this.askedAt, required this.reply, required this.answeredAt,  String? $type}): $type = $type ?? 'answered';
+  factory SesoriInboxTodoQuestionAnswered.fromJson(Map<String, dynamic> json) => _$SesoriInboxTodoQuestionAnsweredFromJson(json);
+
+ final  String question;
+/// UTC milliseconds.
+ final  int askedAt;
+ final  String? reply;
+/// UTC milliseconds.
+ final  int answeredAt;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+/// Create a copy of SesoriInboxTodoQuestion
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriInboxTodoQuestionAnsweredCopyWith<SesoriInboxTodoQuestionAnswered> get copyWith => _$SesoriInboxTodoQuestionAnsweredCopyWithImpl<SesoriInboxTodoQuestionAnswered>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriInboxTodoQuestionAnsweredToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriInboxTodoQuestionAnswered&&(identical(other.question, question) || other.question == question)&&(identical(other.askedAt, askedAt) || other.askedAt == askedAt)&&(identical(other.reply, reply) || other.reply == reply)&&(identical(other.answeredAt, answeredAt) || other.answeredAt == answeredAt));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,question,askedAt,reply,answeredAt);
+}
+
+@override
+String toString() {
+    return 'SesoriInboxTodoQuestion.answered(question: $question, askedAt: $askedAt, reply: $reply, answeredAt: $answeredAt)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriInboxTodoQuestionAnsweredCopyWith<$Res> implements $SesoriInboxTodoQuestionCopyWith<$Res> {
+  factory $SesoriInboxTodoQuestionAnsweredCopyWith(SesoriInboxTodoQuestionAnswered value, $Res Function(SesoriInboxTodoQuestionAnswered) _then) = _$SesoriInboxTodoQuestionAnsweredCopyWithImpl;
+@useResult
+$Res call({
+ String question, int askedAt, String? reply, int answeredAt
+});
+
+
+
+
+}
+/// @nodoc
+class _$SesoriInboxTodoQuestionAnsweredCopyWithImpl<$Res>
+    implements $SesoriInboxTodoQuestionAnsweredCopyWith<$Res> {
+  _$SesoriInboxTodoQuestionAnsweredCopyWithImpl(this._self, this._then);
+
+  final SesoriInboxTodoQuestionAnswered _self;
+  final $Res Function(SesoriInboxTodoQuestionAnswered) _then;
+
+/// Create a copy of SesoriInboxTodoQuestion
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? question = null,Object? askedAt = null,Object? reply = freezed,Object? answeredAt = null,}) {
+  return _then(SesoriInboxTodoQuestionAnswered(
+question: null == question ? _self.question : question // ignore: cast_nullable_to_non_nullable
+as String,askedAt: null == askedAt ? _self.askedAt : askedAt // ignore: cast_nullable_to_non_nullable
+as int,reply: freezed == reply ? _self.reply : reply // ignore: cast_nullable_to_non_nullable
+as String?,answeredAt: null == answeredAt ? _self.answeredAt : answeredAt // ignore: cast_nullable_to_non_nullable
 as int,
   ));
 }
@@ -2024,6 +2403,150 @@ $SesoriTodoOutcomeCopyWith<$Res> get outcome {
     return _then(_self.copyWith(outcome: value));
   });
 }
+}
+
+
+/// @nodoc
+mixin _$AskTodoRequest {
+
+ String get todoId; String get question;
+/// Create a copy of AskTodoRequest
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$AskTodoRequestCopyWith<AskTodoRequest> get copyWith => _$AskTodoRequestCopyWithImpl<AskTodoRequest>(this as AskTodoRequest, _$identity);
+
+  /// Serializes this AskTodoRequest to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as AskTodoRequest;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AskTodoRequest&&(identical(other.todoId, _this.todoId) || other.todoId == _this.todoId)&&(identical(other.question, _this.question) || other.question == _this.question));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as AskTodoRequest;
+  return Object.hash(runtimeType,_this.todoId,_this.question);
+}
+
+@override
+String toString() {
+  final _this = this as AskTodoRequest;
+  return 'AskTodoRequest(todoId: ${_this.todoId}, question: ${_this.question})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $AskTodoRequestCopyWith<$Res>  {
+  factory $AskTodoRequestCopyWith(AskTodoRequest value, $Res Function(AskTodoRequest) _then) = _$AskTodoRequestCopyWithImpl;
+@useResult
+$Res call({
+ String todoId, String question
+});
+
+
+
+
+}
+/// @nodoc
+class _$AskTodoRequestCopyWithImpl<$Res>
+    implements $AskTodoRequestCopyWith<$Res> {
+  _$AskTodoRequestCopyWithImpl(this._self, this._then);
+
+  final AskTodoRequest _self;
+  final $Res Function(AskTodoRequest) _then;
+
+/// Create a copy of AskTodoRequest
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? todoId = null,Object? question = null,}) {
+  return _then(AskTodoRequest(
+todoId: null == todoId ? _self.todoId : todoId // ignore: cast_nullable_to_non_nullable
+as String,question: null == question ? _self.question : question // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class _AskTodoRequest implements AskTodoRequest {
+  const _AskTodoRequest({required this.todoId, required this.question});
+  factory _AskTodoRequest.fromJson(Map<String, dynamic> json) => _$AskTodoRequestFromJson(json);
+
+@override final  String todoId;
+@override final  String question;
+
+/// Create a copy of AskTodoRequest
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$AskTodoRequestCopyWith<_AskTodoRequest> get copyWith => __$AskTodoRequestCopyWithImpl<_AskTodoRequest>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$AskTodoRequestToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AskTodoRequest&&(identical(other.todoId, todoId) || other.todoId == todoId)&&(identical(other.question, question) || other.question == question));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,todoId,question);
+}
+
+@override
+String toString() {
+    return 'AskTodoRequest(todoId: $todoId, question: $question)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$AskTodoRequestCopyWith<$Res> implements $AskTodoRequestCopyWith<$Res> {
+  factory _$AskTodoRequestCopyWith(_AskTodoRequest value, $Res Function(_AskTodoRequest) _then) = __$AskTodoRequestCopyWithImpl;
+@override @useResult
+$Res call({
+ String todoId, String question
+});
+
+
+
+
+}
+/// @nodoc
+class __$AskTodoRequestCopyWithImpl<$Res>
+    implements _$AskTodoRequestCopyWith<$Res> {
+  __$AskTodoRequestCopyWithImpl(this._self, this._then);
+
+  final _AskTodoRequest _self;
+  final $Res Function(_AskTodoRequest) _then;
+
+/// Create a copy of AskTodoRequest
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? todoId = null,Object? question = null,}) {
+  return _then(_AskTodoRequest(
+todoId: null == todoId ? _self.todoId : todoId // ignore: cast_nullable_to_non_nullable
+as String,question: null == question ? _self.question : question // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
 }
 
 SesoriTodoOutcome _$SesoriTodoOutcomeFromJson(

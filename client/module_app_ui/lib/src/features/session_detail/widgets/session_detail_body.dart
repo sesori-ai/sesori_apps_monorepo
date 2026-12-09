@@ -45,12 +45,11 @@ typedef SessionDetailHeaderBuilder = Widget Function({
 
 /// The session's own actions for the glass bar's menu, built with the page so
 /// More can hide when there are none. [isBusy] is whether the session works
-/// right now; [canFork] whether its menu offers Fork: a top-level session whose harness forks.
+/// right now.
 typedef SessionDetailMenuEntriesBuilder = List<PregoMenuEntry> Function({
   required BuildContext context,
   required Session session,
   required bool isBusy,
-  required bool canFork,
 });
 
 /// A pointer surface's page frame: an opaque header above the transcript
@@ -140,10 +139,6 @@ class const SessionDetailBody({
   /// Additional glass-bar actions for a root session. Continuation controls are
   /// shared here; a page frame composes its own header and menu instead.
   required final SessionDetailMenuEntriesBuilder? menuEntriesBuilder,
-
-  /// Whether the transcript offers Fork from here. False on Sesori's chat:
-  /// in 2.0 each agent has one conversation.
-  required final bool offersFork,
 }) extends StatefulWidget {
   @override
   State<SessionDetailBody> createState() => _SessionDetailBodyState();
@@ -864,7 +859,6 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
         context: context,
         session: session,
         isBusy: isBusy,
-        canFork: state is SessionDetailLoaded && state.forksMessages,
       ),
       _ => const <PregoMenuEntry>[],
     };
@@ -1090,7 +1084,6 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
                 currentPromptId: _currentPromptId,
                 jumpNotifier: _jumpNotifier,
                 onPinchIn: _openPromptsFromPinch,
-                offersFork: widget.offersFork,
               )
             : SessionDetailLoadedView.interactive(
                 projectId: widget.projectId,
@@ -1104,7 +1097,6 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
                 currentPromptId: _currentPromptId,
                 jumpNotifier: _jumpNotifier,
                 onPinchIn: _openPromptsFromPinch,
-                offersFork: widget.offersFork,
               ),
       SessionDetailHarnessUnavailable(
         :final interaction,

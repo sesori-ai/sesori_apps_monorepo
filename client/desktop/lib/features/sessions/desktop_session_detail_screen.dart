@@ -47,7 +47,7 @@ class const DesktopSessionDetailScreen({
   required final AppRouteDef expectedDetailRoute,
 
   /// False where the page around the session has its own toolbar, such as
-  /// Sesori's home around its chat, which also offers no Fork from here.
+  /// Sesori's home around its chat.
   required final bool hasToolbar,
 }) extends StatelessWidget {
   @override
@@ -234,8 +234,6 @@ class const DesktopSessionDetailView({
                   headerBuilder: hasToolbar ? _buildToolbar : _noToolbar,
                 ),
                 menuEntriesBuilder: null,
-                // Only Sesori's chat drops the toolbar, and 2.0 forks nothing.
-                offersFork: hasToolbar,
               ),
               panel,
             ],
@@ -377,7 +375,6 @@ class const DesktopSessionDetailView({
                       actions: context.read<SessionActionsCubit>(),
                       session: session,
                       isRunning: isBusy,
-                      canFork: context.read<SessionActionsCubit>().canFork(session: session),
                       readEntry: const SessionReadMenuNone(),
                       archivesAlongside: const [],
                       surfaceEntries: [

@@ -4,6 +4,7 @@ import "package:sesori_shared/sesori_shared.dart"
         SesoriInboxPage,
         SesoriInboxPageState,
         SesoriInboxTodo,
+        SesoriInboxTodoQuestion,
         SesoriInboxTodoState,
         SesoriTodoCantDo,
         SesoriTodoDone,
@@ -48,9 +49,25 @@ extension TodoMapper on Todo {
     id: id,
     title: title,
     details: details,
+    summary: summary,
     priority: priority,
     forAgent: forAgent,
     createdAt: createdAt.millisecondsSinceEpoch,
+    updatedAt: updatedAt?.millisecondsSinceEpoch,
+    question: switch (question) {
+      TodoQuestionOpen(:final text, :final askedAt) => SesoriInboxTodoQuestion.asked(
+        question: text,
+        askedAt: askedAt.millisecondsSinceEpoch,
+      ),
+      TodoQuestionAnswered(:final text, :final askedAt, :final reply, :final answeredAt) =>
+        SesoriInboxTodoQuestion.answered(
+          question: text,
+          askedAt: askedAt.millisecondsSinceEpoch,
+          reply: reply,
+          answeredAt: answeredAt.millisecondsSinceEpoch,
+        ),
+      null => null,
+    },
     state: switch (state) {
       TodoOpen() => const SesoriInboxTodoState.open(),
       TodoDone(:final note, :final settledAt) => SesoriInboxTodoState.done(
@@ -59,6 +76,10 @@ extension TodoMapper on Todo {
       ),
       TodoCantDo(:final note, :final settledAt) => SesoriInboxTodoState.cantDo(
         note: note,
+        settledAt: settledAt.millisecondsSinceEpoch,
+      ),
+      TodoWithdrawn(:final reason, :final settledAt) => SesoriInboxTodoState.withdrawn(
+        reason: reason,
         settledAt: settledAt.millisecondsSinceEpoch,
       ),
     },

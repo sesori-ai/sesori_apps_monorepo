@@ -354,11 +354,38 @@ sealed class FileTodoArguments with _$FileTodoArguments {
   const factory({
     required String title,
     required String details,
+    required String? summary,
     @Default(SesoriInboxPriority.normal) SesoriInboxPriority priority,
     @JsonKey(name: "for_agent") required String? forAgent,
   }) = _FileTodoArguments;
 
   factory fromJson(Map<String, dynamic> json) => _$FileTodoArgumentsFromJson(json);
+}
+
+@Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
+sealed class UpdateTodoArguments with _$UpdateTodoArguments {
+  @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+  const factory({
+    @JsonKey(name: "todo_id") required String todoId,
+    required String? details,
+    @JsonKey(name: "append_details") required String? appendDetails,
+    required String? summary,
+    required String? reply,
+    @JsonKey(name: "question_revision") required int? questionRevision,
+  }) = _UpdateTodoArguments;
+
+  factory fromJson(Map<String, dynamic> json) => _$UpdateTodoArgumentsFromJson(json);
+}
+
+@Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
+sealed class WithdrawTodoArguments with _$WithdrawTodoArguments {
+  @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+  const factory({
+    @JsonKey(name: "todo_id") required String todoId,
+    required String reason,
+  }) = _WithdrawTodoArguments;
+
+  factory fromJson(Map<String, dynamic> json) => _$WithdrawTodoArgumentsFromJson(json);
 }
 
 /// A `model` argument, `provider/model`; the model id may itself contain
