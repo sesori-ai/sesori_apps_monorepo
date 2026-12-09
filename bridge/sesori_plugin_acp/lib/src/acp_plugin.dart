@@ -133,9 +133,14 @@ abstract class AcpPlugin({
   /// never re-mints a token, unless [releaseSession] asked for a fresh one.
   final Map<String, SesoriMcpLaunch> _sesoriMcpLaunches = {};
 
-  /// Sessions [releaseSession] let go of: each stays resident, but its next
-  /// turn loads it again with a freshly minted launch.
-  final Set<String> _sesoriReloads = {};
+  /// Sessions [releaseSession] owes a reload, with the launch minted for it
+  /// (null while agent tools are off). Each stays resident; the launch is
+  /// minted once per owed reload and reused by every retry until a load
+  /// carries it.
+  final Map<String, SesoriMcpLaunch?> _sesoriReloads = {};
+
+  /// How long [releaseSession] waits for its reload before answering kept.
+  static const Duration _releaseReloadWait = Duration(minutes: 1);
 
   // Cold-recovery fallbacks must never block a later repository-backed prime.
   final Map<String, String> _recoveredSessionDirectories = {};
@@ -1444,7 +1449,6 @@ abstract class AcpPlugin({
     } else if (!_sesoriMcpLaunches.containsKey(sessionId)) {
       return PluginSessionRelease.notHeld;
     }
-    _sesoriReloads.add(sessionId);
     final AcpStdioClient client;
     try {
       client = await _connectedClient();
@@ -1452,13 +1456,27 @@ abstract class AcpPlugin({
       Log.w("[$id] could not reach the agent to reload $sessionId with Sesori's tools", error, stack);
       return PluginSessionRelease.kept;
     }
+    // A prompt sent while the agent connected would put the reload behind its
+    // whole turn; checked after the last await, so the chaining below sees
+    // the same state.
+    if (_isSessionWorking(sessionId: sessionId) || childSessionTracker.hasActiveWorkForRoot(sessionId: sessionId)) {
+      return PluginSessionRelease.kept;
+    }
+    _sesoriReloads.putIfAbsent(sessionId, () => _mintLaunch(sessionId: sessionId));
     final state = _turnStates.putIfAbsent(sessionId, _SessionTurnState.new);
     final reload = state.tail.then((_) => _ensureResident(client: client, sessionId: sessionId));
     state.tail = reload.then<void>((_) {}, onError: (Object _) {});
-    if (await reload == null) return PluginSessionRelease.released;
+    final String? failure;
+    try {
+      failure = await reload.timeout(_releaseReloadWait);
+    } on TimeoutException {
+      Log.w("[$id] the reload of $sessionId with Sesori's tools is still running; keeping it for now");
+      return PluginSessionRelease.kept;
+    }
+    if (failure == null) return PluginSessionRelease.released;
     // A load the agent refused for good cleared the mark; one that failed for
     // now left it for the next attempt.
-    return _sesoriReloads.contains(sessionId) ? PluginSessionRelease.kept : PluginSessionRelease.notHeld;
+    return _sesoriReloads.containsKey(sessionId) ? PluginSessionRelease.kept : PluginSessionRelease.notHeld;
   }
 
   @override
@@ -1626,11 +1644,25 @@ abstract class AcpPlugin({
   /// that reload fails, rather than run on the agent's old tool list; a
   /// transient failure loads again next turn.
   Future<String?> _ensureResident({required AcpStdioClient client, required String sessionId}) async {
-    final refreshing = _sesoriReloads.contains(sessionId);
+    final refreshing = _sesoriReloads.containsKey(sessionId);
     if (_residentSessions.contains(sessionId) && !refreshing) return null;
     final message = await _loadResident(client: client, sessionId: sessionId);
-    if (message != null || !refreshing || !_sesoriReloads.contains(sessionId)) return message;
+    if (message != null || !refreshing || !_sesoriReloads.containsKey(sessionId)) return message;
     return _sesoriReloadFailedMessage;
+  }
+
+  /// [_ensureResident] for a turn. A session the live process still holds
+  /// runs the turn on its old tools when the reload [releaseSession] owed it
+  /// fails: the turn may be the takeover notice the bridge sends anyway once
+  /// it stops waiting, and failing it would lose the notice. A later release
+  /// tries again.
+  Future<String?> _ensureResidentForTurn({required AcpStdioClient client, required String sessionId}) async {
+    final refreshing = _sesoriReloads.containsKey(sessionId);
+    final message = await _ensureResident(client: client, sessionId: sessionId);
+    if (message == null || !refreshing || !_residentSessions.contains(sessionId)) return message;
+    Log.w("[$id] running a turn of $sessionId on the tools it had: its reload with Sesori's tools failed");
+    _sesoriReloads.remove(sessionId);
+    return null;
   }
 
   static const String _sesoriReloadFailedMessage =
@@ -1644,7 +1676,7 @@ abstract class AcpPlugin({
   Future<String?> _loadResident({required AcpStdioClient client, required String sessionId}) async {
     // An agent that cannot reload a session cannot refresh its tools either:
     // fail the turn [releaseSession] reloads for once, then carry on.
-    final refreshing = _sesoriReloads.contains(sessionId);
+    final refreshing = _sesoriReloads.containsKey(sessionId);
     final loadSupported = _initResult?.agentCapabilities.loadSession ?? false;
     final resumeSupported = _initResult?.agentCapabilities.resumeSession ?? false;
     if (!loadSupported && !resumeSupported) {
@@ -1670,6 +1702,7 @@ abstract class AcpPlugin({
     }
     _suppressedSessions.add(sessionId);
     _suppressedReplayCounts.remove(sessionId);
+    final turnState = _turnStates[sessionId];
     try {
       final result = await _loadOnLiveProcess(client: client, sessionId: sessionId, refreshing: refreshing);
       // A resume load: capture the catalog + this session's own model, but do
@@ -1677,6 +1710,7 @@ abstract class AcpPlugin({
       captureSessionConfig(result, sessionId: sessionId, fromNewSession: false);
       // Keep suppressing until the (post-response) replay stream goes quiet.
       await _drainReplay(() => _suppressedReplayCounts[sessionId] ?? 0);
+      if (await _deletedDuringLoad(client: client, sessionId: sessionId, turnState: turnState)) return null;
       _markResident(sessionId: sessionId);
     } on AcpRpcException catch (error, stack) {
       if (error.code == -32601 || error.code == -32602) {
@@ -1703,11 +1737,11 @@ abstract class AcpPlugin({
   }
 
   /// The `session/load` of [_loadResident]. When [refreshing] a session the
-  /// live process still holds, an agent that refuses to load it again (GitHub
-  /// Copilot answers "already loaded") gets it closed and loaded once more,
-  /// with the same fresh launch. This runs inside the session's serialized
-  /// turn, before its prompt, and the session stays in [_residentSessions]
-  /// meanwhile. It runs chained on the session's turns (a turn's own load, or
+  /// live process still holds, an agent that refuses to load it again because
+  /// it is already loaded (GitHub Copilot, -32602) gets it closed and loaded
+  /// once more, with the same fresh launch; any other failure is left to the
+  /// caller. Once closed, the session is no longer resident until a load
+  /// succeeds. It runs chained on the session's turns (a turn's own load, or
   /// [releaseSession]'s), so no prompt is in flight for a Stop to reach, and a
   /// live-process history read, chained the same way, waits for it; other
   /// agents read history on the short-lived history process.
@@ -1730,9 +1764,21 @@ abstract class AcpPlugin({
     try {
       return await load();
     } on AcpRpcException catch (error, stack) {
+      if (error.code != -32602 || !error.message.toLowerCase().contains("already loaded")) rethrow;
       Log.w("[$id] reload of held session $sessionId refused; closing it and loading again", error, stack);
+    }
+    // Failures from here on are never a load the agent refuses for good, so
+    // they leave the session to load again rather than marked resident.
+    try {
       await api.closeSession(sessionId: sessionId, timeout: AcpAgentApi.defaultRequestTimeout);
+    } on Object catch (error, stack) {
+      Error.throwWithStackTrace(_ReloadAfterCloseException(cause: error), stack);
+    }
+    _residentSessions.remove(sessionId);
+    try {
       return await load();
+    } on Object catch (error, stack) {
+      Error.throwWithStackTrace(_ReloadAfterCloseException(cause: error), stack);
     }
   }
 
@@ -1744,7 +1790,7 @@ abstract class AcpPlugin({
   /// path: resident on success or on a permanently unsupported RPC; transient
   /// failures retry on the next turn.
   Future<String?> _resumeResident({required AcpStdioClient client, required String sessionId}) async {
-    final refreshing = _sesoriReloads.contains(sessionId);
+    final refreshing = _sesoriReloads.containsKey(sessionId);
     try {
       final result = await AcpAgentApi(client: client).resumeSession(
         sessionId: sessionId,
@@ -1773,6 +1819,27 @@ abstract class AcpPlugin({
     return null;
   }
 
+  /// Whether [sessionId] was deleted while a load chained on [turnState] ran:
+  /// [deleteSession] drops the turn state and, finding the session not yet
+  /// resident again, may not close it, so this closes it on the agent instead
+  /// of marking it resident.
+  Future<bool> _deletedDuringLoad({
+    required AcpStdioClient client,
+    required String sessionId,
+    required _SessionTurnState? turnState,
+  }) async {
+    if (turnState == null || identical(_turnStates[sessionId], turnState)) return false;
+    if (_initResult?.agentCapabilities.closeSession ?? false) {
+      try {
+        await AcpAgentApi(client: client)
+            .closeSession(sessionId: sessionId, timeout: AcpAgentApi.defaultRequestTimeout);
+      } on Object catch (error, stack) {
+        Log.w("[$id] could not close $sessionId, deleted while it loaded", error, stack);
+      }
+    }
+    return true;
+  }
+
   /// Marks [sessionId] resident after a load or resume, which also carried
   /// any fresh launch [releaseSession] asked for.
   void _markResident({required String sessionId}) {
@@ -1784,16 +1851,29 @@ abstract class AcpPlugin({
   /// the one it already has, or a launch minted and bound now. Null when this
   /// harness takes no Sesori server or the user turned agent tools off.
   SesoriMcpLaunch? _sesoriMcpLaunchFor({required String sessionId}) {
-    final existing = _sesoriMcpLaunches[sessionId];
-    if (existing != null && !_sesoriReloads.contains(sessionId)) return existing;
-    final sesoriMcp = _sesoriMcp;
-    final launch = sesoriMcp?.mint();
-    if (sesoriMcp == null || launch == null) {
+    final SesoriMcpLaunch? launch;
+    if (_sesoriReloads.containsKey(sessionId)) {
+      launch = _sesoriReloads[sessionId];
+    } else if (_sesoriMcpLaunches[sessionId] case final existing?) {
+      return existing;
+    } else {
+      launch = _mintLaunch(sessionId: sessionId);
+    }
+    if (launch == null) {
       _sesoriMcpLaunches.remove(sessionId);
       return null;
     }
-    sesoriMcp.bind(launch: launch, backendSessionId: sessionId);
     return _sesoriMcpLaunches[sessionId] = launch;
+  }
+
+  /// A launch minted and bound to [sessionId] now, or null when this harness
+  /// takes no Sesori server or the user turned agent tools off.
+  SesoriMcpLaunch? _mintLaunch({required String sessionId}) {
+    final sesoriMcp = _sesoriMcp;
+    final launch = sesoriMcp?.mint();
+    if (sesoriMcp == null || launch == null) return null;
+    sesoriMcp.bind(launch: launch, backendSessionId: sessionId);
+    return launch;
   }
 
   /// Queues a prompt turn on [sessionId]'s serialization chain. Accepted
@@ -1919,7 +1999,7 @@ abstract class AcpPlugin({
       _finishTurn(sessionId: sessionId, state: state, turn: turn, failed: false, refused: false);
       return;
     }
-    final unrestorableMessage = await _ensureResident(client: client, sessionId: sessionId);
+    final unrestorableMessage = await _ensureResidentForTurn(client: client, sessionId: sessionId);
     if (_turnWasCancelled(state: state, expectedGeneration: expectedGeneration, turn: turn)) {
       _finishTurn(sessionId: sessionId, state: state, turn: turn, failed: false, refused: false);
       return;
@@ -3260,3 +3340,10 @@ class const _TurnSelection({
   required final PluginSessionVariant? variant,
   required final String? agent,
 });
+
+/// A held session's reload failed after the session was closed for it, so it
+/// is no longer loaded on the agent: never a refusal that marks it resident.
+final class _ReloadAfterCloseException({required final Object cause}) implements Exception {
+  @override
+  String toString() => "Reload after close failed: $cause";
+}

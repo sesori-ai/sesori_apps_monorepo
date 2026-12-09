@@ -322,45 +322,141 @@ void main() {
       },
     );
 
+    void failLoad(Map<String, dynamic> load, {int code = -32000, String message = "busy"}) => live().emit({
+      "jsonrpc": "2.0",
+      "id": load["id"],
+      "error": {"code": code, "message": message},
+    });
+
+    const closeCapable = {
+      "loadSession": true,
+      "sessionCapabilities": {"close": <String, dynamic>{}},
+    };
+
+    test("a failed reload answers kept, and the next release retries it with the same launch", () async {
+      plugin = buildPlugin(replaysOnLiveProcess: false);
+      await connect(capabilities: closeCapable);
+      await create("s1");
+
+      final releasing = plugin.releaseSession(sessionId: "s1");
+      failLoad(await waitForFrame(live, "session/load"));
+      expect(await releasing, PluginSessionRelease.kept);
+      // A transient failure is no "already loaded" refusal: nothing is closed.
+      expect(written("session/close"), isEmpty);
+
+      final releasingAgain = plugin.releaseSession(sessionId: "s1");
+      await untilWritten("session/load", 2);
+      final params = await respond(live, "session/load", {"sessionId": "s1"});
+      expect(await releasingAgain, PluginSessionRelease.released);
+      expect(params["mcpServers"], [httpServer("token-2")]);
+      expect(access.minted, 2);
+    });
+
     test(
-      "a failed reload keeps the session, fails a turn sent meanwhile, and the next release loads again",
+      "a turn racing an in-flight reload waits for it, and runs on the old tools when the reload keeps failing",
       () async {
         plugin = buildPlugin(replaysOnLiveProcess: false);
         await connect();
         await create("s1");
-        void refuseLoad(Map<String, dynamic> load) => live().emit({
-          "jsonrpc": "2.0",
-          "id": load["id"],
-          "error": {"code": -32000, "message": "busy"},
-        });
 
         final releasing = plugin.releaseSession(sessionId: "s1");
-        refuseLoad(await waitForFrame(live, "session/load"));
-        // Kept, so the takeover notice waits and tries again.
+        final first = await waitForFrame(live, "session/load");
+        // The bridge gave up waiting and sends the takeover notice anyway.
+        final notice = prompt(sessionId: "s1", promptId: "notice");
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        expect(written("session/prompt"), isEmpty);
+        failLoad(first);
         expect(await releasing, PluginSessionRelease.kept);
 
-        // A user turn meanwhile still owes the reload; it fails rather than
-        // run on the old tools.
-        final first = prompt(sessionId: "s1", promptId: "prompt-1");
+        // The notice's turn tries the owed reload once more, with the same launch.
         await untilWritten("session/load", 2);
-        refuseLoad(written("session/load").last);
-        await first;
-        // Let the failed turn settle; sendPrompt returns once it is queued.
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-        expect(written("session/prompt"), isEmpty);
-
-        final releasingAgain = plugin.releaseSession(sessionId: "s1");
-        await untilWritten("session/load", 3);
-        final params = await respond(live, "session/load", {"sessionId": "s1"});
-        expect(await releasingAgain, PluginSessionRelease.released);
-        expect(params["mcpServers"], [httpServer("token-4")]);
-
-        final notice = prompt(sessionId: "s1", promptId: "notice");
+        expect((written("session/load").last["params"] as Map)["mcpServers"], [httpServer("token-2")]);
+        failLoad(written("session/load").last);
         await respond(live, "session/prompt", {"stopReason": "end_turn"});
         await notice;
-        expect(written("session/load"), hasLength(3));
+        expect(written("session/prompt"), hasLength(1));
+
+        // That turn dropped the owed reload, so the next turn runs as before.
+        final next = prompt(sessionId: "s1", promptId: "prompt-2");
+        await untilWritten("session/prompt", 2);
+        await respond(live, "session/prompt", {"stopReason": "end_turn"});
+        await next;
+        expect(written("session/load"), hasLength(2));
       },
     );
+
+    test("a release that finds work started while it reached the agent answers kept without a reload", () async {
+      plugin = buildPlugin(replaysOnLiveProcess: false);
+      await connect();
+      await create("s1");
+
+      final releasing = plugin.releaseSession(sessionId: "s1");
+      plugin.childSessionTracker.spawn(
+        sessionId: "s1",
+        spawn: const AcpChildSpawn(
+          childSessionId: "c1",
+          description: "Thing",
+          agent: "worker",
+          prompt: "Do it",
+          isBackground: true,
+        ),
+        directory: "/repo",
+      );
+
+      expect(await releasing, PluginSessionRelease.kept);
+      expect(written("session/load"), isEmpty);
+    });
+
+    test("a load that fails after the close leaves the session to load again rather than resident", () async {
+      plugin = buildPlugin(replaysOnLiveProcess: false);
+      await connect(capabilities: closeCapable);
+      await create("s1");
+
+      final releasing = plugin.releaseSession(sessionId: "s1");
+      failLoad(await waitForFrame(live, "session/load"), code: -32602, message: "Session s1 is already loaded");
+      await respond(live, "session/close", {});
+      await untilWritten("session/load", 2);
+      failLoad(written("session/load").last, code: -32602, message: "Invalid params");
+      expect(await releasing, PluginSessionRelease.kept);
+
+      // Not resident, so the next turn loads it before its prompt.
+      final sending = prompt(sessionId: "s1", promptId: "prompt-1");
+      await untilWritten("session/load", 3);
+      await respond(live, "session/load", {"sessionId": "s1"});
+      await respond(live, "session/prompt", {"stopReason": "end_turn"});
+      await sending;
+      expect(live().written.map((frame) => frame["method"]).where((m) => m != null).toList(), [
+        "initialize",
+        "session/new",
+        "session/load",
+        "session/close",
+        "session/load",
+        "session/load",
+        "session/prompt",
+      ]);
+    });
+
+    test("a session deleted while its reload runs is closed again, not brought back", () async {
+      plugin = buildPlugin(replaysOnLiveProcess: false);
+      await connect(capabilities: closeCapable);
+      await create("s1");
+
+      final releasing = plugin.releaseSession(sessionId: "s1");
+      final load = await waitForFrame(live, "session/load");
+      final deleting = plugin.deleteSession("s1");
+      await respond(live, "session/close", {});
+      await deleting;
+      live().emit({
+        "jsonrpc": "2.0",
+        "id": load["id"],
+        "result": {"sessionId": "s1"},
+      });
+      await untilWritten("session/close", 2);
+      live().emit({"jsonrpc": "2.0", "id": written("session/close").last["id"], "result": <String, dynamic>{}});
+      await releasing;
+
+      expect(written("session/close"), hasLength(2));
+    });
 
     test(
       "an agent that refuses to reload a session it holds gets it closed, then loaded again with the fresh launch",

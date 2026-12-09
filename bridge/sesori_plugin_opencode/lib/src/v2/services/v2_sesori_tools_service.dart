@@ -66,7 +66,14 @@ class V2SesoriToolsService({
   /// takeover notice tries again and this picks up where it left off;
   /// [PluginSessionRelease.notHeld] when the folder's socket already listed
   /// the agent tools, or the folder has none.
-  Future<PluginSessionRelease> releaseFor({required String directory}) async {
+  ///
+  /// Closing a socket drops the Sesori tool calls every session of the folder
+  /// makes through it, so a socket with a call in flight, or a folder where
+  /// [folderBusy] says a session has a turn running, is kept instead.
+  Future<PluginSessionRelease> releaseFor({
+    required String directory,
+    required Future<bool> Function() folderBusy,
+  }) async {
     final folder = _folders[directory];
     if (_disposed || folder == null) return PluginSessionRelease.notHeld;
     if (folder.link case _Open(:final carriesAgentTools, :final toolsListed) when carriesAgentTools && toolsListed) {
@@ -76,11 +83,14 @@ class V2SesoriToolsService({
     // sockets under one server name.
     if (folder.link case _Connecting(:final listed)) await _bounded(listed.future);
     if (!identical(_folders[directory], folder)) return PluginSessionRelease.notHeld;
-    switch (folder.link) {
+    final link = folder.link;
+    switch (link) {
       // A socket minted without the agent tools, or whose listing the bridge
       // did not answer, is reopened.
       case _Open(:final socket, :final carriesAgentTools, :final listed, :final toolsListed)
           when !carriesAgentTools || (listed.isCompleted && !toolsListed):
+        if (folder.callsInFlight > 0 || await folderBusy()) return PluginSessionRelease.kept;
+        if (!identical(folder.link, link) || folder.callsInFlight > 0) return PluginSessionRelease.kept;
         // Activity during the close waits for the new socket instead of
         // opening one beside the old.
         final swapping = _Connecting(listed: Completer<void>());
@@ -210,8 +220,13 @@ class V2SesoriToolsService({
     var answered = true;
     switch (request) {
       case V2ClientMcpSessionCall():
-        _folders[directory]?.lastActive = DateTime.now();
-        reply = await _sessionCall(request: request);
+        final folder = _folders[directory]?..lastActive = DateTime.now();
+        folder?.callsInFlight++;
+        try {
+          reply = await _sessionCall(request: request);
+        } finally {
+          folder?.callsInFlight--;
+        }
       case V2ClientMcpUnattributedCall():
         reply = _repository.toolError(request: request, text: "Sesori's tools work only inside an OpenCode session.");
       case V2ClientMcpListing() || V2ClientMcpOtherRequest():
@@ -288,6 +303,9 @@ class V2SesoriToolsService({
 
 final class _Folder() {
   DateTime lastActive = DateTime.now();
+
+  /// Sesori tool calls the folder's socket is relaying now.
+  int callsInFlight = 0;
   _Link link = _Closed(retryAt: DateTime.now());
 }
 

@@ -170,21 +170,26 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   again on the same process with a freshly minted token before it answers, so the agent reconnects the session's
   servers and lists the tools anew, and the notice's turn runs on them. The new token is what triggers it: on a
   same-config load Oh My Pi reuses its on-disk tool cache and Grok keeps the old server. GitHub Copilot refuses to load
-  a session it already holds ("already loaded"), so when that reload is refused on an agent that advertises
-  `session/close`, the plugin closes the session and loads it once more with the same fresh token. The reload is
+  a session it already holds (-32602 "already loaded"), so on exactly that refusal, on an agent that advertises
+  `session/close`, the plugin closes the session and loads it once more with the same fresh token; a load that fails
+  after the close leaves the session non-resident, so its next turn loads it again. The reload is
   chained on the session's turns, so no prompt is in flight for a Stop to reach and a live-process history read (Oh
   My Pi) waits for it; the other ACP agents read history on the short-lived history process. The old token stays
-  valid, bound to the same session, until the bridge stops. A reload that fails for now answers `kept`, so the notice
-  waits and tries again; a user turn sent meanwhile loads again first and fails with an error card if that load fails
-  too, rather than run on the old tools. An agent that rejects `session/load` outright answers `notHeld` and runs
-  turns as before. A session with a turn running or queued, an autonomous turn, a question waiting for an answer, or a
+  valid, bound to the same session, until the bridge stops. The token is minted once per owed reload and reused by
+  every retry until a load carries it. A reload that fails for now, or still runs after a minute, answers `kept`, so
+  the notice waits and tries again. A turn sent while the reload is owed (a user turn, or the notice the bridge sends
+  anyway once it stops waiting) loads again first and, if that fails, runs on the old tools with a warning in the log
+  rather than fail, so the notice is never lost. An agent that rejects `session/load` outright answers `notHeld` and
+  runs turns as before. A session deleted while its reload runs is closed on the agent again and not marked resident. A session with a turn running or queued, an autonomous turn, a question waiting for an answer, or a
   sub-agent still working answers `kept`; a harness that takes no Sesori server (Antigravity, Cursor, DeepSeek,
   Hermes), an agent that can neither load nor resume a session, and a session the process never activated answer
   `notHeld`.
   OpenCode v2 lists Sesori's tools per folder on an unbound grant, which carries the agent tools when Sesori already
   had a profile as it was minted, and checks each call against its root session's own grant. So it answers `notHeld`
   unless the folder's socket was opened before the first profile existed (the upgrade path: a 1.x bridge with folders
-  open sets Sesori up), or OpenCode's listing on it got no answer from the bridge. Then it closes that socket and
+  open sets Sesori up), or OpenCode's listing on it got no answer from the bridge. While that socket relays a Sesori
+  tool call, or any session of its folder has a turn running, it answers `kept`, since closing the socket would drop
+  their calls. Otherwise it closes that socket and
   opens one on a fresh grant, after letting any connect in flight settle for up to the attach wait; activity during
   the swap waits for the new socket, so the folder never holds two. A folder whose socket failed connects again at
   once instead of after its backoff. Either way it answers `released` once the bridge has answered OpenCode's listing
@@ -192,8 +197,7 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   lookup fails; each later try picks up from the folder's state, so the notice keeps waiting until a listing
   succeeds. A session OpenCode no longer has answers `notHeld`. The session's own call grant, cached per root session,
   is dropped when it was minted before the first profile, since a bound grant keeps only the groups it was minted
-  with; its next tool call mints and binds a fresh one. A Sesori tool call another session of that folder has in flight during the
-  swap may fail. v1 takes no Sesori tools. A process that holds work (a turn, an abort, a ScheduleWakeup, a queued prompt, a background terminal), a
+  with; its next tool call mints and binds a fresh one. v1 takes no Sesori tools. A process that holds work (a turn, an abort, a ScheduleWakeup, a queued prompt, a background terminal), a
   refused Codex unsubscribe and a Codex before 0.140 (no background-terminal list) answer `kept`: the notice then
   waits and tries the release again at each of the session's idles. After 5 tries or 10 minutes, counted over every
   try of a dropped and retried delivery, it goes out anyway with a warning in the log, and the bridge releases the

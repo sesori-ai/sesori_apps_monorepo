@@ -25,6 +25,8 @@ import "package:test/test.dart";
 const _directory = "/fixture/project";
 const _other = "/fixture/other";
 
+Future<bool> _idle() async => false;
+
 void main() {
   late _Fixture fixture;
   late _RecordingAccess access;
@@ -63,7 +65,7 @@ void main() {
       final old = fixture.sockets.single;
       access.agentTools = true;
 
-      expect(await service.releaseFor(directory: _directory), PluginSessionRelease.released);
+      expect(await service.releaseFor(directory: _directory, folderBusy: _idle), PluginSessionRelease.released);
 
       await old.closed.timeout(const Duration(seconds: 5));
       expect(fixture.sockets, hasLength(2));
@@ -76,7 +78,7 @@ void main() {
       service.touch(directory: _directory);
       access.agentTools = true;
 
-      expect(await service.releaseFor(directory: _directory), PluginSessionRelease.released);
+      expect(await service.releaseFor(directory: _directory, folderBusy: _idle), PluginSessionRelease.released);
 
       expect(fixture.sockets, hasLength(2));
       await fixture.sockets.first.closed.timeout(const Duration(seconds: 5));
@@ -88,7 +90,7 @@ void main() {
       await service.attach(directory: _directory);
       access.agentTools = true;
 
-      final releasing = service.releaseFor(directory: _directory);
+      final releasing = service.releaseFor(directory: _directory, folderBusy: _idle);
       await Future<void>.delayed(Duration.zero);
       service.touch(directory: _directory);
       await service.attach(directory: _directory);
@@ -104,7 +106,7 @@ void main() {
       expect(fixture.sockets, isEmpty);
       fixture.refuseSockets = false;
 
-      expect(await service.releaseFor(directory: _directory), PluginSessionRelease.released);
+      expect(await service.releaseFor(directory: _directory, folderBusy: _idle), PluginSessionRelease.released);
       expect(fixture.sockets, hasLength(1));
     });
 
@@ -114,10 +116,10 @@ void main() {
       access.agentTools = true;
       fixture.refuseSockets = true;
 
-      expect(await service.releaseFor(directory: _directory), PluginSessionRelease.kept);
-      expect(await service.releaseFor(directory: _directory), PluginSessionRelease.kept);
+      expect(await service.releaseFor(directory: _directory, folderBusy: _idle), PluginSessionRelease.kept);
+      expect(await service.releaseFor(directory: _directory, folderBusy: _idle), PluginSessionRelease.kept);
       fixture.refuseSockets = false;
-      expect(await service.releaseFor(directory: _directory), PluginSessionRelease.released);
+      expect(await service.releaseFor(directory: _directory, folderBusy: _idle), PluginSessionRelease.released);
       expect(fixture.sockets, hasLength(2));
     });
 
@@ -128,15 +130,15 @@ void main() {
       service.touch(directory: _directory);
 
       expect(
-        await service.releaseFor(directory: _directory).timeout(const Duration(seconds: 2)),
+        await service.releaseFor(directory: _directory, folderBusy: _idle).timeout(const Duration(seconds: 2)),
         PluginSessionRelease.kept,
       );
       await fixture.attached(count: 1);
-      expect(await service.releaseFor(directory: _directory), PluginSessionRelease.kept);
+      expect(await service.releaseFor(directory: _directory, folderBusy: _idle), PluginSessionRelease.kept);
 
       // Once OpenCode lists, the folder holds the agent tools.
       await fixture.sockets.single.request(method: "tools/list", params: null);
-      expect(await service.releaseFor(directory: _directory), PluginSessionRelease.notHeld);
+      expect(await service.releaseFor(directory: _directory, folderBusy: _idle), PluginSessionRelease.notHeld);
       expect(fixture.sockets, hasLength(1));
     });
 
@@ -145,12 +147,12 @@ void main() {
       await service.attach(directory: _directory);
       final failed = fixture.sockets.single;
 
-      expect(await service.releaseFor(directory: _directory), PluginSessionRelease.kept);
+      expect(await service.releaseFor(directory: _directory, folderBusy: _idle), PluginSessionRelease.kept);
       expect(fixture.sockets, hasLength(2));
       await failed.closed.timeout(const Duration(seconds: 5));
 
       fixture.failBridge = false;
-      expect(await service.releaseFor(directory: _directory), PluginSessionRelease.released);
+      expect(await service.releaseFor(directory: _directory, folderBusy: _idle), PluginSessionRelease.released);
       expect(fixture.sockets, hasLength(3));
     });
 
@@ -192,11 +194,34 @@ void main() {
       expect(access.bound, {"token-2": "ses_a", "token-3": "ses_a"});
     });
 
+    test("keeps a socket with a Sesori tool call in flight, or a folder with a session at work", () async {
+      access.agentTools = false;
+      await service.attach(directory: _directory);
+      final socket = fixture.sockets.single;
+      access.agentTools = true;
+      fixture.holdBridge = Completer<void>();
+      final call = socket.request(
+        method: "tools/call",
+        params: _call(sessionId: "ses_a"),
+      );
+      await fixture.bridgeHeld.future.timeout(const Duration(seconds: 5));
+
+      expect(await service.releaseFor(directory: _directory, folderBusy: _idle), PluginSessionRelease.kept);
+      expect(await service.releaseFor(directory: _directory, folderBusy: () async => true), PluginSessionRelease.kept);
+      fixture.holdBridge?.complete();
+      expect(_text(await call), "token-2 tools/call");
+      expect(await service.releaseFor(directory: _directory, folderBusy: () async => true), PluginSessionRelease.kept);
+      expect(fixture.sockets, hasLength(1));
+
+      expect(await service.releaseFor(directory: _directory, folderBusy: _idle), PluginSessionRelease.released);
+      expect(fixture.sockets, hasLength(2));
+    });
+
     test("holds nothing for a socket that already lists the agent tools, or a folder with none", () async {
       await service.attach(directory: _directory);
 
-      expect(await service.releaseFor(directory: _directory), PluginSessionRelease.notHeld);
-      expect(await service.releaseFor(directory: _other), PluginSessionRelease.notHeld);
+      expect(await service.releaseFor(directory: _directory, folderBusy: _idle), PluginSessionRelease.notHeld);
+      expect(await service.releaseFor(directory: _other, folderBusy: _idle), PluginSessionRelease.notHeld);
       expect(fixture.sockets, hasLength(1));
     });
 
@@ -240,6 +265,18 @@ void main() {
       fixture.failSessions = null;
       expect(await plugin(tools: service).releaseSession(sessionId: "ses_a"), PluginSessionRelease.released);
       expect(fixture.sockets, hasLength(2));
+    });
+
+    test("OpenCodeV2Service.releaseSession keeps the folder while one of its sessions is at work", () async {
+      access.agentTools = false;
+      await service.attach(directory: _directory);
+      access.agentTools = true;
+
+      fixture.activeSessions.add("ses_b");
+      expect(await plugin(tools: service).releaseSession(sessionId: "ses_a"), PluginSessionRelease.kept);
+      expect(fixture.sockets, hasLength(1));
+      fixture.activeSessions.clear();
+      expect(await plugin(tools: service).releaseSession(sessionId: "ses_a"), PluginSessionRelease.released);
     });
 
     test("OpenCodeV2Service.releaseSession gives the session a fresh call grant", () async {
@@ -407,6 +444,15 @@ class _Fixture({required final HttpServer _server}) {
   /// Has the bridge's MCP endpoint fail every request.
   bool failBridge = false;
 
+  /// While set, the bridge's MCP endpoint answers only once it completes.
+  Completer<void>? holdBridge;
+
+  /// Completes once a request waits on [holdBridge].
+  final Completer<void> bridgeHeld = Completer<void>();
+
+  /// Sessions OpenCode reports with a turn running.
+  final Set<String> activeSessions = {};
+
   /// Child session id to parent session id, as OpenCode reports them.
   final Map<String, String> parents = {};
   final StreamController<void> _attaches = StreamController<void>.broadcast();
@@ -469,6 +515,19 @@ class _Fixture({required final HttpServer _server}) {
       await request.response.close();
       return;
     }
+    if (request.uri.path == "/api/session/active") {
+      request.response
+        ..headers.contentType = ContentType.json
+        ..write(
+          jsonEncode({
+            "data": {
+              for (final id in activeSessions) id: {"type": "busy"},
+            },
+          }),
+        );
+      await request.response.close();
+      return;
+    }
     if (request.uri.path.startsWith("/api/session/") && failSessions != null) {
       request.response.statusCode = failSessions ?? HttpStatus.internalServerError;
       await request.response.close();
@@ -486,6 +545,10 @@ class _Fixture({required final HttpServer _server}) {
       request.response.statusCode = HttpStatus.internalServerError;
       await request.response.close();
       return;
+    }
+    if (holdBridge case final hold? when !hold.isCompleted) {
+      if (!bridgeHeld.isCompleted) bridgeHeld.complete();
+      await hold.future;
     }
     final token = request.headers.value(HttpHeaders.authorizationHeader)?.replaceFirst("Bearer ", "");
     bridgeTokens.add(token);

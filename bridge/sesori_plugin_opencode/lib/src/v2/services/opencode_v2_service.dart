@@ -225,7 +225,15 @@ class OpenCodeV2Service({
       return PluginSessionRelease.kept;
     }
     try {
-      return await tools.releaseFor(directory: directory);
+      return await tools.releaseFor(
+        directory: directory,
+        folderBusy: () async {
+          for (final id in await _repository.getActiveSessionIds()) {
+            if (await _directory(sessionId: id) == directory) return true;
+          }
+          return false;
+        },
+      );
     } on Object catch (error, stackTrace) {
       Log.w("OpenCode v2 could not refresh the Sesori tools of session $sessionId", error, stackTrace);
       return PluginSessionRelease.kept;
