@@ -1191,6 +1191,9 @@ class CodexPlugin._({
   Future<List<PluginQueuedPrompt>> getQueuedPrompts({required String sessionId}) async => const [];
 
   @override
+  Future<PluginSessionSelection?> getSessionSelection({required String sessionId}) async => null;
+
+  @override
   Future<bool> cancelQueuedPrompt({required String sessionId, required String promptId}) async => false;
 
   @override

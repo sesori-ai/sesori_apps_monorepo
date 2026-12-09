@@ -82,6 +82,18 @@ class const V2ModelMapper({required final String _pluginId}) {
     ),
   );
 
+  PluginSessionSelection mapSessionSelection({required SessionInfo session, required V2AgentNames agentNames}) =>
+      PluginSessionSelection(
+        agent: switch (session.agent) {
+          final id? => agentNames.displayName(id: id),
+          null => null,
+        },
+        model: switch (session.model) {
+          final model? => PluginAgentModel(providerID: model.providerID, modelID: model.id, variant: model.variant),
+          null => null,
+        },
+      );
+
   PluginAgent mapAgent({required AgentInfo agent}) => PluginAgent(
     name: agent.name,
     description: agent.description,

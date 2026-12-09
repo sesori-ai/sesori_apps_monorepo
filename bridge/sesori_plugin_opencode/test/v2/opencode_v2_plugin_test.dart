@@ -150,6 +150,18 @@ void main() {
     ]);
   });
 
+  test("reads the session's selected agent and model", () async {
+    await plugin.initialize();
+    server.session = {
+      ...v2SessionFixture,
+      "agent": "build",
+      "model": {"id": "deepseek-flash", "providerID": "deepseek", "variant": "max"},
+    };
+    final selection = await plugin.getSessionSelection(sessionId: _sessionId);
+    expect(selection?.agent, "Build");
+    expect(selection?.model, const PluginAgentModel(providerID: "deepseek", modelID: "deepseek-flash", variant: "max"));
+  });
+
   test("cold-start failure is observable and first-connect recovery restores trust", () async {
     server.failFirstSnapshot = true;
     final snapshotGate = Completer<void>();

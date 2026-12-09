@@ -1,13 +1,18 @@
+import "dart:async";
+
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../repositories/models/history_window.dart";
 import "../services/chat_history_service.dart";
+import "../services/session_prompt_service.dart";
 import "request_handler.dart";
 
 /// Handles `POST /session/messages` — returns a page of a session's messages,
 /// or the whole transcript when the request carries no limit.
-class GetSessionMessagesHandler({required final ChatHistoryService _chatHistoryService})
-    extends BodyRequestHandler<SessionMessagesRequest, MessageWithPartsResponse> {
+class GetSessionMessagesHandler({
+  required final ChatHistoryService _chatHistoryService,
+  required final SessionPromptService _sessionPromptService,
+}) extends BodyRequestHandler<SessionMessagesRequest, MessageWithPartsResponse> {
   this
     : super(
         method: HttpMethod.post,
@@ -28,6 +33,10 @@ class GetSessionMessagesHandler({required final ChatHistoryService _chatHistoryS
     if (body.limit case final limit? when limit <= 0) {
       throw buildErrorResponse(request: request, status: 400, message: "limit must be greater than zero");
     }
+
+    // Opening reads the newest page. The agent or model may have changed in
+    // the harness's own UI meanwhile; clients hear of it as a defaults change.
+    if (body.before == null) unawaited(_sessionPromptService.reconcileBackendPromptDefaults(sessionId: sessionId));
 
     final page = await _chatHistoryService.getSessionMessages(
       sessionId: sessionId,

@@ -68,6 +68,7 @@ export "src/models/plugin_session.dart";
 export "src/models/plugin_session_activity.dart";
 export "src/models/plugin_session_options.dart";
 export "src/models/plugin_session_readiness.dart";
+export "src/models/plugin_session_selection.dart";
 export "src/models/plugin_session_status.dart";
 export "src/models/plugin_session_variant.dart";
 export "src/models/plugin_side_question.dart";

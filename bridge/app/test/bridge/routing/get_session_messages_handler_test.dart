@@ -2,6 +2,7 @@ import "dart:convert";
 
 import "package:sesori_bridge/src/repositories/models/stored_session.dart";
 import "package:sesori_bridge/src/routing/get_session_messages_handler.dart";
+import "package:sesori_bridge/src/services/session_prompt_service.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
@@ -14,6 +15,7 @@ void main() {
     late FakeBridgePlugin plugin;
     late TestChatHistory history;
     late GetSessionMessagesHandler handler;
+    late _RecordingPrompts prompts;
 
     setUp(() {
       plugin = FakeBridgePlugin();
@@ -22,6 +24,7 @@ void main() {
       );
       handler = GetSessionMessagesHandler(
         chatHistoryService: history.service,
+        sessionPromptService: prompts = _RecordingPrompts(),
       );
     });
 
@@ -67,6 +70,16 @@ void main() {
         body: const SessionMessagesRequest(sessionId: "session-xyz", limit: null, before: null),
       );
       expect(plugin.lastGetMessagesSessionId, equals("session-xyz"));
+    });
+
+    test("reconciles the harness selection when a read opens the session", () async {
+      for (final before in const [null, 1000]) {
+        await handler.handle(
+          request: makeRequest("POST", "/session/messages"),
+          body: SessionMessagesRequest(sessionId: "s1", limit: 20, before: before),
+        );
+      }
+      expect(prompts.reconciled, ["s1"]);
     });
 
     test("returns typed response", () async {
@@ -285,4 +298,14 @@ class _MessageSessionRepository({required super.plugin}) extends FakeSessionRepo
     baseBranch: null,
     baseCommit: null,
   );
+}
+
+class _RecordingPrompts() implements SessionPromptService {
+  final List<String> reconciled = [];
+
+  @override
+  Future<void> reconcileBackendPromptDefaults({required String sessionId}) async => reconciled.add(sessionId);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

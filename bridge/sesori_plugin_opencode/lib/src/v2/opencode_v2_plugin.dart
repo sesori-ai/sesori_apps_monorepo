@@ -356,6 +356,9 @@ class OpenCodeV2Plugin._({
   @override
   Future<bool> cancelQueuedPrompt({required String sessionId, required String promptId}) async => false;
   @override
+  Future<PluginSessionSelection?> getSessionSelection({required String sessionId}) =>
+      _service.getSessionSelection(sessionId: sessionId);
+  @override
   Future<PluginSessionReadiness> getSessionReadiness({required String sessionId}) async =>
       PluginSessionReadiness.unavailable;
 

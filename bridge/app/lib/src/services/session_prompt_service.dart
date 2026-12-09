@@ -777,6 +777,32 @@ class SessionPromptService({
     _promptDefaultsChangesController.add(SessionPromptDefaultsChange(sessionId: sessionId, promptDefaults: stored));
   }
 
+  /// Takes up the agent and model [sessionId]'s harness has selected, when
+  /// they differ from the stored ones, and publishes them. Called when the
+  /// session is opened: a selection changed in the harness's own UI reaches
+  /// the bridge by no other way until a turn runs on it.
+  ///
+  /// A harness that has no model recorded for the session leaves the stored
+  /// defaults alone. Never throws: a failure only keeps the stored defaults.
+  Future<void> reconcileBackendPromptDefaults({required String sessionId}) async {
+    try {
+      final read = await _sessionRepository.readBackendSelection(sessionId: sessionId);
+      final model = read?.model;
+      if (read == null || model == null) return;
+      final stored = (await _sessionRepository.getCatalogSession(sessionId: sessionId))?.promptDefaults;
+      final agent = read.agent ?? stored?.agent;
+      if (stored != null && stored.agent == agent && stored.model == model) return;
+      await recordBackendPromptDefaults(
+        sessionId: sessionId,
+        agent: agent,
+        agentModel: model,
+        isCurrentSource: read.isCurrent,
+      );
+    } on Object catch (error, stackTrace) {
+      Log.w("Failed to reconcile prompt defaults of session $sessionId with its harness", error, stackTrace);
+    }
+  }
+
   Future<void> dispose() async {
     await _promptDefaultsChangesController.close();
   }

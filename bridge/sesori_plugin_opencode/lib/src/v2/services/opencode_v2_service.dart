@@ -213,6 +213,9 @@ class OpenCodeV2Service({
   Future<List<PluginMessageWithParts>> getMessages({required String sessionId}) =>
       _repository.getMessages(sessionId: sessionId);
 
+  Future<PluginSessionSelection> getSessionSelection({required String sessionId}) =>
+      _repository.getSessionSelection(sessionId: sessionId);
+
   Future<List<PluginSession>> getSessions({required String projectId}) async =>
       await _repository.getSessions(directory: await _realPath(directory: projectId));
 

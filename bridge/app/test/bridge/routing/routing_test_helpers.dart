@@ -400,6 +400,11 @@ class FakeSessionRepository({
   Future<int?> readBackendActivity({required StoredSession session}) async => null;
 
   @override
+  Future<({String? agent, AgentModel? model, bool Function() isCurrent})?> readBackendSelection({
+    required String sessionId,
+  }) async => null;
+
+  @override
   Future<SessionMessagesSnapshot> getSessionMessages({required String sessionId}) async {
     final pluginMessages = await _plugin.getSessionMessages(sessionId);
     return (

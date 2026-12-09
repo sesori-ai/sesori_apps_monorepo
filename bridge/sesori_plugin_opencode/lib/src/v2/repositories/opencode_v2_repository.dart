@@ -287,6 +287,14 @@ class OpenCodeV2Repository({
     return _modelMapper.mapSessionDetails(session: session, projectId: projectId, agentNames: names);
   }
 
+  /// The agent and model [sessionId] is set to: one session read, plus its
+  /// folder's agents for their display names.
+  Future<PluginSessionSelection> getSessionSelection({required String sessionId}) async {
+    final session = await _api.getSession(sessionId: sessionId);
+    final names = await getAgentNames(directory: session.location.directory);
+    return _modelMapper.mapSessionSelection(session: session, agentNames: names);
+  }
+
   Future<List<PluginMessageWithParts>> getMessages({required String sessionId}) async {
     final session = await _api.getSession(sessionId: sessionId);
     final (messages, names) = await shared.wait2(

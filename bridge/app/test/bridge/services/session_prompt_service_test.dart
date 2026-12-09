@@ -19,10 +19,12 @@ import "package:sesori_bridge/src/services/session_prompt_service.dart";
 import "package:sesori_bridge/src/services/stale_session_prompt_options_exception.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
     show
+        PluginAgentModel,
         PluginPromptOrigin,
         PluginPromptPart,
         PluginPromptPartFileData,
         PluginPromptPartText,
+        PluginSessionSelection,
         PluginStaleOptionsException;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
@@ -120,6 +122,54 @@ void main() {
       expect(plugin.lastSendCommand, equals("review"));
       expect(plugin.lastSendCommandArguments, equals("extra args"));
       expect(plugin.lastSendCommandUserVisibleArguments, equals("extra args"));
+    });
+
+    group("reconcileBackendPromptDefaults", () {
+      const harnessModel = AgentModel(providerID: "deepseek", modelID: "deepseek-flash", variant: "max");
+
+      test("takes up and publishes a selection changed in the harness", () async {
+        plugin.sessionSelection = const PluginSessionSelection(
+          agent: "Build",
+          model: PluginAgentModel(providerID: "deepseek", modelID: "deepseek-flash", variant: "max"),
+        );
+        final published = <SessionPromptDefaultsChange>[];
+        final subscription = service.promptDefaultsChanges.listen(published.add);
+        addTearDown(subscription.cancel);
+
+        await service.reconcileBackendPromptDefaults(sessionId: "s1");
+
+        expect(plugin.sessionSelectionReads, ["backend-s1"]);
+        final stored = (await sessionRepository.getCatalogSession(sessionId: "s1"))?.promptDefaults;
+        expect(stored?.agent, "Build");
+        expect(stored?.model, harnessModel);
+        expect(published.single.promptDefaults.model, harnessModel);
+      });
+
+      test("publishes nothing when the harness matches the stored selection", () async {
+        await sessionRepository.updatePromptDefaults(sessionId: "s1", agent: "Build", agentModel: harnessModel);
+        plugin.sessionSelection = const PluginSessionSelection(
+          agent: "Build",
+          model: PluginAgentModel(providerID: "deepseek", modelID: "deepseek-flash", variant: "max"),
+        );
+        final published = <SessionPromptDefaultsChange>[];
+        final subscription = service.promptDefaultsChanges.listen(published.add);
+        addTearDown(subscription.cancel);
+
+        await service.reconcileBackendPromptDefaults(sessionId: "s1");
+
+        expect(published, isEmpty);
+      });
+
+      test("keeps the stored selection when the harness records no model", () async {
+        await sessionRepository.updatePromptDefaults(sessionId: "s1", agent: "Plan", agentModel: harnessModel);
+        plugin.sessionSelection = const PluginSessionSelection(agent: "Build", model: null);
+
+        await service.reconcileBackendPromptDefaults(sessionId: "s1");
+
+        final stored = (await sessionRepository.getCatalogSession(sessionId: "s1"))?.promptDefaults;
+        expect(stored?.agent, "Plan");
+        expect(stored?.model, harnessModel);
+      });
     });
 
     group("scheduled runs", () {
