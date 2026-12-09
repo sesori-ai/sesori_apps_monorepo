@@ -1,4 +1,4 @@
-import "dart:io" show Directory, FileSystemException;
+import "dart:io" show Directory, FileSystemException, HttpStatus;
 
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart" as shared;
@@ -208,6 +208,49 @@ class OpenCodeV2Service({
       _repository.getChildSessions(sessionId: sessionId);
   Future<List<PluginMessageWithParts>> getMessages({required String sessionId}) =>
       _repository.getMessages(sessionId: sessionId);
+
+  /// Lets a taken-over session's folder list Sesori's agent tools when its
+  /// socket was opened before Sesori had a profile. Never throws.
+  Future<PluginSessionRelease> releaseSession({required String sessionId}) async {
+    final tools = _sesoriTools;
+    if (tools == null) return PluginSessionRelease.notHeld;
+    tools.forgetStaleGrant(sessionId: sessionId);
+    final String directory;
+    try {
+      directory = await _directory(sessionId: sessionId);
+    } on Object catch (error, stackTrace) {
+      // A session OpenCode no longer has leaves nothing to wait for.
+      if (error case PluginOperationException(statusCode: HttpStatus.notFound)) return PluginSessionRelease.notHeld;
+      Log.w("OpenCode v2 could not find the folder of session $sessionId", error, stackTrace);
+      return PluginSessionRelease.kept;
+    }
+    try {
+      return await tools.releaseFor(
+        directory: directory,
+        // The tracker also counts a prompt OpenCode accepted but does not
+        // list as active yet, as [compactIfQuiet] does.
+        folderBusy: () async {
+          final working = {..._tracker.workingSessionIds, ...await _repository.getActiveSessionIds()};
+          final directories = await Future.wait([for (final id in working) _directoryIfKnown(sessionId: id)]);
+          return directories.contains(directory);
+        },
+      );
+    } on Object catch (error, stackTrace) {
+      Log.w("OpenCode v2 could not refresh the Sesori tools of session $sessionId", error, stackTrace);
+      return PluginSessionRelease.kept;
+    }
+  }
+
+  /// The folder of [sessionId], or null when OpenCode no longer has it, so a
+  /// session deleted meanwhile does not fail the busy-folder check.
+  Future<String?> _directoryIfKnown({required String sessionId}) async {
+    try {
+      return await _directory(sessionId: sessionId);
+    } on PluginOperationException catch (error) {
+      if (error.statusCode == HttpStatus.notFound) return null;
+      rethrow;
+    }
+  }
 
   Future<PluginSessionSelection> getSessionSelection({required String sessionId}) =>
       _repository.getSessionSelection(sessionId: sessionId);

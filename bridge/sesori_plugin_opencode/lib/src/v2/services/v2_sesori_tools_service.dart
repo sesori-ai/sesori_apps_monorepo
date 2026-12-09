@@ -57,6 +57,80 @@ class V2SesoriToolsService({
     }
   }
 
+  /// For a takeover of a session in [directory]: a socket whose grant was
+  /// minted before Sesori had a profile lists no agent tools, so this closes
+  /// it and opens one on a fresh grant; a folder whose socket failed connects
+  /// again now rather than after its backoff. [PluginSessionRelease.released]
+  /// once OpenCode has listed the agent tools on the folder's socket;
+  /// [PluginSessionRelease.kept] when it has not within [_attachWait], so the
+  /// takeover notice tries again and this picks up where it left off;
+  /// [PluginSessionRelease.notHeld] when the folder's socket already listed
+  /// the agent tools, or the folder has none.
+  ///
+  /// Closing a socket drops the Sesori tool calls every session of the folder
+  /// makes through it, so a socket with a call in flight, or a folder where
+  /// [folderBusy] says a session has a turn running or does not answer within
+  /// [_attachWait], is kept instead. A call that reaches the old socket once
+  /// the swap starts is refused unrun, so it cannot act with its reply lost.
+  Future<PluginSessionRelease> releaseFor({
+    required String directory,
+    required Future<bool> Function() folderBusy,
+  }) async {
+    final folder = _folders[directory];
+    if (_disposed || folder == null) return PluginSessionRelease.notHeld;
+    if (folder.link case _Open(:final carriesAgentTools, :final agentToolsListed)
+        when carriesAgentTools && agentToolsListed) {
+      return PluginSessionRelease.notHeld;
+    }
+    // Let a connect in flight settle first, so the folder never has two
+    // sockets under one server name.
+    if (folder.link case _Connecting(:final listed)) await _bounded(listed.future);
+    if (!identical(_folders[directory], folder)) return PluginSessionRelease.notHeld;
+    final link = folder.link;
+    switch (link) {
+      // A socket minted without the agent tools, or whose listing the bridge
+      // did not answer, is reopened.
+      case _Open(:final socket, :final carriesAgentTools, :final listed, :final agentToolsListed)
+          when !carriesAgentTools || (listed.isCompleted && !agentToolsListed):
+        if (folder.callsInFlight > 0) return PluginSessionRelease.kept;
+        if (await folderBusy().timeout(_attachWait, onTimeout: () => true)) return PluginSessionRelease.kept;
+        if (!identical(folder.link, link) || folder.callsInFlight > 0) return PluginSessionRelease.kept;
+        // Activity during the close waits for the new socket instead of
+        // opening one beside the old.
+        final swapping = _Connecting(listed: Completer<void>());
+        folder.link = swapping;
+        await socket.close();
+        if (identical(folder.link, swapping)) folder.link = _Closed(retryAt: DateTime.now());
+        swapping.listed.complete(attach(directory: directory));
+        await swapping.listed.future;
+      case _Closed():
+        folder.link = _Closed(retryAt: DateTime.now());
+        await attach(directory: directory);
+      case _Open(:final listed):
+        // The agent tools' socket is open but OpenCode has not listed them yet.
+        await _bounded(listed.future);
+      case _Connecting():
+        return PluginSessionRelease.kept;
+    }
+    return switch (_folders[directory]?.link) {
+      _Open(:final carriesAgentTools, :final agentToolsListed) when carriesAgentTools && agentToolsListed =>
+        PluginSessionRelease.released,
+      _ => PluginSessionRelease.kept,
+    };
+  }
+
+  /// For a takeover of [sessionId]: drops its cached call grant when that was
+  /// minted before Sesori had a profile, since a bound grant keeps only the
+  /// groups it was minted with. Its next `tools/call` mints and binds a fresh
+  /// one; the old token stays valid, as on the other harnesses.
+  void forgetStaleGrant({required String sessionId}) {
+    final launch = _sessionLaunches[sessionId];
+    if (launch == null || launch.carriesAgentTools) return;
+    _sessionLaunches.removeWhere((_, cached) => identical(cached, launch));
+  }
+
+  Future<void> _bounded(Future<void> future) => future.timeout(_attachWait, onTimeout: () {});
+
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;
@@ -114,11 +188,11 @@ class V2SesoriToolsService({
       await socket.close();
       return;
     }
-    final open = folder.link = _Open(listed: listed, socket: socket);
+    final open = folder.link = _Open(listed: listed, socket: socket, carriesAgentTools: launch.carriesAgentTools);
     Log.d("[opencode-v2] Sesori tools attaching to $directory");
     socket.listen(
       (frame) => unawaited(
-        _answer(directory: directory, socket: socket, folderLaunch: launch, frame: frame, listed: listed),
+        _answer(directory: directory, open: open, folderLaunch: launch, frame: frame),
       ),
       onError: (Object error, StackTrace stackTrace) {
         Log.w("[opencode-v2] Sesori tools socket for $directory failed", error, stackTrace);
@@ -139,34 +213,54 @@ class V2SesoriToolsService({
 
   Future<void> _answer({
     required String directory,
-    required WebSocket socket,
+    required _Open open,
     required SesoriMcpLaunch folderLaunch,
     required Object? frame,
-    required Completer<void> listed,
   }) async {
     // Notifications and replies to nothing this side asked need no answer.
     final request = _repository.parse(frame: frame);
     if (request == null) return;
     final String reply;
+    var answered = true;
     switch (request) {
       case V2ClientMcpSessionCall():
-        _folders[directory]?.lastActive = DateTime.now();
-        reply = await _sessionCall(request: request);
+        final folder = _folders[directory];
+        if (folder == null || !identical(folder.link, open)) {
+          // The socket is being closed: its reply could not be delivered.
+          reply = _repository.toolError(request: request, text: "Sesori's tools are reconnecting. Call it again.");
+          break;
+        }
+        folder
+          ..lastActive = DateTime.now()
+          ..callsInFlight += 1;
+        try {
+          reply = await _sessionCall(request: request);
+        } finally {
+          folder.callsInFlight -= 1;
+        }
       case V2ClientMcpUnattributedCall():
         reply = _repository.toolError(request: request, text: "Sesori's tools work only inside an OpenCode session.");
       case V2ClientMcpListing() || V2ClientMcpOtherRequest():
-        reply = await _forward(request: request, launch: folderLaunch);
+        final forwarded = await _forwardOrNull(request: request, launch: folderLaunch);
+        answered = switch (request) {
+          V2ClientMcpListing() => forwarded != null && _repository.listsAgentTools(reply: forwarded),
+          _ => forwarded != null,
+        };
+        reply = forwarded ?? _repository.unanswered(request: request);
     }
     try {
-      socket.add(reply);
+      open.socket.add(reply);
       // A socket OpenCode closed meanwhile refuses writes; it dropped the
       // request with the socket, so the reply has nowhere to go.
       // ignore: avoid_catching_errors
     } on StateError {
       return;
     }
-    // OpenCode registers the tools once it has listed them.
-    if (request is V2ClientMcpListing && !listed.isCompleted) listed.complete();
+    // OpenCode registers the tools once it has listed them; a listing the
+    // bridge did not answer with the agent tools only ends the attempt.
+    if (request is! V2ClientMcpListing) return;
+    if (answered) open.agentToolsListed = true;
+    if (!open.listed.isCompleted) open.listed.complete();
   }
 
   Future<String> _sessionCall({required V2ClientMcpSessionCall request}) async {
@@ -197,19 +291,23 @@ class V2SesoriToolsService({
     return _sessionLaunches[sessionId] = launch;
   }
 
-  Future<String> _forward({required V2ClientMcpRequest request, required SesoriMcpLaunch launch}) async {
+  Future<String> _forward({required V2ClientMcpRequest request, required SesoriMcpLaunch launch}) async =>
+      await _forwardOrNull(request: request, launch: launch) ?? _repository.unanswered(request: request);
+
+  /// The bridge's reply to [request], or null when it did not answer.
+  Future<String?> _forwardOrNull({required V2ClientMcpRequest request, required SesoriMcpLaunch launch}) async {
     try {
       return await _repository.forward(request: request, launch: launch);
     } on Object catch (error, stackTrace) {
       Log.w("[opencode-v2] the Sesori bridge did not answer", error, stackTrace);
-      return _repository.unanswered(request: request);
+      return null;
     }
   }
 
   void _releaseIdle() {
     final cutoff = DateTime.now().subtract(_idleRelease);
     _folders.removeWhere((directory, folder) {
-      if (folder.lastActive.isAfter(cutoff)) return false;
+      if (folder.lastActive.isAfter(cutoff) || folder.callsInFlight > 0) return false;
       Log.d("[opencode-v2] releasing the Sesori tools socket of idle $directory");
       if (folder.link case _Open(:final socket)) unawaited(socket.close());
       return true;
@@ -219,6 +317,9 @@ class V2SesoriToolsService({
 
 final class _Folder() {
   DateTime lastActive = DateTime.now();
+
+  /// Sesori tool calls the folder's socket is relaying now.
+  int callsInFlight = 0;
   _Link link = _Closed(retryAt: DateTime.now());
 }
 
@@ -228,7 +329,17 @@ sealed class _Link();
 
 final class _Connecting({required final Completer<void> listed}) extends _Link;
 
-final class _Open({required final Completer<void> listed, required final WebSocket socket}) extends _Link;
+final class _Open({
+  required final Completer<void> listed,
+  required final WebSocket socket,
+
+  /// Whether its grant carries Sesori's agent tools; see [V2SesoriToolsService.releaseFor].
+  required final bool carriesAgentTools,
+}) extends _Link {
+  /// Whether the bridge answered OpenCode's `tools/list` on this socket with
+  /// Sesori's agent tools.
+  bool agentToolsListed = false;
+}
 
 /// No socket; activity opens one from [retryAt].
 final class _Closed({required final DateTime retryAt}) extends _Link;

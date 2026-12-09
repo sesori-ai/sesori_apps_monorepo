@@ -222,4 +222,214 @@ String toString() {
 
 
 
+
+/// @nodoc
+mixin _$V2ClientMcpListReply {
+
+ V2ClientMcpToolList? get result;
+
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as V2ClientMcpListReply;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is V2ClientMcpListReply&&(identical(other.result, _this.result) || other.result == _this.result));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as V2ClientMcpListReply;
+  return Object.hash(runtimeType,_this.result);
+}
+
+@override
+String toString() {
+  final _this = this as V2ClientMcpListReply;
+  return 'V2ClientMcpListReply(result: ${_this.result})';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+@JsonSerializable(createToJson: false)
+
+class _V2ClientMcpListReply implements V2ClientMcpListReply {
+  const _V2ClientMcpListReply({required this.result});
+  factory _V2ClientMcpListReply.fromJson(Map<String, dynamic> json) => _$V2ClientMcpListReplyFromJson(json);
+
+@override final  V2ClientMcpToolList? result;
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _V2ClientMcpListReply&&(identical(other.result, result) || other.result == result));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,result);
+}
+
+@override
+String toString() {
+    return 'V2ClientMcpListReply(result: $result)';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+mixin _$V2ClientMcpToolList {
+
+ List<V2ClientMcpListedTool> get tools;
+
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as V2ClientMcpToolList;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is V2ClientMcpToolList&&const DeepCollectionEquality().equals(other.tools, _this.tools));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as V2ClientMcpToolList;
+  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.tools));
+}
+
+@override
+String toString() {
+  final _this = this as V2ClientMcpToolList;
+  return 'V2ClientMcpToolList(tools: ${_this.tools})';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+@JsonSerializable(createToJson: false)
+
+class _V2ClientMcpToolList implements V2ClientMcpToolList {
+  const _V2ClientMcpToolList({required  List<V2ClientMcpListedTool> tools}): _tools = tools;
+  factory _V2ClientMcpToolList.fromJson(Map<String, dynamic> json) => _$V2ClientMcpToolListFromJson(json);
+
+ final  List<V2ClientMcpListedTool> _tools;
+@override List<V2ClientMcpListedTool> get tools {
+  if (_tools is EqualUnmodifiableListView) return _tools;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_tools);
+}
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _V2ClientMcpToolList&&const DeepCollectionEquality().equals(other.tools, _tools));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_tools));
+}
+
+@override
+String toString() {
+    return 'V2ClientMcpToolList(tools: $tools)';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+mixin _$V2ClientMcpListedTool {
+
+ String get name;
+
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as V2ClientMcpListedTool;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is V2ClientMcpListedTool&&(identical(other.name, _this.name) || other.name == _this.name));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as V2ClientMcpListedTool;
+  return Object.hash(runtimeType,_this.name);
+}
+
+@override
+String toString() {
+  final _this = this as V2ClientMcpListedTool;
+  return 'V2ClientMcpListedTool(name: ${_this.name})';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+@JsonSerializable(createToJson: false)
+
+class _V2ClientMcpListedTool implements V2ClientMcpListedTool {
+  const _V2ClientMcpListedTool({required this.name});
+  factory _V2ClientMcpListedTool.fromJson(Map<String, dynamic> json) => _$V2ClientMcpListedToolFromJson(json);
+
+@override final  String name;
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _V2ClientMcpListedTool&&(identical(other.name, name) || other.name == name));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,name);
+}
+
+@override
+String toString() {
+    return 'V2ClientMcpListedTool(name: $name)';
+}
+
+
+}
+
+
+
+
 // dart format on
