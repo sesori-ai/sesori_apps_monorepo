@@ -47,7 +47,7 @@ class const PregoContextMenu({
   /// The devices whose long-press opens the menu, as a selection area's
   /// long-press takes them. A held mouse button starts a drag selection
   /// instead.
-  static const Set<PointerDeviceKind> _longPressDevices = {
+  static const Set<PointerDeviceKind> longPressDevices = {
     PointerDeviceKind.touch,
     PointerDeviceKind.stylus,
     PointerDeviceKind.invertedStylus,
@@ -88,7 +88,7 @@ class _PregoContextMenuState() extends State<PregoContextMenu> {
           () => LongPressGestureRecognizer(
             debugOwner: this,
             duration: PregoContextMenu.longPressDuration,
-            supportedDevices: PregoContextMenu._longPressDevices,
+            supportedDevices: PregoContextMenu.longPressDevices,
           ),
           (recognizer) => recognizer.onLongPress = () {
             unawaited(HapticFeedback.lightImpact());

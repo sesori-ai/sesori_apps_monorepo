@@ -56,6 +56,8 @@ class const PregoBottomControlsBackdrop({super.key, required final Widget child}
           // its scrollable takes the wheel.
           child: RawGestureDetector(
             behavior: HitTestBehavior.translucent,
+            // A shield, not a control: a screen reader finds nothing here.
+            excludeFromSemantics: true,
             gestures: {
               TapGestureRecognizer: GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
                 TapGestureRecognizer.new,

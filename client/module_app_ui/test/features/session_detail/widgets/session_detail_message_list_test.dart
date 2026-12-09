@@ -6756,6 +6756,20 @@ void main() {
       expect(ownBubble(tester, "u8").top, moreOrLessEquals(pinTop, epsilon: 0.5));
     });
 
+    testWidgets("a mouse held on the bubble past a long-press still glides back on release", (tester) async {
+      await _pumpTurns(tester, messages: shortTurns);
+      await _scrollRowTo(tester, rowId: "a8-0", top: _topInset - 100);
+
+      final mouse = await tester.startGesture(pinnedBubble(tester, "u8").center, kind: PointerDeviceKind.mouse);
+      await tester.pump(PregoContextMenu.longPressDuration + const Duration(milliseconds: 200));
+      await mouse.up();
+      await tester.pumpAndSettle(const Duration(milliseconds: 16));
+
+      expect(ownBubble(tester, "u8").top, moreOrLessEquals(pinTop, epsilon: 0.5));
+      final pin = pinOf(tester, "u8") ?? fail("u8 is not pinned");
+      expect(pin.height, pin.fullHeight, reason: "the pin has grown back into its bubble");
+    });
+
     testWidgets("a tap on the band beside the bubble does nothing", (tester) async {
       await _pumpTurns(tester, messages: shortTurns);
       await _scrollRowTo(tester, rowId: "a8-0", top: _topInset - 100);

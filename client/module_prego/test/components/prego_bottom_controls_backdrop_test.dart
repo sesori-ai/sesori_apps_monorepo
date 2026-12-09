@@ -1,4 +1,5 @@
 import "package:flutter/gestures.dart";
+import "package:flutter/semantics.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:theme_prego/module_prego.dart";
@@ -110,6 +111,17 @@ void main() {
     // On the fade above it, the content still answers.
     await tester.tapAt(backdrop.topCenter - const Offset(0, PregoBottomControlsBackdrop.fadeExtent / 2));
     expect(presses.taps, 1);
+  });
+
+  testWidgets("adds no stop for a screen reader", (tester) async {
+    final semantics = tester.ensureSemantics();
+    await pumpControls(tester, presses: _Presses());
+
+    final shield = find.descendant(of: find.byKey(const Key("backdrop")), matching: find.byType(RawGestureDetector));
+    final data = tester.getSemantics(shield.first).getSemanticsData();
+    expect(data.hasAction(SemanticsAction.tap), isFalse);
+    expect(data.hasAction(SemanticsAction.longPress), isFalse);
+    semantics.dispose();
   });
 
   testWidgets("lets a wheel and a drag beside the controls scroll the content", (tester) async {

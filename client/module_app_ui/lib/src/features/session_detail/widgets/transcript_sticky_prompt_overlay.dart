@@ -674,6 +674,8 @@ class RenderTranscriptStickyPrompts({
   late final LongPressGestureRecognizer _longPress = LongPressGestureRecognizer(
     debugOwner: this,
     duration: PregoContextMenu.longPressDuration,
+    // As the menu's, so a mouse held on the bubble still taps it.
+    supportedDevices: PregoContextMenu.longPressDevices,
   )..onLongPress = _ignore;
   late final PregoSecondaryClickGestureRecognizer _secondaryClick = PregoSecondaryClickGestureRecognizer(
     debugOwner: this,
