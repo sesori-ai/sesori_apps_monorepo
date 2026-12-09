@@ -100,7 +100,7 @@ class _DesktopHomePaneState() extends State<DesktopHomePane> {
           projects: projects,
           createNewSessionCubit: ({required project}) => createNewSessionCubit(
             locator: getIt,
-            purpose: NewSessionPurpose.startSession(project: project),
+            project: project,
           ),
           onOpenSession: widget.onOpenSession,
           onOpenHarnessSettings: widget.onOpenHarnessSettings,

@@ -98,7 +98,7 @@ class DesktopLocalNotificationClient({required final FlutterLocalNotificationsPl
         sessionTitle: tapEvent.sessionTitle,
       );
       final accountId = tapEvent.accountId;
-      if (target == null || accountId == null) {
+      if (accountId == null) {
         return null;
       }
       return NotificationOpenRequest(target: target, accountId: accountId, bridgeId: tapEvent.bridgeId);

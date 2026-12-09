@@ -98,11 +98,9 @@ Each entry: what it is, where it lives, and why it is still needed.
   together with `PendingPageCubit`'s dismiss and `showQuestionPage`. The
   shared `requiresAnswers` gate stays for `InboxQuestionPageSource` and
   `showInboxQuestionPage`.
-- The session list's recurring-task fold (`AllSessionsCubit._foldTaskRuns`,
-  `AllSessionsTaskFold`, the folded runs archived alongside their row) and the
-  `scheduledTask*` session marks on the 1.x list: step 27 removed the task page
-  that the row's "Past runs" opened, so the older runs a row folds are no
-  longer reachable from it. They go with the 1.x session list (step 25).
+- The `scheduledTask*` session marks on the 1.x list (`SessionScheduledMark.legacyTask` and the tile's task mark) go
+  with the 1.x session list (step 25). Step 27 already removed the list's recurring-task fold, so every run is its own
+  row.
 - The duty formatter's l10n keys keep their 1.x names (`scheduledTaskDaily`,
   `scheduledTaskWeekly`, `scheduledTaskInZone`, `scheduledTaskNewerApp` and
   the other `scheduledTask*` keys `DutyScheduleFormatter` and

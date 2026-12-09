@@ -377,7 +377,6 @@ class const DesktopSessionDetailView({
                       isRunning: isBusy,
                       canFork: context.read<SessionActionsCubit>().canFork(session: session),
                       readEntry: const SessionReadMenuNone(),
-                      archivesAlongside: const [],
                       surfaceEntries: [
                         if (state.offersMcp)
                           PregoMenuItem(

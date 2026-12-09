@@ -40,12 +40,10 @@ class const NewSessionScreen({
     return BlocProvider(
       create: (context) => createNewSessionCubit(
         locator: getIt,
-        purpose: NewSessionPurpose.startSession(
-          project: NewSessionProject(
-            id: projectId,
-            name: projectName,
-            kind: context.read<ProjectListCubit>().state.kindOf(projectId: projectId),
-          ),
+        project: NewSessionProject(
+          id: projectId,
+          name: projectName,
+          kind: context.read<ProjectListCubit>().state.kindOf(projectId: projectId),
         ),
       ),
       child: Builder(builder: (context) => _build(context: context)),

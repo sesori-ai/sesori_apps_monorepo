@@ -124,9 +124,6 @@ class FlutterLocalNotificationClient({required final FlutterLocalNotificationsPl
         sessionId: tapEvent.sessionId,
         sessionTitle: tapEvent.sessionTitle,
       );
-      if (target == null) {
-        return null;
-      }
 
       return NotificationOpenRequest(target: target, accountId: tapEvent.accountId, bridgeId: tapEvent.bridgeId);
     } catch (error, stackTrace) {

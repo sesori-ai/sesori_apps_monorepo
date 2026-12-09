@@ -60,7 +60,6 @@ void main() {
   }) => AllSessionsRow(
     sending: null,
     scheduledMark: const SessionScheduledMark.none(),
-    taskFold: null,
     session: testSession(
       id: title,
       title: title,
@@ -449,7 +448,6 @@ void main() {
           AllSessionsRow(
             sending: null,
             scheduledMark: const SessionScheduledMark.none(),
-            taskFold: null,
             session: testSession(
               id: "answer",
               title: "Answer the question",
@@ -511,7 +509,6 @@ void main() {
     final jot = AllSessionsRow(
       sending: null,
       scheduledMark: const SessionScheduledMark.none(),
-      taskFold: null,
       session: testSession(id: "jot", title: "Jot down ideas", updatedAt: now.millisecondsSinceEpoch),
       project: scratch,
       isRunning: false,
@@ -628,82 +625,6 @@ void main() {
       );
       expect(steps(returningTops), everyElement(inInclusiveRange(0, maxStep)));
       expect(returningTops.last, headerTop);
-    });
-
-    testWidgets("a recurring task's new run takes over its row in place, while a settled older run closes", (
-      tester,
-    ) async {
-      AllSessionsRow taskRow({required String title}) =>
-          row(title: title, updatedAt: now, archivedAt: null, isRunning: false).copyWith(
-            taskFold: const AllSessionsTaskFold(taskId: "daily", foldedRuns: []),
-          );
-      AllSessionsState listing({required List<AllSessionsRow> rows}) => state(
-        query: "",
-        failure: null,
-        rows: rows,
-        scratchProjectId: null,
-        counts: SessionListChipCounts(all: rows.length, running: 0, unread: 0),
-      );
-      final plain = row(title: "Fix the parser", updatedAt: now, archivedAt: null, isRunning: false);
-      final updates = StreamController<AllSessionsState>();
-      addTearDown(updates.close);
-      await pumpList(
-        tester,
-        initial: listing(
-          rows: [
-            taskRow(title: "Run 1"),
-            plain,
-          ],
-        ),
-        updates: updates.stream,
-        mode: AllSessionsMode.active,
-      );
-
-      final [newRunTops, oldRunTops, plainTops] = await topsAcross(
-        tester,
-        updates: updates,
-        update: listing(
-          rows: [
-            taskRow(title: "Run 2"),
-            plain,
-          ],
-        ),
-        finders: [find.text("Run 2"), find.text("Run 1"), sessionRow],
-      );
-      // The row swaps its run where it stands, without opening or closing.
-      expect(newRunTops.skip(1).toSet(), hasLength(1));
-      expect(oldRunTops.skip(1), everyElement(isNull));
-      expect(plainTops.toSet(), hasLength(1));
-
-      // An older run that kept its row while it worked closes once it settles.
-      final olderRun = row(title: "Run 1", updatedAt: now, archivedAt: null, isRunning: true);
-      updates.add(
-        listing(
-          rows: [
-            taskRow(title: "Run 2"),
-            olderRun,
-            plain,
-          ],
-        ),
-      );
-      // A running row's loader never settles.
-      for (var frame = 0; frame < 50; frame++) {
-        await tester.pump(const Duration(milliseconds: 10));
-      }
-      final [closingTops, belowTops] = await topsAcross(
-        tester,
-        updates: updates,
-        update: listing(
-          rows: [
-            taskRow(title: "Run 2"),
-            plain,
-          ],
-        ),
-        finders: [find.text("Run 1"), sessionRow],
-      );
-      expect(closingTops.where((top) => top != null), hasLength(greaterThan(2)));
-      expect(steps(belowTops), everyElement(inInclusiveRange(-maxStep, 0)));
-      expect(belowTops.toSet(), hasLength(greaterThan(2)));
     });
 
     testWidgets("a project that fails opens its Retry row, easing the rows below down", (tester) async {
@@ -2455,7 +2376,6 @@ void main() {
         final renamedRow = AllSessionsRow(
           sending: null,
           scheduledMark: const SessionScheduledMark.none(),
-          taskFold: null,
           // A pin keeps the session's time; a rename makes it the newest.
           session: pinned
               ? testSession(
@@ -2519,7 +2439,6 @@ void main() {
       return AllSessionsRow(
         sending: null,
         scheduledMark: const SessionScheduledMark.none(),
-        taskFold: null,
         session: listed.session.copyWith(pinOrder: 1),
         project: project,
         isRunning: isRunning,
@@ -2607,7 +2526,6 @@ void main() {
       return AllSessionsRow(
         sending: null,
         scheduledMark: const SessionScheduledMark.none(),
-        taskFold: null,
         session: listed.session.copyWith(pinOrder: pinOrder),
         project: project,
         isRunning: false,

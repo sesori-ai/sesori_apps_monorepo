@@ -32,7 +32,7 @@ void main() {
   });
 
   /// Renders the real list with the real action dispatcher behind the row.
-  Future<void> pumpRow(WidgetTester tester, {required Session session, AllSessionsTaskFold? taskFold}) async {
+  Future<void> pumpRow(WidgetTester tester, {required Session session}) async {
     await tester.pumpWidget(
       sessionRowApp(
         actions: actions,
@@ -45,7 +45,6 @@ void main() {
           createSessionSearch: _searchNothing,
         ),
         session: session,
-        taskFold: taskFold,
       ),
     );
     await tester.pumpAndSettle();
@@ -171,26 +170,6 @@ void main() {
 
     expect(find.widgetWithText(InkWell, "Rename"), findsOneWidget);
     expect(find.widgetWithText(InkWell, "Merge into…"), findsNothing);
-  });
-
-  testWidgets("archiving a recurring task's row archives the runs folded into it too", (tester) async {
-    final session = testSession(id: "newest", title: "Daily check");
-    final older = testSession(id: "older", title: "Daily check");
-
-    await pumpRow(
-      tester,
-      session: session,
-      taskFold: AllSessionsTaskFold(taskId: "daily", foldedRuns: [older]),
-    );
-    await longPressTile(tester, title: "Daily check");
-    await tester.tap(find.widgetWithText(InkWell, "Archive"));
-    await tester.pumpAndSettle();
-
-    final archives = tester.element(find.byType(AllSessionsList)).read<PendingSessionArchiveCubit>();
-    expect(archives.state.hiddenIds, {"newest", "older"});
-    // Undo takes back the whole row.
-    archives.undo(sessionId: "newest");
-    expect(archives.state.hiddenIds, isEmpty);
   });
 
   testWidgets("archiving hides the row at once, and Undo brings it back", (tester) async {

@@ -129,7 +129,7 @@ void main() {
     final first = await client.getInitialNotificationOpen();
     expect(
       first?.target,
-      const NotificationOpenTarget(
+      const NotificationOpenTarget.session(
         projectId: "project-1",
         sessionId: "session-1",
         sessionTitle: "Session title",
@@ -215,7 +215,7 @@ void main() {
     final request = await open;
     expect(
       request.target,
-      const NotificationOpenTarget(
+      const NotificationOpenTarget.session(
         projectId: "project-1",
         sessionId: "session-1",
         sessionTitle: "Session title",
@@ -224,12 +224,12 @@ void main() {
     expect(request.accountId, "user-1");
   });
 
-  test("a payload that names no session opens nothing", () {
+  test("a payload that names no session opens Sesori's home", () {
     final request = client.notificationOpenFromPayloadForTesting(
       payload: jsonEncode(<String, dynamic>{"taskId": "stk_1", "accountId": "user-1"}),
     );
 
-    expect(request, isNull);
+    expect(request?.target, const NotificationOpenTarget.home());
   });
 
   test("rejects malformed and incomplete notification payloads", () {

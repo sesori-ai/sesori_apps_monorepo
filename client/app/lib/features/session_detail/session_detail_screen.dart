@@ -327,7 +327,6 @@ class const _MobileSessionDetailBody({
             canFork: canFork,
             readEntry: const SessionReadMenuMarkUnread(),
             surfaceEntries: pageEntries,
-            archivesAlongside: const [],
           );
         },
         bottomControlsBuilder: ({required context, required projectId, required sessionId, required source}) =>

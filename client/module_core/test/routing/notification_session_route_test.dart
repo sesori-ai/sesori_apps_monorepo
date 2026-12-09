@@ -22,7 +22,7 @@ class _RecordingRouteDispatcher() implements RouteDispatcher {
 }
 
 const NotificationOpenRequest _request = NotificationOpenRequest(
-  target: NotificationOpenTarget(
+  target: NotificationOpenTarget.session(
     projectId: "project-1",
     sessionId: "session-1",
     sessionTitle: "Weekly planning",
@@ -68,6 +68,16 @@ void main() {
         fromLaunch: false,
       ).buildPath(),
     ]);
+  });
+
+  test("a notification that names no session opens the home alone", () {
+    open(
+      location: "/sessions/project-1/session-1",
+      keepIfAlreadyShown: true,
+      request: const NotificationOpenRequest(target: NotificationOpenTarget.home(), accountId: null, bridgeId: null),
+    );
+
+    expect(routeDispatcher.replacedStacks.single.paths, ["/shell-home"]);
   });
 
   test("leaves the stack alone when that editable session is already on top", () {

@@ -31,12 +31,10 @@ class PendingSessionArchiveCubit({required final SessionCleanupService cleanupSe
   /// Opens the Undo window for [session]. One window at a time: an archive
   /// still inside its window is committed first. [callerOffersUndo] is true
   /// when the caller shows its own alert with Undo, for [undoWindow].
-  /// [alongside] are archived with [session], each removing its own worktree.
   void archive({
     required Session session,
     required bool deleteWorktree,
     required bool callerOffersUndo,
-    required List<Session> alongside,
   }) {
     _commitWindow();
     emit(
@@ -45,7 +43,6 @@ class PendingSessionArchiveCubit({required final SessionCleanupService cleanupSe
           session: session,
           deleteWorktree: deleteWorktree,
           callerOffersUndo: callerOffersUndo,
-          alongside: alongside,
         ),
         archivingIds: state.archivingIds,
       ),
@@ -74,9 +71,6 @@ class PendingSessionArchiveCubit({required final SessionCleanupService cleanupSe
     if (window is! PendingArchiveOpen) return;
     emit(PendingSessionArchiveState(window: const PendingArchiveIdle(), archivingIds: state.archivingIds));
     unawaited(_commit(session: window.session, deleteWorktree: window.deleteWorktree, force: false));
-    for (final run in window.alongside) {
-      unawaited(_commit(session: run, deleteWorktree: run.hasWorktree, force: false));
-    }
   }
 
   Future<void> _commit({required Session session, required bool deleteWorktree, required bool force}) async {

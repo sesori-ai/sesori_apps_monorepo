@@ -494,7 +494,6 @@ void main() {
               isRunning: isBusy,
               canFork: false,
               readEntry: const SessionReadMenuMarkUnread(),
-              archivesAlongside: const [],
               surfaceEntries: const [],
             ),
       ),

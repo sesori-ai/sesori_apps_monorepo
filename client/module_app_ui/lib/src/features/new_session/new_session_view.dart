@@ -239,7 +239,7 @@ class _NewSessionViewState() extends State<NewSessionView> with SingleTickerProv
           style: TextStyle(color: prego.colors.fgErrorPrimary),
         ),
       ),
-      NewSessionPhaseIdle() || NewSessionPhaseSending() || NewSessionPhaseTaskSubmitted() || null => null,
+      NewSessionPhaseIdle() || NewSessionPhaseSending() || null => null,
     };
   }
 
@@ -615,13 +615,9 @@ class _NewSessionViewState() extends State<NewSessionView> with SingleTickerProv
             hasMessages: isSending,
             canSend: cubit.canSubmit,
             lockedNote: null,
-            attachmentsSupported: cubit.offersAttachments ? composerData?.plugin?.supportsPromptAttachments : false,
+            attachmentsSupported: composerData?.plugin?.supportsPromptAttachments,
             // Unresolved until a bridge has answered discovery.
-            fileUploadsSupported: !cubit.offersAttachments
-                ? false
-                : composerData?.plugins == null
-                ? null
-                : composerData?.supportsFileUploads,
+            fileUploadsSupported: composerData?.plugins == null ? null : composerData?.supportsFileUploads,
             isBusy: false,
             submitAction: widget.submitAction,
             onSend: ({required draft, required command, required attachments}) =>
@@ -670,7 +666,6 @@ class _NewSessionViewState() extends State<NewSessionView> with SingleTickerProv
       NewSessionPhaseRestoringSubmission() ||
       NewSessionPhaseCreationError() ||
       NewSessionPhaseDiscoveryError() ||
-      NewSessionPhaseTaskSubmitted() ||
       null => null,
     };
     final isSending = sendingPhase != null;
@@ -681,7 +676,6 @@ class _NewSessionViewState() extends State<NewSessionView> with SingleTickerProv
       NewSessionPhaseSending() ||
       NewSessionPhaseCreationError() ||
       NewSessionPhaseDiscoveryError() ||
-      NewSessionPhaseTaskSubmitted() ||
       null => null,
     };
     final restoredAttachments = switch (restoringSubmission) {

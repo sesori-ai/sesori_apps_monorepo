@@ -254,7 +254,7 @@ void main() {
       expect(decoded["bridgeId"], equals("br_workstation"));
     });
 
-    test("a shown notification that names no session opens nothing", () async {
+    test("a shown notification that names no session opens Sesori's home", () async {
       stubPluginShow();
 
       await client.show(
@@ -281,7 +281,7 @@ void main() {
 
       final request = client.notificationOpenFromPayloadForTesting(payload: payload);
 
-      expect(request, isNull);
+      expect(request?.target, const NotificationOpenTarget.home());
     });
   });
 
@@ -331,7 +331,7 @@ void main() {
       if (request == null) fail("payload did not open a session");
       expect(
         request.target,
-        const NotificationOpenTarget(projectId: "proj_456", sessionId: "ses_123", sessionTitle: "Warm title"),
+        const NotificationOpenTarget.session(projectId: "proj_456", sessionId: "ses_123", sessionTitle: "Warm title"),
       );
       expect(request.bridgeId, equals("br_workstation"));
     });
@@ -347,7 +347,7 @@ void main() {
       if (request == null) fail("legacy payload did not open a session");
       expect(
         request.target,
-        const NotificationOpenTarget(projectId: "proj_legacy", sessionId: "ses_legacy", sessionTitle: null),
+        const NotificationOpenTarget.session(projectId: "proj_legacy", sessionId: "ses_legacy", sessionTitle: null),
       );
     });
 

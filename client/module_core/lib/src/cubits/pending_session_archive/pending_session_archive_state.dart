@@ -14,10 +14,6 @@ final class const PendingArchiveOpen({
   /// The caller shows its own alert with Undo, so the shared "Archived" alert
   /// stays away.
   required final bool callerOffersUndo,
-
-  /// Archived with [session] under the same window, as a recurring task's
-  /// older runs go with its row.
-  required final List<Session> alongside,
 }) extends PendingArchiveWindow;
 
 class const PendingSessionArchiveState({
@@ -31,11 +27,7 @@ class const PendingSessionArchiveState({
   /// Sessions to hide while they still read as unarchived.
   Set<String> get hiddenIds => switch (window) {
     PendingArchiveIdle() => archivingIds,
-    PendingArchiveOpen(:final session, :final alongside) => {
-      ...archivingIds,
-      session.id,
-      for (final run in alongside) run.id,
-    },
+    PendingArchiveOpen(:final session) => {...archivingIds, session.id},
   };
 }
 

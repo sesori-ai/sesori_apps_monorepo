@@ -55,12 +55,12 @@ void main() {
       if (request == null) fail("message did not open a session");
       expect(
         request.target,
-        const NotificationOpenTarget(projectId: "proj_1", sessionId: "ses_1", sessionTitle: "Session title"),
+        const NotificationOpenTarget.session(projectId: "proj_1", sessionId: "ses_1", sessionTitle: "Session title"),
       );
       expect(request.bridgeId, equals("br_workstation"));
     });
 
-    test("opens nothing for a task run that could not start, which names no session", () {
+    test("opens Sesori's home for a task run that could not start, which names no session", () {
       const message = RemoteMessage(
         data: {
           "category": "session_message",
@@ -72,10 +72,11 @@ void main() {
 
       final request = source.notificationOpenFromMessage(message: message);
 
-      expect(request, isNull);
+      expect(request?.target, const NotificationOpenTarget.home());
+      expect(request?.bridgeId, "br_workstation");
     });
 
-    test("returns null when projectId is missing", () {
+    test("opens Sesori's home when projectId is missing", () {
       const message = RemoteMessage(
         data: {
           "category": "ai_interaction",
@@ -86,7 +87,7 @@ void main() {
 
       final request = source.notificationOpenFromMessage(message: message);
 
-      expect(request, isNull);
+      expect(request?.target, const NotificationOpenTarget.home());
     });
 
     test("returns null when payload is invalid", () {
@@ -237,7 +238,7 @@ void main() {
     final request = await forwardedOpen;
     expect(
       request.target,
-      const NotificationOpenTarget(projectId: "proj_1", sessionId: "ses_1", sessionTitle: "Session title"),
+      const NotificationOpenTarget.session(projectId: "proj_1", sessionId: "ses_1", sessionTitle: "Session title"),
     );
   });
 

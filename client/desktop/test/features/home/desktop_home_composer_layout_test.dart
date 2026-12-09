@@ -235,7 +235,7 @@ void main() {
               ),
               dedicatedWorktreePreferenceStore: FakeDedicatedWorktreePreferenceStore(),
               pluginManagementService: stubbedPluginManagementService(),
-              purpose: NewSessionPurpose.startSession(project: project),
+              project: project,
             ),
             onOpenSession: ({required context, required project, required displayName, required session}) {},
             onOpenHarnessSettings: () {},

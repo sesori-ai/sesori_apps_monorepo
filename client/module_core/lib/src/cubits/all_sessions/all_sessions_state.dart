@@ -32,24 +32,7 @@ sealed class AllSessionsRow with _$AllSessionsRow {
 
     /// What the row says about Sesori waking the session again by itself.
     required SessionScheduledMark scheduledMark,
-
-    /// The recurring task the row stands for, as the newest of its listed
-    /// runs, while the list folds each task's settled older runs into it.
-    /// Null for a row that stands for its session alone.
-    required AllSessionsTaskFold? taskFold,
   }) = _AllSessionsRow;
-}
-
-/// A recurring task's row: its newest listed run, standing in for its
-/// settled older runs, which have no rows of their own.
-@Freezed()
-sealed class AllSessionsTaskFold with _$AllSessionsTaskFold {
-  const factory({
-    required String taskId,
-
-    /// Archived with the row, so the task leaves the list until its next run.
-    required List<Session> foldedRuns,
-  }) = _AllSessionsTaskFold;
 }
 
 /// How many sessions each chip would show under the current query.

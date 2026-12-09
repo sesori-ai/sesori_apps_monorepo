@@ -51,7 +51,6 @@ void main() {
           createSessionSearch: _searchNothing,
         ),
         session: session,
-        taskFold: null,
       ),
     );
     await tester.pumpAndSettle();

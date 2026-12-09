@@ -80,8 +80,7 @@ class const SessionListActionDispatcher({
   /// row: archive/delete can remove that row before their follow-up UI runs.
   /// [isRunning] is whether the session works right now, so archive asks first.
   /// [surfaceEntries] are a page's own actions, listed right after Pin.
-  /// [canFork] is whether [session]'s harness forks it. [archivesAlongside]
-  /// are archived with [session], as a recurring task row's folded runs.
+  /// [canFork] is whether [session]'s harness forks it.
   List<PregoMenuEntry> sessionMenuEntries({
     required BuildContext context,
     required SessionActionsCubit actions,
@@ -90,7 +89,6 @@ class const SessionListActionDispatcher({
     required bool canFork,
     required SessionReadMenuEntry readEntry,
     required List<PregoMenuEntry> surfaceEntries,
-    required List<Session> archivesAlongside,
   }) {
     final loc = context.loc;
     final isArchived = session.time?.archived != null;
@@ -144,7 +142,6 @@ class const SessionListActionDispatcher({
             createSearch: createSessionSearch,
             openSession: openSession,
             onSessionArchived: onSessionArchived,
-            alongside: archivesAlongside,
           ),
         ),
       ?forkMenuEntry(context: context, actions: actions, session: session, canFork: canFork),
@@ -157,12 +154,7 @@ class const SessionListActionDispatcher({
           subtitle: null,
           isSelected: false,
           shortcutLabel: null,
-          onTap: () => _archive(
-            context: context,
-            session: session,
-            isRunning: isRunning,
-            alongside: archivesAlongside,
-          ),
+          onTap: () => _archive(context: context, session: session, isRunning: isRunning),
         ),
       // Delete is the only entry here that also destroys the work itself —
       // archiving is permanent but keeps the session readable — so it is set
@@ -181,14 +173,12 @@ class const SessionListActionDispatcher({
   }
 
   /// Archives [session], from the row's trailing swipe pill or its full-swipe
-  /// commit. [context], [isRunning] and [archivesAlongside] are as for
-  /// [sessionMenuEntries].
+  /// commit. [context] and [isRunning] are as for [sessionMenuEntries].
   void handleSessionArchive({
     required BuildContext context,
     required Session session,
     required bool isRunning,
-    required List<Session> archivesAlongside,
-  }) => _archive(context: context, session: session, isRunning: isRunning, alongside: archivesAlongside);
+  }) => _archive(context: context, session: session, isRunning: isRunning);
 
   /// Deletes [session] behind the same confirmation flow as the menu entry,
   /// from the row's trailing swipe pill.
@@ -231,12 +221,7 @@ class const SessionListActionDispatcher({
   /// never chooses otherwise: the bridge's cleanup refusal is what protects
   /// unfinished work. A running or pinned session asks first, in one
   /// question; a full swipe's row springs back while it is open.
-  void _archive({
-    required BuildContext context,
-    required Session session,
-    required bool isRunning,
-    required List<Session> alongside,
-  }) {
+  void _archive({required BuildContext context, required Session session, required bool isRunning}) {
     unawaited(() async {
       if ((session.pinned || isRunning) &&
           !await _confirmArchive(context: context, session: session, isRunning: isRunning)) {
@@ -247,7 +232,6 @@ class const SessionListActionDispatcher({
         session: session,
         deleteWorktree: session.hasWorktree,
         callerOffersUndo: false,
-        alongside: alongside,
       );
       onSessionArchived?.call(context: context, sessionId: session.id);
     }());

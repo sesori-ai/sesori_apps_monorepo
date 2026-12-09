@@ -16,8 +16,8 @@ sealed class NotificationData with _$NotificationData {
     // revocation, until it re-registers) or is a v1.9.1 bridge that predates
     // the field; such a push opens on the current computer.
     required String? bridgeId,
-    // The scheduled task a scheduled-task push is about, so tapping it can
-    // open that task. Null on every other push.
+    // The scheduled task a scheduled-task push is about. Null on every other
+    // push. The app no longer reads it.
     required String? taskId,
   }) = _NotificationData;
 

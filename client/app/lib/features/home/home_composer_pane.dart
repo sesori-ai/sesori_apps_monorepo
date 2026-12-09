@@ -118,9 +118,7 @@ class _HomeComposerPaneState() extends State<HomeComposerPane> {
       key: ValueKey(("home-composer-pane", _launches)),
       create: (_) => createNewSessionCubit(
         locator: getIt,
-        purpose: NewSessionPurpose.startSession(
-          project: _project(projects: projects, projectId: projectId),
-        ),
+        project: _project(projects: projects, projectId: projectId),
       ),
       child: MultiBlocListener(
         listeners: [

@@ -265,7 +265,6 @@ Widget sessionRowApp({
   required SessionActionsCubit actions,
   required SessionListActionDispatcher dispatcher,
   required Session session,
-  required AllSessionsTaskFold? taskFold,
 }) {
   const project = ProjectSummary(id: "project-1", name: "Project One", path: "/project-1", time: null);
   final sessions = _MockAllSessionsCubit();
@@ -273,7 +272,6 @@ Widget sessionRowApp({
     AllSessionsRow(
       sending: null,
       scheduledMark: const SessionScheduledMark.none(),
-      taskFold: taskFold,
       session: session,
       project: project,
       isRunning: false,

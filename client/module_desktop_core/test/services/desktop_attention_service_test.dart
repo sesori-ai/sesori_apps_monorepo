@@ -132,7 +132,7 @@ void main() {
     when(localNotificationClient.initialize).thenAnswer((_) async {
       notificationOpens.add(
         const NotificationOpenRequest(
-          target: NotificationOpenTarget(
+          target: NotificationOpenTarget.session(
             projectId: "project-1",
             sessionId: "session-root",
             sessionTitle: "Fix the build",
@@ -295,7 +295,7 @@ void main() {
       when(localNotificationClient.initialize).thenAnswer((_) => initialization.future);
       when(localNotificationClient.getInitialNotificationOpen).thenAnswer(
         (_) async => const NotificationOpenRequest(
-          target: NotificationOpenTarget(projectId: "project-1", sessionId: "session-root", sessionTitle: null),
+          target: NotificationOpenTarget.session(projectId: "project-1", sessionId: "session-root", sessionTitle: null),
           accountId: "user-1",
           bridgeId: null,
         ),
@@ -323,7 +323,7 @@ void main() {
     when(() => windowHost.show()).thenAnswer((_) => windowFocus.future);
     when(localNotificationClient.getInitialNotificationOpen).thenAnswer(
       (_) async => const NotificationOpenRequest(
-        target: NotificationOpenTarget(projectId: "project-1", sessionId: "session-root", sessionTitle: null),
+        target: NotificationOpenTarget.session(projectId: "project-1", sessionId: "session-root", sessionTitle: null),
         accountId: "user-1",
         bridgeId: null,
       ),
@@ -913,7 +913,7 @@ void main() {
     await _flushAsync();
     notificationOpens.add(
       const NotificationOpenRequest(
-        target: NotificationOpenTarget(
+        target: NotificationOpenTarget.session(
           projectId: "project-1",
           sessionId: "session-root",
           sessionTitle: "Fix the build",
@@ -1088,7 +1088,7 @@ void main() {
 
     notificationOpens.add(
       const NotificationOpenRequest(
-        target: NotificationOpenTarget(
+        target: NotificationOpenTarget.session(
           projectId: "project-1",
           sessionId: "session-root",
           sessionTitle: "Fix the build",
@@ -1135,7 +1135,7 @@ void main() {
     await service.start();
     notificationOpens.add(
       const NotificationOpenRequest(
-        target: NotificationOpenTarget(
+        target: NotificationOpenTarget.session(
           projectId: "project-1",
           sessionId: "session-root",
           sessionTitle: "Fix the build",
@@ -1156,7 +1156,7 @@ void main() {
 
     notificationOpens.add(
       const NotificationOpenRequest(
-        target: NotificationOpenTarget(
+        target: NotificationOpenTarget.session(
           projectId: "project-1",
           sessionId: "session-root",
           sessionTitle: "Fix the build",
@@ -1179,7 +1179,7 @@ void main() {
     authStates.add(const AuthState.initial());
     when(localNotificationClient.getInitialNotificationOpen).thenAnswer(
       (_) async => const NotificationOpenRequest(
-        target: NotificationOpenTarget(projectId: "project-1", sessionId: "session-root", sessionTitle: null),
+        target: NotificationOpenTarget.session(projectId: "project-1", sessionId: "session-root", sessionTitle: null),
         accountId: "user-1",
         bridgeId: null,
       ),
@@ -1198,7 +1198,7 @@ void main() {
     when(authSession.hasLocallyValidSession).thenAnswer((_) async => true);
     when(localNotificationClient.getInitialNotificationOpen).thenAnswer(
       (_) async => const NotificationOpenRequest(
-        target: NotificationOpenTarget(projectId: "project-1", sessionId: "session-root", sessionTitle: null),
+        target: NotificationOpenTarget.session(projectId: "project-1", sessionId: "session-root", sessionTitle: null),
         accountId: "user-1",
         bridgeId: null,
       ),

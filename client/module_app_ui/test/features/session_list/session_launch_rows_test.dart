@@ -40,7 +40,6 @@ void main() {
         AllSessionsRow(
           sending: null,
           scheduledMark: const SessionScheduledMark.none(),
-          taskFold: null,
           session: session,
           project: project,
           isRunning: running,

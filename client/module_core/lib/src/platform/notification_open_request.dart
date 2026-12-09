@@ -17,26 +17,30 @@ class const NotificationOpenRequest({
   required final String? bridgeId,
 });
 
-/// The session a notification opens.
+/// What a notification opens.
 @freezed
 sealed class NotificationOpenTarget with _$NotificationOpenTarget {
-  const factory({
+  const factory session({
     required String projectId,
     required String sessionId,
     required String? sessionTitle,
-  }) = _NotificationOpenTarget;
+  }) = NotificationOpenSession;
 
-  /// The session a notification's ids name, or null when it names none.
-  static NotificationOpenTarget? of({
+  /// Sesori's home, for a notification that names no session, so its tap
+  /// still answers.
+  const factory home() = NotificationOpenHome;
+
+  /// The session a notification's ids name, or home when it names none.
+  static NotificationOpenTarget of({
     required String? projectId,
     required String? sessionId,
     required String? sessionTitle,
   }) => switch ((projectId, sessionId)) {
-    (final projectId?, final sessionId?) => NotificationOpenTarget(
+    (final projectId?, final sessionId?) => NotificationOpenTarget.session(
       projectId: projectId,
       sessionId: sessionId,
       sessionTitle: sessionTitle,
     ),
-    _ => null,
+    _ => const NotificationOpenTarget.home(),
   };
 }
