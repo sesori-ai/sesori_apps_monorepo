@@ -1118,8 +1118,10 @@ final class ClaudeSessionService({
       await _tearDownIdle(sessionId: sessionId, state: state, generation: generation);
       return PluginSessionRelease.released;
     } on Object catch (error, stackTrace) {
+      // The teardown took the process off the resident list before it
+      // failed, so the next turn starts a fresh one either way.
       Log.w("[claude] releasing the process of $sessionId failed", error, stackTrace);
-      return _processes.isResident(sessionId: sessionId) ? PluginSessionRelease.kept : PluginSessionRelease.released;
+      return PluginSessionRelease.released;
     }
   }
 

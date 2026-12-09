@@ -69,7 +69,15 @@ class CodexIdleThreadReleaseService({
     _sweepTimer?.cancel();
     _sweepTimer = null;
     _lastActivity.clear();
+    // A release under way belongs to the connection that stopped; it must
+    // neither be awaited by a later request nor unsubscribe on the next one.
+    _releasing.clear();
+    _connection++;
   }
+
+  /// Counts the connections this service ran on, so a release started on
+  /// one does nothing once it stopped.
+  int _connection = 0;
 
   void noteActivity({required String threadId}) => _lastActivity[threadId] = _clock.elapsed;
 
@@ -140,6 +148,7 @@ class CodexIdleThreadReleaseService({
     required bool Function({required String threadId}) holdsWork,
     required bool afterIdleTimeout,
   }) async {
+    final connection = _connection;
     final CodexBackgroundTerminals terminals;
     try {
       terminals = await _sessionService.backgroundTerminals(threadId: threadId);
@@ -167,6 +176,8 @@ class CodexIdleThreadReleaseService({
     }
     // A turn, prompt or event may have arrived while Codex answered, or the
     // connection may have dropped, which clears every activity mark.
+    // The thread is not loaded on a newer connection; its next turn resumes it.
+    if (connection != _connection) return PluginSessionRelease.notHeld;
     if ((afterIdleTimeout && !_isIdle(threadId: threadId)) || holdsWork(threadId: threadId)) {
       return PluginSessionRelease.kept;
     }

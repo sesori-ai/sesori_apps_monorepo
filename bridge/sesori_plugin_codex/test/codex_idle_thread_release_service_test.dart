@@ -141,6 +141,24 @@ void main() {
       expect(fake.unsubscribedThreadIds, everyElement("t-refused"));
     });
 
+    test("a release under way when the connection drops does nothing on the next one", () async {
+      await runTurnToIdle(threadId: "t-dropped");
+      final listGate = Completer<void>();
+      fake.heldReplies["thread/backgroundTerminals/list"] = listGate.future;
+      final release = plugin.releaseSession(sessionId: "t-dropped");
+      await _eventually(condition: () => fake.sentThreadIdsFor(method: "thread/backgroundTerminals/list").isNotEmpty);
+
+      await fake.dropConnection();
+      // A request on the next connection does not wait on the old release.
+      expect(
+        await plugin.releaseSession(sessionId: "t-dropped").timeout(const Duration(seconds: 1)),
+        PluginSessionRelease.notHeld,
+      );
+      listGate.complete();
+      expect(await release, isNot(PluginSessionRelease.released));
+      expect(fake.unsubscribedThreadIds, isEmpty);
+    });
+
     test("keeps a thread whose turn is still running", () async {
       await startTurn(threadId: "t-running");
 

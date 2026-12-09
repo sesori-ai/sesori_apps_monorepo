@@ -55,6 +55,10 @@ class RecordingSessionNotices() implements SessionNoticeService {
   /// Each wait a [deliverDraft] build asked for, in order.
   final List<Duration?> waitedFor = [];
 
+  /// When set, a [deliverDraft] ends dropped once this many waits were
+  /// asked for in all, as when the bridge loses the send while it waits.
+  int? dropAfterWaits;
+
   /// When set, a [deliverDraft] send skips its onSent, as when recording it
   /// failed after the send.
   bool skipOnSent = false;
@@ -86,6 +90,7 @@ class RecordingSessionNotices() implements SessionNoticeService {
           return SessionNoticeOutcome.nothingToSend;
         case SessionNoticeWait(:final atMost):
           waitedFor.add(atMost);
+          if (waitedFor.length == dropAfterWaits) return SessionNoticeOutcome.dropped;
       }
     }
   }

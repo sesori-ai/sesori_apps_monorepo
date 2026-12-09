@@ -877,6 +877,19 @@ void main() {
     expect(plugin.releaseOutcomes, isEmpty);
   });
 
+  test("a dropped takeover notice keeps counting its release wait toward the cap", () async {
+    plugin.releaseOutcomes.addAll(
+      List.filled(SesoriAgentService.openingNoticeReleaseIdles + 1, PluginSessionRelease.kept),
+    );
+    notices.dropAfterWaits = 2;
+    await handOverPlain();
+    await Future<void>.delayed(SesoriAgentService.openingNoticeRetryDelay + const Duration(milliseconds: 200));
+    await pumpEventQueue();
+    expect(notices.delivered.single.notice.summary, "Sesori made this conversation Docs");
+    // The same cap's tries before and after the drop, then the late release.
+    expect(plugin.releasedSessions, hasLength(SesoriAgentService.openingNoticeReleaseIdles + 2));
+  });
+
   test("a message to an agent waits for its opening notice", () async {
     final turnEnds = Completer<void>();
     notices.hold = turnEnds.future;

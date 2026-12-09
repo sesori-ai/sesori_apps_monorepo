@@ -249,8 +249,9 @@ class SesoriAgentService({
   static const Duration openingNoticeReleaseWait = Duration(minutes: 10);
   static const int openingNoticeReleaseIdles = 5;
 
-  /// How often, and how far apart at first, a dropped opening notice is
-  /// tried again; each wait doubles the one before.
+  /// How many tries in all, the first included, an opening notice's delivery
+  /// gets when sends drop, and the first wait between them; each wait doubles
+  /// the one before.
   static const int openingNoticeRetries = 5;
   static const Duration openingNoticeRetryDelay = Duration(seconds: 2);
 
@@ -260,8 +261,10 @@ class SesoriAgentService({
   /// restart sends it again, and a dropped send is tried again while it
   /// waits. Completes once the delivery ends; never throws.
   Future<void> _deliverOpeningNotice({required SesoriAgent agent}) async {
+    // One wait for the release across every try, so the cap bounds it all.
+    final releaseWait = _OpeningNoticeReleaseWait(since: _clock.now());
     for (var attempt = 0; ; attempt++) {
-      final outcome = await _deliverOpeningNoticeOnce(agent: agent);
+      final outcome = await _deliverOpeningNoticeOnce(agent: agent, releaseWait: releaseWait);
       Log.i("Opening notice of agent ${agent.id}: ${outcome.name}");
       switch (outcome) {
         case SessionNoticeOutcome.sent:
@@ -303,9 +306,10 @@ class SesoriAgentService({
     }
   }
 
-  Future<SessionNoticeOutcome> _deliverOpeningNoticeOnce({required SesoriAgent agent}) async {
-    final waitingSince = _clock.now();
-    var keptIdles = 0;
+  Future<SessionNoticeOutcome> _deliverOpeningNoticeOnce({
+    required SesoriAgent agent,
+    required _OpeningNoticeReleaseWait releaseWait,
+  }) async {
     var releaseLater = false;
     final outcome = await _notices.deliverDraft(
       sessionId: agent.sessionId,
@@ -339,8 +343,8 @@ class SesoriAgentService({
               case PluginSessionRelease.released || PluginSessionRelease.notHeld:
                 break;
               case PluginSessionRelease.kept:
-                keptIdles++;
-                final waited = _clock.now().difference(waitingSince);
+                final keptIdles = ++releaseWait.keptIdles;
+                final waited = _clock.now().difference(releaseWait.since);
                 if (keptIdles < openingNoticeReleaseIdles && waited < openingNoticeReleaseWait) {
                   return SessionNoticeWait(atMost: openingNoticeReleaseWait - waited);
                 }
@@ -531,4 +535,10 @@ class SesoriAgentService({
       OpenProjectGitChoiceRequired() => throw StateError("Opening without Git never asks about Git"),
     };
   }
+}
+
+/// How long an opening notice has waited for its harness to let go of the
+/// session's process, over every try of its delivery.
+class _OpeningNoticeReleaseWait({required final DateTime since}) {
+  int keptIdles = 0;
 }
