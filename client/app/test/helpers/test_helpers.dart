@@ -11,7 +11,6 @@ import "package:rxdart/rxdart.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart" show SessionScope;
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_dart_core/src/repositories/models/analytics_delivery_result.dart";
-import "package:sesori_dart_core/src/services/session_action_service.dart";
 import "package:sesori_dart_core/testing.dart";
 
 import "package:sesori_mobile/core/di/injection.dart";
@@ -98,22 +97,6 @@ void _registerListServices({
     ),
   );
   getIt.registerSingleton<ProductAnalyticsService>(analyticsService);
-  if (getIt.isRegistered<SessionCleanupService>()) {
-    getIt.unregister<SessionCleanupService>();
-  }
-  // Lazy: callers register their SessionRepository after the list services.
-  getIt.registerFactory<SessionCleanupService>(() => SessionCleanupService(repository: getIt<SessionRepository>()));
-  if (getIt.isRegistered<SessionActionService>()) {
-    getIt.unregister<SessionActionService>();
-  }
-  getIt.registerFactory<SessionActionService>(
-    () => SessionActionService(
-      sessionRepository: getIt<SessionRepository>(),
-      sessionCleanupService: getIt<SessionCleanupService>(),
-      sessionUnseenTracker: getIt<SessionUnseenTracker>(),
-      failureReporter: getIt<FailureReporter>(),
-    ),
-  );
   // The session cubits count good interactions toward the rating sheet.
   if (getIt.isRegistered<FeedbackPromptService>()) {
     getIt.unregister<FeedbackPromptService>();
@@ -155,14 +138,6 @@ void _registerListServices({
   );
 }
 
-/// A computer with no watched pull requests, so the home's button stays hidden.
-/// A list repository answering that nothing is watched.
-PullRequestWatchRepository noPullRequestWatches() {
-  final repository = MockPullRequestWatchRepository();
-  when(repository.listWatches).thenAnswer((_) async => const PullRequestWatchListSuccess(watches: []));
-  return repository;
-}
-
 class _MockSesoriHomeCubit() extends MockCubit<SesoriHomeState> implements SesoriHomeCubit;
 
 /// Sesori's home before Sesori loads, as the router mounts it: in the
@@ -173,11 +148,8 @@ Widget testHome() {
   final home = _MockSesoriHomeCubit();
   whenListen(home, const Stream<SesoriHomeState>.empty(), initialState: const SesoriHomeState.loading());
   return SessionScope(
-    pullRequestWatchRepository: noPullRequestWatches(),
-    sessionRepository: MockSessionRepository(),
     createProjectInventory: getIt.call<ProjectInventoryService>,
     sessionLaunchService: idleSessionLaunchService(),
-    connectionService: getIt<ConnectionService>(),
     alertNavigatorKey: null,
     child: MultiBlocProvider(
       providers: [

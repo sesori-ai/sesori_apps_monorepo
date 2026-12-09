@@ -23,9 +23,6 @@ class const DesktopCockpitCubitProvider({super.key, required final Widget child}
   Widget build(BuildContext context) => SessionScope(
     createProjectInventory: getIt.call<ProjectInventoryService>,
     sessionLaunchService: getIt<SessionLaunchService>(),
-    connectionService: getIt<ConnectionService>(),
-    pullRequestWatchRepository: getIt<PullRequestWatchRepository>(),
-    sessionRepository: getIt<SessionRepository>(),
     alertNavigatorKey: null,
     child: MultiBlocProvider(
       providers: [
@@ -84,9 +81,6 @@ class const DesktopCockpitShell({
   required final VoidCallback onOpenBridgeSettings,
   required final VoidCallback onOpenSettings,
 
-  /// Opens the Pull requests page over the current one.
-  required final VoidCallback onOpenPullRequests,
-
   /// Closes what the page has open, such as its Prompts screen, else leaves a
   /// pushed page; a page reached from the sidebar has nowhere to go.
   required final VoidCallback onGoBack,
@@ -124,13 +118,6 @@ class const DesktopCockpitShell({
             icon: TablerRegular.settings,
             shortcut: desktopShortcut(key: LogicalKeyboardKey.comma),
             run: onOpenSettings,
-          ),
-          // The sidebar's rows, for a window too narrow to show the sidebar.
-          DesktopCommand(
-            label: loc.pullRequestWatchesTitle,
-            icon: TablerRegular.git_pull_request,
-            shortcut: null,
-            run: onOpenPullRequests,
           ),
           DesktopCommand(
             label: loc.desktopGoBack,
@@ -201,7 +188,6 @@ class const DesktopCockpitShell({
                   onSesoriHome: onSesoriHome,
                   onOpenSesori: onOpenSesori,
                   onOpenSearch: openPalette,
-                  onOpenPullRequests: onOpenPullRequests,
                   onToggleCollapsed: () => unawaited(sidebar.toggleCollapsed()),
                   onSwitchComputer: switchComputer,
                   onManageComputers: onManageComputers,

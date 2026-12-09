@@ -34,24 +34,6 @@ class _MutableConnectionOverlayCubit() extends StubConnectionOverlayCubit {
   void show(ConnectionOverlayState next) => emit(next);
 }
 
-class _MockPullRequestWatchListCubit()
-    extends MockCubit<PullRequestWatchListState>
-    implements PullRequestWatchListCubit;
-
-const _watched = PullRequestWatchListItem(
-  sessionId: "session-1",
-  sessionTitle: "Fix the site",
-  projectId: "project-1",
-  watch: SessionPullRequestWatch(
-    repository: "octo/site",
-    number: 7,
-    title: "Watched PR",
-    url: "https://github.com/octo/site/pull/7",
-    autoMerge: false,
-    status: PullRequestWatchStatus.waiting(),
-  ),
-);
-
 const _profile = SesoriProfileSummary(
   id: "main",
   name: "Main",
@@ -72,6 +54,8 @@ const _pullRequest = SesoriPullRequest(
     status: PullRequestWatchStatus.waiting(),
   ),
   owner: SesoriPullRequestOwner.sesori(),
+  sessionId: "session-1",
+  otherSessionIds: [],
 );
 
 void main() {
@@ -122,13 +106,6 @@ void main() {
       const Stream<ComputerSwitcherState>.empty(),
       initialState: const ComputerSwitcherState(computers: [], targetId: null, localId: null),
     );
-    final watches = _MockPullRequestWatchListCubit();
-    whenListen(
-      watches,
-      const Stream<PullRequestWatchListState>.empty(),
-      initialState: const PullRequestWatchListLoaded(watches: [_watched], stopping: {}),
-    );
-    when(watches.refresh).thenAnswer((_) async {});
     final router = GoRouter(
       routes: [
         GoRoute(
@@ -142,10 +119,6 @@ void main() {
           ),
         ),
         GoRoute(path: AppRouteDef.settings.path, builder: (_, _) => const Text("settings-route")),
-        GoRoute(
-          path: AppRouteDef.sessionDetail.path,
-          builder: (_, state) => Text("session-route ${state.uri.path}"),
-        ),
       ],
     );
     addTearDown(router.dispose);
@@ -164,7 +137,6 @@ void main() {
         BlocProvider<ProfileSwitcherCubit>.value(value: switcher),
         BlocProvider<InboxCubit>.value(value: inbox),
         BlocProvider<SesoriPullRequestsCubit>.value(value: pullRequests),
-        BlocProvider<PullRequestWatchListCubit>.value(value: watches),
       ],
       child: MaterialApp.router(
         routerConfig: router,
@@ -192,27 +164,6 @@ void main() {
       await tester.tap(find.byKey(const Key("sesori-open-settings")));
       await tester.pumpAndSettle();
       expect(find.text("settings-route"), findsOneWidget);
-    });
-  }
-
-  for (final (name, homeState) in [
-    ("the chat", null),
-    ("a failed load", const SesoriHomeState.loadFailed()),
-  ]) {
-    testWidgets("from $name, the computer's pull requests open, and Go to session opens its page", (tester) async {
-      await tester.pumpWidget(app);
-      if (homeState != null) homeStates.add(homeState);
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 1));
-
-      await tester.tap(find.byKey(const Key("home-pull-requests")));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text("Watched PR"));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text("Go to session"));
-      await tester.pumpAndSettle();
-
-      expect(find.text("session-route /sessions/project-1/session-1"), findsOneWidget);
     });
   }
 

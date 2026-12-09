@@ -155,7 +155,6 @@ void main() {
       AppRouteDef.settingsComputers: "/settings/computers",
       AppRouteDef.settingsCheckIns: "/settings/check-ins",
       AppRouteDef.settingsSkills: "/settings/skills",
-      AppRouteDef.pullRequests: "/pull-requests",
       AppRouteDef.sessionDetail: "/sessions/p1/s1",
     };
     expect(locations.keys, unorderedEquals(AppRouteDef.values));

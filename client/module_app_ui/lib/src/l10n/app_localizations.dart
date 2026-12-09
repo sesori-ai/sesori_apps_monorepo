@@ -454,12 +454,6 @@ abstract class AppLocalizations {
   /// **'Loading projects'**
   String get projectListLoadingSemantics;
 
-  /// No description provided for @projectListDefaultName.
-  ///
-  /// In en, this message translates to:
-  /// **'Default project'**
-  String get projectListDefaultName;
-
   /// No description provided for @projectListRetry.
   ///
   /// In en, this message translates to:
@@ -2493,12 +2487,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'System updates'**
   String get notificationCategorySystemUpdate;
-
-  /// No description provided for @sessionListUntitled.
-  ///
-  /// In en, this message translates to:
-  /// **'Untitled session'**
-  String get sessionListUntitled;
 
   /// Heading for sessions whose updated or archive timestamp is unavailable.
   ///
@@ -5260,12 +5248,6 @@ abstract class AppLocalizations {
   /// **'Running'**
   String get harnessesStatusRunning;
 
-  /// Name of the project that holds sessions started without a project folder, as the pull request list and the desktop sidebar show it.
-  ///
-  /// In en, this message translates to:
-  /// **'No project'**
-  String get projectNoProjectName;
-
   /// Date heading shared by regular and archived session lists.
   ///
   /// In en, this message translates to:
@@ -5458,12 +5440,6 @@ abstract class AppLocalizations {
   /// **'Could not cancel the wake-up. It may still run. Reconnect and try again.'**
   String get sessionWakeUpCancelFailed;
 
-  /// Spoken label and tooltip of the session header's pull-request button, shown while the session watches pull requests. Tapping it lists them.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 pull request} other{{count} pull requests}}'**
-  String sessionPullRequestWatchesButton(int count);
-
   /// No description provided for @sessionPullRequestWatchStopFailed.
   ///
   /// In en, this message translates to:
@@ -5506,36 +5482,6 @@ abstract class AppLocalizations {
   /// **'Merged'**
   String get pullRequestWatchStageMerged;
 
-  /// Title of the list of pull requests that agents on this computer watch, and of its home button and desktop sidebar row.
-  ///
-  /// In en, this message translates to:
-  /// **'Pull requests'**
-  String get pullRequestWatchesTitle;
-
-  /// Screen-reader label of the home pull-request button while some watched pull requests wait for the user to merge them.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{Pull requests, 1 to merge} other{Pull requests, {count} to merge}}'**
-  String pullRequestWatchesButtonToMerge(int count);
-
-  /// Spoken and tooltip status of the desktop sidebar's Pull requests row while some watched pull requests wait for the user to merge them.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} to merge'**
-  String pullRequestWatchesToMergeStatus(int count);
-
-  /// Accessibility label of the desktop Pull requests page's close button.
-  ///
-  /// In en, this message translates to:
-  /// **'Close Pull requests'**
-  String get pullRequestWatchesClose;
-
-  /// No description provided for @pullRequestWatchesGroupWaiting.
-  ///
-  /// In en, this message translates to:
-  /// **'Waiting'**
-  String get pullRequestWatchesGroupWaiting;
-
   /// Why the agent is on a watched pull request: a check failed. Starts the list of reasons after Agent on it.
   ///
   /// In en, this message translates to:
@@ -5572,18 +5518,6 @@ abstract class AppLocalizations {
   /// **'review comments the agent hasn\'t answered'**
   String get pullRequestWatchNeedNewReviewCommentsInList;
 
-  /// Quiet mark on a watched pull request the agent is on, which the bridge merges once it is ready.
-  ///
-  /// In en, this message translates to:
-  /// **'Auto-merge'**
-  String get pullRequestWatchAutoMergeMark;
-
-  /// Quiet mark on a merged pull request that the bridge's auto-merge merged, not someone by hand.
-  ///
-  /// In en, this message translates to:
-  /// **'Auto-merged'**
-  String get pullRequestWatchAutoMergedMark;
-
   /// Switch in a watched pull request's detail card: when on, the bridge merges it once it is ready.
   ///
   /// In en, this message translates to:
@@ -5601,12 +5535,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open on GitHub'**
   String get pullRequestWatchOpenOnGitHub;
-
-  /// Row in a watched pull request's detail card that opens the session watching it; the session title is under it.
-  ///
-  /// In en, this message translates to:
-  /// **'Go to session'**
-  String get pullRequestWatchGoToSession;
 
   /// Explains the CI failing reason in a watched pull request's detail card.
   ///
@@ -5667,30 +5595,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Stop watching'**
   String get pullRequestWatchStop;
-
-  /// No description provided for @pullRequestWatchesEmpty.
-  ///
-  /// In en, this message translates to:
-  /// **'No pull requests are watched on this computer. Ask an agent to watch one.'**
-  String get pullRequestWatchesEmpty;
-
-  /// No description provided for @pullRequestWatchesLoadFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Could not load the pull requests.'**
-  String get pullRequestWatchesLoadFailed;
-
-  /// No description provided for @pullRequestWatchesRetry.
-  ///
-  /// In en, this message translates to:
-  /// **'Retry'**
-  String get pullRequestWatchesRetry;
-
-  /// No description provided for @pullRequestWatchesUnsupported.
-  ///
-  /// In en, this message translates to:
-  /// **'Update Sesori on this computer to see its pull requests.'**
-  String get pullRequestWatchesUnsupported;
 
   /// No description provided for @sessionAutoContinuationAlreadySubmitted.
   ///
@@ -7693,7 +7597,7 @@ abstract class AppLocalizations {
   /// Note under the pull requests page.
   ///
   /// In en, this message translates to:
-  /// **'Agents watch these and fix what comes up. Ask Sesori in the chat to stop watching one or to merge it.'**
+  /// **'Agents watch these and fix what comes up. Open one to turn on auto-merge or stop watching it.'**
   String get sesoriPullRequestsFooter;
 
   /// Screen reader hint of a watched pull request row.
@@ -7701,6 +7605,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Opens on GitHub'**
   String get sesoriPullRequestOpenHint;
+
+  /// Screen reader hint of a pull request row on the PRs tab, which opens its detail card.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens its details'**
+  String get sesoriPullRequestDetailsHint;
+
+  /// Shown in a pull request's detail card, and as an alert, once its watch has ended, so auto-merge can no longer change.
+  ///
+  /// In en, this message translates to:
+  /// **'This pull request is no longer watched.'**
+  String get sesoriPullRequestNoLongerWatched;
 
   /// Short cadence of a duty that fires once.
   ///

@@ -53,6 +53,8 @@ const _sesoriWatch = SessionPullRequestWatch(
 const _seoPullRequest = SesoriPullRequest(
   watch: _seoWatch,
   owner: SesoriPullRequestOwner.agent(agentId: "seo", name: "SEO"),
+  sessionId: "seo-session",
+  otherSessionIds: [],
 );
 
 PullRequestWatchListItem _listed({required String sessionId, required SessionPullRequestWatch watch}) =>

@@ -7,10 +7,16 @@ import "pull_request_watch_stage.dart";
 part "sesori_pull_request.freezed.dart";
 
 /// A pull request that a Sesori profile's orchestrator or one of its agents
-/// watches.
+/// watches, through its session [sessionId] and any [otherSessionIds] of the
+/// same owner that watch it too, such as Sesori's side chats.
 @Freezed()
 sealed class SesoriPullRequest with _$SesoriPullRequest {
-  const factory({required SessionPullRequestWatch watch, required SesoriPullRequestOwner owner}) = _SesoriPullRequest;
+  const factory({
+    required SessionPullRequestWatch watch,
+    required SesoriPullRequestOwner owner,
+    required String sessionId,
+    required List<String> otherSessionIds,
+  }) = _SesoriPullRequest;
 }
 
 /// Who watches a pull request.

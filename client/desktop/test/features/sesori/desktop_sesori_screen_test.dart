@@ -587,6 +587,8 @@ const _pullRequest = SesoriPullRequest(
     status: PullRequestWatchStatus.ready(),
   ),
   owner: SesoriPullRequestOwner.agent(agentId: "seo", name: "SEO"),
+  sessionId: "seo-session",
+  otherSessionIds: [],
 );
 
 class _Repository() extends Mock implements DesktopInstanceRepository;

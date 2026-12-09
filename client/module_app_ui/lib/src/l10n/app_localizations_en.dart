@@ -206,9 +206,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get projectListLoadingSemantics => 'Loading projects';
 
   @override
-  String get projectListDefaultName => 'Default project';
-
-  @override
   String get projectListRetry => 'Retry';
 
   @override
@@ -1330,9 +1327,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notificationCategorySystemUpdate => 'System updates';
-
-  @override
-  String get sessionListUntitled => 'Untitled session';
 
   @override
   String get sessionListUnknownDate => 'Unknown date';
@@ -3087,9 +3081,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get harnessesStatusRunning => 'Running';
 
   @override
-  String get projectNoProjectName => 'No project';
-
-  @override
   String get archivedSessionsToday => 'Today';
 
   @override
@@ -3201,17 +3192,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionWakeUpCancelFailed => 'Could not cancel the wake-up. It may still run. Reconnect and try again.';
 
   @override
-  String sessionPullRequestWatchesButton(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count pull requests',
-      one: '1 pull request',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String get sessionPullRequestWatchStopFailed => 'Could not stop watching the pull request. Reconnect and try again.';
 
   @override
@@ -3233,31 +3213,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pullRequestWatchStageMerged => 'Merged';
 
   @override
-  String get pullRequestWatchesTitle => 'Pull requests';
-
-  @override
-  String pullRequestWatchesButtonToMerge(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Pull requests, $count to merge',
-      one: 'Pull requests, 1 to merge',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String pullRequestWatchesToMergeStatus(int count) {
-    return '$count to merge';
-  }
-
-  @override
-  String get pullRequestWatchesClose => 'Close Pull requests';
-
-  @override
-  String get pullRequestWatchesGroupWaiting => 'Waiting';
-
-  @override
   String get pullRequestWatchNeedCiFailing => 'CI failing';
 
   @override
@@ -3276,12 +3231,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pullRequestWatchNeedNewReviewCommentsInList => 'review comments the agent hasn\'t answered';
 
   @override
-  String get pullRequestWatchAutoMergeMark => 'Auto-merge';
-
-  @override
-  String get pullRequestWatchAutoMergedMark => 'Auto-merged';
-
-  @override
   String get pullRequestWatchAutoMergeSwitch => 'Auto-merge';
 
   @override
@@ -3289,9 +3238,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pullRequestWatchOpenOnGitHub => 'Open on GitHub';
-
-  @override
-  String get pullRequestWatchGoToSession => 'Go to session';
 
   @override
   String get pullRequestWatchNeedCiFailingDetail => 'A check failed on the latest push.';
@@ -3324,18 +3270,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pullRequestWatchStop => 'Stop watching';
-
-  @override
-  String get pullRequestWatchesEmpty => 'No pull requests are watched on this computer. Ask an agent to watch one.';
-
-  @override
-  String get pullRequestWatchesLoadFailed => 'Could not load the pull requests.';
-
-  @override
-  String get pullRequestWatchesRetry => 'Retry';
-
-  @override
-  String get pullRequestWatchesUnsupported => 'Update Sesori on this computer to see its pull requests.';
 
   @override
   String get sessionAutoContinuationAlreadySubmitted =>
@@ -4525,10 +4459,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sesoriPullRequestsFooter =>
-      'Agents watch these and fix what comes up. Ask Sesori in the chat to stop watching one or to merge it.';
+      'Agents watch these and fix what comes up. Open one to turn on auto-merge or stop watching it.';
 
   @override
   String get sesoriPullRequestOpenHint => 'Opens on GitHub';
+
+  @override
+  String get sesoriPullRequestDetailsHint => 'Opens its details';
+
+  @override
+  String get sesoriPullRequestNoLongerWatched => 'This pull request is no longer watched.';
 
   @override
   String get sesoriCadenceOnce => 'once';

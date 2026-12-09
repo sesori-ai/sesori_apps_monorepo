@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$SesoriPullRequest {
 
- SessionPullRequestWatch get watch; SesoriPullRequestOwner get owner;
+ SessionPullRequestWatch get watch; SesoriPullRequestOwner get owner; String get sessionId; List<String> get otherSessionIds;
 /// Create a copy of SesoriPullRequest
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -27,20 +27,20 @@ $SesoriPullRequestCopyWith<SesoriPullRequest> get copyWith => _$SesoriPullReques
 @override
 bool operator ==(Object other) {
   final _this = this as SesoriPullRequest;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriPullRequest&&(identical(other.watch, _this.watch) || other.watch == _this.watch)&&(identical(other.owner, _this.owner) || other.owner == _this.owner));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriPullRequest&&(identical(other.watch, _this.watch) || other.watch == _this.watch)&&(identical(other.owner, _this.owner) || other.owner == _this.owner)&&(identical(other.sessionId, _this.sessionId) || other.sessionId == _this.sessionId)&&const DeepCollectionEquality().equals(other.otherSessionIds, _this.otherSessionIds));
 }
 
 
 @override
 int get hashCode {
   final _this = this as SesoriPullRequest;
-  return Object.hash(runtimeType,_this.watch,_this.owner);
+  return Object.hash(runtimeType,_this.watch,_this.owner,_this.sessionId,const DeepCollectionEquality().hash(_this.otherSessionIds));
 }
 
 @override
 String toString() {
   final _this = this as SesoriPullRequest;
-  return 'SesoriPullRequest(watch: ${_this.watch}, owner: ${_this.owner})';
+  return 'SesoriPullRequest(watch: ${_this.watch}, owner: ${_this.owner}, sessionId: ${_this.sessionId}, otherSessionIds: ${_this.otherSessionIds})';
 }
 
 
@@ -51,7 +51,7 @@ abstract mixin class $SesoriPullRequestCopyWith<$Res>  {
   factory $SesoriPullRequestCopyWith(SesoriPullRequest value, $Res Function(SesoriPullRequest) _then) = _$SesoriPullRequestCopyWithImpl;
 @useResult
 $Res call({
- SessionPullRequestWatch watch, SesoriPullRequestOwner owner
+ SessionPullRequestWatch watch, SesoriPullRequestOwner owner, String sessionId, List<String> otherSessionIds
 });
 
 
@@ -68,11 +68,13 @@ class _$SesoriPullRequestCopyWithImpl<$Res>
 
 /// Create a copy of SesoriPullRequest
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? watch = null,Object? owner = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? watch = null,Object? owner = null,Object? sessionId = null,Object? otherSessionIds = null,}) {
   return _then(SesoriPullRequest(
 watch: null == watch ? _self.watch : watch // ignore: cast_nullable_to_non_nullable
 as SessionPullRequestWatch,owner: null == owner ? _self.owner : owner // ignore: cast_nullable_to_non_nullable
-as SesoriPullRequestOwner,
+as SesoriPullRequestOwner,sessionId: null == sessionId ? _self.sessionId : sessionId // ignore: cast_nullable_to_non_nullable
+as String,otherSessionIds: null == otherSessionIds ? _self.otherSessionIds : otherSessionIds // ignore: cast_nullable_to_non_nullable
+as List<String>,
   ));
 }
 /// Create a copy of SesoriPullRequest
@@ -102,11 +104,19 @@ $SesoriPullRequestOwnerCopyWith<$Res> get owner {
 
 
 class _SesoriPullRequest implements SesoriPullRequest {
-  const _SesoriPullRequest({required this.watch, required this.owner});
+  const _SesoriPullRequest({required this.watch, required this.owner, required this.sessionId, required  List<String> otherSessionIds}): _otherSessionIds = otherSessionIds;
   
 
 @override final  SessionPullRequestWatch watch;
 @override final  SesoriPullRequestOwner owner;
+@override final  String sessionId;
+ final  List<String> _otherSessionIds;
+@override List<String> get otherSessionIds {
+  if (_otherSessionIds is EqualUnmodifiableListView) return _otherSessionIds;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_otherSessionIds);
+}
+
 
 /// Create a copy of SesoriPullRequest
 /// with the given fields replaced by the non-null parameter values.
@@ -118,18 +128,18 @@ _$SesoriPullRequestCopyWith<_SesoriPullRequest> get copyWith => __$SesoriPullReq
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriPullRequest&&(identical(other.watch, watch) || other.watch == watch)&&(identical(other.owner, owner) || other.owner == owner));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriPullRequest&&(identical(other.watch, watch) || other.watch == watch)&&(identical(other.owner, owner) || other.owner == owner)&&(identical(other.sessionId, sessionId) || other.sessionId == sessionId)&&const DeepCollectionEquality().equals(other.otherSessionIds, _otherSessionIds));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,watch,owner);
+    return Object.hash(runtimeType,watch,owner,sessionId,const DeepCollectionEquality().hash(_otherSessionIds));
 }
 
 @override
 String toString() {
-    return 'SesoriPullRequest(watch: $watch, owner: $owner)';
+    return 'SesoriPullRequest(watch: $watch, owner: $owner, sessionId: $sessionId, otherSessionIds: $otherSessionIds)';
 }
 
 
@@ -140,7 +150,7 @@ abstract mixin class _$SesoriPullRequestCopyWith<$Res> implements $SesoriPullReq
   factory _$SesoriPullRequestCopyWith(_SesoriPullRequest value, $Res Function(_SesoriPullRequest) _then) = __$SesoriPullRequestCopyWithImpl;
 @override @useResult
 $Res call({
- SessionPullRequestWatch watch, SesoriPullRequestOwner owner
+ SessionPullRequestWatch watch, SesoriPullRequestOwner owner, String sessionId, List<String> otherSessionIds
 });
 
 
@@ -157,11 +167,13 @@ class __$SesoriPullRequestCopyWithImpl<$Res>
 
 /// Create a copy of SesoriPullRequest
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? watch = null,Object? owner = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? watch = null,Object? owner = null,Object? sessionId = null,Object? otherSessionIds = null,}) {
   return _then(_SesoriPullRequest(
 watch: null == watch ? _self.watch : watch // ignore: cast_nullable_to_non_nullable
 as SessionPullRequestWatch,owner: null == owner ? _self.owner : owner // ignore: cast_nullable_to_non_nullable
-as SesoriPullRequestOwner,
+as SesoriPullRequestOwner,sessionId: null == sessionId ? _self.sessionId : sessionId // ignore: cast_nullable_to_non_nullable
+as String,otherSessionIds: null == otherSessionIds ? _self._otherSessionIds : otherSessionIds // ignore: cast_nullable_to_non_nullable
+as List<String>,
   ));
 }
 

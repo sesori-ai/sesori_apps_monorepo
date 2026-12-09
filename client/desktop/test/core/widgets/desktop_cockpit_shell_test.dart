@@ -31,7 +31,6 @@ void main() {
   late int contentTaps;
   late _MockProjectListCubit projects;
   late _MockComputerSwitcherCubit computerSwitcher;
-  late _MockPullRequestWatchListCubit pullRequests;
   late _MockRepository repository;
   late DesktopSidebarCubit sidebar;
   late _MockWindowHost windowHost;
@@ -74,12 +73,6 @@ void main() {
       initialState: const ProjectListState.loaded(projects: [_sesori]),
     );
     computerSwitcher = _MockComputerSwitcherCubit();
-    pullRequests = _MockPullRequestWatchListCubit();
-    whenListen(
-      pullRequests,
-      const Stream<PullRequestWatchListState>.empty(),
-      initialState: const PullRequestWatchListLoaded(watches: [], stopping: {}),
-    );
     whenListen(
       computerSwitcher,
       const Stream<ComputerSwitcherState>.empty(),
@@ -125,7 +118,6 @@ void main() {
           providers: [
             BlocProvider<ProjectListCubit>.value(value: projects),
             BlocProvider<ComputerSwitcherCubit>.value(value: computerSwitcher),
-            BlocProvider<PullRequestWatchListCubit>.value(value: pullRequests),
             RepositoryProvider.value(value: launchService),
             BlocProvider(create: (_) => SessionLaunchCubit(launchService: launchService)),
             BlocProvider<DesktopSidebarCubit>(create: (_) => sidebar = DesktopSidebarCubit(repository: repository)),
@@ -138,7 +130,6 @@ void main() {
                 onManageComputers: _noOp,
                 onOpenBridgeSettings: _noOp,
                 onOpenSettings: _noOp,
-                onOpenPullRequests: _noOp,
                 onGoBack: _noOp,
                 child: GestureDetector(
                   key: const Key("cockpit-content"),
@@ -324,7 +315,6 @@ void main() {
           onManageComputers: _noOp,
           onOpenBridgeSettings: _noOp,
           onOpenSettings: _noOp,
-          onOpenPullRequests: _noOp,
           onGoBack: _noOp,
           child: SizedBox.expand(
             key: const Key("cockpit-content"),
@@ -395,7 +385,6 @@ void main() {
           onManageComputers: _noOp,
           onOpenBridgeSettings: _noOp,
           onOpenSettings: _noOp,
-          onOpenPullRequests: _noOp,
           onGoBack: _noOp,
           child: DesktopPageToolbar(
             breadcrumb: null,
@@ -443,83 +432,16 @@ void main() {
     expect(restore, findsNothing);
   }, variant: const TargetPlatformVariant({TargetPlatform.linux, TargetPlatform.macOS}));
 
-  testWidgets("Pull requests is the row under Search, not a footer button, and opens its page", (tester) async {
-    var pullRequestOpens = 0;
-    await tester.pumpWidget(
-      app(
-        state: running,
-        child: DesktopCockpitShell(
-          onSesoriHome: true,
-          onOpenSesori: _noOp,
-          onManageComputers: _noOp,
-          onOpenBridgeSettings: _noOp,
-          onOpenSettings: _noOp,
-          onOpenPullRequests: () => pullRequestOpens++,
-          onGoBack: _noOp,
-          child: const SizedBox.expand(key: Key("cockpit-content")),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    final search = find.byKey(const Key("desktop-sidebar-search"));
-    final pullRequestsRow = find.byKey(const Key("desktop-sidebar-pull-requests"));
-    expect(find.descendant(of: pullRequestsRow, matching: find.text("Pull requests")), findsOneWidget);
-    expect(tester.getTopLeft(pullRequestsRow), tester.getBottomLeft(search));
-    expect(tester.getSize(pullRequestsRow), tester.getSize(search));
-    final footer = find.byKey(const Key("desktop-sidebar-footer"));
-    expect(find.descendant(of: footer, matching: find.byIcon(TablerLight.calendar_time)), findsNothing);
-    // No session list, New session or Archived row is left in the sidebar.
-    expect(find.text("New session"), findsNothing);
-    expect(find.text("Archived sessions"), findsNothing);
-
-    await tester.tap(pullRequestsRow);
-    expect(pullRequestOpens, 1);
-  });
-
-  testWidgets("the Pull requests row counts only the pull requests to merge", (tester) async {
-    whenListen(
-      pullRequests,
-      const Stream<PullRequestWatchListState>.empty(),
-      initialState: const PullRequestWatchListLoaded(
-        watches: [
-          PullRequestWatchListItem(
-            sessionId: "session-1",
-            sessionTitle: "Session",
-            projectId: "project-1",
-            watch: SessionPullRequestWatch(
-              repository: "acme/web",
-              number: 7,
-              title: "Fix",
-              url: "https://github.com/acme/web/pull/7",
-              autoMerge: false,
-              status: PullRequestWatchStatus.needsYou(reasons: [PullRequestWatchNeed.readyWithoutAutoMerge]),
-            ),
-          ),
-          PullRequestWatchListItem(
-            sessionId: "session-1",
-            sessionTitle: "Session",
-            projectId: "project-1",
-            watch: SessionPullRequestWatch(
-              repository: "acme/web",
-              number: 8,
-              title: "Retry",
-              url: "https://github.com/acme/web/pull/8",
-              autoMerge: false,
-              status: PullRequestWatchStatus.needsYou(reasons: [PullRequestWatchNeed.ciFailing]),
-            ),
-          ),
-        ],
-        stopping: {},
-      ),
-    );
+  testWidgets("the sidebar has no Pull requests, session or Archived row", (tester) async {
     await tester.pumpWidget(app(state: running));
     await tester.pumpAndSettle();
-
-    expect(find.bySemanticsLabel("Pull requests, 1 to merge"), findsOneWidget);
-    expect(
-      find.descendant(of: find.byKey(const Key("desktop-sidebar-pull-requests")), matching: find.text("1")),
-      findsOneWidget,
-    );
+    expect(find.byKey(const Key("desktop-sidebar-search")), findsOneWidget);
+    // Pull requests live on Sesori's PRs tab now.
+    expect(find.text("Pull requests"), findsNothing);
+    final footer = find.byKey(const Key("desktop-sidebar-footer"));
+    expect(find.descendant(of: footer, matching: find.byIcon(TablerLight.calendar_time)), findsNothing);
+    expect(find.text("New session"), findsNothing);
+    expect(find.text("Archived sessions"), findsNothing);
   });
 
   testWidgets("Bridge opens from the footer without replacing the main pane", (tester) async {
@@ -556,7 +478,6 @@ void main() {
           onManageComputers: _noOp,
           onOpenBridgeSettings: () => bridgeOpens++,
           onOpenSettings: () => settingsOpens++,
-          onOpenPullRequests: _noOp,
           onGoBack: _noOp,
           child: const SizedBox.shrink(),
         ),
@@ -1087,7 +1008,6 @@ void main() {
     addTearDown(auth.close);
     whenListen(authGate, auth.stream, initialState: const AuthGateState.signedIn(user: null));
     var backs = 0;
-    var pullRequestOpens = 0;
     await tester.pumpWidget(
       PregoInteractionScope(
         mode: PregoInteractionMode.pointer,
@@ -1099,7 +1019,6 @@ void main() {
             onManageComputers: _noOp,
             onOpenBridgeSettings: _noOp,
             onOpenSettings: _noOp,
-            onOpenPullRequests: () => pullRequestOpens++,
             onGoBack: () => backs++,
             child: const SizedBox.expand(),
           ),
@@ -1164,13 +1083,12 @@ void main() {
     await press(LogicalKeyboardKey.bracketLeft);
     expect(backs, 2);
 
-    // Pull requests too, for a window too narrow to show the sidebar.
+    // Pull requests moved to Sesori's PRs tab, so the palette has no command.
     await press(LogicalKeyboardKey.keyK);
     await type("pull requests");
-    expect(inPalette("Pull requests"), findsOneWidget);
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    expect(inPalette("Pull requests"), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
-    expect(pullRequestOpens, 1);
 
     // Signing out takes the palette with the cockpit.
     await press(LogicalKeyboardKey.keyK);
@@ -1222,10 +1140,6 @@ BridgeSummary _computer({required String id, required String name, required Brid
     );
 
 class _MockComputerSwitchDispatcher() extends Mock implements ComputerSwitchDispatcher;
-
-class _MockPullRequestWatchListCubit()
-    extends MockCubit<PullRequestWatchListState>
-    implements PullRequestWatchListCubit;
 
 class _MockAuthGateCubit() extends MockCubit<AuthGateState> implements AuthGateCubit;
 

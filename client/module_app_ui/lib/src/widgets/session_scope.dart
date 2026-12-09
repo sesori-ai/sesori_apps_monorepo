@@ -16,12 +16,6 @@ class const SessionScope({
   super.key,
   required final ProjectInventoryService Function() createProjectInventory,
   required final SessionLaunchService sessionLaunchService,
-  required final ConnectionService connectionService,
-
-  /// The current computer's watched pull requests, for the desktop row and
-  /// the session pages.
-  required final PullRequestWatchRepository pullRequestWatchRepository,
-  required final SessionRepository sessionRepository,
 
   /// The navigator whose overlay shows the scope's alerts, so they share one
   /// alert slot with the pages' own alerts when the scope sits above that
@@ -39,13 +33,6 @@ class const SessionScope({
           create: (context) => ProjectListCubit(inventoryService: context.read<ProjectInventoryService>()),
         ),
         BlocProvider(create: (_) => SessionLaunchCubit(launchService: sessionLaunchService)),
-        BlocProvider(
-          create: (_) => PullRequestWatchListCubit(
-            repository: pullRequestWatchRepository,
-            sessionRepository: sessionRepository,
-            connectionService: connectionService,
-          ),
-        ),
       ],
       child: SessionLaunchFailureAlerts(
         navigatorKey: alertNavigatorKey,

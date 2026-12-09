@@ -54,7 +54,6 @@ enum AppRouteDef(final String path) {
   settingsHarnesses("/settings/harnesses"),
   settingsHarnessDetail("/settings/harnesses/:$pluginIdPathParam"),
   settingsProfile("/settings/profile"),
-  pullRequests("/pull-requests"),
   sessionDetail("/sessions/:$projectIdPathParam/:$sessionIdPathParam"),
 }
 
@@ -102,7 +101,6 @@ sealed class const AppRoute() {
   const factory settingsHarnessDetail({required String pluginId, required HarnessSettingsPresentation presentation}) =
       AppRouteSettingsHarnessDetail;
   const factory settingsProfile() = AppRouteSettingsProfile;
-  const factory pullRequests() = AppRoutePullRequests;
   const factory sessionDetail({
     required String projectId,
     required String? projectName,
@@ -140,7 +138,6 @@ sealed class const AppRoute() {
         queryParams: queryParams,
       ),
       AppRouteDef.settingsProfile => const AppRoute.settingsProfile(),
-      AppRouteDef.pullRequests => const AppRoute.pullRequests(),
       AppRouteDef.sessionDetail => AppRouteSessionDetail.fromParams(
         pathParams: pathParams,
         queryParams: queryParams,
@@ -380,13 +377,4 @@ class const AppRouteSessionDetail({
     if (location.path != Uri.parse(buildPath()).path) return false;
     return location.queryParameters[_readOnlyQueryParam] != true.toString();
   }
-}
-
-/// The current computer's watched pull requests, a desktop page.
-class const AppRoutePullRequests() extends AppRoute {
-  @override
-  AppRouteDef get def => AppRouteDef.pullRequests;
-
-  @override
-  String buildPath() => def.path;
 }

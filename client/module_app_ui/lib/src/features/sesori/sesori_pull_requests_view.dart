@@ -13,12 +13,14 @@ import "../../widgets/pull_request_watch_look.dart";
 import "../../widgets/regroup_hold.dart";
 import "../session_list/session_list_headings.dart";
 import "sesori_agent_parts.dart";
+import "sesori_pull_request_detail.dart";
 import "sesori_status_view.dart";
 
 /// The Pull requests tab: what the open profile's orchestrator and agents
 /// watch, under Needs you, In review, Ready and a folded Merged, each with who
-/// watches it. A row opens the pull request on GitHub; the user asks Sesori
-/// for anything else. It reads the [SesoriPullRequestsCubit] above it.
+/// watches it. A row opens its detail card, with Open on GitHub, the
+/// auto-merge switch and Stop watching. It reads the [SesoriPullRequestsCubit]
+/// above it.
 class const SesoriPullRequestsView({super.key, required final ExternalLinkOpener openExternalLink})
     extends StatelessWidget {
   /// A pull to refresh that fails while the list shows says so, and why.
@@ -100,15 +102,17 @@ class const SesoriPullRequestsView({super.key, required final ExternalLinkOpener
                             ),
                           ),
                         _PullRequestGroupsSliver(pullRequests: pullRequests, openExternalLink: openExternalLink),
-                        SliverToBoxAdapter(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: PregoSpacing.md,
-                              vertical: PregoSpacing.lg,
+                        // It speaks of rows to open, which an empty list has none of.
+                        if (pullRequests.isNotEmpty)
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: PregoSpacing.md,
+                                vertical: PregoSpacing.lg,
+                              ),
+                              child: Text(loc.sesoriPullRequestsFooter, style: secondary),
                             ),
-                            child: Text(loc.sesoriPullRequestsFooter, style: secondary),
                           ),
-                        ),
                       ],
                     ),
                   ),
@@ -195,7 +199,18 @@ class _PullRequestGroupsSliverState()
         _RowEntry(:final pullRequest, :final isFirst, :final isLast) => GroupedCardSegment(
           isFirst: isFirst,
           isLast: isLast,
-          child: _PullRequestRow(pullRequest: pullRequest, showsOwner: true, openExternalLink: widget.openExternalLink),
+          child: _PullRequestRow(
+            pullRequest: pullRequest,
+            showsOwner: true,
+            opensOnGitHub: false,
+            onTap: () => unawaited(
+              showSesoriPullRequestDetail(
+                context: context,
+                pullRequest: pullRequest,
+                openExternalLink: widget.openExternalLink,
+              ),
+            ),
+          ),
         ),
       },
     );
@@ -212,8 +227,9 @@ final class const _RowEntry({
   required final bool isLast,
 }) extends _Entry;
 
-/// Pull requests as one card of rows. A row says where its pull request
-/// stands and, when [showsOwner], who watches it; a tap opens it on GitHub.
+/// Pull requests as one card of rows, for an agent's Work tab. A row says
+/// where its pull request stands and, when [showsOwner], who watches it; a
+/// tap opens it on GitHub.
 class const SesoriPullRequestRows({
   super.key,
   required final List<SesoriPullRequest> pullRequests,
@@ -224,7 +240,14 @@ class const SesoriPullRequestRows({
   Widget build(BuildContext context) => PregoGroupedRows(
     children: [
       for (final pullRequest in pullRequests)
-        _PullRequestRow(pullRequest: pullRequest, showsOwner: showsOwner, openExternalLink: openExternalLink),
+        _PullRequestRow(
+          pullRequest: pullRequest,
+          showsOwner: showsOwner,
+          opensOnGitHub: true,
+          onTap: () => unawaited(
+            openExternalLink(url: Uri.parse(pullRequest.watch.url), mode: UrlLaunchMode.externalApp),
+          ),
+        ),
     ],
   );
 }
@@ -277,11 +300,14 @@ class _SesoriMergedPullRequestsState() extends State<SesoriMergedPullRequests> {
 }
 
 /// One pull request: its stage glyph, its title, its repository, number and
-/// stage with the agent's reasons, and who watches it.
+/// stage with the agent's reasons, and who watches it. A tap runs [onTap],
+/// which opens it on GitHub when [opensOnGitHub] and its detail card
+/// otherwise.
 class const _PullRequestRow({
   required final SesoriPullRequest pullRequest,
   required final bool showsOwner,
-  required final ExternalLinkOpener openExternalLink,
+  required final bool opensOnGitHub,
+  required final VoidCallback onTap,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -293,7 +319,7 @@ class const _PullRequestRow({
     final reasons = pullRequestWatchAgentReasons(context: context, status: watch.status);
     final secondary = prego.colors.textSecondary;
     return Semantics(
-      hint: loc.sesoriPullRequestOpenHint,
+      hint: opensOnGitHub ? loc.sesoriPullRequestOpenHint : loc.sesoriPullRequestDetailsHint,
       child: PregoGroupedRow(
         key: Key("sesori-pull-request-${sesoriPullRequestKey(pullRequest: pullRequest)}"),
         leading: Icon(look.glyph, size: 20, color: look.color),
@@ -343,8 +369,8 @@ class const _PullRequestRow({
               ),
           ],
         ),
-        trailing: const Icon(TablerRegular.external_link),
-        onTap: () => unawaited(openExternalLink(url: Uri.parse(watch.url), mode: UrlLaunchMode.externalApp)),
+        trailing: Icon(opensOnGitHub ? TablerRegular.external_link : TablerRegular.chevron_right),
+        onTap: onTap,
       ),
     );
   }

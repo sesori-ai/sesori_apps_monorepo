@@ -27,10 +27,6 @@ class _MockDesktopRestartOfferCubit() extends MockCubit<DesktopRestartOfferState
 
 class _MockProfileSwitcherCubit() extends MockCubit<ProfileSwitcherState> implements ProfileSwitcherCubit;
 
-class _MockPullRequestWatchListCubit()
-    extends MockCubit<PullRequestWatchListState>
-    implements PullRequestWatchListCubit;
-
 class _MockSesoriNewProfileCubit() extends MockCubit<SesoriNewProfileState> implements SesoriNewProfileCubit;
 
 /// The header with the cubits its computer and Settings buttons read, the
@@ -44,8 +40,6 @@ Widget _header({VoidCallback? onProfiles, bool othersWaiting = false}) {
   when(() => identity.state).thenReturn(const BridgeIdentityState.pending());
   final switcher = _MockComputerSwitcherCubit();
   when(() => switcher.state).thenReturn(const ComputerSwitcherState(computers: [], targetId: null, localId: null));
-  final watches = _MockPullRequestWatchListCubit();
-  when(() => watches.state).thenReturn(const PullRequestWatchListLoading());
   final restartOffer = _MockDesktopRestartOfferCubit();
   when(() => restartOffer.state).thenReturn(const DesktopRestartOfferState.hidden());
   return MultiBlocProvider(
@@ -55,7 +49,6 @@ Widget _header({VoidCallback? onProfiles, bool othersWaiting = false}) {
       BlocProvider<BridgeIdentityCubit>.value(value: identity),
       BlocProvider<ComputerSwitcherCubit>.value(value: switcher),
       BlocProvider<DesktopRestartOfferCubit>.value(value: restartOffer),
-      BlocProvider<PullRequestWatchListCubit>.value(value: watches),
     ],
     child: SesoriHomeHeader(
       profileName: "Main",
@@ -63,7 +56,6 @@ Widget _header({VoidCallback? onProfiles, bool othersWaiting = false}) {
       onProfiles: onProfiles ?? () {},
       onAgents: () {},
       onCalendar: () {},
-      onPullRequests: () {},
       onSwitchComputer: ({required bridgeId, required source}) {},
       onManageComputers: ({required context}) {},
       onSettings: () {},

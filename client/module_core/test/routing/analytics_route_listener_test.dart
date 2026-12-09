@@ -116,7 +116,6 @@ void main() {
       AppRouteDef.settingsCheckIns,
       AppRouteDef.settingsSkills,
       AppRouteDef.sessionDetail,
-      AppRouteDef.pullRequests,
     ];
     for (final route in sequence) {
       routeSource.emit(route: route);
@@ -136,7 +135,6 @@ void main() {
         AnalyticsScreen.settingsProfile,
         AnalyticsScreen.settings,
         AnalyticsScreen.sessionDetail,
-        AnalyticsScreen.sessions,
       ],
     );
     expect(AppRouteDef.values, hasLength(sequence.length + 1));
