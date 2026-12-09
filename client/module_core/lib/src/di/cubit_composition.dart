@@ -2,25 +2,18 @@ import "package:get_it/get_it.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../capabilities/server_connection/connection_service.dart";
-import "../cubits/new_session/new_session_cubit.dart";
-import "../cubits/new_session/new_session_state.dart";
 import "../cubits/session_detail/session_detail_cubit.dart";
 import "../cubits/session_search/session_search_cubit.dart";
 import "../platform/lifecycle_source.dart";
 import "../platform/notification_canceller.dart";
 import "../repositories/composer_draft_repository.dart";
-import "../repositories/dedicated_worktree_preference_store.dart";
 import "../repositories/permission_repository.dart";
 import "../repositories/plugin_repository.dart";
-import "../repositories/project_repository.dart";
 import "../repositories/session_repository.dart";
 import "../services/bridge_settings_service.dart";
 import "../services/feedback_prompt_service.dart";
 import "../services/file_reference_open_service.dart";
 import "../services/message_composer_restore_service.dart";
-import "../services/new_session_options_service.dart";
-import "../services/new_session_plugin_service.dart";
-import "../services/new_session_selection_tracker.dart";
 import "../services/plugin_management_service.dart";
 import "../services/product_analytics_service.dart";
 import "../services/project_inventory_service.dart";
@@ -89,21 +82,5 @@ SessionSearchCubit createSessionSearchCubit({
     sseEventTracker: locator<SseEventTracker>(),
     pluginRepository: locator<PluginRepository>(),
     excludedSessionId: excludedSessionId,
-  );
-}
-
-NewSessionCubit createNewSessionCubit({required GetIt locator, required NewSessionProject project}) {
-  return NewSessionCubit(
-    connectionService: locator<ConnectionService>(),
-    newSessionPluginService: locator<NewSessionPluginService>(),
-    newSessionOptionsService: locator<NewSessionOptionsService>(),
-    projectRepository: locator<ProjectRepository>(),
-    selectionTracker: locator<NewSessionSelectionTracker>(),
-    composerDraftRepository: locator<ComposerDraftRepository>(),
-    productAnalyticsService: locator<ProductAnalyticsService>(),
-    sessionLaunchService: locator<SessionLaunchService>(),
-    dedicatedWorktreePreferenceStore: locator<DedicatedWorktreePreferenceStore>(),
-    pluginManagementService: locator<PluginManagementService>(),
-    project: project,
   );
 }

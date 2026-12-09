@@ -31,10 +31,6 @@ class const BridgeSettingsSection({
   /// place of their own.
   required final VoidCallback? onOpenHarnesses,
 
-  /// Opens Settings › Projects, or null where the surface gives projects a
-  /// place of their own.
-  required final VoidCallback? onOpenProjects,
-
   /// Switches to a computer picked from the computer entry's menu.
   required final ComputerSwitchCallback onSwitchComputer,
 
@@ -61,7 +57,6 @@ class const BridgeSettingsSection({
     };
     final offline = state is BridgeSettingsDisconnected;
     final onOpenHarnesses = this.onOpenHarnesses;
-    final onOpenProjects = this.onOpenProjects;
     // Keyed, so a row that comes with the loaded settings, such as Internal
     // builds, opens in place instead of snapping in.
     final desktopRestart = context.watch<DesktopRestartOfferCubit>().state;
@@ -78,25 +73,13 @@ class const BridgeSettingsSection({
             onTap: offline ? null : onOpenHarnesses,
           ),
         ),
-      if (onOpenProjects != null)
-        (
-          "projects",
-          PregoGroupedRow(
-            key: const Key("settings_projects"),
-            icon: TablerRegular.folder,
-            title: Text(context.loc.settingsProjectsTitle),
-            trailing: const Icon(TablerRegular.chevron_right),
-            onTap: offline ? null : onOpenProjects,
-          ),
-        ),
       ("yolo", const _YoloSettingsRow()),
       ("plugin_warmup", const _PluginWarmupSettingsRow()),
       if (showPreventSleep) ("prevent_sleep", const _PreventSleepSettingsRow()),
       if (showReleaseTrack) ("release_track", const _ReleaseTrackSettingsRow()),
     ];
-    // Offline, one line above the group says why every row, Harnesses and
-    // Projects included, is dimmed and disabled, in place of the
-    // rows each saying it.
+    // Offline, one line above the group says why every row, Harnesses
+    // included, is dimmed and disabled, in place of the rows each saying it.
     final description = offline ? context.loc.settingsBridgeOffline : this.description;
     return SettingsSection(
       title: title,

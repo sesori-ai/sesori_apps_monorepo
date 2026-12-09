@@ -143,7 +143,6 @@ void _registerListServices({
   }
   getIt.registerFactory<ProjectInventoryService>(
     () => ProjectInventoryService(
-      projectRepository: getIt<ProjectRepository>(),
       connectionService: getIt<ConnectionService>(),
       sseEventTracker: getIt<SseEventTracker>(),
       projectListService: getIt<ProjectListService>(),

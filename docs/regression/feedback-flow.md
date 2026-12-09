@@ -261,7 +261,6 @@ neither shows the row nor fires the automatic prompt.
 - `client/module_core/test/foundation/product_analytics_event_test.dart`
 - `client/module_core/test/cubits/session_detail/session_detail_cubit_test.dart`
 - `client/module_core/test/cubits/session_detail/session_detail_cubit_permission_test.dart`
-- `client/module_core/test/cubits/new_session/new_session_cubit_test.dart`
 - `client/module_core/test/services/session_launch_service_test.dart`
 - `client/app/test/core/platform/firebase_feedback_prompt_config_source_test.dart`
 - `client/app/test/core/platform/flutter_app_review_client_test.dart`

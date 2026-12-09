@@ -31,12 +31,10 @@ import "../platform/route_source.dart";
 import "../platform/url_launcher.dart";
 import "../repositories/bridge_repository.dart";
 import "../repositories/composer_draft_repository.dart";
-import "../repositories/dedicated_worktree_preference_store.dart";
 import "../repositories/models/plugin_discovery_snapshot.dart";
 import "../repositories/models/plugin_management_result.dart";
 import "../repositories/models/session_options_repository_result.dart";
 import "../repositories/permission_repository.dart";
-import "../repositories/plugin_preference_repository.dart";
 import "../repositories/plugin_repository.dart";
 import "../repositories/project_repository.dart";
 import "../repositories/pull_request_watch_repository.dart";
@@ -322,8 +320,6 @@ MockPluginRepository stubbedPluginRepository({
   );
   return mock;
 }
-
-class MockPluginPreferenceRepository() extends Mock implements PluginPreferenceRepository;
 
 class MockRegisteredBridgesStore() extends Mock implements RegisteredBridgesStore;
 
@@ -633,22 +629,6 @@ void registerCoreFallbackValues() {
   registerFallbackValue(DateTime.utc(2026));
   registerFallbackValue(Duration.zero);
   registerFallbackValue(const <ComposerAttachment>[]);
-}
-
-Project testProject({
-  String? id = _noString,
-  String? path = _noString,
-  String? name = _noString,
-}) {
-  return Project.fromJson({
-    "id": id ?? "project-1",
-    "path": path ?? "/home/user/my-project",
-    "name": name,
-    "time": {
-      "created": 1700000000000,
-      "updated": 1700000000000,
-    },
-  });
 }
 
 ProjectSummary testProjectSummary({
@@ -1070,14 +1050,4 @@ class FakeCatalogRescanService() implements CatalogRescanService {
     await _state.close();
     await _catalogChanged.close();
   }
-}
-
-class FakeDedicatedWorktreePreferenceStore() implements DedicatedWorktreePreferenceStore {
-  final List<bool> writes = [];
-
-  @override
-  Future<bool> read() async => writes.lastOrNull ?? true;
-
-  @override
-  Future<void> write({required bool value}) async => writes.add(value);
 }

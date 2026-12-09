@@ -82,7 +82,7 @@ void main() {
     whenListen(
       projects,
       const Stream<ProjectListState>.empty(),
-      initialState: const ProjectListState.loaded(projects: [_sesori], folderProjects: [_sesori], scratchProject: null),
+      initialState: const ProjectListState.loaded(projects: [_sesori]),
     );
     // The inventories behind the mocked cubits, as the shared list reads them.
     projectInventory = _MockProjectInventoryService();
@@ -247,8 +247,6 @@ void main() {
       const Stream<ProjectListState>.empty(),
       initialState: const ProjectListState.loaded(
         projects: [_sesori, _landing],
-        folderProjects: [_sesori, _landing],
-        scratchProject: null,
       ),
     );
     loadedSessions = [

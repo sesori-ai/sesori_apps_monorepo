@@ -78,7 +78,7 @@ void main() {
     whenListen(
       projects,
       const Stream<ProjectListState>.empty(),
-      initialState: const ProjectListState.loaded(projects: [], folderProjects: [], scratchProject: null),
+      initialState: const ProjectListState.loaded(projects: []),
     );
     tester.view.physicalSize = const Size(800, 1600);
     tester.view.devicePixelRatio = 1;

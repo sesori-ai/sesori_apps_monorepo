@@ -46,29 +46,6 @@
   "@desktopSesoriPanelResize": {"description": "Tooltip on the edge of the panel beside Sesori's chat on desktop."},
   "desktopGoBack": "Go back",
   "@desktopGoBack": {"description": "Desktop command palette command that leaves a pushed page."},
-  "newSessionHeading": "What should we work on?",
-  "newSessionNoProjectsHeading": "Add your first project",
-  "@newSessionNoProjectsHeading": {"description": "Heading of the desktop home's first-run step, when no project exists yet"},
-  "newSessionNoProjectsHint": "Pick a folder on this computer. Your sessions will start there.",
-  "@newSessionNoProjectsHint": {"description": "Line under the first-run heading, before the Add project button"},
-  "@newSessionHeading": {"description": "Heading of the new session page, above the project selector and the prompt input."},
-  "projectPickerTitle": "Projects",
-  "@projectPickerTitle": {"description": "Title of the phone's project picker sheet, opened from the new session page's project button."},
-  "projectPickerSearchHint": "Search projects",
-  "@projectPickerSearchHint": {"description": "Placeholder of the project picker's search field, which matches project names and paths."},
-  "projectPickerOpenFolder": "Open folder…",
-  "@projectPickerOpenFolder": {"description": "Button pinned below the new-session project picker's list. Opens the folder browser; the picker then selects the folder it adds as the project."},
-  "projectPickerNoMatches": "No projects match",
-  "@projectPickerNoMatches": {"description": "Shown as the project picker's list when no project name or path matches the search."},
-  "projectPickerSessionCount": "{count, plural, =1{1 session} other{{count} sessions}}",
-  "@projectPickerSessionCount": {
-    "description": "Under a project's name in the project picker: how many top-level, non-archived sessions it has.",
-    "placeholders": {"count": {"type": "int"}}
-  },
-  "projectPickerRecent": "Recent",
-  "@projectPickerRecent": {"description": "Project picker section heading above the most recently used projects."},
-  "projectPickerMostSessions": "Most sessions",
-  "@projectPickerMostSessions": {"description": "Project picker section heading above the remaining projects, sorted by how many sessions they have."},
   "desktopSessionParentBreadcrumb": "Main session",
   "@desktopSessionParentBreadcrumb": {"description": "Desktop subtask toolbar breadcrumb that returns to the session that started the subtask."},
   "listSearchNoMatches": "No matches",
@@ -139,7 +116,6 @@
   "@desktopSettingsThisComputer": {"description": "Separates local supervised-bridge status and diagnostics from connected-bridge settings."},
   "projectListLoadingSemantics": "Loading projects",
   "projectListDefaultName": "Default project",
-  "projectListErrorTitle": "Failed to load projects",
   "projectListRetry": "Retry",
   "projectListRunning": "{count, plural, =1{Running} other{{count} running}}",
   "@projectListRunning": {
@@ -153,14 +129,6 @@
   "projectListNewActivity": "New activity",
   "@projectListNewActivity": {
     "description": "Status shown beside a static sparkle on a project row with unseen agent activity the user hasn't opened yet."
-  },
-  "projectListFolderNotFound": "Folder not found",
-  "@projectListFolderNotFound": {
-    "description": "Amber status on a project row whose folder was moved or deleted on the bridge's computer."
-  },
-  "projectListRemove": "Remove",
-  "@projectListRemove": {
-    "description": "Action that removes a project whose folder no longer exists from the project list."
   },
   "projectsOnboardingPcStatusWhy": "Why is this needed?",
   "@projectsOnboardingPcStatusWhy": {
@@ -263,10 +231,6 @@
   "projectsOnboardingStepInfoSemantics": "More information",
   "@projectsOnboardingStepInfoSemantics": {
     "description": "Accessibility label for the info icon button next to an onboarding step title, which opens a popover explaining that step."
-  },
-  "projectsBridgeOfflineDisconnected": "Disconnected",
-  "@projectsBridgeOfflineDisconnected": {
-    "description": "Status under the machine name on the desktop's bridge-offline home."
   },
   "projectsBridgeOfflineTitle": "Bridge offline",
   "@projectsBridgeOfflineTitle": {
@@ -662,22 +626,6 @@
   "settingsSectionAccount": "Account",
   "settingsNotificationsTitle": "Notifications",
   "settingsHarnessesTitle": "Harnesses",
-  "settingsProjectsTitle": "Projects",
-  "@settingsProjectsTitle": {"description": "Title of the Settings page that lists the connected computer's projects, and of the Settings row and desktop tab that open it."},
-  "settingsProjectsOffline": "Connect to a bridge to manage projects.",
-  "@settingsProjectsOffline": {"description": "One line above the Settings › Projects rows while no bridge is connected; the rows below it are dimmed."},
-  "settingsProjectsOpenFolder": "Open another folder…",
-  "@settingsProjectsOpenFolder": {"description": "First row of Settings › Projects, above the projects it lists. Opens the folder browser, which adds the folder as a project."},
-  "settingsProjectActions": "Actions for {name}",
-  "@settingsProjectActions": {
-    "description": "Accessibility label of the '⋯' button on a row of Settings › Projects, which opens that project's actions. The name is the project's name.",
-    "placeholders": {
-      "name": {
-        "type": "String",
-        "example": "demo-app"
-      }
-    }
-  },
   "settingsSectionBridge": "Bridge",
   "settingsYoloTitle": "YOLO mode",
   "settingsYoloDescription": "Sesori approves every permission request for you, so the agent never stops to ask.",
@@ -1165,10 +1113,6 @@
   "sesoriRestarted": "Sesori restarted on {harnessName}",
   "@sesoriRestarted": {"description": "Divider in Sesori's chat where Sesori lost its conversation and started a new one, followed by the date.", "placeholders": {"harnessName": {"type": "String"}}},
   "sessionDetailRetry": "Retry",
-  "sessionDetailRecheck": "Recheck",
-  "@sessionDetailRecheck": {
-    "description": "Action that refreshes harness availability after authentication may have been restored elsewhere."
-  },
   "sessionDetailPromptHint": "Ask anything...",
   "sessionDetailHoldToTalk": "Hold to talk",
   "@sessionDetailHoldToTalk": {
@@ -1917,73 +1861,6 @@
   "voiceErrorSavedRecordingMissing": "The saved recording is no longer available. Record again or type instead.",
   "voiceErrorNotAuthenticated": "Sign in to use voice input",
   "voiceRecordingLimitReached": "Recording limit reached (15 minutes)",
-  "addProject": "Add project",
-  "addFolderAsProject": "Add {folder}",
-  "@addFolderAsProject": {
-    "description": "Primary action of the add-project sheet: registers the folder the browser is currently showing as a Sesori project.",
-    "placeholders": {
-      "folder": {
-        "type": "String",
-        "example": "my-app"
-      }
-    }
-  },
-  "createNewFolder": "Create new folder",
-  "@createNewFolder": {
-    "description": "Secondary action of the add-project sheet: makes a new folder inside the one being browsed."
-  },
-  "newFolderTitle": "New folder",
-  "newFolderHint": "Folder name",
-  "newFolderCreate": "Create",
-  "newFolderExists": "A file or folder with that name already exists here",
-  "newFolderFailed": "Could not create the folder",
-  "newFolderUnsupported": "Update Sesori Bridge on your computer to create folders from here.",
-  "folderBrowserNoFolders": "No folders here",
-  "@folderBrowserNoFolders": {
-    "description": "Add-project browser: the folder being browsed has no subfolders to list."
-  },
-  "folderBrowserNoFoldersDetail": "Only folders are listed, so any files in it stay hidden.",
-  "@folderBrowserNoFoldersDetail": {
-    "description": "Second line under folderBrowserNoFolders. The browser lists folders only, so the folder may still hold files."
-  },
-  "folderPickerHome": "Home",
-  "@folderPickerHome": {
-    "description": "Breadcrumb segment and shortcut button in the add-project browser that stand for the host user's home folder."
-  },
-  "folderPickerRoot": "Root",
-  "@folderPickerRoot": {
-    "description": "Shortcut button that jumps to the host filesystem root in the add-project browser. Shown on hosts without drive letters."
-  },
-  "folderBrowserParentFolder": "Parent folder",
-  "@folderBrowserParentFolder": {
-    "description": "Accessibility label for the up-arrow button at the start of the add-project browser's breadcrumb, which opens the parent of the folder being browsed."
-  },
-  "fetchDirectoryFailed": "Could not load directory contents",
-  "fetchDirectoryRetry": "Retry",
-  "gitRepoBadge": "Git",
-  "@gitRepoBadge": {
-    "description": "Tag on a folder row in the add-project browser marking it as a git repository. Not necessarily hosted on GitHub — the bridge only reports that a repository is present."
-  },
-  "projectHidden": "Project hidden",
-  "projectHideFailed": "Failed to hide project",
-  "hideProject": "Hide project",
-  "hide": "Hide",
-  "@hide": {
-    "description": "Label on the swipe-revealed hide button of a project row. Kept short — the button is a compact pill."
-  },
-  "projectDiscovered": "Project discovered",
-  "addProjectEnableGitTitle": "Enable Git tracking?",
-  "addProjectEnableGitBody": "Sesori will commit all non-ignored files to enable history and parallel sessions with dedicated worktrees.",
-  "addProjectContinueWithoutGit": "Continue without Git",
-  "addProjectEnableGit": "Enable Git",
-  "addProjectGitSetupIncompleteTitle": "Project opened, Git setup incomplete",
-  "addProjectGitSetupIncompleteBody": "The folder is open and ready for sessions, but Sesori could not finish Git setup. Git files may have been created. Dedicated worktrees stay unavailable until the repository has an initial commit.",
-  "addProjectGitSetupIncompleteAcknowledge": "I understand",
-  "projectDiscoverFailed": "Failed to discover project",
-  "fetchDirectoryPermissionDenied": "The bridge can't access this folder. On macOS, grant Full Disk Access to the process running the bridge (the Sesori app/helper or Terminal) in System Settings → Privacy & Security → Full Disk Access, then retry.",
-  "addProjectPermissionDenied": "The bridge can't access that folder. Grant the process running the bridge (the Sesori app/helper or Terminal) Full Disk Access on your Mac, then try again.",
-  "filesystemAccessDegradedTitle": "Limited folder access",
-  "filesystemAccessDegradedBody": "The bridge can't read some folders. On macOS, grant Full Disk Access to the process running the bridge (the Sesori app/helper or Terminal) in System Settings → Privacy & Security.",
   "questionReplyFailed": "Failed to send answer. Please try again.",
   "questionRejectFailed": "Failed to reject question. Please try again.",
   "permissionReplyFailed": "Failed to send permission response. Please try again.",
@@ -1998,43 +1875,7 @@
       }
     }
   },
-  "rename": "Rename",
-  "renameProjectTitle": "Rename project",
-  "renameProjectHint": "Project name",
   "renameSave": "Save",
-  "renameProjectFailed": "Failed to rename project",
-  "newSessionDedicatedWorkspace": "New worktree",
-  "newSessionCurrentCheckout": "Current checkout",
-  "@newSessionCurrentCheckout": {"description": "The worktree chip when the session will work in the project's own checkout instead."},
-  "newSessionPluginChooserLabel": "Coding tool",
-  "newSessionPluginDegraded": "Needs attention",
-  "newSessionPluginUnavailable": "Unavailable",
-  "newSessionPluginFailed": "Failed",
-  "newSessionPluginFailedWithReason": "Failed · {reason}",
-  "@newSessionPluginFailedWithReason": {
-    "description": "A failed harness's row in the new-session harness menu, followed by the reason its plugin gave.",
-    "placeholders": {
-      "reason": {
-        "type": "String"
-      }
-    }
-  },
-  "newSessionHarnessSettings": "Harness settings",
-  "newSessionNoHarnessTitle": "No coding harness installed",
-  "newSessionNoHarnessDescription": "The connected bridge has no coding harness it can run. Install one from Harness settings.",
-  "newSessionOptionsLoadingSemantics": "Loading session options",
-  "newSessionOptionsRetry": "Retry loading models",
-  "newSessionOptionsLoad": "Load models",
-  "newSessionAuthenticationRequiredTitle": "{plugin} login required",
-  "@newSessionAuthenticationRequiredTitle": {
-    "description": "Warning title shown when the selected coding harness has no authenticated provider/model available for this project.",
-    "placeholders": {
-      "plugin": {
-        "type": "String"
-      }
-    }
-  },
-  "newSessionProjectUnavailable": "Couldn’t verify whether this project supports worktrees. Try again before creating the session.",
   "sessionDetailArchivedNotice": "This session is archived and read-only.",
   "sessionDetailCannotContinueTitle": "Can't continue this session",
   "sessionDetailHarnessFallbackName": "This harness",
@@ -2083,7 +1924,6 @@
   "newSessionLoadingMessage2": "Connecting the pieces…",
   "newSessionLoadingMessage3": "Almost ready…",
   "newSessionCreationDuplicateWarning": "Sesori couldn't confirm whether a session was created. It may still appear in the session list, and sending again may create a duplicate.",
-  "newSessionLaunchingInBackground": "Your new session will appear in the list once it's launched",
   "newSessionFailedAfterLeaving": "{count, plural, =1{Couldn't create your new session in {projects}} other{Couldn't create {count} new sessions in {projects}}}",
   "@newSessionFailedAfterLeaving": {
     "description": "Alert title when creating new sessions fails after the user left their composers; their launching rows are gone from the lists. projects lists the projects' names.",
@@ -2375,12 +2215,8 @@
   "harnessesForceRestartAction": "Force restart",
   "harnessesStatusIdle": "Idle",
   "harnessesStatusRunning": "Running",
-  "projectPickerAllProjects": "All projects",
-  "@projectPickerAllProjects": {"description": "The home's title and the desktop sidebar's project filter while the list shows every project's sessions, and the button pinned below the project filter's list that clears the filter; checked while it already does."},
-  "projectPickerNoProject": "No project",
-  "@projectPickerNoProject": {"description": "Name of the project that holds sessions started without a project folder: the button pinned below the project pickers' lists, the new-session project chip, and the home's title while filtered to it."},
-  "projectPickerChooseProject": "Choose a project",
-  "@projectPickerChooseProject": {"description": "The new-session project pill while no project is chosen yet."},
+  "projectNoProjectName": "No project",
+  "@projectNoProjectName": {"description": "Name of the project that holds sessions started without a project folder, as the pull request list and the desktop sidebar show it."},
   "archivedSessionsToday": "Today",
   "@archivedSessionsToday": {"description": "Date heading shared by regular and archived session lists."},
   "archivedSessionsYesterday": "Yesterday",

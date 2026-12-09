@@ -49,7 +49,6 @@ enum AppRouteDef(final String path) {
   settingsNotifications("/settings/notifications"),
   settingsDefaultInput("/settings/default-input"),
   settingsComputers("/settings/computers"),
-  settingsProjects("/settings/projects"),
   settingsCheckIns("/settings/check-ins"),
   settingsSkills("/settings/skills"),
   settingsHarnesses("/settings/harnesses"),
@@ -95,7 +94,6 @@ sealed class const AppRoute() {
   const factory settingsNotifications() = AppRouteSettingsNotifications;
   const factory settingsDefaultInput() = AppRouteSettingsDefaultInput;
   const factory settingsComputers() = AppRouteSettingsComputers;
-  const factory settingsProjects() = AppRouteSettingsProjects;
   const factory settingsCheckIns() = AppRouteSettingsCheckIns;
   const factory settingsSkills() = AppRouteSettingsSkills;
   const factory settingsHarnesses({
@@ -134,7 +132,6 @@ sealed class const AppRoute() {
       AppRouteDef.settingsNotifications => const AppRoute.settingsNotifications(),
       AppRouteDef.settingsDefaultInput => const AppRoute.settingsDefaultInput(),
       AppRouteDef.settingsComputers => const AppRoute.settingsComputers(),
-      AppRouteDef.settingsProjects => const AppRoute.settingsProjects(),
       AppRouteDef.settingsCheckIns => const AppRoute.settingsCheckIns(),
       AppRouteDef.settingsSkills => const AppRoute.settingsSkills(),
       AppRouteDef.settingsHarnesses => AppRouteSettingsHarnesses.fromParams(queryParams: queryParams),
@@ -240,14 +237,6 @@ class const AppRouteSettingsDefaultInput() extends AppRoute {
 class const AppRouteSettingsComputers() extends AppRoute {
   @override
   AppRouteDef get def => AppRouteDef.settingsComputers;
-
-  @override
-  String buildPath() => def.path;
-}
-
-class const AppRouteSettingsProjects() extends AppRoute {
-  @override
-  AppRouteDef get def => AppRouteDef.settingsProjects;
 
   @override
   String buildPath() => def.path;

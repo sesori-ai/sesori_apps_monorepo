@@ -11,30 +11,11 @@ class ProjectApi({required final RelayHttpApiClient _client}) {
     return _client.getDecodedInBackground(path: "/projects", fromJson: Projects.fromJson);
   }
 
-  Future<ApiResponse<Project>> discoverProject({
-    required String path,
-    required OpenProjectGitAction gitAction,
-  }) {
-    return _client.post(
-      "/project/open",
-      body: OpenProjectRequest(path: path, gitAction: gitAction),
-      fromJson: Project.fromJson,
-    );
-  }
-
   Future<ApiResponse<Project>> getProject({required String projectId}) {
     return _client.post(
       "/project/current",
       body: ProjectIdRequest(projectId: projectId),
       fromJson: Project.fromJson,
-    );
-  }
-
-  Future<ApiResponse<void>> hideProject({required String projectId}) {
-    return _client.post(
-      "/project/hide",
-      body: ProjectIdRequest(projectId: projectId),
-      fromJson: SuccessEmptyResponse.fromJson,
     );
   }
 
@@ -50,17 +31,6 @@ class ProjectApi({required final RelayHttpApiClient _client}) {
       ),
       sensitiveResponse: false,
       timeout: RelayHttpApiClient.defaultRequestTimeout,
-    );
-  }
-
-  Future<ApiResponse<Project>> renameProject({
-    required String projectId,
-    required String name,
-  }) {
-    return _client.patch(
-      "/project/name",
-      body: RenameProjectRequest(projectId: projectId, name: name),
-      fromJson: Project.fromJson,
     );
   }
 }

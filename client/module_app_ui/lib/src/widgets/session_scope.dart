@@ -59,8 +59,6 @@ class const SessionScope({
               connectionService: connectionService,
             ),
           ),
-          // For the folder browser, which every signed-in surface can open.
-          RepositoryProvider<ConnectionService>.value(value: connectionService),
         ],
         child: SessionLaunchFailureAlerts(
           navigatorKey: alertNavigatorKey,

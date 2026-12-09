@@ -183,7 +183,11 @@ class const DesktopSesoriView({
             label: loc.sesoriRetry,
             hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
             size: PregoButtonsSolidSize.md,
-            onPressed: () => unawaited(context.read<SesoriHomeCubit>().refresh()),
+            onPressed: () {
+              unawaited(context.read<SesoriHomeCubit>().refresh());
+              // The same outage may have failed the project list too.
+              unawaited(context.read<ProjectListCubit>().refreshIfFailed());
+            },
           ),
         ],
       ),

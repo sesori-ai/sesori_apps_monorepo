@@ -22,7 +22,6 @@ import "desktop_profile_screen.dart";
 
 enum DesktopSettingsTab() {
   general,
-  projects,
   bridge,
   notifications,
   account,
@@ -77,10 +76,6 @@ Future<void> _showDesktopSettings({
   required VoidCallback onLogoutCompleted,
 }) async {
   final authGate = context.read<AuthGateCubit>();
-  // The window is a root route above the cockpit, so the Projects tab gets the
-  // cockpit's live list and the folder browser's service by value.
-  final projectList = context.read<ProjectListCubit>();
-  final connectionService = context.read<ConnectionService>();
   // A shortcut is answered at once; only a click gets the entrance.
   final instant =
       prefersReducedMotion(context) || GlassAccessibilityData.of(context).reduceMotion || pregoActivatedByKeyboard;
@@ -108,12 +103,8 @@ Future<void> _showDesktopSettings({
           navigator.pop();
         }
 
-        return MultiBlocProvider(
-          providers: [
-            BlocProvider<AuthGateCubit>.value(value: authGate),
-            BlocProvider<ProjectListCubit>.value(value: projectList),
-            RepositoryProvider<ConnectionService>.value(value: connectionService),
-          ],
+        return BlocProvider<AuthGateCubit>.value(
+          value: authGate,
           child: BlocListener<AuthGateCubit, AuthGateState>(
             // A definitive token-refresh rejection can sign out while this root
             // overlay is above the gated cockpit; dismiss its owned UI as well.
@@ -371,7 +362,6 @@ class _DesktopSettingsModalState() extends State<_DesktopSettingsModal> {
       create: (_) => DesktopUpdateCubit(service: getIt<DesktopUpdateService>()),
       child: const DesktopGeneralSettingsScreen(),
     ),
-    DesktopSettingsTab.projects => ProjectsSettingsView(chrome: SettingsPageInWindow()),
     DesktopSettingsTab.bridge => MultiBlocProvider(
       providers: [
         BlocProvider(
@@ -411,7 +401,6 @@ class _DesktopSettingsModalState() extends State<_DesktopSettingsModal> {
 
 String _tabLabel({required BuildContext context, required DesktopSettingsTab tab}) => switch (tab) {
   DesktopSettingsTab.general => context.loc.desktopSettingsGeneral,
-  DesktopSettingsTab.projects => context.loc.settingsProjectsTitle,
   DesktopSettingsTab.bridge => context.loc.settingsSectionBridge,
   DesktopSettingsTab.notifications => context.loc.settingsNotificationsTitle,
   DesktopSettingsTab.account => context.loc.settingsSectionAccount,
@@ -419,7 +408,6 @@ String _tabLabel({required BuildContext context, required DesktopSettingsTab tab
 
 IconData _tabIcon({required DesktopSettingsTab tab}) => switch (tab) {
   DesktopSettingsTab.general => TablerRegular.settings,
-  DesktopSettingsTab.projects => TablerRegular.folder,
   DesktopSettingsTab.bridge => TablerRegular.server,
   DesktopSettingsTab.notifications => TablerRegular.bell,
   DesktopSettingsTab.account => TablerRegular.user,
@@ -480,7 +468,7 @@ class const _DesktopBridgeSettingsTab({
   required final _BridgeSubpage? subpage,
   required final void Function({required _BridgeSubpage? subpage}) onShowSubpage,
 }) extends StatelessWidget {
-  /// A switch lands on the new computer's Projects root, so the window steps
+  /// A switch lands on the new computer's Sesori page, so the window steps
   /// aside for it.
   void _switchComputer({required String bridgeId, required ComputerSwitchSource source}) {
     onClose();
@@ -575,7 +563,6 @@ class const _DesktopBridgeSettingsPage({
                   title: loc.desktopSettingsConnectedBridge,
                   description: loc.desktopSettingsConnectedBridgeDescription,
                   onOpenHarnesses: onOpenHarnesses,
-                  onOpenProjects: null,
                   onSwitchComputer: onSwitchComputer,
                   onManageComputers: onManageComputers,
                 ),

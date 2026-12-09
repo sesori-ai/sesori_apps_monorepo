@@ -116,7 +116,6 @@ class AnalyticsRouteListener {
     AppRouteDef.login => AnalyticsScreen.login,
     AppRouteDef.settings ||
     AppRouteDef.settingsComputers ||
-    AppRouteDef.settingsProjects ||
     AppRouteDef.settingsCheckIns ||
     AppRouteDef.settingsSkills ||
     AppRouteDef.settingsHarnesses ||

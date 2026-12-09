@@ -102,7 +102,7 @@ void main() {
     when(() => connection.status).thenAnswer((_) => status.stream);
     when(() => connection.currentStatus).thenAnswer((_) => status.value);
     inventory = BehaviorSubject.seeded(
-      const ProjectListState.loaded(projects: [_alpha, _beta], folderProjects: [_alpha, _beta], scratchProject: null),
+      const ProjectListState.loaded(projects: [_alpha, _beta]),
     );
     when(() => projectInventory.state).thenAnswer((_) => inventory.value);
     when(() => projectInventory.stateStream).thenAnswer((_) => inventory.stream);

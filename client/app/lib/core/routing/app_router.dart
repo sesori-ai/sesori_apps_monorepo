@@ -20,7 +20,6 @@ import "../../features/settings/default_input_settings_screen.dart";
 import "../../features/settings/harnesses_settings_screen.dart";
 import "../../features/settings/notification_settings_screen.dart";
 import "../../features/settings/profile_screen.dart";
-import "../../features/settings/projects_settings_screen.dart";
 import "../../features/settings/settings_screen.dart";
 import "../../features/settings/skills_settings_screen.dart";
 import "../../features/splash/splash_screen.dart";
@@ -40,7 +39,6 @@ const _settingsDefaultInputRouteSegment = "default-input";
 const _settingsNotificationsRouteSegment = "notifications";
 const _settingsProfileRouteSegment = "profile";
 const _settingsComputersRouteSegment = "computers";
-const _settingsProjectsRouteSegment = "projects";
 const _settingsCheckInsRouteSegment = "check-ins";
 const _settingsSkillsRouteSegment = "skills";
 const _sesoriAgentsRouteSegment = "agents";
@@ -127,7 +125,6 @@ extension on AppRoute {
       AppRouteSettingsHarnessDetail() => throw StateError("Harness pages belong to their flow shell"),
       AppRouteSettingsProfile() => const ProfileScreen(),
       AppRouteSettingsComputers() => const ComputersScreen(),
-      AppRouteSettingsProjects() => const ProjectsSettingsScreen(),
       AppRouteSettingsCheckIns() => const CheckInsSettingsScreen(),
       AppRouteSettingsSkills() => const SkillsSettingsScreen(),
       AppRouteSessionDetail(
@@ -420,10 +417,6 @@ List<RouteBase> _buildSignedInRoutes() {
         GoRoute(
           path: _settingsComputersRouteSegment,
           builder: (context, state) => AppRouteDef.settingsComputers._buildScreen(context: context, state: state),
-        ),
-        GoRoute(
-          path: _settingsProjectsRouteSegment,
-          builder: (context, state) => AppRouteDef.settingsProjects._buildScreen(context: context, state: state),
         ),
         GoRoute(
           path: _settingsCheckInsRouteSegment,

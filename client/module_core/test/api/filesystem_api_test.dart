@@ -15,33 +15,6 @@ void main() {
     api = FilesystemApi(client: client);
   });
 
-  test("posts the prefix and fixed result limit", () async {
-    const suggestions = FilesystemSuggestions(
-      data: [
-        FilesystemSuggestion(path: "/project-1", name: "project-1", isGitRepo: true),
-      ],
-      path: "/projects",
-    );
-    when(
-      () => client.post<FilesystemSuggestions>(
-        "/filesystem/suggestions",
-        fromJson: any(named: "fromJson"),
-        body: any(named: "body"),
-      ),
-    ).thenAnswer((_) async => ApiResponse.success(suggestions));
-
-    final response = await api.getSuggestions(prefix: "/projects");
-
-    expect(response, ApiResponse<FilesystemSuggestions>.success(suggestions));
-    verify(
-      () => client.post<FilesystemSuggestions>(
-        "/filesystem/suggestions",
-        fromJson: any(named: "fromJson"),
-        body: const FilesystemSuggestionsRequest(prefix: "/projects", maxResults: 1000),
-      ),
-    ).called(1);
-  });
-
   test("asks for a file preview that may be a PDF", () async {
     when(
       () => client.postDecodedInBackground<FilePreviewResponse>(
@@ -64,20 +37,5 @@ void main() {
         timeout: const Duration(minutes: 2),
       ),
     ).called(1);
-  });
-
-  test("propagates errors", () async {
-    final error = ApiError.generic();
-    when(
-      () => client.post<FilesystemSuggestions>(
-        "/filesystem/suggestions",
-        fromJson: any(named: "fromJson"),
-        body: any(named: "body"),
-      ),
-    ).thenAnswer((_) async => ApiResponse.error(error));
-
-    final response = await api.getSuggestions(prefix: null);
-
-    expect(response, ApiResponse<FilesystemSuggestions>.error(error));
   });
 }
