@@ -89,7 +89,7 @@ external.
   task name and a short reason under the session-message category with event type `scheduled_task_run_failed` and the
   task id, limited and collapsed per task. See [Scheduled tasks](scheduled-tasks.md).
 - A push that names no session, such as a scheduled task's can't-start push or an `inbox_urgent` one, opens Sesori's
-  home when tapped, on mobile and desktop, from the foreground banner or the system tray.
+  home when tapped, from the foreground banner or the system tray.
 - When Sesori files an urgent question page or To-do, it pushes `Sesori · <profile>` and `Urgent: <item title>`
   under the AI-interaction category with event type `inbox_urgent`, no session and no task, collapsed per item so two
   urgent items both stay on screen. Lower priorities never push. A tap opens Sesori's home; apps that predate the type

@@ -386,11 +386,7 @@ mixin _$AllSessionsState {
  String? get projectId; String get query; SessionListQuickFilter get quickFilter;/// The loaded sessions, newest first, by last update (archived: by archive
 /// time) and never by status, narrowed by the filter, the query, the chip
 /// and the hidden sessions. Date headings are the presentation's, over
-/// this order.
-///
-/// Without a query or a chip, each recurring task's runs fold into one
-/// row, its newest run's; an older run keeps its own row while it is
-/// pinned, works, waits for the user or was cut off.
+/// this order. Every run of a recurring task is its own row.
  List<AllSessionsRow> get rows;/// The bridge's counts under the filter and the query. A hidden session
 /// stays counted until the change that hides it reaches the bridge.
  SessionListChipCounts get counts;/// The page after [rows], or null when every matching session is listed.
@@ -509,11 +505,7 @@ class _AllSessionsState implements AllSessionsState {
 /// The loaded sessions, newest first, by last update (archived: by archive
 /// time) and never by status, narrowed by the filter, the query, the chip
 /// and the hidden sessions. Date headings are the presentation's, over
-/// this order.
-///
-/// Without a query or a chip, each recurring task's runs fold into one
-/// row, its newest run's; an older run keeps its own row while it is
-/// pinned, works, waits for the user or was cut off.
+/// this order. Every run of a recurring task is its own row.
 @override final  List<AllSessionsRow> rows;
 /// The bridge's counts under the filter and the query. A hidden session
 /// stays counted until the change that hides it reaches the bridge.

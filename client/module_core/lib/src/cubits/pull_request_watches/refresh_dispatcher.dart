@@ -21,7 +21,7 @@ class RefreshDispatcher({required final Future<bool> Function() _refresh}) {
     return _start();
   }
 
-  /// Stops a pending retry, and any a running refresh would schedule; call
+  /// Stops a pending retry, and any retry a running refresh would schedule; call
   /// when the owner closes.
   void dispose() {
     _disposed = true;

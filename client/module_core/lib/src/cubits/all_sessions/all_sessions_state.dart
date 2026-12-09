@@ -65,11 +65,7 @@ sealed class AllSessionsState with _$AllSessionsState {
     /// The loaded sessions, newest first, by last update (archived: by archive
     /// time) and never by status, narrowed by the filter, the query, the chip
     /// and the hidden sessions. Date headings are the presentation's, over
-    /// this order.
-    ///
-    /// Without a query or a chip, each recurring task's runs fold into one
-    /// row, its newest run's; an older run keeps its own row while it is
-    /// pinned, works, waits for the user or was cut off.
+    /// this order. Every run of a recurring task is its own row.
     required List<AllSessionsRow> rows,
 
     /// The bridge's counts under the filter and the query. A hidden session

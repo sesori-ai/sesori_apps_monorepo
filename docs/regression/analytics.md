@@ -66,8 +66,8 @@ Desktop does not use Singular; the bridge is excluded, and the warehouse is exte
   answers the updated session, never the session or its title. A refused, failed or unsupported pin reports nothing.
 - The desktop sends `computer_switched`, `computer_managed`, `session_pin_changed`, `side_question_asked`,
   `harness_install_finished`, `transcript_prompts_opened`, `voice_transcription_completed`, `session_message_edited`,
-  `session_sent_to_session`, `session_forked` and `question_page_finished` to the auth server with the same pinned parameters as the
-  phone. It never sends the desktop-link, CEO-call or Desktop-restart events, which only the phone sends.
+  `session_sent_to_session`, `session_forked` and `question_page_finished` to the auth server with the same pinned
+  parameters as the phone. It never sends the desktop-link, CEO-call or Desktop-restart events, which only the phone sends.
 - A side question reports `side_question_asked` once per ask, when the bridge's result arrives, even if the side chat
   has closed meanwhile. It carries the session's pinned `harness` and an `outcome`: `answered` when the bridge stored
   an answer, `no_answer` when the model gave no usable one or repeated its running reply, `unavailable` for any other
