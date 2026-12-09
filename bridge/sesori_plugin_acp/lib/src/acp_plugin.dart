@@ -140,7 +140,18 @@ abstract class AcpPlugin({
   final Map<String, SesoriMcpLaunch?> _sesoriReloads = {};
 
   /// How long [releaseSession] waits for its reload before answering kept.
-  static const Duration _releaseReloadWait = Duration(minutes: 1);
+  /// Tests shorten it; nothing else sets it.
+  Duration releaseReloadWait = const Duration(minutes: 1);
+
+  /// JSON-RPC "method not found".
+  static const int _rpcMethodNotFound = -32601;
+
+  /// JSON-RPC "invalid params", which some agents also answer a load with.
+  static const int _rpcInvalidParams = -32602;
+
+  /// What GitHub Copilot's invalid-params refusal says when it is asked to
+  /// load a session it already holds.
+  static const String _alreadyLoadedRefusal = "already loaded";
 
   // Cold-recovery fallbacks must never block a later repository-backed prime.
   final Map<String, String> _recoveredSessionDirectories = {};
@@ -912,7 +923,7 @@ abstract class AcpPlugin({
         // A transient failure (timeout, process-exit race, other agent error)
         // must NOT be memoized, or a one-off blip would permanently drop the
         // only path that finds sessions outside the bridge's hinted directories.
-        if (error is AcpRpcException && (error.code == -32601 || error.code == -32602)) {
+        if (error is AcpRpcException && (error.code == _rpcMethodNotFound || error.code == _rpcInvalidParams)) {
           _bareSessionListUnsupported = true;
           Log.d("[$id] unfiltered session/list unsupported (code ${error.code}); per-directory scans only");
         } else {
@@ -1347,7 +1358,7 @@ abstract class AcpPlugin({
       // loads, so load this one before reading them. Chained like a turn's
       // own load, so a turn sent meanwhile waits for it.
       final state = _turnStates.putIfAbsent(sessionId, _SessionTurnState.new);
-      final load = state.tail.then((_) => _ensureResident(client: client, sessionId: sessionId));
+      final load = state.tail.then((_) => _ensureResident(client: client, sessionId: sessionId, state: state));
       state.tail = load;
       await load;
     }
@@ -1464,11 +1475,11 @@ abstract class AcpPlugin({
     }
     _sesoriReloads.putIfAbsent(sessionId, () => _mintLaunch(sessionId: sessionId));
     final state = _turnStates.putIfAbsent(sessionId, _SessionTurnState.new);
-    final reload = state.tail.then((_) => _ensureResident(client: client, sessionId: sessionId));
+    final reload = state.tail.then((_) => _ensureResident(client: client, sessionId: sessionId, state: state));
     state.tail = reload.then<void>((_) {}, onError: (Object _) {});
     final String? failure;
     try {
-      failure = await reload.timeout(_releaseReloadWait);
+      failure = await reload.timeout(releaseReloadWait);
     } on TimeoutException {
       Log.w("[$id] the reload of $sessionId with Sesori's tools is still running; keeping it for now");
       return PluginSessionRelease.kept;
@@ -1643,10 +1654,18 @@ abstract class AcpPlugin({
   /// A turn sent while a [releaseSession] reload is still owed fails too when
   /// that reload fails, rather than run on the agent's old tool list; a
   /// transient failure loads again next turn.
-  Future<String?> _ensureResident({required AcpStdioClient client, required String sessionId}) async {
+  ///
+  /// [state] is the turn state this load is chained on: a session deleted
+  /// since then is not loaded at all.
+  Future<String?> _ensureResident({
+    required AcpStdioClient client,
+    required String sessionId,
+    required _SessionTurnState state,
+  }) async {
+    if (!identical(_turnStates[sessionId], state)) return null;
     final refreshing = _sesoriReloads.containsKey(sessionId);
     if (_residentSessions.contains(sessionId) && !refreshing) return null;
-    final message = await _loadResident(client: client, sessionId: sessionId);
+    final message = await _loadResident(client: client, sessionId: sessionId, state: state);
     if (message != null || !refreshing || !_sesoriReloads.containsKey(sessionId)) return message;
     return _sesoriReloadFailedMessage;
   }
@@ -1656,9 +1675,13 @@ abstract class AcpPlugin({
   /// fails: the turn may be the takeover notice the bridge sends anyway once
   /// it stops waiting, and failing it would lose the notice. A later release
   /// tries again.
-  Future<String?> _ensureResidentForTurn({required AcpStdioClient client, required String sessionId}) async {
+  Future<String?> _ensureResidentForTurn({
+    required AcpStdioClient client,
+    required String sessionId,
+    required _SessionTurnState state,
+  }) async {
     final refreshing = _sesoriReloads.containsKey(sessionId);
-    final message = await _ensureResident(client: client, sessionId: sessionId);
+    final message = await _ensureResident(client: client, sessionId: sessionId, state: state);
     if (message == null || !refreshing || !_residentSessions.contains(sessionId)) return message;
     Log.w("[$id] running a turn of $sessionId on the tools it had: its reload with Sesori's tools failed");
     _sesoriReloads.remove(sessionId);
@@ -1673,7 +1696,11 @@ abstract class AcpPlugin({
   /// load (the no-reload-loop guarantee) — so a transiently failed load
   /// (timeout, RPC hiccup) is retried on the next turn instead of leaving the
   /// conversation unrecoverable until the agent respawns.
-  Future<String?> _loadResident({required AcpStdioClient client, required String sessionId}) async {
+  Future<String?> _loadResident({
+    required AcpStdioClient client,
+    required String sessionId,
+    required _SessionTurnState state,
+  }) async {
     // An agent that cannot reload a session cannot refresh its tools either:
     // fail the turn [releaseSession] reloads for once, then carry on.
     final refreshing = _sesoriReloads.containsKey(sessionId);
@@ -1698,11 +1725,10 @@ abstract class AcpPlugin({
     if (resumeSupported && (!loadSupported || residencyPreference == AcpResidencyPreference.resumeFirst)) {
       // Preferred/only available resume re-activates the session with NO
       // history replay, so no suppression window is needed.
-      return await _resumeResident(client: client, sessionId: sessionId);
+      return await _resumeResident(client: client, sessionId: sessionId, state: state);
     }
     _suppressedSessions.add(sessionId);
     _suppressedReplayCounts.remove(sessionId);
-    final turnState = _turnStates[sessionId];
     try {
       final result = await _loadOnLiveProcess(client: client, sessionId: sessionId, refreshing: refreshing);
       // A resume load: capture the catalog + this session's own model, but do
@@ -1710,14 +1736,15 @@ abstract class AcpPlugin({
       captureSessionConfig(result, sessionId: sessionId, fromNewSession: false);
       // Keep suppressing until the (post-response) replay stream goes quiet.
       await _drainReplay(() => _suppressedReplayCounts[sessionId] ?? 0);
-      if (await _deletedDuringLoad(client: client, sessionId: sessionId, turnState: turnState)) return null;
+      if (await _deletedDuringLoad(client: client, sessionId: sessionId, state: state)) return null;
       _markResident(sessionId: sessionId);
     } on AcpRpcException catch (error, stack) {
-      if (error.code == -32601 || error.code == -32602) {
+      if (error.code == _rpcMethodNotFound || error.code == _rpcInvalidParams) {
         // The agent advertised loadSession but rejects the RPC/shape — a retry
         // cannot succeed, so memoize residency to avoid a load loop and let
         // the prompt surface any real error itself.
         Log.w("[$id] session/load unsupported (code ${error.code}); proceeding without resume-load", error, stack);
+        if (await _deletedDuringLoad(client: client, sessionId: sessionId, state: state)) return null;
         _markResident(sessionId: sessionId);
         if (refreshing) return _sesoriReloadFailedMessage;
       } else {
@@ -1764,17 +1791,19 @@ abstract class AcpPlugin({
     try {
       return await load();
     } on AcpRpcException catch (error, stack) {
-      if (error.code != -32602 || !error.message.toLowerCase().contains("already loaded")) rethrow;
+      if (error.code != _rpcInvalidParams || !error.message.toLowerCase().contains(_alreadyLoadedRefusal)) rethrow;
       Log.w("[$id] reload of held session $sessionId refused; closing it and loading again", error, stack);
     }
     // Failures from here on are never a load the agent refuses for good, so
-    // they leave the session to load again rather than marked resident.
+    // they leave the session to load again rather than marked resident. A
+    // close that times out may still have closed it, so it stops counting as
+    // resident before the close: the next load then finds it either way.
+    _residentSessions.remove(sessionId);
     try {
       await api.closeSession(sessionId: sessionId, timeout: AcpAgentApi.defaultRequestTimeout);
     } on Object catch (error, stack) {
       Error.throwWithStackTrace(_ReloadAfterCloseException(cause: error), stack);
     }
-    _residentSessions.remove(sessionId);
     try {
       return await load();
     } on Object catch (error, stack) {
@@ -1789,7 +1818,11 @@ abstract class AcpPlugin({
   /// fresh agent process never loaded. Same residency policy as the load
   /// path: resident on success or on a permanently unsupported RPC; transient
   /// failures retry on the next turn.
-  Future<String?> _resumeResident({required AcpStdioClient client, required String sessionId}) async {
+  Future<String?> _resumeResident({
+    required AcpStdioClient client,
+    required String sessionId,
+    required _SessionTurnState state,
+  }) async {
     final refreshing = _sesoriReloads.containsKey(sessionId);
     try {
       final result = await AcpAgentApi(client: client).resumeSession(
@@ -1803,10 +1836,12 @@ abstract class AcpPlugin({
       // session's current selection) — capture it, but never as the
       // new-session default.
       captureSessionConfig(result, sessionId: sessionId, fromNewSession: false);
+      if (await _deletedDuringLoad(client: client, sessionId: sessionId, state: state)) return null;
       _markResident(sessionId: sessionId);
     } on AcpRpcException catch (error, stack) {
-      if (error.code == -32601 || error.code == -32602) {
+      if (error.code == _rpcMethodNotFound || error.code == _rpcInvalidParams) {
         Log.w("[$id] session/resume unsupported (code ${error.code}); proceeding without resume", error, stack);
+        if (await _deletedDuringLoad(client: client, sessionId: sessionId, state: state)) return null;
         _markResident(sessionId: sessionId);
         if (refreshing) return _sesoriReloadFailedMessage;
       } else {
@@ -1819,16 +1854,16 @@ abstract class AcpPlugin({
     return null;
   }
 
-  /// Whether [sessionId] was deleted while a load chained on [turnState] ran:
-  /// [deleteSession] drops the turn state and, finding the session not yet
-  /// resident again, may not close it, so this closes it on the agent instead
-  /// of marking it resident.
+  /// Whether [sessionId] was deleted while a load or resume chained on
+  /// [state] ran: [deleteSession] drops the turn state and, finding the
+  /// session not yet resident again, may not close it, so this closes it on
+  /// the agent instead of marking it resident.
   Future<bool> _deletedDuringLoad({
     required AcpStdioClient client,
     required String sessionId,
-    required _SessionTurnState? turnState,
+    required _SessionTurnState state,
   }) async {
-    if (turnState == null || identical(_turnStates[sessionId], turnState)) return false;
+    if (identical(_turnStates[sessionId], state)) return false;
     if (_initResult?.agentCapabilities.closeSession ?? false) {
       try {
         await AcpAgentApi(client: client)
@@ -1999,7 +2034,7 @@ abstract class AcpPlugin({
       _finishTurn(sessionId: sessionId, state: state, turn: turn, failed: false, refused: false);
       return;
     }
-    final unrestorableMessage = await _ensureResidentForTurn(client: client, sessionId: sessionId);
+    final unrestorableMessage = await _ensureResidentForTurn(client: client, sessionId: sessionId, state: state);
     if (_turnWasCancelled(state: state, expectedGeneration: expectedGeneration, turn: turn)) {
       _finishTurn(sessionId: sessionId, state: state, turn: turn, failed: false, refused: false);
       return;
@@ -2940,7 +2975,7 @@ abstract class AcpPlugin({
           timeout: const Duration(minutes: 2),
         );
       } on AcpRpcException catch (error, stackTrace) {
-        if (error.code == -32601 || error.code == -32602) {
+        if (error.code == _rpcMethodNotFound || error.code == _rpcInvalidParams) {
           // cursor-agent rejects `session/load` for some stored sessions with
           // method-not-found / invalid-params (e.g. a session created by a
           // prior agent process, or whose worktree was moved/removed). That is

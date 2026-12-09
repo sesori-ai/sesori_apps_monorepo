@@ -458,6 +458,89 @@ void main() {
       expect(written("session/close"), hasLength(2));
     });
 
+    List<Object?> methods() => live().written.map((frame) => frame["method"]).where((m) => m != null).toList();
+
+    test("a session deleted between the close and the second load is closed again and never left resident", () async {
+      plugin = buildPlugin(replaysOnLiveProcess: false);
+      await connect(capabilities: closeCapable);
+      await create("s1");
+
+      final releasing = plugin.releaseSession(sessionId: "s1");
+      failLoad(await waitForFrame(live, "session/load"), code: -32602, message: "Session s1 is already loaded");
+      final close = await waitForFrame(live, "session/close");
+      // No longer resident once the close went out, so the delete sends none.
+      await plugin.deleteSession("s1");
+      live().emit({"jsonrpc": "2.0", "id": close["id"], "result": <String, dynamic>{}});
+      await untilWritten("session/load", 2);
+      live().emit({
+        "jsonrpc": "2.0",
+        "id": written("session/load").last["id"],
+        "result": {"sessionId": "s1"},
+      });
+      await untilWritten("session/close", 2);
+      live().emit({"jsonrpc": "2.0", "id": written("session/close").last["id"], "result": <String, dynamic>{}});
+      await releasing;
+
+      // Not resident, so a later turn loads it before its prompt.
+      final sending = prompt(sessionId: "s1", promptId: "prompt-1");
+      await untilWritten("session/load", 3);
+      await respond(live, "session/load", {"sessionId": "s1"});
+      await respond(live, "session/prompt", {"stopReason": "end_turn"});
+      await sending;
+      expect(methods(), [
+        "initialize",
+        "session/new",
+        "session/load",
+        "session/close",
+        "session/load",
+        "session/close",
+        "session/load",
+        "session/prompt",
+      ]);
+    });
+
+    test("a release chained behind one that hit the wait cap loads nothing once the session is deleted", () async {
+      plugin = buildPlugin(replaysOnLiveProcess: false);
+      plugin.releaseReloadWait = const Duration(milliseconds: 50);
+      await connect(capabilities: closeCapable);
+      await create("s1");
+
+      final first = plugin.releaseSession(sessionId: "s1");
+      final load = await waitForFrame(live, "session/load");
+      expect(await first, PluginSessionRelease.kept);
+      // The follow-up release chains behind the unanswered load.
+      expect(await plugin.releaseSession(sessionId: "s1"), PluginSessionRelease.kept);
+
+      final deleting = plugin.deleteSession("s1");
+      await respond(live, "session/close", {});
+      await deleting;
+      live().emit({
+        "jsonrpc": "2.0",
+        "id": load["id"],
+        "result": {"sessionId": "s1"},
+      });
+      await untilWritten("session/close", 2);
+      live().emit({"jsonrpc": "2.0", "id": written("session/close").last["id"], "result": <String, dynamic>{}});
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(written("session/load"), hasLength(1));
+
+      // Nothing marked it resident again, so a later turn loads it first.
+      final sending = prompt(sessionId: "s1", promptId: "prompt-1");
+      await untilWritten("session/load", 2);
+      await respond(live, "session/load", {"sessionId": "s1"});
+      await respond(live, "session/prompt", {"stopReason": "end_turn"});
+      await sending;
+      expect(methods(), [
+        "initialize",
+        "session/new",
+        "session/load",
+        "session/close",
+        "session/close",
+        "session/load",
+        "session/prompt",
+      ]);
+    });
+
     test(
       "an agent that refuses to reload a session it holds gets it closed, then loaded again with the fresh launch",
       () async {

@@ -227,8 +227,10 @@ class OpenCodeV2Service({
     try {
       return await tools.releaseFor(
         directory: directory,
+        // The tracker also counts a prompt OpenCode accepted but does not
+        // list as active yet, as [compactIfQuiet] does.
         folderBusy: () async {
-          for (final id in await _repository.getActiveSessionIds()) {
+          for (final id in {..._tracker.workingSessionIds, ...await _repository.getActiveSessionIds()}) {
             if (await _directory(sessionId: id) == directory) return true;
           }
           return false;

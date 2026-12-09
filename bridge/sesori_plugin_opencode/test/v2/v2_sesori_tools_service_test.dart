@@ -236,7 +236,7 @@ void main() {
       expect(fixture.sockets, hasLength(1));
     });
 
-    OpenCodeV2Service plugin({required V2SesoriToolsService? tools}) {
+    OpenCodeV2Service plugin({required V2SesoriToolsService? tools, OpenCodeV2ActivityTracker? tracker}) {
       final client = http.Client();
       addTearDown(client.close);
       final repository = OpenCodeV2Repository(
@@ -250,7 +250,7 @@ void main() {
         repository: repository,
         mcpAuthentication: V2McpAuthenticationService(repository: repository, pollInterval: const Duration(seconds: 1)),
         sesoriTools: tools,
-        tracker: OpenCodeV2ActivityTracker(),
+        tracker: tracker ?? OpenCodeV2ActivityTracker(),
         compactions: OpenCodeV2CompactionTracker(),
         commandEchoes: OpenCodeV2CommandEchoTracker(),
         mapper: const V2EventMapper(
@@ -289,6 +289,28 @@ void main() {
       fixture.activeSessions.clear();
       expect(await plugin(tools: service).releaseSession(sessionId: "ses_a"), PluginSessionRelease.released);
     });
+
+    test(
+      "OpenCodeV2Service.releaseSession keeps the folder for a prompt the server does not list as active yet",
+      () async {
+        access.agentTools = false;
+        await service.attach(directory: _directory);
+        access.agentTools = true;
+
+        final tracker = OpenCodeV2ActivityTracker()
+          ..seed(sessions: const [], activeSessionIds: {"ses_b"}, permissions: const [], forms: const []);
+        expect(
+          await plugin(tools: service, tracker: tracker).releaseSession(sessionId: "ses_a"),
+          PluginSessionRelease.kept,
+        );
+        expect(fixture.sockets, hasLength(1));
+        tracker.seed(sessions: const [], activeSessionIds: const {}, permissions: const [], forms: const []);
+        expect(
+          await plugin(tools: service, tracker: tracker).releaseSession(sessionId: "ses_a"),
+          PluginSessionRelease.released,
+        );
+      },
+    );
 
     test("OpenCodeV2Service.releaseSession gives the session a fresh call grant", () async {
       access.agentTools = false;

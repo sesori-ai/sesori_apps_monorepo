@@ -180,7 +180,10 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   the notice waits and tries again. A turn sent while the reload is owed (a user turn, or the notice the bridge sends
   anyway once it stops waiting) loads again first and, if that fails, runs on the old tools with a warning in the log
   rather than fail, so the notice is never lost. An agent that rejects `session/load` outright answers `notHeld` and
-  runs turns as before. A session deleted while its reload runs is closed on the agent again and not marked resident. A session with a turn running or queued, an autonomous turn, a question waiting for an answer, or a
+  runs turns as before. A session deleted while its reload runs, between the close and the second load included, is
+  closed on the agent again and not marked resident; a release queued behind a reload that outlived its one-minute wait
+  loads nothing once the session is deleted. The close fallback drops the session's residency before it closes, so a
+  close that times out after the agent did close it still leaves the next turn to load it again. A session with a turn running or queued, an autonomous turn, a question waiting for an answer, or a
   sub-agent still working answers `kept`; a harness that takes no Sesori server (Antigravity, Cursor, DeepSeek,
   Hermes), an agent that can neither load nor resume a session, and a session the process never activated answer
   `notHeld`.
@@ -188,7 +191,8 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   had a profile as it was minted, and checks each call against its root session's own grant. So it answers `notHeld`
   unless the folder's socket was opened before the first profile existed (the upgrade path: a 1.x bridge with folders
   open sets Sesori up), or OpenCode's listing on it got no tool list from the bridge (a failed request or a JSON-RPC error). While that socket relays a Sesori
-  tool call, or any session of its folder has a turn running, it answers `kept`, since closing the socket would drop
+  tool call, or any session of its folder has a turn running (on OpenCode's active list, or a prompt the bridge saw it accept
+  that the list does not show yet), it answers `kept`, since closing the socket would drop
   their calls. Otherwise it closes that socket and
   opens one on a fresh grant, after letting any connect in flight settle for up to the attach wait; activity during
   the swap waits for the new socket, so the folder never holds two. A folder whose socket failed connects again at
