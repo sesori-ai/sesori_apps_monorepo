@@ -514,6 +514,13 @@ These PRs are almost all deletions, and several are well over 1,500 lines (`sess
     - Edit and resend in Sesori's chat is allowed only until Sesori has acted on the message.
     - Still open: Sesori tools in plain harness sessions, and direct stop/pause of agents.
   - **No 1.x feature is removed without the user's explicit yes for that feature** (2026-12-09). Removal PRs can be built, but each merges only once Sesori confirms every feature it removes. Fork is approved.
+  - **Page 1/4 answers (home, sessions, projects; 2026-12-09)**, by audit number:
+    - Drop: 1 (session-list home, unread), 2 (New session), 3 (worktree option), 4 (Projects), 6 (session picker and search), 7 (pins), 8 (rename), 9 (archive, unarchive, delete, Archived).
+    - 10 Adapt: Sesori gets a `retire_agent` tool.
+    - 12: the send-to-session UI goes, and its summary-and-merge backend stays. On that backend Sesori gets `merge_agent` (agent A into B) and `move_agent` (an agent with its duties and work moves to another profile, only after the user approves it on a question page). Merging whole profiles stays future work, and these tools must not block it.
+    - 13 Adapt, as already built. 15 (full agent transcript) is deferred until the user has seen the new work screen, so no removal may block it.
+    - Keep: 16 (connect-a-computer onboarding, on Sesori's home) and 17 (Computers). 18 Adapt: each computer's waiting count shows in the computer menu (#2924).
+    - Step 25 merges only after the tool for sessions started outside Sesori (5). Step 27 (#3102) merges only after 1.x tasks are adopted as duties at every bridge start, so no task keeps running unseen.
   - **First, and blocking release: 2.0 activation analytics.** Activation is defined by `session_created_with_message`, which 2.0 never sends, and 2.0 has no events of its own yet.
   - A tool for Sesori to retire an agent. The Agents screen already says Sesori retires agents.
   - Changing an agent's model after `create_agent`.
