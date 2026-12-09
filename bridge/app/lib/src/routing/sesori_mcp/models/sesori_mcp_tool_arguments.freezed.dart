@@ -995,6 +995,108 @@ String toString() {
 
 
 /// @nodoc
+mixin _$ListOutsideSessionsArguments {
+
+ String? get harness; String? get folder; int? get limit; bool? get rescan;
+
+
+
+
+
+@override
+String toString() {
+  final _this = this as ListOutsideSessionsArguments;
+  return 'ListOutsideSessionsArguments(harness: ${_this.harness}, folder: ${_this.folder}, limit: ${_this.limit}, rescan: ${_this.rescan})';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+
+@JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+class _ListOutsideSessionsArguments implements ListOutsideSessionsArguments {
+  const _ListOutsideSessionsArguments({required this.harness, required this.folder, required this.limit, required this.rescan});
+  factory _ListOutsideSessionsArguments.fromJson(Map<String, dynamic> json) => _$ListOutsideSessionsArgumentsFromJson(json);
+
+@override final  String? harness;
+@override final  String? folder;
+@override final  int? limit;
+@override final  bool? rescan;
+
+
+
+
+
+
+@override
+String toString() {
+    return 'ListOutsideSessionsArguments(harness: $harness, folder: $folder, limit: $limit, rescan: $rescan)';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+mixin _$CreateAgentFromSessionArguments {
+
+@JsonKey(name: "session_id") String get sessionId; String get name; String get role; String? get label;
+
+
+
+
+
+@override
+String toString() {
+  final _this = this as CreateAgentFromSessionArguments;
+  return 'CreateAgentFromSessionArguments(sessionId: ${_this.sessionId}, name: ${_this.name}, role: ${_this.role}, label: ${_this.label})';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+
+@JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+class _CreateAgentFromSessionArguments implements CreateAgentFromSessionArguments {
+  const _CreateAgentFromSessionArguments({@JsonKey(name: "session_id") required this.sessionId, required this.name, required this.role, required this.label});
+  factory _CreateAgentFromSessionArguments.fromJson(Map<String, dynamic> json) => _$CreateAgentFromSessionArgumentsFromJson(json);
+
+@override@JsonKey(name: "session_id") final  String sessionId;
+@override final  String name;
+@override final  String role;
+@override final  String? label;
+
+
+
+
+
+
+@override
+String toString() {
+    return 'CreateAgentFromSessionArguments(sessionId: $sessionId, name: $name, role: $role, label: $label)';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
 mixin _$AgentIdArguments {
 
 @JsonKey(name: "agent_id") String get agentId;

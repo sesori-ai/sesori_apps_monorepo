@@ -41,6 +41,7 @@ import "package:sesori_bridge/src/server/host/bridge_sesori_tool_store_impl.dart
 import "package:sesori_bridge/src/services/duty_service.dart";
 import "package:sesori_bridge/src/services/inbox_service.dart";
 import "package:sesori_bridge/src/services/learning_service.dart";
+import "package:sesori_bridge/src/services/outside_session_service.dart";
 import "package:sesori_bridge/src/services/scheduled_task_agent_service.dart";
 import "package:sesori_bridge/src/services/scheduled_task_change_description_builder.dart";
 import "package:sesori_bridge/src/services/scheduled_task_occurrence_calculator.dart";
@@ -241,7 +242,7 @@ void main() {
             agents: await loadTestSesoriAgents(database: db),
           ),
         ),
-        AgentToolGroup(agents: _UnusedSesoriAgentService()),
+        AgentToolGroup(agents: _UnusedSesoriAgentService(), outsideSessions: _UnusedOutsideSessionService()),
         MessageToolGroup(messages: _UnusedSesoriMessageService()),
         WorkToolGroup(work: _UnusedWorkListService()),
         InboxToolGroup(inbox: _UnusedInboxService()),
@@ -468,6 +469,8 @@ void main() {
           "create_agent",
           "list_agents",
           "resume_agent",
+          "list_outside_sessions",
+          "create_agent_from_session",
           "pause_self",
           "message_agent",
           "message_sesori",
@@ -2053,6 +2056,11 @@ void main() {
 /// Records the tasks run now instead of starting sessions.
 /// Lists the agent tools; no test here calls one.
 class _UnusedSesoriAgentService() implements SesoriAgentService {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _UnusedOutsideSessionService() implements OutsideSessionService {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

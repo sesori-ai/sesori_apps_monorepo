@@ -9,7 +9,10 @@ Each entry: what it is, where it lives, and why it is still needed.
 ## Bridge
 
 - Project routes, catalog import and the project glossary: v1.16 apps list and
-  open projects through them.
+  open projects through them. Keep `CatalogImportService` (with `rescanAll`),
+  the session catalog and `SessionRepository.getSessionPage` itself:
+  `list_outside_sessions` reads them. Only the `POST /sessions/page` route and
+  the import routes are 1.x-only.
 - Fork, send-to-session, pins, new-session defaults, session search and the
   prompt index: v1.16 session list and composer features.
 - The `tasks` Sesori tool group and `ScheduledTaskAgentService`: non-pivot

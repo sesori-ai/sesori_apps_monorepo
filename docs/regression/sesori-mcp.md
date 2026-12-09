@@ -36,6 +36,8 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
 | `create_agent` | Orchestrator: starts a long-lived agent from `name`, `role`, `harness` and optional `model` (`provider/model`), `folder` and `label`. |
 | `list_agents` | Orchestrator: its profile's agents with id, label, harness and whether each is paused and why. |
 | `resume_agent` | Orchestrator: clears the pause of one of its profile's agents by `agent_id`. |
+| `list_outside_sessions` | Orchestrator: the newest active root sessions on this computer that are no profile's orchestrator or agent (terminal, IDE and 1.x app sessions, any harness), with session id, harness, folder, title, last activity and running or idle. Optional `harness`, `folder` (absolute), `limit` (default 20, 1–50) and `rescan`. |
+| `create_agent_from_session` | Orchestrator: hands one of those sessions to a new agent by `session_id`, `name`, `role` and optional `label`; the session itself becomes the agent's conversation. |
 | `pause_self` | Agent: pauses itself with a `reason` until the orchestrator resumes it. |
 | `message_agent` | Orchestrator: sends one of its profile's agents a message by `agent_id` and `text`. |
 | `message_sesori` | Agent: sends the orchestrator a message with `text`. |
@@ -143,6 +145,19 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   pause (time in UTC milliseconds), and answers 400 without a profile.
 - `create_agent` sends the new agent an opening notice that starts its first turn: who it is, to call `get_brief`, and
   to wait for Sesori's first message.
+- `list_outside_sessions` reads the catalog the 1.x all-sessions list reads (`SessionRepository.getSessionPage`, active
+  roots of visible projects, newest first) and leaves out every profile's orchestrator and agent sessions; `harness`
+  and `limit` are applied after that, reading at most 10 pages of 50. `folder` resolves to its catalog project the way
+  opening a folder does, without opening it; a folder with no project lists nothing, and a relative one is refused.
+  Running is the Running filter's rule. `rescan: true` first rescans every harness that can import (as the app's
+  pull-to-refresh does) and waits up to 30 s; a rescan still going is named at the top of the result and keeps running.
+  An agent is refused.
+- `create_agent_from_session` makes the named session the new agent's one conversation: it checks name, label, role
+  and the session's harness as `create_agent` does, refuses an unknown session, a subagent session, an archived one and
+  one already Sesori's or an agent's, then sets the YOLO override and adds the roster row in one transaction, saves the
+  role as instructions and sends an opening notice saying the user started the conversation outside Sesori, that it
+  keeps it as context, and to call `get_brief`. The session keeps its harness, folder, model and transcript, and no
+  new session is created. It then no longer appears in `list_outside_sessions`.
 - `message_agent` is the orchestrator's only and reaches only its own profile's agents; `message_sesori` is an agent's
   only. Both refuse text over 16,000 characters or holding a notice marker (`[SESORI NOTICE]`, `[FOR THE AGENT]`,
   `[END SESORI NOTICE]`), which could hide part of it from the user. A message is stored first (per agent, both
@@ -607,6 +622,10 @@ task to its start and compare it with the app's view of the session. Use fixture
   moment can outlive it. A command a shutdown kills loses that time's notice, and a task run's prompt; the run stays
   started with no session. Windows `cmd.exe` quoting and `taskkill /T` are not covered by tests.
 - `get_task` and `list_tasks` cover tasks not yet done; a finished one-off task is not listed.
+- `list_outside_sessions` sees only what the catalog holds: a session started since the last import appears only after
+  a rescan, and a session the user has open in a terminal or IDE reads as idle unless the bridge itself runs its turn.
+  `create_agent_from_session` cannot tell whether the session is still open there; the tool tells Sesori to ask the
+  user to close it first, since two writers to one harness session can diverge.
 
 ## Harness Scope
 

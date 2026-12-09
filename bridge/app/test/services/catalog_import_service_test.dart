@@ -112,6 +112,33 @@ void main() {
       await completed;
     });
 
+    test("rescanAll rescans every harness that can import and completes when they end", () async {
+      final releaseImport = Completer<void>();
+      final repository = _FakeCatalogImportRepository(
+        completion: null,
+        hydrationGate: null,
+        releaseImport: releaseImport,
+        importError: null,
+        eligiblePluginIds: null,
+        importEligiblePluginIds: null,
+      );
+      final service = createService(
+        repository: repository,
+        policy: CatalogEmptyHydrationPolicy.complete,
+      );
+      addTearDown(service.dispose);
+
+      var finished = false;
+      final rescan = service.rescanAll().then((_) => finished = true);
+      await repository.importStarted.future;
+      expect(repository.lastControl?.rescanRequested, isTrue);
+      expect(finished, isFalse);
+
+      releaseImport.complete();
+      await rescan;
+      expect(repository.importCalls, 1);
+    });
+
     test("cancellation produces a truthful terminal status", () async {
       final releaseImport = Completer<void>();
       final repository = _FakeCatalogImportRepository(

@@ -71,6 +71,22 @@ class CatalogImportService({
     unawaited(operation);
   }
 
+  /// Rescans every harness that can import now, as [start] with
+  /// [CatalogImportTrigger.rescan] does for one, and completes when those
+  /// imports end, however each ends.
+  Future<void> rescanAll() async {
+    final eligible = _repository.eligiblePluginIds;
+    final importEligible = _repository.importEligiblePluginIds;
+    final pluginIds = [
+      for (final pluginId in _orderedPluginIds)
+        if (eligible.contains(pluginId) && importEligible.contains(pluginId)) pluginId,
+    ];
+    for (final pluginId in pluginIds) {
+      start(pluginId: pluginId, trigger: CatalogImportTrigger.rescan);
+    }
+    await Future.wait([for (final pluginId in pluginIds) ?_operations[pluginId]]);
+  }
+
   void cancel({required String pluginId}) {
     final control = _controls[pluginId];
     if (control != null) {

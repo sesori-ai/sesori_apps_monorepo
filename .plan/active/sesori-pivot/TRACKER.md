@@ -74,3 +74,14 @@ Status values: `pending`, `in-progress`, `done`, `blocked`. Step details live in
   work · built in" from the approved drawing, and a route for skills the user
   writes ("written by you"). Agents never attach skills to other agents, and a
   share sends no notice of its own (the `share_skill` call shows in the chat).
+- V1 audit real call 1 (sessions started outside Sesori; user decision
+  2026-12-09: drop the browsing screens, give Sesori a tool): the `agents`
+  group gains `list_outside_sessions` and `create_agent_from_session`. A
+  handed-over session becomes the new agent's one conversation in place (YOLO
+  override and roster row in one transaction), so it keeps its transcript,
+  harness, folder and model; no fork and no new session. "Outside" means any
+  active root session that is no profile's orchestrator or agent, so 1.x app
+  sessions count too (the catalog has no origin column). The list reads the
+  catalog through `getSessionPage`; terminal sessions newer than the last
+  import need `rescan: true` (waits up to 30 s). Step 25 merges only after
+  this lands.

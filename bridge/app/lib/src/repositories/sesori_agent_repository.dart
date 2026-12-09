@@ -61,6 +61,10 @@ class SesoriAgentRepository._({
     return members.where((member) => member.role == SesoriAgentRole.orchestrator).firstOrNull;
   }
 
+  /// Runs [action] in one database transaction, so a roster change commits
+  /// together with the session writes it depends on.
+  Future<T> transaction<T>({required Future<T> Function() action}) => _dao.transaction(action);
+
   /// Pauses the agent [agentId], or with a null [pause] resumes it.
   Future<void> setPause({required String agentId, required SesoriAgentPause? pause}) async {
     await _dao.updatePause(

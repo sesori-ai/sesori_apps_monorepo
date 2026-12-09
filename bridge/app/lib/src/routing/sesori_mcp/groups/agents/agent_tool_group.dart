@@ -3,6 +3,7 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart";
 import "../../../../repositories/learning_repository.dart";
 import "../../../../repositories/models/sesori_agent.dart";
 import "../../../../repositories/models/sesori_tool_group_ids.dart";
+import "../../../../services/outside_session_service.dart";
 import "../../../../services/sesori_agent_service.dart";
 import "../../models/sesori_mcp_tool_arguments.dart";
 import "agent_tool.dart";
@@ -10,7 +11,10 @@ import "sesori_playbook.dart";
 
 /// The roster of a profile: its orchestrator starts, lists and resumes
 /// agents, an agent pauses itself, and both read their brief.
-class AgentToolGroup({required final SesoriAgentService _agents}) implements SesoriToolGroup {
+class AgentToolGroup({
+  required final SesoriAgentService _agents,
+  required final OutsideSessionService _outsideSessions,
+}) implements SesoriToolGroup {
   static const SesoriToolArgumentParser _arguments = SesoriToolArgumentParser(nestedPlaces: {}, kindFields: {});
 
   @override
@@ -52,6 +56,8 @@ class AgentToolGroup({required final SesoriAgentService _agents}) implements Ses
       );
     } on SesoriAgentRefusedException catch (error) {
       return SesoriToolFailure(text: _refusal(reason: error.reason));
+    } on OutsideSessionRefusedException catch (error) {
+      return SesoriToolFailure(text: _outsideSessionRefusal(reason: error.reason));
     }
   }
 
@@ -90,6 +96,26 @@ class AgentToolGroup({required final SesoriAgentService _agents}) implements Ses
         final args = _arguments.parse(json: arguments, fromJson: AgentIdArguments.fromJson);
         final agent = await _agents.resumeAgent(caller: caller, agentId: args.agentId);
         return "Resumed ${agent.name}.";
+      case AgentTool.listOutsideSessions:
+        final args = _arguments.parse(json: arguments, fromJson: ListOutsideSessionsArguments.fromJson);
+        final list = await _outsideSessions.list(
+          caller: caller,
+          pluginId: optionalToolText(value: args.harness),
+          folder: optionalToolText(value: args.folder),
+          limit: (args.limit ?? OutsideSessionService.defaultLimit).clamp(1, OutsideSessionService.maxLimit),
+          rescan: args.rescan ?? false,
+        );
+        return _outsideSessionsText(list: list);
+      case AgentTool.createAgentFromSession:
+        final args = _arguments.parse(json: arguments, fromJson: CreateAgentFromSessionArguments.fromJson);
+        final agent = await _agents.createAgentFromSession(
+          caller: caller,
+          sessionId: requiredToolText(value: args.sessionId, field: "session_id"),
+          name: requiredToolText(value: args.name, field: "name"),
+          role: requiredToolText(value: args.role, field: "role"),
+          label: optionalToolText(value: args.label),
+        );
+        return "${agent.name} (id: ${agent.id}) now owns that session. Its role is saved as its instructions.";
       case AgentTool.pauseSelf:
         final args = _arguments.parse(json: arguments, fromJson: PauseSelfArguments.fromJson);
         final pause = await _agents.pauseSelf(
@@ -126,6 +152,47 @@ class AgentToolGroup({required final SesoriAgentService _agents}) implements Ses
       "  harness: ${agent.pluginId}",
       if (agent.pause case final pause?) "  paused: ${pause.reason}" else "  running",
     ].join("\n");
+  }
+
+  String _outsideSessionsText({required OutsideSessionList list}) {
+    final stillImporting = list.importStillRunning
+        ? "A rescan is still importing; call again in a minute for the sessions it brings."
+        : null;
+    if (list.sessions.isEmpty) {
+      return [?stillImporting, "No sessions started outside Sesori match."].join("\n\n");
+    }
+    return [
+      ?stillImporting,
+      [for (final outside in list.sessions) _outsideSessionLine(outside: outside)].join("\n"),
+    ].join("\n\n");
+  }
+
+  String _outsideSessionLine({required OutsideSession outside}) {
+    final session = outside.session;
+    final lastActivity = switch (session.time) {
+      final time? => DateTime.fromMillisecondsSinceEpoch(time.updated, isUtc: true).toIso8601String(),
+      null => "unknown",
+    };
+    return [
+      "- ${session.title ?? "Untitled"} (session_id: ${session.id})",
+      "  harness: ${session.pluginId}",
+      "  folder: ${session.directory}",
+      "  last activity: $lastActivity",
+      if (outside.running) "  running" else "  idle",
+    ].join("\n");
+  }
+
+  String _outsideSessionRefusal({required OutsideSessionRefusal reason}) {
+    return switch (reason) {
+      OutsideSessionRefusal.notSesori => "Only Sesori and its agents use these tools.",
+      OutsideSessionRefusal.orchestratorOnly => "Only Sesori, the orchestrator, can do this.",
+      OutsideSessionRefusal.folderNotAbsolute => "folder must be an absolute path.",
+      OutsideSessionRefusal.unknownSession =>
+        "This computer has no session of that id. Find ids with list_outside_sessions.",
+      OutsideSessionRefusal.notRootSession => "That session is a subagent of another session; hand over its parent.",
+      OutsideSessionRefusal.sessionArchived => "That session is archived.",
+      OutsideSessionRefusal.sessionIsSesoris => "That session is already yours or one of your agents'.",
+    };
   }
 
   String _refusal({required SesoriAgentRefusal reason}) {

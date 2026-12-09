@@ -420,6 +420,34 @@ _CreateAgentArguments _$CreateAgentArgumentsFromJson(Map json) =>
       return val;
     });
 
+_ListOutsideSessionsArguments _$ListOutsideSessionsArgumentsFromJson(
+  Map json,
+) => $checkedCreate('_ListOutsideSessionsArguments', json, ($checkedConvert) {
+  $checkKeys(json, allowedKeys: const ['harness', 'folder', 'limit', 'rescan']);
+  final val = _ListOutsideSessionsArguments(
+    harness: $checkedConvert('harness', (v) => v as String?),
+    folder: $checkedConvert('folder', (v) => v as String?),
+    limit: $checkedConvert('limit', (v) => (v as num?)?.toInt()),
+    rescan: $checkedConvert('rescan', (v) => v as bool?),
+  );
+  return val;
+});
+
+_CreateAgentFromSessionArguments _$CreateAgentFromSessionArgumentsFromJson(
+  Map json,
+) => $checkedCreate('_CreateAgentFromSessionArguments', json, (
+  $checkedConvert,
+) {
+  $checkKeys(json, allowedKeys: const ['session_id', 'name', 'role', 'label']);
+  final val = _CreateAgentFromSessionArguments(
+    sessionId: $checkedConvert('session_id', (v) => v as String),
+    name: $checkedConvert('name', (v) => v as String),
+    role: $checkedConvert('role', (v) => v as String),
+    label: $checkedConvert('label', (v) => v as String?),
+  );
+  return val;
+}, fieldKeyMap: const {'sessionId': 'session_id'});
+
 _AgentIdArguments _$AgentIdArgumentsFromJson(Map json) => $checkedCreate('_AgentIdArguments', json, ($checkedConvert) {
   $checkKeys(json, allowedKeys: const ['agent_id']);
   final val = _AgentIdArguments(

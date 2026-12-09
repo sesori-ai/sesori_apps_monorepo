@@ -588,6 +588,7 @@ class FakeSessionRepository({
     items: const <Session>[],
     nextCursor: null,
     counts: const SessionPageCounts(all: 0, allFolded: 0, running: 0, unread: 0),
+    runningIds: const <String>{},
   );
   ({
     SessionPageMode mode,

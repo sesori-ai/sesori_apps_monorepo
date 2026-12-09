@@ -3,6 +3,7 @@ import "dart:convert";
 import "dart:io";
 
 import "package:clock/clock.dart";
+import "package:fake_async/fake_async.dart";
 import "package:path/path.dart" as p;
 import "package:sesori_bridge/src/api/database/daos/sesori_question_page_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_todo_dao.dart";
@@ -22,8 +23,10 @@ import "package:sesori_bridge/src/repositories/work_list_repository.dart";
 import "package:sesori_bridge/src/routing/get_agents_handler.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/agents/agent_tool_group.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/agents/sesori_playbook.dart";
+import "package:sesori_bridge/src/services/catalog_import_service.dart";
 import "package:sesori_bridge/src/services/learning_service.dart";
 import "package:sesori_bridge/src/services/legacy_task_adoption_service.dart";
+import "package:sesori_bridge/src/services/outside_session_service.dart";
 import "package:sesori_bridge/src/services/project_mutation_service.dart";
 import "package:sesori_bridge/src/services/sesori_agent_service.dart";
 import "package:sesori_bridge/src/services/sesori_message_service.dart";
@@ -37,6 +40,8 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart";
 import "package:test/test.dart";
 
 import "../../helpers/agent_page_test_support.dart";
+import "../../helpers/fake_filesystem_api.dart";
+import "../../helpers/fake_git_cli_api.dart";
 import "../../helpers/fake_session_options_service.dart";
 import "../../helpers/plugin_lifecycle_test_support.dart";
 import "../../helpers/plugin_runtime_test_support.dart";
@@ -55,6 +60,7 @@ void main() {
   late SesoriMessageService messages;
   late WorkListService work;
   late SesoriAgentService service;
+  late _RecordingImports imports;
   late AgentToolGroup group;
   late String profileA;
   late String profileB;
@@ -131,6 +137,19 @@ void main() {
       ),
       notices: notices,
     );
+    imports = _RecordingImports();
+    final outsideSessions = OutsideSessionService(
+      sessions: sessions,
+      projects: singlePluginProjectRepository(
+        projectsDao: db.projectsDao,
+        sessionDao: db.sessionDao,
+        unseenCalculator: const SessionUnseenCalculator(),
+        filesystemApi: FakeFilesystemApi(),
+        gitCliApi: FakeGitCliApi(),
+      ),
+      agents: agents,
+      catalogImport: imports,
+    );
     work = WorkListService(
       agents: agents,
       work: WorkListRepository(dao: SesoriToolRecordDao(database: db)),
@@ -166,9 +185,10 @@ void main() {
       notices: notices,
       messages: messages,
       work: work,
+      outsideSessions: outsideSessions,
       clock: Clock.fixed(DateTime.utc(2026, 12, 8, 9)),
     );
-    group = AgentToolGroup(agents: service);
+    group = AgentToolGroup(agents: service, outsideSessions: outsideSessions);
 
     for (final (name, sessionId) in [("A", "orchestrator-a"), ("B", "orchestrator-b")]) {
       final profile = await profiles.createProfile(name: name, orchestratorPluginId: "fake");
@@ -505,6 +525,129 @@ void main() {
     expect(jsonDecode(other.body ?? ""), {"agents": <Object?>[]});
     expect((await get("/agents")).status, 400);
   });
+
+  test("list_outside_sessions lists them, newest first, without Sesori's own sessions", () async {
+    final seo = await createAgent(name: "SEO");
+    final listed = await succeeded(tool: "list_outside_sessions", sessionId: "orchestrator-a");
+    expect(listed, startsWith("- Untitled (session_id: plain)\n  harness: fake\n  folder: /repo\n  last activity: "));
+    expect(listed, endsWith("\n  idle"));
+    for (final pivot in ["orchestrator-a", "orchestrator-b", seo.sessionId]) {
+      expect(listed, isNot(contains("session_id: $pivot)")));
+    }
+    expect(imports.rescans, 0);
+  });
+
+  test("list_outside_sessions narrows by harness and folder", () async {
+    expect(
+      await succeeded(tool: "list_outside_sessions", sessionId: "orchestrator-a", arguments: {"harness": "other"}),
+      "No sessions started outside Sesori match.",
+    );
+    expect(
+      await succeeded(tool: "list_outside_sessions", sessionId: "orchestrator-a", arguments: {"folder": "/repo"}),
+      contains("session_id: plain"),
+    );
+    expect(
+      await succeeded(tool: "list_outside_sessions", sessionId: "orchestrator-a", arguments: {"folder": "/else"}),
+      "No sessions started outside Sesori match.",
+    );
+    expect(
+      await refused(tool: "list_outside_sessions", sessionId: "orchestrator-a", arguments: {"folder": "repo"}),
+      "folder must be an absolute path.",
+    );
+  });
+
+  test("list_outside_sessions with rescan imports first", () async {
+    expect(
+      await succeeded(tool: "list_outside_sessions", sessionId: "orchestrator-a", arguments: {"rescan": true}),
+      startsWith("- Untitled (session_id: plain)"),
+    );
+    expect(imports.rescans, 1);
+  });
+
+  test("list_outside_sessions says when a rescan outlasts its wait", () {
+    imports.finish = Completer<void>();
+    fakeAsync((async) {
+      String? listed;
+      unawaited(
+        succeeded(
+          tool: "list_outside_sessions",
+          sessionId: "orchestrator-a",
+          arguments: {"rescan": true},
+        ).then((text) => listed = text),
+      );
+      async.elapse(OutsideSessionService.rescanWait);
+      expect(listed, startsWith("A rescan is still importing"));
+      expect(listed, contains("session_id: plain"));
+    });
+  });
+
+  test("only Sesori lists and hands over outside sessions", () async {
+    final seo = await createAgent(name: "SEO");
+    expect(
+      await refused(tool: "list_outside_sessions", sessionId: seo.sessionId),
+      "Only Sesori, the orchestrator, can do this.",
+    );
+    expect(
+      await refused(
+        tool: "create_agent_from_session",
+        sessionId: "plain",
+        arguments: {"session_id": "plain", "name": "Me", "role": "Anything."},
+      ),
+      "Only Sesori and its agents use these tools.",
+    );
+  });
+
+  test("create_agent_from_session makes the session itself a new agent's conversation", () async {
+    final created = await succeeded(
+      tool: "create_agent_from_session",
+      sessionId: "orchestrator-a",
+      arguments: {"session_id": "plain", "name": "Docs", "role": "Finish the docs pass.", "label": "repo"},
+    );
+    final agent = (await agents.membersOfProfile(profileId: profileA)).singleWhere(
+      (member) => member.role == SesoriAgentRole.agent,
+    );
+    expect(created, "Docs (id: ${agent.id}) now owns that session. Its role is saved as its instructions.");
+    expect(agent.sessionId, "plain");
+    expect(agent.pluginId, "fake");
+    expect(agent.label, "repo");
+    expect(creation.created, isEmpty);
+    expect((await db.sessionDao.getSession(sessionId: "plain"))?.approvalOverride, SessionApprovalMode.yolo);
+    expect(await learning.readInstructions(member: agent), "Finish the docs pass.");
+    final opening = notices.delivered.single;
+    expect(opening.sessionId, "plain");
+    expect(opening.timing, SessionNoticeTiming.afterTurn);
+    expect(opening.notice.summary, "Sesori made this conversation Docs");
+    expect(opening.notice.guidance, contains("Call get_brief now"));
+    expect(
+      await succeeded(tool: "list_outside_sessions", sessionId: "orchestrator-a"),
+      "No sessions started outside Sesori match.",
+    );
+  });
+
+  test("create_agent_from_session refuses a session it cannot hand over", () async {
+    Future<String> handOver({required String sessionId, required String name}) => refused(
+      tool: "create_agent_from_session",
+      sessionId: "orchestrator-a",
+      arguments: {"session_id": sessionId, "name": name, "role": "Finish the docs pass."},
+    );
+
+    expect(
+      await handOver(sessionId: "missing", name: "Docs"),
+      "This computer has no session of that id. Find ids with list_outside_sessions.",
+    );
+    expect(
+      await handOver(sessionId: "orchestrator-b", name: "Docs"),
+      "That session is already yours or one of your agents'.",
+    );
+    expect(
+      await handOver(sessionId: "plain", name: "Sesori"),
+      "Your profile already has a member of that name; pick another.",
+    );
+    await db.sessionDao.setArchived(sessionId: "plain", archivedAt: 5, updatedAt: 5, projectionUpdatedAt: 5);
+    expect(await handOver(sessionId: "plain", name: "Docs"), "That session is archived.");
+    expect(agents.isPivotSession(sessionId: "plain"), isFalse);
+    expect(notices.delivered, isEmpty);
+  });
 }
 
 /// Stores each agent's session as the real service does: the session row and
@@ -616,6 +759,22 @@ class _UnusedNotices() implements SessionNoticeService {
 }
 
 class _UnusedLegacyTasks() implements LegacyTaskAdoptionService {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _RecordingImports() implements CatalogImportService {
+  int rescans = 0;
+
+  /// Completes the rescans; left open, they outlast the wait.
+  Completer<void> finish = Completer<void>()..complete();
+
+  @override
+  Future<void> rescanAll() {
+    rescans++;
+    return finish.future;
+  }
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
