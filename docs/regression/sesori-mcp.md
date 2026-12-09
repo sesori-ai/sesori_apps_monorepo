@@ -120,7 +120,8 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   resolves them and listed with their absolute paths only when they exist: Claude Code's `projects` folder
   (`CLAUDE_CONFIG_DIR`), Codex's `sessions` (`CODEX_HOME`), OpenCode's database (`OPENCODE_DB`, `XDG_DATA_HOME`, none
   in attach mode or for a custom channel's binary), Pi's `sessions` (`PI_CODING_AGENT_SESSION_DIR`,
-  `PI_CODING_AGENT_DIR`) and Grok's `~/.grok/sessions`. With no store, the first run skips the question and starts
+  `PI_CODING_AGENT_DIR`, the agent settings' `sessionDir`; its layout tells Sesori to check each project's
+  `.pi/settings.json` for a `sessionDir` of its own) and Grok's `~/.grok/sessions`. With no store, the first run skips the question and starts
   fresh. A recovered orchestrator's notice has no first run.
 - Skills live at `<home>/.sesori/profiles/<profile>/learning/skills/<id>/SKILL.md`: YAML frontmatter (name,
   description, `scope: everyone|sesori|agent`, `agents`, `learnedBy`, `createdAt`) and the text, 8 KB at most. The id

@@ -101,16 +101,26 @@ class PiSessionStorageApi({required Map<String, String> environment}) {
 
   final Map<String, String> _environment = Map.unmodifiable(environment);
 
-  /// Where Pi keeps sessions by default: `$PI_CODING_AGENT_SESSION_DIR` when
-  /// set, else the agent directory's `sessions`. A project's own settings can
-  /// move its sessions elsewhere; those are not covered. Null when no home
-  /// directory resolves.
+  /// Where Pi keeps sessions outside any project's own settings:
+  /// `$PI_CODING_AGENT_SESSION_DIR` when set, else the `sessionDir` of the
+  /// agent directory's `settings.json`, else the agent directory's
+  /// `sessions`. A project's `.pi/settings.json` can still move its own
+  /// sessions elsewhere. Null when no home directory resolves.
   String? get sessionsRoot {
     final home = resolveUserHomeDirectory(environment: _environment);
     final explicit = _pathValue(_environment["PI_CODING_AGENT_SESSION_DIR"]);
     if (explicit != null) return _resolvePath(value: explicit, home: home, baseDirectory: null);
     final agentDirectory = _resolveAgentDirectory(environment: _environment, home: home, baseDirectory: null);
-    return agentDirectory == null ? null : _absolute(p.join(agentDirectory, "sessions"));
+    if (agentDirectory == null) return null;
+    final globalSettings = _readSettings(
+      path: p.join(agentDirectory, "settings.json"),
+      diagnostics: _PiScanDiagnostics(),
+    );
+    if (globalSettings case _PiSettingsConfigured(:final sessionDirectory)) {
+      final configured = _pathValue(sessionDirectory);
+      if (configured != null) return _resolvePath(value: configured, home: home, baseDirectory: null);
+    }
+    return _absolute(p.join(agentDirectory, "sessions"));
   }
 
   /// Lists and stats every session file in an isolate that reads only the

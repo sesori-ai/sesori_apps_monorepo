@@ -511,6 +511,35 @@ void main() {
       final sessions = Directory(p.join(agentDirectory.path, "sessions"))..createSync();
       final store = await descriptor.sessionHistoryStore(config: config, environment: environment);
       expect(store?.path, sessions.path);
+      expect(store?.layout, contains('"sessionDir" in its own .pi/settings.json'));
+    });
+
+    test("follows the sessionDir of the agent directory's settings", () async {
+      final agentDirectory = Directory.systemTemp.createTempSync("pi-history-");
+      addTearDown(() => agentDirectory.deleteSync(recursive: true));
+      final moved = Directory(p.join(agentDirectory.path, "elsewhere"))..createSync();
+      File(p.join(agentDirectory.path, "settings.json")).writeAsStringSync(jsonEncode({"sessionDir": moved.path}));
+      const config = PluginConfig(values: {PiPluginDescriptor.binOption: null});
+
+      final store = await PiPluginDescriptor.production().sessionHistoryStore(
+        config: config,
+        environment: {"PI_CODING_AGENT_DIR": agentDirectory.path},
+      );
+      expect(store?.path, moved.path);
+    });
+
+    test("PI_CODING_AGENT_SESSION_DIR wins over the settings", () async {
+      final agentDirectory = Directory.systemTemp.createTempSync("pi-history-");
+      addTearDown(() => agentDirectory.deleteSync(recursive: true));
+      final explicit = Directory(p.join(agentDirectory.path, "explicit"))..createSync();
+      File(p.join(agentDirectory.path, "settings.json")).writeAsStringSync(jsonEncode({"sessionDir": "/nowhere"}));
+      const config = PluginConfig(values: {PiPluginDescriptor.binOption: null});
+
+      final store = await PiPluginDescriptor.production().sessionHistoryStore(
+        config: config,
+        environment: {"PI_CODING_AGENT_DIR": agentDirectory.path, "PI_CODING_AGENT_SESSION_DIR": explicit.path},
+      );
+      expect(store?.path, explicit.path);
     });
   });
 }

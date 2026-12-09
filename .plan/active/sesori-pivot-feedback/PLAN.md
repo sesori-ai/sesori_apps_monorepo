@@ -276,6 +276,8 @@ Run the matrix below, record the results, and move the plan to `.plan/completed/
 
 - A bridge-side indexer across harnesses, so the first run doesn't depend on Sesori finding each store. It could
   feed a periodic refresh of `work-index`.
+  The OMP, Hermes, Copilot, Cursor, DeepSeek, Antigravity and ACP plugins have no `sessionHistoryStore` yet, so the
+  first-run scan skips them; adding it is part of this phase.
 - Possibly let the app show success definitions per project, if the user wants them visible outside skills.
 
 ## Cleanup

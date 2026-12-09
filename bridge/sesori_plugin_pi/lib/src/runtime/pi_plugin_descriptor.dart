@@ -326,7 +326,10 @@ final class const PiPluginDescriptor({
     if (sessions == null || !io.Directory(sessions).existsSync()) return null;
     return PluginSessionHistoryStore(
       path: sessions,
-      layout: "one JSONL file per session, in a folder per project named after its path",
+      layout:
+          "one JSONL file per session, in a folder per project named after its path. A project can keep its "
+          'sessions elsewhere through "sessionDir" in its own .pi/settings.json, relative to the project folder: '
+          "check that file in each project folder you find in any store",
     );
   }
 
