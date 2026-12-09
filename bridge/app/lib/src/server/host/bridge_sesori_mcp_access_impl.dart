@@ -28,12 +28,14 @@ class BridgeSesoriMcpAccessImpl({
   /// once it is bound.
   @override
   SesoriMcpLaunch? mint() {
-    final groups = {..._enabledToolGroups(), if (_hasSesoriProfiles()) ...SesoriToolGroupIds.pivot};
+    final agentTools = _hasSesoriProfiles();
+    final groups = {..._enabledToolGroups(), if (agentTools) ...SesoriToolGroupIds.pivot};
     if (groups.isEmpty) return null;
     return SesoriMcpLaunch(
       serverName: sesoriMcpServerName,
       url: _url.toString(),
       token: _grants.mint(pluginId: _pluginId, groups: groups),
+      carriesAgentTools: agentTools,
     );
   }
 

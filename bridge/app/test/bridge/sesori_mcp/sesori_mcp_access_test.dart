@@ -84,6 +84,7 @@ void main() {
         isA<SesoriMcpGrantUnbound>().having((grant) => grant.groups, "groups", tasksOnly),
       );
       expect(launch.toString(), isNot(contains(token)));
+      expect(launch.carriesAgentTools, isFalse);
 
       access.bind(launch: launch, backendSessionId: "thread-1");
 
@@ -124,6 +125,7 @@ void main() {
       }
 
       expect(mintedGroups(), SesoriToolGroupIds.pivot);
+      expect(access.mint()?.carriesAgentTools, isTrue);
       enabled = tasksOnly;
       expect(mintedGroups(), {...tasksOnly, ...SesoriToolGroupIds.pivot});
     });

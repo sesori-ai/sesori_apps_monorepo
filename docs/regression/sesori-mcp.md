@@ -173,9 +173,13 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   valid, bound to the same session, until the bridge stops. A session with a turn running or queued, or a sub-agent
   still working, answers `kept`; a harness that takes no Sesori server (Antigravity, Cursor, DeepSeek, Hermes), an
   agent that can neither load nor resume a session, and a session the process never activated answer `notHeld`.
-  OpenCode answers `notHeld`: v2 lists Sesori's tools per folder on an unbound grant, which already carries the agent
-  tools whenever Sesori has a profile, and checks each call against its root session's own grant; v1 takes no Sesori
-  tools. A process that holds work (a turn, an abort, a ScheduleWakeup, a queued prompt, a background terminal), a
+  OpenCode v2 lists Sesori's tools per folder on an unbound grant, which carries the agent tools when Sesori already
+  had a profile as it was minted, and checks each call against its root session's own grant. So it answers `notHeld`
+  unless the folder's socket was opened before the first profile existed (the upgrade path: a 1.x bridge with folders
+  open sets Sesori up). Then it closes that socket and opens one on a fresh grant, after letting any connect in
+  flight settle so the folder never holds two sockets; it answers `released` once OpenCode has listed the new one,
+  and `kept` when the reconnect fails or times out. A Sesori tool call another session of that folder has in flight
+  during the swap fails. v1 takes no Sesori tools. A process that holds work (a turn, an abort, a ScheduleWakeup, a queued prompt, a background terminal), a
   refused Codex unsubscribe and a Codex before 0.140 (no background-terminal list) answer `kept`: the notice then
   waits and tries the release again at each of the session's idles. After 5 tries or 10 minutes, counted over every
   try of a dropped and retried delivery, it goes out anyway with a warning in the log, and the bridge releases the
@@ -677,9 +681,6 @@ task to its start and compare it with the app's view of the session. Use fixture
   Oh My Pi 19.4.9 and Grok 1.0.30 were checked live: both relist with a fresh token, and both keep the old list on a
   reload with the same one. GitHub Copilot was not checked, and an agent that keeps a loaded session's servers keeps
   its old tool list.
-- An OpenCode v2 folder socket opened before Sesori's first profile existed lists no agent tools until it reconnects
-  (after going idle, or a bridge restart), so taking over a session in that folder right after setup can leave the
-  notice turn without them.
 - On Claude Code, Pi, Codex and the ACP harnesses, a process or session that holds work for the whole wait (a
   long-running dev server, a recurring ScheduleWakeup, an ACP sub-agent) gets the takeover notice on its old tool
   list; it relists once a turn end or a quiet minute finds it free.

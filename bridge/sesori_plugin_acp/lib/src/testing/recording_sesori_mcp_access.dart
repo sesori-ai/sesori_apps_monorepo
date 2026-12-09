@@ -21,7 +21,7 @@ class RecordingSesoriMcpAccess({
   SesoriMcpLaunch? mint() {
     if (!enabled) return null;
     minted++;
-    return SesoriMcpLaunch(serverName: sesoriMcpServerName, url: url, token: "token-$minted");
+    return SesoriMcpLaunch(serverName: sesoriMcpServerName, url: url, token: "token-$minted", carriesAgentTools: true);
   }
 
   @override

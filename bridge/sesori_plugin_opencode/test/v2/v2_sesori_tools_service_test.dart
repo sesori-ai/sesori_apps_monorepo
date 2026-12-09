@@ -6,8 +6,19 @@ import "package:http/http.dart" as http;
 import "package:opencode_plugin/src/open_code_raw_http_client.dart";
 import "package:opencode_plugin/src/v2/api/opencode_v2_api.dart";
 import "package:opencode_plugin/src/v2/api/sesori_bridge_mcp_api.dart";
+import "package:opencode_plugin/src/v2/mappers/v2_form_answer_mapper.dart";
+import "package:opencode_plugin/src/v2/mappers/v2_form_answer_validator.dart";
+import "package:opencode_plugin/src/v2/repositories/opencode_v2_activity_tracker.dart";
+import "package:opencode_plugin/src/v2/repositories/opencode_v2_command_echo_tracker.dart";
+import "package:opencode_plugin/src/v2/repositories/opencode_v2_compaction_tracker.dart";
+import "package:opencode_plugin/src/v2/repositories/opencode_v2_repository.dart";
+import "package:opencode_plugin/src/v2/repositories/v2_message_mapper.dart";
+import "package:opencode_plugin/src/v2/repositories/v2_model_mapper.dart";
 import "package:opencode_plugin/src/v2/repositories/v2_sesori_tools_repository.dart";
+import "package:opencode_plugin/src/v2/services/opencode_v2_service.dart";
+import "package:opencode_plugin/src/v2/services/v2_mcp_authentication_service.dart";
 import "package:opencode_plugin/src/v2/services/v2_sesori_tools_service.dart";
+import "package:opencode_plugin/src/v2/sse/v2_event_mapper.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:test/test.dart";
 
@@ -40,6 +51,91 @@ void main() {
   tearDown(() async {
     await service.dispose();
     await fixture.close();
+  });
+
+  group("releaseFor", () {
+    test("reopens a socket minted before Sesori had a profile, on a fresh grant, before it returns", () async {
+      access.agentTools = false;
+      await service.attach(directory: _directory);
+      final old = fixture.sockets.single;
+      access.agentTools = true;
+
+      expect(await service.releaseFor(directory: _directory), PluginSessionRelease.released);
+
+      await old.closed.timeout(const Duration(seconds: 5));
+      expect(fixture.sockets, hasLength(2));
+      // The new socket listed before releaseFor returned, on its own grant.
+      expect(fixture.bridgeTokens, ["token-1", "token-1", "token-2", "token-2"]);
+    });
+
+    test("waits out a connect in flight, then reopens it, so the folder never holds two sockets", () async {
+      access.agentTools = false;
+      service.touch(directory: _directory);
+      access.agentTools = true;
+
+      expect(await service.releaseFor(directory: _directory), PluginSessionRelease.released);
+
+      expect(fixture.sockets, hasLength(2));
+      await fixture.sockets.first.closed.timeout(const Duration(seconds: 5));
+      expect(fixture.bridgeTokens.last, "token-2");
+    });
+
+    test("keeps the session when the new socket cannot connect", () async {
+      access.agentTools = false;
+      await service.attach(directory: _directory);
+      access.agentTools = true;
+      fixture.refuseSockets = true;
+
+      expect(await service.releaseFor(directory: _directory), PluginSessionRelease.kept);
+    });
+
+    test("holds nothing for a socket that already lists the agent tools, or a folder with none", () async {
+      await service.attach(directory: _directory);
+
+      expect(await service.releaseFor(directory: _directory), PluginSessionRelease.notHeld);
+      expect(await service.releaseFor(directory: _other), PluginSessionRelease.notHeld);
+      expect(fixture.sockets, hasLength(1));
+    });
+
+    OpenCodeV2Service plugin({required V2SesoriToolsService? tools}) {
+      final client = http.Client();
+      addTearDown(client.close);
+      final repository = OpenCodeV2Repository(
+        api: OpenCodeV2Api(
+          client: OpenCodeRawHttpClient(serverURL: fixture.url, password: "secret", client: client),
+        ),
+        modelMapper: const V2ModelMapper(pluginId: "fixture"),
+        messageMapper: const V2MessageMapper(),
+      );
+      return OpenCodeV2Service(
+        repository: repository,
+        mcpAuthentication: V2McpAuthenticationService(repository: repository, pollInterval: const Duration(seconds: 1)),
+        sesoriTools: tools,
+        tracker: OpenCodeV2ActivityTracker(),
+        compactions: OpenCodeV2CompactionTracker(),
+        commandEchoes: OpenCodeV2CommandEchoTracker(),
+        mapper: const V2EventMapper(
+          modelMapper: V2ModelMapper(pluginId: "fixture"),
+          messageMapper: V2MessageMapper(),
+        ),
+        modelMapper: const V2ModelMapper(pluginId: "fixture"),
+        formAnswerMapper: const V2FormAnswerMapper(),
+        formAnswerValidator: const V2FormAnswerValidator(),
+      );
+    }
+
+    test("OpenCodeV2Service.releaseSession reopens the session's own folder, and keeps it when that fails", () async {
+      access.agentTools = false;
+      await service.attach(directory: _directory);
+      access.agentTools = true;
+
+      expect(await plugin(tools: null).releaseSession(sessionId: "ses_a"), PluginSessionRelease.notHeld);
+      fixture.failSessions = true;
+      expect(await plugin(tools: service).releaseSession(sessionId: "ses_a"), PluginSessionRelease.kept);
+      fixture.failSessions = false;
+      expect(await plugin(tools: service).releaseSession(sessionId: "ses_a"), PluginSessionRelease.released);
+      expect(fixture.sockets, hasLength(2));
+    });
   });
 
   test("relays the folder's listing with one grant and each session's calls with its own", () async {
@@ -175,6 +271,12 @@ class _Fixture({required final HttpServer _server}) {
   final List<_OpenCodeSocket> sockets = [];
   final List<String?> bridgeTokens = [];
 
+  /// Refuses new client-MCP sockets, as a stopped OpenCode would.
+  bool refuseSockets = false;
+
+  /// Fails every session lookup.
+  bool failSessions = false;
+
   /// Child session id to parent session id, as OpenCode reports them.
   final Map<String, String> parents = {};
   final StreamController<void> _attaches = StreamController<void>.broadcast();
@@ -203,6 +305,11 @@ class _Fixture({required final HttpServer _server}) {
   }
 
   Future<void> _handle(HttpRequest request) async {
+    if (request.uri.path == "/api/experimental/client-mcp" && refuseSockets) {
+      request.response.statusCode = HttpStatus.serviceUnavailable;
+      await request.response.close();
+      return;
+    }
     if (request.uri.path == "/api/experimental/client-mcp") {
       final socket = _OpenCodeSocket(
         socket: await WebSocketTransformer.upgrade(request),
@@ -214,6 +321,27 @@ class _Fixture({required final HttpServer _server}) {
       await socket.handshake();
       _handshakes++;
       _attaches.add(null);
+      return;
+    }
+    if (request.uri.path == "/api/project") {
+      request.response
+        ..headers.contentType = ContentType.json
+        ..write(
+          jsonEncode([
+            {
+              "id": "prj_fixture",
+              "canonical": _directory,
+              "time": {"created": 1, "updated": 1, "active": 1},
+              "sandboxes": <Object>[],
+            },
+          ]),
+        );
+      await request.response.close();
+      return;
+    }
+    if (request.uri.path.startsWith("/api/session/") && failSessions) {
+      request.response.statusCode = HttpStatus.internalServerError;
+      await request.response.close();
       return;
     }
     if (request.uri.path.startsWith("/api/session/")) {
@@ -286,6 +414,7 @@ class _OpenCodeSocket({
 
 class _RecordingAccess({required final String mcpUrl}) implements SesoriMcpAccess {
   bool enabled = true;
+  bool agentTools = true;
   final Map<String, String> bound = {};
   var _minted = 0;
 
@@ -293,7 +422,12 @@ class _RecordingAccess({required final String mcpUrl}) implements SesoriMcpAcces
   SesoriMcpLaunch? mint() {
     if (!enabled) return null;
     _minted++;
-    return SesoriMcpLaunch(serverName: sesoriMcpServerName, url: mcpUrl, token: "token-$_minted");
+    return SesoriMcpLaunch(
+      serverName: sesoriMcpServerName,
+      url: mcpUrl,
+      token: "token-$_minted",
+      carriesAgentTools: agentTools,
+    );
   }
 
   @override

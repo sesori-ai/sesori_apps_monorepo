@@ -209,6 +209,19 @@ class OpenCodeV2Service({
   Future<List<PluginMessageWithParts>> getMessages({required String sessionId}) =>
       _repository.getMessages(sessionId: sessionId);
 
+  /// Lets a taken-over session's folder list Sesori's agent tools when its
+  /// socket was opened before Sesori had a profile. Never throws.
+  Future<PluginSessionRelease> releaseSession({required String sessionId}) async {
+    final tools = _sesoriTools;
+    if (tools == null) return PluginSessionRelease.notHeld;
+    try {
+      return await tools.releaseFor(directory: await _directory(sessionId: sessionId));
+    } on Object catch (error, stackTrace) {
+      Log.w("OpenCode v2 could not refresh the Sesori tools of session $sessionId", error, stackTrace);
+      return PluginSessionRelease.kept;
+    }
+  }
+
   Future<PluginSessionSelection> getSessionSelection({required String sessionId}) =>
       _repository.getSessionSelection(sessionId: sessionId);
 

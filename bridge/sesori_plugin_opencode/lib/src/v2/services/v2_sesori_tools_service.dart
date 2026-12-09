@@ -57,6 +57,36 @@ class V2SesoriToolsService({
     }
   }
 
+  /// For a takeover of a session in [directory]: a socket whose grant was
+  /// minted before Sesori had a profile lists no agent tools, so this closes
+  /// it and opens one on a fresh grant. [PluginSessionRelease.released] once
+  /// OpenCode has listed the new one; [PluginSessionRelease.kept] when it has
+  /// not, so the takeover notice tries again; [PluginSessionRelease.notHeld]
+  /// when the folder has no such socket.
+  Future<PluginSessionRelease> releaseFor({required String directory}) async {
+    final folder = _folders[directory];
+    if (_disposed || folder == null) return PluginSessionRelease.notHeld;
+    // Let a connect in flight settle first, so the folder never has two
+    // sockets under one server name.
+    if (folder.link case _Connecting(:final listed)) await listed.future;
+    if (!identical(_folders[directory], folder)) return PluginSessionRelease.notHeld;
+    switch (folder.link) {
+      case _Open(:final socket, :final carriesAgentTools) when !carriesAgentTools:
+        folder.link = _Closed(retryAt: DateTime.now());
+        await socket.close();
+      case _Connecting():
+        return PluginSessionRelease.kept;
+      case _Open() || _Closed():
+        return PluginSessionRelease.notHeld;
+    }
+    await attach(directory: directory);
+    return switch (_folders[directory]?.link) {
+      _Open(:final listed, :final carriesAgentTools) when listed.isCompleted && carriesAgentTools =>
+        PluginSessionRelease.released,
+      _ => PluginSessionRelease.kept,
+    };
+  }
+
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;
@@ -114,7 +144,7 @@ class V2SesoriToolsService({
       await socket.close();
       return;
     }
-    final open = folder.link = _Open(listed: listed, socket: socket);
+    final open = folder.link = _Open(listed: listed, socket: socket, carriesAgentTools: launch.carriesAgentTools);
     Log.d("[opencode-v2] Sesori tools attaching to $directory");
     socket.listen(
       (frame) => unawaited(
@@ -228,7 +258,13 @@ sealed class _Link();
 
 final class _Connecting({required final Completer<void> listed}) extends _Link;
 
-final class _Open({required final Completer<void> listed, required final WebSocket socket}) extends _Link;
+final class _Open({
+  required final Completer<void> listed,
+  required final WebSocket socket,
+
+  /// Whether its grant carries Sesori's agent tools; see [V2SesoriToolsService.releaseFor].
+  required final bool carriesAgentTools,
+}) extends _Link;
 
 /// No socket; activity opens one from [retryAt].
 final class _Closed({required final DateTime retryAt}) extends _Link;

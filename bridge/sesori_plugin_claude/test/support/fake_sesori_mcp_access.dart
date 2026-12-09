@@ -16,6 +16,7 @@ final class FakeSesoriMcpAccess({final bool enabled = false}) implements SesoriM
       serverName: sesoriMcpServerName,
       url: "http://127.0.0.1:4242/mcp",
       token: "token-${minted.length + 1}",
+      carriesAgentTools: true,
     );
     minted.add(launch);
     return launch;

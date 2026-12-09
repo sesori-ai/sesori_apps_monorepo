@@ -36,6 +36,11 @@ final class const SesoriMcpLaunch({
 
   /// Sent as `Authorization: Bearer <token>`.
   required final String token,
+
+  /// Whether the grant carries Sesori's agent tools: launches minted before
+  /// Sesori had a profile do not, so a session they serve that Sesori later
+  /// takes over needs a fresh launch to list them.
+  required final bool carriesAgentTools,
 }) {
   @override
   String toString() => "SesoriMcpLaunch(serverName: $serverName, url: $url)";
