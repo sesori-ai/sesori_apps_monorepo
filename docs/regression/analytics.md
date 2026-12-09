@@ -85,6 +85,8 @@ Desktop does not use Singular; the bridge is excluded, and the warehouse is exte
   it from the raw export: adoption is read as edits per harness and the share of each outcome.
 - This app offers no fork since Sesori 2.0, so it never sends `session_forked`. v1.16 apps still send it with the
   origin's pinned `harness` and a bounded `outcome`, so the auth server keeps accepting it.
+- This app offers no send-to-session since Sesori 2.0, so it never sends `session_sent_to_session`. v1.16 apps still
+  send it with the source's pinned `harness` and a bounded `outcome`, so the auth server keeps accepting it.
 - An agent's question page reports `question_page_finished` once per outcome the bridge confirms: `outcome=answered`
   when it accepts a Submit, and `outcome=dismissed` when it confirms a dismiss. It carries `question_count` (`0`, `1`,
   `2_5` or `6_plus`) and `has_images` (`true` when any section, question or option carried an image). A Submit refused
@@ -212,6 +214,7 @@ account against a real property.
   beyond `harness` and `outcome`.
 - `session_message_edited` fires for an edit the app never sent, or carries anything beyond `harness` and `outcome`.
 - This app sends `session_forked`.
+- This app sends `session_sent_to_session`.
 - `question_page_finished` fires for a Submit or dismiss the bridge didn't confirm, fires twice for one page on one
   surface, or carries anything beyond `outcome`, `question_count` and `has_images`.
 - `scheduled_task_saved` fires for a refused or failed save, or carries anything beyond its pinned parameters.

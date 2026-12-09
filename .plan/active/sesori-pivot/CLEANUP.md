@@ -70,8 +70,8 @@ Each entry: what it is, where it lives, and why it is still needed.
   removal plan starts. Known ones: `SideChatMergeSupport.bridgeUpdateRequired`,
   `SideQuestionAvailability.bridgeUpdateRequired`, the file-preview "update the
   bridge" result, the add-project dialog's update hint, the pull-request
-  watch list's unsupported-bridge state, the scheduled-task older-bridge
-  results, and `SendToSessionResult`'s older-bridge outcome. Under the gate a
+  watch list's unsupported-bridge state, and the scheduled-task older-bridge
+  results. Under the gate a
   2.0 screen never meets a pre-2.0 bridge, so only the 1.x screens show them,
   and they go once steps 25–31 remove those screens. The shared
   `bridge_update_sheet.dart` stays: the gate's "Update Sesori on this
