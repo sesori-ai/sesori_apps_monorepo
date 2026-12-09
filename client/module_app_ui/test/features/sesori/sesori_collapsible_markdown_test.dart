@@ -1,0 +1,69 @@
+import "package:flutter_test/flutter_test.dart";
+import "package:material_ui/material_ui.dart";
+import "package:sesori_app_ui/sesori_app_ui.dart";
+import "package:sesori_app_ui/src/features/sesori/sesori_agent_parts.dart";
+import "package:sesori_app_ui/src/features/sesori/sesori_collapsible_markdown.dart";
+import "package:theme_prego/module_prego.dart";
+
+Widget _app({required String data}) => MaterialApp(
+  theme: ThemeData(extensions: [PregoDesignSystem.light]),
+  localizationsDelegates: AppLocalizations.localizationsDelegates,
+  supportedLocales: AppLocalizations.supportedLocales,
+  home: Scaffold(
+    body: SingleChildScrollView(
+      child: SesoriCollapsibleMarkdown(data: data, fadeColor: Colors.white),
+    ),
+  ),
+);
+
+/// Ten paragraphs, far more than three lines.
+final _long = [for (var i = 1; i <= 10; i++) "Paragraph $i"].join("\n\n");
+
+const _toggle = ValueKey("sesori-collapsible.toggle");
+
+double _height(WidgetTester tester) => tester.getSize(find.byType(SesoriCollapsibleMarkdown)).height;
+
+void main() {
+  testWidgets("long text shows its first lines over Show all", (tester) async {
+    await tester.pumpWidget(_app(data: _long));
+
+    expect(find.text("Show all"), findsOneWidget);
+    expect(find.text("Show less"), findsNothing);
+    final bodyHeight = tester.getSize(find.byType(SesoriAgentMarkdown)).height;
+    final toggleHeight = tester.getSize(find.byKey(_toggle)).height;
+    expect(_height(tester), lessThan(bodyHeight));
+    expect(_height(tester) - toggleHeight, lessThan(bodyHeight / 2));
+  });
+
+  testWidgets("Show all expands the text in place and Show less collapses it again", (tester) async {
+    await tester.pumpWidget(_app(data: _long));
+    final collapsed = _height(tester);
+
+    await tester.tap(find.byKey(_toggle));
+    await tester.pump();
+
+    expect(find.text("Show less"), findsOneWidget);
+    final bodyHeight = tester.getSize(find.byType(SesoriAgentMarkdown)).height;
+    final toggleHeight = tester.getSize(find.byKey(_toggle)).height;
+    expect(_height(tester), bodyHeight + toggleHeight);
+
+    await tester.tap(find.byKey(_toggle));
+    await tester.pump();
+
+    expect(find.text("Show all"), findsOneWidget);
+    expect(_height(tester), collapsed);
+  });
+
+  for (final (name, data) in [
+    ("one line", "One line of instructions."),
+    ("three short paragraphs", "Paragraph 1\n\nParagraph 2\n\nParagraph 3"),
+  ]) {
+    testWidgets("text that fits ($name) shows whole, without a button", (tester) async {
+      await tester.pumpWidget(_app(data: data));
+
+      expect(find.byKey(_toggle).hitTestable(), findsNothing);
+      expect(find.text("Show all").hitTestable(), findsNothing);
+      expect(_height(tester), tester.getSize(find.byType(SesoriAgentMarkdown)).height);
+    });
+  }
+}

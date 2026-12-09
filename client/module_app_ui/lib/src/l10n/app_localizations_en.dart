@@ -5566,6 +5566,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriSkillsInstructions => 'Instructions';
 
   @override
+  String get sesoriShowAll => 'Show all';
+
+  @override
+  String get sesoriShowLess => 'Show less';
+
+  @override
   String sesoriSkillsOwn(String name) {
     return '$name\'s own';
   }
