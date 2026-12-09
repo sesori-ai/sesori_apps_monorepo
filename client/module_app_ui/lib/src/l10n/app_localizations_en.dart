@@ -1612,6 +1612,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionDetailRetry => 'Retry';
 
   @override
+  String get sessionDetailForkAndContinue => 'Fork and continue here';
+
+  @override
   String get sessionDetailRecheck => 'Recheck';
 
   @override

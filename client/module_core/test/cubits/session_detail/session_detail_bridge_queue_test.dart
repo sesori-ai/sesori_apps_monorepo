@@ -26,13 +26,16 @@ import "package:sesori_dart_core/src/foundation/models/session_launch/session_la
 import "package:sesori_dart_core/src/foundation/models/session_launch/session_launch_handoff.dart";
 import "package:sesori_dart_core/src/foundation/models/session_options/session_options_request_mode.dart";
 import "package:sesori_dart_core/src/foundation/models/side_question_availability.dart";
+import "package:sesori_dart_core/src/repositories/composer_draft_repository.dart";
 import "package:sesori_dart_core/src/repositories/models/plugin_management_result.dart";
 import "package:sesori_dart_core/src/repositories/models/session_abort_not_accepted_exception.dart";
 import "package:sesori_dart_core/src/repositories/models/session_abort_rejected_exception.dart";
+import "package:sesori_dart_core/src/repositories/models/session_fork_result.dart";
 import "package:sesori_dart_core/src/repositories/models/session_options_repository_result.dart";
 import "package:sesori_dart_core/src/repositories/session_launch_repository.dart";
 import "package:sesori_dart_core/src/services/new_session_selection_tracker.dart";
 import "package:sesori_dart_core/src/services/session_abort_service.dart";
+import "package:sesori_dart_core/src/services/session_action_service.dart";
 import "package:sesori_dart_core/src/services/session_approval_service.dart";
 import "package:sesori_dart_core/src/services/session_auto_continuation_service.dart";
 import "package:sesori_dart_core/src/services/session_detail_load_service.dart";
@@ -247,6 +250,8 @@ void main() {
       bool harnessBlocked = false,
       // The harness's setup and runtime as the bridge reports them over time.
       ValueStream<PluginManagementLoadResult>? managementSnapshots,
+      SessionActionService? actionService,
+      ComposerDraftRepository? composerDraftRepository,
     }) async {
       final mockLoadService = MockSessionDetailLoadService();
       when(
@@ -401,7 +406,7 @@ void main() {
         permissionRepository: MockPermissionRepository(),
         sessionViewingService: stubbedSessionViewingService(),
         lifecycleSource: FakeLifecycleSource(),
-        composerDraftRepository: inMemoryComposerDraftRepository(),
+        composerDraftRepository: composerDraftRepository ?? inMemoryComposerDraftRepository(),
         productAnalyticsService: stubbedProductAnalyticsService(),
         feedbackPromptService: feedbackPromptService,
         sessionId: _sessionId,
@@ -412,7 +417,7 @@ void main() {
         sseEventTracker: MockSseEventTracker(),
         fileReferenceOpenService: MockFileReferenceOpenService(),
         composerRestore: MockMessageComposerRestoreService(),
-        actionService: MockSessionActionService(),
+        actionService: actionService ?? MockSessionActionService(),
         window: idleSessionWindow(),
         sessionLaunchService:
             sessionLaunchService ??
@@ -946,6 +951,113 @@ void main() {
         expect(sendCount, 2);
         expect(notices, isEmpty);
         expect(_loadedState(cubit).queuedMessages, isEmpty);
+      });
+    });
+
+    group("a send refused because another app holds the session", () {
+      late MockSessionActionService actions;
+      late ComposerDraftRepository drafts;
+      late List<(String, String)> sends;
+      late ApiResponse<void> Function() forkSendAnswer;
+
+      setUp(() {
+        actions = MockSessionActionService();
+        drafts = inMemoryComposerDraftRepository();
+        sends = [];
+        forkSendAnswer = () => ApiResponse<void>.success(null);
+        final heldError = ApiError.nonSuccessCode(
+          errorCode: 409,
+          rawErrorString: jsonEncode(
+            const SendPromptErrorResponse(
+              code: SendPromptErrorCode.refused,
+              message: "This session is open in another Codex app.",
+              refusalReason: SendPromptRefusalReason.sessionOpenElsewhere,
+            ).toJson(),
+          ),
+        );
+        when(
+          () => mockSessionRepository.sendMessage(
+            sessionId: any(named: "sessionId"),
+            promptId: any(named: "promptId"),
+            text: any(named: "text"),
+            attachments: const [],
+            agent: any(named: "agent"),
+            model: any(named: "model"),
+            variant: any(named: "variant"),
+            fastMode: any(named: "fastMode"),
+            command: null,
+            commandSource: any(named: "commandSource"),
+          ),
+        ).thenAnswer((invocation) async {
+          final sessionId = invocation.namedArguments[#sessionId] as String;
+          sends.add((sessionId, invocation.namedArguments[#promptId] as String));
+          return sessionId == _sessionId ? ApiResponse<void>.error(heldError) : forkSendAnswer();
+        });
+      });
+
+      void answerFork(SessionForkResult result) => when(
+        () => actions.forkSession(
+          sessionId: _sessionId,
+          pluginId: any(named: "pluginId"),
+          point: const ForkPoint.latest(),
+          recreateFromBase: false,
+        ),
+      ).thenAnswer((_) async => result);
+
+      Future<SessionDetailCubit> failedSend() async {
+        final cubit = await createLoadedCubit(actionService: actions, composerDraftRepository: drafts);
+        await cubit.sendMessage(
+          text: "hello",
+          command: null,
+          inputMode: ComposerInputMode.typed,
+          attachments: const [],
+        );
+        await _awaitCondition(() => _failedOf(state: _loadedState(cubit)) != null);
+        expect(
+          _loadedState(cubit).localSend,
+          isA<LocalSendFailed>().having(
+            (failed) => failed.failure,
+            "failure",
+            const PromptSendFailure.sessionOpenElsewhere(),
+          ),
+        );
+        return cubit;
+      }
+
+      test("continues in a fork under a new prompt id and leaves the origin", () async {
+        final cubit = await failedSend();
+        answerFork(SessionForked(session: testSession(id: "fork-1")));
+
+        final result = await cubit.forkAndContinueFailedSend(recreateFromBase: false);
+
+        expect(result, isA<SessionForked>());
+        expect(sends.map((send) => send.$1), [_sessionId, "fork-1"]);
+        expect(sends.last.$2, isNot(sends.first.$2), reason: "the fork gets its own prompt");
+        expect(_failedOf(state: _loadedState(cubit)), isNull);
+        expect(drafts.readForSession(sessionId: "fork-1").text, isEmpty);
+      });
+
+      test("keeps the failed message when the fork fails", () async {
+        final cubit = await failedSend();
+        answerFork(SessionForkFailed(error: ApiError.generic()));
+
+        final result = await cubit.forkAndContinueFailedSend(recreateFromBase: false);
+
+        expect(result, isA<SessionForkFailed>());
+        expect(sends.map((send) => send.$1), [_sessionId]);
+        expect(_failedOf(state: _loadedState(cubit)), isNotNull);
+      });
+
+      test("hands the message to the fork's composer when the fork refuses it", () async {
+        final cubit = await failedSend();
+        answerFork(SessionForked(session: testSession(id: "fork-1")));
+        forkSendAnswer = () => ApiResponse<void>.error(ApiError.generic());
+
+        final result = await cubit.forkAndContinueFailedSend(recreateFromBase: false);
+
+        expect(result, isA<SessionForked>());
+        expect(drafts.readForSession(sessionId: "fork-1").text, "hello");
+        expect(_failedOf(state: _loadedState(cubit)), isNull);
       });
     });
 
@@ -4779,6 +4891,52 @@ void main() {
         cubit.removeLaunchFollowUp(promptId: "prm_a");
         await Future<void>.delayed(Duration.zero);
         expect(shown().map((followUp) => followUp.submission.promptId), ["prm_b"]);
+      });
+
+      test("a follow-up refused because another app holds the session continues in a fork", () async {
+        final actions = MockSessionActionService();
+        final repository = launchedRepository(
+          followUps: [
+            LaunchFollowUp.failed(
+              submission: followUp(promptId: "prm_a"),
+              failure: const PromptSendFailure.sessionOpenElsewhere(),
+            ),
+          ],
+        );
+        when(
+          () => actions.forkSession(
+            sessionId: _sessionId,
+            pluginId: any(named: "pluginId"),
+            point: const ForkPoint.latest(),
+            recreateFromBase: false,
+          ),
+        ).thenAnswer((_) async => SessionForked(session: testSession(id: "fork-1")));
+        final sentToFork = <String>[];
+        when(
+          () => mockSessionRepository.sendMessage(
+            sessionId: "fork-1",
+            promptId: any(named: "promptId"),
+            text: any(named: "text"),
+            attachments: const [],
+            agent: any(named: "agent"),
+            model: any(named: "model"),
+            variant: any(named: "variant"),
+            fastMode: any(named: "fastMode"),
+            command: null,
+            commandSource: any(named: "commandSource"),
+          ),
+        ).thenAnswer((invocation) async {
+          sentToFork.add(invocation.namedArguments[#text] as String);
+          return ApiResponse<void>.success(null);
+        });
+        final cubit = await createLoadedCubit(sessionLaunchRepository: repository, actionService: actions);
+
+        final result = await cubit.forkAndContinueLaunchFollowUp(promptId: "prm_a", recreateFromBase: false);
+        await Future<void>.delayed(Duration.zero);
+
+        expect(result, isA<SessionForked>());
+        expect(sentToFork, ["and then prm_a"]);
+        expect((cubit.state as SessionDetailLoaded).launchFollowUps, isEmpty);
       });
 
       test("a screen opened before the create reply still gets the launch's follow-ups", () async {

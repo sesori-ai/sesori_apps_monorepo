@@ -35,10 +35,13 @@ sealed class const QueuedMessageBubblePresentation() {
 
   /// A send that failed. [reason] is the harness's explanation, written for
   /// the user, when it gave one. The callbacks are null on a read-only surface.
+  /// [onFork] forks the session and continues the message in the fork; null
+  /// unless the refusal is one a fork answers and the harness forks.
   const factory failed({
     required String? reason,
     required VoidCallback? onRetry,
     required VoidCallback? onRemove,
+    required VoidCallback? onFork,
   }) = FailedMessageBubblePresentation;
 
   /// A message that has arrived: [message] takes the bubble's place, under the
@@ -68,6 +71,7 @@ final class const FailedMessageBubblePresentation({
   required final String? reason,
   required final VoidCallback? onRetry,
   required final VoidCallback? onRemove,
+  required final VoidCallback? onFork,
 }) extends QueuedMessageBubblePresentation;
 
 final class const DeliveredMessageBubblePresentation({
@@ -288,10 +292,10 @@ class _QueuedMessageBubbleState() extends State<QueuedMessageBubble> {
           ],
         ],
       ),
-      // Wraps so both actions stay reachable in a narrow pane or at large text.
+      // Wraps so every action stays reachable in a narrow pane or at large text.
       // The harness's reason, when it gave one, reads as a second line under
       // the failure and fades in with it.
-      FailedMessageBubblePresentation(:final reason, :final onRetry, :final onRemove) => Column(
+      FailedMessageBubblePresentation(:final reason, :final onRetry, :final onRemove, :final onFork) => Column(
         crossAxisAlignment: edge,
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -319,6 +323,13 @@ class _QueuedMessageBubbleState() extends State<QueuedMessageBubble> {
                 _action(prego: prego, icon: TablerRegular.refresh, label: loc.sessionDetailRetry, onPressed: onRetry),
               if (onRemove != null)
                 _action(prego: prego, icon: TablerRegular.x, label: loc.sessionDetailRemoveQueued, onPressed: onRemove),
+              if (onFork != null)
+                _action(
+                  prego: prego,
+                  icon: TablerRegular.git_fork,
+                  label: loc.sessionDetailForkAndContinue,
+                  onPressed: onFork,
+                ),
             ],
           ),
           if (reason != null) _FailureReason(reason: reason, textAlign: leading ? TextAlign.start : TextAlign.end),

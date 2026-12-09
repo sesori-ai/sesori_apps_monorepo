@@ -118,6 +118,9 @@ class const SessionLaunchSubmissionView({
             harnessName: harnessName,
             onRetry: onRetryLaunchFollowUp,
             onRemove: onRemoveLaunchFollowUp,
+            // Shown before the session loads, so whether its harness forks is
+            // not known yet; the session screen's list offers the fork.
+            onFork: null,
           ),
         ),
       for (final (index, submission) in queuedMessages.indexed)
@@ -187,6 +190,10 @@ QueuedMessageBubblePresentation launchFollowUpPresentation({
   required String? harnessName,
   required LaunchFollowUpAction? onRetry,
   required LaunchFollowUpAction? onRemove,
+
+  /// Forks the session and continues the follow-up there; offered only for a
+  /// refusal because another app holds the session.
+  required LaunchFollowUpAction? onFork,
 }) {
   final promptId = followUp.submission.promptId;
   return switch (followUp) {
@@ -224,6 +231,7 @@ QueuedMessageBubblePresentation launchFollowUpPresentation({
       },
       onRetry: onRetry == null || failure is OptionsChangedPromptSend ? null : () => onRetry(promptId: promptId),
       onRemove: onRemove == null || !failure.provesNotRun ? null : () => onRemove(promptId: promptId),
+      onFork: onFork == null || failure is! SessionOpenElsewherePromptSend ? null : () => onFork(promptId: promptId),
     ),
   };
 }

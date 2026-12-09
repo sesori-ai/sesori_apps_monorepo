@@ -46,6 +46,10 @@ class const _SessionDetailMessageListHarness({
   final SessionLaunchHandoff? launchHandoff,
   final DateTime? launchStartedAt,
   final List<LaunchFollowUp> launchFollowUps = const [],
+
+  /// Whether the session's harness forks, so a send refused because another
+  /// app holds the session offers Fork and continue here.
+  final bool forksRefusedSends = true,
   final PromptTurnShapes promptTurnShapes = const PromptTurnShapes(),
   final SessionForkOrigin? forkedFrom,
   final void Function({required String sessionId, required String? sessionTitle})? onOpenForkOrigin,
@@ -68,6 +72,7 @@ class _SessionDetailMessageListHarnessState() extends State<_SessionDetailMessag
   late List<QueuedSessionPrompt> _bridgeQueuedPrompts;
   LocalSendPhase _localSend = const LocalSendPhase.idle();
   int retriedFailedSends = 0;
+  int forkedFailedSends = 0;
   List<AwaitingBridgeSubmission> _awaitingBridgeSubmissions = const [];
   Map<String, List<ComposerAttachment>> _bridgePromptAttachments = const {};
   final List<String> cancelledBridgePromptIds = [];
@@ -125,6 +130,7 @@ class _SessionDetailMessageListHarnessState() extends State<_SessionDetailMessag
   late List<LaunchFollowUp> _launchFollowUps;
   final List<String> retriedLaunchFollowUpIds = [];
   final List<String> removedLaunchFollowUpIds = [];
+  final List<String> forkedLaunchFollowUpIds = [];
 
   /// The bridge lists the first message and releases the launch bubble in the
   /// same build, as the detail cubit emits it.
@@ -361,9 +367,13 @@ class _SessionDetailMessageListHarnessState() extends State<_SessionDetailMessag
             }
           },
           onRemoveFailedSend: () => setState(() => _localSend = const LocalSendPhase.idle()),
+          onForkFailedSend: widget.forksRefusedSends ? () => forkedFailedSends++ : null,
           launchFollowUps: _launchFollowUps,
           onRetryLaunchFollowUp: ({required promptId}) => retriedLaunchFollowUpIds.add(promptId),
           onRemoveLaunchFollowUp: ({required promptId}) => removedLaunchFollowUpIds.add(promptId),
+          onForkLaunchFollowUp: widget.forksRefusedSends
+              ? ({required promptId}) => forkedLaunchFollowUpIds.add(promptId)
+              : null,
           awaitingBridgeSubmissions: _awaitingBridgeSubmissions,
           queuedMessages: _queuedMessages,
           isLoadingOlderMessages: _isLoadingOlderMessages,
@@ -2769,9 +2779,11 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets("a send refused because another app holds the session names the harness, with Retry and Remove", (
-    tester,
-  ) async {
+  Future<GlobalKey<_SessionDetailMessageListHarnessState>> pumpFailedSend(
+    WidgetTester tester, {
+    required PromptSendFailure failure,
+    bool forksRefusedSends = true,
+  }) async {
     final harnessKey = GlobalKey<_SessionDetailMessageListHarnessState>();
     await tester.pumpWidget(
       _SessionDetailMessageListHarness(
@@ -2779,18 +2791,51 @@ void main() {
         initialMessages: const [],
         initialStreamingText: const {},
         initialQueuedMessages: [_textSubmission(promptId: "prm_held", text: "first")],
+        forksRefusedSends: forksRefusedSends,
       ),
     );
     await tester.pumpAndSettle();
     harnessKey.harness.beginSending();
     await tester.pump();
-    harnessKey.harness.failSendingWith(failure: const PromptSendFailure.sessionOpenElsewhere());
+    harnessKey.harness.failSendingWith(failure: failure);
     await tester.pumpAndSettle();
+    return harnessKey;
+  }
+
+  testWidgets("a send refused because another app holds the session names the harness and offers a fork", (
+    tester,
+  ) async {
+    final harnessKey = await pumpFailedSend(tester, failure: const PromptSendFailure.sessionOpenElsewhere());
 
     expect(find.text("Couldn’t send"), findsOneWidget);
     expect(find.text(AppLocalizationsEn().sessionDetailSendFailedSessionOpenInHarness("OpenCode")), findsOneWidget);
     expect(find.widgetWithText(TextButton, "Retry"), findsOneWidget);
     expect(find.widgetWithText(TextButton, "Remove"), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, "Fork and continue here"));
+    expect(harnessKey.harness.forkedFailedSends, 1);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets("a send refused because another app holds the session offers no fork when the harness does not fork", (
+    tester,
+  ) async {
+    await pumpFailedSend(
+      tester,
+      failure: const PromptSendFailure.sessionOpenElsewhere(),
+      forksRefusedSends: false,
+    );
+
+    expect(find.widgetWithText(TextButton, "Retry"), findsOneWidget);
+    expect(find.widgetWithText(TextButton, "Remove"), findsOneWidget);
+    expect(find.widgetWithText(TextButton, "Fork and continue here"), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets("a send refused for another reason offers no fork", (tester) async {
+    await pumpFailedSend(tester, failure: const PromptSendFailure.rejected(reason: "Switch providers."));
+
+    expect(find.widgetWithText(TextButton, "Retry"), findsOneWidget);
+    expect(find.widgetWithText(TextButton, "Fork and continue here"), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -2813,7 +2858,12 @@ void main() {
                 isCommand: false,
                 attachmentCount: 0,
                 localAttachments: const [],
-                presentation: QueuedMessageBubblePresentation.failed(reason: reason, onRetry: () {}, onRemove: null),
+                presentation: QueuedMessageBubblePresentation.failed(
+                  reason: reason,
+                  onRetry: () {},
+                  onRemove: null,
+                  onFork: null,
+                ),
                 shape: const PromptTurnShape.bubble(),
               ),
             ),
@@ -2870,12 +2920,14 @@ void main() {
     testWidgets("a failed send's actions wrap instead of overflowing", (tester) async {
       var retries = 0;
       var removals = 0;
+      var forks = 0;
       await pumpNarrowBubble(
         tester,
         presentation: QueuedMessageBubblePresentation.failed(
           reason: null,
           onRetry: () => retries++,
           onRemove: () => removals++,
+          onFork: () => forks++,
         ),
       );
       await tester.pumpAndSettle();
@@ -2883,8 +2935,10 @@ void main() {
       expect(tester.takeException(), isNull);
       await tester.tap(find.widgetWithText(TextButton, "Retry"));
       await tester.tap(find.widgetWithText(TextButton, "Remove"));
+      await tester.tap(find.widgetWithText(TextButton, "Fork and continue here"));
       expect(retries, 1);
       expect(removals, 1);
+      expect(forks, 1);
     });
 
     testWidgets("a queued message's line and Cancel wrap instead of overflowing", (tester) async {
@@ -3404,9 +3458,10 @@ void main() {
     );
     expect(inBubble("refused", "Retry"), findsNothing);
     expect(inBubble("refused", "Remove"), findsOneWidget);
+    expect(inBubble("refused", "Fork and continue here"), findsNothing);
 
     // Refused because another app holds the session: it names the harness and
-    // offers Retry for once that app lets go, and Remove.
+    // offers Retry for once that app lets go, Remove, and a fork to continue in.
     state.setLaunchFollowUps([
       LaunchFollowUp.failed(
         submission: _textSubmission(promptId: "prm_refused", text: "refused"),
@@ -3420,6 +3475,8 @@ void main() {
     );
     expect(inBubble("refused", "Retry"), findsOneWidget);
     expect(inBubble("refused", "Remove"), findsOneWidget);
+    await tester.tap(inBubble("refused", "Fork and continue here"));
+    expect(state.forkedLaunchFollowUpIds, ["prm_refused"]);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

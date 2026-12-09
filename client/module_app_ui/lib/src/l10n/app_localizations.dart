@@ -2932,6 +2932,12 @@ abstract class AppLocalizations {
   /// **'Retry'**
   String get sessionDetailRetry;
 
+  /// Action under a message the harness refused because another app on the computer holds the session: forks the session, opens the fork, and sends the message there, removing it here.
+  ///
+  /// In en, this message translates to:
+  /// **'Fork and continue here'**
+  String get sessionDetailForkAndContinue;
+
   /// Action that refreshes harness availability after authentication may have been restored elsewhere.
   ///
   /// In en, this message translates to:
@@ -3886,13 +3892,13 @@ abstract class AppLocalizations {
   /// **'This model isn’t available on this harness. Pick another model, then retry.'**
   String get sessionDetailSendFailedModelUnavailable;
 
-  /// Reason under a message the harness refused because another app on the computer holds the session open, when the harness is unknown; Retry and Remove follow it.
+  /// Reason under a message the harness refused because another app on the computer holds the session open, when the harness is unknown; Retry, Remove and, when the harness forks, Fork and continue here follow it.
   ///
   /// In en, this message translates to:
   /// **'This session is open in another app on your computer, so Sesori can’t write to it. Quit that app, then retry, or fork the session to continue it here.'**
   String get sessionDetailSendFailedSessionOpenElsewhere;
 
-  /// Reason under a message the harness refused because another app of the same harness on the computer holds the session open; Retry and Remove follow it. Names the harness, e.g. Codex, but never a specific app, since not every harness has a desktop app.
+  /// Reason under a message the harness refused because another app of the same harness on the computer holds the session open; Retry, Remove and, when the harness forks, Fork and continue here follow it. Names the harness, e.g. Codex, but never a specific app, since not every harness has a desktop app.
   ///
   /// In en, this message translates to:
   /// **'This session is open in another {harnessName} app on your computer, so Sesori can’t write to it. Quit that app, then retry, or fork the session to continue it here.'**

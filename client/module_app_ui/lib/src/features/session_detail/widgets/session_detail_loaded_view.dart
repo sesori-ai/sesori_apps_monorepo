@@ -340,6 +340,23 @@ class SessionDetailLoadedView extends StatelessWidget {
     );
   }
 
+  /// Runs [fork], which forks the session and continues a refused message
+  /// there, through the fork flow, then opens the fork.
+  void _forkAndContinue({
+    required BuildContext context,
+    required Future<SessionForkResult> Function({required bool recreateFromBase}) fork,
+  }) {
+    final openSession = SessionDetailPresentationScope.of(context).openSession;
+    unawaited(
+      runSessionFork(
+        context: context,
+        fork: fork,
+        open: ({required fork}) =>
+            openSession(projectId: fork.projectID, sessionId: fork.id, sessionTitle: fork.title, readOnly: false),
+      ),
+    );
+  }
+
   Widget _buildTranscript({
     required BuildContext context,
     required SessionDetailLoaded state,
@@ -354,6 +371,9 @@ class SessionDetailLoadedView extends StatelessWidget {
           LocalSendFailed(:final failure) => failure.provesNotRun,
           LocalSendIdle() || LocalSendSending() => false,
         };
+    // Continuing a message in a fork removes it here, so a read-only surface
+    // does not offer it.
+    final canForkAndContinue = !readOnly && state.forksMessages;
     return SessionDetailMessageList(
       projectId: projectId,
       messages: state.messages,
@@ -366,12 +386,24 @@ class SessionDetailLoadedView extends StatelessWidget {
           ? null
           : context.read<SessionDetailCubit>().retryFailedSend,
       onRemoveFailedSend: canRemoveFailedSend ? context.read<SessionDetailCubit>().removeFailedSend : null,
+      onForkFailedSend: canForkAndContinue
+          ? () => _forkAndContinue(context: context, fork: context.read<SessionDetailCubit>().forkAndContinueFailedSend)
+          : null,
       launchFollowUps: state.launchFollowUps,
       promptTurnShapes: state.promptTurnShapes,
       onRetryLaunchFollowUp: readOnly || !state.interaction.canInteract
           ? null
           : context.read<SessionDetailCubit>().retryLaunchFollowUp,
       onRemoveLaunchFollowUp: readOnly ? null : context.read<SessionDetailCubit>().removeLaunchFollowUp,
+      onForkLaunchFollowUp: canForkAndContinue
+          ? ({required promptId}) => _forkAndContinue(
+              context: context,
+              fork: ({required recreateFromBase}) => context.read<SessionDetailCubit>().forkAndContinueLaunchFollowUp(
+                promptId: promptId,
+                recreateFromBase: recreateFromBase,
+              ),
+            )
+          : null,
       bridgeQueuedPrompts: state.bridgeQueuedPrompts,
       bridgePromptAttachments: state.bridgePromptAttachments,
       awaitingBridgeSubmissions: state.awaitingBridgeSubmissions,

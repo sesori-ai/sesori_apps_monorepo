@@ -16,6 +16,7 @@ import "../../foundation/models/composer/composer_attachment_delivery.dart";
 import "../../foundation/models/composer/composer_draft.dart";
 import "../../foundation/models/composer/prompt_send_failure.dart";
 import "../../foundation/models/composer/queued_session_submission.dart";
+import "../../foundation/models/composer/restored_composer.dart";
 import "../../foundation/models/composer/unsent_composer.dart";
 import "../../foundation/models/file_reference/file_reference.dart";
 import "../../foundation/models/product_analytics/product_analytics_event.dart";
@@ -3137,20 +3138,10 @@ class SessionDetailCubit(
     // for a retry.
     bool sendingAtStop() => _ownSendSendingAtStop == submission.promptId;
     try {
-      final result = await _sessionRepository.sendMessage(
+      final result = await _sendSubmission(
         sessionId: _sessionId,
         promptId: submission.promptId,
-        text: submission.outgoingText,
-        attachments: submission.attachments,
-        agent: submission.agent,
-        model: _agentModelToPromptModel(submission.agentModel),
-        variant: switch (submission.agentModel?.variant) {
-          null => null,
-          final variant => SessionVariant(id: variant),
-        },
-        fastMode: submission.fastMode,
-        command: submission.command,
-        commandSource: submission.commandSource,
+        submission: submission,
       );
 
       switch (result) {
@@ -3681,6 +3672,111 @@ class SessionDetailCubit(
     }
     return result;
   }
+
+  /// Forks this session and sends the failed head there, for a message the
+  /// harness refused because another app holds this session. See
+  /// [_forkAndContinue].
+  Future<SessionForkResult> forkAndContinueFailedSend({required bool recreateFromBase}) async {
+    final failed = _promptQueue.failed;
+    // Settled meanwhile: there is nothing left to continue.
+    if (failed == null) return const SessionForkNothingToFork();
+    final promptId = failed.submission.promptId;
+    return await _forkAndContinue(
+      submission: failed.submission,
+      recreateFromBase: recreateFromBase,
+      removeOriginal: () {
+        if (!isClosed && _promptQueue.failed?.submission.promptId == promptId) removeFailedSend();
+      },
+    );
+  }
+
+  /// Forks this session and sends the failed launch follow-up [promptId]
+  /// there; see [_forkAndContinue].
+  Future<SessionForkResult> forkAndContinueLaunchFollowUp({
+    required String promptId,
+    required bool recreateFromBase,
+  }) async {
+    final followUps = switch (state) {
+      SessionDetailLoaded(:final launchFollowUps) || SessionDetailLoading(:final launchFollowUps) => launchFollowUps,
+      SessionDetailHarnessUnavailable() || SessionDetailFailed() => const <LaunchFollowUp>[],
+    };
+    final followUp = followUps.where((followUp) => followUp.submission.promptId == promptId).firstOrNull;
+    // Settled meanwhile: there is nothing left to continue.
+    if (followUp is! FailedLaunchFollowUp) return const SessionForkNothingToFork();
+    return await _forkAndContinue(
+      submission: followUp.submission,
+      recreateFromBase: recreateFromBase,
+      removeOriginal: () => removeLaunchFollowUp(promptId: promptId),
+    );
+  }
+
+  /// Forks this session from its latest message and sends [submission] to the
+  /// fork under a new prompt id, then [removeOriginal] drops it here. Should
+  /// the fork refuse the send, its composer holds the message instead, so it
+  /// is never lost. A fork that fails keeps the original where it was.
+  Future<SessionForkResult> _forkAndContinue({
+    required QueuedSessionSubmission submission,
+    required bool recreateFromBase,
+    required void Function() removeOriginal,
+  }) async {
+    final pluginId = switch (state) {
+      SessionDetailLoaded(:final pluginId) => pluginId,
+      _ => null,
+    };
+    final result = await _actionService.forkSession(
+      sessionId: _sessionId,
+      pluginId: pluginId,
+      point: const ForkPoint.latest(),
+      recreateFromBase: recreateFromBase,
+    );
+    if (result case SessionForked(:final session)) {
+      Object? sendError;
+      try {
+        final sent = await _sendSubmission(sessionId: session.id, promptId: generatePromptId(), submission: submission);
+        switch (sent) {
+          case SuccessResponse():
+            if (pluginId != null) _reportAcceptedSubmission(submission: submission, pluginId: pluginId);
+          case ErrorResponse(:final error):
+            sendError = error;
+        }
+      } on Object catch (error) {
+        sendError = error;
+      }
+      if (sendError != null) {
+        logw("The fork refused the continued message, so its composer holds it", sendError);
+        _composerDraftRepository.handOverForSession(
+          sessionId: session.id,
+          restored: RestoredComposer(
+            draft: ComposerDraft.typed(text: submission.plainText ?? ""),
+            attachments: submission.attachments,
+            leftOutCount: 0,
+          ),
+        );
+      }
+      removeOriginal();
+    }
+    return result;
+  }
+
+  Future<ApiResponse<void>> _sendSubmission({
+    required String sessionId,
+    required String promptId,
+    required QueuedSessionSubmission submission,
+  }) => _sessionRepository.sendMessage(
+    sessionId: sessionId,
+    promptId: promptId,
+    text: submission.outgoingText,
+    attachments: submission.attachments,
+    agent: submission.agent,
+    model: _agentModelToPromptModel(submission.agentModel),
+    variant: switch (submission.agentModel?.variant) {
+      null => null,
+      final variant => SessionVariant(id: variant),
+    },
+    fastMode: submission.fastMode,
+    command: submission.command,
+    commandSource: submission.commandSource,
+  );
 
   /// Ends the edit without sending it.
   void cancelEditing() {

@@ -72,6 +72,11 @@ class const SessionDetailMessageList({
   required final VoidCallback? onRetryFailedSend,
   required final VoidCallback? onRemoveFailedSend,
 
+  /// Forks the session and continues the failed message there, for a send
+  /// refused because another app holds the session. Null when the harness
+  /// does not fork, and on a read-only surface.
+  required final VoidCallback? onForkFailedSend,
+
   /// Messages sent before the session existed that its launch has not
   /// delivered yet, shown after the ones already accepted.
   required final List<LaunchFollowUp> launchFollowUps,
@@ -82,6 +87,9 @@ class const SessionDetailMessageList({
   /// Null on a read-only surface, which shows the follow-ups without actions.
   required final void Function({required String promptId})? onRetryLaunchFollowUp,
   required final void Function({required String promptId})? onRemoveLaunchFollowUp,
+
+  /// As [onForkFailedSend], for a failed launch follow-up.
+  required final void Function({required String promptId})? onForkLaunchFollowUp,
 
   /// Accepted sends the bridge has not listed yet — rendered as read-only
   /// queued bubbles so the prompt never blanks between its acceptance
@@ -1799,6 +1807,7 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
               harnessName: widget.harnessName,
               onRetry: widget.onRetryLaunchFollowUp,
               onRemove: widget.onRemoveLaunchFollowUp,
+              onFork: widget.onForkLaunchFollowUp,
             ),
           ),
         ),
@@ -1838,6 +1847,10 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
                 },
                 onRetry: widget.onRetryFailedSend,
                 onRemove: widget.onRemoveFailedSend,
+                onFork: switch (widget.localSend) {
+                  LocalSendFailed(failure: SessionOpenElsewherePromptSend()) => widget.onForkFailedSend,
+                  LocalSendIdle() || LocalSendSending() || LocalSendFailed() => null,
+                },
               ),
               // Accepted but not yet listed, so nothing says it is queued.
               _TransientStage.awaitingBridge => QueuedMessageBubblePresentation.sending(
