@@ -235,18 +235,31 @@ void main() {
     expect((cubit.state as AgentDetailLoaded).openItems, [_open]);
   });
 
-  test("loads again when a watched pull request changes, and loads without pull requests it cannot get", () async {
+  test("loads only the pull requests again when a watch changes, keeping them when that fails", () async {
     final cubit = createCubit();
     await pumpEventQueue();
     clearInteractions(agentsRepository);
+
+    when(() => pullRequestWatchRepository.listProfileWatches(profileId: "main")).thenAnswer(
+      (_) async => ApiResponse.success([
+        _listed(sessionId: "seo-session", watch: _seoWatch.copyWith(status: const PullRequestWatchStatus.ready())),
+      ]),
+    );
+    events.add(SseEvent(data: const SesoriSseEvent.pullRequestWatchesChanged()));
+    await pumpEventQueue();
+
+    verifyNever(() => agentsRepository.loadWork(agentId: "seo"));
+    expect((cubit.state as AgentDetailLoaded).pullRequests.single.watch.status, const PullRequestWatchStatus.ready());
 
     when(
       () => pullRequestWatchRepository.listProfileWatches(profileId: "main"),
     ).thenAnswer((_) async => ApiResponse.error(GenericError()));
     events.add(SseEvent(data: const SesoriSseEvent.pullRequestWatchesChanged()));
     await pumpEventQueue();
+    expect((cubit.state as AgentDetailLoaded).pullRequests, hasLength(1));
 
-    verify(() => agentsRepository.loadWork(agentId: "seo")).called(1);
+    // A full load shows the page without the pull requests it cannot get.
+    await cubit.refresh();
     expect((cubit.state as AgentDetailLoaded).pullRequests, isEmpty);
   });
 }

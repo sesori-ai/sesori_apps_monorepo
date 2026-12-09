@@ -18,7 +18,8 @@ class PullRequestWatchRepository({required final PullRequestWatchApi _api}) {
   };
 
   /// The watches of Sesori profile [profileId]'s orchestrator and agents,
-  /// merged ones included.
+  /// merged ones included. Unlike [listWatches] there is no outdated-bridge
+  /// case: Sesori 2.0 checks the bridge's version before it opens.
   Future<ApiResponse<List<PullRequestWatchListItem>>> listProfileWatches({required String profileId}) async =>
       switch (await _api.listProfileWatches(profileId: profileId)) {
         SuccessResponse(:final data) => ApiResponse.success(data.watches),

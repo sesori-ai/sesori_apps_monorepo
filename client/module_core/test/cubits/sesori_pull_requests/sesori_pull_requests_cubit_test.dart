@@ -1,3 +1,6 @@
+import "dart:async";
+
+
 import "package:mocktail/mocktail.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
@@ -110,6 +113,37 @@ void main() {
     status.add(connectedStatus());
     await pumpEventQueue();
     expect((cubit.state as SesoriPullRequestsLoaded).pullRequests, hasLength(1));
+  });
+
+  test("an older load that answers last does not replace a newer one", () async {
+    final first = Completer<ApiResponse<List<PullRequestWatchListItem>>>();
+    when(() => pullRequestWatchRepository.listProfileWatches(profileId: "main")).thenAnswer((_) => first.future);
+    final cubit = createCubit();
+    await pumpEventQueue();
+    when(() => pullRequestWatchRepository.listProfileWatches(profileId: "main")).thenAnswer(
+      (_) async => ApiResponse.success([_listed(sessionId: "sesori-session", watch: sesoriWatch)]),
+    );
+
+    events.add(SseEvent(data: const SesoriSseEvent.pullRequestWatchesChanged()));
+    await pumpEventQueue();
+    first.complete(ApiResponse.success([]));
+    await pumpEventQueue();
+
+    expect((cubit.state as SesoriPullRequestsLoaded).pullRequests, hasLength(1));
+  });
+
+  test("shows a failed first load, including when the agents cannot load, until a refresh works", () async {
+    when(
+      () => agentsRepository.listAgents(profileId: "main"),
+    ).thenAnswer((_) async => ApiResponse.error(GenericError()));
+    final cubit = createCubit();
+    await pumpEventQueue();
+    expect(cubit.state, const SesoriPullRequestsState.loadFailed());
+
+    when(() => agentsRepository.listAgents(profileId: "main")).thenAnswer((_) async => ApiResponse.success([]));
+    await cubit.refresh();
+
+    expect((cubit.state as SesoriPullRequestsLoaded).pullRequests, hasLength(2));
   });
 
   test("loads the other profile's pull requests when it opens", () async {

@@ -8,7 +8,7 @@ part "sesori_pull_request.freezed.dart";
 /// A pull request that a Sesori profile's orchestrator or one of its agents
 /// watches.
 @Freezed()
-abstract class SesoriPullRequest with _$SesoriPullRequest {
+sealed class SesoriPullRequest with _$SesoriPullRequest {
   const factory({required SessionPullRequestWatch watch, required SesoriPullRequestOwner owner}) = _SesoriPullRequest;
 }
 

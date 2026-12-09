@@ -13,8 +13,11 @@ class GetPullRequestWatchesHandler({required final SessionViewService _sessionVi
   Future<RelayResponse> handleInternal({
     required RelayRequest request,
     required RequestTargetParams targetParams,
-  }) async => buildOkJsonResponse(
-    request: request,
-    body: await _sessionViews.pullRequestWatches(profileId: targetParams.queryParams["profile"]),
-  );
+  }) async {
+    final profileId = targetParams.queryParams["profile"];
+    if (profileId != null && profileId.isEmpty) {
+      return buildErrorResponse(request: request, status: 400, message: "Bad Request: empty profile");
+    }
+    return buildOkJsonResponse(request: request, body: await _sessionViews.pullRequestWatches(profileId: profileId));
+  }
 }

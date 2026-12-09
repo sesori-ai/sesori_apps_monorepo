@@ -12,6 +12,7 @@ import "../../repositories/composer_draft_repository.dart";
 import "../../services/models/sesori_agent_activity.dart";
 import "../../services/models/sesori_agent_loads.dart";
 import "../../services/models/sesori_computer_state.dart";
+import "../../services/models/sesori_pull_request.dart";
 import "../../services/models/session_activity_info.dart";
 import "../../services/sesori_agents_service.dart";
 import "../../services/sesori_profile_service.dart";
@@ -41,6 +42,10 @@ class AgentDetailCubit({
   /// Bumped by every load, so only the newest one lands.
   int _loads = 0;
 
+  /// Bumped by every load of the pull requests alone, and by every full load,
+  /// so an older list never replaces a newer one.
+  int _pullRequestLoads = 0;
+
   /// The session activity last seen, to tell when a turn ends.
   late Map<String, Map<String, SessionActivityInfo>> _activity = _sseEventTracker.currentSessionActivity;
 
@@ -54,7 +59,7 @@ class AgentDetailCubit({
         .listen((_) => unawaited(_load()));
     _pullRequestsSubscription = _connectionService.events
         .where((event) => event.data is SesoriPullRequestWatchesChanged)
-        .listen((_) => unawaited(_load()));
+        .listen((_) => unawaited(_loadPullRequests()));
   }
 
   /// Loads the page again, such as after a failed first load.
@@ -110,6 +115,7 @@ class AgentDetailCubit({
     final profileId = _profileId;
     if (profileId == null) return;
     final load = ++_loads;
+    _pullRequestLoads++;
     final page = await _agentsService.loadAgentPage(profileId: profileId, agentId: _agentId);
     if (isClosed || load != _loads) return;
     switch (page) {
@@ -156,5 +162,29 @@ class AgentDetailCubit({
     await _statusSubscription.cancel();
     await _pullRequestsSubscription.cancel();
     await super.close();
+  }
+
+  /// A watch changing touches only the pull requests, so only they load again.
+  Future<void> _loadPullRequests() async {
+    final profileId = _profileId;
+    if (profileId == null) return;
+    final load = ++_pullRequestLoads;
+    final response = await _agentsService.loadPullRequests(profileId: profileId);
+    final current = state;
+    if (isClosed || load != _pullRequestLoads || current is! AgentDetailLoaded) return;
+    switch (response) {
+      case SuccessResponse(data: final pullRequests):
+        emit(
+          current.copyWith(
+            pullRequests: [
+              for (final pullRequest in pullRequests)
+                if (pullRequest.owner case SesoriPullRequestOwnerAgent(:final agentId) when agentId == _agentId)
+                  pullRequest,
+            ],
+          ),
+        );
+      case ErrorResponse(:final error):
+        logw("Could not load the pull requests of Sesori's agent $_agentId", error);
+    }
   }
 }

@@ -99,6 +99,14 @@ void main() {
       "prof_1",
     );
   });
+
+  test("the list route refuses an empty profile", () async {
+    final response = await GetPullRequestWatchesHandler(
+      sessionViews: const _Views(),
+    ).routeForTest(makeRequest("GET", "/pull-request-watches?profile="));
+
+    expect(response.status, 400);
+  });
 }
 
 class _Watches() implements PullRequestWatchService {
