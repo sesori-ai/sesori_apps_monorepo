@@ -88,6 +88,10 @@ class SessionDetailLoadedView extends StatelessWidget {
   final TranscriptJumpNotifier jumpNotifier;
   final void Function({required Offset focalPoint}) onPinchIn;
 
+  /// Whether the transcript offers Fork from here, which also needs the
+  /// session to fork.
+  final bool offersFork;
+
   const new readOnly({
     super.key,
     required this.projectId,
@@ -101,6 +105,7 @@ class SessionDetailLoadedView extends StatelessWidget {
     required this.currentPromptId,
     required this.jumpNotifier,
     required this.onPinchIn,
+    required this.offersFork,
   }) : readOnly = true;
 
   const new interactive({
@@ -116,6 +121,7 @@ class SessionDetailLoadedView extends StatelessWidget {
     required this.currentPromptId,
     required this.jumpNotifier,
     required this.onPinchIn,
+    required this.offersFork,
   }) : readOnly = false;
 
   @override
@@ -392,7 +398,7 @@ class SessionDetailLoadedView extends StatelessWidget {
               final refusal => showEditUnavailableDialog(context: context, refusal: refusal, onFork: onFork),
             }),
       // Archived sessions fork too.
-      onForkMessage: state.forksMessages
+      onForkMessage: offersFork && state.forksMessages
           ? ({required point, required ownMessage}) {
               final openSession = SessionDetailPresentationScope.of(context).openSession;
               unawaited(

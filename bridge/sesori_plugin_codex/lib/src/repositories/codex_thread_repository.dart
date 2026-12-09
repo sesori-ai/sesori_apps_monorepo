@@ -513,7 +513,7 @@ class CodexThreadRepository({
       operation: operation,
       userFacingReason:
           "This session is open in another Codex app on this computer, so Sesori can't write to it. "
-          "Quit that app, then retry, or fork the session to continue it here.",
+          "Quit that app, then retry.",
       cause: error,
     );
   }
