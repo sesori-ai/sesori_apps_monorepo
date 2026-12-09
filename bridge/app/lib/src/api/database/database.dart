@@ -12,7 +12,6 @@ import "../../foundation/data_directory_hardening.dart";
 import "converters/agent_model_converter.dart";
 import "converters/pending_page_converter.dart";
 import "daos/catalog_hydrations_dao.dart";
-import "daos/legacy_task_removal_dao.dart";
 import "daos/projects_dao.dart";
 import "daos/session_dao.dart";
 import "database.steps.dart";
@@ -20,7 +19,6 @@ import "tables/accepted_prompts_table.dart";
 import "tables/agent_pages_table.dart";
 import "tables/catalog_hydrations_table.dart";
 import "tables/deleted_sessions_table.dart";
-import "tables/legacy_task_removals_table.dart";
 import "tables/new_session_defaults_table.dart";
 import "tables/projects_table.dart";
 import "tables/scheduled_task_runs_table.dart";
@@ -69,7 +67,6 @@ part "database.g.dart";
     SesoriQuestionPagesTable,
     SesoriTodosTable,
     SesoriDutiesTable,
-    LegacyTaskRemovalsTable,
   ],
   daos: [ProjectsDao, SessionDao, CatalogHydrationsDao],
 )
@@ -77,7 +74,7 @@ class AppDatabase(super.e) extends _$AppDatabase {
   static const _readPoolSize = 4;
 
   @override
-  int get schemaVersion => 40;
+  int get schemaVersion => 39;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -482,15 +479,6 @@ class AppDatabase(super.e) extends _$AppDatabase {
         await m.addColumn(schema.sesoriQuestionPages, schema.sesoriQuestionPages.updatedAt);
         await m.addColumn(schema.sesoriQuestionPages, schema.sesoriQuestionPages.revision);
       },
-      from39To40: (m, schema) => transaction(() async {
-        // 2.0 drops the 1.x scheduled tasks: every one is deleted here, once,
-        // and each active profile keeps the ones that had runs left until its
-        // orchestrator is told.
-        await m.createTable(schema.legacyTaskRemovals);
-        await LegacyTaskRemovalDao(database: this).removeLegacyTasks();
-        // Only adopting 1.x tasks marked duties as needing an owner.
-        await m.alterTable(TableMigration(schema.sesoriDuties));
-      }),
     ),
     beforeOpen: (details) async {
       await customStatement("PRAGMA foreign_keys = ON");

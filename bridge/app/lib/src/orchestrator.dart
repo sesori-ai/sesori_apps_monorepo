@@ -20,7 +20,6 @@ import "api/archived_session_storage.dart";
 import "api/attachment_spill_storage.dart";
 import "api/database/daos/accepted_prompts_dao.dart";
 import "api/database/daos/agent_pages_dao.dart";
-import "api/database/daos/legacy_task_removal_dao.dart";
 import "api/database/daos/new_session_defaults_dao.dart";
 import "api/database/daos/scheduled_task_dao.dart";
 import "api/database/daos/sesori_duty_dao.dart";
@@ -97,7 +96,6 @@ import "repositories/filesystem_repository.dart";
 import "repositories/form_repository.dart";
 import "repositories/health_repository.dart";
 import "repositories/learning_repository.dart";
-import "repositories/legacy_task_removal_repository.dart";
 import "repositories/mappers/agent_page_mapper.dart";
 import "repositories/mappers/plugin_message_mapper.dart";
 import "repositories/mappers/session_event_mapper.dart";
@@ -281,7 +279,7 @@ import "services/inbox_answer_notice_builder.dart";
 import "services/inbox_service.dart";
 import "services/interrupted_turn_service.dart";
 import "services/learning_service.dart";
-import "services/legacy_task_removal_service.dart";
+import "services/legacy_task_adoption_service.dart";
 import "services/mcp_authentication_service.dart";
 import "services/mcp_service.dart";
 import "services/page_answer_text_builder.dart";
@@ -1066,10 +1064,16 @@ class Orchestrator({
       clock: clock,
     );
     final dutyRepository = DutyRepository(dao: SesoriDutyDao(database: _database));
-    final legacyTaskRemovalService = LegacyTaskRemovalService(
-      removals: LegacyTaskRemovalRepository(dao: LegacyTaskRemovalDao(database: _database)),
+    final legacyTaskAdoptionService = LegacyTaskAdoptionService(
+      duties: dutyRepository,
+      tasks: scheduledTaskRepository,
+      taskService: scheduledTaskService,
+      projects: projectRepository,
       agents: _sesoriAgents,
+      sessions: sessionRepository,
       notices: sessionNoticeService,
+      profiles: _sesoriProfiles,
+      clock: clock,
     );
     final questionPageRepository = QuestionPageRepository(
       dao: SesoriQuestionPageDao(database: _database),
@@ -1093,6 +1097,7 @@ class Orchestrator({
       sessionCreation: sessionCreationService,
       notices: sessionNoticeService,
       plugins: _pluginLifecycleService,
+      legacyTasks: legacyTaskAdoptionService,
     );
     final sesoriMessageService = SesoriMessageService(
       agents: _sesoriAgents,
@@ -1119,6 +1124,7 @@ class Orchestrator({
       learning: learningService,
       autoApproval: permissionAutoApprovalService,
       calculator: scheduledTaskOccurrenceCalculator,
+      commands: scheduledCommandService,
       clock: clock,
     );
     final dutyScriptService = DutyScriptService(
@@ -1393,7 +1399,7 @@ class Orchestrator({
       interruptedTurnListener: interruptedTurnListener,
       sesoriMessageService: sesoriMessageService,
       workListService: workListService,
-      legacyTaskRemovalService: legacyTaskRemovalService,
+      legacyTaskAdoptionService: legacyTaskAdoptionService,
       agentQuestionGuardListener: agentQuestionGuardListener,
       sesoriSetupService: sesoriSetupService,
       chatHistoryService: chatHistoryService,
@@ -1424,6 +1430,7 @@ class Orchestrator({
       mcpAuthenticationService: mcpAuthenticationService,
       scheduledTaskService: scheduledTaskService,
       scheduledTaskRunService: scheduledTaskRunService,
+      dutyService: dutyService,
       dutyScriptService: dutyScriptService,
       pullRequestWatchesChanged: pullRequestWatchService.watchesChanged,
       scheduledTaskTimer: scheduledTaskTimer,
@@ -1557,7 +1564,7 @@ class OrchestratorSession._({
   required final InterruptedTurnListener _interruptedTurnListener,
   required final SesoriMessageService _sesoriMessageService,
   required final WorkListService _workListService,
-  required final LegacyTaskRemovalService _legacyTaskRemovalService,
+  required final LegacyTaskAdoptionService _legacyTaskAdoptionService,
   required final AgentQuestionGuardListener _agentQuestionGuardListener,
   required final SesoriSetupService _sesoriSetupService,
   required final ChatHistoryService _chatHistoryService,
@@ -1587,6 +1594,7 @@ class OrchestratorSession._({
   required final McpAuthenticationService _mcpAuthenticationService,
   required final ScheduledTaskService _scheduledTaskService,
   required final ScheduledTaskRunService _scheduledTaskRunService,
+  required final DutyService _dutyService,
   required final DutyScriptService _dutyScriptService,
   required Stream<Set<String>> pullRequestWatchesChanged,
   required final ScheduledTaskTimerListener _scheduledTaskTimer,
@@ -1787,6 +1795,13 @@ class OrchestratorSession._({
     _sessionAbortService.abortFailedSessions
         .listen((sessionId) => _completionListener.clearPendingAbort(sessionId: sessionId))
         .addTo(_subscriptions);
+    // A v1.16 app can still make tasks once Sesori is set up; each becomes a
+    // duty as soon as it is stored.
+    _scheduledTaskService.changes
+        .asyncMap((_) => _legacyTaskAdoptionService.adoptPending())
+        .where((adopted) => adopted)
+        .listen((_) => unawaited(_legacyTaskAdoptionService.resumePending()))
+        .addTo(_subscriptions);
     _completionListener.start();
     _scheduledTaskFailurePushListener.start();
     _inboxPushListener.start();
@@ -1848,11 +1863,14 @@ class OrchestratorSession._({
     } on Object catch (error, stackTrace) {
       Log.w("Could not recover Sesori's orchestrators", error, stackTrace);
     }
+    // Tasks a failed adoption left, or a v1.16 app made while this bridge was
+    // off; the notice below asks the orchestrator to give them owners.
+    await _legacyTaskAdoptionService.adoptPending();
     await Future.wait([
       _sesoriMessageService.resumePending(agentId: null),
       _workListService.resumePending(agentId: null),
       _inboxService.resumePending(),
-      _legacyTaskRemovalService.resumePending(),
+      _legacyTaskAdoptionService.resumePending(),
     ]);
   }
 
@@ -2133,6 +2151,7 @@ class OrchestratorSession._({
       attempt(_projectGlossaryPopulationService.dispose),
       attempt(_scheduledTaskService.dispose),
       attempt(_scheduledTaskRunService.dispose),
+      attempt(_dutyService.dispose),
       attempt(_dutyScriptService.dispose),
       // Kills running commands so shutdown does not wait out their timeout.
       attempt(_scheduledCommandService.dispose),

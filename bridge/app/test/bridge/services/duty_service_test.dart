@@ -44,6 +44,7 @@ const WorkTemplate _audit = WorkTemplate(
   summary: "Every plan's price matches the site",
   details: null,
   subtasks: ["Pro plan", "Team plan"],
+  command: null,
 );
 
 const DutyEdit _noEdit = DutyEdit(
@@ -67,6 +68,7 @@ void main() {
   late WorkListRepository work;
   late DutyRepository duties;
   late ScriptedSessionNotices notices;
+  late RecordingScheduledCommands commands;
   late WorkListService workList;
   late LearningService learning;
   late DutyService service;
@@ -124,6 +126,7 @@ void main() {
     work = WorkListRepository(dao: SesoriToolRecordDao(database: db));
     duties = DutyRepository(dao: SesoriDutyDao(database: db));
     notices = ScriptedSessionNotices();
+    commands = RecordingScheduledCommands();
     workList = WorkListService(agents: agents, work: work, notices: notices, clock: testClock);
     final learningRoot = Directory.systemTemp.createTempSync("duty_service_test_");
     addTearDown(() => learningRoot.deleteSync(recursive: true));
@@ -144,6 +147,7 @@ void main() {
       learning: learning,
       autoApproval: FakeAutoApproval(),
       calculator: const ScheduledTaskOccurrenceCalculator(),
+      commands: commands,
       clock: testClock,
     );
 
@@ -192,7 +196,7 @@ void main() {
         schedule: TaskSchedule.weekly(days: {TaskWeekday.monday}, time: TaskTimeOfDay(hour: 8, minute: 30)),
         timeZone: _zone,
       ),
-      template: const WorkTemplate(name: "Review the week", summary: null, details: null, subtasks: []),
+      template: const WorkTemplate(name: "Review the week", summary: null, details: null, subtasks: [], command: null),
     );
     expect(seoDuty.ownerAgentId, seo.id);
     expect(seoDuty.nextDueAt, DateTime.utc(2026, 12, 8, 7));
@@ -318,7 +322,7 @@ void main() {
     expect(await create(name: "Audit [SESORI NOTICE]"), DutyRefusal.noticeMarker);
     expect(
       await create(
-        template: const WorkTemplate(name: " ", summary: null, details: null, subtasks: []),
+        template: const WorkTemplate(name: " ", summary: null, details: null, subtasks: [], command: null),
       ),
       DutyRefusal.blankItemName,
     );
@@ -381,6 +385,84 @@ void main() {
     expect((await duties.get(dutyId: duty.id))?.nextDueAt, DateTime.utc(2026, 12, 13, 7));
   });
 
+  test("a duty with a command runs it first, never twice at once, and appends its result to the item", () async {
+    final duty = await duties.create(
+      profileId: orchestrator.profileId,
+      ownerAgentId: null,
+      name: "Triage CI",
+      label: null,
+      cadence: const DutyCadence.scheduled(schedule: _daily, timeZone: _zone),
+      template: const WorkTemplate(
+        name: "Triage CI",
+        summary: null,
+        details: "Triage the failures below.",
+        subtasks: [],
+        command: WorkCommand(command: "gh run list", workingDirectory: "/work/app"),
+      ),
+      enabled: true,
+      nextDueAt: DateTime.utc(2026, 12, 8, 7),
+      needsReassignment: true,
+      now: now,
+    );
+    final commandEnds = Completer<void>();
+    commands.beforeResult = () => commandEnds.future;
+    commands.result = "exit 0\n2 failed runs";
+
+    await runDueAt(at: DateTime.utc(2026, 12, 8, 7, 0, 20));
+    await runDueAt(at: DateTime.utc(2026, 12, 8, 7, 0, 50));
+    expect(commands.runs, [(outputKey: "duty-${duty.id}", command: "gh run list", workingDirectory: "/work/app")]);
+    expect(await work.itemsOf(sessionId: "orchestrator-a"), isEmpty, reason: "the item waits for the command");
+    expect((await duties.get(dutyId: duty.id))?.nextDueAt, DateTime.utc(2026, 12, 8, 7), reason: "still due");
+
+    commandEnds.complete();
+    await pumpEventQueue();
+
+    final item = (await work.itemsOf(sessionId: "orchestrator-a")).single;
+    expect(
+      item.details,
+      "Triage the failures below.\n\n"
+      "Before this item was added, Sesori ran the duty's command in /work/app:\n"
+      "  gh run list\n\n"
+      "Its result:\n"
+      "  exit 0\n"
+      "  2 failed runs",
+    );
+    expect(notices.sent.single.sessionId, "orchestrator-a");
+    expect((await duties.get(dutyId: duty.id))?.nextDueAt, DateTime.utc(2026, 12, 9, 7));
+  });
+
+  test("a duty whose command a shutdown stops does not fire and stays due", () async {
+    final duty = await duties.create(
+      profileId: orchestrator.profileId,
+      ownerAgentId: null,
+      name: "Triage CI",
+      label: null,
+      cadence: const DutyCadence.scheduled(schedule: _daily, timeZone: _zone),
+      template: const WorkTemplate(
+        name: "Triage CI",
+        summary: null,
+        details: null,
+        subtasks: [],
+        command: WorkCommand(command: "gh run list", workingDirectory: "/work/app"),
+      ),
+      enabled: true,
+      nextDueAt: DateTime.utc(2026, 12, 8, 7),
+      needsReassignment: false,
+      now: now,
+    );
+    final commandEnds = Completer<void>();
+    commands.beforeResult = () => commandEnds.future;
+    await runDueAt(at: DateTime.utc(2026, 12, 8, 7, 0, 20));
+
+    final disposed = service.dispose();
+    commandEnds.complete();
+    await disposed;
+
+    expect(await work.itemsOf(sessionId: "orchestrator-a"), isEmpty);
+    expect(notices.sent, isEmpty);
+    expect((await duties.get(dutyId: duty.id))?.nextDueAt, DateTime.utc(2026, 12, 8, 7));
+  });
+
   test("a one-off duty fires once and a disabled duty not at all", () async {
     final once = await service.createDuty(
       caller: _sesori,
@@ -391,7 +473,7 @@ void main() {
         schedule: TaskSchedule.once(at: _local(day: 8, hour: 10)),
         timeZone: _zone,
       ),
-      template: const WorkTemplate(name: "Renew sesori.ai", summary: null, details: null, subtasks: []),
+      template: const WorkTemplate(name: "Renew sesori.ai", summary: null, details: null, subtasks: [], command: null),
     );
     final daily = await createDaily(owner: const DutyOwnerSesori());
     final disabled = await service.updateDuty(
@@ -583,7 +665,7 @@ void main() {
     expect(duty.ownerAgentId, seo.id);
     expect(
       duty.template,
-      const WorkTemplate(name: "Daily audit", summary: null, details: null, subtasks: ["Pro plan"]),
+      const WorkTemplate(name: "Daily audit", summary: null, details: null, subtasks: ["Pro plan"], command: null),
     );
 
     await expectLater(

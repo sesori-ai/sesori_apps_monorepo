@@ -52,6 +52,7 @@ const WorkTemplate _watch = WorkTemplate(
   summary: null,
   details: "Update the pricing page.",
   subtasks: [],
+  command: null,
 );
 
 void main() {
@@ -132,6 +133,7 @@ void main() {
       ),
       autoApproval: autoApproval,
       calculator: const ScheduledTaskOccurrenceCalculator(),
+      commands: RecordingScheduledCommands(),
       clock: testClock,
     );
     scripts = _ScriptCommands();
@@ -316,9 +318,10 @@ void main() {
         schedule: TaskSchedule.daily(time: TaskTimeOfDay(hour: 9, minute: 0)),
         timeZone: "Europe/Bucharest",
       ),
-      template: const WorkTemplate(name: "Audit", summary: null, details: null, subtasks: []),
+      template: const WorkTemplate(name: "Audit", summary: null, details: null, subtasks: [], command: null),
       enabled: true,
       nextDueAt: DateTime.utc(2026, 12, 8, 6, 1),
+      needsReassignment: false,
       now: now,
     );
     final scriptEnds = Completer<void>();

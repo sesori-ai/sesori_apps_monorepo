@@ -184,15 +184,25 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   until one is back. While the owner is paused the item still lands but no notice is sent: the addition is stored,
   and `resume_agent` names it in its `workChanged` notice. A schedule or time zone change counts the next fire from
   the change; an owner change sends the next fire's item to the new owner.
-- The update to this version removes every 1.x scheduled task once, in the drift v40 migration's transaction: each
-  task, its runs and its sessions' task links go, and a `legacy_task_removals` row records each uncompleted task (name,
-  schedule, time zone) for every active profile, except where a duty of the same name survives. Duties carrying a command, which only adoption in internal builds
-  made, are deleted too and listed the same way unless their task is already listed under the same name. At every
-  start `LegacyTaskRemovalService` sends each profile's orchestrator one after-turn notice listing its removed tasks
-  (name and schedule in plain words) and offering to set them up again as duties; the rows clear only once it is sent, so a drop or crash sends it at a later start. A
-  profile with no orchestrator gets no notice and its rows clear with one log line; a profile with no removed tasks
-  gets none. Tasks created by a 1.x app after the update stay tasks: the 1.x runner and routes remain until the MCP
-  `tasks` group goes.
+- Setup moves the 1.x scheduled tasks into duties: in one transaction, every task with runs left becomes a duty of the
+  first profile owned by Sesori and marked `needsReassignment`, and the task is deleted, so a v1.16 app can no longer
+  resume it. The duty keeps the task's name (trimmed, cut to the duty limit, notice brackets softened), schedule, time
+  zone, on or off and next due time; its item carries the name, a summary of where and how the task ran (folder,
+  harness, model, new or continuing session) and, for the prompt kinds the bridge knows, the prompt as written (a slash
+  command as `/name arguments`). A task's command becomes the template's command, pinned to the folder it ran in (a
+  same-session task's live session checkout, otherwise the project folder): each fire runs it first through the
+  scheduled-command runner, then appends its result to the item's details (cut to the work list's limit), and the notice
+  to the owner never holds up the duty's next command or shutdown. The duty stays due while its command runs, so later
+  passes never start it twice and a crash meanwhile fires it again after the restart. A duty's work runs without asking,
+  so a task that asked before acting is adopted off; one whose project is gone loses its command and is adopted off too.
+  The summary says why, and the notice asks Sesori to turn an asking one on only once the user agrees. A failed adoption
+  leaves every task a running scheduled task and setup goes on; every start adopts again, and so does every change to
+  the tasks, so a task a v1.16 app makes after setup becomes a duty as soon as it is stored. A second adoption finds
+  nothing left. Until a profile exists the tasks keep running as 1.x tasks. After the brief, and again at every start,
+  Sesori gets one after-turn `reassignDuties{dutyIds}` notice per profile with an orchestrator, listing every duty still
+  marked and asking it to give each to the right agent; the marks clear only once it is sent, so a drop, a crash before
+  the stamp, or a missing orchestrator sends it at a later start. Adoption always goes to the first profile that is not
+  archived; a later profile adopts nothing at its own setup.
 - A script duty runs its `script`, a shell command line, every `every_minutes` minutes instead of on a schedule. The
   timer pass runs it after the duty pass and never waits for it: taking a run moves the duty's next time on by its
   interval, and a run still going when the next is due skips that one, so one duty's script never runs twice at once.
@@ -553,8 +563,11 @@ task to its start and compare it with the app's view of the session. Use fixture
   running one, stops firing after its owner is deleted, or holds up a 1.x scheduled task due on the same pass.
 - An agent creates, deletes or reassigns a duty, or changes one it does not own; `GET /calendar` lists another
   profile's duties or a fire the timer would not make.
-- A pre-pivot task survives the update, the removal runs again on a later start, a profile is told about its removed
-  tasks twice or not at all, or a profile with no removed tasks or no orchestrator gets a notice.
+- A 1.x task keeps running as a task after setup or after a v1.16 app makes it, stays listed in a v1.16 app once
+  adopted, becomes a duty before setup or twice, loses its prompt text or a command whose folder is still there, runs
+  its command in another checkout, or is adopted on when it asked before acting; a command duty runs its command twice
+  at once, holds up the pass, or waits on its notice; or Sesori never hears about the adopted duties or hears about them
+  again after the notice was stamped.
 - A duty's script runs twice at once, holds up the pass, runs without its state folder or id, fires on blank output
   or a failure, or Sesori hears about a failing script other than once per three failures after a success.
 - Another server's tool is marked as Sesori's, or a marked call loses its mark after history load.
@@ -644,9 +657,9 @@ The endpoint and tools are harness-neutral and live in `bridge/app`. Injected: C
   `GetCalendarHandler` and `ScheduledTaskTimerListener`, with `duty_service_test.dart`,
   `scheduled_task_timer_listener_test.dart` and `sesori_duties_migration_test.dart`. Script duties:
   `DutyScriptService`, `DutyStateRepository` and `ScheduledCommandService.runForResult`, with
-  `duty_script_service_test.dart` (one test runs a real POSIX shell). Removing pre-pivot tasks:
-  the drift `from39To40` step and `LegacyTaskRemovalService`, called at start, with
-  `legacy_task_removal_migration_test.dart` and `legacy_task_removal_service_test.dart`.
+  `duty_script_service_test.dart` (one test runs a real POSIX shell). Adopting pre-pivot tasks:
+  `LegacyTaskAdoptionService`, called by `SesoriSetupService`, at start and on every task change, with
+  `legacy_task_adoption_service_test.dart`.
   Learning: `LearningToolGroup` (`routing/sesori_mcp/groups/learning/`), `LearningService`, `LearningRepository`,
   `GetAgentSkillsHandler`, `GetSkillsHandler` and `UnshareSkillHandler`, with `learning_service_test.dart` (scope and
   profile filtering, edit rights, attach, share and Undo, the caps, the notice, the index and all three routes) and

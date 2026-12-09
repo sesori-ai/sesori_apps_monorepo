@@ -18,13 +18,12 @@ Each entry: what it is, where it lives, and why it is still needed.
   duties share the timer, so only that pass goes with the scheduled tasks; the
   timer and `ScheduledTaskOccurrenceCalculator` stay for duties.
 - The 1.x task runner (`ScheduledTaskRunService`, `ScheduledTaskService`, the `scheduled_tasks` and
-  `scheduled_task_runs` tables) and its bridge routes: the update deletes every 1.x task once (step 27), but v1.16
-  apps can still create and run new ones. They go with the MCP `tasks` group (feature 72).
-- The one-time 1.x task removal (step 27): the `legacy_task_removals` table, `LegacyTaskRemovalDao`,
-  `LegacyTaskRemovalRepository`, `RemovedLegacyTask` and `LegacyTaskRemovalService` with its `resumePending()` call
-  at start. It goes once every computer has sent its removal notices, or with the 1.x tables.
-- The `reassignDuties` notice kind in `sesori_shared` and the client's card for it: nothing sends it since step 27,
-  but older transcripts still hold it.
+  `scheduled_task_runs` tables) and its bridge routes: a computer still on the 1.x app has no profile, and its tasks
+  keep running as 1.x tasks until 1.x end of support (feature 70).
+- Adopting 1.x tasks (`LegacyTaskAdoptionService`, called by setup, at every start from `_recoverSesori()` and on
+  every `ScheduledTaskService.changes` event; the `reassignDuties` notice, `sesori_duties.needsReassignment`,
+  `ScheduledTaskService.announceRemoved`, and `WorkTemplate.command` with `DutyService`'s command runner, which only
+  adopted duties use): goes with the 1.x runner at end of support (feature 70), once no v1.16 app can make a task.
 - `send_page` and marker pages (`interactionKind: page`) in `agent_pages`:
   non-pivot sessions still ask through them.
 - `marksOfSessions`: still marks 1.x scheduled-task sessions.
