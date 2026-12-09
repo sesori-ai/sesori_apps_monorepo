@@ -915,6 +915,11 @@ class const _Bar({
         loc.questionPageAnsweredElsewhere,
         null,
       ),
+      PageReadOnly(reason: PageClosedElsewhere()) => (
+        TablerRegular.circle_check,
+        loc.questionPageClosedElsewhere,
+        null,
+      ),
       PageReadOnly(reason: PageRejected(:final note)) => (
         TablerRegular.circle_x,
         [loc.questionPageDismissed, ?note].join(" · "),
@@ -1035,8 +1040,14 @@ class const _Bar({
 
   /// What the last submit or dismiss left wrong, if anything.
   static String? _problem({required PendingPageState state, required AppLocalizations loc}) => switch (state) {
-    PageEditing(feedback: PageFeedbackFailed(action: PageAction.submit)) => loc.questionPageSubmitFailed,
-    PageEditing(feedback: PageFeedbackFailed(action: PageAction.dismiss)) => loc.questionPageDismissFailed,
+    PageEditing(feedback: PageFeedbackFailed(action: PageAction.submit, pageChanged: false)) =>
+      loc.questionPageSubmitFailed,
+    PageEditing(feedback: PageFeedbackFailed(action: PageAction.submit, pageChanged: true)) =>
+      loc.questionPageSubmitFailedChanged,
+    PageEditing(feedback: PageFeedbackFailed(action: PageAction.dismiss, pageChanged: false)) =>
+      loc.questionPageDismissFailed,
+    PageEditing(feedback: PageFeedbackFailed(action: PageAction.dismiss, pageChanged: true)) =>
+      loc.questionPageDismissFailedChanged,
     PageEditing(feedback: PageFeedbackUnknownResult()) => loc.questionPageUnknownResult,
     PageEditing(feedback: PageFeedbackChanged()) => loc.questionPageChanged,
     PageEditing(feedback: PageFeedbackInvalid(:final questionIds)) when questionIds.isNotEmpty =>

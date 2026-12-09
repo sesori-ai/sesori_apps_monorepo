@@ -425,7 +425,12 @@ for a sub-agent's page.
   result. A failed submit or dismiss looks the page up again before it shows
   "Couldn't send your answers. Try again." or "Couldn't reject the page. Try
   again.", so a page settled meanwhile turns read-only without flashing the
-  failure first. An open page also looks itself up again after a reconnect.
+  failure first; when that lookup finds Sesori changed the page, the failure
+  line also says so ("Couldn't send your answers, and Sesori updated this
+  page. Check them before you send."). A submit or reject refused because the
+  page settled, whose lookup can't yet say how, reads "Closed on another
+  device" until a reconnect finds the true outcome. An open page also looks
+  itself up again after a reconnect.
 - Archiving a session withdraws its pending pages for good, since archiving is
   permanent. Their needs-you markers go away, a pending page reads as missing,
   and the agent gets no notice, because an archived session gets nothing. On a

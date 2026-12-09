@@ -698,12 +698,36 @@ void main() {
     expect(find.byKey(const Key("question-page-settled")), findsNothing);
   });
 
+  for (final (action, message) in [
+    (PageAction.submit, "Couldn't send your answers, and Sesori updated this page. Check them before you send."),
+    (PageAction.dismiss, "Couldn't reject the page, and Sesori updated it. Check it before you try again."),
+  ]) {
+    testWidgets("a failed ${action.name} on a page Sesori changed meanwhile says both", (tester) async {
+      await pumpScreen(
+        tester,
+        state: editing(
+          draft: PageDraft.empty,
+          feedback: PageFeedbackFailed(action: action, cause: ApiError.generic(), pageChanged: true),
+        ),
+      );
+      expect(find.text(message), findsOneWidget);
+    });
+  }
+
+  testWidgets("a page closed elsewhere without a known outcome says so neutrally", (tester) async {
+    await pumpScreen(
+      tester,
+      state: PageReadOnly(page: _questionsPage, draft: PageDraft.empty, reason: const PageClosedElsewhere()),
+    );
+    expect(find.text("Closed on another device"), findsOneWidget);
+  });
+
   for (final (name, outcome) in [
     (
       "fails",
       editing(
         draft: PageDraft.empty,
-        feedback: PageFeedbackFailed(action: PageAction.submit, cause: ApiError.generic()),
+        feedback: PageFeedbackFailed(action: PageAction.submit, cause: ApiError.generic(), pageChanged: false),
       ),
     ),
     (
@@ -827,6 +851,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text("Keep the note to 4000 characters or fewer (4001 now)"), findsOneWidget);
     verifyNever(() => cubit.dismiss(note: any(named: "note")));
+    expect(
+      tester
+          .widget<EditableText>(
+            find.descendant(
+              of: find.byKey(const Key("question-page-reject-note")),
+              matching: find.byType(EditableText),
+            ),
+          )
+          .controller
+          .text,
+      "x" * (maxRejectNoteLength + 1),
+    );
 
     await tester.enterText(find.byKey(const Key("question-page-reject-note")), "x" * maxRejectNoteLength);
     await tester.tap(find.byKey(const Key("question-page-dismiss-confirm")));

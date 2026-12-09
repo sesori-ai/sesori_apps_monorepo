@@ -5319,6 +5319,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get questionPageAnsweredElsewhere => 'Answered on another device';
 
   @override
+  String get questionPageClosedElsewhere => 'Closed on another device';
+
+  @override
   String get questionPageDismissed => 'Rejected';
 
   @override
@@ -5379,6 +5382,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get questionPageDismissFailed => 'Couldn\'t reject the page. Try again.';
+
+  @override
+  String get questionPageSubmitFailedChanged =>
+      'Couldn\'t send your answers, and Sesori updated this page. Check them before you send.';
+
+  @override
+  String get questionPageDismissFailedChanged =>
+      'Couldn\'t reject the page, and Sesori updated it. Check it before you try again.';
 
   @override
   String get questionPageUnknownResult => 'Sesori didn\'t understand the reply. Update the app and try again.';

@@ -9070,6 +9070,12 @@ abstract class AppLocalizations {
   /// **'Answered on another device'**
   String get questionPageAnsweredElsewhere;
 
+  /// How a question page reads when the bridge refused a submit or reject because the page had already been answered, rejected or withdrawn elsewhere, before the app learns which.
+  ///
+  /// In en, this message translates to:
+  /// **'Closed on another device'**
+  String get questionPageClosedElsewhere;
+
   /// No description provided for @questionPageDismissed.
   ///
   /// In en, this message translates to:
@@ -9177,6 +9183,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t reject the page. Try again.'**
   String get questionPageDismissFailed;
+
+  /// Shown when sending a question page's answers failed and Sesori also changed the page meanwhile; the page now shows the new version with the answers kept.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t send your answers, and Sesori updated this page. Check them before you send.'**
+  String get questionPageSubmitFailedChanged;
+
+  /// Shown when rejecting a question page failed and Sesori also changed the page meanwhile; the page now shows the new version.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reject the page, and Sesori updated it. Check it before you try again.'**
+  String get questionPageDismissFailedChanged;
 
   /// No description provided for @questionPageUnknownResult.
   ///

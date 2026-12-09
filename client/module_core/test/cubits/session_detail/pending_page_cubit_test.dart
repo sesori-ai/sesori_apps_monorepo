@@ -212,19 +212,31 @@ void main() {
     expect(drafts.get(requestId: "page-3")?.answers.keys, ["why"]);
   });
 
-  test("an already settled submit keeps the local picks read-only as answered elsewhere", () async {
-    submitAnswers(const PageSubmitResult.alreadySettled());
-    final cubit = create();
-    await editing(cubit);
-    answerAll(cubit);
-    await cubit.submit();
+  test(
+    "an already settled submit the lookup can't explain reads as closed elsewhere until a reconnect finds how",
+    () async {
+      submitAnswers(const PageSubmitResult.alreadySettled());
+      final cubit = create();
+      await editing(cubit);
+      answerAll(cubit);
+      await cubit.submit();
 
-    final state = cubit.state as PageReadOnly;
-    expect(state.reason, const PageAnsweredElsewhere());
-    expect(state.draft.answers.keys, unorderedEquals(["plan", "why"]));
-    expect(drafts.get(requestId: page.id), isNull);
-    expect(reportedEvents(), 0);
-  });
+      final state = cubit.state as PageReadOnly;
+      expect(state.reason, const PageClosedElsewhere());
+      expect(state.draft.answers.keys, unorderedEquals(["plan", "why"]));
+      expect(drafts.get(requestId: page.id), isNull);
+      expect(reportedEvents(), 0);
+
+      lookupAnswers(const PageLookupResponse.answered(page: page, answers: [], note: null));
+      connection.emitDataMayBeStale();
+      final settled = await awaitState(
+        cubit: cubit,
+        predicate: (state) => state is PageReadOnly && state.reason is PageAnsweredElsewhere,
+        description: "answered elsewhere",
+      ) as PageReadOnly;
+      expect(settled.draft.answers.keys, unorderedEquals(["plan", "why"]));
+    },
+  );
 
   test("an already settled submit looks the page up, so a page withdrawn meanwhile reads as dismissed", () async {
     submitAnswers(const PageSubmitResult.alreadySettled());
@@ -290,6 +302,25 @@ void main() {
     expect(state.page.title, "Revised");
     expect(state.draft.note, "Thanks");
     expect(drafts.get(requestId: page.id), isNotNull);
+  });
+
+  test("a failed submit whose lookup finds the page changed says both", () async {
+    when(() => repository.submitPage(request: any(named: "request")))
+        .thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+    final cubit = create();
+    await editing(cubit);
+    answerAll(cubit);
+    lookupAnswers(PageLookupResponse.pending(page: _revised));
+    await cubit.submit();
+    final state = cubit.state as PageEditing;
+    expect(state.page.title, "Revised");
+    expect(state.draft.note, "Thanks");
+    expect(
+      state.feedback,
+      isA<PageFeedbackFailed>()
+          .having((f) => f.action, "action", PageAction.submit)
+          .having((f) => f.pageChanged, "pageChanged", isTrue),
+    );
   });
 
   test("a failed submit keeps the draft editable with the failure", () async {
@@ -590,12 +621,47 @@ void main() {
       expect((cubit.state as PageReadOnly).reason, isA<PageWithdrawn>());
     });
 
-    test("an already settled reject whose lookup has not caught up reads as rejected", () async {
-      source.outcome = const PageSubmitResult.alreadySettled();
+    test(
+      "an already settled reject whose lookup fails reads as closed elsewhere until a reconnect finds how",
+      () async {
+        source.outcome = const PageSubmitResult.alreadySettled();
+        final cubit = createNoted();
+        await editing(cubit);
+        source.lookupFailure = ApiError.generic();
+        await cubit.dismiss(note: null);
+        expect((cubit.state as PageReadOnly).reason, isA<PageClosedElsewhere>());
+
+        source.lookupFailure = null;
+        source.response = const QuestionPageLookup.answered(page: page, answers: [], note: null);
+        connection.emitDataMayBeStale();
+        final state = await awaitState(
+          cubit: cubit,
+          predicate: (state) => state is PageReadOnly && state.reason is PageAnsweredElsewhere,
+          description: "answered elsewhere",
+        );
+        expect(state, isA<PageReadOnly>());
+      },
+    );
+
+    test("a reject answered Changed shows the new page, keeps the draft and says so", () async {
+      source.outcome = const PageSubmitResult.changed();
+      final cubit = createNoted();
+      await editing(cubit);
+      cubit.setChoice(questionId: "plan", optionId: "b");
+      source.response = QuestionPageLookup.pending(page: _revised);
+      await cubit.dismiss(note: "Not now");
+      final state = cubit.state as PageEditing;
+      expect(state.page.title, "Revised");
+      expect(state.feedback, isA<PageFeedbackChanged>());
+      expect(state.draft.answers["plan"]?.value, const PageChoiceAnswer(optionId: "b"));
+    });
+
+    test("a reject answered Invalid asks to update the app and keeps the page editable", () async {
+      source.outcome = const PageSubmitResult.invalid(questionIds: []);
       final cubit = createNoted();
       await editing(cubit);
       await cubit.dismiss(note: null);
-      expect((cubit.state as PageReadOnly).reason, isA<PageRejected>());
+      expect((cubit.state as PageEditing).feedback, isA<PageFeedbackUnknownResult>());
     });
 
     test("a reject reply this app doesn't know keeps the page editable with its draft", () async {
@@ -614,20 +680,16 @@ void main() {
       source.failure = ApiError.generic();
       final cubit = createNoted();
       await editing(cubit);
-      source.response = QuestionPageLookup.pending(
-        page: PendingPage(
-          id: page.id,
-          sessionId: page.sessionId,
-          displaySessionId: page.displaySessionId,
-          title: "Revised",
-          intro: page.intro,
-          sections: page.sections,
-        ),
-      );
+      source.response = QuestionPageLookup.pending(page: _revised);
       await cubit.dismiss(note: "Not now");
       final state = cubit.state as PageEditing;
       expect(state.page.title, "Revised");
-      expect(state.feedback, isA<PageFeedbackFailed>().having((f) => f.action, "action", PageAction.dismiss));
+      expect(
+        state.feedback,
+        isA<PageFeedbackFailed>()
+            .having((f) => f.action, "action", PageAction.dismiss)
+            .having((f) => f.pageChanged, "pageChanged", isTrue),
+      );
     });
   });
 
@@ -654,6 +716,7 @@ class _FakeNotedSource() implements DismissibleQuestionPageSource {
   final List<String?> notes = [];
   PageSubmitResult outcome = const PageSubmitResult.accepted();
   ApiError? failure;
+  ApiError? lookupFailure;
 
   @override
   String get pageId => page.id;
@@ -668,7 +731,10 @@ class _FakeNotedSource() implements DismissibleQuestionPageSource {
   Stream<PageSettledElsewhere> get settledElsewhere => const Stream.empty();
 
   @override
-  Future<QuestionPageLookup> lookup() async => response;
+  Future<QuestionPageLookup> lookup() async {
+    if (lookupFailure case final error?) throw error;
+    return response;
+  }
 
   @override
   Future<PageSubmitResult> submit({required PendingPage page, required PageDraft draft}) async =>
@@ -681,3 +747,13 @@ class _FakeNotedSource() implements DismissibleQuestionPageSource {
     return outcome;
   }
 }
+
+/// [page] as Sesori revised it.
+final _revised = PendingPage(
+  id: page.id,
+  sessionId: page.sessionId,
+  displaySessionId: page.displaySessionId,
+  title: "Revised",
+  intro: page.intro,
+  sections: page.sections,
+);

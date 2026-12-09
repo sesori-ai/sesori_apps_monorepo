@@ -20,6 +20,10 @@ final class const PageRejected({required final String? note}) extends PageReadOn
 /// Sesori took the page back, for [reason], before the user answered it.
 final class const PageWithdrawn({required final String reason}) extends PageReadOnlyReason;
 
+/// The bridge refused a submit or reject here because the page had settled,
+/// but no lookup has said how yet. The next reconnect looks again.
+final class const PageClosedElsewhere() extends PageReadOnlyReason;
+
 enum PageAction() {
   submit,
   dismiss,
@@ -76,8 +80,13 @@ final class PageFeedbackInvalid({required List<String> questionIds}) extends Pag
   final List<String> questionIds = List.unmodifiable(questionIds);
 }
 
-final class const PageFeedbackFailed({required final PageAction action, required final ApiError cause})
-    extends PageFeedback;
+/// The [action] failed. When [pageChanged], the lookup after it also found
+/// Sesori had changed the page, so the answers need checking before a retry.
+final class const PageFeedbackFailed({
+  required final PageAction action,
+  required final ApiError cause,
+  required final bool pageChanged,
+}) extends PageFeedback;
 
 /// The bridge answered the submit in a shape this app doesn't know.
 final class const PageFeedbackUnknownResult() extends PageFeedback;
