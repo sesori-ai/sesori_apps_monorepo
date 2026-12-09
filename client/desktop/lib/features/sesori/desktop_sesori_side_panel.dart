@@ -17,10 +17,12 @@ class const DesktopSesoriPanelContent({
   required final CalendarCubit Function() createCalendarCubit,
 });
 
-/// The panel beside Sesori's chat: Questions, To-dos, Calendar and Agents
-/// under a strip of tabs. A tab is built on its first visit and kept, so each
-/// keeps its scroll and pages; switching cross-fades between them. An agent's
-/// page opens within the Agents tab, so the chat stays in view beside it.
+/// The panel beside Sesori's chat: Questions, To-dos, Calendar, Agents and,
+/// once the profile has any, Pull requests under a strip of tabs. A tab is
+/// built on its first visit and kept, so each keeps its scroll and pages;
+/// switching cross-fades between them. An agent's page opens within the
+/// Agents tab, so the chat stays in view beside it. It reads the
+/// [SesoriPullRequestsCubit] above it.
 class const DesktopSesoriSidePanel({
   super.key,
   required final InboxCounts? counts,
@@ -32,12 +34,39 @@ class const DesktopSesoriSidePanel({
   required final DesktopSesoriPanelContent content,
 }) extends StatefulWidget {
   @override
-  State<DesktopSesoriSidePanel> createState() => _DesktopSesoriSidePanelState();
+  State<DesktopSesoriSidePanel> createState() => DesktopSesoriSidePanelState();
 }
 
-class _DesktopSesoriSidePanelState() extends State<DesktopSesoriSidePanel> {
+class DesktopSesoriSidePanelState() extends State<DesktopSesoriSidePanel> {
   final _visited = <DesktopSidePanelTab>{};
   final _agentsNavigator = GlobalKey<NavigatorState>();
+
+  /// An agent's page asked for before the Agents tab was first built, which
+  /// its navigator opens with.
+  Route<void>? _firstAgentRoute;
+
+  Route<void> _agentRoute({required String agentId, required String name}) => MaterialPageRoute<void>(
+    builder: (_) => SesoriAgentView(
+      createCubit: () => widget.content.createAgentCubit(agentId: agentId),
+      name: name,
+      onAskedSesori: widget.onOpenSesori,
+      openExternalLink: openDesktopExternalLink,
+    ),
+  );
+
+  /// Shows agent [agentId]'s page, on its Messages tab, in the Agents tab,
+  /// revealing the panel when it is hidden. A page already open there gives
+  /// way to it.
+  void openAgent({required String agentId, required String agentName}) {
+    unawaited(context.read<DesktopSidePanelCubit>().selectTab(tab: DesktopSidePanelTab.agents));
+    final route = _agentRoute(agentId: agentId, name: agentName);
+    final navigator = _agentsNavigator.currentState;
+    if (navigator == null) {
+      _firstAgentRoute = route;
+      return;
+    }
+    navigator.pushAndRemoveUntil(route, (route) => route.isFirst);
+  }
 
   Widget _page({required DesktopSidePanelTab tab}) {
     final content = widget.content;
@@ -55,25 +84,23 @@ class _DesktopSesoriSidePanelState() extends State<DesktopSesoriSidePanel> {
       DesktopSidePanelTab.calendar => SesoriCalendarView(createCubit: content.createCalendarCubit),
       DesktopSidePanelTab.agents => Navigator(
         key: _agentsNavigator,
-        onGenerateInitialRoutes: (_, _) => [
-          MaterialPageRoute<void>(
-            builder: (_) => SesoriAgentsView(
-              createCubit: content.createAgentsCubit,
-              onOpenAgent: ({required agent}) => _agentsNavigator.currentState?.push(
-                MaterialPageRoute<void>(
-                  builder: (_) => SesoriAgentView(
-                    createCubit: () => content.createAgentCubit(agentId: agent.id),
-                    name: agent.name,
-                    onAskedSesori: widget.onOpenSesori,
-                    openExternalLink: openDesktopExternalLink,
-                  ),
-                ),
+        onGenerateInitialRoutes: (_, _) {
+          final agent = _firstAgentRoute;
+          _firstAgentRoute = null;
+          return [
+            MaterialPageRoute<void>(
+              builder: (_) => SesoriAgentsView(
+                createCubit: content.createAgentsCubit,
+                onOpenAgent: ({required agent}) =>
+                    _agentsNavigator.currentState?.push(_agentRoute(agentId: agent.id, name: agent.name)),
+                onOpenSesori: widget.onOpenSesori,
               ),
-              onOpenSesori: widget.onOpenSesori,
             ),
-          ),
-        ],
+            ?agent,
+          ];
+        },
       ),
+      DesktopSidePanelTab.pullRequests => const SesoriPullRequestsView(openExternalLink: openDesktopExternalLink),
     };
   }
 
@@ -81,12 +108,19 @@ class _DesktopSesoriSidePanelState() extends State<DesktopSesoriSidePanel> {
   Widget build(BuildContext context) {
     final selected = context.select((DesktopSidePanelCubit cubit) => cubit.state.tab);
     _visited.add(selected);
+    // The PRs tab shows once the profile has pull requests. While it is
+    // selected it stays, saying so when the last one ends; it goes once the
+    // user leaves it.
+    final showsPullRequests =
+        context.select((SesoriPullRequestsCubit cubit) => cubit.state.showsTab) ||
+        selected == DesktopSidePanelTab.pullRequests;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _TabStrip(
           selected: selected,
           counts: widget.counts,
+          showsPullRequests: showsPullRequests,
           onSelect: (tab) => unawaited(context.read<DesktopSidePanelCubit>().selectTab(tab: tab)),
         ),
         Divider(height: 1, thickness: 1, color: context.prego.colors.borderSecondary),
@@ -129,11 +163,12 @@ class const _TabPage({super.key, required final bool isSelected, required final 
   );
 }
 
-/// Questions and To-dos by name with what waits in each, then Calendar and
-/// Agents by icon.
+/// Questions and To-dos by name with what waits in each, then Calendar,
+/// Agents and, with [showsPullRequests], Pull requests by icon.
 class const _TabStrip({
   required final DesktopSidePanelTab selected,
   required final InboxCounts? counts,
+  required final bool showsPullRequests,
   required final ValueChanged<DesktopSidePanelTab> onSelect,
 }) extends StatelessWidget {
   static const double height = 44;
@@ -149,11 +184,13 @@ class const _TabStrip({
         DesktopSidePanelTab.todos => loc.sesoriTabTodos,
         DesktopSidePanelTab.calendar => loc.sesoriCalendar,
         DesktopSidePanelTab.agents => loc.sesoriAgents,
+        DesktopSidePanelTab.pullRequests => loc.sesoriTabPullRequests,
       },
       icon: switch (tab) {
         DesktopSidePanelTab.questions || DesktopSidePanelTab.todos => null,
         DesktopSidePanelTab.calendar => TablerLight.calendar,
         DesktopSidePanelTab.agents => TablerLight.users,
+        DesktopSidePanelTab.pullRequests => TablerLight.git_pull_request,
       },
       count: switch ((tab, counts)) {
         (DesktopSidePanelTab.questions, final counts?) => counts.questions,
@@ -170,11 +207,14 @@ class const _TabStrip({
         child: Row(
           children: [
             for (final tab in DesktopSidePanelTab.values)
-              switch (tab) {
-                // A narrow panel shortens the named tabs rather than overflowing.
-                DesktopSidePanelTab.questions || DesktopSidePanelTab.todos => Flexible(child: button(tab: tab)),
-                DesktopSidePanelTab.calendar || DesktopSidePanelTab.agents => button(tab: tab),
-              },
+              if (tab != DesktopSidePanelTab.pullRequests || showsPullRequests)
+                switch (tab) {
+                  // A narrow panel shortens the named tabs rather than overflowing.
+                  DesktopSidePanelTab.questions || DesktopSidePanelTab.todos => Flexible(child: button(tab: tab)),
+                  DesktopSidePanelTab.calendar ||
+                  DesktopSidePanelTab.agents ||
+                  DesktopSidePanelTab.pullRequests => button(tab: tab),
+                },
           ],
         ),
       ),
