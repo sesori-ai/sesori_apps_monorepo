@@ -376,7 +376,6 @@ List<RouteBase> _buildAppRoutes({
           filterTracker: getIt<SessionListFilterTracker>(),
           sseEventTracker: getIt<SseEventTracker>(),
           sessionUnseenTracker: getIt<SessionUnseenTracker>(),
-          sessionSendTracker: getIt<SessionSendTracker>(),
           pullRequestWatchRepository: getIt<PullRequestWatchRepository>(),
           sessionRepository: getIt<SessionRepository>(),
           // Above that navigator, so its alerts join the pages' alert slot.
@@ -690,7 +689,6 @@ ShellRoute buildArchivedSessionsRoute() {
           filterTracker: getIt<SessionListFilterTracker>(),
           sseEventTracker: getIt<SseEventTracker>(),
           sessionUnseenTracker: getIt<SessionUnseenTracker>(),
-          sessionSendTracker: getIt<SessionSendTracker>(),
           child: child,
         ),
       ),
@@ -716,8 +714,6 @@ ShellRoute buildArchivedSessionsRoute() {
             onSessionArchived: null,
             onSessionDeleted: closeDeletedArchivedSessionRoute,
             onSessionMarkedUnread: null,
-            openSession: openSentSession,
-            createSessionSearch: createSendSessionSearch,
           ),
           createActions: ({required window}) => createSessionActionsCubit(locator: getIt, window: window),
         ),
@@ -810,33 +806,6 @@ void returnToSessionRoute({
     unawaited(context.pushRoute<void>(route));
   }
 }
-
-/// Opens the session a send went into, from an alert that can outlive the
-/// page that sent.
-void openSentSession({required String projectId, required String projectName, required Session session}) {
-  final route = AppRoute.sessionDetail(
-    projectId: projectId,
-    projectName: projectName,
-    sessionId: session.id,
-    sessionTitle: session.title,
-    readOnly: false,
-    fromLaunch: false,
-  );
-  // ignore: no_slop_linter/avoid_raw_go_router, an alert's action has no route-local context
-  unawaited(appRouter.push<void>(route.buildPath()));
-}
-
-/// The send sheet's session search.
-SessionSearchCubit createSendSessionSearch({
-  required SessionWindowService window,
-  required ProjectInventoryService projectInventory,
-  required String? excludedSessionId,
-}) => createSessionSearchCubit(
-  locator: getIt,
-  window: window,
-  projectInventory: projectInventory,
-  excludedSessionId: excludedSessionId,
-);
 
 HarnessSettingsChrome _harnessChrome({required HarnessSettingsPresentation presentation}) => switch (presentation) {
   HarnessSettingsPresentation.modal => HarnessSettingsChrome.modal,

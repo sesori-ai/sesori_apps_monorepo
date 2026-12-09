@@ -30,9 +30,12 @@ SesoriInboxTodo _todo({required String id, required SesoriInboxTodoState state})
   id: id,
   title: "To-do",
   details: "",
+  summary: null,
   priority: SesoriInboxPriority.normal,
   forAgent: null,
   createdAt: 1,
+  updatedAt: null,
+  question: null,
   state: state,
 );
 

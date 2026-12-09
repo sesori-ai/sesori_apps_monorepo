@@ -8,8 +8,10 @@ import "package:codex_plugin/src/api/models/codex_tool_outcome_dto.dart";
 import "package:codex_plugin/src/codex_app_server_client.dart";
 import "package:codex_plugin/src/codex_config_reader.dart";
 import "package:codex_plugin/src/codex_metadata_repository.dart";
+import "package:codex_plugin/src/models/codex_background_terminals.dart";
 import "package:codex_plugin/src/models/codex_collaboration_mode.dart";
 import "package:codex_plugin/src/models/codex_replay_tool_disposition.dart";
+import "package:codex_plugin/src/models/codex_unsubscribe_result.dart";
 import "package:codex_plugin/src/repositories/codex_catalog_repository.dart";
 import "package:codex_plugin/src/repositories/codex_message_repository.dart";
 import "package:codex_plugin/src/repositories/codex_model_repository.dart";
@@ -23,7 +25,9 @@ import "package:codex_plugin/src/repositories/mappers/codex_session_mapper.dart"
 import "package:codex_plugin/src/repositories/mappers/codex_user_content_mapper.dart";
 import "package:codex_plugin/src/repositories/models/codex_resumed_thread.dart";
 import "package:codex_plugin/src/repositories/models/codex_session_deletion.dart";
+import "package:codex_plugin/src/repositories/models/codex_session_record.dart";
 import "package:codex_plugin/src/repositories/models/codex_thread_record.dart";
+import "package:codex_plugin/src/services/codex_idle_thread_release_service.dart";
 import "package:codex_plugin/src/services/codex_session_service.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:test/test.dart";
@@ -53,6 +57,171 @@ void main() {
 
     expect(firstRepository.resumeCount, 1);
     expect(secondRepository.resumeCount, 1);
+  });
+
+  test("a resume a reconnect overtook sends no thread/resume on the new connection", () async {
+    final lookupGate = Completer<void>();
+    final service = _newService(catalogRepository: _HeldLookupCatalogRepository(lookupGate: lookupGate.future));
+    service.attachAppServerRepositories(
+      threadRepository: _StubThreadRepository(),
+      modelRepository: _StubModelRepository(),
+      skillRepository: _StubSkillRepository(),
+    );
+    final stale = service.resumeThreadIfNeeded(threadId: "thread-id", force: false);
+
+    service.detachAppServerRepositories();
+    final newRepository = _StubThreadRepository();
+    service.attachAppServerRepositories(
+      threadRepository: newRepository,
+      modelRepository: _StubModelRepository(),
+      skillRepository: _StubSkillRepository(),
+    );
+    lookupGate.complete();
+
+    await expectLater(stale, throwsA(isA<StateError>()));
+    expect(newRepository.resumeCount, 0);
+    expect(service.releasableThreadIds, isEmpty);
+  });
+
+  group("releaseThread", () {
+    late CodexSessionService service;
+    late _StubThreadRepository threadRepository;
+
+    setUp(() async {
+      service = _newService();
+      threadRepository = _StubThreadRepository();
+      service.attachAppServerRepositories(
+        threadRepository: threadRepository,
+        modelRepository: _StubModelRepository(),
+        skillRepository: _StubSkillRepository(),
+      );
+      await service.resumeThreadIfNeeded(threadId: "thread-id", force: false);
+    });
+
+    test("keeps a thread loaded when Codex refuses the unsubscribe", () async {
+      threadRepository.unsubscribeResult = CodexUnsubscribeResult.refused;
+
+      await service.releaseThread(threadId: "thread-id");
+
+      expect(await service.resumeThreadIfNeeded(threadId: "thread-id", force: false), isNull);
+      expect(threadRepository.resumeCount, 1);
+      expect(service.releasableThreadIds, {"thread-id"});
+    });
+
+    test("resumes afresh and retries when the unsubscribe gets no answer", () async {
+      threadRepository.unsubscribeError = TimeoutException("no reply");
+
+      await service.releaseThread(threadId: "thread-id");
+
+      expect(service.releasableThreadIds, {"thread-id"});
+      threadRepository.unsubscribeError = null;
+      await service.releaseThread(threadId: "thread-id");
+      expect(threadRepository.unsubscribeCount, 2);
+      expect(service.releasableThreadIds, isEmpty);
+    });
+
+    test("resumes a thread whose unsubscribe got no answer on its next turn", () async {
+      threadRepository.unsubscribeError = TimeoutException("no reply");
+      await service.releaseThread(threadId: "thread-id");
+
+      await service.resumeThreadIfNeeded(threadId: "thread-id", force: false);
+
+      expect(threadRepository.resumeCount, 2);
+    });
+
+    test("resumes afresh when the retry of an unanswered unsubscribe is refused", () async {
+      threadRepository.unsubscribeError = TimeoutException("no reply");
+      await service.releaseThread(threadId: "thread-id");
+      threadRepository.unsubscribeError = null;
+      threadRepository.unsubscribeResult = CodexUnsubscribeResult.refused;
+      await service.releaseThread(threadId: "thread-id");
+
+      await service.resumeThreadIfNeeded(threadId: "thread-id", force: false);
+
+      expect(threadRepository.unsubscribeCount, 2);
+      expect(threadRepository.resumeCount, 2);
+    });
+
+    test("a sweep during an in-flight resume sends no unsubscribe", () async {
+      threadRepository.unsubscribeError = TimeoutException("no reply");
+      await service.releaseThread(threadId: "thread-id");
+      threadRepository.unsubscribeError = null;
+      final resumeGate = Completer<void>();
+      threadRepository.resumeGate = resumeGate.future;
+      final resume = service.resumeThreadIfNeeded(threadId: "thread-id", force: false);
+      const idleTimeout = Duration(milliseconds: 20);
+      final idleThreads = CodexIdleThreadReleaseService(idleTimeout: idleTimeout, sessionService: service)
+        ..start(holdsWork: ({required threadId}) => false);
+      addTearDown(idleThreads.stop);
+
+      await Future<void>.delayed(idleTimeout * 4);
+      resumeGate.complete();
+      await resume;
+
+      expect(threadRepository.unsubscribeCount, 1);
+    });
+
+    test("concurrent sends share one resume, and a release between them sends no unsubscribe", () async {
+      threadRepository.unsubscribeError = TimeoutException("no reply");
+      await service.releaseThread(threadId: "thread-id");
+      threadRepository.unsubscribeError = null;
+      final resumeGate = Completer<void>();
+      threadRepository.resumeGate = resumeGate.future;
+
+      final first = service.resumeThreadIfNeeded(threadId: "thread-id", force: false);
+      final second = service.resumeThreadIfNeeded(threadId: "thread-id", force: false);
+      await service.releaseThread(threadId: "thread-id");
+      resumeGate.complete();
+
+      expect(await first, isNotNull);
+      expect(await second, isNull);
+      expect(threadRepository.resumeCount, 2);
+      expect(threadRepository.unsubscribeCount, 1);
+    });
+
+    test("a resume with no answer leaves the thread releasable and resumes it again next turn", () async {
+      await service.releaseThread(threadId: "thread-id");
+      threadRepository.resumeError = TimeoutException("no reply");
+
+      await expectLater(
+        service.resumeThreadIfNeeded(threadId: "thread-id", force: false),
+        throwsA(isA<TimeoutException>()),
+      );
+
+      expect(service.releasableThreadIds, {"thread-id"});
+      threadRepository.resumeError = null;
+      await service.resumeThreadIfNeeded(threadId: "thread-id", force: false);
+      expect(threadRepository.resumeCount, 3);
+    });
+
+    test("a forced resume with no answer on a loaded thread makes the next turn resume it", () async {
+      threadRepository.resumeError = TimeoutException("no reply");
+      await expectLater(
+        service.resumeThreadIfNeeded(threadId: "thread-id", force: true),
+        throwsA(isA<TimeoutException>()),
+      );
+      threadRepository.resumeError = null;
+
+      expect(await service.resumeThreadIfNeeded(threadId: "thread-id", force: false), isNotNull);
+      expect(threadRepository.resumeCount, 3);
+    });
+
+    test("a turn on a loaded thread waits for a forced resume in flight", () async {
+      final resumeGate = Completer<void>();
+      threadRepository.resumeGate = resumeGate.future;
+      final forced = service.resumeThreadIfNeeded(threadId: "thread-id", force: true);
+      var ordinaryDone = false;
+      final ordinary = service
+          .resumeThreadIfNeeded(threadId: "thread-id", force: false)
+          .whenComplete(() => ordinaryDone = true);
+
+      await Future<void>.delayed(Duration.zero);
+      expect(ordinaryDone, isFalse);
+      resumeGate.complete();
+      await forced;
+      expect(await ordinary, isNull);
+      expect(threadRepository.resumeCount, 2);
+    });
   });
 
   group("askSideQuestion", () {
@@ -674,6 +843,16 @@ class _DelayedToolOutcomeRepository() extends CodexToolOutcomeRepository {
   }
 }
 
+class _HeldLookupCatalogRepository({required final Future<void> lookupGate}) extends CodexCatalogRepository {
+  this : super(rolloutApi: CodexRolloutApi(environment: const {}));
+
+  @override
+  Future<CodexSessionRecord?> findSessionById({required String sessionId}) async {
+    await lookupGate;
+    return null;
+  }
+}
+
 class _FixedPathCatalogRepository() extends CodexCatalogRepository {
   this : super(rolloutApi: CodexRolloutApi(environment: const {}));
 
@@ -808,6 +987,11 @@ class _StubThreadRepository() extends CodexThreadRepository {
 
   int resumeCount = 0;
   int compactCount = 0;
+  int unsubscribeCount = 0;
+  CodexUnsubscribeResult unsubscribeResult = CodexUnsubscribeResult.unsubscribed;
+  Object? unsubscribeError;
+  Future<void>? resumeGate;
+  Object? resumeError;
   List<PluginPromptPart> lastParts = const [];
   String? lastModel;
   String? lastEffort;
@@ -819,12 +1003,27 @@ class _StubThreadRepository() extends CodexThreadRepository {
   Future<String?> readDeveloperInstructions({required String? cwd}) async => null;
 
   @override
+  Future<CodexUnsubscribeResult> unsubscribeThread({required String threadId}) async {
+    unsubscribeCount += 1;
+    final error = unsubscribeError;
+    if (error != null) throw error;
+    return unsubscribeResult;
+  }
+
+  @override
+  Future<CodexBackgroundTerminals> backgroundTerminals({required String threadId}) async =>
+      CodexBackgroundTerminals.none;
+
+  @override
   Future<CodexResumedThread> resumeThread({
     required String threadId,
     required String developerInstructions,
     required SesoriMcpLaunch? sesoriMcp,
   }) async {
     resumeCount += 1;
+    await resumeGate;
+    final error = resumeError;
+    if (error != null) throw error;
     return CodexResumedThread(
       thread: CodexThreadRecord(
         id: threadId,

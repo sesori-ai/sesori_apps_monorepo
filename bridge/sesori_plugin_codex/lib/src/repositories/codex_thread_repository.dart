@@ -11,9 +11,11 @@ import "../api/models/codex_thread_dto.dart";
 import "../api/models/codex_turn_dto.dart";
 import "../api/models/codex_turn_input_dto.dart";
 import "../codex_app_server_client.dart";
+import "../models/codex_background_terminals.dart";
 import "../models/codex_collaboration_mode.dart";
 import "../models/codex_fork_refusal.dart";
 import "../models/codex_rewind_refusal.dart";
+import "../models/codex_unsubscribe_result.dart";
 import "mappers/codex_side_answer_mapper.dart";
 import "models/codex_model_provider_exception.dart";
 import "models/codex_resumed_thread.dart";
@@ -311,6 +313,37 @@ class CodexThreadRepository({
     request: () => _appServerApi.archiveThread(threadId: threadId),
   );
 
+  /// Throws when the outcome is unknown, such as on a timeout: Codex may
+  /// still have processed the request.
+  Future<CodexUnsubscribeResult> unsubscribeThread({required String threadId}) async {
+    try {
+      await _appServerApi.unsubscribeThread(threadId: threadId);
+      return CodexUnsubscribeResult.unsubscribed;
+    } on CodexRpcException catch (error, stackTrace) {
+      Log.w("[codex] thread/unsubscribe refused for $threadId", error, stackTrace);
+      return CodexUnsubscribeResult.refused;
+    }
+  }
+
+  /// Whether a command [threadId]'s turns started still runs in the
+  /// background.
+  Future<CodexBackgroundTerminals> backgroundTerminals({required String threadId}) async {
+    const operation = "thread/backgroundTerminals/list";
+    try {
+      final terminals = await _appServerApi.listBackgroundTerminals(threadId: threadId);
+      return terminals.data.isEmpty ? CodexBackgroundTerminals.none : CodexBackgroundTerminals.running;
+    } on CodexRpcException catch (error, stackTrace) {
+      // Like `thread/revert`, older app-servers may answer -32600 "unknown
+      // variant" rather than JSON-RPC's method-not-found.
+      if (error.code == -32601 || error.message.contains("unknown variant")) {
+        return CodexBackgroundTerminals.unsupported;
+      }
+      // An unloaded thread runs nothing: Codex answers "thread not found".
+      if (_isThreadNotFound(error: error)) return CodexBackgroundTerminals.none;
+      Error.throwWithStackTrace(_operationException(operation: operation, error: error), stackTrace);
+    }
+  }
+
   Future<void> compactThread({required String threadId}) => _request(
     operation: "thread/compact/start",
     request: () => _appServerApi.compactThread(threadId: threadId),
@@ -513,7 +546,7 @@ class CodexThreadRepository({
       operation: operation,
       userFacingReason:
           "This session is open in another Codex app on this computer, so Sesori can't write to it. "
-          "Quit that app, then retry, or fork the session to continue it here.",
+          "Quit that app, then retry.",
       cause: error,
     );
   }

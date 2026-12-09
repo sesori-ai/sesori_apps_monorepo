@@ -19,7 +19,7 @@ Desktop does not use Singular; the bridge is excluded, and the warehouse is exte
   command names, paths, repository, project, session, branch or worktree names, raw error text, OAuth identity, email,
   or raw or hashed project, session, bridge, or device identifiers. The account-less authentication catalog's pinned
   provider/method enum is the explicit provider-name exception, and the pinned `harness` on the two message outcomes and
-  on `side_question_asked`, `session_message_edited`, `session_forked` and `session_sent_to_session` is the explicit
+  on `side_question_asked` and `session_message_edited` is the explicit
   harness-name exception.
 - Account-linked events require an enabled runtime capability (release build, supported platform, sink present),
   authentication, and a server preference resolved to enabled for that generation; anything else suppresses them.
@@ -65,9 +65,9 @@ Desktop does not use Singular; the bridge is excluded, and the warehouse is exte
 - Pinning or unpinning a session reports `session_pin_changed` with `pinned` (`true`, `false`) only after the bridge
   answers the updated session, never the session or its title. A refused, failed or unsupported pin reports nothing.
 - The desktop sends `computer_switched`, `computer_managed`, `session_pin_changed`, `side_question_asked`,
-  `harness_install_finished`, `transcript_prompts_opened`, `voice_transcription_completed`, `session_message_edited`,
-  `session_sent_to_session`, `session_forked` and `question_page_finished` to the auth server with the same pinned
-  parameters as the phone. It never sends the desktop-link, CEO-call or Desktop-restart events, which only the phone sends.
+  `harness_install_finished`, `transcript_prompts_opened`, `voice_transcription_completed`, `session_message_edited`
+  and `question_page_finished` to the auth server with the same pinned parameters as the phone. It never sends the
+  desktop-link, CEO-call or Desktop-restart events, which only the phone sends.
 - A side question reports `side_question_asked` once per ask, when the bridge's result arrives, even if the side chat
   has closed meanwhile. It carries the session's pinned `harness` and an `outcome`: `answered` when the bridge stored
   an answer, `no_answer` when the model gave no usable one or repeated its running reply, `unavailable` for any other
@@ -83,29 +83,16 @@ Desktop does not use Singular; the bridge is excluded, and the warehouse is exte
   request. It never carries the prompt, the message, the session, or a count. A Resend the app never sends (a busy
   session caught locally, which offers Stop and resend instead, or a cancelled edit) reports nothing. Reporting reads
   it from the raw export: adoption is read as edits per harness and the share of each outcome.
-- Fork reports `session_forked` once per fork the bridge answers, from a message's "Fork from here" or the session
-  menu, even if the screen closed meanwhile, with the origin's pinned `harness` and an `outcome`: `succeeded` when the
-  bridge created the fork, `branch_point_unavailable` when the harness cannot cut the conversation there, `refused`
-  for nothing to fork, a missing worktree branch or another refusal, and `failed` for a failed or lost request. A
-  missing-branch refusal followed by "Create a new worktree" reports twice, once per request. It never carries the
-  message, the sessions, or a count. Reporting reads it from the raw export: adoption is read as forks per harness and
-  the share of each outcome.
+- v1.16 apps send `session_forked` with the origin's pinned `harness` and a bounded `outcome`, so the auth server keeps
+  accepting it.
+- v1.16 apps send `session_sent_to_session` with the source's pinned `harness` and a bounded `outcome`, so the auth
+  server keeps accepting it.
 - An agent's question page reports `question_page_finished` once per outcome the bridge confirms: `outcome=answered`
   when it accepts a Submit, and `outcome=dismissed` when it confirms a dismiss. It carries `question_count` (`0`, `1`,
   `2_5` or `6_plus`) and `has_images` (`true` when any section, question or option carried an image). A Submit refused
   for unanswered required questions, one the bridge finds already settled or invalid, a failed request, and a page
   settled on another device report nothing. It never carries the page's title, text, images, answers, notes or ids.
   Reporting reads it from the raw export: adoption is read as finished pages and the share answered versus dismissed.
-- Sending a session into another reports `session_sent_to_session` once per send that reaches an outcome, even if the
-  app moved to another computer meanwhile, with the source session's pinned `harness` and an `outcome`: `sent` when the
-  target accepted the handoff, `refused_busy` when the source was running or waiting for an answer, `refused_other` for
-  any other refusal (summary or transcript failure, archived or same session, a harness no longer offering the session's
-  options, target refusal, or a reason the app doesn't know), `failed` for a failed request, `unsupported` for a bridge
-  that predates sending, and `unconfirmed` when the answer never arrived. When the answer was lost but the app later
-  read the outcome from the two sessions, it reports `sent` or `refused_other` instead. It never carries either session,
-  a title, the summary, or error text. A running source caught locally, which offers Stop instead, and a cancelled picker report
-  nothing. Reporting reads it from the raw export: adoption is read as sends per harness and the share of each
-  outcome.
 - The desktop Pull requests page reports `sessions`, as Archived does.
 - The CEO call invitation reports `founder_call_shown` and `founder_call_declined` with `surface`
   `computer_connected_sheet`, and `founder_call_link_opened` with `computer_connected_sheet` or `settings`; see
@@ -219,11 +206,8 @@ account against a real property.
 - `side_question_asked` fires more than once for one ask, fires for an ask the app never sent, or carries anything
   beyond `harness` and `outcome`.
 - `session_message_edited` fires for an edit the app never sent, or carries anything beyond `harness` and `outcome`.
-- `session_forked` fires for a fork the app never requested, or carries anything beyond `harness` and `outcome`.
 - `question_page_finished` fires for a Submit or dismiss the bridge didn't confirm, fires twice for one page on one
   surface, or carries anything beyond `outcome`, `question_count` and `has_images`.
-- `session_sent_to_session` fires for a send the app never made, fires twice for one send, reports the target's harness,
-  or carries anything beyond `harness` and `outcome`.
 - `prompt_files_sent` fires for a failed, locally queued or image-only prompt, fires twice for one accepted prompt, or
   carries anything beyond its two pinned parameters.
 - A delayed Remote Config response holds the native splash or first product frame; automatic screen reporting is

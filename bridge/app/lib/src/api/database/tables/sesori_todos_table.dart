@@ -8,10 +8,13 @@ enum SesoriTodoStatus() {
   open,
   done,
   cantDo,
+
+  /// Sesori took the To-do back before the user settled it.
+  withdrawn,
 }
 
 /// The To-dos Sesori filed for the user, per profile: things only the user
-/// can do, which they mark done or can't do.
+/// can do, which they mark done or can't do, or Sesori withdraws.
 @DataClassName("SesoriTodoDto")
 @TableIndex(name: "idx_sesori_todos_profile_status", columns: {#profileId, #status})
 class SesoriTodosTable() extends Table {
@@ -22,8 +25,12 @@ class SesoriTodosTable() extends Table {
   TextColumn get profileId => text().references(SesoriProfilesTable, #id, onDelete: KeyAction.cascade)();
   TextColumn get title => text()();
 
-  /// Markdown.
+  /// Markdown; Sesori may replace or extend it while the To-do is open.
   TextColumn get details => text()();
+
+  /// Sesori's one-line summary for the list row. Null when it gave none: the
+  /// app shows the first line of [details] instead.
+  TextColumn get summary => text().nullable()();
   TextColumn get priority => textEnum<SesoriInboxPriority>()();
 
   /// The agent the To-do is for, as a display tag; the outcome goes to Sesori.
@@ -39,8 +46,37 @@ class SesoriTodosTable() extends Table {
   /// UTC milliseconds; set exactly when the To-do is no longer open.
   IntColumn get settledAt => integer().nullable()();
 
-  /// When Sesori was told the outcome, in UTC milliseconds.
+  /// When Sesori was told the outcome, in UTC milliseconds. A To-do Sesori
+  /// withdrew needs no telling, so it is stamped as it settles.
   IntColumn get notifiedAt => integer().nullable()();
+
+  /// When Sesori last changed the To-do, in UTC milliseconds. Null for one it
+  /// never updated. No earlier version is kept.
+  IntColumn get updatedAt => integer().nullable()();
+
+  /// The user's latest question about the To-do; a new one replaces it.
+  TextColumn get question => text().nullable()();
+
+  /// UTC milliseconds; set exactly when [question] is.
+  IntColumn get askedAt => integer().nullable()();
+
+  /// Counts the user's questions on the To-do, so the latest one has a number
+  /// no earlier one had; set exactly when [question] is. Sesori names it when
+  /// it answers, and delivery stamps the question it names.
+  IntColumn get questionRevision => integer().nullable()();
+
+  /// When Sesori was told [question], in UTC milliseconds.
+  IntColumn get questionNotifiedAt => integer().nullable()();
+
+  /// When Sesori answered [question] by updating the To-do, in UTC
+  /// milliseconds. Null while the question is open.
+  IntColumn get answeredAt => integer().nullable()();
+
+  /// Sesori's optional short reply to [question].
+  TextColumn get reply => text().nullable()();
+
+  /// Sesori's reason; set exactly when the To-do is withdrawn.
+  TextColumn get withdrawReason => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -49,6 +85,9 @@ class SesoriTodosTable() extends Table {
   List<String> get customConstraints => [
     "CHECK ((status = 'open') = (settled_at IS NULL))",
     "CHECK (status != 'cantDo' OR note IS NOT NULL)",
+    "CHECK ((status = 'withdrawn') = (withdraw_reason IS NOT NULL))",
+    "CHECK ((question IS NULL) = (asked_at IS NULL))",
+    "CHECK ((question IS NULL) = (question_revision IS NULL))",
   ];
 
   @override

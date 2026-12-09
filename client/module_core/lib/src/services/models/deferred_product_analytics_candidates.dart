@@ -81,8 +81,6 @@ final class DeferredProductAnalyticsCandidates {
     FounderCallDeclinedEvent() ||
     SideQuestionAskedEvent() ||
     SessionMessageEditedEvent() ||
-    SessionForkedEvent() ||
-    SessionSentToSessionEvent() ||
     QuestionPageFinishedEvent() ||
     DesktopRestartRequestedEvent() => DeferredProductAnalyticsRetention(candidates: this, retained: false),
   };

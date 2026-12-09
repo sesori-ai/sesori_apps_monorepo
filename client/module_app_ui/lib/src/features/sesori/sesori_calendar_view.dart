@@ -22,6 +22,18 @@ class const SesoriCalendarView({super.key, required final CalendarCubit Function
 }
 
 class const _CalendarPage() extends StatelessWidget {
+  /// A pull to refresh that fails while the page shows says so, and why.
+  Future<void> _refresh({required BuildContext context}) async {
+    final presenter = PregoPopupAlertPresenter.of(context);
+    final loc = context.loc;
+    if (await context.read<CalendarCubit>().refresh()) return;
+    presenter.show(
+      title: loc.sesoriCalendarRefreshFailed,
+      content: PregoPopupAlertContent(message: loc.sesoriRefreshFailedReason),
+      variant: PregoPopupAlertsNotificationsVariant.error,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
@@ -30,7 +42,7 @@ class const _CalendarPage() extends StatelessWidget {
     return PregoGlassScaffold(
       title: loc.sesoriCalendar,
       titleKeptSuffix: null,
-      onRefresh: cubit.refresh,
+      onRefresh: () => _refresh(context: context),
       slivers: switch (state) {
         CalendarLoading() => const [
           SliverFillRemaining(hasScrollBody: false, child: Center(child: PregoActivityIndicator(color: null))),

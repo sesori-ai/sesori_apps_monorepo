@@ -51,6 +51,7 @@ const _pullRequest = SesoriPullRequest(
 void main() {
   late StreamController<SesoriPullRequestsState> pullRequestStates;
   late Widget app;
+  late _MockSesoriPullRequestsCubit pullRequests;
 
   setUp(() {
     final home = _MockSesoriHomeCubit();
@@ -69,7 +70,7 @@ void main() {
     whenListen(inbox, const Stream<InboxState>.empty(), initialState: const InboxState.loadFailed());
     pullRequestStates = StreamController<SesoriPullRequestsState>();
     addTearDown(pullRequestStates.close);
-    final pullRequests = _MockSesoriPullRequestsCubit();
+    pullRequests = _MockSesoriPullRequestsCubit();
     whenListen(
       pullRequests,
       pullRequestStates.stream,
@@ -138,5 +139,39 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key("sesori-tab-pullRequests")), findsNothing);
+  });
+
+  testWidgets("the PRs tab gives way to the chat when another profile without any opens", (tester) async {
+    await tester.pumpWidget(app);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key("sesori-tab-pullRequests")).first);
+    await tester.pumpAndSettle();
+    expect(find.text("PR 1").hitTestable(), findsOneWidget);
+
+    pullRequestStates.add(const SesoriPullRequestsState.loading(showedTab: true));
+    await tester.pumpAndSettle();
+    pullRequestStates.add(const SesoriPullRequestsState.loaded(pullRequests: []));
+    await tester.pumpAndSettle();
+    expect(find.text("the chat").hitTestable(), findsOneWidget);
+    // The tab bar drops the tab once nothing has touched the screen for a moment.
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key("sesori-tab-pullRequests")), findsNothing);
+  });
+
+  testWidgets("a PRs tab picked while another profile's list loads gives way once it loads empty", (tester) async {
+    whenListen(
+      pullRequests,
+      pullRequestStates.stream,
+      initialState: const SesoriPullRequestsState.loading(showedTab: true),
+    );
+    await tester.pumpWidget(app);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key("sesori-tab-pullRequests")).first);
+    await tester.pumpAndSettle();
+
+    pullRequestStates.add(const SesoriPullRequestsState.loaded(pullRequests: []));
+    await tester.pumpAndSettle();
+    expect(find.text("the chat").hitTestable(), findsOneWidget);
   });
 }

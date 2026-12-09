@@ -17,38 +17,43 @@ void main() {
     repository = FeedbackPromptRepository(configApi: configApi, storage: storage);
   });
 
-  void answerValues({required int? interactionThreshold, required int? cooldownDays}) =>
+  void answerValues({bool? enabled, required int? interactionThreshold, required int? cooldownDays}) =>
       when(configApi.fetchValues).thenAnswer(
-        (_) async => (interactionThreshold: interactionThreshold, cooldownDays: cooldownDays),
+        (_) async => (enabled: enabled, interactionThreshold: interactionThreshold, cooldownDays: cooldownDays),
       );
 
   test("uses the remote threshold and cooldown", () async {
     answerValues(interactionThreshold: 2, cooldownDays: 1);
 
-    final config = await repository.readConfig();
-
-    expect(config.interactionThreshold, 2);
-    expect(config.cooldown, const Duration(days: 1));
+    expect(await repository.readConfig(), _enabled(interactionThreshold: 2, cooldownDays: 1));
   });
 
   for (final (name, value) in [("missing", null), ("zero", 0), ("negative", -3)]) {
     test("falls back to 5 interactions and 14 days when both values are $name", () async {
       answerValues(interactionThreshold: value, cooldownDays: value);
 
-      final config = await repository.readConfig();
-
-      expect(config.interactionThreshold, 5);
-      expect(config.cooldown, const Duration(days: 14));
+      expect(await repository.readConfig(), _enabled(interactionThreshold: 5, cooldownDays: 14));
     });
   }
 
   test("falls back per value", () async {
     answerValues(interactionThreshold: 0, cooldownDays: 30);
 
-    final config = await repository.readConfig();
+    expect(await repository.readConfig(), _enabled(interactionThreshold: 5, cooldownDays: 30));
+  });
 
-    expect(config.interactionThreshold, 5);
-    expect(config.cooldown, const Duration(days: 30));
+  for (final enabled in [null, true]) {
+    test("is enabled when the switch is ${enabled ?? "missing"}", () async {
+      answerValues(enabled: enabled, interactionThreshold: 2, cooldownDays: 1);
+
+      expect(await repository.readConfig(), _enabled(interactionThreshold: 2, cooldownDays: 1));
+    });
+  }
+
+  test("is disabled when the switch is off, whatever the other values", () async {
+    answerValues(enabled: false, interactionThreshold: 2, cooldownDays: 1);
+
+    expect(await repository.readConfig(), isA<FeedbackPromptDisabled>());
   });
 
   test("a device without stored progress starts counting from zero, never shown", () async {
@@ -57,3 +62,7 @@ void main() {
     expect(await repository.readState(), const FeedbackPromptCounting(pointsBySession: {}, lastShownAt: null));
   });
 }
+
+Matcher _enabled({required int interactionThreshold, required int cooldownDays}) => isA<FeedbackPromptEnabled>()
+    .having((config) => config.interactionThreshold, "interactionThreshold", interactionThreshold)
+    .having((config) => config.cooldown, "cooldown", Duration(days: cooldownDays));

@@ -153,13 +153,17 @@ void main() {
     expect(cubit.state, const AgentsState.loadFailed());
 
     when(() => agentsRepository.listAgents(profileId: "main")).thenAnswer((_) async => ApiResponse.success([_seo]));
-    await cubit.refresh();
+    expect(await cubit.refresh(), isTrue);
     expect(cubit.state, isA<AgentsLoaded>());
 
     when(() => agentsRepository.listAgents(profileId: "main"))
         .thenAnswer((_) async => ApiResponse.error(GenericError()));
     status.add(connectedStatus());
     await pumpEventQueue();
+    expect((cubit.state as AgentsLoaded).agents.single.agent, _seo);
+
+    // A pull to refresh that fails while the list shows says so.
+    expect(await cubit.refresh(), isFalse);
     expect((cubit.state as AgentsLoaded).agents.single.agent, _seo);
   });
 

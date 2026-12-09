@@ -66,9 +66,12 @@ SesoriInboxTodo _todo({
   id: id,
   title: id,
   details: "",
+  summary: null,
   priority: priority,
   forAgent: null,
   createdAt: createdAt,
+  updatedAt: null,
+  question: null,
   state: state,
 );
 

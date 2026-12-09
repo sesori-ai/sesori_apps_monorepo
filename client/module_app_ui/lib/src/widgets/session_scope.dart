@@ -37,7 +37,6 @@ class const SessionScope({
   required final SessionListFilterTracker filterTracker,
   required final SseEventTracker sseEventTracker,
   required final SessionUnseenTracker sessionUnseenTracker,
-  required final SessionSendTracker sessionSendTracker,
 
   /// The current computer's watched pull requests, for the home button, the
   /// list and the desktop row.
@@ -89,7 +88,6 @@ class const SessionScope({
               filterTracker: filterTracker,
               sseEventTracker: sseEventTracker,
               sessionUnseenTracker: sessionUnseenTracker,
-              sessionSendTracker: sessionSendTracker,
             ),
           ),
           // For each list's own launching rows.
@@ -116,14 +114,12 @@ AllSessionsCubit createAllSessionsCubit({
   required SessionListFilterTracker filterTracker,
   required SseEventTracker sseEventTracker,
   required SessionUnseenTracker sessionUnseenTracker,
-  required SessionSendTracker sessionSendTracker,
 }) => AllSessionsCubit(
   window: context.read<SessionWindowService>(),
   projectInventory: context.read<ProjectInventoryService>(),
   filterTracker: filterTracker,
   sseEventTracker: sseEventTracker,
   sessionUnseenTracker: sessionUnseenTracker,
-  sessionSendTracker: sessionSendTracker,
 );
 
 /// A route's archived list under the enclosing [SessionScope]: its own
@@ -141,7 +137,6 @@ class const ArchivedSessionsScope({
   required final SessionListFilterTracker filterTracker,
   required final SseEventTracker sseEventTracker,
   required final SessionUnseenTracker sessionUnseenTracker,
-  required final SessionSendTracker sessionSendTracker,
   required final Widget child,
 }) extends StatelessWidget {
   @override
@@ -164,7 +159,6 @@ class const ArchivedSessionsScope({
             filterTracker: filterTracker,
             sseEventTracker: sseEventTracker,
             sessionUnseenTracker: sessionUnseenTracker,
-            sessionSendTracker: sessionSendTracker,
           ),
         ),
       ],

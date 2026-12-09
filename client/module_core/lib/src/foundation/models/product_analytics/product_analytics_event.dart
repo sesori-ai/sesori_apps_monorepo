@@ -221,22 +221,6 @@ enum AnalyticsFileSource({required final String wireValue}) {
   mixed(wireValue: "mixed"),
 }
 
-/// How the bridge answered one fork of a session.
-enum AnalyticsSessionForkOutcome({required final String wireValue}) {
-  /// The bridge made the fork.
-  succeeded(wireValue: "succeeded"),
-
-  /// The harness cannot fork at that point, or no longer has the session.
-  branchPointUnavailable(wireValue: "branch_point_unavailable"),
-
-  /// The bridge refused the fork otherwise: nothing to fork yet, a removed
-  /// worktree it could not bring back, or a reason this app doesn't know.
-  refused(wireValue: "refused"),
-
-  /// The request failed or timed out, so the fork may or may not exist.
-  failed(wireValue: "failed"),
-}
-
 /// How the bridge answered one edit and resend of an earlier message.
 enum AnalyticsMessageEditOutcome({required final String wireValue}) {
   /// The bridge removed the message and what followed it, and sent the edit.
@@ -255,31 +239,6 @@ enum AnalyticsMessageEditOutcome({required final String wireValue}) {
 
   /// The request failed or timed out, so the edit may or may not have run.
   failed(wireValue: "failed"),
-}
-
-/// How the bridge answered one send of a session into another.
-enum AnalyticsSessionSendOutcome({required final String wireValue}) {
-  /// The target accepted the handoff with the source's summary.
-  sent(wireValue: "sent"),
-
-  /// The source was running, or waiting for the user's answer, so nothing
-  /// was sent.
-  refusedBusy(wireValue: "refused_busy"),
-
-  /// The bridge did not send for another reason: the summary or transcript
-  /// failed, a harness no longer offers the session's options, the target
-  /// refused, or a reason this app doesn't know.
-  refusedOther(wireValue: "refused_other"),
-
-  /// The request failed before the bridge could send, or with an answer that
-  /// is not a refusal.
-  failed(wireValue: "failed"),
-
-  /// The bridge predates sending sessions.
-  unsupported(wireValue: "unsupported"),
-
-  /// The answer never arrived, so the send may or may not have finished.
-  unconfirmed(wireValue: "unconfirmed"),
 }
 
 /// How one side question ended.
@@ -421,14 +380,6 @@ sealed class const ProductAnalyticsEvent() {
     required AnalyticsHarness harness,
     required AnalyticsMessageEditOutcome outcome,
   }) = SessionMessageEditedEvent;
-  const factory sessionForked({
-    required AnalyticsHarness harness,
-    required AnalyticsSessionForkOutcome outcome,
-  }) = SessionForkedEvent;
-  const factory sessionSentToSession({
-    required AnalyticsHarness harness,
-    required AnalyticsSessionSendOutcome outcome,
-  }) = SessionSentToSessionEvent;
   const factory questionPageFinished({
     required AnalyticsQuestionPageOutcome outcome,
     required AnalyticsQuestionCountBucket questionCount,
@@ -833,32 +784,6 @@ final class const SessionMessageEditedEvent({
 }) extends ProductAnalyticsEvent {
   @override
   String get wireName => "session_message_edited";
-
-  @override
-  Map<String, String> get parameters => {"harness": harness.wireValue, "outcome": outcome.wireValue};
-}
-
-/// The bridge answered a fork of a session. The session, its title and where
-/// it was cut stay off the wire.
-final class const SessionForkedEvent({
-  required final AnalyticsHarness harness,
-  required final AnalyticsSessionForkOutcome outcome,
-}) extends ProductAnalyticsEvent {
-  @override
-  String get wireName => "session_forked";
-
-  @override
-  Map<String, String> get parameters => {"harness": harness.wireValue, "outcome": outcome.wireValue};
-}
-
-/// The bridge answered a send of one session into another. [harness] is the
-/// source's. The sessions, their titles and the summary stay off the wire.
-final class const SessionSentToSessionEvent({
-  required final AnalyticsHarness harness,
-  required final AnalyticsSessionSendOutcome outcome,
-}) extends ProductAnalyticsEvent {
-  @override
-  String get wireName => "session_sent_to_session";
 
   @override
   Map<String, String> get parameters => {"harness": harness.wireValue, "outcome": outcome.wireValue};

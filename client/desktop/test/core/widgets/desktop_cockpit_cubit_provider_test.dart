@@ -78,7 +78,6 @@ void main() {
     when(instance.readSidePanelLayout).thenAnswer((_) async => const DesktopSidePanelLayout());
     getIt.registerSingleton<DesktopInstanceRepository>(instance);
     getIt.registerSingleton<SessionUnseenTracker>(unseen);
-    getIt.registerLazySingleton<SessionSendTracker>(SessionSendTracker.new);
     getIt.registerFactoryParam<SessionWindowService, AllSessionsMode, ProjectInventoryService>((mode, project) {
       expect(mode, AllSessionsMode.active);
       expect(project, same(projectInstances.last));
@@ -106,7 +105,6 @@ void main() {
       await getIt.unregister<SseEventTracker>();
       await getIt.unregister<DesktopInstanceRepository>();
       await getIt.unregister<SessionUnseenTracker>();
-      await getIt.unregister<SessionSendTracker>();
       await getIt.unregister<SessionCleanupService>();
       await getIt.unregister<RegisteredBridgesService>();
       await getIt.unregister<PullRequestWatchRepository>();

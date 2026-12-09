@@ -28,8 +28,8 @@ typedef DesktopSesoriChatBuilder = Widget Function({required String projectId, r
 const String _sesoriName = "Sesori";
 
 /// Sesori's home on desktop: the first run on a computer without Sesori, then
-/// the open profile's chat in the middle and its Questions, To-dos, Calendar
-/// and Agents in a panel at the trailing edge.
+/// the open profile's chat in the middle and its Questions, To-dos, Calendar,
+/// Agents and Pull requests in a panel at the trailing edge.
 class const DesktopSesoriScreen({
   super.key,
   required final DesktopSesoriChatBuilder chatBuilder,
@@ -62,6 +62,15 @@ class const DesktopSesoriScreen({
         create: (_) => InboxCubit(
           profileService: getIt<SesoriProfileService>(),
           inboxRepository: getIt<InboxRepository>(),
+          connectionService: getIt<ConnectionService>(),
+        ),
+      ),
+      // The panel's Pull requests tab, and whether the profile has any for it
+      // to show.
+      BlocProvider(
+        create: (_) => SesoriPullRequestsCubit(
+          profileService: getIt<SesoriProfileService>(),
+          agentsService: getIt<SesoriAgentsService>(),
           connectionService: getIt<ConnectionService>(),
         ),
       ),
@@ -103,7 +112,8 @@ class const DesktopSesoriScreen({
 }
 
 /// Sesori's home under [SesoriHomeCubit], [ProfileSwitcherCubit],
-/// [InboxCubit] and the cockpit's [DesktopSidePanelCubit].
+/// [InboxCubit], [SesoriPullRequestsCubit] and the cockpit's
+/// [DesktopSidePanelCubit].
 @visibleForTesting
 class const DesktopSesoriView({
   super.key,
@@ -202,7 +212,7 @@ class const DesktopSesoriView({
       color: Theme.of(context).scaffoldBackgroundColor,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final autoHidden = _panelAutoHidden(pageWidth: constraints.maxWidth);
+          final autoHidden = _isPanelAutoHidden(pageWidth: constraints.maxWidth);
           void togglePanel() {
             if (!autoHidden) unawaited(context.read<DesktopSidePanelCubit>().toggleHidden());
           }
@@ -268,7 +278,7 @@ final _panelShortcut = SingleActivator(
 
 /// A page too narrow for the chat and the panel hides the panel, without
 /// changing the user's choice.
-bool _panelAutoHidden({required double pageWidth}) => pageWidth < _minChatWidth + DesktopSidePanelCubit.minWidth;
+bool _isPanelAutoHidden({required double pageWidth}) => pageWidth < _minChatWidth + DesktopSidePanelCubit.minWidth;
 
 /// The width the chat keeps beside the panel. A page narrower than this and the
 /// panel's minimum hides the panel until the room returns.
@@ -289,6 +299,10 @@ class const _SesoriChat({
 
 class _SesoriChatState() extends State<_SesoriChat> {
   final _chatFocus = FocusScopeNode(debugLabel: "Sesori chat");
+  final _panel = GlobalKey<DesktopSesoriSidePanelState>();
+
+  /// Whether the page was last laid out too narrow for the panel.
+  bool _panelAutoHidden = false;
 
   @override
   void dispose() {
@@ -320,6 +334,30 @@ class _SesoriChatState() extends State<_SesoriChat> {
     openPage: _openPage,
     showQuestions: () => unawaited(context.read<DesktopSidePanelCubit>().selectTab(tab: DesktopSidePanelTab.questions)),
   );
+
+  /// Opens an agent's page on its Messages tab from a talk in the chat: in the
+  /// panel, beside the chat, or over the chat when the page is too narrow for
+  /// the panel.
+  void _openAgentMessages({required String agentId, required String agentName}) {
+    if (!_panelAutoHidden) {
+      _panel.currentState?.openAgent(agentId: agentId, agentName: agentName);
+      return;
+    }
+    final navigator = Navigator.of(context);
+    navigator.push(
+      MaterialPageRoute<void>(
+        builder: (_) => SesoriAgentView(
+          createCubit: () => widget.panelContent.createAgentCubit(agentId: agentId),
+          name: agentName,
+          onAskedSesori: () {
+            navigator.pop();
+            _chatFocus.requestFocus();
+          },
+          openExternalLink: openDesktopExternalLink,
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -366,12 +404,15 @@ class _SesoriChatState() extends State<_SesoriChat> {
               )
             : KeyedSubtree(
                 key: ValueKey(orchestrator.sessionId),
-                child: SesoriChatActions(
-                  openAnsweredPages: _openAnswered,
-                  undoSkillShare: context.read<SesoriHomeCubit>().undoSkillShare,
-                  // The user types next: Ask Sesori leaves the caret in the composer.
-                  composerTakesKeyboard: true,
-                  child: widget.chatBuilder(projectId: orchestrator.projectId, sessionId: orchestrator.sessionId),
+                child: SesoriAgentLinks(
+                  openAgentMessages: _openAgentMessages,
+                  child: SesoriChatActions(
+                    openAnsweredPages: _openAnswered,
+                    undoSkillShare: context.read<SesoriHomeCubit>().undoSkillShare,
+                    // The user types next: Ask Sesori leaves the caret in the composer.
+                    composerTakesKeyboard: true,
+                    child: widget.chatBuilder(projectId: orchestrator.projectId, sessionId: orchestrator.sessionId),
+                  ),
                 ),
               ),
       ),
@@ -380,6 +421,7 @@ class _SesoriChatState() extends State<_SesoriChat> {
     // top bars need no room for it.
     final panel = TopBarLeadingClearance.remove(
       child: DesktopSesoriSidePanel(
+        key: _panel,
         counts: widget.counts,
         onOpenPage: _openPage,
         // The chat is already in view beside the panel: it takes the keyboard.
@@ -389,7 +431,7 @@ class _SesoriChatState() extends State<_SesoriChat> {
     );
     return LayoutBuilder(
       builder: (context, constraints) {
-        final autoHidden = _panelAutoHidden(pageWidth: constraints.maxWidth);
+        final autoHidden = _panelAutoHidden = _isPanelAutoHidden(pageWidth: constraints.maxWidth);
         bool hidden(BuildContext context) =>
             context.select((DesktopSidePanelCubit cubit) => cubit.state.hidden) || autoHidden;
         // Only the animation follows a toggle: the chat and the panel are not

@@ -479,23 +479,19 @@ void main() {
       onSessionArchived: null,
       onSessionDeleted: null,
       onSessionMarkedUnread: ({required context, required session}) => left.add(session.id),
-      openSession: _openNothing,
-      createSessionSearch: _searchNothing,
     );
 
     await tester.pumpWidget(
       _buildApp(
         cubit: cubit,
-        menuEntriesBuilder: ({required context, required session, required isBusy, required canFork}) =>
-            dispatcher.sessionMenuEntries(
-              context: context,
-              actions: actions,
-              session: unseen,
-              isRunning: isBusy,
-              canFork: false,
-              readEntry: const SessionReadMenuMarkUnread(),
-              surfaceEntries: const [],
-            ),
+        menuEntriesBuilder: ({required context, required session, required isBusy}) => dispatcher.sessionMenuEntries(
+          context: context,
+          actions: actions,
+          session: unseen,
+          isRunning: isBusy,
+          readEntry: const SessionReadMenuMarkUnread(),
+          surfaceEntries: const [],
+        ),
       ),
     );
     await tester.pump();
@@ -524,7 +520,7 @@ void main() {
       _buildApp(
         cubit: cubit,
         readOnly: true,
-        menuEntriesBuilder: ({required context, required session, required isBusy, required canFork}) => [
+        menuEntriesBuilder: ({required context, required session, required isBusy}) => [
           PregoMenuItem(
             leadingIcon: TablerRegular.plug,
             title: "MCP",
@@ -7624,11 +7620,3 @@ Uint8List? _bytesOf(ComposerAttachment? attachment) => switch (attachment) {
   ComposerImageAttachment(:final bytes) || ComposerFileAttachment(:final bytes) => bytes,
   ComposerHostFileAttachment() || null => null,
 };
-
-void _openNothing({required String projectId, required String projectName, required Session session}) {}
-
-SessionSearchCubit _searchNothing({
-  required SessionWindowService window,
-  required ProjectInventoryService projectInventory,
-  required String? excludedSessionId,
-}) => throw UnimplementedError("These tests do not send sessions");

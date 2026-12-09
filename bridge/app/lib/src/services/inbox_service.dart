@@ -45,6 +45,32 @@ enum InboxRefusal() {
 
   /// The user's reject note is too long.
   noteTooLong,
+
+  /// The caller's profile has no To-do of that id.
+  unknownTodo,
+
+  /// The To-do is no longer open: done, can't do or withdrawn.
+  todoSettled,
+
+  /// A reply was given, but no question about the To-do is open: the user
+  /// asked none, or it is already answered.
+  noTodoQuestion,
+
+  /// The update does not name the To-do's open question: the user asked a
+  /// newer one, or it names none while one is open.
+  todoQuestionChanged,
+
+  /// The update names a question, but none about the To-do is open.
+  todoQuestionNotOpen,
+
+  /// The update appends and names the question already answered, likely a
+  /// retry of the answer.
+  todoQuestionAnswered,
+  summaryTooLong,
+  replyTooLong,
+
+  /// The user's question is too long.
+  questionTooLong,
 }
 
 class const InboxRefusedException({required final InboxRefusal reason}) implements Exception {
@@ -95,6 +121,9 @@ class InboxService({
   static const int maxTodoDetailsLength = 16000;
   static const int maxWithdrawReasonLength = PageDraftService.maxTitleLength;
   static const int maxRejectNoteLength = 4000;
+  static const int maxTodoSummaryLength = PageDraftService.maxTitleLength;
+  static const int maxTodoReplyLength = 500;
+  static const int maxTodoQuestionLength = 4000;
 
   /// How many settled items of each kind [inbox] returns.
   static const int settledLimit = 50;
@@ -266,25 +295,94 @@ class InboxService({
     required SesoriToolCaller caller,
     required String title,
     required String details,
+    required String? summary,
     required SesoriInboxPriority priority,
     required String? forAgentId,
   }) async {
     final orchestrator = await _orchestrator(caller: caller);
     if (title.length > maxTodoTitleLength) throw const InboxRefusedException(reason: InboxRefusal.titleTooLong);
-    if (details.length > maxTodoDetailsLength) {
-      throw const InboxRefusedException(reason: InboxRefusal.detailsTooLong);
-    }
+    _requireDetailsLength(details: details);
+    _requireSummaryLength(summary: summary);
     await _requireAgent(orchestrator: orchestrator, agentId: forAgentId);
     final todo = await _todos.add(
       profileId: orchestrator.profileId,
       title: title,
       details: details,
+      summary: summary,
       priority: priority,
       forAgentId: forAgentId,
     );
     Log.i("Sesori filed To-do ${todo.id}");
     await _announce(profileId: todo.profileId, priority: priority, itemId: todo.id, title: title);
     return todo;
+  }
+
+  /// The calling orchestrator's open To-dos, oldest first.
+  Future<List<Todo>> openTodos({required SesoriToolCaller caller}) async {
+    final orchestrator = await _orchestrator(caller: caller);
+    return await _todos.open(profileId: orchestrator.profileId);
+  }
+
+  /// Changes the calling orchestrator's open To-do [todoId] in place: its
+  /// details by [details], its [summary] when given, and answers the user's
+  /// open question, which it must name by [questionRevision], with a short
+  /// [reply] when given. The user sees it marked updated; no earlier version
+  /// is kept. Refused once the To-do settled.
+  Future<Todo> updateTodo({
+    required SesoriToolCaller caller,
+    required String todoId,
+    required TodoDetailsChange? details,
+    required String? summary,
+    required String? reply,
+    required int? questionRevision,
+  }) async {
+    await _ownOpenTodo(caller: caller, todoId: todoId);
+    _requireSummaryLength(summary: summary);
+    if (reply != null && reply.length > maxTodoReplyLength) {
+      throw const InboxRefusedException(reason: InboxRefusal.replyTooLong);
+    }
+    final result = await _todos.update(
+      id: todoId,
+      details: details,
+      summary: summary,
+      reply: reply,
+      questionRevision: questionRevision,
+      maxDetailsLength: maxTodoDetailsLength,
+    );
+    final updated = switch (result) {
+      TodoUpdated(:final todo) => todo,
+      TodoUpdateRefused(:final reason) => throw InboxRefusedException(
+        reason: switch (reason) {
+          TodoUpdateRefusal.notOpen => InboxRefusal.todoSettled,
+          TodoUpdateRefusal.detailsTooLong => InboxRefusal.detailsTooLong,
+          TodoUpdateRefusal.noOpenQuestion => InboxRefusal.noTodoQuestion,
+          TodoUpdateRefusal.questionChanged => InboxRefusal.todoQuestionChanged,
+          TodoUpdateRefusal.questionNotOpen => InboxRefusal.todoQuestionNotOpen,
+          TodoUpdateRefusal.questionAnswered => InboxRefusal.todoQuestionAnswered,
+        },
+      ),
+    };
+    Log.i("Sesori updated To-do $todoId");
+    // Count listeners also reload open inboxes, which then show the change.
+    await _emitCounts(profileId: updated.profileId);
+    return updated;
+  }
+
+  /// Withdraws the calling orchestrator's open To-do [todoId] for [reason],
+  /// before the user settles it. Refused once the To-do settled.
+  Future<Todo> withdrawTodo({
+    required SesoriToolCaller caller,
+    required String todoId,
+    required String reason,
+  }) async {
+    if (reason.length > maxWithdrawReasonLength) throw const InboxRefusedException(reason: InboxRefusal.reasonTooLong);
+    await _ownOpenTodo(caller: caller, todoId: todoId);
+    final withdrawn =
+        await _todos.withdraw(id: todoId, reason: reason) ??
+        (throw const InboxRefusedException(reason: InboxRefusal.todoSettled));
+    Log.i("Sesori withdrew To-do $todoId");
+    await _emitCounts(profileId: withdrawn.profileId);
+    return withdrawn;
   }
 
   /// `GET /inbox`: [profileId]'s waiting items, then its recently settled
@@ -390,6 +488,62 @@ class InboxService({
     return const TodoSettleAccepted();
   }
 
+  /// The user asked [question] about the open To-do [todoId], once trimmed
+  /// at most [maxTodoQuestionLength] characters. It replaces any earlier
+  /// question, and Sesori is told. Null when there is no such To-do.
+  Future<TodoSettleResult?> askTodo({required String todoId, required String question}) async {
+    final trimmed = question.trim();
+    if (trimmed.length > maxTodoQuestionLength) {
+      throw const InboxRefusedException(reason: InboxRefusal.questionTooLong);
+    }
+    if (await _todos.find(id: todoId) == null) return null;
+    final asked = await _todos.ask(id: todoId, question: trimmed);
+    if (asked == null) return const TodoSettleAlreadySettled();
+    Log.i("The user asked about To-do $todoId");
+    // Count listeners also reload open inboxes, which then show the question.
+    await _emitCounts(profileId: asked.profileId);
+    unawaited(deliverQuestions(profileId: asked.profileId));
+    return const TodoSettleAccepted();
+  }
+
+  /// Tells [profileId]'s orchestrator, resolved now, each To-do question it
+  /// has not heard yet, one notice per question. Completes once the
+  /// deliveries end; never throws.
+  Future<void> deliverQuestions({required String profileId}) async {
+    try {
+      final orchestrator = await _agents.orchestratorOf(profileId: profileId);
+      if (orchestrator == null) {
+        Log.i("To-do questions in profile $profileId wait: it has no orchestrator");
+        return;
+      }
+      for (final waiting in await _todos.unnotifiedQuestions(profileId: profileId)) {
+        TodoQuestion? sent;
+        final outcome = await _notices.deliver(
+          sessionId: orchestrator.sessionId,
+          timing: SessionNoticeTiming.derived,
+          build: () async {
+            // Read on Sesori's lane: another delivery may have told it
+            // meanwhile, and the user may have asked again or settled it.
+            final unnotified = await _todos.unnotifiedQuestions(profileId: profileId);
+            final todo = unnotified.where((candidate) => candidate.id == waiting.id).firstOrNull;
+            final question = todo?.question;
+            if (todo == null || question is! TodoQuestionOpen) return null;
+            sent = question;
+            final agentId = todo.forAgentId;
+            final agent = agentId == null ? null : await _agents.agentById(agentId: agentId);
+            return _answerNotices.question(todo: todo, question: question, agentName: agent?.name);
+          },
+          onSent: () async {
+            if (sent case final question?) await _todos.markQuestionNotified(id: waiting.id, question: question);
+          },
+        );
+        Log.i("Question on To-do ${waiting.id}: ${outcome.name}");
+      }
+    } on Object catch (error, stackTrace) {
+      Log.w("Could not tell profile $profileId's orchestrator about the user's To-do questions", error, stackTrace);
+    }
+  }
+
   /// Tells [profileId]'s orchestrator, resolved now, every answer and To-do
   /// outcome it has not heard yet, in one notice. Completes once the
   /// delivery ends; never throws.
@@ -435,12 +589,14 @@ class InboxService({
   /// Completes once each delivery ends; never throws.
   Future<void> resumePending() async {
     try {
-      final (pageProfiles, todoProfiles) = await (
+      final (pageProfiles, todoProfiles, questionProfiles) = await (
         _pages.profileIdsWithUnnotified(),
         _todos.profileIdsWithUnnotified(),
+        _todos.profileIdsWithUnnotifiedQuestions(),
       ).wait;
       await Future.wait([
         for (final profileId in {...pageProfiles, ...todoProfiles}) deliverAnswers(profileId: profileId),
+        for (final profileId in questionProfiles) deliverQuestions(profileId: profileId),
       ]);
     } on Object catch (error, stackTrace) {
       Log.w("Could not resume the waiting inbox answers", error, stackTrace);
@@ -489,6 +645,27 @@ class InboxService({
     final agent = await _agents.agentById(agentId: agentId);
     if (agent == null || agent.profileId != orchestrator.profileId || agent.role != SesoriAgentRole.agent) {
       throw const InboxRefusedException(reason: InboxRefusal.unknownAgent);
+    }
+  }
+
+  /// The calling orchestrator's To-do [todoId], while it is open.
+  Future<Todo> _ownOpenTodo({required SesoriToolCaller caller, required String todoId}) async {
+    final orchestrator = await _orchestrator(caller: caller);
+    final todo = await _todos.find(id: todoId);
+    if (todo == null || todo.profileId != orchestrator.profileId) {
+      throw const InboxRefusedException(reason: InboxRefusal.unknownTodo);
+    }
+    if (todo.state is! TodoOpen) throw const InboxRefusedException(reason: InboxRefusal.todoSettled);
+    return todo;
+  }
+
+  static void _requireDetailsLength({required String details}) {
+    if (details.length > maxTodoDetailsLength) throw const InboxRefusedException(reason: InboxRefusal.detailsTooLong);
+  }
+
+  static void _requireSummaryLength({required String? summary}) {
+    if (summary != null && summary.length > maxTodoSummaryLength) {
+      throw const InboxRefusedException(reason: InboxRefusal.summaryTooLong);
     }
   }
 
