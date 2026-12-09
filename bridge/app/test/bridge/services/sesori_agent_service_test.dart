@@ -727,6 +727,22 @@ void main() {
     expect(notices.delivered, isEmpty);
   });
 
+  test("a hand-over whose other writes fail leaves no roster row and no Sesori session", () async {
+    await expectLater(
+      agents.adoptSession(
+        profileId: profileA,
+        name: "Docs",
+        label: null,
+        sessionId: "plain",
+        pluginId: "fake",
+        alongside: (_) async => throw StateError("instructions failed"),
+      ),
+      throwsStateError,
+    );
+    expect(agents.isPivotSession(sessionId: "plain"), isFalse);
+    expect(await agents.agentForSession(sessionId: "plain"), isNull);
+  });
+
   test("create_agent_from_session returns while the opening notice waits for the turn to end", () async {
     // A real delivery waits while the session works or waits for the user;
     // session_notice_service_test covers that wait itself.

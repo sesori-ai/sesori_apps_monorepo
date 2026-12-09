@@ -91,7 +91,12 @@ class CatalogImportService({
   Future<void> _rescanAfterCurrent({required String pluginId}) async {
     // _run never throws.
     await _operations[pluginId];
-    if (_disposing) return;
+    // The harness may have stopped or been turned off while that ran.
+    if (_disposing ||
+        !_repository.eligiblePluginIds.contains(pluginId) ||
+        !_repository.importEligiblePluginIds.contains(pluginId)) {
+      return;
+    }
     start(pluginId: pluginId, trigger: CatalogImportTrigger.rescan);
     await _operations[pluginId];
   }
