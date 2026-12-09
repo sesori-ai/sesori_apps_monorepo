@@ -52,6 +52,7 @@ enum SessionOperation() {
   proposeTaskChange,
   sendPage,
   deliverNotice,
+  releaseSession,
   manageWakeUps,
   lookUpToolSessions,
   requestToolApproval,

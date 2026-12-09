@@ -3294,6 +3294,37 @@ void main() {
     expect(second.killed, isTrue);
   });
 
+  test("a release ends an idle resident at once but keeps one that runs a prompt", () async {
+    final process = FakePiProcess();
+    final fixture = _Fixture(
+      processes: [process],
+      storageOverride: _Storage(initialResolvedSession: _resolved(id: "one")),
+    );
+    final service = fixture.service(clock: _ManualClock());
+
+    await service.sendPrompt(
+      sessionId: "one",
+      promptId: "prompt-release",
+      directory: "/project",
+      parts: [const PluginPromptPart.text(text: "one")],
+      userVisibleText: "one",
+      variant: null,
+      model: null,
+    );
+    await _answerEntries(process);
+    final prompt = await waitForCommand(process: process, type: "prompt");
+    expect(await service.releaseProcess(sessionId: "one"), PluginSessionRelease.kept);
+    expect(process.killed, isFalse);
+
+    process.emitResponse(id: prompt.requestId, command: "prompt");
+    process.emit(frame: {"type": "agent_settled"});
+    await pump();
+    expect(await service.releaseProcess(sessionId: "one"), PluginSessionRelease.released);
+    expect(process.killed, isTrue);
+    expect(await service.releaseProcess(sessionId: "one"), PluginSessionRelease.notHeld);
+    await service.dispose();
+  });
+
   test("rearms the idle timeout immediately when settings change", () async {
     final process = FakePiProcess();
     final fixture = _Fixture(processes: [process]);

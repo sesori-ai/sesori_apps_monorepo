@@ -52,6 +52,24 @@ class const SessionNoticeService({
     required SessionNoticeTiming timing,
     required FutureOr<SessionNotice?> Function() build,
     required Future<void> Function()? onSent,
+  }) => deliverDraft(
+    sessionId: sessionId,
+    timing: timing,
+    build: () async => switch (await build()) {
+      final notice? => SessionNoticeSend(notice: notice),
+      null => const SessionNoticeNothing(),
+    },
+    onSent: onSent,
+  );
+
+  /// [deliver] for a [build] that may also put the send off: a
+  /// [SessionNoticeWait] runs [build] again at the session's next idle, or
+  /// once its [SessionNoticeWait.atMost] passes.
+  Future<SessionNoticeOutcome> deliverDraft({
+    required String sessionId,
+    required SessionNoticeTiming timing,
+    required Future<SessionNoticeDraft> Function() build,
+    required Future<void> Function()? onSent,
   }) async {
     if (await _promptableSession(sessionId: sessionId) == null) {
       Log.i("Skipped a notice for session $sessionId: it is archived or deleted");
@@ -83,15 +101,18 @@ class const SessionNoticeService({
           body: () => _sendIfReady(sessionId: sessionId, afterTurn: afterTurn, build: build, onSent: onSent),
         );
         switch (attempt) {
-          case _Attempt.sent:
+          case _Sent():
             return SessionNoticeOutcome.sent;
-          case _Attempt.skipped:
+          case _Skipped():
             Log.i("Skipped a notice for session $sessionId: it was archived or deleted while it waited");
             return SessionNoticeOutcome.skippedInactive;
-          case _Attempt.nothingToSend:
+          case _NothingToSend():
             return SessionNoticeOutcome.nothingToSend;
-          case _Attempt.waiting:
+          case _Waiting(atMost: null):
             await idle.future;
+            idle = Completer<void>();
+          case _Waiting(:final atMost?):
+            await idle.future.timeout(atMost, onTimeout: () {});
             idle = Completer<void>();
         }
       }
@@ -108,20 +129,27 @@ class const SessionNoticeService({
   Future<_Attempt> _sendIfReady({
     required String sessionId,
     required bool afterTurn,
-    required FutureOr<SessionNotice?> Function() build,
+    required Future<SessionNoticeDraft> Function() build,
     required Future<void> Function()? onSent,
   }) async {
     final session = await _promptableSession(sessionId: sessionId);
-    if (session == null) return _Attempt.skipped;
+    if (session == null) return const _Skipped();
     final ready = switch (await _sessions.getSessionQuietness(sessionId: sessionId)) {
       SessionQuietness.quiet || SessionQuietness.unknown => true,
       SessionQuietness.working =>
         !afterTurn && _plugins.busyPromptHandling(pluginId: session.pluginId) == PluginBusyPromptHandling.steer,
       SessionQuietness.awaitingUser => false,
     };
-    if (!ready) return _Attempt.waiting;
-    final notice = await build();
-    if (notice == null) return _Attempt.nothingToSend;
+    if (!ready) return const _Waiting(atMost: null);
+    final SessionNotice notice;
+    switch (await build()) {
+      case SessionNoticeSend(notice: final built):
+        notice = built;
+      case SessionNoticeNothing():
+        return const _NothingToSend();
+      case SessionNoticeWait(:final atMost):
+        return _Waiting(atMost: atMost);
+    }
     final text = buildSessionNotice(
       summary: notice.summary,
       guidance: notice.guidance,
@@ -156,7 +184,7 @@ class const SessionNoticeService({
         );
       }
     }
-    return _Attempt.sent;
+    return const _Sent();
   }
 
   /// [sessionId]'s stored session, or null when it is deleted or archived.
@@ -206,9 +234,25 @@ enum SessionNoticeOutcome() {
   dropped,
 }
 
-enum _Attempt() {
-  sent,
-  skipped,
-  nothingToSend,
-  waiting,
-}
+/// What a delivery's build decided right before the send.
+sealed class const SessionNoticeDraft();
+
+/// Send [notice] now.
+final class const SessionNoticeSend({required final SessionNotice notice}) extends SessionNoticeDraft;
+
+/// Nothing to send ([SessionNoticeOutcome.nothingToSend]).
+final class const SessionNoticeNothing() extends SessionNoticeDraft;
+
+/// Not yet: build again at the session's next idle, or once [atMost] passed
+/// when given.
+final class const SessionNoticeWait({required final Duration? atMost}) extends SessionNoticeDraft;
+
+sealed class const _Attempt();
+
+final class const _Sent() extends _Attempt;
+
+final class const _Skipped() extends _Attempt;
+
+final class const _NothingToSend() extends _Attempt;
+
+final class const _Waiting({required final Duration? atMost}) extends _Attempt;

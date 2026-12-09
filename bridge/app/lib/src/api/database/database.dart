@@ -74,7 +74,7 @@ class AppDatabase(super.e) extends _$AppDatabase {
   static const _readPoolSize = 4;
 
   @override
-  int get schemaVersion => 40;
+  int get schemaVersion => 41;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -501,6 +501,11 @@ class AppDatabase(super.e) extends _$AppDatabase {
             ],
           ),
         );
+      },
+      from40To41: (m, schema) async {
+        // Every agent so far was sent its opening notice or lost it to a
+        // restart, which nothing recorded, so none waits for one.
+        await m.addColumn(schema.sesoriAgents, schema.sesoriAgents.pendingOpeningNotice);
       },
     ),
     beforeOpen: (details) async {

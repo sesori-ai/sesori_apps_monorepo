@@ -26,6 +26,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart"
         PluginSessionActivityAvailable,
         PluginSessionActivityUnavailable,
         PluginSessionReadiness,
+        PluginSessionRelease,
         PluginSessionStatus,
         PluginSessionVariant,
         PluginSideExchange,
@@ -1056,6 +1057,25 @@ class SessionRepository({
       ),
     );
     return removed ?? false;
+  }
+
+  /// Lets go of the harness process that holds the idle [sessionId], so its
+  /// next prompt starts it afresh and lists Sesori's tools again. A plugin
+  /// that is not running holds nothing. Never throws: a failure counts as a
+  /// process kept.
+  Future<PluginSessionRelease> releaseSessionProcess({required String sessionId}) async {
+    try {
+      final binding = await _requireBinding(sessionId: sessionId, operation: SessionOperation.releaseSession);
+      return await _runtime.useIfActive<PluginSessionRelease>(
+            pluginId: binding.pluginId,
+            operation: SessionOperation.releaseSession,
+            body: (plugin, _) => plugin.releaseSession(sessionId: binding.backendSessionId),
+          ) ??
+          PluginSessionRelease.notHeld;
+    } on Object catch (error, stackTrace) {
+      Log.w("Could not release the harness process of session $sessionId", error, stackTrace);
+      return PluginSessionRelease.kept;
+    }
   }
 
   /// The agent and model [sessionId]'s backend has selected, with a check that

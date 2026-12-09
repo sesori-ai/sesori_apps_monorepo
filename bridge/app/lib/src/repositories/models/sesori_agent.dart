@@ -4,6 +4,15 @@ enum SesoriAgentRole() {
   agent,
 }
 
+/// The opening notice that tells a new agent who it is.
+enum SesoriOpeningNotice() {
+  /// For an agent Sesori started in a new session.
+  started,
+
+  /// For an agent Sesori made of a session started outside it.
+  takenOver,
+}
+
 /// Why and since when an agent is paused.
 final class const SesoriAgentPause({required final DateTime pausedAt, required final String reason});
 

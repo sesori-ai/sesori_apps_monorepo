@@ -95,6 +95,70 @@ void main() {
       expect(fake.sentThreadIdsFor(method: "turn/start"), ["t-idle", "t-idle"]);
     });
 
+    /// Runs a turn and waits until the plugin reports [threadId] idle, as
+    /// the bridge does before it asks for a release.
+    Future<void> runTurnToIdle({required String threadId}) async {
+      final idle = plugin.events.firstWhere((event) => event is BridgeSseSessionIdle && event.sessionID == threadId);
+      await runTurn(threadId: threadId);
+      await idle.timeout(const Duration(seconds: 1));
+    }
+
+    test("a release lets go of a thread at once, and the next prompt resumes it", () async {
+      await runTurnToIdle(threadId: "t-handover");
+
+      expect(await plugin.releaseSession(sessionId: "t-handover"), PluginSessionRelease.released);
+      expect(fake.unsubscribedThreadIds, ["t-handover"]);
+
+      await sendPrompt(threadId: "t-handover");
+      expect(fake.sentThreadIdsFor(method: "thread/resume"), ["t-handover", "t-handover"]);
+    });
+
+    test("a release keeps a thread whose turn or background command still runs", () async {
+      await startTurn(threadId: "t-running");
+      fake.backgroundTerminals["t-terminal"] = [
+        {"itemId": "item-1", "processId": "41", "command": "npm run dev", "cwd": "/work/sample"},
+      ];
+      await runTurnToIdle(threadId: "t-terminal");
+
+      expect(await plugin.releaseSession(sessionId: "t-running"), PluginSessionRelease.kept);
+      expect(await plugin.releaseSession(sessionId: "t-terminal"), PluginSessionRelease.kept);
+      // A thread this connection never loaded has nothing to release.
+      expect(await plugin.releaseSession(sessionId: "t-unknown"), PluginSessionRelease.notHeld);
+
+      expect(fake.sentThreadIdsFor(method: "thread/backgroundTerminals/list"), contains("t-terminal"));
+      expect(fake.unsubscribedThreadIds, isEmpty);
+    });
+
+    test("a release keeps a thread when Codex refuses the unsubscribe or cannot list background commands", () async {
+      await runTurnToIdle(threadId: "t-refused");
+      fake.errors["thread/unsubscribe"] = (code: -32603, message: "internal error");
+      expect(await plugin.releaseSession(sessionId: "t-refused"), PluginSessionRelease.kept);
+
+      await runTurnToIdle(threadId: "t-old");
+      fake.errors["thread/backgroundTerminals/list"] = (code: -32601, message: "method not found");
+      expect(await plugin.releaseSession(sessionId: "t-old"), PluginSessionRelease.kept);
+      // The idle sweep may retry the refused one; nothing unsubscribes the other.
+      expect(fake.unsubscribedThreadIds, everyElement("t-refused"));
+    });
+
+    test("a release under way when the connection drops does nothing on the next one", () async {
+      await runTurnToIdle(threadId: "t-dropped");
+      final listGate = Completer<void>();
+      fake.heldReplies["thread/backgroundTerminals/list"] = listGate.future;
+      final release = plugin.releaseSession(sessionId: "t-dropped");
+      await _eventually(condition: () => fake.sentThreadIdsFor(method: "thread/backgroundTerminals/list").isNotEmpty);
+
+      await fake.dropConnection();
+      // A request on the next connection does not wait on the old release.
+      expect(
+        await plugin.releaseSession(sessionId: "t-dropped").timeout(const Duration(seconds: 1)),
+        PluginSessionRelease.notHeld,
+      );
+      listGate.complete();
+      expect(await release, isNot(PluginSessionRelease.released));
+      expect(fake.unsubscribedThreadIds, isEmpty);
+    });
+
     test("keeps a thread whose turn is still running", () async {
       await startTurn(threadId: "t-running");
 

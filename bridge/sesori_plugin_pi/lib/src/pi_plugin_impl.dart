@@ -373,6 +373,10 @@ final class PiPlugin._({
       _sessionService.queuedPrompts(sessionId: sessionId);
 
   @override
+  Future<PluginSessionRelease> releaseSession({required String sessionId}) =>
+      _sessionService.releaseProcess(sessionId: sessionId);
+
+  @override
   Future<bool> cancelQueuedPrompt({required String sessionId, required String promptId}) async =>
       _sessionService.cancelQueuedPrompt(sessionId: sessionId, promptId: promptId);
 
