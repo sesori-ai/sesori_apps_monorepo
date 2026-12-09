@@ -11,6 +11,7 @@ import "../api/models/codex_thread_dto.dart";
 import "../api/models/codex_turn_dto.dart";
 import "../api/models/codex_turn_input_dto.dart";
 import "../codex_app_server_client.dart";
+import "../models/codex_background_terminals.dart";
 import "../models/codex_collaboration_mode.dart";
 import "../models/codex_fork_refusal.dart";
 import "../models/codex_rewind_refusal.dart";
@@ -318,12 +319,19 @@ class CodexThreadRepository({
 
   /// Whether a command [threadId]'s turns started still runs in the
   /// background.
-  Future<bool> hasBackgroundTerminals({required String threadId}) async {
-    final terminals = await _request(
-      operation: "thread/backgroundTerminals/list",
-      request: () => _appServerApi.listBackgroundTerminals(threadId: threadId),
-    );
-    return terminals.data.isNotEmpty;
+  Future<CodexBackgroundTerminals> backgroundTerminals({required String threadId}) async {
+    const operation = "thread/backgroundTerminals/list";
+    try {
+      final terminals = await _appServerApi.listBackgroundTerminals(threadId: threadId);
+      return terminals.data.isEmpty ? CodexBackgroundTerminals.none : CodexBackgroundTerminals.running;
+    } on CodexRpcException catch (error, stackTrace) {
+      // Like `thread/revert`, older app-servers may answer -32600 "unknown
+      // variant" rather than JSON-RPC's method-not-found.
+      if (error.code == -32601 || error.message.contains("unknown variant")) {
+        return CodexBackgroundTerminals.unsupported;
+      }
+      Error.throwWithStackTrace(_operationException(operation: operation, error: error), stackTrace);
+    }
   }
 
   Future<void> compactThread({required String threadId}) => _request(

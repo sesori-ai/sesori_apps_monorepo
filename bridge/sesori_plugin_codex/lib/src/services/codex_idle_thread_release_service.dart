@@ -2,6 +2,7 @@ import "dart:async";
 
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 
+import "../models/codex_background_terminals.dart";
 import "codex_session_service.dart";
 
 /// Lets go of the Codex threads this connection has left idle, so Codex
@@ -19,6 +20,11 @@ import "codex_session_service.dart";
 /// timeout. A thread holding work (a running turn, a pending prompt, a busy
 /// sub-agent, a background command) counts as active, so its idle time starts
 /// when that work ends.
+///
+/// Sub-agent threads are never released on their own: Codex subscribes this
+/// connection to the sub-agents its threads spawn, and a sub-agent this
+/// connection unsubscribed from stops sending its events here even after its
+/// parent is resumed and messages it again (live-checked on Codex 0.174.0).
 class CodexIdleThreadReleaseService({
   required final Duration _idleTimeout,
   required final CodexSessionService _sessionService,
@@ -29,12 +35,18 @@ class CodexIdleThreadReleaseService({
   /// keeps the subscription that delivers its live events. Short enough that
   /// a session left alone in Sesori opens for writing in Codex Desktop within
   /// a coffee break: Codex unloads the thread one minute after the release.
+  /// Needs `thread/backgroundTerminals/list`, added in Codex 0.140.0; on an
+  /// older app-server no thread is released.
   static const Duration idleTimeout = Duration(minutes: 10);
 
   final Stopwatch _clock = Stopwatch()..start();
   final Map<String, Duration> _lastActivity = {};
   final Set<String> _releasing = {};
   Timer? _sweepTimer;
+
+  /// Whether this connection's app-server predates
+  /// `thread/backgroundTerminals/list`, so no release is safe.
+  bool _terminalListUnsupported = false;
 
   /// A tenth of the timeout: a thread is released at most this long after it
   /// became idle enough.
@@ -45,6 +57,7 @@ class CodexIdleThreadReleaseService({
   /// interrupt.
   void start({required bool Function({required String threadId}) holdsWork}) {
     _sweepTimer?.cancel();
+    _terminalListUnsupported = false;
     _sweepTimer = Timer.periodic(_sweepInterval, (_) => _sweep(holdsWork: holdsWork));
   }
 
@@ -65,7 +78,7 @@ class CodexIdleThreadReleaseService({
     final loaded = _sessionService.loadedThreadIds;
     _lastActivity.removeWhere((threadId, _) => !loaded.contains(threadId));
     for (final threadId in loaded) {
-      if (_releasing.contains(threadId)) continue;
+      if (_releasing.contains(threadId) || _sessionService.rootSessionId(sessionId: threadId) != null) continue;
       // A thread first seen loaded starts its idle time now.
       if (holdsWork(threadId: threadId) || !_lastActivity.containsKey(threadId)) {
         noteActivity(threadId: threadId);
@@ -85,9 +98,9 @@ class CodexIdleThreadReleaseService({
     required String threadId,
     required bool Function({required String threadId}) holdsWork,
   }) async {
-    final bool hasBackgroundTerminals;
+    final CodexBackgroundTerminals terminals;
     try {
-      hasBackgroundTerminals = await _sessionService.hasBackgroundTerminals(threadId: threadId);
+      terminals = await _sessionService.backgroundTerminals(threadId: threadId);
     } on Object catch (error, stackTrace) {
       // Without the list a release could kill a background command, so the
       // thread is kept for another idle timeout.
@@ -95,9 +108,19 @@ class CodexIdleThreadReleaseService({
       noteActivity(threadId: threadId);
       return;
     }
-    if (hasBackgroundTerminals) {
-      noteActivity(threadId: threadId);
-      return;
+    switch (terminals) {
+      case CodexBackgroundTerminals.running:
+        noteActivity(threadId: threadId);
+        return;
+      case CodexBackgroundTerminals.unsupported:
+        if (_terminalListUnsupported) return;
+        _terminalListUnsupported = true;
+        _sweepTimer?.cancel();
+        _sweepTimer = null;
+        Log.w("[codex] idle threads stay loaded: this Codex predates thread/backgroundTerminals/list (0.140.0)");
+        return;
+      case CodexBackgroundTerminals.none:
+        break;
     }
     // A turn, prompt or event may have arrived while Codex answered, or the
     // connection may have dropped, which clears every activity mark.

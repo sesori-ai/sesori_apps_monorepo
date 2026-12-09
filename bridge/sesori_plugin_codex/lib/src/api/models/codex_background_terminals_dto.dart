@@ -5,20 +5,12 @@ part "codex_background_terminals_dto.g.dart";
 
 /// The `thread/backgroundTerminals/list` response: the commands a thread's
 /// turns left running after they ended. Unloading the thread kills them.
+/// Only whether any run matters, so the entries stay unparsed.
 @Freezed(fromJson: true, toJson: false)
 sealed class CodexBackgroundTerminalsDto with _$CodexBackgroundTerminalsDto {
   const factory({
-    required List<CodexBackgroundTerminalDto> data,
+    required List<Object?> data,
   }) = _CodexBackgroundTerminalsDto;
 
   factory fromJson(Map<String, dynamic> json) => _$CodexBackgroundTerminalsDtoFromJson(json);
-}
-
-@Freezed(fromJson: true, toJson: false)
-sealed class CodexBackgroundTerminalDto with _$CodexBackgroundTerminalDto {
-  const factory({
-    required String processId,
-  }) = _CodexBackgroundTerminalDto;
-
-  factory fromJson(Map<String, dynamic> json) => _$CodexBackgroundTerminalDtoFromJson(json);
 }

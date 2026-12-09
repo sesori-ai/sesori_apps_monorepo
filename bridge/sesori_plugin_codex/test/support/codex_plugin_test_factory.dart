@@ -18,7 +18,7 @@ CodexPlugin createInjectedCodexPlugin({
   required CodexToolOutcomeRepository toolOutcomeRepository,
   required Future<void> runtimeExit,
   SesoriMcpAccess? sesoriMcp,
-  Duration idleThreadTimeout = CodexIdleThreadReleaseService.idleTimeout,
+  Duration? idleThreadTimeout,
 }) {
   return buildCodexPlugin(
     serverUrl: serverUrl,
@@ -31,7 +31,7 @@ CodexPlugin createInjectedCodexPlugin({
     onDisconnected: null,
     runtimeExit: runtimeExit,
     keepaliveInterval: keepaliveInterval,
-    idleThreadTimeout: idleThreadTimeout,
+    idleThreadTimeout: idleThreadTimeout ?? CodexIdleThreadReleaseService.idleTimeout,
     rolloutPollInterval: const Duration(milliseconds: 10),
     sesoriMcp: sesoriMcp ?? FakeSesoriMcpAccess(enabled: false),
   );

@@ -16,7 +16,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$CodexBackgroundTerminalsDto {
 
- List<CodexBackgroundTerminalDto> get data;
+ List<Object?> get data;
 /// Create a copy of CodexBackgroundTerminalsDto
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -52,7 +52,7 @@ abstract mixin class $CodexBackgroundTerminalsDtoCopyWith<$Res>  {
   factory $CodexBackgroundTerminalsDtoCopyWith(CodexBackgroundTerminalsDto value, $Res Function(CodexBackgroundTerminalsDto) _then) = _$CodexBackgroundTerminalsDtoCopyWithImpl;
 @useResult
 $Res call({
- List<CodexBackgroundTerminalDto> data
+ List<Object?> data
 });
 
 
@@ -72,7 +72,7 @@ class _$CodexBackgroundTerminalsDtoCopyWithImpl<$Res>
 @pragma('vm:prefer-inline') @override $Res call({Object? data = null,}) {
   return _then(CodexBackgroundTerminalsDto(
 data: null == data ? _self.data : data // ignore: cast_nullable_to_non_nullable
-as List<CodexBackgroundTerminalDto>,
+as List<Object?>,
   ));
 }
 
@@ -84,11 +84,11 @@ as List<CodexBackgroundTerminalDto>,
 @JsonSerializable(createToJson: false)
 
 class _CodexBackgroundTerminalsDto implements CodexBackgroundTerminalsDto {
-  const _CodexBackgroundTerminalsDto({required  List<CodexBackgroundTerminalDto> data}): _data = data;
+  const _CodexBackgroundTerminalsDto({required  List<Object?> data}): _data = data;
   factory _CodexBackgroundTerminalsDto.fromJson(Map<String, dynamic> json) => _$CodexBackgroundTerminalsDtoFromJson(json);
 
- final  List<CodexBackgroundTerminalDto> _data;
-@override List<CodexBackgroundTerminalDto> get data {
+ final  List<Object?> _data;
+@override List<Object?> get data {
   if (_data is EqualUnmodifiableListView) return _data;
   // ignore: implicit_dynamic_type
   return EqualUnmodifiableListView(_data);
@@ -127,7 +127,7 @@ abstract mixin class _$CodexBackgroundTerminalsDtoCopyWith<$Res> implements $Cod
   factory _$CodexBackgroundTerminalsDtoCopyWith(_CodexBackgroundTerminalsDto value, $Res Function(_CodexBackgroundTerminalsDto) _then) = __$CodexBackgroundTerminalsDtoCopyWithImpl;
 @override @useResult
 $Res call({
- List<CodexBackgroundTerminalDto> data
+ List<Object?> data
 });
 
 
@@ -147,143 +147,7 @@ class __$CodexBackgroundTerminalsDtoCopyWithImpl<$Res>
 @override @pragma('vm:prefer-inline') $Res call({Object? data = null,}) {
   return _then(_CodexBackgroundTerminalsDto(
 data: null == data ? _self._data : data // ignore: cast_nullable_to_non_nullable
-as List<CodexBackgroundTerminalDto>,
-  ));
-}
-
-
-}
-
-
-/// @nodoc
-mixin _$CodexBackgroundTerminalDto {
-
- String get processId;
-/// Create a copy of CodexBackgroundTerminalDto
-/// with the given fields replaced by the non-null parameter values.
-@JsonKey(includeFromJson: false, includeToJson: false)
-@pragma('vm:prefer-inline')
-$CodexBackgroundTerminalDtoCopyWith<CodexBackgroundTerminalDto> get copyWith => _$CodexBackgroundTerminalDtoCopyWithImpl<CodexBackgroundTerminalDto>(this as CodexBackgroundTerminalDto, _$identity);
-
-
-
-@override
-bool operator ==(Object other) {
-  final _this = this as CodexBackgroundTerminalDto;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CodexBackgroundTerminalDto&&(identical(other.processId, _this.processId) || other.processId == _this.processId));
-}
-
-@JsonKey(includeFromJson: false, includeToJson: false)
-@override
-int get hashCode {
-  final _this = this as CodexBackgroundTerminalDto;
-  return Object.hash(runtimeType,_this.processId);
-}
-
-@override
-String toString() {
-  final _this = this as CodexBackgroundTerminalDto;
-  return 'CodexBackgroundTerminalDto(processId: ${_this.processId})';
-}
-
-
-}
-
-/// @nodoc
-abstract mixin class $CodexBackgroundTerminalDtoCopyWith<$Res>  {
-  factory $CodexBackgroundTerminalDtoCopyWith(CodexBackgroundTerminalDto value, $Res Function(CodexBackgroundTerminalDto) _then) = _$CodexBackgroundTerminalDtoCopyWithImpl;
-@useResult
-$Res call({
- String processId
-});
-
-
-
-
-}
-/// @nodoc
-class _$CodexBackgroundTerminalDtoCopyWithImpl<$Res>
-    implements $CodexBackgroundTerminalDtoCopyWith<$Res> {
-  _$CodexBackgroundTerminalDtoCopyWithImpl(this._self, this._then);
-
-  final CodexBackgroundTerminalDto _self;
-  final $Res Function(CodexBackgroundTerminalDto) _then;
-
-/// Create a copy of CodexBackgroundTerminalDto
-/// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? processId = null,}) {
-  return _then(CodexBackgroundTerminalDto(
-processId: null == processId ? _self.processId : processId // ignore: cast_nullable_to_non_nullable
-as String,
-  ));
-}
-
-}
-
-
-
-/// @nodoc
-@JsonSerializable(createToJson: false)
-
-class _CodexBackgroundTerminalDto implements CodexBackgroundTerminalDto {
-  const _CodexBackgroundTerminalDto({required this.processId});
-  factory _CodexBackgroundTerminalDto.fromJson(Map<String, dynamic> json) => _$CodexBackgroundTerminalDtoFromJson(json);
-
-@override final  String processId;
-
-/// Create a copy of CodexBackgroundTerminalDto
-/// with the given fields replaced by the non-null parameter values.
-@override @JsonKey(includeFromJson: false, includeToJson: false)
-@pragma('vm:prefer-inline')
-_$CodexBackgroundTerminalDtoCopyWith<_CodexBackgroundTerminalDto> get copyWith => __$CodexBackgroundTerminalDtoCopyWithImpl<_CodexBackgroundTerminalDto>(this, _$identity);
-
-
-
-@override
-bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _CodexBackgroundTerminalDto&&(identical(other.processId, processId) || other.processId == processId));
-}
-
-@JsonKey(includeFromJson: false, includeToJson: false)
-@override
-int get hashCode {
-    return Object.hash(runtimeType,processId);
-}
-
-@override
-String toString() {
-    return 'CodexBackgroundTerminalDto(processId: $processId)';
-}
-
-
-}
-
-/// @nodoc
-abstract mixin class _$CodexBackgroundTerminalDtoCopyWith<$Res> implements $CodexBackgroundTerminalDtoCopyWith<$Res> {
-  factory _$CodexBackgroundTerminalDtoCopyWith(_CodexBackgroundTerminalDto value, $Res Function(_CodexBackgroundTerminalDto) _then) = __$CodexBackgroundTerminalDtoCopyWithImpl;
-@override @useResult
-$Res call({
- String processId
-});
-
-
-
-
-}
-/// @nodoc
-class __$CodexBackgroundTerminalDtoCopyWithImpl<$Res>
-    implements _$CodexBackgroundTerminalDtoCopyWith<$Res> {
-  __$CodexBackgroundTerminalDtoCopyWithImpl(this._self, this._then);
-
-  final _CodexBackgroundTerminalDto _self;
-  final $Res Function(_CodexBackgroundTerminalDto) _then;
-
-/// Create a copy of CodexBackgroundTerminalDto
-/// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? processId = null,}) {
-  return _then(_CodexBackgroundTerminalDto(
-processId: null == processId ? _self.processId : processId // ignore: cast_nullable_to_non_nullable
-as String,
+as List<Object?>,
   ));
 }
 

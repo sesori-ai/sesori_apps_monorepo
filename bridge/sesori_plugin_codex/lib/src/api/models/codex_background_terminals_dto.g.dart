@@ -7,15 +7,4 @@ part of 'codex_background_terminals_dto.dart';
 // **************************************************************************
 
 _CodexBackgroundTerminalsDto _$CodexBackgroundTerminalsDtoFromJson(Map json) =>
-    _CodexBackgroundTerminalsDto(
-      data: (json['data'] as List<dynamic>)
-          .map(
-            (e) => CodexBackgroundTerminalDto.fromJson(
-              Map<String, dynamic>.from(e as Map),
-            ),
-          )
-          .toList(),
-    );
-
-_CodexBackgroundTerminalDto _$CodexBackgroundTerminalDtoFromJson(Map json) =>
-    _CodexBackgroundTerminalDto(processId: json['processId'] as String);
+    _CodexBackgroundTerminalsDto(data: json['data'] as List<dynamic>);

@@ -173,6 +173,10 @@ class CodexPlugin._({
   /// unknown rather than idle.
   final Set<String> _sessionsIdledByDisconnect = {};
 
+  /// Side questions in flight, by thread: each samples the loaded thread, so
+  /// an idle release must wait for them.
+  final Map<String, int> _sideQuestionsByThread = {};
+
   bool _runtimeExited = false;
 
   /// Whether the current connection finished its handshake. Only a drop of
@@ -1181,17 +1185,28 @@ class CodexPlugin._({
     required List<PluginSideExchange> history,
   }) async {
     await _connectedClient();
-    // Codex samples only a loaded thread. A resume can also reveal a turn
-    // still running, which then becomes the active turn below.
-    final evidenceRevision = _turnEvidenceRevisionByThread[sessionId] ?? 0;
-    final resumed = await _sessionService.resumeThreadIfNeeded(threadId: sessionId, force: false);
-    _applyResumedThread(threadId: sessionId, resumed: resumed, evidenceRevision: evidenceRevision);
-    return await _sessionService.askSideQuestion(
-      threadId: sessionId,
-      activeTurnId: _activeTurnByThread[sessionId],
-      question: question,
-      history: history,
-    );
+    _sideQuestionsByThread.update(sessionId, (count) => count + 1, ifAbsent: () => 1);
+    try {
+      // Codex samples only a loaded thread. A resume can also reveal a turn
+      // still running, which then becomes the active turn below.
+      final evidenceRevision = _turnEvidenceRevisionByThread[sessionId] ?? 0;
+      final resumed = await _sessionService.resumeThreadIfNeeded(threadId: sessionId, force: false);
+      _applyResumedThread(threadId: sessionId, resumed: resumed, evidenceRevision: evidenceRevision);
+      return await _sessionService.askSideQuestion(
+        threadId: sessionId,
+        activeTurnId: _activeTurnByThread[sessionId],
+        question: question,
+        history: history,
+      );
+    } finally {
+      final remaining = (_sideQuestionsByThread[sessionId] ?? 1) - 1;
+      if (remaining > 0) {
+        _sideQuestionsByThread[sessionId] = remaining;
+      } else {
+        _sideQuestionsByThread.remove(sessionId);
+      }
+      _idleThreads.noteActivity(threadId: sessionId);
+    }
   }
 
   @override
@@ -1357,10 +1372,14 @@ class CodexPlugin._({
   bool _threadTreeHoldsWork({required String threadId}) {
     final rootId = _sessionService.rootSessionId(sessionId: threadId) ?? threadId;
     final tree = {rootId, ..._sessionService.scopedDescendantSessionIds(sessionId: rootId)};
-    return _sessionsIdledByDisconnect.contains(threadId) ||
-        _interruptOnTurnStartThreadIds.contains(threadId) ||
-        _sessionService.deferredRootIds.contains(rootId) ||
-        tree.any((sessionId) => _sessionHoldsWork(sessionId: sessionId));
+    return _sessionService.deferredRootIds.contains(rootId) ||
+        tree.any(
+          (sessionId) =>
+              _sessionsIdledByDisconnect.contains(sessionId) ||
+              _interruptOnTurnStartThreadIds.contains(sessionId) ||
+              _sideQuestionsByThread.containsKey(sessionId) ||
+              _sessionHoldsWork(sessionId: sessionId),
+        );
   }
 
   /// [userStop] marks a Stop's interrupts, whose turns end with a stopped row.

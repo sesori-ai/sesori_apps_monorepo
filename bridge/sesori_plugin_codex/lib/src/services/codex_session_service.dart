@@ -5,6 +5,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 import "../codex_config_reader.dart";
 import "../codex_metadata_repository.dart";
+import "../models/codex_background_terminals.dart";
 import "../models/codex_collaboration_mode.dart";
 import "../models/codex_fork_refusal.dart";
 import "../models/codex_replay_tool_disposition.dart";
@@ -83,7 +84,8 @@ class CodexSessionService({
     _modelRepository = null;
     _skillRepository = null;
     _loadedThreads.clear();
-    _releasingThreads.clear();
+    // An unsubscribe still in flight is kept: a resume waits for it to settle
+    // even across a reconnect. The dropped connection fails it promptly.
     _threadModels.clear();
     _announcedSubAgentThreadIds.clear();
     _deletedSubAgentThreadIds.clear();
@@ -966,21 +968,24 @@ class CodexSessionService({
   /// The threads this connection started, resumed or forked and still holds.
   Set<String> get loadedThreadIds => Set.unmodifiable(_loadedThreads);
 
-  Future<bool> hasBackgroundTerminals({required String threadId}) =>
-      _connectedThreadRepository.hasBackgroundTerminals(threadId: threadId);
+  Future<CodexBackgroundTerminals> backgroundTerminals({required String threadId}) =>
+      _connectedThreadRepository.backgroundTerminals(threadId: threadId);
 
   /// Lets go of the loaded [threadId], so Codex unloads it once its own
   /// unload delay passes and other Codex apps can write to it again. The
-  /// next turn resumes it, which subscribes this connection again.
+  /// next turn resumes it, which subscribes this connection again. A failed
+  /// unsubscribe leaves the thread loaded, so a later release retries it.
   Future<void> releaseThread({required String threadId}) async {
-    if (!_loadedThreads.remove(threadId)) return;
-    final release = _connectedThreadRepository
+    final repository = _threadRepository;
+    if (repository == null || !_loadedThreads.remove(threadId)) return;
+    final release = repository
         .unsubscribeThread(threadId: threadId)
         .then<void>(
           (_) {},
           onError: (Object error, StackTrace stackTrace) {
-            // The next turn resumes the thread either way.
             Log.w("[codex] failed to unsubscribe from idle thread $threadId", error, stackTrace);
+            // A dropped connection already lost its subscription.
+            if (identical(_threadRepository, repository)) _loadedThreads.add(threadId);
           },
         );
     _releasingThreads[threadId] = release;
