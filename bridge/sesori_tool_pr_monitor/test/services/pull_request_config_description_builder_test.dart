@@ -28,7 +28,12 @@ void main() {
     expect(
       builder.settingsText(config: withOverride.copyWith(autoMerge: true, idleReminderMinutes: null)),
       "Auto-merge by default: on (sesori/example: off). Reports wait for 2 min of quiet, running CI holds them for "
-      "up to 30 min, and idle reminders are off.",
+      "up to 30 min, and idle reminders are off. Prefixed replies count as answers from the local GitHub account, "
+      "sesori-bot[bot].",
+    );
+    expect(
+      builder.settingsText(config: PullRequestMonitorConfig.defaults.copyWith(replyLogins: ["a[bot]", "octocat"])),
+      endsWith("Prefixed replies count as answers from the local GitHub account, a[bot], octocat."),
     );
   });
 }

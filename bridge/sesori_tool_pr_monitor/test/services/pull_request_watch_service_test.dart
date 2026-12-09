@@ -1110,6 +1110,7 @@ void main() {
       int? quiet,
       int? ciWait,
       PullRequestIdleReminderChange? idle,
+      List<String>? replyLogins,
     }) => h.service.configure(
       askingSessionId: askingSessionId ?? sessionId,
       sessionId: sessionId,
@@ -1118,6 +1119,7 @@ void main() {
         quietMinutes: quiet,
         ciWaitMinutes: ciWait,
         idleReminder: idle,
+        replyLogins: replyLogins,
       ),
     );
 
@@ -1129,6 +1131,7 @@ void main() {
           autoMerge: const PullRequestGlobalAutoMerge(enabled: false),
           quiet: 5,
           idle: const PullRequestIdleRemindersOff(),
+          replyLogins: ["review-app[bot]"],
         ),
         isA<PullRequestConfigApplied>(),
       );
@@ -1136,7 +1139,23 @@ void main() {
 
       h.service = h.build();
       await h.service.resume();
-      expect(config(), PullRequestMonitorConfig.defaults.copyWith(quietMinutes: 5, idleReminderMinutes: null));
+      expect(
+        config(),
+        PullRequestMonitorConfig.defaults.copyWith(
+          quietMinutes: 5,
+          idleReminderMinutes: null,
+          replyLogins: ["review-app[bot]"],
+        ),
+      );
+    });
+
+    test("new reply logins apply to an existing watch from its next poll", () async {
+      await h.watch(sessionId: "s1");
+      expect(h.snapshots.lastReplyLogins, ["sesori-bot[bot]"]);
+
+      await configure(replyLogins: ["review-app[bot]"]);
+      await h.poll();
+      expect(h.snapshots.lastReplyLogins, ["review-app[bot]"]);
     });
 
     test("new timings apply to an existing watch from its next poll", () async {

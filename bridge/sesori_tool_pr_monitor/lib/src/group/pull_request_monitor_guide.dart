@@ -85,7 +85,9 @@ need the current state before the next report arrives.
 - Commit and push a fix **before** replying, so the reply can cite the commit.
 - Reply with `reply_on_pr`, passing `thread_id` for an inline thread and leaving it out for review summaries and PR
   comments. It starts the reply with `$sesoriReplyPrefix`, which tells Sesori the feedback was handled. A reply you
-  post another way must start with that exact prefix.
+  post another way must start with that exact prefix and come from your account or a reply login set with
+  `configure_pr_monitor` (by default the Sesori Bot app, `sesori-bot[bot]`). Unprefixed comments from a reply login
+  are feedback like anyone else's.
 - Reply only once the feedback is handled: "Addressed in <commit>: …" or "Not addressed: <reason>". If work or a
   question remains, finish it or ask the user; never post an interim reply.
 - Resolve a thread only when you addressed it and `get_pr_feedback` marks it bot-only:
@@ -101,7 +103,7 @@ Every report says `Ready: YES` or `Ready: NO`.
 - `NO`: keep working, or call `mark_pr_ready` when inspection shows nothing actionable remains.
 
 Sesori marks a PR ready by itself when CI passes or there is none, the PR is definitely mergeable, and a prefixed
-reply from your account follows the latest feedback. It ignores the unresolved-thread count, stale change requests,
+reply from your account or a reply login follows the latest feedback. It ignores the unresolved-thread count, stale change requests,
 pending reviewers and draft state. A new commit, a new relevant comment or review, a CI regression or a conflict
 withdraws readiness; resolving a thread does not.
 
@@ -133,6 +135,6 @@ is never your job: no `sleep`, delayed commands, cron, background loops, repeate
   about 60 GitHub GraphQL points an hour of the user's 5,000.
 - `unwatch_pr`: stop this session's watch without waiting for the merge, when the user asks. Other sessions watching
   the PR keep theirs.
-- `configure_pr_monitor`: change the auto-merge default (for every repository or one) and the report timings, only
-  when the user asks. Turning auto-merge on asks the user to allow it first.
+- `configure_pr_monitor`: change the auto-merge default (for every repository or one), the report timings and the
+  reply logins, only when the user asks. Turning auto-merge on asks the user to allow it first.
 """;

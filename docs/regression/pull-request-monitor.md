@@ -125,14 +125,16 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
 - `configure_pr_monitor` sets the bridge-wide settings, stored in the group's bridge record and kept across restarts:
   auto-merge by default (off unless changed, with per-repository `owner/repo` overrides a call can set or clear), the
   quiet window (1–60 min, default 2), the CI wait (5–240 min, default 30) and the idle reminder (5–240 min, default
-  25, or 0 for off). A change that turns auto-merge on by default anywhere, including clearing a repository's off
+  25, or 0 for off), and the reply logins (default `sesori-bot[bot]`). A change that turns auto-merge on by default anywhere, including clearing a repository's off
   override while the default is on, asks the calling session's user with an Allow card, unless that session approves
   everything. The call's timings and narrowing changes apply at once. Its root session hears the answer through a
   notice. If the auto-merge settings changed while the card was open, an Allow applies nothing and says so.
   `watch_pr` without `auto_merge` takes the repository override, else the default; watches already running keep
-  their choice, while new timings apply to them from their next poll.
+  their choice, while new timings and reply logins apply to them from their next poll.
 - `reply_on_pr` adds the `[Sesori reply]` prefix once, and a thread reply goes to that thread. A prefixed reply makes
-  its thread or comment count as answered.
+  its thread or comment count as answered when it comes from the local `gh` account or a reply login; matching
+  takes both the REST `name[bot]` and the GraphQL `name` form of an app's login. An unprefixed comment from a reply
+  login is ordinary feedback.
 - Sessions carry their watches (`Session.pullRequestWatches`: repository, number, title, url, the session's
   auto-merge, and a status). The status is `needsYou` with its reasons (CI concluded and failing, a merge conflict,
   review feedback without a `[Sesori reply]`, or ready while no watch auto-merges it), otherwise `ready` when labelled

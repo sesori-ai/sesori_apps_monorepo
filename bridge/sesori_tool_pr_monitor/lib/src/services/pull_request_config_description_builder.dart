@@ -95,9 +95,11 @@ class const PullRequestConfigDescriptionBuilder() {
       final minutes? => "an open PR that stays still for $minutes min gets an idle reminder",
       null => "idle reminders are off",
     };
+    final replyAccounts = ["the local GitHub account", ...config.replyLogins].join(", ");
     return "Auto-merge by default: ${_onOff(enabled: config.autoMerge)}"
         "${overrides.isEmpty ? "" : " (${overrides.join(", ")})"}. Reports wait for ${config.quietMinutes} min of "
-        "quiet, running CI holds them for up to ${config.ciWaitMinutes} min, and $idle.";
+        "quiet, running CI holds them for up to ${config.ciWaitMinutes} min, and $idle. Prefixed replies count as "
+        "answers from $replyAccounts.";
   }
 
   String _scope({required PullRequestAutoMergeDefaultChange change}) => switch (change) {

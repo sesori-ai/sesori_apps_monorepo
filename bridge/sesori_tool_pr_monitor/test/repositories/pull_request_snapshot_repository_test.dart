@@ -8,6 +8,7 @@ import "package:sesori_tool_pr_monitor/src/repositories/pull_request_snapshot_re
 import "package:test/test.dart";
 
 import "../support/fake_command_executor.dart";
+import "../support/pull_request_builders.dart" show readiness;
 
 const _target = PullRequestTarget(owner: "octo-org", repo: "widget", number: 42);
 
@@ -29,7 +30,8 @@ void main() {
       ..enqueueFixture(name: "labels_page_2.json");
   }
 
-  Future<PullRequestSnapshot> fetch() => repository.fetchSnapshot(target: _target, selfLogin: "sesori-dev");
+  Future<PullRequestSnapshot> fetch() =>
+      repository.fetchSnapshot(target: _target, selfLogin: "sesori-dev", replyLogins: const ["sesori-bot[bot]"]);
 
   group("a full poll", () {
     test("follows every overflowing connection with its cursor", () async {
@@ -196,6 +198,121 @@ void main() {
     expect((await fetch()).mergeable, PullRequestMergeable.unknown);
   });
 
+  group("a reply login's replies", () {
+    Map<String, Object?> node({
+      required String id,
+      required String login,
+      required String type,
+      required String body,
+    }) => {
+      "id": id,
+      "author": {"login": login, "__typename": type},
+      "body": body,
+      "createdAt": "2026-11-20T12:00:00Z",
+    };
+    const feedbackAt = "2026-11-20T11:00:00Z";
+
+    /// Fetches a PR whose thread, issue comment and review summary each got
+    /// [reply] after their feedback, and assesses it.
+    Future<(int, bool)> assessAfter({required Map<String, Object?> reply}) async {
+      executor.enqueueStdout(
+        stdout: _pullRequestJson(
+          statusCheckRollup: null,
+          commentsTotal: 2,
+          mergeable: "MERGEABLE",
+          comments: [
+            {...node(id: "IC_feedback", login: "reviewer", type: "User", body: "Rename it."), "createdAt": feedbackAt},
+            {...reply, "id": "IC_reply"},
+          ],
+          threads: [
+            {
+              "id": "T",
+              "isResolved": false,
+              "path": "lib/a.dart",
+              "line": 1,
+              "originalLine": 1,
+              "comments": {
+                "nodes": [
+                  {
+                    ...node(id: "TC_feedback", login: "sesori-bot", type: "Bot", body: "Rename it."),
+                    "createdAt": feedbackAt,
+                  },
+                  {...reply, "id": "TC_reply"},
+                ],
+              },
+            },
+          ],
+        ),
+      );
+      final assessment = readiness.assess(snapshot: await fetch());
+      return (assessment.awaitingThreadReplies, assessment.awaitingUnthreadedReply);
+    }
+
+    test("a prefixed reply from the bot clears threads and unthreaded feedback, in both login forms", () async {
+      for (final (login, type) in [("sesori-bot", "Bot"), ("sesori-bot[bot]", "Bot"), ("Sesori-Bot", "Bot")]) {
+        expect(
+          await assessAfter(
+            reply: node(id: "", login: login, type: type, body: "[Sesori reply] Renamed."),
+          ),
+          (0, false),
+          reason: login,
+        );
+      }
+    });
+
+    test("an unprefixed bot review comment is feedback, not a reply", () async {
+      expect(
+        await assessAfter(
+          reply: node(id: "", login: "sesori-bot", type: "Bot", body: "Looks wrong."),
+        ),
+        (1, true),
+      );
+    });
+
+    test("a prefixed reply from an unknown login is not an answer", () async {
+      expect(
+        await assessAfter(
+          reply: node(id: "", login: "other-bot", type: "Bot", body: "[Sesori reply] Renamed."),
+        ),
+        (1, true),
+      );
+      expect(
+        await assessAfter(
+          reply: node(id: "", login: "sesori-bot", type: "User", body: "[Sesori reply] Renamed."),
+        ),
+        (1, true),
+        reason: "a user named like the app's GraphQL login is someone else",
+      );
+    });
+
+    test("a review summary is answered by the bot's prefixed issue comment and not by its review", () async {
+      Future<bool> summaryAwaits({required String replyBody}) async {
+        executor.enqueueStdout(
+          stdout: _pullRequestJson(
+            statusCheckRollup: null,
+            commentsTotal: 1,
+            mergeable: "MERGEABLE",
+            comments: [node(id: "IC_reply", login: "sesori-bot", type: "Bot", body: replyBody)],
+            reviews: [
+              {
+                "id": "R",
+                "author": {"login": "reviewer", "__typename": "User"},
+                "state": "CHANGES_REQUESTED",
+                "submittedAt": feedbackAt,
+                "body": "Please split this.",
+                "comments": {"totalCount": 0},
+              },
+            ],
+          ),
+        );
+        return readiness.assess(snapshot: await fetch()).awaitingUnthreadedReply;
+      }
+
+      expect(await summaryAwaits(replyBody: "[Sesori reply] Split."), isFalse);
+      expect(await summaryAwaits(replyBody: "Split."), isTrue);
+    });
+  });
+
   group("pagination failures", () {
     test("a repeated cursor fails the poll", () async {
       executor
@@ -285,6 +402,8 @@ String _pullRequestJson({
   required int commentsTotal,
   required List<Map<String, Object?>> comments,
   required String mergeable,
+  List<Map<String, Object?>> threads = const [],
+  List<Map<String, Object?>> reviews = const [],
 }) {
   final emptyPage = {
     "pageInfo": {"hasNextPage": false, "endCursor": null},
@@ -308,8 +427,8 @@ String _pullRequestJson({
             ],
           },
           "reviewRequests": {"nodes": <Object?>[]},
-          "latestReviews": emptyPage,
-          "reviewThreads": emptyPage,
+          "latestReviews": {...emptyPage, "nodes": reviews},
+          "reviewThreads": {...emptyPage, "nodes": threads},
           "comments": {"totalCount": commentsTotal, "nodes": comments},
           "labels": emptyPage,
         },

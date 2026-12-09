@@ -72,7 +72,8 @@ void main() {
       "sesori/example#42 — watching, quiet, last report 0m ago, ready: no\n"
       "This computer polls 1 watched PR once a minute.\n"
       "Auto-merge by default: off. Reports wait for 2 min of quiet, running CI holds them for up to 30 min, and an "
-      "open PR that stays still for 25 min gets an idle reminder.",
+      "open PR that stays still for 25 min gets an idle reminder. Prefixed replies count as answers from the local "
+      "GitHub account, sesori-bot[bot].",
     );
 
     expect(
@@ -245,14 +246,34 @@ void main() {
       {"quiet_minutes": 0},
       {"ci_wait_minutes": 241},
       {"idle_reminder_minutes": 3},
+      {"reply_logins": "sesori-bot[bot]"},
+      {
+        "reply_logins": ["not a login"],
+      },
+      {
+        "reply_logins": [7],
+      },
     ]) {
       await expectLater(configure(invalid), throwsA(isA<InvalidToolArguments>()), reason: "$invalid");
     }
 
     expect(
-      (await configure({"auto_merge": "off", "idle_reminder_minutes": 0, "quiet_minutes": "", "repository": ""})).text,
+      (await configure({
+        "auto_merge": "off",
+        "idle_reminder_minutes": 0,
+        "quiet_minutes": "",
+        "repository": "",
+        "reply_logins": <Object?>[],
+      })).text,
       "Saved. Auto-merge by default: off. Reports wait for 2 min of quiet, running CI holds them for up to 30 min, "
-      "and idle reminders are off.",
+      "and idle reminders are off. Prefixed replies count as answers from the local GitHub account, sesori-bot[bot].",
+      reason: "an empty reply_logins leaves the list unchanged",
+    );
+    expect(
+      (await configure({
+        "reply_logins": [" Review-App[bot] ", "octocat", "octocat"],
+      })).text,
+      endsWith("Prefixed replies count as answers from the local GitHub account, review-app[bot], octocat."),
     );
 
     final waiting = await configure({"auto_merge": "on", "repository": "Sesori/Example"});

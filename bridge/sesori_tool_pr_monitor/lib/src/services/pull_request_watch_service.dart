@@ -117,7 +117,11 @@ class PullRequestWatchService({
         }
         final PullRequestSnapshot fetched;
         try {
-          fetched = await _snapshots.fetchSnapshot(target: target, selfLogin: selfLogin);
+          fetched = await _snapshots.fetchSnapshot(
+            target: target,
+            selfLogin: selfLogin,
+            replyLogins: _config.replyLogins,
+          );
         } on Exception catch (error) {
           return PullRequestFetchFailed(error: error);
         }
@@ -206,7 +210,7 @@ class PullRequestWatchService({
     var needsAllow = false;
     final shown = await _updateConfig(
       update: (config) {
-        final timed = change.timingsAppliedTo(config: config);
+        final timed = change.settingsAppliedTo(config: config);
         if (autoMerge == null) return timed;
         final next = autoMerge.appliedTo(config: timed);
         needsAllow = _widensAutoMerge(from: timed, to: next);
@@ -319,7 +323,11 @@ class PullRequestWatchService({
         if (watch == null) return const PullRequestNotWatched();
         final PullRequestSnapshot fetched;
         try {
-          fetched = await _snapshots.fetchSnapshot(target: runtime.target, selfLogin: await _actions.selfLogin());
+          fetched = await _snapshots.fetchSnapshot(
+            target: runtime.target,
+            selfLogin: await _actions.selfLogin(),
+            replyLogins: _config.replyLogins,
+          );
         } on Exception catch (error) {
           return switch (runtime.snapshot) {
             null => PullRequestReportUnavailable(error: error),
@@ -572,7 +580,11 @@ class PullRequestWatchService({
   /// fetch fails.
   Future<String> feedback({required PullRequestTarget target}) async => _feedback.build(
     target: target,
-    snapshot: await _snapshots.fetchSnapshot(target: target, selfLogin: await _actions.selfLogin()),
+    snapshot: await _snapshots.fetchSnapshot(
+      target: target,
+      selfLogin: await _actions.selfLogin(),
+      replyLogins: _config.replyLogins,
+    ),
   );
 
   /// `reply_on_pr`: posts [body] as the agent's reply and returns its URL.
@@ -625,7 +637,11 @@ class PullRequestWatchService({
     runtime.lastPolledAt = _clock.now();
     final PullRequestSnapshot snapshot;
     try {
-      snapshot = await _snapshots.fetchSnapshot(target: runtime.target, selfLogin: await _actions.selfLogin());
+      snapshot = await _snapshots.fetchSnapshot(
+        target: runtime.target,
+        selfLogin: await _actions.selfLogin(),
+        replyLogins: _config.replyLogins,
+      );
     } on GhCliNotFoundException catch (error) {
       await _stopAll(
         runtime: runtime,
@@ -662,7 +678,11 @@ class PullRequestWatchService({
       runtime.snapshot ??
       await _applySnapshot(
         runtime: runtime,
-        snapshot: await _snapshots.fetchSnapshot(target: runtime.target, selfLogin: await _actions.selfLogin()),
+        snapshot: await _snapshots.fetchSnapshot(
+          target: runtime.target,
+          selfLogin: await _actions.selfLogin(),
+          replyLogins: _config.replyLogins,
+        ),
       );
 
   /// Updates the PR's activity clock and readiness from [snapshot] (spec
