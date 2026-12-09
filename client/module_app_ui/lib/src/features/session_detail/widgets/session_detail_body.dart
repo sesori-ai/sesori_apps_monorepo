@@ -140,6 +140,10 @@ class const SessionDetailBody({
   /// Additional glass-bar actions for a root session. Continuation controls are
   /// shared here; a page frame composes its own header and menu instead.
   required final SessionDetailMenuEntriesBuilder? menuEntriesBuilder,
+
+  /// Whether the transcript offers Fork from here. False on Sesori's chat:
+  /// in 2.0 each agent has one conversation.
+  required final bool offersFork,
 }) extends StatefulWidget {
   @override
   State<SessionDetailBody> createState() => _SessionDetailBodyState();
@@ -1086,6 +1090,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
                 currentPromptId: _currentPromptId,
                 jumpNotifier: _jumpNotifier,
                 onPinchIn: _openPromptsFromPinch,
+                offersFork: widget.offersFork,
               )
             : SessionDetailLoadedView.interactive(
                 projectId: widget.projectId,
@@ -1099,6 +1104,7 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
                 currentPromptId: _currentPromptId,
                 jumpNotifier: _jumpNotifier,
                 onPinchIn: _openPromptsFromPinch,
+                offersFork: widget.offersFork,
               ),
       SessionDetailHarnessUnavailable(
         :final interaction,

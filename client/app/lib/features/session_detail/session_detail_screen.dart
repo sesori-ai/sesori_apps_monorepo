@@ -278,6 +278,8 @@ class const _MobileSessionDetailBody({
             : onBack ??
                   (showLeading ? () => isImperative ? context.pop() : context.goRoute(const AppRoute.home()) : null),
         pageChrome: pageChrome,
+        // Only Sesori's chat sits inside another page, and 2.0 forks nothing.
+        offersFork: pageChrome == null,
         // Audit and read-only views retain read-only inventory without session mutations.
         menuEntriesBuilder: ({required context, required session, required isBusy, required canFork}) {
           final pageEntries = [
