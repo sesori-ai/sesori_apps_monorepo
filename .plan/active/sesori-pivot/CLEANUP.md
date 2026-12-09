@@ -9,7 +9,11 @@ Each entry: what it is, where it lives, and why it is still needed.
 ## Bridge
 
 - Project routes, catalog import and the project glossary: v1.16 apps list and
-  open projects through them.
+  open projects through them. Keep `CatalogImportService` (with `rescanAll`),
+  the session catalog and `SessionRepository.getSessionPage` itself:
+  `list_outside_sessions` reads them. Removable with 1.x: the project routes,
+  the import routes, the project glossary and the `POST /sessions/page`
+  route.
 - Fork, send-to-session, pins, new-session defaults, session search and the
   prompt index: v1.16 session list and composer features. Fork lost its last
   caller in this app in step 28 but v1.16 apps still call it: the

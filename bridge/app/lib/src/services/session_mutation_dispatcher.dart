@@ -121,11 +121,9 @@ class SessionMutationDispatcher({
     required String sessionId,
     required SessionApprovalMode? approvalOverride,
   }) {
-    if (_disposed) return Future.error(StateError("SessionMutationDispatcher is disposed"));
-    return _sessionOperationDispatcher.dispatch(
+    return changeApprovalOverride(
       sessionId: sessionId,
-      operation: SessionOperation.setApprovalOverride,
-      body: () async {
+      change: () async {
         final updated = await _sessionRepository.setApprovalOverride(
           sessionId: sessionId,
           approvalOverride: approvalOverride,
@@ -136,8 +134,27 @@ class SessionMutationDispatcher({
             message: "session $sessionId was not found",
           );
         }
-        _mutationsController.add(SessionApprovalOverrideUpdated(session: updated));
-        return updated;
+        return (session: updated, result: updated);
+      },
+    );
+  }
+
+  /// Runs [change] under the session's lock, then announces the session it
+  /// returns as an approval-override update. [change] checks what must still
+  /// hold and stores the override together with what goes with it, so a
+  /// change that has to commit with other rows still reaches every client.
+  Future<T> changeApprovalOverride<T>({
+    required String sessionId,
+    required Future<({Session session, T result})> Function() change,
+  }) {
+    if (_disposed) return Future.error(StateError("SessionMutationDispatcher is disposed"));
+    return _sessionOperationDispatcher.dispatch(
+      sessionId: sessionId,
+      operation: SessionOperation.setApprovalOverride,
+      body: () async {
+        final (:session, :result) = await change();
+        _mutationsController.add(SessionApprovalOverrideUpdated(session: session));
+        return result;
       },
     );
   }
