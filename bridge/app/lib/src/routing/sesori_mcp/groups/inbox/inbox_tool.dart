@@ -23,12 +23,12 @@ enum InboxTool({
         "come back to you later as a Sesori notice. The user may submit with some questions unanswered. Until "
         "the user opens the page you can add questions with add_to_question_page, so collect related questions "
         "on one page instead of filing several. The page has the same sections, images, question kinds and "
-        "limits as send_page. Only urgent pages notify the user's phone. Sesori only.",
+        "limits as send_page. $pageWritingGuide Only urgent pages notify the user's phone. Sesori only.",
     inputSchema: {
       "type": "object",
       "properties": {
         "title": {"type": "string"},
-        "intro": {"type": "string", "description": "Markdown under the title."},
+        "intro": pageIntroSchema,
         "sections": {"type": "array", "items": pageSectionSchema},
         "priority": _prioritySchema,
         "for_agent": _forAgentSchema,
@@ -51,7 +51,8 @@ enum InboxTool({
     description:
         "Add sections and questions to a waiting question page. Refused once the user has opened or answered "
         "it; then file a new page. The limits count the whole page, and question ids stay unique across it. "
-        "Find ids with list_question_pages. Sesori only.",
+        "Find ids with list_question_pages. Write as for file_question_page: short sections, bullets over "
+        "paragraphs, one idea per option description. Sesori only.",
     inputSchema: {
       "type": "object",
       "properties": {

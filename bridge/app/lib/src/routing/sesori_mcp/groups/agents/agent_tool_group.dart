@@ -6,6 +6,7 @@ import "../../../../repositories/models/sesori_tool_group_ids.dart";
 import "../../../../services/sesori_agent_service.dart";
 import "../../models/sesori_mcp_tool_arguments.dart";
 import "agent_tool.dart";
+import "sesori_playbook.dart";
 
 /// The roster of a profile: its orchestrator starts, lists and resumes
 /// agents, an agent pauses itself, and both read their brief.
@@ -111,6 +112,7 @@ class AgentToolGroup({required final SesoriAgentService _agents}) implements Ses
           "You are ${member.name}${member.label == null ? "" : " (${member.label})"}, one of Sesori's long-lived "
               "agents. Sesori, the user's orchestrator, gives you your work.",
       },
+      if (member.role == SesoriAgentRole.orchestrator) sesoriPlaybook,
       if (member.pause case final pause?) "You are paused (${pause.reason}). Do nothing until Sesori resumes you.",
       if (instructions == null) "You have no instructions yet." else "Your instructions:\n\n$instructions",
       brief.skillIndex ?? "You have no skills yet.",

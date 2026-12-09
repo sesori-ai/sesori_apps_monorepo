@@ -1991,6 +1991,47 @@ void main() {
       expect(find.textContaining("SEO · Dropped 4.", findRichText: true), findsNothing);
     });
 
+    testWidgets("in Sesori's chat, a talk with a recipient not yet known opens in place", (tester) async {
+      final opened = <String>[];
+      await tester.pumpWidget(
+        SesoriAgentLinks(
+          openAgentMessages: ({required agentId, required agentName}) => opened.add(agentId),
+          child: _SessionDetailMessageListHarness(
+            initialMessages: [
+              sesoriRow("seo", notice: fromAgent("SEO", count: 1), parts: [text("seo", "Dropped 4.")]),
+              sesoriRow(
+                "turn",
+                notice: null,
+                parts: const [
+                  MessagePart.tool(
+                    id: "ask",
+                    sessionID: "session-1",
+                    messageID: "turn",
+                    tool: "mcp__sesori_bridge__message_agent",
+                    state: ToolState(
+                      status: ToolStatus.running,
+                      title: null,
+                      shellCommand: null,
+                      output: null,
+                      error: null,
+                    ),
+                    sesoriTool: "message_agent",
+                    sesoriDetail: null,
+                  ),
+                ],
+              ),
+            ],
+            initialStreamingText: const {},
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.byKey(AgentTalkRow.openKey), findsNothing);
+      expect(find.byKey(AgentTalkRow.toggleKey), findsOneWidget);
+      expect(opened, isEmpty);
+    });
+
     testWidgets("in Sesori's chat, a talk with several agents opens in place with a link to each", (tester) async {
       final opened = <String>[];
       await tester.pumpWidget(

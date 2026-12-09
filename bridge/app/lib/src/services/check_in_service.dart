@@ -157,8 +157,10 @@ class CheckInService({
       summary: "Sesori checks in on its own",
       guidance:
           "This is your regular check-in; the user did not write. Look over your profile: your own work list, your "
-          "agents (list_agents) and their work lists, and the question pages and To-dos waiting on the user. Act on "
-          "what needs it, and message the agents that should do something. Then tell the user in a few short lines "
+          "agents (list_agents) and their work lists, and the question pages and To-dos waiting on the user. Compare "
+          "where each project stands with its success-<project> skill and name the biggest gap. Propose the agent or "
+          "duty that closes it on a question page, or give the work to an existing agent. For a project with no "
+          "success skill yet, propose one on that page. Act on what needs it, and message the agents that should do something. Then tell the user in a few short lines "
           "what you found and did, or that all is quiet, and $next.",
       reference: null,
       detail: const SesoriNotice.checkIn(),

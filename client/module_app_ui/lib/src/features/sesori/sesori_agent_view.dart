@@ -11,6 +11,7 @@ import "package:theme_prego/module_prego.dart";
 import "../../extensions/build_context_x.dart";
 import "../session_list/session_list_headings.dart";
 import "sesori_agent_parts.dart";
+import "sesori_collapsible_markdown.dart";
 import "sesori_status_view.dart";
 
 /// An agent's page, read-only: what it and Sesori said to each other, its
@@ -381,7 +382,11 @@ class const _SkillsTab({required final AgentDetailLoaded loaded}) extends Statel
               borderRadius: BorderRadius.circular(PregoRadius.x2l),
               border: Border.all(color: prego.colors.borderSecondary),
             ),
-            child: SesoriAgentMarkdown(data: instructions),
+            child: SesoriCollapsibleMarkdown(
+              key: const ValueKey("sesori-agent-instructions"),
+              data: instructions,
+              fadeColor: prego.colors.bgSurface3,
+            ),
           ),
         ],
         if (own.isNotEmpty) ...[
@@ -445,7 +450,8 @@ class const _SkillRows({
             showPregoBottomSheet<void>(
               context: context,
               title: skill.name,
-              builder: (_) => SesoriAgentMarkdown(data: skill.text),
+              builder: (sheetContext) =>
+                  SesoriCollapsibleMarkdown(data: skill.text, fadeColor: sheetContext.prego.colors.bgSecondary),
             ),
           ),
         ),

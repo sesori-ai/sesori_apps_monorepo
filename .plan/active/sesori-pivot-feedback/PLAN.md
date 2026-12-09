@@ -13,13 +13,17 @@ These are the user's first impressions from testing 2.0:
    agents, duties and work that get there.
 2. On first run, Sesori should read the computer's past agent sessions, build a light index of what the user does,
    then ask questions and make suggestions right away.
-3. The agent page's Talk tab was unclear, and the user could not find the Sesori↔agent conversation. On hold until
-   the user answers the question page Sesori filed.
+3. The agent page's Talk tab was unclear, and the user could not find the Sesori↔agent conversation. The user has
+   answered; step 5 holds the scope.
 4. The Skills tab shows too much: show the first lines of instructions and skill bodies, with "Show all".
 5. Sesori should be able to modify or dismiss question pages it has already sent.
 6. Question pages read like "a big blob of text, a single big paragraph with very little formatting".
 7. 2.0 dropped the `/pull-requests` screen with no replacement. Show watched PRs again, without surfacing them to
    people who don't use Sesori for programming.
+8. The user can't reject a whole page from the inbox. Session pages in 1.x have this as "Dismiss page", but inbox pages
+   don't.
+9. The inbox's answered items are too prominent, and settled pages and To-dos stop at the newest 50
+   (`InboxService.settledLimit`), with no way to reach older ones.
 
 ## Current behavior
 
@@ -151,20 +155,56 @@ description (`question_page_question.dart` ~l.326, into the Prego option widget)
   - an answered page is refused.
 - New tool `dismiss_question_page`:
   - withdraws an unanswered page with a short reason;
-  - the page settles as dismissed and appears in Answered/history with that reason.
-  - This brings back a `dismissed` status, which step 11 of the pivot left out because nothing dismissed pages.
+  - the page settles as `withdrawn` and appears in Answered/history with that reason.
+  - This adds the settled statuses `withdrawn` and `rejected` (item 8), which step 11 of the pivot left out because nothing dismissed pages.
 - Both appear in the tool descriptions and in the playbook: when a page goes stale, or the user answered in chat,
   update or dismiss it rather than leaving it.
-- Wire: the inbox page summary gains the updated mark and the dismissed status with its reason. 2.0 is unreleased,
+- Wire: the inbox page summary gains the updated mark and the `withdrawn` and `rejected` statuses with their reason or note. 2.0 is unreleased,
   so there is no compatibility code.
-- Schema change for the dismissed reason and the updated timestamp.
+- Schema change for the withdraw reason or reject note and the updated timestamp.
+- **Item 8 (bridge side): the user rejects a page.**
+  - The inbox submit path accepts a reject with an optional note. No answers are applied.
+  - The page settles as `rejected`.
+  - Sesori gets a `rejected` notice carrying the note. The notice text and the page tool descriptions say: act on
+    none of the page's questions, follow up in chat if there is a note, otherwise treat it as "not now".
+  - It reuses the 1.x session-page dismiss behavior (`PendingPageCubit.dismiss`) and its route shape where they fit.
+  - Status names keep the two actions apart: Sesori's withdrawal is `withdrawn`, the user's reject is `rejected`.
+    Item 5's "dismissed" status is named `withdrawn`.
+- The step may split into 7.a (update and withdraw) and 7.b (reject) to keep PRs reviewable.
 
 ### 8. ⚙️ Update and dismiss sent question pages: app
 
 - Questions tab: an "Updated" mark on a page Sesori changed.
-- Answered: a dismissed page shows "Withdrawn · <reason>".
-- An open page that gets updated or dismissed reloads or closes with a note on the next lookup. It is not live,
+- Answered: a withdrawn page shows "Withdrawn · <reason>".
+- An open page that gets updated or withdrawn reloads or closes with a note on the next lookup. It is not live,
   matching how step 21 handles a page settled elsewhere.
+- **Item 8 (screen side):**
+  - `InboxQuestionPageSource` turns on `canDismiss`, which step 21 left off.
+  - The menu action is labelled **Reject page** and has an optional note field. Session pages get the same label
+    and note, so both read alike.
+  - The confirm-on-discard behavior is kept.
+  - Answered and history show "Rejected" with the note.
+- May split into 8.a and 8.b alongside step 7.
+
+### 8.c ⚙️ Inbox paging: bridge (item 9)
+
+- `/inbox` (or a sibling route) takes an optional cursor over the settled items (`settledAt` plus id) and a page
+  size.
+- The first page is 20 settled pages and 20 settled To-dos, with "older" cursors in the response.
+- A request without paging parameters keeps today's newest-50 answer, so a client that doesn't page is unaffected.
+- The response carries the total settled count for the "Answered · N" header.
+- No schema change beyond an index on `settledAt`, if one is missing.
+
+### 8.d ⚙️ Answered collapsed and paged: app (item 9)
+
+Stacks after pivot step 23, which is changing `sesori_inbox_views.dart`.
+
+- The Answered section is collapsed by default as "Answered · N ›". Its open/closed state persists per profile.
+- Expanded rows are quieter than waiting ones: muted, no priority color, and an outcome tag (Answered / Rejected /
+  Withdrawn, from steps 7–8).
+- "Show older" loads the next page. Settled To-dos work the same way.
+- Waiting items are unchanged.
+- Phone first. The desktop panel reuses these views after step 23; a desktop-only gap goes to step 10.
 
 ### 9. ⚙️ PRs on the phone (item 7)
 
@@ -190,9 +230,9 @@ Depends on pivot step 23 merging. The same PRs entry and Work-tab section go in 
 
 - Update `docs/regression/sesori-mcp.md` with the first-run reading, the page update and dismiss tools, and the
   question-page writing guidance.
-- Add the Skills tab's collapse, the page rendering, the Updated and Withdrawn marks and the PRs screens to whichever
-  2.0 phone-screen regression doc exists by then. If none exists (the pivot's step 32 creates them), record them in
-  this plan's notes for step 32.
+- Add the Skills tab's collapse, the Messages tab and the chat folds that open it, the page rendering, the Updated
+  and Withdrawn marks and the PRs screens to whichever 2.0 phone-screen regression doc exists by then. If none
+  exists (the pivot's step 32 creates them), record them in this plan's notes for step 32.
 
 ### 12. 🌱 Verify and retire
 
@@ -210,6 +250,10 @@ Run the matrix below, record the results, and move the plan to `.plan/completed/
   - A forced check-in names a gap against a success skill.
 - **Skills tab:** a headless iOS simulator only (assigned device), with long instructions, a long skill body and
   short text.
+- **Messages tab:** on the iOS simulator, Sesori's chat:
+  - a one-agent fold opens that agent's page on Messages, under its subtitle;
+  - a several-agent fold opens in place with one link per agent;
+  - an ordinary session's fold still opens in place.
 - **Question pages:** on the iOS simulator, the reproduced page, before and after.
 - **Update and dismiss, live:** Sesori updates an opened page, then dismisses another one. The app shows Updated and
   Withdrawn.
@@ -223,7 +267,7 @@ Run the matrix below, record the results, and move the plan to `.plan/completed/
 
 - Steps 2–4: no new state, no wire change, no schema change. Steps 3–4 are prompt text, and step 2 adds one
   widget's local expanded flag.
-- Step 7: a dismissed status, its reason and an updated timestamp on the page row (persisted). These are the minimum
+- Step 7: the withdrawn and rejected statuses, a reason or note and an updated timestamp on the page row (persisted). These are the minimum
   for the user's ask.
 - Step 9: no new storage. It filters existing watches by the profile's sessions.
 - Deliberately not added:

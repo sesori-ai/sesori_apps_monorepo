@@ -9460,6 +9460,18 @@ abstract class AppLocalizations {
   /// **'Instructions'**
   String get sesoriSkillsInstructions;
 
+  /// Expands an agent's instructions or a skill's text in place, when only its first lines show.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all'**
+  String get sesoriShowAll;
+
+  /// Collapses an agent's expanded instructions or skill text back to its first lines.
+  ///
+  /// In en, this message translates to:
+  /// **'Show less'**
+  String get sesoriShowLess;
+
   /// Heading over an agent's own skills.
   ///
   /// In en, this message translates to:

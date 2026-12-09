@@ -10,7 +10,7 @@ import "transcript_live_row.dart";
 
 /// The transcript's folded line for a run of messages between Sesori and its
 /// agents: "Sesori talked with SEO and Billing · 5 messages", a step row like
-/// a tool's. In Sesori's chat, a talk with one agent opens that agent's
+/// a tool's. In Sesori's chat, a talk with one known agent opens that agent's
 /// Messages tab. Otherwise a tap eases the messages open in place below it,
 /// one line each, led by who said it, and in Sesori's chat each agent's
 /// Messages tab is a link at the end.
@@ -37,7 +37,10 @@ class const AgentTalkRow({super.key, required final TranscriptAgentTalkBlock tal
       color: null,
       trailing: null,
     );
-    if ((links, agents) case (final links?, [final agent])) {
+    // A message whose recipient the bridge hasn't named yet may be to another
+    // agent, so such a talk keeps opening in place.
+    final knowsEveryRecipient = talk.lines.every((line) => line is! AgentTalkFromSesori || line.message != null);
+    if ((links, agents) case (final links?, [final agent]) when knowsEveryRecipient) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: TranscriptStepRow.stepGap),
         child: _LinkRow(
@@ -114,20 +117,23 @@ class const AgentTalkRow({super.key, required final TranscriptAgentTalkBlock tal
 class const _LinkRow({super.key, required final VoidCallback onTap, required final Widget child})
     extends StatelessWidget {
   @override
-  Widget build(BuildContext context) => Material(
-    type: MaterialType.transparency,
-    child: InkWell(
-      mouseCursor: WidgetStateMouseCursor.clickable,
-      borderRadius: BorderRadius.circular(PregoRadius.xs),
-      onTap: onTap,
-      // A button's minimum tap target, which the step row already has.
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 44),
-        child: Row(
-          children: [
-            Expanded(child: child),
-            Icon(TablerRegular.chevron_right, size: PregoIconSize.md, color: context.prego.colors.textSecondary),
-          ],
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    child: Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        mouseCursor: WidgetStateMouseCursor.clickable,
+        borderRadius: BorderRadius.circular(PregoRadius.xs),
+        onTap: onTap,
+        // A button's minimum tap target, which the step row already has.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Row(
+            children: [
+              Expanded(child: child),
+              Icon(TablerRegular.chevron_right, size: PregoIconSize.md, color: context.prego.colors.textSecondary),
+            ],
+          ),
         ),
       ),
     ),
