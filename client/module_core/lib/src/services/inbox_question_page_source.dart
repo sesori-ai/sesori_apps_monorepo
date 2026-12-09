@@ -7,9 +7,10 @@ import "../repositories/inbox_repository.dart";
 import "question_page_source.dart";
 
 /// Page [pageId] in profile [profileId]'s Questions. Opening it stops Sesori
-/// adding questions to it, and any subset of its answers may be sent. Nothing
-/// dismisses it, and a page answered on another surface shows once a submit
-/// here is refused or the page is looked up again.
+/// adding questions to it, and any subset of its answers may be sent. This
+/// surface does not dismiss it yet, and a page settled elsewhere (answered,
+/// rejected, or withdrawn by Sesori) shows once a submit here is refused or
+/// the page is looked up again.
 @injectable
 class InboxQuestionPageSource({
   required final InboxRepository _repository,
@@ -52,8 +53,9 @@ class InboxQuestionPageSource({
     ),
     // Withdrawn by Sesori or rejected by the user: either way nothing is left
     // to answer. Step 8 of sesori-pivot-feedback gives each its own note.
-    SesoriInboxPage(state: SesoriInboxPageWithdrawn() || SesoriInboxPageRejected(), :final page) =>
-      PageLookupDismissed(page: page),
+    SesoriInboxPage(state: SesoriInboxPageWithdrawn() || SesoriInboxPageRejected(), :final page) => PageLookupDismissed(
+      page: page,
+    ),
     SesoriInboxPage(state: SesoriInboxPageUnknown()) => const PageLookupUnknown(),
   };
 

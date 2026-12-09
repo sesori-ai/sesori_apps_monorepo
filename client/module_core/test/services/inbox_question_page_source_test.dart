@@ -102,6 +102,16 @@ void main() {
     expect(await source.lookup(), const PageLookupResponse.pending(page: frozen));
   });
 
+  test("shows a page Sesori withdrew or the user rejected as dismissed", () async {
+    for (final state in const [
+      SesoriInboxPageState.withdrawn(reason: "Answered in chat", settledAt: 3),
+      SesoriInboxPageState.rejected(note: null, settledAt: 3),
+    ]) {
+      inboxHas(pages: [_entry(openedAt: 2, state: state)]);
+      expect(await source.lookup(), const PageLookupResponse.dismissed(page: _page));
+    }
+  });
+
   test("shows an answered page with its answers, and a page no longer listed as missing", () async {
     const answers = [
       PageAnswer(
@@ -114,7 +124,6 @@ void main() {
       pages: [
         _entry(
           openedAt: 2,
-          updatedAt: null,
           state: const SesoriInboxPageState.answered(answers: answers, note: "Go", settledAt: 3),
         ),
       ],
