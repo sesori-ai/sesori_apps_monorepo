@@ -55,7 +55,11 @@ stored or sent to the bridge.
   soft page-coloured halo shows only while rows slide under the compacted
   bubble, and the pin line never clips it. The halo hugs the bubble: it has
   the bubble's width and corner radius, grown by its own spread and blur, and
-  never spans the row, so the rows beside it stay in view. Under a pointer the
+  never spans the row, so the rows beside it stay in view. Product decision
+  (user, 2026-12-09): no full-width band, scrim or other occlusion behind the
+  pin, however soft. Reply text showing beside the pinned bubble is the
+  accepted trade-off. Two such bands were already rejected and removed:
+  4ab7274040, and the band from #3110, removed in #3120. Under a pointer the
   pin compacts to the same three lines, an attached image included, and keeps
   the same halo; the rows also fade out over the top edge's first 10 pixels, where the
   desktop header cuts them. The next user message, never an
