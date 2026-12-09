@@ -10,9 +10,8 @@ void manageComputers({required BuildContext context}) {
   context.pushRoute(const AppRoute.settingsComputers());
 }
 
-/// The page for a computer that is not connected, on the home and in
-/// Archived: setup onboarding before any bridge is registered, otherwise the
-/// offline flow. "Need help?" closes it in the space left below: pinned to the
+/// Sesori's home while no computer is connected: setup onboarding before any
+/// bridge is registered, otherwise the offline flow. "Need help?" closes it in the space left below: pinned to the
 /// bottom while the body is shorter than the viewport, and right after it once
 /// the body grows taller, so it never covers the body.
 class const DisconnectedComputerSlivers({super.key, required final ProjectListBridgeDisconnected state})

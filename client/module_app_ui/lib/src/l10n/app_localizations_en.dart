@@ -4645,7 +4645,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sesoriConnectingBody =>
-      'Sesori opens once your computer is connected. Not set up yet? Open sessions to connect it.';
+      'Sesori opens once your computer is connected. If it can\'t connect, this page shows how to set it up or bring it back.';
 
   @override
   String get sesoriUpdateTitle => 'Update Sesori on this computer';

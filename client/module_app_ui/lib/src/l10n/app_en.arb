@@ -2928,7 +2928,7 @@
   "sesoriTodoOutcomeWithdrawn": "Withdrawn by Sesori · {reason}",
   "@sesoriTodoOutcomeWithdrawn": {"description": "A To-do Sesori took back, with its reason.", "placeholders": {"reason": {"type": "String"}}},
   "sesoriConnecting": "Waiting for your computer…",
-  "sesoriConnectingBody": "Sesori opens once your computer is connected. Not set up yet? Open sessions to connect it.",
+  "sesoriConnectingBody": "Sesori opens once your computer is connected. If it can't connect, this page shows how to set it up or bring it back.",
   "sesoriUpdateTitle": "Update Sesori on this computer",
   "sesoriUpdateBody": "This computer runs Sesori {version}. Sesori's chat needs version 2.0 or newer.",
   "@sesoriUpdateBody": {"placeholders": {"version": {"type": "String"}}},

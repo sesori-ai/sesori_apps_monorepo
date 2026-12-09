@@ -4,9 +4,9 @@ import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_desktop_core/sesori_desktop_core.dart";
 import "package:theme_prego/module_prego.dart";
 
-import "../../core/widgets/desktop_page_toolbar.dart";
-
 /// Optional local-computer guidance; never blocks the home pane or remote work.
+/// Docked under Sesori's page while a computer is connected, and at the top of
+/// the lost-bridge pane otherwise.
 class const DesktopFileAccessCard({super.key}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -14,13 +14,8 @@ class const DesktopFileAccessCard({super.key}) extends StatelessWidget {
     final cubit = context.read<FileAccessCubit>();
     final loc = context.loc;
     return Padding(
-      // Clear of the top band, where the title line's controls sit.
-      padding: const EdgeInsetsDirectional.fromSTEB(
-        PregoSpacing.xl,
-        DesktopPageToolbar.height,
-        PregoSpacing.xl,
-        PregoSpacing.xl,
-      ),
+      // Both places it shows already sit under Sesori's toolbar.
+      padding: const EdgeInsets.all(PregoSpacing.xl),
       child: DecoratedBox(
         key: const Key("desktop-file-access-card"),
         decoration: BoxDecoration(

@@ -29,6 +29,7 @@ void main() {
   late _MockAgentDetailCubit agent;
   late _MockSesoriPullRequestsCubit pullRequests;
   late _MockProjectListCubit projectList;
+  late _MockFileAccessCubit fileAccess;
   late StreamController<SesoriHomeState> homeStates;
   late Map<String, bool> chatVisible;
 
@@ -115,6 +116,12 @@ void main() {
       const Stream<ProjectListState>.empty(),
       initialState: const ProjectListState.loaded(projects: []),
     );
+    fileAccess = _MockFileAccessCubit();
+    whenListen(
+      fileAccess,
+      const Stream<FileAccessState>.empty(),
+      initialState: const FileAccessState(status: FileAccessStatus.unsupported, dismissed: false),
+    );
   });
 
   Future<void> pumpPage(
@@ -142,6 +149,7 @@ void main() {
             BlocProvider<InboxCubit>.value(value: inbox),
             BlocProvider<SesoriPullRequestsCubit>.value(value: pullRequests),
             BlocProvider<ProjectListCubit>.value(value: projectList),
+            BlocProvider<FileAccessCubit>.value(value: fileAccess),
             ...extraProviders,
           ],
           child: DesktopSesoriView(
@@ -224,12 +232,6 @@ void main() {
       );
       final bridgeControl = _MockBridgeControlCubit();
       whenListen(bridgeControl, const Stream<BridgeControlState>.empty(), initialState: _bridgeControlState);
-      final fileAccess = _MockFileAccessCubit();
-      whenListen(
-        fileAccess,
-        const Stream<FileAccessState>.empty(),
-        initialState: const FileAccessState(status: FileAccessStatus.unsupported, dismissed: false),
-      );
       final startup = _MockLocalBridgeStartupCubit();
       whenListen(startup, const Stream<LocalBridgeStartupState>.empty(), initialState: LocalBridgeStartupState.settled);
       final identity = _MockBridgeIdentityCubit();
@@ -248,7 +250,6 @@ void main() {
         tester,
         extraProviders: [
           BlocProvider<BridgeControlCubit>.value(value: bridgeControl),
-          BlocProvider<FileAccessCubit>.value(value: fileAccess),
           BlocProvider<LocalBridgeStartupCubit>.value(value: startup),
           BlocProvider<BridgeIdentityCubit>.value(value: identity),
           BlocProvider<ComputerSwitcherCubit>.value(value: computers),
@@ -258,6 +259,36 @@ void main() {
       expect(find.byType(DesktopDisconnectedPane), findsOneWidget);
       expect(find.text("Start the bridge"), findsOneWidget);
       expect(chat, findsNothing);
+    });
+  }
+
+  testWidgets("asks for Full Disk Access under the connected chat, below the page rather than over it", (
+    tester,
+  ) async {
+    whenListen(
+      fileAccess,
+      const Stream<FileAccessState>.empty(),
+      initialState: const FileAccessState(status: FileAccessStatus.denied, dismissed: false),
+    );
+    await pumpPage(tester);
+
+    final card = find.byKey(const Key("desktop-file-access-card"));
+    expect(card, findsOneWidget);
+    expect(find.text("Open System Settings"), findsOneWidget);
+    // Docked: the chat ends where the card's band starts, so the composer stays clear.
+    expect(tester.getRect(chat).bottom, lessThanOrEqualTo(tester.getRect(card).top));
+  });
+
+  for (final (name, state) in [
+    ("access is granted", const FileAccessState(status: FileAccessStatus.granted, dismissed: false)),
+    ("the user said not now", const FileAccessState(status: FileAccessStatus.denied, dismissed: true)),
+  ]) {
+    testWidgets("leaves the connected chat the whole page once $name", (tester) async {
+      whenListen(fileAccess, const Stream<FileAccessState>.empty(), initialState: state);
+      await pumpPage(tester);
+
+      expect(find.byKey(const Key("desktop-file-access-card")), findsNothing);
+      expect(tester.getRect(chat).bottom, 800);
     });
   }
 
