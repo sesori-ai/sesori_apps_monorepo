@@ -11,6 +11,7 @@ import "../foundation/auth_backend_url.dart";
 import "models/app_client_status_response.dart";
 import "models/generate_session_metadata_response.dart";
 import "models/project_glossary_response.dart";
+import "models/record_first_session_request.dart";
 
 class SesoriServerApiException({
   required final String method,
@@ -90,6 +91,24 @@ class SesoriServerApi({
     return _parseSessionMetadata(uri: uri, response: retryResponse);
   }
 
+  /// Records the account's first-session activation milestone. The server
+  /// keeps the earliest time, so a repeated call is harmless.
+  Future<void> recordFirstSession({
+    required RecordFirstSessionRequest request,
+    required AbortSignal abortSignal,
+  }) async {
+    final uri = Uri.parse("$_authBackendUrl/sessions/first-session");
+    final response = await _sendAuthorizedRequest(
+      method: "POST",
+      uri: uri,
+      body: jsonEncode(request.toJson()),
+      abortSignal: abortSignal,
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw SesoriServerApiException(method: "POST", statusCode: response.statusCode, uri: uri);
+    }
+  }
+
   Future<ProjectGlossaryWordsResponse> getProjectGlossary({
     required ProjectGlossaryKey projectKey,
     required AbortSignal abortSignal,
@@ -97,7 +116,7 @@ class SesoriServerApi({
     final uri = Uri.parse("$_authBackendUrl/voice/glossary").replace(
       queryParameters: {"projectKey": projectKey.value},
     );
-    final response = await _sendProjectGlossaryRequest(
+    final response = await _sendAuthorizedRequest(
       method: "GET",
       uri: uri,
       body: null,
@@ -116,7 +135,7 @@ class SesoriServerApi({
     required AbortSignal abortSignal,
   }) async {
     final uri = Uri.parse("$_authBackendUrl/voice/glossary");
-    final response = await _sendProjectGlossaryRequest(
+    final response = await _sendAuthorizedRequest(
       method: "POST",
       uri: uri,
       body: jsonEncode(request.toJson()),
@@ -135,7 +154,7 @@ class SesoriServerApi({
     required AbortSignal abortSignal,
   }) async {
     final uri = Uri.parse("$_authBackendUrl/voice/glossary");
-    final response = await _sendProjectGlossaryRequest(
+    final response = await _sendAuthorizedRequest(
       method: "DELETE",
       uri: uri,
       body: jsonEncode(request.toJson()),
@@ -209,13 +228,13 @@ class SesoriServerApi({
     if (abortSignal.isAborted) throw http.RequestAbortedException(uri);
   }
 
-  Future<http.Response> _sendProjectGlossaryRequest({
+  Future<http.Response> _sendAuthorizedRequest({
     required String method,
     required Uri uri,
     required String? body,
     required AbortSignal abortSignal,
   }) async {
-    final response = await _sendProjectGlossaryAttempt(
+    final response = await _sendAuthorizedAttempt(
       method: method,
       uri: uri,
       body: body,
@@ -224,7 +243,7 @@ class SesoriServerApi({
     );
     if (response.statusCode != 401) return response;
 
-    return await _sendProjectGlossaryAttempt(
+    return await _sendAuthorizedAttempt(
       method: method,
       uri: uri,
       body: body,
@@ -233,7 +252,7 @@ class SesoriServerApi({
     );
   }
 
-  Future<http.Response> _sendProjectGlossaryAttempt({
+  Future<http.Response> _sendAuthorizedAttempt({
     required String method,
     required Uri uri,
     required String? body,

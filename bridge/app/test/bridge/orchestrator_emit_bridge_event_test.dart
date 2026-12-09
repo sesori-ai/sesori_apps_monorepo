@@ -32,6 +32,7 @@ import "package:test/test.dart";
 
 import "../helpers/fake_control_channel_client.dart";
 import "../helpers/fake_process_runner.dart";
+import "../helpers/first_session_milestone_test_support.dart";
 import "../helpers/plugin_lifecycle_test_support.dart";
 import "../helpers/plugin_runtime_test_support.dart";
 import "../helpers/sesori_roster_test_support.dart";
@@ -2106,6 +2107,7 @@ class const _OrchestratorHarness({
       skillBundles: temporarySkillBundles(),
       sesoriProfiles: await loadTestSesoriProfiles(database: database),
       sesoriAgents: await loadTestSesoriAgents(database: database),
+      firstSessionMilestones: temporaryFirstSessionMilestoneStorage(),
       reconnectBackoff: ReconnectBackoffPolicy.standard,
     ).create();
     final runtime = BridgeRuntime(

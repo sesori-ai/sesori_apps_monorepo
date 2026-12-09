@@ -22,6 +22,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
 import "../helpers/fakes/fake_bridge_plugin.dart";
+import "../helpers/first_session_milestone_test_support.dart";
 import "../helpers/plugin_lifecycle_test_support.dart";
 import "../helpers/sesori_roster_test_support.dart";
 import "../helpers/skill_bundle_test_support.dart";
@@ -81,6 +82,7 @@ Future<_DebugServerHarness> _createDebugServerHarness({
     skillBundles: temporarySkillBundles(),
     sesoriProfiles: await loadTestSesoriProfiles(database: db),
     sesoriAgents: await loadTestSesoriAgents(database: db),
+    firstSessionMilestones: temporaryFirstSessionMilestoneStorage(),
     reconnectBackoff: ReconnectBackoffPolicy.standard,
   ).create();
   final runtime = BridgeRuntime(
