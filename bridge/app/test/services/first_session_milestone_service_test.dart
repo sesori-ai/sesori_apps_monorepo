@@ -2,90 +2,69 @@ import "dart:async";
 
 import "package:sesori_bridge/src/api/models/record_first_session_request.dart";
 import "package:sesori_bridge/src/api/sesori_server_api.dart";
-import "package:sesori_bridge/src/repositories/first_session_milestone_repository.dart";
 import "package:sesori_bridge/src/services/first_session_milestone_service.dart";
 import "package:test/test.dart";
 
 import "../helpers/first_session_milestone_test_support.dart";
-import "../helpers/test_helpers.dart";
-
-const _authBackendUrl = "https://auth.example.test";
 
 void main() {
   late FakeFirstSessionServerApi api;
-  late FirstSessionMilestoneRepository repository;
-
-  FirstSessionMilestoneService buildService({String userId = "user-1", String? bridgeId = "bridge-1"}) {
-    return FirstSessionMilestoneService(
-      repository: repository,
-      tokenRefresher: FakeTokenRefresher(token: unsignedJwt(userId: userId)),
-      bridgeIdProvider: FixedBridgeIdProvider(bridgeId),
-      authBackendUrl: _authBackendUrl,
-    );
-  }
+  late SwitchableTokenRefresher tokens;
+  late FirstSessionMilestoneService service;
 
   setUp(() {
     api = FakeFirstSessionServerApi();
-    repository = FirstSessionMilestoneRepository(storage: MemoryFirstSessionMilestoneStorage(), api: api);
-  });
-
-  test("records once, with the bridge id, and saves the account's marker", () async {
-    final service = buildService();
-
-    await service.recordIfNeeded();
-    await service.recordIfNeeded();
-
-    expect(api.requests, [const RecordFirstSessionRequest(bridgeId: "bridge-1")]);
-    expect(service.isRecorded, isTrue);
-    expect(await repository.isRecorded(authBackendUrl: _authBackendUrl, userId: "user-1"), isTrue);
-  });
-
-  test("does not call the server when the account's marker exists", () async {
-    await repository.markRecorded(authBackendUrl: _authBackendUrl, userId: "user-1");
-    final service = buildService();
-
-    await service.recordIfNeeded();
-
-    expect(api.requests, isEmpty);
-    expect(service.isRecorded, isTrue);
-  });
-
-  test("records for an account whose marker is missing, without a bridge id before registration", () async {
-    await repository.markRecorded(authBackendUrl: _authBackendUrl, userId: "user-1");
-    final service = buildService(userId: "user-2", bridgeId: null);
-
-    await service.recordIfNeeded();
-
-    expect(api.requests, [const RecordFirstSessionRequest(bridgeId: null)]);
-    expect(await repository.isRecorded(authBackendUrl: _authBackendUrl, userId: "user-2"), isTrue);
-  });
-
-  test("sends it again after a failure", () async {
-    api.failure = SesoriServerApiException(
-      method: "POST",
-      statusCode: 503,
-      uri: Uri.parse("$_authBackendUrl/sessions/first-session"),
+    tokens = SwitchableTokenRefresher(token: unsignedJwt(userId: "user-1"));
+    service = FirstSessionMilestoneService(
+      api: api,
+      tokenRefresher: tokens,
+      bridgeIdProvider: const FixedBridgeIdProvider("bridge-1"),
     );
-    final service = buildService();
+  });
 
+  SesoriServerApiException failure({required int statusCode}) => SesoriServerApiException(
+    method: "POST",
+    statusCode: statusCode,
+    uri: Uri.parse("https://auth.example.test/sessions/first-session"),
+  );
+
+  test("records once per account, with the token it read and the bridge id", () async {
     await service.recordIfNeeded();
-    expect(service.isRecorded, isFalse);
-    expect(await repository.isRecorded(authBackendUrl: _authBackendUrl, userId: "user-1"), isFalse);
+    await service.recordIfNeeded();
+    expect(api.requests, [const RecordFirstSessionRequest(bridgeId: "bridge-1")]);
+    expect(api.accessTokens, [unsignedJwt(userId: "user-1")]);
 
+    tokens.token = unsignedJwt(userId: "user-2");
+    await service.recordIfNeeded();
+    await service.recordIfNeeded();
+    expect(api.accessTokens, [unsignedJwt(userId: "user-1"), unsignedJwt(userId: "user-2")]);
+  });
+
+  test("retries after a server error, a 401 or a 429", () async {
+    for (final statusCode in [503, 401, 429]) {
+      api.failure = failure(statusCode: statusCode);
+      await service.recordIfNeeded();
+    }
     api.failure = null;
     await service.recordIfNeeded();
+    await service.recordIfNeeded();
 
-    expect(api.requests, hasLength(2));
-    expect(service.isRecorded, isTrue);
+    expect(api.requests, hasLength(4));
   });
 
-  test("sends one request while a call is in flight", () async {
+  test("does not retry another client error this run", () async {
+    api.failure = failure(statusCode: 404);
+    await service.recordIfNeeded();
+    await service.recordIfNeeded();
+
+    expect(api.requests, hasLength(1));
+  });
+
+  test("sends one request while one is in flight", () async {
     final pending = Completer<void>();
     api.pending = pending;
-    final service = buildService();
 
     final first = service.recordIfNeeded();
-    await pumpEventQueue();
     await service.recordIfNeeded();
     pending.complete();
     await first;

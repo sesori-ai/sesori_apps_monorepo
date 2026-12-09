@@ -264,10 +264,10 @@ void main() {
   });
 
   group("SesoriServerApi first session", () {
-    test("posts the bridge id with a bearer token", () async {
+    test("posts with the given token, omitting a missing bridge id", () async {
       late http.Request request;
       final api = SesoriServerApi(
-        authBackendUrl: "https://auth.example.test/",
+        authBackendUrl: "https://auth.example.test",
         client: MockClient((incoming) async {
           request = incoming;
           return http.Response("", 204);
@@ -277,58 +277,15 @@ void main() {
       );
 
       await api.recordFirstSession(
-        request: const RecordFirstSessionRequest(bridgeId: "bridge-1"),
+        request: const RecordFirstSessionRequest(bridgeId: null),
+        accessToken: "token",
         abortSignal: AbortSignal(),
       );
 
       expect(request.method, "POST");
       expect(request.url, Uri.parse("https://auth.example.test/sessions/first-session"));
       expect(request.headers["Authorization"], "Bearer token");
-      expect(jsonDecode(request.body), {"bridgeId": "bridge-1"});
-    });
-
-    test("omits a missing bridge id", () async {
-      late http.Request request;
-      final api = SesoriServerApi(
-        authBackendUrl: "https://auth.example.test",
-        client: MockClient((incoming) async {
-          request = incoming;
-          return http.Response("", 204);
-        }),
-        requestDeadline: const Duration(seconds: 1),
-        tokenRefresher: FakeTokenRefresher(token: "token"),
-      );
-
-      await api.recordFirstSession(
-        request: const RecordFirstSessionRequest(bridgeId: null),
-        abortSignal: AbortSignal(),
-      );
-
       expect(jsonDecode(request.body), <String, dynamic>{});
-    });
-
-    test("force-refreshes once after a 401", () async {
-      final requests = <http.Request>[];
-      final tokenRefresher = FakeTokenRefresher(token: "stale", refreshedToken: "fresh");
-      final api = SesoriServerApi(
-        authBackendUrl: "https://auth.example.test",
-        client: MockClient((request) async {
-          requests.add(request);
-          return request.headers["Authorization"] == "Bearer stale"
-              ? http.Response("unauthorized", 401)
-              : http.Response("", 204);
-        }),
-        requestDeadline: const Duration(seconds: 1),
-        tokenRefresher: tokenRefresher,
-      );
-
-      await api.recordFirstSession(
-        request: const RecordFirstSessionRequest(bridgeId: null),
-        abortSignal: AbortSignal(),
-      );
-
-      expect(requests, hasLength(2));
-      expect(tokenRefresher.forceRefreshValues, [false, true]);
     });
 
     test("rejects a non-success status", () async {
@@ -340,7 +297,11 @@ void main() {
       );
 
       await expectLater(
-        api.recordFirstSession(request: const RecordFirstSessionRequest(bridgeId: null), abortSignal: AbortSignal()),
+        api.recordFirstSession(
+          request: const RecordFirstSessionRequest(bridgeId: null),
+          accessToken: "token",
+          abortSignal: AbortSignal(),
+        ),
         throwsA(
           isA<SesoriServerApiException>()
               .having((error) => error.method, "method", "POST")

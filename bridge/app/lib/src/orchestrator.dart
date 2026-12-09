@@ -35,7 +35,6 @@ import "api/database/database.dart";
 import "api/database/history/chat_history_database.dart";
 import "api/drive_roots_api.dart";
 import "api/filesystem_api.dart";
-import "api/first_session_milestone_storage.dart";
 import "api/git_cli_api.dart";
 import "api/sesori_server_api.dart";
 import "api/shell_command_api.dart";
@@ -95,7 +94,6 @@ import "repositories/duty_repository.dart";
 import "repositories/duty_state_repository.dart";
 import "repositories/external_action_repository.dart";
 import "repositories/filesystem_repository.dart";
-import "repositories/first_session_milestone_repository.dart";
 import "repositories/form_repository.dart";
 import "repositories/health_repository.dart";
 import "repositories/learning_repository.dart";
@@ -405,7 +403,6 @@ class Orchestrator({
   required final SesoriSkillBundleRepository _skillBundles,
   required final SesoriProfileRepository _sesoriProfiles,
   required final SesoriAgentRepository _sesoriAgents,
-  required final FirstSessionMilestoneStorage _firstSessionMilestones,
 }) {
   /// Creates a new session with a fresh room key and SSE manager.
   OrchestratorComposition create() {
@@ -644,10 +641,9 @@ class Orchestrator({
       tokenRefresher: _tokenRefresher,
     );
     final firstSessionMilestoneService = FirstSessionMilestoneService(
-      repository: FirstSessionMilestoneRepository(storage: _firstSessionMilestones, api: sesoriServerApi),
+      api: sesoriServerApi,
       tokenRefresher: _tokenRefresher,
       bridgeIdProvider: _bridgeRegistrationService,
-      authBackendUrl: config.authBackendURL,
     );
     final projectGlossaryPopulationService = ProjectGlossaryPopulationService(
       glossaryRepository: ProjectGlossaryRepository(

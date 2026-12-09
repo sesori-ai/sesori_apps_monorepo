@@ -20,7 +20,6 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Serve
 import "package:sesori_shared/sesori_shared.dart" hide PermissionReply;
 import "package:test/test.dart";
 
-import "../helpers/first_session_milestone_test_support.dart";
 import "../helpers/plugin_lifecycle_test_support.dart";
 import "../helpers/sesori_roster_test_support.dart";
 import "../helpers/skill_bundle_test_support.dart";
@@ -397,7 +396,6 @@ class _ReauthHarness._({
       skillBundles: temporarySkillBundles(),
       sesoriProfiles: await loadTestSesoriProfiles(database: database),
       sesoriAgents: await loadTestSesoriAgents(database: database),
-      firstSessionMilestones: temporaryFirstSessionMilestoneStorage(),
       reconnectBackoff: backoffPolicy,
     );
 

@@ -35,7 +35,6 @@ import "../api/database/daos/sesori_agent_dao.dart";
 import "../api/database/daos/sesori_profile_dao.dart";
 import "../api/database/database.dart";
 import "../api/database/history/chat_history_database.dart";
-import "../api/first_session_milestone_storage.dart";
 import "../api/macos_system_power_observer_api.dart";
 import "../api/sesori_server_api.dart";
 import "../api/sesori_skill_bundle_storage.dart";
@@ -889,9 +888,6 @@ class const BridgeRuntimeRunner._() {
         skillBundles: skillBundles,
         sesoriProfiles: sesoriProfiles,
         sesoriAgents: sesoriAgents,
-        firstSessionMilestones: FirstSessionMilestoneStorage(
-          directoryPath: firstSessionMilestoneDirectoryPath(dataDirectory: options.dataDirectory),
-        ),
       ).create();
       runtime = BridgeRuntime(
         database: database,

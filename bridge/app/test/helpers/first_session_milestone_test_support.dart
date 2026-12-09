@@ -1,48 +1,28 @@
 import "dart:async";
 import "dart:convert";
-import "dart:io";
 
-import "package:sesori_bridge/src/api/first_session_milestone_storage.dart";
 import "package:sesori_bridge/src/api/models/record_first_session_request.dart";
 import "package:sesori_bridge/src/api/sesori_server_api.dart";
 import "package:sesori_bridge/src/auth/bridge_id_provider.dart";
+import "package:sesori_bridge/src/auth/token_refresher.dart";
 import "package:sesori_bridge/src/foundation/abortable_request.dart";
-import "package:test/test.dart";
 
-/// First-session milestone markers in a folder of the test's own, removed
-/// after it.
-FirstSessionMilestoneStorage temporaryFirstSessionMilestoneStorage() {
-  final directory = Directory.systemTemp.createTempSync("sesori-first-session-");
-  addTearDown(() {
-    if (directory.existsSync()) directory.deleteSync(recursive: true);
-  });
-  return FirstSessionMilestoneStorage(directoryPath: directory.path);
-}
-
-/// Markers in memory, so a test sees them written once the event queue drains.
-class MemoryFirstSessionMilestoneStorage() implements FirstSessionMilestoneStorage {
-  final Set<String> _keys = {};
-
-  @override
-  Future<bool> markerExists({required String key}) async => _keys.contains(key);
-
-  @override
-  Future<void> writeMarker({required String key}) async => _keys.add(key);
-}
-
-/// Records the first-session requests it gets; fails with [failure] or waits
-/// for [pending] when set.
+/// Records the first-session requests it gets, with the token each was sent
+/// with; fails with [failure] or waits for [pending] when set.
 class FakeFirstSessionServerApi() implements SesoriServerApi {
   final List<RecordFirstSessionRequest> requests = [];
+  final List<String> accessTokens = [];
   Object? failure;
   Completer<void>? pending;
 
   @override
   Future<void> recordFirstSession({
     required RecordFirstSessionRequest request,
+    required String accessToken,
     required AbortSignal abortSignal,
   }) async {
     requests.add(request);
+    accessTokens.add(accessToken);
     if (pending case final pending?) await pending.future;
     if (failure case final failure?) throw failure;
   }
@@ -52,6 +32,12 @@ class FakeFirstSessionServerApi() implements SesoriServerApi {
 }
 
 class const FixedBridgeIdProvider(@override final String? bridgeId) implements BridgeIdProvider;
+
+/// Hands out [token], which a test can change to switch accounts.
+class SwitchableTokenRefresher({required var String token}) implements TokenRefresher {
+  @override
+  Future<String> getAccessToken({bool forceRefresh = false}) async => token;
+}
 
 /// An unsigned JWT whose only claim is [userId].
 String unsignedJwt({required String userId}) {

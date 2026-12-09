@@ -17,7 +17,6 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
 import "../helpers/fakes/fake_bridge_plugin.dart";
-import "../helpers/first_session_milestone_test_support.dart";
 import "../helpers/plugin_lifecycle_test_support.dart";
 import "../helpers/plugin_runtime_test_support.dart";
 import "../helpers/sesori_roster_test_support.dart";
@@ -109,7 +108,6 @@ void main() {
       skillBundles: temporarySkillBundles(),
       sesoriProfiles: await loadTestSesoriProfiles(database: database),
       sesoriAgents: await loadTestSesoriAgents(database: database),
-      firstSessionMilestones: temporaryFirstSessionMilestoneStorage(),
       reconnectBackoff: ReconnectBackoffPolicy.standard,
     ).create();
     final running = await startTestOrchestratorSession(session: composition.session);
@@ -202,7 +200,6 @@ void main() {
       skillBundles: temporarySkillBundles(),
       sesoriProfiles: await loadTestSesoriProfiles(database: database),
       sesoriAgents: await loadTestSesoriAgents(database: database),
-      firstSessionMilestones: temporaryFirstSessionMilestoneStorage(),
       reconnectBackoff: ReconnectBackoffPolicy.standard,
     ).create().session;
 
@@ -274,7 +271,6 @@ void main() {
         skillBundles: temporarySkillBundles(),
         sesoriProfiles: await loadTestSesoriProfiles(database: database),
         sesoriAgents: await loadTestSesoriAgents(database: database),
-        firstSessionMilestones: temporaryFirstSessionMilestoneStorage(),
         reconnectBackoff: ReconnectBackoffPolicy.standard,
       );
 
@@ -411,7 +407,6 @@ class _TestHarness._({
       skillBundles: temporarySkillBundles(),
       sesoriProfiles: await loadTestSesoriProfiles(database: database),
       sesoriAgents: await loadTestSesoriAgents(database: database),
-      firstSessionMilestones: temporaryFirstSessionMilestoneStorage(),
       reconnectBackoff: ReconnectBackoffPolicy.standard,
     );
 

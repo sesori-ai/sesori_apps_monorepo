@@ -97,8 +97,8 @@ Status values: `pending`, `in-progress`, `done`, `blocked`. Step details live in
   which only the 1.x New-session path calls, so the optional emails saw every
   2.0 user as not activated. The bridge's `FirstSessionTurnListener` and
   `FirstSessionMilestoneService` now call the auth server's
-  `POST /sessions/first-session` once, when a turn of
-  Sesori's chat that the user prompted ends with a text answer (the analytics'
-  activation, without the analytics preference), keeps a marker per auth
-  backend and account under `first_session_milestone/` in the data directory,
-  and retries after a failure at the next answered turn.
+  `POST /sessions/first-session` when Sesori answers a prompt the user sent
+  with text (the analytics' activation, without the analytics preference),
+  once per signed-in account per bridge run. Nothing is persisted: the server
+  keeps the earliest time. A failure is retried at the next answered prompt,
+  except a client error other than 401 or 429.

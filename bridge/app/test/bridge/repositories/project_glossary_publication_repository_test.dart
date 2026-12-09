@@ -139,6 +139,7 @@ class _FakeSesoriServerApi({final Object? failure}) implements SesoriServerApi {
   @override
   Future<void> recordFirstSession({
     required RecordFirstSessionRequest request,
+    required String accessToken,
     required AbortSignal abortSignal,
   }) => throw UnimplementedError();
 }
