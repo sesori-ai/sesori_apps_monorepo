@@ -57,6 +57,30 @@ class V2SesoriToolsService({
     }
   }
 
+  /// Opens [directory]'s socket again on a fresh grant, so OpenCode lists the
+  /// folder's tools anew, as when a session's tools changed, and waits for
+  /// the listing as [attach] does. False when the folder has no socket: its
+  /// next activity lists the tools afresh anyway. A Sesori tool call another
+  /// session of the folder has in flight on the old socket fails.
+  Future<bool> refresh({required String directory}) async {
+    final folder = _folders[directory];
+    if (_disposed || folder == null) return false;
+    final previous = folder.link;
+    switch (previous) {
+      case _Closed():
+        return false;
+      case _Connecting():
+        // Its connect closes the socket it opens, seeing the link replaced.
+        folder.link = _Closed(retryAt: DateTime.now());
+      case _Open(:final socket):
+        folder.link = _Closed(retryAt: DateTime.now());
+        // Before the new one, so OpenCode never holds two servers of one name.
+        await socket.close();
+    }
+    await attach(directory: directory);
+    return true;
+  }
+
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;

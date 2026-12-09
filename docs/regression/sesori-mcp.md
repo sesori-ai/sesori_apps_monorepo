@@ -165,7 +165,14 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
 - Right before the takeover notice is sent, on the session's lane, the bridge asks the plugin to release the session's
   idle process (`BridgePlugin.releaseSession`, answering `released`, `notHeld` or `kept`). Claude Code and Pi end the
   resident process and Codex unsubscribes the thread, so the notice's turn starts a fresh one that lists the agent
-  tools. A process that holds work (a turn, an abort, a ScheduleWakeup, a queued prompt, a background terminal), a
+  tools. The ACP harnesses (Oh My Pi, Grok, GitHub Copilot) keep their one shared agent process: the plugin drops the
+  session's residency and its Sesori launch, so the notice's turn `session/load`s it again on the same process with a
+  freshly minted token, and the agent replaces the session's servers and lists the tools anew (the new token also
+  misses Oh My Pi's on-disk tool cache, which a same-config load would reuse). A session with a turn running or queued
+  answers `kept`. OpenCode v2 lists Sesori's tools per folder, so it closes the folder's client-MCP socket and opens a
+  new one on a fresh grant, waiting for OpenCode's listing; a Sesori tool call another session of that folder has in
+  flight at that moment fails. A folder with no socket answers `notHeld`. OpenCode v1 takes no Sesori tools. A process
+  that holds work (a turn, an abort, a ScheduleWakeup, a queued prompt, a background terminal), a
   refused Codex unsubscribe and a Codex before 0.140 (no background-terminal list) answer `kept`: the notice then
   waits and tries the release again at each of the session's idles. After 5 tries or 10 minutes, counted over every
   try of a dropped and retried delivery, it goes out anyway with a warning in the log, and the bridge releases the
@@ -526,7 +533,8 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
 - ACP harnesses (Oh My Pi, Grok, GitHub Copilot): `session/new`, `session/load` and `session/resume` carry the server
   in `mcpServers` as a streamable-HTTP entry with the token in an `Authorization` header. Neither argv, a URL nor the
   agent's environment holds the token, so `env` in the agent's shell shows none. Each session mints one token, bound
-  to its ACP session id once the agent names it, and keeps it for the bridge's lifetime; every later load of the
+  to its ACP session id once the agent names it, and keeps it for the bridge's lifetime unless a takeover's
+  `releaseSession` drops it for a fresh one; every later load of the
   session, including the live-process history reload, re-sends that same entry, because OMP and Grok replace a
   session's servers on each load. Catalog probes and the short-lived history process send an empty list. One agent
   process serves many sessions, and each call resolves to its own session.
@@ -663,11 +671,9 @@ task to its start and compare it with the app's view of the session. Use fixture
   a rescan, and a session the user has open in a terminal or IDE reads as idle unless the bridge itself runs its turn.
   `create_agent_from_session` cannot tell whether the session is still open there; the tool tells Sesori to ask the
   user to close it first, since two writers to one harness session can diverge.
-- On the ACP harnesses (Oh My Pi, Grok, GitHub Copilot) and OpenCode, a session the bridge already drove before the
-  handover keeps the tool list it fetched then, without the agent tools: `releaseSession` is a no-op there (ACP keeps
-  every session in one shared agent process; OpenCode lists tools per folder), and the MCP server advertises
-  `listChanged: false` with no stream to push `notifications/tools/list_changed`. A follow-up tracks these harnesses.
-- On Claude Code, Pi and Codex, a process that holds work for the whole wait (a long-running dev server, a recurring
+- The ACP release relies on the agent replacing a session's servers on `session/load`. Oh My Pi 19.4.9 was checked
+  live; Grok and GitHub Copilot were not, and an agent that keeps a loaded session's servers keeps its old tool list.
+- On Claude Code, Pi, Codex and the ACP harnesses, a process or session that holds work for the whole wait (a long-running dev server, a recurring
   ScheduleWakeup) gets the takeover notice on its old tool list; it relists once a turn end or a quiet minute finds
   it free.
 - The opening notice is delivered at least once: a bridge crash after the harness accepted it but before

@@ -136,6 +136,24 @@ void main() {
     await fixture.sockets.single.closed.timeout(const Duration(seconds: 5));
   });
 
+  test("refresh lists a linked folder's tools again on a fresh grant, after the old socket closed", () async {
+    await service.attach(directory: _directory);
+    final old = fixture.sockets.single;
+
+    expect(await service.refresh(directory: _directory), isTrue);
+
+    await old.closed.timeout(const Duration(seconds: 5));
+    expect(fixture.sockets, hasLength(2));
+    expect(fixture.sockets.last.directory, _directory);
+    // The new socket listed before refresh returned, on its own grant.
+    expect(fixture.bridgeTokens, ["token-1", "token-1", "token-2", "token-2"]);
+  });
+
+  test("refresh opens nothing for a folder with no socket", () async {
+    expect(await service.refresh(directory: _directory), isFalse);
+    expect(fixture.sockets, isEmpty);
+  });
+
   test("closes its sockets on dispose", () async {
     await service.attach(directory: _directory);
     await service.dispose();

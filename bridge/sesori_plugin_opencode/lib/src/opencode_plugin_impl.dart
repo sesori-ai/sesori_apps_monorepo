@@ -613,8 +613,8 @@ class OpenCodePlugin._({
   @override
   Future<PluginSessionSelection?> getSessionSelection({required String sessionId}) async => null;
 
-  /// OpenCode's server is shared and holds no process per session;
-  /// refreshing a taken-over session's tools here is a tracked follow-up.
+  /// OpenCode v1 takes none of Sesori's tools, so there is nothing to list
+  /// again.
   @override
   Future<PluginSessionRelease> releaseSession({required String sessionId}) async => PluginSessionRelease.notHeld;
 

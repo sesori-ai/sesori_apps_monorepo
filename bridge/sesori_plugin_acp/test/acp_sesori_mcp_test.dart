@@ -159,6 +159,49 @@ void main() {
       expect(access.binds, [("token-1", "old-1")]);
     });
 
+    Future<void> prompt({required String sessionId, required String promptId}) => plugin.sendPrompt(
+      origin: PluginPromptOrigin.user,
+      fastMode: false,
+      promptId: promptId,
+      sessionId: sessionId,
+      parts: const [PluginPromptPart.text(text: "hi")],
+      variant: null,
+      agent: null,
+      model: null,
+    );
+
+    test("a released idle session is loaded again on its next turn, on the same process with a fresh launch", () async {
+      plugin = buildPlugin(replaysOnLiveProcess: false);
+      await connect();
+      await create("s1");
+
+      expect(await plugin.releaseSession(sessionId: "s1"), PluginSessionRelease.released);
+
+      final sending = prompt(sessionId: "s1", promptId: "prompt-1");
+      final params = await respond(live, "session/load", {"sessionId": "s1"});
+      await respond(live, "session/prompt", {"stopReason": "end_turn"});
+      await sending;
+
+      expect(params["mcpServers"], [httpServer("token-2")]);
+      expect(access.binds, [("token-1", "s1"), ("token-2", "s1")]);
+      expect(fakes, hasLength(1));
+    });
+
+    test("releasing keeps a session with a turn running and holds nothing for one not loaded", () async {
+      plugin = buildPlugin(replaysOnLiveProcess: false);
+      await connect();
+      await create("s1");
+
+      final sending = prompt(sessionId: "s1", promptId: "prompt-1");
+      await waitForFrame(live, "session/prompt");
+      expect(await plugin.releaseSession(sessionId: "s1"), PluginSessionRelease.kept);
+      await respond(live, "session/prompt", {"stopReason": "end_turn"});
+      await sending;
+
+      expect(await plugin.releaseSession(sessionId: "old-1"), PluginSessionRelease.notHeld);
+      expect(live().written.where((frame) => frame["method"] == "session/load"), isEmpty);
+    });
+
     test("the short-lived history process gets no server, but the live sessions' activation meta", () async {
       plugin = buildPlugin(replaysOnLiveProcess: false);
       await connect();

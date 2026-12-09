@@ -129,8 +129,8 @@ abstract class AcpPlugin({
   final Map<String, String> _sessionDirectories = {};
 
   /// sessionId -> the Sesori MCP launch its activations carry. One launch per
-  /// session for the bridge's lifetime, so every `session/load` re-sends the
-  /// same server and a reload never re-mints a token.
+  /// session until [releaseSession] drops it, so every `session/load` re-sends
+  /// the same server and a reload never re-mints a token.
   final Map<String, SesoriMcpLaunch> _sesoriMcpLaunches = {};
 
   // Cold-recovery fallbacks must never block a later repository-backed prime.
@@ -1407,6 +1407,21 @@ abstract class AcpPlugin({
         ),
       ),
     );
+  }
+
+  /// One agent process serves every session, so this lets go of the idle
+  /// [sessionId]'s activation and its Sesori launch rather than of a process:
+  /// its next turn loads it again with a fresh launch, and the agent, which
+  /// replaces a session's servers on each load, connects and lists Sesori's
+  /// tools afresh. The fresh token matters: Oh My Pi keeps each server's
+  /// tool list on disk and reuses it for a load whose server config, header
+  /// included, is unchanged. Keeps a session with a turn running or queued.
+  @override
+  Future<PluginSessionRelease> releaseSession({required String sessionId}) async {
+    if (hasPendingTurn(sessionId: sessionId)) return PluginSessionRelease.kept;
+    final wasResident = _residentSessions.remove(sessionId);
+    final hadLaunch = _sesoriMcpLaunches.remove(sessionId) != null;
+    return wasResident || hadLaunch ? PluginSessionRelease.released : PluginSessionRelease.notHeld;
   }
 
   @override
