@@ -112,6 +112,8 @@ void main() {
     status.add(connectedStatus());
     await pumpEventQueue();
     expect((cubit.state as SesoriPullRequestsLoaded).pullRequests, hasLength(1));
+    // A pull to refresh that fails says so.
+    expect(await cubit.refresh(), isFalse);
   });
 
   test("an older load that answers last does not replace a newer one", () async {
@@ -140,7 +142,7 @@ void main() {
     expect(cubit.state, const SesoriPullRequestsState.loadFailed());
 
     when(() => agentsRepository.listAgents(profileId: "main")).thenAnswer((_) async => ApiResponse.success([]));
-    await cubit.refresh();
+    expect(await cubit.refresh(), isTrue);
 
     expect((cubit.state as SesoriPullRequestsLoaded).pullRequests, hasLength(2));
   });

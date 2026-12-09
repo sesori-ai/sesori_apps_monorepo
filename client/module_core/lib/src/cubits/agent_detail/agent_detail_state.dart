@@ -41,3 +41,15 @@ sealed class AgentDetailState with _$AgentDetailState {
     required SesoriAgentSkills skills,
   }) = AgentDetailLoaded;
 }
+
+/// How a pull to refresh of an agent's page went, for the page to say what
+/// did not refresh while the last one kept showing.
+enum AgentDetailRefresh() {
+  refreshed,
+
+  /// The page could not load again.
+  failed,
+
+  /// The page loaded again, but its pull requests did not.
+  pullRequestsFailed,
+}

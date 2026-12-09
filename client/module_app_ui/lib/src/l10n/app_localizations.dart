@@ -9256,6 +9256,12 @@ abstract class AppLocalizations {
   /// **'To-dos'**
   String get sesoriTabTodos;
 
+  /// Tab of Sesori's home with the profile's watched pull requests; shown only once it has any. Kept short for the tab bar.
+  ///
+  /// In en, this message translates to:
+  /// **'PRs'**
+  String get sesoriTabPullRequests;
+
   /// Screen reader label of a Sesori tab whose badge shows how many items wait for the user.
   ///
   /// In en, this message translates to:
@@ -9555,6 +9561,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t load the pull requests.'**
   String get sesoriPullRequestsLoadFailed;
+
+  /// Alert when a pull to refresh of the pull requests fails while the last list keeps showing.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t refresh the pull requests'**
+  String get sesoriPullRequestsRefreshFailed;
+
+  /// Alert when a pull to refresh of an agent's page fails while the last page keeps showing.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t refresh this agent'**
+  String get sesoriAgentRefreshFailed;
+
+  /// Why a pull to refresh on Sesori's pages failed, under its alert title.
+  ///
+  /// In en, this message translates to:
+  /// **'Your computer didn\'t answer. Showing what loaded last.'**
+  String get sesoriRefreshFailedReason;
 
   /// Pull requests page once every watch has ended.
   ///

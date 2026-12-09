@@ -44,10 +44,12 @@ class SesoriPullRequestsCubit({
         .listen((_) => unawaited(_load()));
   }
 
-  /// Loads the list again, such as after a failed first load.
-  Future<void> refresh() async {
+  /// Loads the list again, such as after a failed first load. False when the
+  /// load failed while a list kept showing, for the page to say so; a failed
+  /// first load shows as [SesoriPullRequestsLoadFailed] instead.
+  Future<bool> refresh() {
     if (state is SesoriPullRequestsLoadFailed) emit(const SesoriPullRequestsState.loading());
-    await _load();
+    return _load();
   }
 
   void _onComputer(SesoriComputerState computer) {
@@ -66,18 +68,22 @@ class SesoriPullRequestsCubit({
     unawaited(_load());
   }
 
-  Future<void> _load() async {
+  /// False when the load failed while a list kept showing.
+  Future<bool> _load() async {
     final profileId = _profileId;
-    if (profileId == null) return;
+    if (profileId == null) return true;
     final load = ++_loads;
     final pullRequests = await _agentsService.loadPullRequests(profileId: profileId);
-    if (isClosed || load != _loads) return;
+    if (isClosed || load != _loads) return true;
     switch (pullRequests) {
       case SuccessResponse(:final data):
         emit(SesoriPullRequestsState.loaded(pullRequests: data));
+        return true;
       case ErrorResponse(:final error):
         logw("Could not load the pull requests of Sesori profile $profileId", error);
-        if (state is! SesoriPullRequestsLoaded) emit(const SesoriPullRequestsState.loadFailed());
+        if (state is SesoriPullRequestsLoaded) return false;
+        emit(const SesoriPullRequestsState.loadFailed());
+        return true;
     }
   }
 

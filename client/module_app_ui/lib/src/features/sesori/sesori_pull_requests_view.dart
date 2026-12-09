@@ -14,23 +14,24 @@ import "../session_list/session_list_headings.dart";
 import "sesori_agent_parts.dart";
 import "sesori_status_view.dart";
 
-/// The pull requests the open profile's orchestrator and agents watch, under
-/// Needs you, In review, Ready and a folded Merged, each with who watches it.
-/// A row opens the pull request on GitHub; the user asks Sesori for anything
-/// else.
-class const SesoriPullRequestsView({
-  super.key,
-  required final SesoriPullRequestsCubit Function() createCubit,
-  required final ExternalLinkOpener openExternalLink,
-}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) => BlocProvider(
-    create: (_) => createCubit(),
-    child: _PullRequestsPage(openExternalLink: openExternalLink),
-  );
-}
+/// The Pull requests tab: what the open profile's orchestrator and agents
+/// watch, under Needs you, In review, Ready and a folded Merged, each with who
+/// watches it. A row opens the pull request on GitHub; the user asks Sesori
+/// for anything else. It reads the [SesoriPullRequestsCubit] above it.
+class const SesoriPullRequestsView({super.key, required final ExternalLinkOpener openExternalLink})
+    extends StatelessWidget {
+  /// A pull to refresh that fails while the list shows says so, and why.
+  Future<void> _refresh({required BuildContext context}) async {
+    final presenter = PregoPopupAlertPresenter.of(context);
+    final loc = context.loc;
+    if (await context.read<SesoriPullRequestsCubit>().refresh()) return;
+    presenter.show(
+      title: loc.sesoriPullRequestsRefreshFailed,
+      content: PregoPopupAlertContent(message: loc.sesoriRefreshFailedReason),
+      variant: PregoPopupAlertsNotificationsVariant.error,
+    );
+  }
 
-class const _PullRequestsPage({required final ExternalLinkOpener openExternalLink}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
@@ -38,60 +39,83 @@ class const _PullRequestsPage({required final ExternalLinkOpener openExternalLin
     final cubit = context.read<SesoriPullRequestsCubit>();
     final state = context.watch<SesoriPullRequestsCubit>().state;
     final secondary = prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary);
-    return PregoGlassScaffold(
-      title: loc.sesoriPullRequests,
-      titleKeptSuffix: null,
-      onRefresh: cubit.refresh,
-      slivers: switch (state) {
-        SesoriPullRequestsLoading() => const [
-          SliverFillRemaining(hasScrollBody: false, child: Center(child: PregoActivityIndicator(color: null))),
-        ],
-        SesoriPullRequestsLoadFailed() => [
-          SliverFillRemaining(
-            hasScrollBody: false,
-            child: SesoriStatusView(
-              leading: null,
-              title: loc.sesoriPullRequestsLoadFailed,
-              body: null,
-              actions: [
-                PregoButtonsSolid(
-                  label: loc.sesoriRetry,
-                  hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
-                  size: PregoButtonsSolidSize.md,
-                  onPressed: () => unawaited(cubit.refresh()),
-                ),
-              ],
-            ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, PregoSpacing.lg, PregoSpacing.xl, PregoSpacing.md),
+          child: Text(
+            loc.sesoriPullRequests,
+            style: prego.textTheme.textXl.bold.copyWith(color: prego.colors.textPrimary),
           ),
-        ],
-        SesoriPullRequestsLoaded(:final pullRequests) => [
-          SliverPadding(
-            padding: EdgeInsets.fromLTRB(
-              PregoSpacing.xl,
-              0,
-              PregoSpacing.xl,
-              PregoSpacing.xl + MediaQuery.paddingOf(context).bottom,
-            ),
-            sliver: SliverToBoxAdapter(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (pullRequests.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: PregoSpacing.x3l),
-                      child: Text(loc.sesoriPullRequestsEmpty, textAlign: TextAlign.center, style: secondary),
+        ),
+        Divider(height: 1, thickness: 1, color: prego.colors.borderSecondary),
+        Expanded(
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+            slivers: [
+              PregoSliverRefreshControl(
+                onRefresh: () => _refresh(context: context),
+                decorate: null,
+                onPulledExtentChanged: null,
+              ),
+              ...switch (state) {
+                SesoriPullRequestsLoading() => const [
+                  SliverFillRemaining(hasScrollBody: false, child: Center(child: PregoActivityIndicator(color: null))),
+                ],
+                SesoriPullRequestsLoadFailed() => [
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: SesoriStatusView(
+                      leading: null,
+                      title: loc.sesoriPullRequestsLoadFailed,
+                      body: null,
+                      actions: [
+                        PregoButtonsSolid(
+                          label: loc.sesoriRetry,
+                          hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
+                          size: PregoButtonsSolidSize.md,
+                          onPressed: () => unawaited(cubit.refresh()),
+                        ),
+                      ],
                     ),
-                  ..._groups(loc: loc, pullRequests: pullRequests),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.md, vertical: PregoSpacing.lg),
-                    child: Text(loc.sesoriPullRequestsFooter, style: secondary),
                   ),
                 ],
-              ),
-            ),
+                SesoriPullRequestsLoaded(:final pullRequests) => [
+                  SliverPadding(
+                    padding: EdgeInsets.fromLTRB(
+                      PregoSpacing.xl,
+                      0,
+                      PregoSpacing.xl,
+                      PregoSpacing.xl + MediaQuery.paddingOf(context).bottom,
+                    ),
+                    sliver: SliverToBoxAdapter(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (pullRequests.isEmpty)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: PregoSpacing.x3l),
+                              child: Text(loc.sesoriPullRequestsEmpty, textAlign: TextAlign.center, style: secondary),
+                            ),
+                          ..._groups(loc: loc, pullRequests: pullRequests),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: PregoSpacing.md,
+                              vertical: PregoSpacing.lg,
+                            ),
+                            child: Text(loc.sesoriPullRequestsFooter, style: secondary),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              },
+            ],
           ),
-        ],
-      },
+        ),
+      ],
     );
   }
 

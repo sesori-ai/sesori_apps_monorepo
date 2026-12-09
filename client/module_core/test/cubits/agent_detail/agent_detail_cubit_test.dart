@@ -261,8 +261,22 @@ void main() {
     await pumpEventQueue();
     expect((cubit.state as AgentDetailLoaded).pullRequests, hasLength(1));
 
-    // A full load shows the page without the pull requests it cannot get.
-    await cubit.refresh();
+    // A pull to refresh keeps them too, and says they did not refresh.
+    expect(await cubit.refresh(), AgentDetailRefresh.pullRequestsFailed);
+    expect((cubit.state as AgentDetailLoaded).pullRequests, hasLength(1));
+
+    when(() => agentsRepository.loadWork(agentId: "seo")).thenAnswer((_) async => ApiResponse.error(GenericError()));
+    expect(await cubit.refresh(), AgentDetailRefresh.failed);
+  });
+
+  test("a first load without its pull requests shows the page without them", () async {
+    when(
+      () => pullRequestWatchRepository.listProfileWatches(profileId: "main"),
+    ).thenAnswer((_) async => ApiResponse.error(GenericError()));
+    final cubit = createCubit();
+    await pumpEventQueue();
+
     expect((cubit.state as AgentDetailLoaded).pullRequests, isEmpty);
+    expect(await cubit.refresh(), AgentDetailRefresh.refreshed);
   });
 }

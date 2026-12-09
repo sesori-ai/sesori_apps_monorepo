@@ -1,3 +1,5 @@
+import "dart:math" as math;
+
 import "package:flutter/foundation.dart";
 import "package:liquid_glass_widgets/liquid_glass_widgets.dart";
 import "package:material_ui/material_ui.dart";
@@ -15,13 +17,15 @@ enum SesoriTab() {
   chat,
   questions,
   todos,
+
+  /// Shows only once the profile has watched a pull request, so people who
+  /// don't use Sesori for code never see it.
+  pullRequests,
 }
 
 /// The header above every tab of Sesori's home: the open profile, which
 /// opens the profile sheet, the pages beside the chat, and, as on the session
-/// list, the computer and Settings. Pull requests shows only with
-/// [onPullRequests], once the profile has watched one, so people who don't use
-/// Sesori for code never see it; it grows in beside Calendar.
+/// list, the computer and Settings.
 class const SesoriHomeHeader({
   super.key,
   required final String profileName,
@@ -29,7 +33,6 @@ class const SesoriHomeHeader({
   required final VoidCallback onProfiles,
   required final VoidCallback onAgents,
   required final VoidCallback onCalendar,
-  required final VoidCallback? onPullRequests,
   required final ComputerSwitchCallback onSwitchComputer,
   required final HomeAction onManageComputers,
   required final VoidCallback onSettings,
@@ -56,34 +59,11 @@ class const SesoriHomeHeader({
                 semanticLabel: loc.sesoriAgents,
                 onPressed: onAgents,
               ),
-              // Pull requests grows from nothing beside Calendar; sharing a
-              // slot with it leaves no extra gap while it is hidden.
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  PregoButtonsIconGlass(
-                    key: const Key("sesori-header-calendar"),
-                    icon: TablerRegular.calendar,
-                    semanticLabel: loc.sesoriCalendar,
-                    onPressed: onCalendar,
-                  ),
-                  AnimatedSize(
-                    duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 220),
-                    curve: Curves.easeOut,
-                    child: switch (onPullRequests) {
-                      final onPressed? => Padding(
-                        padding: const EdgeInsetsDirectional.only(start: PregoSpacing.sm),
-                        child: PregoButtonsIconGlass(
-                          key: const Key("sesori-header-pull-requests"),
-                          icon: TablerRegular.git_pull_request,
-                          semanticLabel: loc.sesoriPullRequests,
-                          onPressed: onPressed,
-                        ),
-                      ),
-                      null => const SizedBox.shrink(),
-                    },
-                  ),
-                ],
+              PregoButtonsIconGlass(
+                key: const Key("sesori-header-calendar"),
+                icon: TablerRegular.calendar,
+                semanticLabel: loc.sesoriCalendar,
+                onPressed: onCalendar,
               ),
               HomeComputerButton(onSwitchComputer: onSwitchComputer, onManageComputers: onManageComputers),
               SettingsGearButton(
@@ -177,7 +157,8 @@ class const _ProfileTitle({
 
 /// The floating glass tab bar of Sesori's home. Questions and To-dos carry a
 /// badge with how many wait for the user; the badge floats over its icon, so
-/// it never moves the labels as it comes, goes or grows.
+/// it never moves the labels as it comes, goes or grows. Pull requests is a
+/// tab only with [showsPullRequests].
 ///
 /// On iOS the pill floats over the home indicator, as the system's own tab
 /// bars do; on Android it sits above the navigation bar.
@@ -185,6 +166,7 @@ class const SesoriTabBar({
   super.key,
   required final SesoriTab selected,
   required final InboxCounts? counts,
+  required final bool showsPullRequests,
   required final ValueChanged<SesoriTab> onSelect,
 }) extends StatelessWidget {
   static const double _barHeight = 62;
@@ -201,14 +183,18 @@ class const SesoriTabBar({
     final prego = context.prego;
     final colors = prego.colors;
     final loc = context.loc;
+    final tabs = [
+      for (final tab in SesoriTab.values)
+        if (tab != SesoriTab.pullRequests || showsPullRequests) tab,
+    ];
     return SafeArea(
       top: false,
       bottom: _aboveSystemNavigation,
       child: GlassTabBar.bottom(
         barHeight: _barHeight,
         verticalPadding: _margin,
-        selectedIndex: selected.index,
-        onTabSelected: (index) => onSelect(SesoriTab.values[index]),
+        selectedIndex: math.max(0, tabs.indexOf(selected)),
+        onTabSelected: (index) => onSelect(tabs[index]),
         settings: LiquidGlassSettings(glassColor: colors.buttonGlassPrimaryBackground),
         iconSize: 24,
         selectedIconColor: colors.textPrimary,
@@ -217,12 +203,12 @@ class const SesoriTabBar({
         selectedLabelColor: colors.textPrimary,
         unselectedLabelColor: colors.textTertiary,
         tabs: [
-          for (final tab in SesoriTab.values)
+          for (final tab in tabs)
             _tab(
               loc: loc,
               tab: tab,
               count: switch (tab) {
-                SesoriTab.chat => 0,
+                SesoriTab.chat || SesoriTab.pullRequests => 0,
                 SesoriTab.questions => counts?.questions ?? 0,
                 SesoriTab.todos => counts?.todos ?? 0,
               },
@@ -237,6 +223,7 @@ class const SesoriTabBar({
       SesoriTab.chat => loc.sesoriTabChat,
       SesoriTab.questions => loc.sesoriTabQuestions,
       SesoriTab.todos => loc.sesoriTabTodos,
+      SesoriTab.pullRequests => loc.sesoriTabPullRequests,
     };
     return GlassTab(
       label: label,
@@ -247,6 +234,7 @@ class const SesoriTabBar({
           SesoriTab.chat => TablerRegular.message_circle,
           SesoriTab.questions => TablerRegular.help,
           SesoriTab.todos => TablerRegular.checklist,
+          SesoriTab.pullRequests => TablerRegular.git_pull_request,
         },
         count: count,
       ),

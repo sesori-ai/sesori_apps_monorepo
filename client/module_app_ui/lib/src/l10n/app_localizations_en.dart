@@ -5436,6 +5436,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriTabTodos => 'To-dos';
 
   @override
+  String get sesoriTabPullRequests => 'PRs';
+
+  @override
   String sesoriTabWaiting(String tab, int count) {
     return '$tab, $count waiting';
   }
@@ -5640,6 +5643,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sesoriPullRequestsLoadFailed => 'Couldn\'t load the pull requests.';
+
+  @override
+  String get sesoriPullRequestsRefreshFailed => 'Couldn\'t refresh the pull requests';
+
+  @override
+  String get sesoriAgentRefreshFailed => 'Couldn\'t refresh this agent';
+
+  @override
+  String get sesoriRefreshFailedReason => 'Your computer didn\'t answer. Showing what loaded last.';
 
   @override
   String get sesoriPullRequestsEmpty => 'No watched pull requests.';

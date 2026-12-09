@@ -1,4 +1,5 @@
 import "package:bloc_test/bloc_test.dart";
+import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:mocktail/mocktail.dart";
@@ -49,6 +50,24 @@ final _inReview = _pullRequest(
 final _ready = _pullRequest(number: 3, status: const PullRequestWatchStatus.ready(), owner: _seo);
 final _merged = _pullRequest(number: 4, status: const PullRequestWatchStatus.merged(mergedAt: 5), owner: _seo);
 
+AgentDetailState _agentPage({required List<SesoriPullRequest> pullRequests}) => AgentDetailState.loaded(
+  agent: const SesoriAgentSummary(
+    id: "seo",
+    name: "SEO",
+    label: null,
+    pluginId: "codex",
+    sessionId: "seo-session",
+    pause: null,
+  ),
+  activity: const SesoriAgentActivity.idle(),
+  messages: const [],
+  openItems: const [],
+  doneItems: const [],
+  pullRequests: pullRequests,
+  recurring: const [],
+  skills: const SesoriAgentSkills(instructions: null, own: [], shared: []),
+);
+
 void main() {
   testWidgets("Pull requests groups them, tags each with who watches it, folds Merged and opens a row", (
     tester,
@@ -60,12 +79,16 @@ void main() {
     final opened = <Uri>[];
     await tester.pumpWidget(
       _app(
-        child: SesoriPullRequestsView(
-          createCubit: () => cubit,
-          openExternalLink: ({required url, required mode}) async {
-            opened.add(url);
-            return true;
-          },
+        child: Scaffold(
+          body: BlocProvider<SesoriPullRequestsCubit>.value(
+            value: cubit,
+            child: SesoriPullRequestsView(
+              openExternalLink: ({required url, required mode}) async {
+                opened.add(url);
+                return true;
+              },
+            ),
+          ),
         ),
       ),
     );
@@ -91,25 +114,7 @@ void main() {
 
   testWidgets("an agent's Work tab lists its open pull requests and folds merged ones", (tester) async {
     final cubit = _MockAgentDetailCubit();
-    when(() => cubit.state).thenReturn(
-      AgentDetailState.loaded(
-        agent: const SesoriAgentSummary(
-          id: "seo",
-          name: "SEO",
-          label: null,
-          pluginId: "codex",
-          sessionId: "seo-session",
-          pause: null,
-        ),
-        activity: const SesoriAgentActivity.idle(),
-        messages: const [],
-        openItems: const [],
-        doneItems: const [],
-        pullRequests: [_merged, _ready],
-        recurring: const [],
-        skills: const SesoriAgentSkills(instructions: null, own: [], shared: []),
-      ),
-    );
+    when(() => cubit.state).thenReturn(_agentPage(pullRequests: [_merged, _ready]));
     await tester.pumpWidget(
       _app(
         child: SesoriAgentView(
@@ -130,5 +135,53 @@ void main() {
     expect(find.text("SEO"), findsOneWidget);
     expect(find.text("Merged · 1"), findsOneWidget);
     expect(find.text("PR 4").hitTestable(), findsNothing);
+  });
+
+  testWidgets("a pull to refresh that fails while the list shows says so", (tester) async {
+    final cubit = _MockSesoriPullRequestsCubit();
+    when(() => cubit.state).thenReturn(SesoriPullRequestsState.loaded(pullRequests: [_ready]));
+    when(cubit.refresh).thenAnswer((_) async => false);
+    await tester.pumpWidget(
+      _app(
+        child: Scaffold(
+          body: BlocProvider<SesoriPullRequestsCubit>.value(
+            value: cubit,
+            child: SesoriPullRequestsView(openExternalLink: ({required url, required mode}) async => true),
+          ),
+        ),
+      ),
+    );
+
+    await tester.fling(find.text("PR 3"), const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+
+    verify(cubit.refresh).called(1);
+    expect(find.text("Couldn't refresh the pull requests"), findsOneWidget);
+    expect(find.text("Your computer didn't answer. Showing what loaded last."), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+  });
+
+  testWidgets("an agent page whose pull requests fail to refresh says so", (tester) async {
+    final cubit = _MockAgentDetailCubit();
+    when(() => cubit.state).thenReturn(_agentPage(pullRequests: [_ready]));
+    when(cubit.refresh).thenAnswer((_) async => AgentDetailRefresh.pullRequestsFailed);
+    await tester.pumpWidget(
+      _app(
+        child: SesoriAgentView(
+          createCubit: () => cubit,
+          name: "SEO",
+          onAskedSesori: () {},
+          openExternalLink: ({required url, required mode}) async => true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.fling(find.text("Work").last, const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+
+    verify(cubit.refresh).called(1);
+    expect(find.text("Couldn't refresh the pull requests"), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 5));
   });
 }

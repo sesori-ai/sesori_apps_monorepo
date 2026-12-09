@@ -62,10 +62,11 @@ class AgentDetailCubit({
         .listen((_) => unawaited(_loadPullRequests()));
   }
 
-  /// Loads the page again, such as after a failed first load.
-  Future<void> refresh() async {
+  /// Loads the page again, such as after a failed first load. A failed first
+  /// load shows as [AgentDetailLoadFailed], so it refreshes without a word.
+  Future<AgentDetailRefresh> refresh() {
     if (state is AgentDetailLoadFailed) emit(const AgentDetailState.loading());
-    await _load();
+    return _load();
   }
 
   /// Adds [text] to what Sesori's composer holds, for the user to finish and
@@ -111,16 +112,18 @@ class AgentDetailCubit({
     _ => null,
   };
 
-  Future<void> _load() async {
+  Future<AgentDetailRefresh> _load() async {
     final profileId = _profileId;
-    if (profileId == null) return;
+    if (profileId == null) return AgentDetailRefresh.refreshed;
     final load = ++_loads;
     _pullRequestLoads++;
     final page = await _agentsService.loadAgentPage(profileId: profileId, agentId: _agentId);
-    if (isClosed || load != _loads) return;
+    if (isClosed || load != _loads) return AgentDetailRefresh.refreshed;
+    final current = state;
     switch (page) {
       case SuccessResponse(data: SesoriAgentPageMissing()):
         emit(const AgentDetailState.missing());
+        return AgentDetailRefresh.refreshed;
       case SuccessResponse(
         data: SesoriAgentPageFound(
           :final agent,
@@ -131,6 +134,9 @@ class AgentDetailCubit({
           :final skills,
         ),
       ):
+        if (pullRequests case ErrorResponse(:final error)) {
+          logw("Could not load the pull requests of Sesori's agent $_agentId", error);
+        }
         emit(
           AgentDetailState.loaded(
             agent: agent,
@@ -144,24 +150,26 @@ class AgentDetailCubit({
               for (final item in work)
                 if (item.completion != null) item,
             ],
-            pullRequests: pullRequests,
+            // Pull requests that cannot load keep showing as they were.
+            pullRequests: switch ((pullRequests, current)) {
+              (SuccessResponse(:final data), _) => data,
+              (ErrorResponse(), AgentDetailLoaded(:final pullRequests)) => pullRequests,
+              (ErrorResponse(), _) => const [],
+            },
             recurring: recurring,
             skills: skills,
           ),
         );
+        return switch ((pullRequests, current)) {
+          (ErrorResponse(), AgentDetailLoaded(pullRequests: [_, ...])) => AgentDetailRefresh.pullRequestsFailed,
+          _ => AgentDetailRefresh.refreshed,
+        };
       case ErrorResponse(:final error):
         logw("Could not load Sesori's agent $_agentId", error);
-        if (state is! AgentDetailLoaded) emit(const AgentDetailState.loadFailed());
+        if (current is AgentDetailLoaded) return AgentDetailRefresh.failed;
+        emit(const AgentDetailState.loadFailed());
+        return AgentDetailRefresh.refreshed;
     }
-  }
-
-  @override
-  Future<void> close() async {
-    await _computerSubscription.cancel();
-    await _activitySubscription.cancel();
-    await _statusSubscription.cancel();
-    await _pullRequestsSubscription.cancel();
-    await super.close();
   }
 
   /// A watch changing touches only the pull requests, so only they load again.
@@ -186,5 +194,14 @@ class AgentDetailCubit({
       case ErrorResponse(:final error):
         logw("Could not load the pull requests of Sesori's agent $_agentId", error);
     }
+  }
+
+  @override
+  Future<void> close() async {
+    await _computerSubscription.cancel();
+    await _activitySubscription.cancel();
+    await _statusSubscription.cancel();
+    await _pullRequestsSubscription.cancel();
+    await super.close();
   }
 }

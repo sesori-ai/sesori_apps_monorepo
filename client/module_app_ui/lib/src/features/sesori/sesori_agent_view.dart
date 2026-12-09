@@ -58,6 +58,23 @@ class const _AgentPage({
 class _AgentPageState() extends State<_AgentPage> {
   _AgentTab _tab = _AgentTab.messages;
 
+  /// A pull to refresh that fails while the page shows says so, and why.
+  Future<void> _refresh() async {
+    final presenter = PregoPopupAlertPresenter.of(context);
+    final loc = context.loc;
+    final title = switch (await context.read<AgentDetailCubit>().refresh()) {
+      AgentDetailRefresh.refreshed => null,
+      AgentDetailRefresh.failed => loc.sesoriAgentRefreshFailed,
+      AgentDetailRefresh.pullRequestsFailed => loc.sesoriPullRequestsRefreshFailed,
+    };
+    if (title == null) return;
+    presenter.show(
+      title: title,
+      content: PregoPopupAlertContent(message: loc.sesoriRefreshFailedReason),
+      variant: PregoPopupAlertsNotificationsVariant.error,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
@@ -77,7 +94,7 @@ class _AgentPageState() extends State<_AgentPage> {
         ].join(" · "),
         _ => null,
       },
-      onRefresh: cubit.refresh,
+      onRefresh: _refresh,
       slivers: switch (state) {
         AgentDetailLoading() => const [
           SliverFillRemaining(hasScrollBody: false, child: Center(child: PregoActivityIndicator(color: null))),

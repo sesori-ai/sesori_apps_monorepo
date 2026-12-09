@@ -31,7 +31,7 @@ class _MockSesoriNewProfileCubit() extends MockCubit<SesoriNewProfileState> impl
 
 /// The header with the cubits its computer and Settings buttons read, the
 /// computer still being looked up.
-Widget _header({VoidCallback? onProfiles, VoidCallback? onPullRequests, bool othersWaiting = false}) {
+Widget _header({VoidCallback? onProfiles, bool othersWaiting = false}) {
   final projects = _MockProjectListCubit();
   when(() => projects.state).thenReturn(const ProjectListState.loading());
   final overlay = _MockConnectionOverlayCubit();
@@ -56,7 +56,6 @@ Widget _header({VoidCallback? onProfiles, VoidCallback? onPullRequests, bool oth
       onProfiles: onProfiles ?? () {},
       onAgents: () {},
       onCalendar: () {},
-      onPullRequests: onPullRequests,
       onSwitchComputer: ({required bridgeId, required source}) {},
       onManageComputers: ({required context}) {},
       onSettings: () {},
@@ -73,7 +72,7 @@ void main() {
     Widget bar({required InboxCounts? counts}) => _app(
       child: Align(
         alignment: Alignment.bottomCenter,
-        child: SesoriTabBar(selected: SesoriTab.chat, counts: counts, onSelect: (_) {}),
+        child: SesoriTabBar(selected: SesoriTab.chat, counts: counts, showsPullRequests: false, onSelect: (_) {}),
       ),
     );
 
@@ -103,7 +102,12 @@ void main() {
       SesoriTab? tapped;
       await tester.pumpWidget(
         _app(
-          child: SesoriTabBar(selected: SesoriTab.chat, counts: null, onSelect: (tab) => tapped = tab),
+          child: SesoriTabBar(
+            selected: SesoriTab.chat,
+            counts: null,
+            showsPullRequests: false,
+            onSelect: (tab) => tapped = tab,
+          ),
         ),
       );
 
@@ -117,7 +121,12 @@ void main() {
       SesoriTab? tapped;
       await tester.pumpWidget(
         _app(
-          child: SesoriTabBar(selected: SesoriTab.chat, counts: null, onSelect: (tab) => tapped = tab),
+          child: SesoriTabBar(
+            selected: SesoriTab.chat,
+            counts: null,
+            showsPullRequests: false,
+            onSelect: (tab) => tapped = tab,
+          ),
         ),
       );
 
@@ -125,6 +134,22 @@ void main() {
 
       expect(tapped, SesoriTab.questions);
       semantics.dispose();
+    });
+
+    testWidgets("PRs is a tab only once the profile has watched a pull request", (tester) async {
+      Widget prsBar({required bool shows, required SesoriTab selected, required ValueChanged<SesoriTab> onSelect}) =>
+          _app(
+            child: SesoriTabBar(selected: selected, counts: null, showsPullRequests: shows, onSelect: onSelect),
+          );
+      await tester.pumpWidget(prsBar(shows: false, selected: SesoriTab.chat, onSelect: (_) {}));
+      expect(find.text("PRs"), findsNothing);
+
+      SesoriTab? tapped;
+      await tester.pumpWidget(prsBar(shows: true, selected: SesoriTab.chat, onSelect: (tab) => tapped = tab));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text("PRs").first);
+
+      expect(tapped, SesoriTab.pullRequests);
     });
   });
 
@@ -159,18 +184,6 @@ void main() {
 
     expect(dotScale(), 1);
     expect(tester.getRect(find.text("Sesori · Main")), title);
-  });
-
-  testWidgets("Pull requests shows in the header only once the profile has watched one", (tester) async {
-    await tester.pumpWidget(_app(child: _header()));
-    expect(find.byKey(const Key("sesori-header-pull-requests")), findsNothing);
-
-    var opened = 0;
-    await tester.pumpWidget(_app(child: _header(onPullRequests: () => opened++)));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key("sesori-header-pull-requests")));
-
-    expect(opened, 1);
   });
 
   testWidgets("header actions sit at the right edge, clear of only the platform's side inset", (tester) async {

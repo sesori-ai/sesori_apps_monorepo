@@ -75,16 +75,3 @@ class const SesoriCalendarScreen({super.key}) extends StatelessWidget {
     ),
   );
 }
-
-/// The pull requests the open profile's orchestrator and agents watch.
-class const SesoriPullRequestsScreen({super.key}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) => SesoriPullRequestsView(
-    createCubit: () => SesoriPullRequestsCubit(
-      profileService: getIt<SesoriProfileService>(),
-      agentsService: getIt<SesoriAgentsService>(),
-      connectionService: getIt<ConnectionService>(),
-    ),
-    openExternalLink: openExternalLink,
-  );
-}

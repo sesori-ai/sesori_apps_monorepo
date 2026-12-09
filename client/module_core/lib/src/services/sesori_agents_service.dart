@@ -55,7 +55,7 @@ class SesoriAgentsService({
 
   /// [agentId]'s page in [profileId]. An agent missing from the roster is
   /// missing even when its other loads fail, since those answer 404 for it.
-  /// Without its pull requests the page still loads, only without them.
+  /// Without its pull requests the page still loads, carrying why they failed.
   Future<ApiResponse<SesoriAgentPage>> loadAgentPage({required String profileId, required String agentId}) async {
     final (agents, messages, work, skills, calendar, watches) = await (
       _agentsRepository.listAgents(profileId: profileId),
@@ -68,13 +68,6 @@ class SesoriAgentsService({
     if (agents case SuccessResponse(data: final agents) when !agents.any((agent) => agent.id == agentId)) {
       return ApiResponse.success(const SesoriAgentPage.missing());
     }
-    var profileWatches = const <PullRequestWatchListItem>[];
-    switch (watches) {
-      case SuccessResponse(:final data):
-        profileWatches = data;
-      case ErrorResponse(:final error):
-        logw("Could not load the pull requests of Sesori profile $profileId for agent $agentId", error);
-    }
     return switch ((agents, messages, work, skills, calendar)) {
       (
         SuccessResponse(data: final agents),
@@ -86,11 +79,14 @@ class SesoriAgentsService({
         ApiResponse.success(
           SesoriAgentPage.found(
             agent: agents.firstWhere((agent) => agent.id == agentId),
-            pullRequests: [
-              for (final pullRequest in _ownedPullRequests(watches: profileWatches, agents: agents))
-                if (pullRequest.owner case SesoriPullRequestOwnerAgent(agentId: final owner) when owner == agentId)
-                  pullRequest,
-            ],
+            pullRequests: switch (watches) {
+              SuccessResponse(data: final watches) => ApiResponse.success([
+                for (final pullRequest in _ownedPullRequests(watches: watches, agents: agents))
+                  if (pullRequest.owner case SesoriPullRequestOwnerAgent(agentId: final owner) when owner == agentId)
+                    pullRequest,
+              ]),
+              ErrorResponse(:final error) => ApiResponse.error(error),
+            },
             messages: messages,
             work: work,
             recurring: [
