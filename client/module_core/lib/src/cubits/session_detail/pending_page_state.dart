@@ -4,17 +4,25 @@ import "package:sesori_shared/sesori_shared.dart";
 import "../../foundation/models/page_draft.dart";
 
 /// Why a page shows read-only.
-enum PageReadOnlyReason() {
-  /// The page was answered before it was opened, here or on another surface.
-  answered,
+sealed class const PageReadOnlyReason();
 
-  /// Another surface answered the page while it was open here.
-  answeredElsewhere,
+/// The page was answered before it was opened, here or on another surface.
+final class const PageAnsweredBefore() extends PageReadOnlyReason;
 
-  /// The page was dismissed before it was opened, or by another surface while
-  /// it was open here.
-  dismissed,
-}
+/// Another surface answered the page while it was open here.
+final class const PageAnsweredElsewhere() extends PageReadOnlyReason;
+
+/// The user rejected the page, before it was opened or on another surface
+/// while it was open here, with the [note] they left, if any. An agent's page
+/// carries no note.
+final class const PageRejected({required final String? note}) extends PageReadOnlyReason;
+
+/// Sesori took the page back, for [reason], before the user answered it.
+final class const PageWithdrawn({required final String reason}) extends PageReadOnlyReason;
+
+/// The bridge refused a submit or reject here because the page had settled,
+/// but no lookup has said how yet. The next reconnect looks again.
+final class const PageClosedElsewhere() extends PageReadOnlyReason;
 
 enum PageAction() {
   submit,
@@ -72,8 +80,13 @@ final class PageFeedbackInvalid({required List<String> questionIds}) extends Pag
   final List<String> questionIds = List.unmodifiable(questionIds);
 }
 
-final class const PageFeedbackFailed({required final PageAction action, required final ApiError cause})
-    extends PageFeedback;
+/// The [action] failed. When [pageChanged], the lookup after it also found
+/// Sesori had changed the page, so the answers need checking before a retry.
+final class const PageFeedbackFailed({
+  required final PageAction action,
+  required final ApiError cause,
+  required final bool pageChanged,
+}) extends PageFeedback;
 
 /// The bridge answered the submit in a shape this app doesn't know.
 final class const PageFeedbackUnknownResult() extends PageFeedback;
