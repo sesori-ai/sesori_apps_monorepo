@@ -358,6 +358,31 @@ void main() {
       expect(loaded.settledTodos.first.state, isA<SesoriInboxTodoDone>());
     });
 
+    test("a Done whose reload landed first shows the To-do once", () async {
+      final settle = Completer<ApiResponse<TodoSettleResult>>();
+      when(
+        () => inboxRepository.settleTodo(todoId: "high", outcome: const SesoriTodoOutcome.done(note: null)),
+      ).thenAnswer((_) => settle.future);
+      final cubit = createCubit();
+      await pumpEventQueue();
+
+      final done = cubit.markDone(todoId: "high");
+      inboxes["main"] = SesoriInbox(
+        pages: const [],
+        todos: [
+          _whenever,
+          _high.copyWith(state: const SesoriInboxTodoState.done(note: null, settledAt: 9)),
+        ],
+      );
+      countChanges.add(const InboxCounts(profileId: "main", questions: 0, todos: 1));
+      await pumpEventQueue();
+      settle.complete(ApiResponse.success(const TodoSettleResult.accepted()));
+
+      expect(await done, isTrue);
+      final loaded = cubit.state as InboxLoaded;
+      expect(loaded.settledTodos.where((todo) => todo.id == "high"), hasLength(1));
+    });
+
     test("Can't do sends the note, and a failure keeps the To-do with its failure", () async {
       when(
         () => inboxRepository.settleTodo(

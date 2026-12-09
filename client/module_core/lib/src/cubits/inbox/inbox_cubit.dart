@@ -172,30 +172,36 @@ class InboxCubit({
     if (settled) {
       final settledAt = DateTime.now().millisecondsSinceEpoch;
       _update(
-        change: (loaded) => loaded.copyWith(
-          openTodos: [
-            for (final todo in loaded.openTodos)
+        change: (loaded) {
+          // A reload that landed first may already hold it as settled; it shows once.
+          final settledOthers = [
+            for (final todo in loaded.settledTodos)
               if (todo.id != todoId) todo,
-          ],
-          // Settled on another surface, its outcome comes with the next load.
-          settledTodos: switch ((response, outcome, loaded.todoById(id: todoId))) {
-            (SuccessResponse(data: TodoSettleAccepted()), SesoriTodoDone(:final note), final todo?) => [
-              todo.copyWith(
-                state: SesoriInboxTodoState.done(note: note, settledAt: settledAt),
-              ),
-              ...loaded.settledTodos,
+          ];
+          return loaded.copyWith(
+            openTodos: [
+              for (final todo in loaded.openTodos)
+                if (todo.id != todoId) todo,
             ],
-            (SuccessResponse(data: TodoSettleAccepted()), SesoriTodoCantDo(:final note), final todo?) => [
-              todo.copyWith(
-                state: SesoriInboxTodoState.cantDo(note: note, settledAt: settledAt),
-              ),
-              ...loaded.settledTodos,
-            ],
-            // Settled on another surface, its outcome comes with the next load.
-            _ => loaded.settledTodos,
-          },
-          todoOutcomes: _without(map: loaded.todoOutcomes, id: todoId),
-        ),
+            settledTodos: switch ((response, outcome, loaded.todoById(id: todoId))) {
+              (SuccessResponse(data: TodoSettleAccepted()), SesoriTodoDone(:final note), final todo?) => [
+                todo.copyWith(
+                  state: SesoriInboxTodoState.done(note: note, settledAt: settledAt),
+                ),
+                ...settledOthers,
+              ],
+              (SuccessResponse(data: TodoSettleAccepted()), SesoriTodoCantDo(:final note), final todo?) => [
+                todo.copyWith(
+                  state: SesoriInboxTodoState.cantDo(note: note, settledAt: settledAt),
+                ),
+                ...settledOthers,
+              ],
+              // Settled on another surface, its outcome comes with the next load.
+              _ => loaded.settledTodos,
+            },
+            todoOutcomes: _without(map: loaded.todoOutcomes, id: todoId),
+          );
+        },
       );
     } else {
       if (response case ErrorResponse(:final error)) {

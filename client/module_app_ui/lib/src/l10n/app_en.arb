@@ -3829,6 +3829,8 @@
   "sesoriTodoAskHint": "Sesori answers by updating the To-do",
   "sesoriTodoAskRequired": "Write your question first.",
   "sesoriTodoAlreadyClosed": "This To-do is already closed.",
+  "sesoriTodoTextTooLong": "Keep it to 4,000 characters or fewer.",
+  "@sesoriTodoTextTooLong": {"description": "Under a Can't do note or a question longer than the computer accepts."},
   "sesoriTodoGone": "This To-do is no longer in this profile's To-dos.",
   "@sesoriTodoGone": {"description": "Under a To-do left open while its profile changed or Sesori removed it; its actions are hidden."},
   "sesoriTodoReloading": "Your To-dos are loading. Try again in a moment.",

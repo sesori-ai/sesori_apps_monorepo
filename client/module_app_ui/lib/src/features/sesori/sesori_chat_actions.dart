@@ -4,7 +4,8 @@ import "package:sesori_shared/sesori_shared.dart" show SesoriInboxPage, SesoriIn
 
 /// What Sesori's chat can do beyond the transcript, given by the shell that
 /// shows it. A chat without it, such as an ordinary session's, leaves its
-/// Sesori cards plain: answered pages do not open and Undo is hidden.
+/// Sesori cards plain: answered pages and To-do questions do not open, and
+/// Undo is hidden.
 class const SesoriChatActions({
   super.key,
 

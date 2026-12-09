@@ -870,6 +870,10 @@ class const _TextSheet({
   State<_TextSheet> createState() => _TextSheetState();
 }
 
+/// The bridge's limit on a Can't do note and on a question, in UTF-16 units
+/// once trimmed, as Dart counts [String.length].
+const _maxTextLength = 4000;
+
 class _TextSheetState() extends State<_TextSheet> {
   final _formKey = GlobalKey<FormState>();
   final _controller = TextEditingController();
@@ -923,7 +927,12 @@ class _TextSheetState() extends State<_TextSheet> {
               autofocus: true,
               textCapitalization: TextCapitalization.sentences,
               textInputAction: TextInputAction.send,
-              validator: (value) => (value ?? "").trim().isEmpty ? widget.required : null,
+              validator: (value) => switch ((value ?? "").trim()) {
+                "" => widget.required,
+                // The bridge refuses longer, so retrying could never succeed.
+                final text when text.length > _maxTextLength => loc.sesoriTodoTextTooLong,
+                _ => null,
+              },
               onSubmitted: (_) => unawaited(_send()),
             ),
             AnimatedSize(

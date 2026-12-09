@@ -626,6 +626,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text("Write your question first."), findsOneWidget);
 
+    await tester.enterText(find.byType(TextFormField), " ${"a" * 4001} ");
+    await tester.tap(find.byKey(const Key("sesori-todo-ask-send")));
+    await tester.pumpAndSettle();
+    expect(find.text("Keep it to 4,000 characters or fewer."), findsOneWidget);
+    when(() => cubit.askTodo(todoId: "dns", question: "a" * 4000)).thenAnswer((_) async => TodoAskResult.failed);
+    await tester.enterText(find.byType(TextFormField), " ${"a" * 4000} ");
+    await tester.tap(find.byKey(const Key("sesori-todo-ask-send")));
+    await tester.pumpAndSettle();
+    verify(() => cubit.askTodo(todoId: "dns", question: "a" * 4000)).called(1);
+
     await tester.enterText(find.byType(TextFormField), "Which one?");
     await tester.tap(find.byKey(const Key("sesori-todo-ask-send")));
     await tester.pumpAndSettle();
