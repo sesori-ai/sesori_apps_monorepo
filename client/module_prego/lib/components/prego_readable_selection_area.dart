@@ -1,5 +1,6 @@
 import "dart:math";
 
+import "package:flutter/gestures.dart";
 import "package:flutter/rendering.dart";
 import "package:material_ui/material_ui.dart";
 
@@ -18,8 +19,9 @@ import "package:material_ui/material_ui.dart";
 /// An area under a [SelectionContainer.disabled] is an island again.
 ///
 /// A [page] area makes a whole desktop page selectable, as desktop apps are.
-/// Areas nested in it join it as above, but every press on the page reaches
-/// its gestures, not only one on a nested area. A feature that keeps its own
+/// Areas nested in it join it as above. A press on the page's selectable text
+/// reaches its gestures, as a press on a nested area's text does, and a click
+/// on blank space clears its selection. A feature that keeps its own
 /// selection, such as the chat transcript, stands under a
 /// [SelectionContainer.disabled] as an island.
 class const PregoReadableSelectionArea({
@@ -115,6 +117,10 @@ class PregoReadableSelectionAreaState() extends State<PregoReadableSelectionArea
   void _clearWhenFocusMovesIn() {
     final primary = FocusManager.instance.primaryFocus;
     if (primary == null || primary == _focusNode || !primary.ancestors.contains(_focusNode)) return;
+    _clearSelection();
+  }
+
+  void _clearSelection() {
     final region = _selectionArea.currentState?.selectableRegion;
     if (region == null) return;
     region.hideToolbar();
@@ -157,7 +163,6 @@ class PregoReadableSelectionAreaState() extends State<PregoReadableSelectionArea
   Widget build(BuildContext context) {
     if (_outer != null) {
       return SelectionContainer(
-        key: _selectionDelegate.container,
         // Under a [PregoSelectionOnlyInNestedAreas] there is no ambient
         // registrar, so the area joins the one that subtree hides.
         registrar: SelectionContainer.maybeOf(context) ?? _NestedAreaRegistrarScope.maybeOf(context),
@@ -190,10 +195,35 @@ class PregoReadableSelectionAreaState() extends State<PregoReadableSelectionArea
       child: _GesturesOnlyOnNestedAreas(
         nested: _selectionDelegate.nested,
         content: _content,
-        page: widget.page,
+        onBlankClick: widget.page ? _clearSelection : null,
         child: selectionArea,
       ),
     );
+  }
+}
+
+/// A routed page's [PregoReadableSelectionArea] with [PregoReadableSelectionArea.page]
+/// on, for a route's transition builder.
+///
+/// A page built under another one, as a navigator built with a stack of pages
+/// builds it, is never laid out until it shows, and a selection cannot order
+/// text that has no layout. Such a page joins no selection until the first
+/// time it is [route]'s current page; [child] keeps its state across that.
+class const PregoRouteSelectionArea({super.key, required final ModalRoute<Object?> route, required final Widget child})
+    extends StatefulWidget {
+  @override
+  State<PregoRouteSelectionArea> createState() => _PregoRouteSelectionAreaState();
+}
+
+class _PregoRouteSelectionAreaState() extends State<PregoRouteSelectionArea> {
+  final _child = GlobalKey();
+  var _shown = false;
+
+  @override
+  Widget build(BuildContext context) {
+    _shown = _shown || widget.route.isCurrent;
+    final child = KeyedSubtree(key: _child, child: widget.child);
+    return _shown ? PregoReadableSelectionArea(page: true, child: child) : SelectionContainer.disabled(child: child);
   }
 }
 
@@ -206,62 +236,111 @@ const _nestedAreaMark = Object();
 /// straight to [content], so a touch scroll or swipe over the space between
 /// them meets the same gestures as before they shared a selection.
 ///
-/// A [page] area's gestures take a press only where it lands on text the page
-/// can select, its own or a nested area's. A press anywhere else, as on a
-/// toolbar or the space between rows, goes straight to [content], so a window
-/// drag from a desktop toolbar or a click on blank space meets the same
-/// gestures as before the page could select.
+/// A page area, one with [onBlankClick], takes a press only where it lands on
+/// text the page can select, its own or a nested area's. A press anywhere
+/// else, as on a toolbar or the space between rows, goes straight to
+/// [content], so a window drag from a desktop toolbar meets the same gestures
+/// as before the page could select. A primary click there that nothing else
+/// takes calls [onBlankClick], as a click on blank space clears a native
+/// app's selection.
+///
+/// Text in another outermost area, such as an island under a
+/// [SelectionContainer.disabled], is that area's to select, never this one's.
 class const _GesturesOnlyOnNestedAreas({
   /// The nested areas, live: none means the area stands alone and every
   /// press reaches its gestures.
   required final Set<Object> nested,
   required final GlobalKey content,
-  required final bool page,
+  required final VoidCallback? onBlankClick,
   required super.child,
 }) extends SingleChildRenderObjectWidget {
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderGesturesOnlyOnNestedAreas(nested: nested, content: content, page: page);
+      _RenderGesturesOnlyOnNestedAreas(nested: nested, content: content, onBlankClick: onBlankClick);
 
   @override
   void updateRenderObject(BuildContext context, _RenderGesturesOnlyOnNestedAreas renderObject) => renderObject
     ..nested = nested
     ..content = content
-    ..page = page;
+    ..onBlankClick = onBlankClick;
 }
 
-class _RenderGesturesOnlyOnNestedAreas({required Set<Object> nested, required GlobalKey content, required bool page})
-    extends RenderProxyBox {
+class _RenderGesturesOnlyOnNestedAreas({
+  required Set<Object> nested,
+  required GlobalKey content,
+  required VoidCallback? onBlankClick,
+}) extends RenderProxyBox {
   Set<Object> nested = nested;
   GlobalKey content = content;
-  bool page = page;
+  VoidCallback? onBlankClick = onBlankClick;
+
+  /// Whether the last hit test, the one a press's events follow, left the
+  /// press to [content] alone.
+  bool _lastHitBlank = false;
+
+  late final _blankClick = TapGestureRecognizer(debugOwner: this)..onTap = () => onBlankClick?.call();
+
+  bool get _page => onBlankClick != null;
 
   @override
   bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    _lastHitBlank = false;
     final box = content.currentContext?.findRenderObject();
-    if ((nested.isEmpty && !page) || box is! RenderBox || !size.contains(position)) {
+    if ((nested.isEmpty && !_page) || box is! RenderBox || !size.contains(position)) {
       return super.hitTest(result, position: position);
     }
-    bool hitContent(BoxHitTestResult result) => result.addWithPaintTransform(
+    // One pass over the content, as a hover's hit test on every mouse move
+    // needs: the boxes between this one and the content add themselves after
+    // it only when the press is the selection's.
+    final before = result.path.length;
+    final hit = result.addWithPaintTransform(
       transform: box.getTransformTo(this),
       position: position,
       hitTest: (result, position) => box.hitTest(result, position: position),
     );
-    final probe = BoxHitTestResult();
-    hitContent(probe);
-    final onNestedArea = probe.path.any(
-      (entry) => switch (entry.target) {
-        RenderMetaData(:final metaData) => identical(metaData, _nestedAreaMark),
-        // Text a selection reaches; a control's label under a
-        // [SelectionContainer.disabled] has no registrar.
-        RenderParagraph(:final registrar) => page && registrar != null,
-        _ => false,
-      },
-    );
-    if (onNestedArea) return super.hitTest(result, position: position);
-    final hit = hitContent(result);
-    if (hit) result.add(BoxHitTestEntry(this, position));
-    return hit;
+    // Where nothing is hit, as beside a dialog, the press goes on to what lies
+    // under the area, such as the dialog's barrier.
+    if (!hit) return false;
+    if (_selects(entries: result.path.skip(before))) {
+      for (var node = box.parent; node != null && node != this; node = node.parent) {
+        if (node is RenderBox) result.add(BoxHitTestEntry(node, position));
+      }
+    } else {
+      _lastHitBlank = true;
+    }
+    result.add(BoxHitTestEntry(this, position));
+    return true;
+  }
+
+  /// Whether a press on [entries] is this area's to select: it lands on a
+  /// nested area or, on a page, on text a selection reaches, and on no other
+  /// outermost area, whose text is that area's.
+  bool _selects({required Iterable<HitTestEntry> entries}) {
+    var selects = false;
+    for (final entry in entries) {
+      switch (entry.target) {
+        case _RenderGesturesOnlyOnNestedAreas():
+          return false;
+        case RenderMetaData(:final metaData) when identical(metaData, _nestedAreaMark):
+          selects = true;
+        // A control's label under a [SelectionContainer.disabled] has no
+        // registrar.
+        case RenderParagraph(:final registrar) when _page && registrar != null:
+          selects = true;
+      }
+    }
+    return selects;
+  }
+
+  @override
+  void handleEvent(PointerEvent event, BoxHitTestEntry entry) {
+    if (event is PointerDownEvent && _page && _lastHitBlank) _blankClick.addPointer(event);
+  }
+
+  @override
+  void dispose() {
+    _blankClick.dispose();
+    super.dispose();
   }
 }
 
@@ -552,56 +631,33 @@ class _ReadableSelectionContainerDelegate({required bool preserveEmptyLines}) ex
     return super.handleSelectWord(event);
   }
 
-  /// Where this delegate's nested area joins the outer one's selection: the
-  /// selectable the outer delegate sees in place of this one's text.
-  final container = GlobalKey();
-
+  /// Copying joins the text widgets' text in screen order, each one apart, as
+  /// a scrollable between them would join it without line breaks. A nested
+  /// area's text keeps its place among the rest.
   @override
-  SelectedContent? getSelectedContent() {
-    final List<({Selectable selectable, String text})> parts;
-    if (nested.isEmpty) {
-      parts = _selectedParts();
-    } else {
-      // Text of this area's own, as on a page around a nested card, keeps its
-      // place among the nested areas' text. A selectable holding nested
-      // areas, as a scroll view between them and this area does, gives its
-      // text through them instead.
-      final containers = [for (final area in nested) ?area.container.currentContext];
-      bool holdsNested(Selectable selectable) => switch (selectable) {
-        final State state => containers.any((context) => _isWithin(context: context, ancestor: state.context)),
-        _ => false,
-      };
-      final groups = [
-        for (final part in _selectedParts())
-          if (!holdsNested(part.selectable)) [part],
-        for (final area in nested)
-          if (area._selectedParts() case final areaParts when areaParts.isNotEmpty) areaParts,
-      ]..sort((a, b) => compareOrder(a.first.selectable, b.first.selectable));
-      parts = [for (final group in groups) ...group];
-    }
-    return _join(parts: parts);
-  }
+  SelectedContent? getSelectedContent() => _join(parts: _selectedParts());
 
-  static bool _isWithin({required BuildContext context, required BuildContext ancestor}) {
-    if (identical(context, ancestor)) return true;
-    var found = false;
-    context.visitAncestorElements((element) {
-      found = identical(element, ancestor);
-      return !found;
-    });
-    return found;
-  }
-
-  /// This area's own selected text widgets, in order, with their text.
+  /// This area's selected text widgets in screen order, with their text,
+  /// including those inside containers such as scrollables and nested areas.
   List<({Selectable selectable, String text})> _selectedParts() => [
-    for (final selectable in selectables)
+    for (final selectable in selectables) ..._partsOf(selectable: selectable),
+  ];
+
+  List<({Selectable selectable, String text})> _partsOf({required Selectable selectable}) => switch (selectable) {
+    State(widget: SelectionContainer(delegate: final _ReadableSelectionContainerDelegate area)) =>
+      area._selectedParts(),
+    State(widget: SelectionContainer(delegate: final MultiSelectableSelectionContainerDelegate container)) => [
+      for (final child in container.selectables) ..._partsOf(selectable: child),
+    ],
+    _ => [
       if (selectable.getSelectedContent() case final SelectedContent content)
         if (_selectedText(selectable: selectable, content: content) case final text?
             when text.isNotEmpty ||
                 _preserveEmptyLines &&
                     (content.plainText == PregoReadableSelectionArea.emptyLineMarker || selectable.value.hasSelection))
           (selectable: selectable, text: text),
-  ];
+    ],
+  };
 
   SelectedContent? _join({required List<({Selectable selectable, String text})> parts}) {
     if (parts.isEmpty) return null;

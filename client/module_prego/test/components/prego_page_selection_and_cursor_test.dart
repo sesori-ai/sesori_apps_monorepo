@@ -300,6 +300,248 @@ void main() {
       expect(_selectedText(tester: tester), isEmpty);
     }, variant: desktop);
 
+    testWidgets("a held press and drag in an island selects there, and Cmd+C copies the island's text", (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _harness(
+          child: const PregoReadableSelectionArea(
+            page: true,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text("Page text"),
+                SelectionContainer.disabled(
+                  child: PregoReadableSelectionArea(child: Text("Chat message text", key: Key("message"))),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final from = tester.getTopLeft(find.byKey(const Key("message"))) + const Offset(2, 8);
+      final gesture = await tester.startGesture(from, kind: PointerDeviceKind.mouse);
+      // Held past the tap-down timeout, where each region asks for the focus.
+      await tester.pump(const Duration(milliseconds: 150));
+      for (var step = 1; step <= 4; step++) {
+        await gesture.moveTo(from + const Offset(400, 0) * (step / 4));
+        await tester.pump();
+      }
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      final copied = await _copyWithKeys(tester: tester, select: false);
+      expect(copied, "Chat message text");
+    }, variant: desktop);
+
+    testWidgets("copy keeps the page's own text around a nested area in a scrollable, in order", (tester) async {
+      await tester.pumpWidget(
+        _harness(
+          child: SizedBox(
+            height: 300,
+            child: PregoReadableSelectionArea(
+              page: true,
+              child: ListView(
+                children: const [
+                  Text("Plain A"),
+                  PregoReadableSelectionArea(child: Text("Nested B")),
+                  Text("Plain C"),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(await _copyAll(tester: tester), "Plain A\nNested B\nPlain C");
+    }, variant: desktop);
+
+    testWidgets("Cmd+A and Cmd+C select and copy the page once its text is clicked", (tester) async {
+      await tester.pumpWidget(
+        _harness(
+          child: const PregoReadableSelectionArea(
+            page: true,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text("First line", key: Key("first")),
+                Text("Second line"),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      final mouse = await _mouse(tester: tester);
+      await _click(tester: tester, mouse: mouse, finder: find.byKey(const Key("first")));
+
+      expect(await _copyWithKeys(tester: tester, select: true), "First line\nSecond line");
+    }, variant: desktop);
+
+    testWidgets("a right-click on the page's text selects a word for its menu", (tester) async {
+      await tester.pumpWidget(
+        _harness(
+          child: const PregoReadableSelectionArea(
+            page: true,
+            child: Text("Rightclick target", key: Key("text")),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final gesture = await tester.startGesture(
+        tester.getTopLeft(find.byKey(const Key("text"))) + const Offset(8, 8),
+        kind: PointerDeviceKind.mouse,
+        buttons: kSecondaryMouseButton,
+      );
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(_selectedText(tester: tester), "Rightclick");
+    }, variant: desktop);
+
+    testWidgets("a click on blank space clears the page's selection, and a click on a control keeps it", (
+      tester,
+    ) async {
+      var taps = 0;
+      await tester.pumpWidget(
+        _harness(
+          child: PregoReadableSelectionArea(
+            page: true,
+            child: SizedBox(
+              width: 400,
+              height: 300,
+              child: Column(
+                children: [
+                  const Text("Selectable words on the page", key: Key("text")),
+                  PregoButtonsSolid(
+                    key: const Key("button"),
+                    label: "Do it",
+                    hierarchy: PregoButtonsSolidHierarchy.primary,
+                    size: PregoButtonsSolidSize.md,
+                    onPressed: () => taps++,
+                  ),
+                  // A page's background, which takes a press.
+                  const Expanded(
+                    child: ColoredBox(
+                      color: Color(0x00000000),
+                      child: SizedBox.expand(key: Key("blank")),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      final mouse = await _mouse(tester: tester);
+      Future<void> select() => _mouseDrag(
+        tester: tester,
+        from: tester.getTopLeft(find.byKey(const Key("text"))) + const Offset(2, 8),
+        by: const Offset(120, 0),
+      );
+
+      await select();
+      await _click(tester: tester, mouse: mouse, finder: find.byKey(const Key("button")));
+      expect(taps, 1);
+      expect(_selectedText(tester: tester), isNotEmpty);
+
+      await _click(tester: tester, mouse: mouse, finder: find.byKey(const Key("blank")));
+      expect(_selectedText(tester: tester), isEmpty);
+    }, variant: desktop);
+
+    testWidgets("a page built under another selects once it shows, without ordering text it never laid out", (
+      tester,
+    ) async {
+      final navigator = GlobalKey<NavigatorState>();
+      Page<void> page({required String name, required Widget child}) => _RouteSelectionPage(name: name, child: child);
+      await tester.pumpWidget(
+        _harness(
+          child: SizedBox(
+            width: 400,
+            height: 300,
+            child: Navigator(
+              key: navigator,
+              onDidRemovePage: (_) {},
+              pages: [
+                page(
+                  name: "under",
+                  child: ListView(
+                    children: [
+                      for (final word in ["Under one", "Under two"]) Transform.scale(scale: 1, child: Text(word)),
+                    ],
+                  ),
+                ),
+                page(name: "over", child: const Text("Over page")),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+
+      navigator.currentState?.pop();
+      await tester.pumpAndSettle();
+      expect(await _copyAll(tester: tester), "Under one\nUnder two");
+    }, variant: desktop);
+
+    testWidgets("a click beside a dialog's area reaches the barrier under it", (tester) async {
+      var barrierTaps = 0;
+      await tester.pumpWidget(
+        _harness(
+          child: Stack(
+            children: [
+              Positioned.fill(child: GestureDetector(onTap: () => barrierTaps++)),
+              const PregoReadableSelectionArea(page: true, child: Center(child: Text("Dialog text"))),
+            ],
+          ),
+        ),
+      );
+      await tester.pump();
+      final mouse = await _mouse(tester: tester);
+      await mouse.down(const Offset(5, 5));
+      await mouse.up();
+      await tester.pumpAndSettle();
+      expect(barrierTaps, 1);
+    }, variant: desktop);
+
+    testWidgets("a Material button's label stays out of the page and keeps the hand", (tester) async {
+      var taps = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildPregoThemeData(brightness: Brightness.light),
+          home: Scaffold(
+            body: Center(
+              child: PregoReadableSelectionArea(
+                page: true,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text("Page text"),
+                    TextButton(key: const Key("button"), onPressed: () => taps++, child: const Text("Retry")),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      final mouse = await _mouse(tester: tester);
+
+      expect(
+        await _cursorOver(tester: tester, mouse: mouse, finder: find.text("Retry")),
+        SystemMouseCursors.click,
+      );
+      await _click(tester: tester, mouse: mouse, finder: find.byKey(const Key("button")));
+      expect(taps, 1);
+      expect(await _copyAll(tester: tester), "Page text");
+    }, variant: desktop);
+
     testWidgets("a horizontal drag handler on the page keeps its drag", (tester) async {
       var dragged = 0.0;
       await tester.pumpWidget(
@@ -378,6 +620,25 @@ Future<String?> _copyAll({required WidgetTester tester}) async {
   return await _copySelection(tester: tester, area: find.byType(SelectionArea).first);
 }
 
+/// Copies with Cmd+C as a user does, after Cmd+A when [select] is on.
+Future<String?> _copyWithKeys({required WidgetTester tester, required bool select}) async {
+  String? copiedText;
+  final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+    if (call.method == "Clipboard.setData") {
+      copiedText = (call.arguments as Map<Object?, Object?>)["text"] as String?;
+    }
+    return null;
+  });
+  addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+  await tester.sendKeyDownEvent(LogicalKeyboardKey.meta);
+  if (select) await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+  await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+  await tester.sendKeyUpEvent(LogicalKeyboardKey.meta);
+  await tester.pump();
+  return copiedText;
+}
+
 Future<String?> _copySelection({required WidgetTester tester, required Finder area}) async {
   String? copiedText;
   final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -395,4 +656,21 @@ Future<String?> _copySelection({required WidgetTester tester, required Finder ar
   (copy.onPressed ?? fail("the copy menu item is disabled"))();
   await tester.pump();
   return copiedText;
+}
+
+/// A page whose route gives it a [PregoRouteSelectionArea], as the desktop
+/// router's transition does.
+class const _RouteSelectionPage({super.name, required final Widget child}) extends Page<void> {
+  @override
+  Route<void> createRoute(BuildContext context) => _RouteSelectionRoute(settings: this, builder: (_) => child);
+}
+
+class _RouteSelectionRoute({super.settings, required super.builder}) extends MaterialPageRoute<void> {
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) => PregoRouteSelectionArea(route: this, child: child);
 }

@@ -66,7 +66,7 @@ class const _FieldChangeRow({required final String label, required final String 
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: prego.colors.borderSecondary)),
       ),
-      child: SelectionArea(
+      child: PregoReadableSelectionArea(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: prego.spacing.md,

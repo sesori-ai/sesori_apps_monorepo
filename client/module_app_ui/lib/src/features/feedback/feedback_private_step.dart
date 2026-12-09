@@ -609,63 +609,65 @@ class const _IssuePill({
       enabled: onTap != null,
       excludeSemantics: true,
       onTap: onTap,
-      child: MouseRegion(
-        cursor: onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
-        child: GestureDetector(
-          onTap: onTap,
-          behavior: HitTestBehavior.opaque,
-          child: _FeedbackPress(
-            enabled: onTap != null,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 44),
-              child: Center(
-                widthFactor: 1,
-                heightFactor: 1,
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween(begin: selected ? 1 : 0, end: selected ? 1 : 0),
-                  duration: feedbackControlDuration,
-                  curve: feedbackEaseOut,
-                  builder: (context, progress, _) => Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: Color.lerp(prego.colors.bgSurface5, selectedFill, progress),
-                      borderRadius: BorderRadius.circular(PregoRadius.full),
-                      border: Border.all(
-                        color:
-                            Color.lerp(prego.colors.borderSecondary, prego.colors.borderBrand, progress) ??
-                            prego.colors.borderSecondary,
+      child: SelectionContainer.disabled(
+        child: MouseRegion(
+          cursor: onTap == null ? SystemMouseCursors.basic : SystemMouseCursors.click,
+          child: GestureDetector(
+            onTap: onTap,
+            behavior: HitTestBehavior.opaque,
+            child: _FeedbackPress(
+              enabled: onTap != null,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 44),
+                child: Center(
+                  widthFactor: 1,
+                  heightFactor: 1,
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(begin: selected ? 1 : 0, end: selected ? 1 : 0),
+                    duration: feedbackControlDuration,
+                    curve: feedbackEaseOut,
+                    builder: (context, progress, _) => Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: Color.lerp(prego.colors.bgSurface5, selectedFill, progress),
+                        borderRadius: BorderRadius.circular(PregoRadius.full),
+                        border: Border.all(
+                          color:
+                              Color.lerp(prego.colors.borderSecondary, prego.colors.borderBrand, progress) ??
+                              prego.colors.borderSecondary,
+                        ),
                       ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 16,
-                          height: 16,
-                          decoration: BoxDecoration(
-                            color: Color.lerp(prego.colors.bgSurface1, prego.colors.bgBrandSolid, progress),
-                            borderRadius: BorderRadius.circular(PregoRadius.xs),
-                            border: Border.all(
-                              color:
-                                  Color.lerp(prego.colors.borderPrimary, prego.colors.borderBrand, progress) ??
-                                  prego.colors.borderPrimary,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 16,
+                            height: 16,
+                            decoration: BoxDecoration(
+                              color: Color.lerp(prego.colors.bgSurface1, prego.colors.bgBrandSolid, progress),
+                              borderRadius: BorderRadius.circular(PregoRadius.xs),
+                              border: Border.all(
+                                color:
+                                    Color.lerp(prego.colors.borderPrimary, prego.colors.borderBrand, progress) ??
+                                    prego.colors.borderPrimary,
+                              ),
+                            ),
+                            child: Opacity(
+                              opacity: progress,
+                              child: Icon(TablerRegular.check, size: 13, color: prego.colors.textWhite),
                             ),
                           ),
-                          child: Opacity(
-                            opacity: progress,
-                            child: Icon(TablerRegular.check, size: 13, color: prego.colors.textWhite),
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        Flexible(
-                          child: Text(
-                            label,
-                            style: prego.textTheme.textMd.medium.copyWith(
-                              color: Color.lerp(prego.colors.textSecondary, prego.colors.textBrandPrimary, progress),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              label,
+                              style: prego.textTheme.textMd.medium.copyWith(
+                                color: Color.lerp(prego.colors.textSecondary, prego.colors.textBrandPrimary, progress),
+                              ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),

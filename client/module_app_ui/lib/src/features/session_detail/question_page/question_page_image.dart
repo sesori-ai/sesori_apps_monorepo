@@ -141,7 +141,7 @@ class _LoadedState() extends State<_Loaded> {
       button: true,
       label: context.loc.sessionDetailImageOpen,
       child: MouseRegion(
-        cursor: _shown ? SystemMouseCursors.click : MouseCursor.defer,
+        cursor: _shown ? SystemMouseCursors.click : SystemMouseCursors.basic,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: _shown

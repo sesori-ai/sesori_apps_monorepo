@@ -110,22 +110,25 @@ class PregoTappable extends StatelessWidget {
   /// Set this to your border width to restrict the overlay to the background fill.
   final double overlayInset;
 
-  /// A control's label is no text to select: a drag over it in a selection
-  /// area selects around it, and the tap stays the control's.
   @override
-  Widget build(BuildContext context) => SelectionContainer.disabled(child: _build(context: context));
-
-  Widget _build({required BuildContext context}) {
+  Widget build(BuildContext context) {
     // Unwrap sealed builders into unified types.
-    final Widget Function({required Set<WidgetState> state}) childBuilder;
+    final Widget Function({required Set<WidgetState> state}) contentBuilder;
     final Widget Function({required Widget child, required Set<WidgetState> state}) containerBuilder;
     switch (_builders) {
       case _SimpleBuilders(:final child, containerBuilder: final cb):
-        childBuilder = ({required Set<WidgetState> state}) => child;
+        contentBuilder = ({required Set<WidgetState> state}) => child;
         containerBuilder = ({required Widget child, required Set<WidgetState> state}) => cb(child);
       case _StateAwareBuilders(childBuilder: final cb, containerBuilder: final ccb):
-        childBuilder = cb;
+        contentBuilder = cb;
         containerBuilder = ccb;
+    }
+    // A control's label is no text to select: a drag over it in a selection
+    // area selects around it, and the tap stays the control's. Without a tap
+    // the content is plain content, which a page selects.
+    Widget childBuilder({required Set<WidgetState> state}) {
+      final content = contentBuilder(state: state);
+      return this.onTap == null ? content : SelectionContainer.disabled(child: content);
     }
 
     final resolvedOverlayColor =
@@ -687,7 +690,10 @@ class _IosTappableState()
       ),
     );
     // An iPad pointer shows the hand over an enabled control, as on desktop.
-    return MouseRegion(cursor: widget.onTap == null ? MouseCursor.defer : SystemMouseCursors.click, child: tappable);
+    return MouseRegion(
+      cursor: widget.onTap == null ? SystemMouseCursors.basic : SystemMouseCursors.click,
+      child: tappable,
+    );
   }
 }
 

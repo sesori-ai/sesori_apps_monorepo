@@ -659,7 +659,7 @@ class const _InboxCard({
         ],
       ],
     );
-    return Material(
+    final card = Material(
       color: prego.colors.bgSurface3,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
@@ -716,6 +716,9 @@ class const _InboxCard({
         ),
       ),
     );
+    // A card that opens on a tap is a control: a page drag selects around it,
+    // and its click cursor is not overridden by the text's I-beam.
+    return selectsText ? card : SelectionContainer.disabled(child: card);
   }
 }
 

@@ -176,30 +176,32 @@ class _WhyFaqItemState() extends State<_WhyFaqItem> {
             // Material — same pattern as the onboarding install boxes.
             child: Material(
               type: MaterialType.transparency,
-              child: InkWell(
-                mouseCursor: WidgetStateMouseCursor.clickable,
-                onTap: _toggle,
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.symmetric(
-                    vertical: PregoSpacing.lg,
-                    horizontal: PregoSpacing.xl,
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          widget.question,
-                          style: prego.textTheme.textMd.regular.copyWith(color: colors.textPrimary),
+              child: SelectionContainer.disabled(
+                child: InkWell(
+                  mouseCursor: WidgetStateMouseCursor.clickable,
+                  onTap: _toggle,
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.symmetric(
+                      vertical: PregoSpacing.lg,
+                      horizontal: PregoSpacing.xl,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            widget.question,
+                            style: prego.textTheme.textMd.regular.copyWith(color: colors.textPrimary),
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: PregoSpacing.md),
-                      AnimatedRotation(
-                        // Chevron points down when collapsed, up when expanded.
-                        turns: _expanded ? 0.5 : 0.0,
-                        duration: const Duration(milliseconds: 200),
-                        child: Icon(TablerRegular.chevron_down, size: PregoIconSize.md, color: colors.textSecondary),
-                      ),
-                    ],
+                        const SizedBox(width: PregoSpacing.md),
+                        AnimatedRotation(
+                          // Chevron points down when collapsed, up when expanded.
+                          turns: _expanded ? 0.5 : 0.0,
+                          duration: const Duration(milliseconds: 200),
+                          child: Icon(TablerRegular.chevron_down, size: PregoIconSize.md, color: colors.textSecondary),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

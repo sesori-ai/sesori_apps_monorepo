@@ -789,7 +789,8 @@ class const _PageBody({
           // drag runs from one body into the next; around the scroll view, so
           // a drag past its edge scrolls it, and painted as one highlight
           // through the gaps between the areas.
-          // Its own selection, not a desktop page's: an island in the page's area.
+          // Its own selection: an island under any area around it, though as an
+          // overlay route it sits outside the desktop page's.
           child: SelectionContainer.disabled(
             child: PregoReadableSelectionArea(
               child: PregoNestedSelectionHighlight(
@@ -976,39 +977,41 @@ class const _Bar({
     };
     final Widget content;
     if (settled case (final icon, final label, final detail)) {
-      content = MouseRegion(
-        cursor: detail == null ? MouseCursor.defer : SystemMouseCursors.click,
-        child: GestureDetector(
-          key: const ValueKey("settled"),
-          behavior: HitTestBehavior.opaque,
-          onTap: switch (detail) {
-            final detail? => () {
-              final topInset = MediaQuery.paddingOf(context).top;
-              unawaited(
-                showPregoModalRoute<void>(
-                  context: context,
-                  builder: (_) => _OutcomeSheet(topInset: topInset, title: detail.title, text: detail.text),
-                ),
-              );
-            },
-            null => null,
-          },
-          child: Semantics(
-            button: detail != null,
-            child: Row(
-              children: [
-                Icon(icon, size: PregoIconSize.md, color: prego.colors.textSecondary),
-                const SizedBox(width: PregoSpacing.md),
-                Expanded(
-                  child: Text(
-                    label,
-                    key: const Key("question-page-settled"),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: prego.textTheme.textSm.medium.copyWith(color: prego.colors.textSecondary),
+      content = SelectionContainer.disabled(
+        child: MouseRegion(
+          cursor: detail == null ? SystemMouseCursors.basic : SystemMouseCursors.click,
+          child: GestureDetector(
+            key: const ValueKey("settled"),
+            behavior: HitTestBehavior.opaque,
+            onTap: switch (detail) {
+              final detail? => () {
+                final topInset = MediaQuery.paddingOf(context).top;
+                unawaited(
+                  showPregoModalRoute<void>(
+                    context: context,
+                    builder: (_) => _OutcomeSheet(topInset: topInset, title: detail.title, text: detail.text),
                   ),
-                ),
-              ],
+                );
+              },
+              null => null,
+            },
+            child: Semantics(
+              button: detail != null,
+              child: Row(
+                children: [
+                  Icon(icon, size: PregoIconSize.md, color: prego.colors.textSecondary),
+                  const SizedBox(width: PregoSpacing.md),
+                  Expanded(
+                    child: Text(
+                      label,
+                      key: const Key("question-page-settled"),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: prego.textTheme.textSm.medium.copyWith(color: prego.colors.textSecondary),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

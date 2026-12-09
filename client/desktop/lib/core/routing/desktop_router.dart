@@ -430,7 +430,7 @@ class const _PageFade({@override required final Duration transitionDuration}) ex
     // A desktop page's text is selectable, as in desktop apps; its controls
     // keep their clicks and stay out of the selection. One area per page, so
     // Select All and Copy never reach a page hidden under it.
-    child: PregoReadableSelectionArea(page: true, child: child),
+    child: PregoRouteSelectionArea(route: route, child: child),
   );
 }
 

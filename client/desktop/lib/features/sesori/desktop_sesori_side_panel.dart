@@ -310,37 +310,39 @@ class const _TabButton({
         ],
       ),
     };
-    final button = Semantics(
-      button: true,
-      selected: isSelected,
-      label: count > 0 ? loc.sesoriTabWaiting(label, count) : label,
-      onTap: onPressed,
-      excludeSemantics: true,
-      child: InkWell(
-        mouseCursor: WidgetStateMouseCursor.clickable,
+    final button = SelectionContainer.disabled(
+      child: Semantics(
+        button: true,
+        selected: isSelected,
+        label: count > 0 ? loc.sesoriTabWaiting(label, count) : label,
         onTap: onPressed,
-        borderRadius: BorderRadius.circular(PregoRadius.sm),
-        child: Stack(
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.md),
-              child: SizedBox(
-                height: _TabStrip.height,
-                child: Center(widthFactor: 1, child: face),
+        excludeSemantics: true,
+        child: InkWell(
+          mouseCursor: WidgetStateMouseCursor.clickable,
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(PregoRadius.sm),
+          child: Stack(
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.md),
+                child: SizedBox(
+                  height: _TabStrip.height,
+                  child: Center(widthFactor: 1, child: face),
+                ),
               ),
-            ),
-            // The selected tab's underline fades in rather than jumping across.
-            PositionedDirectional(
-              start: PregoSpacing.sm,
-              end: PregoSpacing.sm,
-              bottom: 0,
-              child: AnimatedOpacity(
-                opacity: isSelected ? 1 : 0,
-                duration: duration,
-                child: Container(height: 2, color: prego.colors.textPrimary),
+              // The selected tab's underline fades in rather than jumping across.
+              PositionedDirectional(
+                start: PregoSpacing.sm,
+                end: PregoSpacing.sm,
+                bottom: 0,
+                child: AnimatedOpacity(
+                  opacity: isSelected ? 1 : 0,
+                  duration: duration,
+                  child: Container(height: 2, color: prego.colors.textPrimary),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

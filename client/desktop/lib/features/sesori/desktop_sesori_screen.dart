@@ -660,36 +660,38 @@ class const _ProfileSwitcher({
     return PregoAnchorMenu(
       flat: true,
       menuWidth: 264,
-      triggerBuilder: (context, toggle) => Semantics(
-        header: true,
-        child: Tooltip(
-          message: loc.sesoriProfilesTitle,
-          child: InkWell(
-            key: const Key("desktop-sesori-profile-switcher"),
-            mouseCursor: WidgetStateMouseCursor.clickable,
-            onTap: toggle,
-            borderRadius: BorderRadius.circular(PregoRadius.sm),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.xs, vertical: PregoSpacing.xxs),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: PregoSpacing.xs,
-                children: [
-                  Flexible(
-                    child: Text(
-                      profile.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: prego.textTheme.textMd.bold.copyWith(color: prego.colors.textPrimary),
+      triggerBuilder: (context, toggle) => SelectionContainer.disabled(
+        child: Semantics(
+          header: true,
+          child: Tooltip(
+            message: loc.sesoriProfilesTitle,
+            child: InkWell(
+              key: const Key("desktop-sesori-profile-switcher"),
+              mouseCursor: WidgetStateMouseCursor.clickable,
+              onTap: toggle,
+              borderRadius: BorderRadius.circular(PregoRadius.sm),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.xs, vertical: PregoSpacing.xxs),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: PregoSpacing.xs,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        profile.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: prego.textTheme.textMd.bold.copyWith(color: prego.colors.textPrimary),
+                      ),
                     ),
-                  ),
-                  Icon(TablerLight.selector, size: PregoIconSize.sm, color: prego.colors.textTertiary),
-                  AnimatedOpacity(
-                    opacity: othersWaiting ? 1 : 0,
-                    duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200),
-                    child: _Dot(key: const Key("desktop-sesori-others-waiting"), color: prego.colors.waitingDot),
-                  ),
-                ],
+                    Icon(TablerLight.selector, size: PregoIconSize.sm, color: prego.colors.textTertiary),
+                    AnimatedOpacity(
+                      opacity: othersWaiting ? 1 : 0,
+                      duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200),
+                      child: _Dot(key: const Key("desktop-sesori-others-waiting"), color: prego.colors.waitingDot),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

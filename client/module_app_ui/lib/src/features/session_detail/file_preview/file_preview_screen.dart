@@ -336,7 +336,8 @@ class const _MarkdownPreview({required final String content}) extends StatelessW
   Widget build(BuildContext context) {
     final scope = SessionDetailPresentationScope.read(context);
     final onTapLink = buildMarkdownLinkTapHandler(openExternalLink: scope.openExternalLink);
-    // Its own selection, not a desktop page's: an island in the page's area.
+    // Its own selection: an island under any area around it, though as an
+    // overlay route it sits outside the desktop page's.
     return SelectionContainer.disabled(
       child: PregoReadableSelectionArea(
         child: SingleChildScrollView(

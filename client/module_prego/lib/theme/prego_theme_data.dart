@@ -106,4 +106,12 @@ ThemeData _buildThemeData({required Brightness brightness, required PregoDesignS
   );
 }
 
-const ButtonStyle _clickableStyle = ButtonStyle(mouseCursor: WidgetStateMouseCursor.clickable);
+/// A button's label is not text a page selects: a drag over the page selects
+/// around it, and the button keeps its hand cursor over the label.
+const ButtonStyle _clickableStyle = ButtonStyle(
+  mouseCursor: WidgetStateMouseCursor.clickable,
+  foregroundBuilder: _unselectableLabel,
+);
+
+Widget _unselectableLabel(BuildContext context, Set<WidgetState> states, Widget? child) =>
+    SelectionContainer.disabled(child: child ?? const SizedBox.shrink());

@@ -126,93 +126,97 @@ class const SessionTile({
   Widget _buildRow({required BuildContext context, required bool pointer, required bool revealActions}) {
     final prego = context.prego;
 
-    return PregoSwipeActions(
-      // Pointer rows are separated by their own rounded hover and selection.
-      showBottomHairline: !pointer,
-      // Archiving is permanent, so an archived row has no archive action left:
-      // delete moves up into the primary slot and its full swipe still opens
-      // the same confirmation sheet, never destroying anything unconfirmed.
-      actionsBuilder: (context, close) => [
-        if (!isArchived) _deleteAction(context: context, close: close),
-      ],
-      primaryActionBuilder: (context, close) =>
-          isArchived ? _deleteAction(context: context, close: close) : _archiveAction(context: context, close: close),
-      onFullSwipe: isArchived ? onDelete : onArchive,
-      leadingPrimaryActionBuilder: (context, close) => _markUnreadAction(context: context, close: close),
-      onLeadingFullSwipe: onToggleUnread,
-      // The row merges its two lines into one semantics node and announces it
-      // as a button.
-      child: MergeSemantics(
-        child: Semantics(
-          button: true,
-          // Inside the merged node, so its long-press is one of the row's
-          // actions for a screen reader.
-          child: PregoContextMenu(
-            menuWidth: _menuWidth,
-            // Holds this row sharp while the rest of the list blurs back, so
-            // which session the actions will hit is unambiguous.
-            spotlight: PregoMenuSpotlight.listRow,
-            onOpenChanged: null,
-            entriesBuilder: menuEntries,
-            // Ink rather than a plain colour so the tap ripple stays visible
-            // over the selected tint (a widget's own colour would cover it).
-            builder: (context, menuOpen) => Padding(
-              padding: pointer ? _pointerRowMargin : EdgeInsets.zero,
-              child: Ink(
-                color: !pointer && selected ? prego.colors.bgBrandSolid.withValues(alpha: 0.08) : null,
-                decoration: pointer && selected
-                    ? BoxDecoration(
-                        color: prego.colors.pointerSelectionFill,
-                        borderRadius: BorderRadius.circular(_pointerRowRadius),
-                      )
-                    : null,
-                child: InkWell(
-                  mouseCursor: WidgetStateMouseCursor.clickable,
-                  onTap: onTap,
-                  hoverDuration: pointer ? Duration.zero : null,
-                  borderRadius: pointer ? BorderRadius.circular(_pointerRowRadius) : null,
-                  hoverColor: pointer ? prego.colors.bgSecondaryHover.withValues(alpha: 0.5) : null,
-                  child: Stack(
-                    children: [
-                      Padding(
-                        padding: _rowPadding(pointer: pointer),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: _lineGap,
-                          children: [
-                            _titleRow(context: context, pointer: pointer),
-                            _metaLine(context: context, pointer: pointer),
-                          ],
+    // The row is a control: a page drag selects around it, never its labels,
+    // and its click cursor is not overridden by the text's I-beam.
+    return SelectionContainer.disabled(
+      child: PregoSwipeActions(
+        // Pointer rows are separated by their own rounded hover and selection.
+        showBottomHairline: !pointer,
+        // Archiving is permanent, so an archived row has no archive action left:
+        // delete moves up into the primary slot and its full swipe still opens
+        // the same confirmation sheet, never destroying anything unconfirmed.
+        actionsBuilder: (context, close) => [
+          if (!isArchived) _deleteAction(context: context, close: close),
+        ],
+        primaryActionBuilder: (context, close) =>
+            isArchived ? _deleteAction(context: context, close: close) : _archiveAction(context: context, close: close),
+        onFullSwipe: isArchived ? onDelete : onArchive,
+        leadingPrimaryActionBuilder: (context, close) => _markUnreadAction(context: context, close: close),
+        onLeadingFullSwipe: onToggleUnread,
+        // The row merges its two lines into one semantics node and announces it
+        // as a button.
+        child: MergeSemantics(
+          child: Semantics(
+            button: true,
+            // Inside the merged node, so its long-press is one of the row's
+            // actions for a screen reader.
+            child: PregoContextMenu(
+              menuWidth: _menuWidth,
+              // Holds this row sharp while the rest of the list blurs back, so
+              // which session the actions will hit is unambiguous.
+              spotlight: PregoMenuSpotlight.listRow,
+              onOpenChanged: null,
+              entriesBuilder: menuEntries,
+              // Ink rather than a plain colour so the tap ripple stays visible
+              // over the selected tint (a widget's own colour would cover it).
+              builder: (context, menuOpen) => Padding(
+                padding: pointer ? _pointerRowMargin : EdgeInsets.zero,
+                child: Ink(
+                  color: !pointer && selected ? prego.colors.bgBrandSolid.withValues(alpha: 0.08) : null,
+                  decoration: pointer && selected
+                      ? BoxDecoration(
+                          color: prego.colors.pointerSelectionFill,
+                          borderRadius: BorderRadius.circular(_pointerRowRadius),
+                        )
+                      : null,
+                  child: InkWell(
+                    mouseCursor: WidgetStateMouseCursor.clickable,
+                    onTap: onTap,
+                    hoverDuration: pointer ? Duration.zero : null,
+                    borderRadius: pointer ? BorderRadius.circular(_pointerRowRadius) : null,
+                    hoverColor: pointer ? prego.colors.bgSecondaryHover.withValues(alpha: 0.5) : null,
+                    child: Stack(
+                      children: [
+                        Padding(
+                          padding: _rowPadding(pointer: pointer),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: _lineGap,
+                            children: [
+                              _titleRow(context: context, pointer: pointer),
+                              _metaLine(context: context, pointer: pointer),
+                            ],
+                          ),
                         ),
-                      ),
-                      // Over the meta line's end, so revealing them moves nothing
-                      // and hides neither the title, its status mark nor the time.
-                      if (revealActions)
-                        PositionedDirectional(
-                          end: PregoSpacing.xs,
-                          // Centred on the meta line, at whatever text size.
-                          bottom:
-                              _rowVerticalPadding(pointer: true) -
-                              (_hoverActionHeight - _lineHeightsOf(context: context, pointer: true).meta) / 2,
-                          child: _hoverActions(context: context),
-                        ),
-                      // What the open menu's actions will hit, as Finder outlines the
-                      // item it right-clicked.
-                      if (pointer && menuOpen)
-                        Positioned.fill(
-                          child: IgnorePointer(
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(_pointerRowRadius),
-                                border: Border.all(
-                                  color: prego.colors.fgBrandPrimary.withValues(alpha: 0.7),
-                                  width: 1.5,
+                        // Over the meta line's end, so revealing them moves nothing
+                        // and hides neither the title, its status mark nor the time.
+                        if (revealActions)
+                          PositionedDirectional(
+                            end: PregoSpacing.xs,
+                            // Centred on the meta line, at whatever text size.
+                            bottom:
+                                _rowVerticalPadding(pointer: true) -
+                                (_hoverActionHeight - _lineHeightsOf(context: context, pointer: true).meta) / 2,
+                            child: _hoverActions(context: context),
+                          ),
+                        // What the open menu's actions will hit, as Finder outlines the
+                        // item it right-clicked.
+                        if (pointer && menuOpen)
+                          Positioned.fill(
+                            child: IgnorePointer(
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(_pointerRowRadius),
+                                  border: Border.all(
+                                    color: prego.colors.fgBrandPrimary.withValues(alpha: 0.7),
+                                    width: 1.5,
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -950,72 +954,74 @@ class const PendingSessionLaunchTile({super.key, required final LaunchingSession
     final loc = context.loc;
     // ignore: no_slop_linter/avoid_interaction_mode_reads, pending: variant
     final pointer = PregoInteractionScope.of(context) == PregoInteractionMode.pointer;
-    return DecoratedBox(
-      // The hairline [PregoSwipeActions] draws under a real row.
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: prego.colors.borderTertiary, width: 0)),
-      ),
-      child: MergeSemantics(
-        child: Semantics(
-          button: true,
-          child: Padding(
-            padding: pointer ? _pointerRowMargin : EdgeInsets.zero,
-            child: InkWell(
-              mouseCursor: WidgetStateMouseCursor.clickable,
-              onTap: () => PregoPopupAlertPresenter.of(context).show(title: loc.sessionListLaunchingAlert),
-              hoverColor: pointer ? prego.colors.bgSecondaryHover : null,
-              borderRadius: pointer ? BorderRadius.circular(_pointerRowRadius) : null,
-              child: Padding(
-                padding: _rowPadding(pointer: pointer),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: _lineGap,
-                  children: [
-                    Row(
-                      spacing: PregoSpacing.xs,
-                      children: [
-                        // Silent, unlike the real row's: the meta line names the harness here.
-                        // A pointer row ends its meta line with it instead, so its title starts at the edge.
-                        // Lit, as a session being created is already at work.
-                        if (!pointer) _HarnessLogo(pluginId: launch.pluginId, tone: _LogoTone.live),
-                        Expanded(
-                          child: _TitleLine(
-                            title: Text(
-                              launch.title ?? loc.sessionListUntitled,
-                              style: prego.textTheme.textMd.regular.copyWith(color: prego.colors.textPrimary),
-                              maxLines: 1,
-                              softWrap: false,
-                              overflow: TextOverflow.fade,
-                            ),
-                            pin: null,
-                            // "Creating…" already says what the sparkle means.
-                            mark: const _MarkBox(
-                              child: ExcludeSemantics(child: PregoAiLoader(size: _markSize)),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    ConstrainedBox(
-                      constraints: BoxConstraints(minHeight: _metaLineHeightOf(pointer: pointer)),
-                      child: Row(
+    return SelectionContainer.disabled(
+      child: DecoratedBox(
+        // The hairline [PregoSwipeActions] draws under a real row.
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: prego.colors.borderTertiary, width: 0)),
+        ),
+        child: MergeSemantics(
+          child: Semantics(
+            button: true,
+            child: Padding(
+              padding: pointer ? _pointerRowMargin : EdgeInsets.zero,
+              child: InkWell(
+                mouseCursor: WidgetStateMouseCursor.clickable,
+                onTap: () => PregoPopupAlertPresenter.of(context).show(title: loc.sessionListLaunchingAlert),
+                hoverColor: pointer ? prego.colors.bgSecondaryHover : null,
+                borderRadius: pointer ? BorderRadius.circular(_pointerRowRadius) : null,
+                child: Padding(
+                  padding: _rowPadding(pointer: pointer),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: _lineGap,
+                    children: [
+                      Row(
                         spacing: PregoSpacing.xs,
                         children: [
+                          // Silent, unlike the real row's: the meta line names the harness here.
+                          // A pointer row ends its meta line with it instead, so its title starts at the edge.
+                          // Lit, as a session being created is already at work.
+                          if (!pointer) _HarnessLogo(pluginId: launch.pluginId, tone: _LogoTone.live),
                           Expanded(
-                            child: Text(
-                              "${loc.sessionListCreating}$_separator${PregoBrandLogo.displayNameFor(launch.pluginId)}",
-                              style: _metaStyleOf(context: context, pointer: pointer).copyWith(
-                                color: prego.colors.textTertiary,
+                            child: _TitleLine(
+                              title: Text(
+                                launch.title ?? loc.sessionListUntitled,
+                                style: prego.textTheme.textMd.regular.copyWith(color: prego.colors.textPrimary),
+                                maxLines: 1,
+                                softWrap: false,
+                                overflow: TextOverflow.fade,
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                              pin: null,
+                              // "Creating…" already says what the sparkle means.
+                              mark: const _MarkBox(
+                                child: ExcludeSemantics(child: PregoAiLoader(size: _markSize)),
+                              ),
                             ),
                           ),
-                          if (pointer) _HarnessLogo(pluginId: launch.pluginId, tone: _LogoTone.live),
                         ],
                       ),
-                    ),
-                  ],
+                      ConstrainedBox(
+                        constraints: BoxConstraints(minHeight: _metaLineHeightOf(pointer: pointer)),
+                        child: Row(
+                          spacing: PregoSpacing.xs,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                "${loc.sessionListCreating}$_separator${PregoBrandLogo.displayNameFor(launch.pluginId)}",
+                                style: _metaStyleOf(context: context, pointer: pointer).copyWith(
+                                  color: prego.colors.textTertiary,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            if (pointer) _HarnessLogo(pluginId: launch.pluginId, tone: _LogoTone.live),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

@@ -55,25 +55,27 @@ class _ReasoningPartCardState() extends State<ReasoningPartCard> {
           button: true,
           child: Material(
             type: MaterialType.transparency,
-            child: InkWell(
-              mouseCursor: WidgetStateMouseCursor.clickable,
-              onTap: () => _showFullText(context: context),
-              borderRadius: BorderRadius.circular(PregoRadius.xs),
-              child: TranscriptStepRow(
-                // ignore: no_slop_linter/avoid_interaction_mode_reads, pending: metrics
-                maxLines: PregoInteractionScope.of(context) == PregoInteractionMode.pointer ? 3 : 1,
-                leading: PregoAiLoader(
-                  animate: widget.isStreaming,
-                  fillMode: .outline,
-                  color: prego.colors.textSecondary,
-                ),
-                label: widget.isStreaming ? loc.sessionDetailThinking : loc.sessionDetailThought,
-                detail: widget.isStreaming || widget.text.isEmpty ? null : TextSpan(text: _previewText),
-                live: widget.isStreaming,
-                color: null,
-                trailing: TranscriptTrailingLatestWords(
-                  text: widget.isStreaming ? widget.text : null,
-                  style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary),
+            child: SelectionContainer.disabled(
+              child: InkWell(
+                mouseCursor: WidgetStateMouseCursor.clickable,
+                onTap: () => _showFullText(context: context),
+                borderRadius: BorderRadius.circular(PregoRadius.xs),
+                child: TranscriptStepRow(
+                  // ignore: no_slop_linter/avoid_interaction_mode_reads, pending: metrics
+                  maxLines: PregoInteractionScope.of(context) == PregoInteractionMode.pointer ? 3 : 1,
+                  leading: PregoAiLoader(
+                    animate: widget.isStreaming,
+                    fillMode: .outline,
+                    color: prego.colors.textSecondary,
+                  ),
+                  label: widget.isStreaming ? loc.sessionDetailThinking : loc.sessionDetailThought,
+                  detail: widget.isStreaming || widget.text.isEmpty ? null : TextSpan(text: _previewText),
+                  live: widget.isStreaming,
+                  color: null,
+                  trailing: TranscriptTrailingLatestWords(
+                    text: widget.isStreaming ? widget.text : null,
+                    style: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary),
+                  ),
                 ),
               ),
             ),

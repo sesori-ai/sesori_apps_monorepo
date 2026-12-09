@@ -2,6 +2,7 @@ import "package:flutter/gestures.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:material_ui/material_ui.dart";
 import "package:mocktail/mocktail.dart";
+import "package:sesori_desktop/core/widgets/desktop_page_toolbar.dart";
 import "package:sesori_desktop/core/widgets/desktop_window_drag_area.dart";
 import "package:sesori_desktop_core/sesori_desktop_core.dart";
 import "package:theme_prego/module_prego.dart";
@@ -93,6 +94,42 @@ void main() {
     verifyNever(windowHost.startDragging);
     final area = tester.state<PregoReadableSelectionAreaState>(find.byType(PregoReadableSelectionArea));
     expect(area.selectedText, isNotEmpty);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets("a drag from the toolbar's title moves the window rather than selecting the title", (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(extensions: [PregoDesignSystem.light]),
+        home: DesktopWindowDragArea(
+          windowHost: windowHost,
+          height: DesktopPageToolbar.height,
+          zoomOnDoubleClick: false,
+          child: const PregoReadableSelectionArea(
+            page: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                DesktopPageToolbar(
+                  breadcrumb: null,
+                  status: null,
+                  title: "Toolbar title",
+                  titleDetail: "detail",
+                  subtitle: null,
+                  keptSuffix: null,
+                  actions: [],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    await press(tester: tester, at: tester.getCenter(find.text("Toolbar title")), travel: const Offset(40, 0));
+    verify(windowHost.startDragging).called(1);
+    final area = tester.state<PregoReadableSelectionAreaState>(find.byType(PregoReadableSelectionArea));
+    expect(area.selectedText, isNull);
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
   testWidgets("a button in the region keeps its click, even one that jiggles", (tester) async {

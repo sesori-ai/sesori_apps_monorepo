@@ -20,11 +20,13 @@ class const RequestChoiceTile({
       color: color,
       shape: shape,
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        mouseCursor: onTap == null ? MouseCursor.defer : WidgetStateMouseCursor.clickable,
-        customBorder: shape,
-        onTap: onTap,
-        child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12), child: child),
+      child: SelectionContainer.disabled(
+        child: InkWell(
+          mouseCursor: onTap == null ? SystemMouseCursors.basic : WidgetStateMouseCursor.clickable,
+          customBorder: shape,
+          onTap: onTap,
+          child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12), child: child),
+        ),
       ),
     );
     return bottomSpacing == 0

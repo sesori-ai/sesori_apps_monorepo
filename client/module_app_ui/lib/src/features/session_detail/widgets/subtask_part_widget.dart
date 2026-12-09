@@ -35,48 +35,50 @@ class const SubtaskPartWidget({
       padding: const EdgeInsets.symmetric(vertical: TranscriptStepRow.stepGap),
       child: Material(
         type: MaterialType.transparency,
-        child: InkWell(
-          mouseCursor: WidgetStateMouseCursor.clickable,
-          borderRadius: BorderRadius.circular(PregoRadius.xs),
-          onTap: targetSessionId != null && targetProjectId != null
-              ? () => SessionDetailPresentationScope.read(context).openSession(
-                  projectId: targetProjectId,
-                  sessionId: targetSessionId,
-                  sessionTitle: childSession?.title ?? description,
-                  readOnly: true,
-                )
-              : null,
-          child: Row(
-            children: [
-              Expanded(
-                child: TranscriptStepRow(
-                  leading: switch (status) {
-                    TranscriptStepStatus.running => const TranscriptLiveSparkle(),
-                    TranscriptStepStatus.finished => Icon(
-                      TablerRegular.robot,
-                      size: PregoIconSize.sm,
-                      color: prego.colors.textTertiary,
-                    ),
-                    TranscriptStepStatus.failed => Icon(
-                      TablerSolid.alert_circle,
-                      size: PregoIconSize.sm,
-                      color: prego.colors.fgErrorPrimary,
-                    ),
-                  },
-                  label: part.agent.isNotEmpty ? part.agent : loc.sessionDetailAgentFallback,
-                  detail: TextSpan(text: description),
-                  live: status == TranscriptStepStatus.running,
-                  color: null,
-                  trailing: null,
+        child: SelectionContainer.disabled(
+          child: InkWell(
+            mouseCursor: WidgetStateMouseCursor.clickable,
+            borderRadius: BorderRadius.circular(PregoRadius.xs),
+            onTap: targetSessionId != null && targetProjectId != null
+                ? () => SessionDetailPresentationScope.read(context).openSession(
+                    projectId: targetProjectId,
+                    sessionId: targetSessionId,
+                    sessionTitle: childSession?.title ?? description,
+                    readOnly: true,
+                  )
+                : null,
+            child: Row(
+              children: [
+                Expanded(
+                  child: TranscriptStepRow(
+                    leading: switch (status) {
+                      TranscriptStepStatus.running => const TranscriptLiveSparkle(),
+                      TranscriptStepStatus.finished => Icon(
+                        TablerRegular.robot,
+                        size: PregoIconSize.sm,
+                        color: prego.colors.textTertiary,
+                      ),
+                      TranscriptStepStatus.failed => Icon(
+                        TablerSolid.alert_circle,
+                        size: PregoIconSize.sm,
+                        color: prego.colors.fgErrorPrimary,
+                      ),
+                    },
+                    label: part.agent.isNotEmpty ? part.agent : loc.sessionDetailAgentFallback,
+                    detail: TextSpan(text: description),
+                    live: status == TranscriptStepStatus.running,
+                    color: null,
+                    trailing: null,
+                  ),
                 ),
-              ),
-              if (targetSessionId != null && targetProjectId != null)
-                Icon(
-                  TablerRegular.chevron_right,
-                  size: PregoIconSize.md,
-                  color: prego.colors.textSecondary,
-                ),
-            ],
+                if (targetSessionId != null && targetProjectId != null)
+                  Icon(
+                    TablerRegular.chevron_right,
+                    size: PregoIconSize.md,
+                    color: prego.colors.textSecondary,
+                  ),
+              ],
+            ),
           ),
         ),
       ),
