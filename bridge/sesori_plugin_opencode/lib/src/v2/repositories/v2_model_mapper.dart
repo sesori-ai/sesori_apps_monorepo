@@ -82,11 +82,13 @@ class const V2ModelMapper({required final String _pluginId}) {
     ),
   );
 
-  PluginSessionSelection mapSessionSelection({required SessionInfo session, required V2AgentNames agentNames}) =>
+  /// Without [agentNames] the agent is left out: its native id is not the
+  /// display name the bridge stores.
+  PluginSessionSelection mapSessionSelection({required SessionInfo session, required V2AgentNames? agentNames}) =>
       PluginSessionSelection(
-        agent: switch (session.agent) {
-          final id? => agentNames.displayName(id: id),
-          null => null,
+        agent: switch ((session.agent, agentNames)) {
+          (final id?, final names?) => names.displayName(id: id),
+          _ => null,
         },
         model: switch (session.model) {
           final model? => PluginAgentModel(providerID: model.providerID, modelID: model.id, variant: model.variant),

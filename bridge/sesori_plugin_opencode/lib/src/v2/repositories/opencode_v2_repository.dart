@@ -219,6 +219,13 @@ class OpenCodeV2Repository({
             for (final session in projectSessions)
               _modelMapper.mapSession(session: session, projectId: project.canonical),
           ]),
+          selections: Map.unmodifiable({
+            for (final session in projectSessions)
+              if (session.model != null)
+                // Agent names are per folder, and reading them would load every
+                // folder, so the catalog carries the model alone.
+                session.id: _modelMapper.mapSessionSelection(session: session, agentNames: null),
+          }),
         ),
       );
     }

@@ -298,7 +298,11 @@ class CatalogImportRepository({
               for (final session in roots) {
                 _recordObservedSession(
                   observations: observedSessions,
-                  observation: _ObservedSession(session: session, rootProjectPath: projectPath.resolved),
+                  observation: _ObservedSession(
+                    session: session,
+                    rootProjectPath: projectPath.resolved,
+                    selection: null,
+                  ),
                 );
                 pendingChildren.add(session);
                 if (observedSessions.length % _responsivenessBatchSize == 0) {
@@ -330,7 +334,7 @@ class CatalogImportRepository({
                   final observedChild = child.copyWith(parentID: parent.id);
                   _recordObservedSession(
                     observations: observedSessions,
-                    observation: _ObservedSession(session: observedChild, rootProjectPath: null),
+                    observation: _ObservedSession(session: observedChild, rootProjectPath: null, selection: null),
                   );
                   pendingChildren.add(observedChild);
                 }
@@ -407,6 +411,7 @@ class CatalogImportRepository({
                   rootProjectPath: session.parentID == null
                       ? _reportedProjectPath(resolvedPaths: resolvedPaths, directory: session.directory).resolved
                       : null,
+                  selection: null,
                 ),
               );
               if (observedSessions.length % _responsivenessBatchSize == 0) {
@@ -524,6 +529,7 @@ class CatalogImportRepository({
           observation: _ObservedSession(
             session: session,
             rootProjectPath: session.parentID == null ? projectPath : null,
+            selection: family.selections[session.id],
           ),
         );
         if (observedSessions.length % _responsivenessBatchSize == 0) {
@@ -963,8 +969,19 @@ class CatalogImportRepository({
       archivedAt: existing == null ? time?.archived : existing.archivedAt,
       baseBranch: existing?.baseBranch,
       baseCommit: existing?.baseCommit,
-      lastAgent: existing?.lastAgent,
-      lastAgentModel: existing?.lastAgentModel,
+      // The backend's own selection wins: every prompt the bridge sends sets
+      // it too, and a change made in the harness's own UI reaches the bridge
+      // no other way while it is stopped. A backend that reports no model
+      // keeps the stored defaults.
+      lastAgent: observation.selection?.agent ?? existing?.lastAgent,
+      lastAgentModel: switch (observation.selection?.model) {
+        PluginAgentModel(:final providerID, :final modelID, :final variant) => AgentModel(
+          providerID: providerID,
+          modelID: modelID,
+          variant: variant,
+        ),
+        null => existing?.lastAgentModel,
+      },
       fastMode: existing?.fastMode ?? false,
       createdAt: createdAt,
       updatedAt: max(time?.updated ?? createdAt, existing?.updatedAt ?? createdAt),
@@ -1244,7 +1261,13 @@ class _ObservedProject({
   required var int? updatedAt,
 });
 
-class _ObservedSession({required final PluginSession session, required var String? rootProjectPath});
+class _ObservedSession({
+  required final PluginSession session,
+  required var String? rootProjectPath,
+
+  /// The agent and model the backend has selected, when its catalog says.
+  required final PluginSessionSelection? selection,
+});
 
 class const _CatalogImportObservation({
   required final String pluginId,

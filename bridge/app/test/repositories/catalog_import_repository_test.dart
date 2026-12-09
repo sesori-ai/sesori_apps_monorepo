@@ -182,10 +182,12 @@ void main() {
                 _pluginSession(id: "child", parentId: "root", directory: projectPath),
                 _pluginSession(id: "deleted", directory: projectPath),
               ],
+              selections: const {},
             ),
             PluginProjectCatalogSnapshot(
               project: const PluginProject(id: "snapshot-temporary", directory: "/private/tmp/snapshot"),
               sessions: [_pluginSession(id: "temporary-root", directory: "/private/tmp/snapshot")],
+              selections: const {},
             ),
           ],
         ),
@@ -2076,23 +2078,25 @@ void main() {
         ];
       });
 
-      PluginCatalogSnapshotResult snapshot() => PluginCatalogSnapshotAvailable(
-        snapshot: PluginCatalogSnapshot(
-          projects: [
-            PluginProjectCatalogSnapshot(
-              project: PluginProject(id: "live", directory: projectPath),
-              sessions: sessions,
+      PluginCatalogSnapshotResult snapshot({required Map<String, PluginSessionSelection> selections}) =>
+          PluginCatalogSnapshotAvailable(
+            snapshot: PluginCatalogSnapshot(
+              projects: [
+                PluginProjectCatalogSnapshot(
+                  project: PluginProject(id: "live", directory: projectPath),
+                  sessions: sessions,
+                  selections: selections,
+                ),
+              ],
             ),
-          ],
-        ),
-      );
+          );
 
       test("imports every session with no per-project, per-parent or per-session call", () async {
         final plugin = _NativeImportPlugin(
           projects: const [],
           rootsByProject: const {},
           childrenByParent: const {},
-          onReadCatalogSnapshot: () async => snapshot(),
+          onReadCatalogSnapshot: () async => snapshot(selections: const {}),
         );
         final statuses = await _repository(database: database, plugin: plugin)
             .importCatalog(
@@ -2115,6 +2119,56 @@ void main() {
         );
         expect(child?.sessionId, startsWith("ses_"));
         expect(grandchild?.parentSessionId, child?.sessionId);
+      });
+
+      test("takes up the model each session's backend reports, keeping the rest of the stored defaults", () async {
+        sessions = [
+          _pluginSession(id: "switched", directory: projectPath),
+          _pluginSession(id: "unreported", directory: projectPath),
+        ];
+        var selections = const <String, PluginSessionSelection>{};
+        final plugin = _NativeImportPlugin(
+          projects: const [],
+          rootsByProject: const {},
+          childrenByParent: const {},
+          onReadCatalogSnapshot: () async => snapshot(selections: selections),
+        );
+        await _importCompletion(database: database, plugin: plugin);
+        const storedModel = AgentModel(providerID: "anthropic", modelID: "claude-opus-5-5", variant: "high");
+        for (final backendSessionId in ["switched", "unreported"]) {
+          final row = await database.sessionDao.getSessionByBinding(
+            pluginId: plugin.id,
+            backendSessionId: backendSessionId,
+          );
+          await database.sessionDao.updatePromptDefaults(
+            sessionId: row?.sessionId ?? fail("expected an imported $backendSessionId row"),
+            agent: "Plan",
+            agentModel: storedModel,
+          );
+        }
+
+        selections = const {
+          "switched": PluginSessionSelection(
+            agent: null,
+            model: PluginAgentModel(providerID: "deepseek", modelID: "deepseek-flash", variant: "max"),
+          ),
+        };
+        await _importCompletion(database: database, plugin: plugin);
+
+        final switched = await database.sessionDao.getSessionByBinding(
+          pluginId: plugin.id,
+          backendSessionId: "switched",
+        );
+        expect(switched?.lastAgent, "Plan");
+        expect(
+          switched?.lastAgentModel,
+          const AgentModel(providerID: "deepseek", modelID: "deepseek-flash", variant: "max"),
+        );
+        final unreported = await database.sessionDao.getSessionByBinding(
+          pluginId: plugin.id,
+          backendSessionId: "unreported",
+        );
+        expect(unreported?.lastAgentModel, storedModel);
       });
 
       test("Unavailable falls back to the walk", () async {
@@ -2173,7 +2227,7 @@ void main() {
         await started.future;
 
         control.cancel();
-        gate.complete(snapshot());
+        gate.complete(snapshot(selections: const {}));
         final statuses = await result;
 
         expect(statuses.whereType<CatalogImportCancelled>(), hasLength(1));
