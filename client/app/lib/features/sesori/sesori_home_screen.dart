@@ -53,6 +53,15 @@ class const SesoriHomeScreen({
             connectionService: getIt<ConnectionService>(),
           ),
         ),
+        // Whether the profile has watched pull requests, for the header to
+        // offer them.
+        BlocProvider(
+          create: (_) => SesoriPullRequestsCubit(
+            profileService: getIt<SesoriProfileService>(),
+            agentsService: getIt<SesoriAgentsService>(),
+            connectionService: getIt<ConnectionService>(),
+          ),
+        ),
       ],
       child: _SesoriHomeView(
         chatBuilder: chatBuilder,
@@ -289,6 +298,15 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
           ),
           onAgents: () => unawaited(_openAgents()),
           onCalendar: () => unawaited(context.pushRoute(const AppRoute.sesoriCalendar())),
+          onPullRequests:
+              context.select<SesoriPullRequestsCubit, bool>(
+                (cubit) => switch (cubit.state) {
+                  SesoriPullRequestsLoaded(:final pullRequests) => pullRequests.isNotEmpty,
+                  SesoriPullRequestsLoading() || SesoriPullRequestsLoadFailed() => false,
+                },
+              )
+              ? () => unawaited(context.pushRoute(const AppRoute.sesoriPullRequests()))
+              : null,
           onSwitchComputer: widget.onSwitchComputer,
           onManageComputers: widget.onManageComputers,
           onSettings: () => unawaited(_openSettings()),

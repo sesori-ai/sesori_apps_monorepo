@@ -65,6 +65,7 @@ class _DesktopSesoriSidePanelState() extends State<DesktopSesoriSidePanel> {
                     createCubit: () => content.createAgentCubit(agentId: agent.id),
                     name: agent.name,
                     onAskedSesori: widget.onOpenSesori,
+                    openExternalLink: openDesktopExternalLink,
                   ),
                 ),
               ),

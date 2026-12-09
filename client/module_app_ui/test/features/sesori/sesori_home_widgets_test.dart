@@ -31,7 +31,7 @@ class _MockSesoriNewProfileCubit() extends MockCubit<SesoriNewProfileState> impl
 
 /// The header with the cubits its computer and Settings buttons read, the
 /// computer still being looked up.
-Widget _header({VoidCallback? onProfiles, bool othersWaiting = false}) {
+Widget _header({VoidCallback? onProfiles, VoidCallback? onPullRequests, bool othersWaiting = false}) {
   final projects = _MockProjectListCubit();
   when(() => projects.state).thenReturn(const ProjectListState.loading());
   final overlay = _MockConnectionOverlayCubit();
@@ -56,6 +56,7 @@ Widget _header({VoidCallback? onProfiles, bool othersWaiting = false}) {
       onProfiles: onProfiles ?? () {},
       onAgents: () {},
       onCalendar: () {},
+      onPullRequests: onPullRequests,
       onSwitchComputer: ({required bridgeId, required source}) {},
       onManageComputers: ({required context}) {},
       onSettings: () {},
@@ -158,6 +159,18 @@ void main() {
 
     expect(dotScale(), 1);
     expect(tester.getRect(find.text("Sesori · Main")), title);
+  });
+
+  testWidgets("Pull requests shows in the header only once the profile has watched one", (tester) async {
+    await tester.pumpWidget(_app(child: _header()));
+    expect(find.byKey(const Key("sesori-header-pull-requests")), findsNothing);
+
+    var opened = 0;
+    await tester.pumpWidget(_app(child: _header(onPullRequests: () => opened++)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key("sesori-header-pull-requests")));
+
+    expect(opened, 1);
   });
 
   testWidgets("header actions sit at the right edge, clear of only the platform's side inset", (tester) async {

@@ -56,6 +56,7 @@ const _settingsCheckInsRouteSegment = "check-ins";
 const _settingsSkillsRouteSegment = "skills";
 const _sesoriAgentsRouteSegment = "agents";
 const _sesoriCalendarRouteSegment = "calendar";
+const _sesoriPullRequestsRouteSegment = "pull-requests";
 const _sesoriNewProfileRouteSegment = "new-profile";
 
 extension AppRouteToGoRoute on AppRouteDef {
@@ -133,6 +134,7 @@ extension on AppRoute {
       AppRouteSesoriAgents() => const SesoriAgentsScreen(),
       AppRouteSesoriAgent(:final agentId, :final name) => SesoriAgentScreen(agentId: agentId, name: name),
       AppRouteSesoriCalendar() => const SesoriCalendarScreen(),
+      AppRouteSesoriPullRequests() => const SesoriPullRequestsScreen(),
       AppRouteSesoriNewProfile() => const SesoriNewProfileScreen(),
       AppRouteSettings() => const SettingsScreen(),
       AppRouteSettingsDefaultInput() => const DefaultInputSettingsScreen(),
@@ -517,6 +519,10 @@ List<RouteBase> _buildSignedInRoutes({required GlobalKey<NavigatorState> session
         GoRoute(
           path: _sesoriCalendarRouteSegment,
           builder: (context, state) => AppRouteDef.sesoriCalendar._buildScreen(context: context, state: state),
+        ),
+        GoRoute(
+          path: _sesoriPullRequestsRouteSegment,
+          builder: (context, state) => AppRouteDef.sesoriPullRequests._buildScreen(context: context, state: state),
         ),
         GoRoute(
           path: _sesoriNewProfileRouteSegment,

@@ -1,0 +1,134 @@
+import "package:bloc_test/bloc_test.dart";
+import "package:flutter_test/flutter_test.dart";
+import "package:material_ui/material_ui.dart";
+import "package:mocktail/mocktail.dart";
+import "package:sesori_app_ui/sesori_app_ui.dart";
+import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:sesori_shared/sesori_shared.dart";
+import "package:theme_prego/module_prego.dart";
+
+class _MockSesoriPullRequestsCubit() extends MockCubit<SesoriPullRequestsState> implements SesoriPullRequestsCubit;
+
+class _MockAgentDetailCubit() extends MockCubit<AgentDetailState> implements AgentDetailCubit;
+
+Widget _app({required Widget child}) => MaterialApp(
+  theme: buildPregoThemeData(brightness: Brightness.light),
+  localizationsDelegates: AppLocalizations.localizationsDelegates,
+  supportedLocales: AppLocalizations.supportedLocales,
+  home: child,
+);
+
+const _seo = SesoriPullRequestOwner.agent(agentId: "seo", name: "SEO");
+
+SesoriPullRequest _pullRequest({
+  required int number,
+  required PullRequestWatchStatus status,
+  required SesoriPullRequestOwner owner,
+}) => SesoriPullRequest(
+  watch: SessionPullRequestWatch(
+    repository: "octo/site",
+    number: number,
+    title: "PR $number",
+    url: "https://github.com/octo/site/pull/$number",
+    autoMerge: false,
+    status: status,
+  ),
+  owner: owner,
+);
+
+final _toMerge = _pullRequest(
+  number: 1,
+  status: const PullRequestWatchStatus.needsYou(reasons: [PullRequestWatchNeed.readyWithoutAutoMerge]),
+  owner: _seo,
+);
+final _inReview = _pullRequest(
+  number: 2,
+  status: const PullRequestWatchStatus.needsYou(reasons: [PullRequestWatchNeed.ciFailing]),
+  owner: const SesoriPullRequestOwner.sesori(),
+);
+final _ready = _pullRequest(number: 3, status: const PullRequestWatchStatus.ready(), owner: _seo);
+final _merged = _pullRequest(number: 4, status: const PullRequestWatchStatus.merged(mergedAt: 5), owner: _seo);
+
+void main() {
+  testWidgets("Pull requests groups them, tags each with who watches it, folds Merged and opens a row", (
+    tester,
+  ) async {
+    final cubit = _MockSesoriPullRequestsCubit();
+    when(
+      () => cubit.state,
+    ).thenReturn(SesoriPullRequestsState.loaded(pullRequests: [_merged, _ready, _inReview, _toMerge]));
+    final opened = <Uri>[];
+    await tester.pumpWidget(
+      _app(
+        child: SesoriPullRequestsView(
+          createCubit: () => cubit,
+          openExternalLink: ({required url, required mode}) async {
+            opened.add(url);
+            return true;
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    double top(String text) => tester.getTopLeft(find.text(text)).dy;
+    expect(top("Needs you"), lessThan(top("PR 1")));
+    expect(top("PR 1"), lessThan(top("In review")));
+    expect(top("In review"), lessThan(top("PR 2")));
+    expect(top("PR 2"), lessThan(top("Ready")));
+    expect(top("Ready"), lessThan(top("PR 3")));
+    expect(top("PR 3"), lessThan(top("Merged · 1")));
+    expect(find.text("Sesori"), findsOneWidget);
+    expect(find.text("SEO"), findsNWidgets(2));
+    expect(find.text("PR 4").hitTestable(), findsNothing);
+
+    await tester.tap(find.text("Show"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("PR 4"));
+
+    expect(opened, [Uri.parse("https://github.com/octo/site/pull/4")]);
+  });
+
+  testWidgets("an agent's Work tab lists its open pull requests and folds merged ones", (tester) async {
+    final cubit = _MockAgentDetailCubit();
+    when(() => cubit.state).thenReturn(
+      AgentDetailState.loaded(
+        agent: const SesoriAgentSummary(
+          id: "seo",
+          name: "SEO",
+          label: null,
+          pluginId: "codex",
+          sessionId: "seo-session",
+          pause: null,
+        ),
+        activity: const SesoriAgentActivity.idle(),
+        messages: const [],
+        openItems: const [],
+        doneItems: const [],
+        pullRequests: [_merged, _ready],
+        recurring: const [],
+        skills: const SesoriAgentSkills(instructions: null, own: [], shared: []),
+      ),
+    );
+    await tester.pumpWidget(
+      _app(
+        child: SesoriAgentView(
+          createCubit: () => cubit,
+          name: "SEO",
+          onAskedSesori: () {},
+          openExternalLink: ({required url, required mode}) async => true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Work"));
+    await tester.pumpAndSettle();
+
+    expect(find.text("Pull requests"), findsOneWidget);
+    expect(find.text("PR 3"), findsOneWidget);
+    // The agent's own page does not tag its rows with it.
+    expect(find.text("SEO"), findsOneWidget);
+    expect(find.text("Merged · 1"), findsOneWidget);
+    expect(find.text("PR 4").hitTestable(), findsNothing);
+  });
+}

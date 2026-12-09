@@ -9532,6 +9532,60 @@ abstract class AppLocalizations {
   /// **'Couldn\'t load the calendar.'**
   String get sesoriCalendarLoadFailed;
 
+  /// Title of the page listing the pull requests Sesori and its agents watch, and the label of the Sesori home header button and the agent Work tab heading for them.
+  ///
+  /// In en, this message translates to:
+  /// **'Pull requests'**
+  String get sesoriPullRequests;
+
+  /// Pull requests page when its first load fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the pull requests.'**
+  String get sesoriPullRequestsLoadFailed;
+
+  /// Pull requests page once every watch has ended.
+  ///
+  /// In en, this message translates to:
+  /// **'No watched pull requests.'**
+  String get sesoriPullRequestsEmpty;
+
+  /// Heading of pull requests that are ready and that the user merges.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs you'**
+  String get sesoriPullRequestsNeedsYou;
+
+  /// Heading of open pull requests waiting on checks or review, or that an agent is fixing.
+  ///
+  /// In en, this message translates to:
+  /// **'In review'**
+  String get sesoriPullRequestsInReview;
+
+  /// Heading of pull requests that are ready and merge on their own.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready'**
+  String get sesoriPullRequestsReady;
+
+  /// Heading that folds or unfolds merged pull requests.
+  ///
+  /// In en, this message translates to:
+  /// **'Merged · {count}'**
+  String sesoriPullRequestsMerged(int count);
+
+  /// Note under the pull requests page.
+  ///
+  /// In en, this message translates to:
+  /// **'Agents watch these and fix what comes up. Ask Sesori in the chat to stop watching one or to merge it.'**
+  String get sesoriPullRequestsFooter;
+
+  /// Screen reader hint of a watched pull request row.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens on GitHub'**
+  String get sesoriPullRequestOpenHint;
+
   /// Short cadence of a duty that fires once.
   ///
   /// In en, this message translates to:

@@ -1,0 +1,267 @@
+import "dart:async";
+
+import "package:flutter_bloc/flutter_bloc.dart";
+import "package:material_ui/material_ui.dart";
+import "package:sesori_dart_core/sesori_dart_core.dart";
+import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
+import "package:theme_prego/module_prego.dart";
+
+import "../../extensions/build_context_x.dart";
+import "../../l10n/app_localizations.dart";
+import "../../platform/external_link_opener.dart";
+import "../../widgets/pull_request_watch_look.dart";
+import "../session_list/session_list_headings.dart";
+import "sesori_agent_parts.dart";
+import "sesori_status_view.dart";
+
+/// The pull requests the open profile's orchestrator and agents watch, under
+/// Needs you, In review, Ready and a folded Merged, each with who watches it.
+/// A row opens the pull request on GitHub; the user asks Sesori for anything
+/// else.
+class const SesoriPullRequestsView({
+  super.key,
+  required final SesoriPullRequestsCubit Function() createCubit,
+  required final ExternalLinkOpener openExternalLink,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => BlocProvider(
+    create: (_) => createCubit(),
+    child: _PullRequestsPage(openExternalLink: openExternalLink),
+  );
+}
+
+class const _PullRequestsPage({required final ExternalLinkOpener openExternalLink}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    final prego = context.prego;
+    final cubit = context.read<SesoriPullRequestsCubit>();
+    final state = context.watch<SesoriPullRequestsCubit>().state;
+    final secondary = prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary);
+    return PregoGlassScaffold(
+      title: loc.sesoriPullRequests,
+      titleKeptSuffix: null,
+      onRefresh: cubit.refresh,
+      slivers: switch (state) {
+        SesoriPullRequestsLoading() => const [
+          SliverFillRemaining(hasScrollBody: false, child: Center(child: PregoActivityIndicator(color: null))),
+        ],
+        SesoriPullRequestsLoadFailed() => [
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: SesoriStatusView(
+              leading: null,
+              title: loc.sesoriPullRequestsLoadFailed,
+              body: null,
+              actions: [
+                PregoButtonsSolid(
+                  label: loc.sesoriRetry,
+                  hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
+                  size: PregoButtonsSolidSize.md,
+                  onPressed: () => unawaited(cubit.refresh()),
+                ),
+              ],
+            ),
+          ),
+        ],
+        SesoriPullRequestsLoaded(:final pullRequests) => [
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(
+              PregoSpacing.xl,
+              0,
+              PregoSpacing.xl,
+              PregoSpacing.xl + MediaQuery.paddingOf(context).bottom,
+            ),
+            sliver: SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (pullRequests.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: PregoSpacing.x3l),
+                      child: Text(loc.sesoriPullRequestsEmpty, textAlign: TextAlign.center, style: secondary),
+                    ),
+                  ..._groups(loc: loc, pullRequests: pullRequests),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.md, vertical: PregoSpacing.lg),
+                    child: Text(loc.sesoriPullRequestsFooter, style: secondary),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      },
+    );
+  }
+
+  List<Widget> _groups({required AppLocalizations loc, required List<SesoriPullRequest> pullRequests}) {
+    final sections = sesoriPullRequestSections(pullRequests: pullRequests);
+    return [
+      for (final (index, SesoriPullRequestSection(:group, pullRequests: grouped)) in sections.indexed)
+        if (group == SesoriPullRequestGroup.merged)
+          SesoriMergedPullRequests(
+            merged: grouped,
+            isFirst: index == 0,
+            showsOwner: true,
+            openExternalLink: openExternalLink,
+          )
+        else ...[
+          SessionListHeading(
+            heading: switch (group) {
+              SesoriPullRequestGroup.needsYou => loc.sesoriPullRequestsNeedsYou,
+              SesoriPullRequestGroup.inReview => loc.sesoriPullRequestsInReview,
+              SesoriPullRequestGroup.ready => loc.sesoriPullRequestsReady,
+              SesoriPullRequestGroup.merged => loc.sesoriPullRequestsMerged(grouped.length),
+            },
+            isFirst: index == 0,
+            action: null,
+            accent: null,
+          ),
+          SesoriPullRequestRows(pullRequests: grouped, showsOwner: true, openExternalLink: openExternalLink),
+        ],
+    ];
+  }
+}
+
+/// Pull requests as one card of rows. A row says where its pull request
+/// stands and, when [showsOwner], who watches it; a tap opens it on GitHub.
+class const SesoriPullRequestRows({
+  super.key,
+  required final List<SesoriPullRequest> pullRequests,
+  required final bool showsOwner,
+  required final ExternalLinkOpener openExternalLink,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => PregoGroupedRows(
+    children: [
+      for (final pullRequest in pullRequests)
+        _PullRequestRow(pullRequest: pullRequest, showsOwner: showsOwner, openExternalLink: openExternalLink),
+    ],
+  );
+}
+
+/// The merged pull requests under a "Merged" heading that folds them, folded
+/// at first, since they only pile up.
+class const SesoriMergedPullRequests({
+  super.key,
+  required final List<SesoriPullRequest> merged,
+  required final bool isFirst,
+  required final bool showsOwner,
+  required final ExternalLinkOpener openExternalLink,
+}) extends StatefulWidget {
+  @override
+  State<SesoriMergedPullRequests> createState() => _SesoriMergedPullRequestsState();
+}
+
+class _SesoriMergedPullRequestsState() extends State<SesoriMergedPullRequests> {
+  bool _shows = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SessionListHeading(
+          heading: loc.sesoriPullRequestsMerged(widget.merged.length),
+          isFirst: widget.isFirst,
+          action: (
+            label: _shows ? loc.sesoriWorkHideDone : loc.sesoriWorkShowDone,
+            onTap: () => setState(() => _shows = !_shows),
+          ),
+          accent: null,
+        ),
+        AnimatedSize(
+          duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200),
+          alignment: Alignment.topCenter,
+          child: _shows
+              ? SesoriPullRequestRows(
+                  pullRequests: widget.merged,
+                  showsOwner: widget.showsOwner,
+                  openExternalLink: widget.openExternalLink,
+                )
+              : const SizedBox(width: double.infinity),
+        ),
+      ],
+    );
+  }
+}
+
+/// One pull request: its stage glyph, its title, its repository, number and
+/// stage with the agent's reasons, and who watches it.
+class const _PullRequestRow({
+  required final SesoriPullRequest pullRequest,
+  required final bool showsOwner,
+  required final ExternalLinkOpener openExternalLink,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    final prego = context.prego;
+    final SesoriPullRequest(:watch, :owner) = pullRequest;
+    final stage = PullRequestWatchStage.of(status: watch.status);
+    final look = pullRequestWatchLook(context: context, stage: stage);
+    final reasons = pullRequestWatchAgentReasons(context: context, status: watch.status);
+    final secondary = prego.colors.textSecondary;
+    final ownerKey = switch (owner) {
+      SesoriPullRequestOwnerSesori() => "sesori",
+      SesoriPullRequestOwnerAgent(:final agentId) => agentId,
+    };
+    return Semantics(
+      hint: loc.sesoriPullRequestOpenHint,
+      child: PregoGroupedRow(
+        key: Key("sesori-pull-request-$ownerKey-${watch.repository}#${watch.number}"),
+        leading: Icon(look.glyph, size: 20, color: look.color),
+        leadingWidth: 20,
+        title: Text(watch.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(text: "${watch.repository}#${watch.number} · "),
+                  TextSpan(
+                    text: look.words,
+                    style: TextStyle(color: look.color),
+                  ),
+                  if (reasons != null) TextSpan(text: " · $reasons"),
+                ],
+              ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            if (showsOwner)
+              Row(
+                spacing: PregoSpacing.xs,
+                children: [
+                  Icon(
+                    switch (owner) {
+                      SesoriPullRequestOwnerSesori() => TablerRegular.sparkles,
+                      SesoriPullRequestOwnerAgent() => TablerRegular.user,
+                    },
+                    size: PregoIconSize.sm,
+                    color: secondary,
+                  ),
+                  Flexible(
+                    child: Text(
+                      switch (owner) {
+                        SesoriPullRequestOwnerSesori() => sesoriName,
+                        SesoriPullRequestOwnerAgent(:final name) => name,
+                      },
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+          ],
+        ),
+        trailing: const Icon(TablerRegular.external_link),
+        onTap: () => unawaited(openExternalLink(url: Uri.parse(watch.url), mode: UrlLaunchMode.externalApp)),
+      ),
+    );
+  }
+}

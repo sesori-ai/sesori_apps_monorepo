@@ -109,6 +109,7 @@ void main() {
       AppRouteDef.sesoriAgents,
       AppRouteDef.sesoriAgent,
       AppRouteDef.sesoriCalendar,
+      AppRouteDef.sesoriPullRequests,
       AppRouteDef.sesoriNewProfile,
       AppRouteDef.settings,
       AppRouteDef.settingsDefaultInput,

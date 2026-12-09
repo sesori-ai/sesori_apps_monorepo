@@ -19,7 +19,9 @@ enum SesoriTab() {
 
 /// The header above every tab of Sesori's home: the open profile, which
 /// opens the profile sheet, the pages beside the chat, and, as on the session
-/// list, the computer and Settings.
+/// list, the computer and Settings. Pull requests shows only with
+/// [onPullRequests], once the profile has watched one, so people who don't use
+/// Sesori for code never see it; it grows in beside Calendar.
 class const SesoriHomeHeader({
   super.key,
   required final String profileName,
@@ -27,6 +29,7 @@ class const SesoriHomeHeader({
   required final VoidCallback onProfiles,
   required final VoidCallback onAgents,
   required final VoidCallback onCalendar,
+  required final VoidCallback? onPullRequests,
   required final ComputerSwitchCallback onSwitchComputer,
   required final HomeAction onManageComputers,
   required final VoidCallback onSettings,
@@ -53,11 +56,34 @@ class const SesoriHomeHeader({
                 semanticLabel: loc.sesoriAgents,
                 onPressed: onAgents,
               ),
-              PregoButtonsIconGlass(
-                key: const Key("sesori-header-calendar"),
-                icon: TablerRegular.calendar,
-                semanticLabel: loc.sesoriCalendar,
-                onPressed: onCalendar,
+              // Pull requests grows from nothing beside Calendar; sharing a
+              // slot with it leaves no extra gap while it is hidden.
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  PregoButtonsIconGlass(
+                    key: const Key("sesori-header-calendar"),
+                    icon: TablerRegular.calendar,
+                    semanticLabel: loc.sesoriCalendar,
+                    onPressed: onCalendar,
+                  ),
+                  AnimatedSize(
+                    duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 220),
+                    curve: Curves.easeOut,
+                    child: switch (onPullRequests) {
+                      final onPressed? => Padding(
+                        padding: const EdgeInsetsDirectional.only(start: PregoSpacing.sm),
+                        child: PregoButtonsIconGlass(
+                          key: const Key("sesori-header-pull-requests"),
+                          icon: TablerRegular.git_pull_request,
+                          semanticLabel: loc.sesoriPullRequests,
+                          onPressed: onPressed,
+                        ),
+                      ),
+                      null => const SizedBox.shrink(),
+                    },
+                  ),
+                ],
               ),
               HomeComputerButton(onSwitchComputer: onSwitchComputer, onManageComputers: onManageComputers),
               SettingsGearButton(

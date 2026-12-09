@@ -46,6 +46,7 @@ enum AppRouteDef(final String path) {
   sesoriAgents("/sesori/agents"),
   sesoriAgent("/sesori/agents/:$agentIdPathParam"),
   sesoriCalendar("/sesori/calendar"),
+  sesoriPullRequests("/sesori/pull-requests"),
   sesoriNewProfile("/sesori/new-profile"),
   settings("/settings"),
   settingsNotifications("/settings/notifications"),
@@ -100,6 +101,9 @@ sealed class const AppRoute() {
   const factory sesoriAgents() = AppRouteSesoriAgents;
   const factory sesoriAgent({required String agentId, required String? name}) = AppRouteSesoriAgent;
   const factory sesoriCalendar() = AppRouteSesoriCalendar;
+
+  /// The pull requests the open profile's orchestrator and agents watch.
+  const factory sesoriPullRequests() = AppRouteSesoriPullRequests;
   const factory sesoriNewProfile() = AppRouteSesoriNewProfile;
   const factory settings() = AppRouteSettings;
   const factory settingsNotifications() = AppRouteSettingsNotifications;
@@ -156,6 +160,7 @@ sealed class const AppRoute() {
       AppRouteDef.sesoriAgents => const AppRoute.sesoriAgents(),
       AppRouteDef.sesoriAgent => AppRouteSesoriAgent.fromParams(pathParams: pathParams, queryParams: queryParams),
       AppRouteDef.sesoriCalendar => const AppRoute.sesoriCalendar(),
+      AppRouteDef.sesoriPullRequests => const AppRoute.sesoriPullRequests(),
       AppRouteDef.sesoriNewProfile => const AppRoute.sesoriNewProfile(),
       AppRouteDef.settings => const AppRoute.settings(),
       AppRouteDef.settingsNotifications => const AppRoute.settingsNotifications(),
@@ -252,6 +257,14 @@ class const AppRouteSesoriAgent({required final String agentId, required final S
 class const AppRouteSesoriCalendar() extends AppRoute {
   @override
   AppRouteDef get def => AppRouteDef.sesoriCalendar;
+
+  @override
+  String buildPath() => def.path;
+}
+
+class const AppRouteSesoriPullRequests() extends AppRoute {
+  @override
+  AppRouteDef get def => AppRouteDef.sesoriPullRequests;
 
   @override
   String buildPath() => def.path;

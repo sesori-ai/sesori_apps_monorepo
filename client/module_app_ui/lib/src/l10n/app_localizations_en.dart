@@ -5626,6 +5626,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriCalendarLoadFailed => 'Couldn\'t load the calendar.';
 
   @override
+  String get sesoriPullRequests => 'Pull requests';
+
+  @override
+  String get sesoriPullRequestsLoadFailed => 'Couldn\'t load the pull requests.';
+
+  @override
+  String get sesoriPullRequestsEmpty => 'No watched pull requests.';
+
+  @override
+  String get sesoriPullRequestsNeedsYou => 'Needs you';
+
+  @override
+  String get sesoriPullRequestsInReview => 'In review';
+
+  @override
+  String get sesoriPullRequestsReady => 'Ready';
+
+  @override
+  String sesoriPullRequestsMerged(int count) {
+    return 'Merged · $count';
+  }
+
+  @override
+  String get sesoriPullRequestsFooter =>
+      'Agents watch these and fix what comes up. Ask Sesori in the chat to stop watching one or to merge it.';
+
+  @override
+  String get sesoriPullRequestOpenHint => 'Opens on GitHub';
+
+  @override
   String get sesoriCadenceOnce => 'once';
 
   @override

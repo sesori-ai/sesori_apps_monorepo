@@ -13,6 +13,8 @@ class _MockAgentDetailCubit() extends MockCubit<AgentDetailState> implements Age
 
 class _MockCalendarCubit() extends MockCubit<CalendarState> implements CalendarCubit;
 
+Future<bool> _noLink({required Uri url, required UrlLaunchMode mode}) async => false;
+
 Widget _app({required Widget child}) => MaterialApp(
   theme: buildPregoThemeData(brightness: Brightness.light),
   localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -105,6 +107,7 @@ final _page = AgentDetailState.loaded(
   ],
   openItems: [_item(id: "open", completion: null)],
   doneItems: [_item(id: "done", completion: const SesoriWorkCompletion(completedAt: 3, note: null))],
+  pullRequests: const [],
   recurring: [_daily, _uptime],
   skills: SesoriAgentSkills(
     instructions: "Keep the site fast.",
@@ -168,7 +171,12 @@ void main() {
     var asked = 0;
     await tester.pumpWidget(
       _app(
-        child: SesoriAgentView(createCubit: () => cubit, name: "SEO", onAskedSesori: () => asked++),
+        child: SesoriAgentView(
+          createCubit: () => cubit,
+          name: "SEO",
+          onAskedSesori: () => asked++,
+          openExternalLink: _noLink,
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -190,7 +198,7 @@ void main() {
     );
     await tester.pumpWidget(
       _app(
-        child: SesoriAgentView(createCubit: () => cubit, name: null, onAskedSesori: () {}),
+        child: SesoriAgentView(createCubit: () => cubit, name: null, onAskedSesori: () {}, openExternalLink: _noLink),
       ),
     );
     await tester.pumpAndSettle();
@@ -203,7 +211,7 @@ void main() {
     when(() => cubit.state).thenReturn(_page);
     await tester.pumpWidget(
       _app(
-        child: SesoriAgentView(createCubit: () => cubit, name: "SEO", onAskedSesori: () {}),
+        child: SesoriAgentView(createCubit: () => cubit, name: "SEO", onAskedSesori: () {}, openExternalLink: _noLink),
       ),
     );
     await tester.pumpAndSettle();
@@ -226,7 +234,7 @@ void main() {
     when(() => cubit.state).thenReturn(_page);
     await tester.pumpWidget(
       _app(
-        child: SesoriAgentView(createCubit: () => cubit, name: "SEO", onAskedSesori: () {}),
+        child: SesoriAgentView(createCubit: () => cubit, name: "SEO", onAskedSesori: () {}, openExternalLink: _noLink),
       ),
     );
     await tester.pumpAndSettle();
