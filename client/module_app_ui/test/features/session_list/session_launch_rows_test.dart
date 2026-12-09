@@ -154,7 +154,6 @@ void main() {
                               onSessionMarkedUnread: null,
                               openSession: _openNothing,
                               createSessionSearch: _searchNothing,
-                              openTaskRuns: _openNoTaskRuns,
                             ),
                             createActions: ({required window}) => throw StateError("no row to act on"),
                             selectedSessionId: null,
@@ -350,5 +349,3 @@ SessionSearchCubit _searchNothing({
   required ProjectInventoryService projectInventory,
   required String? excludedSessionId,
 }) => throw UnimplementedError("These tests do not send sessions");
-
-void _openNoTaskRuns({required BuildContext context, required String taskId}) {}

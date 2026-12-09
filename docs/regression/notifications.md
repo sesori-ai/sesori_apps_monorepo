@@ -88,9 +88,8 @@ external.
   Run now, which answers in the page's alert) pushes the
   task name and a short reason under the session-message category with event type `scheduled_task_run_failed` and the
   task id, limited and collapsed per task. See [Scheduled tasks](scheduled-tasks.md).
-- A scheduled task's can't-start push names no session, only its task. Tapping it on mobile, in the foreground or from
-  the system tray, opens that task's page over the Scheduled page on the push's computer, so Back returns to the list;
-  a tap while that task's page is already on top leaves it alone, except right after a computer switch.
+- A scheduled task's can't-start push names no session, only its task. The app has no task page, so tapping it on
+  mobile, in the foreground or from the system tray, only brings the app forward where it was.
 - When Sesori files an urgent question page or To-do, it pushes `Sesori · <profile>` and `Urgent: <item title>`
   under the AI-interaction category with event type `inbox_urgent`, no session and no task, collapsed per item so two
   urgent items both stay on screen. Lower priorities never push. Apps that predate the type decode it as `unknown`,

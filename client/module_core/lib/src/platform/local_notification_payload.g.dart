@@ -6,15 +6,13 @@ part of 'local_notification_payload.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-_LocalNotificationPayload _$LocalNotificationPayloadFromJson(Map json) =>
-    _LocalNotificationPayload(
-      sessionId: json['sessionId'] as String?,
-      projectId: json['projectId'] as String?,
-      sessionTitle: json['sessionTitle'] as String?,
-      taskId: json['taskId'] as String?,
-      accountId: json['accountId'] as String?,
-      bridgeId: json['bridgeId'] as String?,
-    );
+_LocalNotificationPayload _$LocalNotificationPayloadFromJson(Map json) => _LocalNotificationPayload(
+  sessionId: json['sessionId'] as String?,
+  projectId: json['projectId'] as String?,
+  sessionTitle: json['sessionTitle'] as String?,
+  accountId: json['accountId'] as String?,
+  bridgeId: json['bridgeId'] as String?,
+);
 
 Map<String, dynamic> _$LocalNotificationPayloadToJson(
   _LocalNotificationPayload instance,
@@ -22,7 +20,6 @@ Map<String, dynamic> _$LocalNotificationPayloadToJson(
   'sessionId': ?instance.sessionId,
   'projectId': ?instance.projectId,
   'sessionTitle': ?instance.sessionTitle,
-  'taskId': ?instance.taskId,
   'accountId': ?instance.accountId,
   'bridgeId': ?instance.bridgeId,
 };

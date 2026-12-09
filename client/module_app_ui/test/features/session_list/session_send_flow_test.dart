@@ -68,7 +68,6 @@ void main() {
       onSessionDeleted: null,
       onSessionMarkedUnread: null,
       openSession: ({required projectId, required projectName, required session}) {},
-      openTaskRuns: ({required context, required taskId}) {},
       createSessionSearch: ({required window, required projectInventory, required excludedSessionId}) => search,
     );
     tester.view.physicalSize = const Size(400, 800);

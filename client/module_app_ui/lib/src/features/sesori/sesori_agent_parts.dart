@@ -8,7 +8,7 @@ import "../../extensions/build_context_x.dart";
 import "../../l10n/app_localizations.dart";
 import "../../widgets/markdown_styles.dart";
 import "../../widgets/sesori_logo.dart";
-import "../scheduled_tasks/scheduled_task_formatter.dart";
+import "duty_schedule_formatter.dart";
 
 /// The orchestrator's name wherever it stands beside its agents.
 const sesoriName = "Sesori";
@@ -35,7 +35,7 @@ String sesoriAgentStateText({
 /// 15 min", with the duty's zone when its times are not this device's.
 String sesoriDutyCadenceText({required AppLocalizations loc, required SesoriCalendarDuty duty}) =>
     switch (duty.cadence) {
-      SesoriDutyCadenceScheduled(:final schedule, :final timeZone) => ScheduledTaskFormatter(
+      SesoriDutyCadenceScheduled(:final schedule, :final timeZone) => DutyScheduleFormatter(
         loc: loc,
         now: DateTime.now,
       ).dutySchedule(schedule: schedule, timeZone: timeZone, nextDueAt: duty.nextDueAt),

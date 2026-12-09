@@ -124,9 +124,6 @@ void main() {
       AppRouteDef.newSession,
       AppRouteDef.sessionDetail,
       AppRouteDef.archivedSessionDetail,
-      AppRouteDef.scheduledTasks,
-      AppRouteDef.scheduledTaskDetail,
-      AppRouteDef.scheduledTaskEditor,
       AppRouteDef.pullRequests,
     ];
     for (final route in sequence) {
@@ -149,9 +146,6 @@ void main() {
         AnalyticsScreen.sessions,
         AnalyticsScreen.newSession,
         AnalyticsScreen.sessionDetail,
-        AnalyticsScreen.scheduledTasks,
-        AnalyticsScreen.scheduledTaskDetail,
-        AnalyticsScreen.scheduledTaskEditor,
         AnalyticsScreen.sessions,
       ],
     );

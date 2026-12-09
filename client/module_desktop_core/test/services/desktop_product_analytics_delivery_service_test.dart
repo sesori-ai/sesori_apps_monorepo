@@ -338,24 +338,10 @@ void main() {
         name: "question_page_finished",
         params: const {"outcome": "dismissed", "question_count": "2_5", "has_images": "true"},
       ),
-      (
-        // A one-off, new-session task carries neither missed_run_policy nor
-        // auto_compact.
-        event: const ProductAnalyticsEvent.scheduledTaskSaved(
-          action: AnalyticsScheduledTaskAction.created,
-          repeat: AnalyticsScheduledTaskRepeat.once,
-          runMode: AnalyticsScheduledTaskRunMode.newSession,
-          approvalMode: AnalyticsScheduledTaskApprovalMode.ask,
-          missedRunPolicy: null,
-          autoCompact: null,
-        ),
-        name: "scheduled_task_saved",
-        params: const {"action": "created", "repeat_kind": "once", "run_mode": "new_session", "approval_mode": "ask"},
-      ),
     ];
 
-    test("covers all 34 event names the desktop sends", () {
-      expect(sentEvents.map((event) => event.name).toSet(), hasLength(34));
+    test("covers all 33 event names the desktop sends", () {
+      expect(sentEvents.map((event) => event.name).toSet(), hasLength(33));
     });
 
     for (final sent in sentEvents) {
@@ -537,26 +523,6 @@ void main() {
       (
         client: AnalyticsSessionForkOutcome.values.map((value) => value.wireValue),
         contract: const {"succeeded", "branch_point_unavailable", "refused", "failed"},
-      ),
-      (
-        client: AnalyticsScheduledTaskAction.values.map((value) => value.wireValue),
-        contract: const {"created", "edited"},
-      ),
-      (
-        client: AnalyticsScheduledTaskRepeat.values.map((value) => value.wireValue),
-        contract: const {"once", "daily", "weekdays", "weekly", "every_hours"},
-      ),
-      (
-        client: AnalyticsScheduledTaskRunMode.values.map((value) => value.wireValue),
-        contract: const {"new_session", "same_session"},
-      ),
-      (
-        client: AnalyticsScheduledTaskApprovalMode.values.map((value) => value.wireValue),
-        contract: const {"ask", "approve_all"},
-      ),
-      (
-        client: AnalyticsScheduledTaskMissedRunPolicy.values.map((value) => value.wireValue),
-        contract: const {"run_when_back", "wait_for_next"},
       ),
       (
         client: AnalyticsSideQuestionOutcome.values.map((value) => value.wireValue),

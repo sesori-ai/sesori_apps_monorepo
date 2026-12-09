@@ -60,7 +60,7 @@ void main() {
       expect(request.bridgeId, equals("br_workstation"));
     });
 
-    test("opens the task of a run that could not start", () {
+    test("opens nothing for a task run that could not start, which names no session", () {
       const message = RemoteMessage(
         data: {
           "category": "session_message",
@@ -72,9 +72,7 @@ void main() {
 
       final request = source.notificationOpenFromMessage(message: message);
 
-      if (request == null) fail("message did not open a task");
-      expect(request.target, const NotificationOpenTarget.task(taskId: "stk_1"));
-      expect(request.bridgeId, equals("br_workstation"));
+      expect(request, isNull);
     });
 
     test("returns null when projectId is missing", () {

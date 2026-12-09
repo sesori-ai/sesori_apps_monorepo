@@ -77,7 +77,6 @@ const _actions = SessionListActionDispatcher(
   onSessionMarkedUnread: null,
   openSession: _openNothing,
   createSessionSearch: _searchNothing,
-  openTaskRuns: _openNoTaskRuns,
 );
 
 const _question = SesoriQuestionAsked(
@@ -562,7 +561,6 @@ void main() {
             onSessionMarkedUnread: ({required context, required session}) => markedUnread.add(session),
             openSession: _openNothing,
             createSessionSearch: _searchNothing,
-            openTaskRuns: _openNoTaskRuns,
           ),
           onMarkedUnread: offersMarkUnread ? () => leftPage++ : null,
           hasToolbar: true,
@@ -1352,5 +1350,3 @@ SessionSearchCubit _searchNothing({
   required ProjectInventoryService projectInventory,
   required String? excludedSessionId,
 }) => throw UnimplementedError("These tests do not send sessions");
-
-void _openNoTaskRuns({required BuildContext context, required String taskId}) {}

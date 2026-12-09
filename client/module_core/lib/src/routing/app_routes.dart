@@ -4,7 +4,6 @@ const projectNameQueryParam = "name";
 const projectIdPathParam = "projectId";
 const sessionIdPathParam = "sessionId";
 const pluginIdPathParam = "pluginId";
-const taskIdPathParam = "taskId";
 const agentIdPathParam = "agentId";
 const harnessSettingsPresentationQueryParam = "presentation";
 
@@ -59,9 +58,6 @@ enum AppRouteDef(final String path) {
   settingsProfile("/settings/profile"),
   archivedSessions("/archived-sessions"),
   archivedSessionDetail("/archived-sessions/:$projectIdPathParam/:$sessionIdPathParam"),
-  scheduledTasks("/scheduled-tasks"),
-  scheduledTaskDetail("/scheduled-tasks/:$taskIdPathParam"),
-  scheduledTaskEditor("/scheduled-task-editor"),
   pullRequests("/pull-requests"),
   newSession("/sessions/new"),
   sessionDetail("/sessions/:$projectIdPathParam/:$sessionIdPathParam"),
@@ -121,9 +117,6 @@ sealed class const AppRoute() {
     required String sessionId,
     required String? sessionTitle,
   }) = AppRouteArchivedSessionDetail;
-  const factory scheduledTasks() = AppRouteScheduledTasks;
-  const factory scheduledTaskDetail({required String taskId}) = AppRouteScheduledTaskDetail;
-  const factory scheduledTaskEditor({required String? taskId}) = AppRouteScheduledTaskEditor;
   const factory pullRequests() = AppRoutePullRequests;
   const factory newSession({
     required String? projectId,
@@ -175,9 +168,6 @@ sealed class const AppRoute() {
         pathParams: pathParams,
         queryParams: queryParams,
       ),
-      AppRouteDef.scheduledTasks => const AppRoute.scheduledTasks(),
-      AppRouteDef.scheduledTaskDetail => AppRouteScheduledTaskDetail.fromParams(pathParams: pathParams),
-      AppRouteDef.scheduledTaskEditor => AppRouteScheduledTaskEditor.fromParams(queryParams: queryParams),
       AppRouteDef.pullRequests => const AppRoute.pullRequests(),
       AppRouteDef.newSession => AppRouteNewSession.fromParams(queryParams: queryParams),
       AppRouteDef.sessionDetail => AppRouteSessionDetail.fromParams(
@@ -558,15 +548,6 @@ class const AppRouteArchivedSessionDetail({
   }
 }
 
-/// The current computer's scheduled tasks, under Recurring and Once headings.
-class const AppRouteScheduledTasks() extends AppRoute {
-  @override
-  AppRouteDef get def => AppRouteDef.scheduledTasks;
-
-  @override
-  String buildPath() => def.path;
-}
-
 /// The current computer's watched pull requests, a desktop page.
 class const AppRoutePullRequests() extends AppRoute {
   @override
@@ -574,31 +555,4 @@ class const AppRoutePullRequests() extends AppRoute {
 
   @override
   String buildPath() => def.path;
-}
-
-/// One scheduled task's page: its run history and actions.
-class const AppRouteScheduledTaskDetail({required final String taskId}) extends AppRoute {
-  /// Decodes from path parameters (inverse of [buildPath]).
-  factory fromParams({required Map<String, String> pathParams}) => AppRouteScheduledTaskDetail(
-    taskId: pathParams[taskIdPathParam] ?? (throw ArgumentError("Missing task identity")),
-  );
-
-  @override
-  AppRouteDef get def => AppRouteDef.scheduledTaskDetail;
-
-  @override
-  String buildPath() => "/scheduled-tasks/${Uri.encodeComponent(taskId)}";
-}
-
-/// The New task screen, or the same screen editing [taskId].
-class const AppRouteScheduledTaskEditor({required final String? taskId}) extends AppRoute {
-  /// Decodes from query parameters (inverse of [buildPath]).
-  factory fromParams({required Map<String, String> queryParams}) =>
-      AppRouteScheduledTaskEditor(taskId: queryParams[taskIdPathParam]);
-
-  @override
-  AppRouteDef get def => AppRouteDef.scheduledTaskEditor;
-
-  @override
-  String buildPath() => _appendQuery(path: def.path, queryParameters: {taskIdPathParam: ?taskId});
 }

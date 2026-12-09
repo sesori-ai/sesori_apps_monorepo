@@ -30,6 +30,13 @@ Each entry: what it is, where it lives, and why it is still needed.
   and `mint` adding the groups that are on to every launch): 1.x sessions
   still get their tools from the settings toggles. `SesoriToolGroupIds.toggled`
   (the groups with a switch, unlike `agents`) goes with them.
+- Bridge routes that lost their last caller in the new app (step 27): the
+  scheduled-task routes `GET /scheduled-tasks` and `POST /scheduled-task/runs`,
+  `/scheduled-task/create`, `/scheduled-task/update`, `/scheduled-task/enabled`,
+  `/scheduled-task/delete` and `/scheduled-task/run-now`. v1.16 apps still list,
+  edit and run 1.x tasks through them. The scheduled-task can't-start push
+  (`scheduled_task_run_failed`, with its `taskId`) also has no target in the new
+  app, which ignores the id and opens nothing.
 - Push paths that only serve user-visible sessions (`CompletionPushListener`'s
   per-session completion and immediate question/permission pushes, gated by role
   for Sesori's sessions): 1.x sessions the user drives directly still push.
@@ -56,8 +63,8 @@ Each entry: what it is, where it lives, and why it is still needed.
   removal plan starts. Known ones: `SideChatMergeSupport.bridgeUpdateRequired`,
   `SideQuestionAvailability.bridgeUpdateRequired`, the file-preview "update the
   bridge" result, the add-project dialog's update hint, the pull-request
-  watch list's unsupported-bridge state, the scheduled-task older-bridge
-  results, and `SendToSessionResult`'s older-bridge outcome. Under the gate a
+  watch list's unsupported-bridge state, and `SendToSessionResult`'s
+  older-bridge outcome. Under the gate a
   2.0 screen never meets a pre-2.0 bridge, so only the 1.x screens show them,
   and they go once steps 25–31 remove those screens. The shared
   `bridge_update_sheet.dart` stays: the gate's "Update Sesori on this
@@ -91,11 +98,15 @@ Each entry: what it is, where it lives, and why it is still needed.
   together with `PendingPageCubit`'s dismiss and `showQuestionPage`. The
   shared `requiresAnswers` gate stays for `InboxQuestionPageSource` and
   `showInboxQuestionPage`.
-- `ScheduledTaskFormatter` (`client/module_app_ui/lib/src/features/scheduled_tasks/`)
-  serves the 1.x scheduled-task screens, and also the Agents page and
-  Calendar (`sesori_agent_parts.dart`), whose duty cadences reuse its
-  `draftSchedule`. When step 27 removes the 1.x scheduled-task screens,
-  keep the formatter or move it next to `sesori_agent_parts.dart`.
+- The session list's recurring-task fold (`AllSessionsCubit._foldTaskRuns`,
+  `AllSessionsTaskFold`, the folded runs archived alongside their row) and the
+  `scheduledTask*` session marks on the 1.x list: step 27 removed the task page
+  that the row's "Past runs" opened, so the older runs a row folds are no
+  longer reachable from it. They go with the 1.x session list (step 25).
+- The duty formatter's l10n keys keep their 1.x names (`scheduledTaskDaily`,
+  `scheduledTaskWeekly`, `scheduledTaskInZone`, `scheduledTaskNewerApp` and
+  the other `scheduledTask*` keys `DutyScheduleFormatter` and
+  `sesori_agent_parts.dart` read). Rename them to `duty*` when convenient.
 - Desktop step 23 leaves 1.x ways in and out of Sesori's page: the 1.x
   sidebar's "Sesori" row (`desktop-sidebar-sesori`, `onOpenSesori` on
   `DesktopSidebar` and `DesktopCockpitShell`), which goes with the 1.x

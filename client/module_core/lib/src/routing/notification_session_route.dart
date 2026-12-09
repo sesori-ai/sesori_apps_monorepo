@@ -3,13 +3,12 @@ import "../platform/route_dispatcher.dart";
 import "../platform/route_source.dart";
 import "app_routes.dart";
 
-/// Opens what [request] points at on top of the shell's home: a session, or a
-/// task's page over the Scheduled page, so going back passes through the list.
+/// Opens the session [request] points at on top of the shell's home.
 ///
 /// Replacing the stack tears down a live session detail screen and builds a new
 /// one, whose cubit starts from `loading` and refetches the whole session before
 /// any prompt can be shown. With [keepIfAlreadyShown], a request for the
-/// editable session or the task already on top changes nothing: the mounted
+/// editable session already on top changes nothing: the mounted
 /// screen keeps itself current, so navigating again only costs a reload. Pass
 /// false after a computer switch, since the screen on top then belongs to the
 /// previous computer.
@@ -23,7 +22,6 @@ void openNotificationTarget({
     final location? when keepIfAlreadyShown => Uri.parse(location),
     _ => null,
   };
-  final List<AppRoute> targets;
   switch (request.target) {
     case NotificationOpenSession(:final projectId, :final sessionId, :final sessionTitle):
       final sessionDetail = AppRouteSessionDetail(
@@ -35,13 +33,8 @@ void openNotificationTarget({
         fromLaunch: false,
       );
       if (location != null && sessionDetail.showsEditableLocation(location: location)) return;
-      targets = [sessionDetail];
-    case NotificationOpenTask(:final taskId):
-      final taskDetail = AppRouteScheduledTaskDetail(taskId: taskId);
-      if (location != null && location.path == taskDetail.buildPath()) return;
-      targets = [const AppRoute.scheduledTasks(), taskDetail];
+      routeDispatcher.replaceStack(
+        stack: RouteStack(paths: [routeDispatcher.homePath, sessionDetail.buildPath()]),
+      );
   }
-  routeDispatcher.replaceStack(
-    stack: RouteStack(paths: [routeDispatcher.homePath, for (final route in targets) route.buildPath()]),
-  );
 }

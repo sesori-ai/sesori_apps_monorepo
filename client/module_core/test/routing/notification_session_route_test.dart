@@ -96,34 +96,4 @@ void main() {
 
     expect(routeDispatcher.replacedStacks, hasLength(1));
   });
-
-  group("a task's push", () {
-    const taskRequest = NotificationOpenRequest(
-      target: NotificationOpenTarget.task(taskId: "stk_1"),
-      accountId: null,
-      bridgeId: null,
-    );
-
-    test("opens the task's page over the Scheduled page", () {
-      open(location: "/sessions/project-1/session-1", keepIfAlreadyShown: true, request: taskRequest);
-
-      expect(routeDispatcher.replacedStacks.single.paths, [
-        "/shell-home",
-        const AppRoute.scheduledTasks().buildPath(),
-        const AppRoute.scheduledTaskDetail(taskId: "stk_1").buildPath(),
-      ]);
-    });
-
-    test("leaves the stack alone when that task's page is already on top", () {
-      open(location: "/scheduled-tasks/stk_1", keepIfAlreadyShown: true, request: taskRequest);
-
-      expect(routeDispatcher.replacedStacks, isEmpty);
-    });
-
-    test("rebuilds after a computer switch even when that task's page is on top", () {
-      open(location: "/scheduled-tasks/stk_1", keepIfAlreadyShown: false, request: taskRequest);
-
-      expect(routeDispatcher.replacedStacks, hasLength(1));
-    });
-  });
 }

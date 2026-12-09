@@ -29,7 +29,6 @@ void main() {
 
   setUp(() {
     actions = _MockSessionActionsCubit();
-    _openedTaskRuns.clear();
   });
 
   /// Renders the real list with the real action dispatcher behind the row.
@@ -44,7 +43,6 @@ void main() {
           onSessionMarkedUnread: null,
           openSession: _openNothing,
           createSessionSearch: _searchNothing,
-          openTaskRuns: _openTaskRuns,
         ),
         session: session,
         taskFold: taskFold,
@@ -213,23 +211,6 @@ void main() {
     expect(find.widgetWithText(SessionTile, "My Session"), findsOneWidget);
   });
 
-  testWidgets("a recurring task's run offers Past runs, which opens its task", (tester) async {
-    final session = testSession(title: "Daily review").copyWith(
-      scheduledTask: const SessionScheduledTaskMark(
-        taskId: "daily",
-        name: "Daily review",
-        kind: ScheduledTaskKind.recurring,
-      ),
-    );
-
-    await pumpRow(tester, session: session);
-    await longPressTile(tester, title: "Daily review");
-    await tester.tap(find.widgetWithText(InkWell, "Past runs"));
-    await tester.pumpAndSettle();
-
-    expect(_openedTaskRuns, ["daily"]);
-  });
-
   testWidgets("a one-off task's run offers no Past runs", (tester) async {
     final session = testSession(title: "Once").copyWith(
       scheduledTask: const SessionScheduledTaskMark(taskId: "once", name: "Once", kind: ScheduledTaskKind.once),
@@ -268,8 +249,3 @@ SessionSearchCubit _searchNothing({
   required ProjectInventoryService projectInventory,
   required String? excludedSessionId,
 }) => throw UnimplementedError("These tests do not send sessions");
-
-/// The tasks whose runs the menu asked to open, newest last.
-final List<String> _openedTaskRuns = [];
-
-void _openTaskRuns({required BuildContext context, required String taskId}) => _openedTaskRuns.add(taskId);

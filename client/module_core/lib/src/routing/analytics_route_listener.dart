@@ -136,9 +136,6 @@ class AnalyticsRouteListener {
     AppRouteDef.pullRequests => AnalyticsScreen.sessions,
     AppRouteDef.newSession => AnalyticsScreen.newSession,
     AppRouteDef.sessionDetail || AppRouteDef.archivedSessionDetail => AnalyticsScreen.sessionDetail,
-    AppRouteDef.scheduledTasks => AnalyticsScreen.scheduledTasks,
-    AppRouteDef.scheduledTaskDetail => AnalyticsScreen.scheduledTaskDetail,
-    AppRouteDef.scheduledTaskEditor => AnalyticsScreen.scheduledTaskEditor,
   };
 
   @disposeMethod

@@ -14,7 +14,6 @@ import "../../features/home/home_sidebar_footer.dart";
 import "../../features/home/onboarding/bridge_onboarding.dart";
 import "../../features/login/login_screen.dart";
 import "../../features/new_session/new_session_screen.dart";
-import "../../features/scheduled_tasks/scheduled_tasks_screen.dart";
 import "../../features/sesori/sesori_agents_screen.dart";
 import "../../features/sesori/sesori_home_screen.dart";
 import "../../features/sesori/sesori_new_profile_screen.dart";
@@ -144,12 +143,6 @@ extension on AppRoute {
       AppRouteSettingsProjects() => const ProjectsSettingsScreen(),
       AppRouteSettingsCheckIns() => const CheckInsSettingsScreen(),
       AppRouteSettingsSkills() => const SkillsSettingsScreen(),
-      AppRouteScheduledTasks() => const ScheduledTasksScreen(),
-      AppRouteScheduledTaskDetail(:final taskId) => ScheduledTaskDetailScreen(
-        key: ValueKey("scheduled-task-detail-$taskId"),
-        taskId: taskId,
-      ),
-      AppRouteScheduledTaskEditor(:final taskId) => ScheduledTaskEditorScreen(taskId: taskId),
       AppRouteNewSession(:final projectId, :final projectName, :final entry) => NewSessionScreen(
         projectId: projectId,
         projectName: projectName,
@@ -525,15 +518,6 @@ List<RouteBase> _buildSignedInRoutes({required GlobalKey<NavigatorState> session
       ],
     ),
     buildArchivedSessionsRoute(),
-    AppRouteDef.scheduledTasks.toGoRoute(
-      routes: [
-        GoRoute(
-          path: ":$taskIdPathParam",
-          builder: (context, state) => AppRouteDef.scheduledTaskDetail._buildScreen(context: context, state: state),
-        ),
-      ],
-    ),
-    AppRouteDef.scheduledTaskEditor.toGoRoute(),
     buildHarnessSettingsRoute(),
     AppRouteDef.settings.toGoRoute(
       routes: [
@@ -734,7 +718,6 @@ ShellRoute buildArchivedSessionsRoute() {
             onSessionMarkedUnread: null,
             openSession: openSentSession,
             createSessionSearch: createSendSessionSearch,
-            openTaskRuns: openTaskRuns,
           ),
           createActions: ({required window}) => createSessionActionsCubit(locator: getIt, window: window),
         ),
@@ -842,10 +825,6 @@ void openSentSession({required String projectId, required String projectName, re
   // ignore: no_slop_linter/avoid_raw_go_router, an alert's action has no route-local context
   unawaited(appRouter.push<void>(route.buildPath()));
 }
-
-/// Opens a recurring task's page over the list or session it was asked from.
-void openTaskRuns({required BuildContext context, required String taskId}) =>
-    unawaited(context.pushRoute<void>(AppRoute.scheduledTaskDetail(taskId: taskId)));
 
 /// The send sheet's session search.
 SessionSearchCubit createSendSessionSearch({

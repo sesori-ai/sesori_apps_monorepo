@@ -169,7 +169,7 @@ class LinuxPackagingTests(unittest.TestCase):
         audit = packaging.audit_dynamic_loading(package_config=self.package_config)
         self.assertEqual(audit["explicitDependencies"], [])
         self.assertEqual(audit["packages"], [
-            "desktop_drop", "file_selector_linux", "flutter_secure_storage_linux", "flutter_timezone", "pasteboard",
+            "desktop_drop", "file_selector_linux", "flutter_secure_storage_linux", "pasteboard",
             "record_linux", "url_launcher_linux",
         ])
         source = self.plugin_root / "url_launcher_linux/linux/plugin.cc"

@@ -17,7 +17,6 @@ dependencies:
     sdk: flutter
   flutter_markdown_plus: ^1.0.12
   flutter_svg: ^2.5.1
-  flutter_timezone: ^5.1.1
   go_router: ^18.2.0
   intl: any
   liquid_glass_widgets: 1.26.0

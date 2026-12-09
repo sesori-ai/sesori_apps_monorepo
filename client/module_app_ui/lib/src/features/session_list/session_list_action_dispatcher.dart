@@ -32,9 +32,6 @@ typedef SessionMarkedUnreadHandler = void Function({
   required Session session,
 });
 
-/// Opens a recurring task's page, whose Runs list its past runs.
-typedef TaskRunsOpener = void Function({required BuildContext context, required String taskId});
-
 /// How a surface asks before deleting. Archive asks first only for a running
 /// or pinned session; otherwise it happens at once behind the shell's Undo
 /// window.
@@ -75,10 +72,6 @@ class const SessionListActionDispatcher({
 
   /// Builds the send sheet's session search.
   required final SessionSearchCubitFactory createSessionSearch,
-
-  /// Opens the task page of the recurring task that started a session, from
-  /// its Past runs entry.
-  required final TaskRunsOpener openTaskRuns,
 }) {
   /// The long-press actions for [session], rendered by [SessionTile] in a
   /// [PregoAnchorMenu] anchored to the row, and a session page's menu.
@@ -116,17 +109,6 @@ class const SessionListActionDispatcher({
           onTap: () => _setPinned(context: context, actions: actions, session: session, pinned: !session.pinned),
         ),
       ...surfaceEntries,
-      // The list folds a recurring task's older runs into one row; its task
-      // page lists them all.
-      if (session.scheduledTask case SessionScheduledTaskMark(:final taskId, kind: ScheduledTaskKind.recurring))
-        PregoMenuItem(
-          leadingIcon: TablerRegular.history,
-          title: loc.sessionListPastRuns,
-          subtitle: null,
-          isSelected: false,
-          shortcutLabel: null,
-          onTap: () => openTaskRuns(context: context, taskId: taskId),
-        ),
       if (!isArchived)
         PregoMenuItem(
           leadingIcon: TablerRegular.pencil,

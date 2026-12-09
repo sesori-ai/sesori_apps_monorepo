@@ -39,7 +39,6 @@ void main() {
       onSessionMarkedUnread: null,
       openSession: _openNothing,
       createSessionSearch: _searchNothing,
-      openTaskRuns: _openNoTaskRuns,
     );
     await tester.pumpWidget(
       MaterialApp.router(
@@ -156,7 +155,6 @@ void main() {
       onSessionMarkedUnread: null,
       openSession: _openNothing,
       createSessionSearch: _searchNothing,
-      openTaskRuns: _openNoTaskRuns,
     );
 
     /// The menu entries for [target], kept in [entries] once built.
@@ -237,7 +235,6 @@ void main() {
       onSessionMarkedUnread: null,
       openSession: _openNothing,
       createSessionSearch: _searchNothing,
-      openTaskRuns: _openNoTaskRuns,
     );
     late List<String> titles;
     await tester.pumpWidget(
@@ -327,7 +324,6 @@ void main() {
         onSessionMarkedUnread: null,
         openSession: _openNothing,
         createSessionSearch: _searchNothing,
-        openTaskRuns: _openNoTaskRuns,
       );
       await tester.pumpWidget(
         MaterialApp.router(
@@ -544,5 +540,3 @@ SessionSearchCubit _searchNothing({
   required ProjectInventoryService projectInventory,
   required String? excludedSessionId,
 }) => throw UnimplementedError("These tests do not send sessions");
-
-void _openNoTaskRuns({required BuildContext context, required String taskId}) {}

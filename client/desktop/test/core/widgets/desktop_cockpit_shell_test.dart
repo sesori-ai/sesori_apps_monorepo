@@ -254,9 +254,7 @@ void main() {
                 onOpenBridgeSettings: _noOp,
                 onOpenSettings: _noOp,
                 onOpenArchived: _noOp,
-                onOpenScheduled: _noOp,
                 onOpenPullRequests: _noOp,
-                onNewTask: _noOp,
                 onGoBack: _noOp,
                 child: GestureDetector(
                   key: const Key("cockpit-content"),
@@ -466,9 +464,7 @@ void main() {
           onOpenBridgeSettings: _noOp,
           onOpenSettings: _noOp,
           onOpenArchived: _noOp,
-          onOpenScheduled: _noOp,
           onOpenPullRequests: _noOp,
-          onNewTask: _noOp,
           onGoBack: _noOp,
           child: SizedBox.expand(
             key: const Key("cockpit-content"),
@@ -547,9 +543,7 @@ void main() {
           onOpenBridgeSettings: _noOp,
           onOpenSettings: _noOp,
           onOpenArchived: _noOp,
-          onOpenScheduled: _noOp,
           onOpenPullRequests: _noOp,
-          onNewTask: _noOp,
           onGoBack: _noOp,
           child: const SizedBox.expand(key: Key("cockpit-content")),
         ),
@@ -606,9 +600,7 @@ void main() {
           onOpenBridgeSettings: _noOp,
           onOpenSettings: _noOp,
           onOpenArchived: _noOp,
-          onOpenScheduled: _noOp,
           onOpenPullRequests: _noOp,
-          onNewTask: _noOp,
           onGoBack: _noOp,
           child: DesktopPageToolbar(
             breadcrumb: null,
@@ -699,11 +691,10 @@ void main() {
     );
   }
 
-  testWidgets("Archived and Scheduled are the rows under Search, not footer buttons, and open their pages", (
+  testWidgets("Archived is the row under Search, not footer buttons, and open their pages", (
     tester,
   ) async {
     var archivedOpens = 0;
-    var scheduledOpens = 0;
     var pullRequestOpens = 0;
     await tester.pumpWidget(
       app(
@@ -719,9 +710,7 @@ void main() {
           onOpenBridgeSettings: _noOp,
           onOpenSettings: _noOp,
           onOpenArchived: () => archivedOpens++,
-          onOpenScheduled: () => scheduledOpens++,
           onOpenPullRequests: () => pullRequestOpens++,
-          onNewTask: _noOp,
           onGoBack: _noOp,
           child: const SizedBox.expand(key: Key("cockpit-content")),
         ),
@@ -734,12 +723,9 @@ void main() {
     expect(find.descendant(of: archived, matching: find.byIcon(TablerLight.archive)), findsOneWidget);
     expect(tester.getTopLeft(archived), tester.getBottomLeft(search));
     expect(tester.getSize(archived), tester.getSize(search));
-    final scheduled = find.byKey(const Key("desktop-sidebar-scheduled"));
-    expect(find.descendant(of: scheduled, matching: find.text("Scheduled")), findsOneWidget);
-    expect(tester.getTopLeft(scheduled), tester.getBottomLeft(archived));
     final pullRequestsRow = find.byKey(const Key("desktop-sidebar-pull-requests"));
     expect(find.descendant(of: pullRequestsRow, matching: find.text("Pull requests")), findsOneWidget);
-    expect(tester.getTopLeft(pullRequestsRow), tester.getBottomLeft(scheduled));
+    expect(tester.getTopLeft(pullRequestsRow), tester.getBottomLeft(archived));
     expect(tester.getSize(pullRequestsRow), tester.getSize(search));
     expect(tester.getBottomLeft(pullRequestsRow).dy, lessThanOrEqualTo(tester.getTopLeft(filterTrigger).dy));
     final footer = find.byKey(const Key("desktop-sidebar-footer"));
@@ -747,8 +733,6 @@ void main() {
 
     await tester.tap(archived);
     expect(archivedOpens, 1);
-    await tester.tap(scheduled);
-    expect(scheduledOpens, 1);
     await tester.tap(pullRequestsRow);
     expect(pullRequestOpens, 1);
   });
@@ -838,9 +822,7 @@ void main() {
           onOpenBridgeSettings: () => bridgeOpens++,
           onOpenSettings: () => settingsOpens++,
           onOpenArchived: _noOp,
-          onOpenScheduled: _noOp,
           onOpenPullRequests: _noOp,
-          onNewTask: _noOp,
           onGoBack: _noOp,
           child: const SizedBox.shrink(),
         ),
@@ -1284,9 +1266,7 @@ void main() {
           onOpenBridgeSettings: _noOp,
           onOpenSettings: _noOp,
           onOpenArchived: _noOp,
-          onOpenScheduled: _noOp,
           onOpenPullRequests: _noOp,
-          onNewTask: _noOp,
           onGoBack: _noOp,
           child: const TextField(autofocus: true),
         ),
@@ -1731,8 +1711,6 @@ void main() {
     final opened = <String>[];
     var backs = 0;
     var archivedOpens = 0;
-    var newTasks = 0;
-    var scheduledOpens = 0;
     var pullRequestOpens = 0;
     await tester.pumpWidget(
       PregoInteractionScope(
@@ -1751,9 +1729,7 @@ void main() {
             onOpenBridgeSettings: _noOp,
             onOpenSettings: _noOp,
             onOpenArchived: () => archivedOpens++,
-            onOpenScheduled: () => scheduledOpens++,
             onOpenPullRequests: () => pullRequestOpens++,
-            onNewTask: () => newTasks++,
             onGoBack: () => backs++,
             child: const SizedBox.expand(),
           ),
@@ -1838,20 +1814,6 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(archivedOpens, 1);
-
-    // So do Scheduled and New task.
-    await press(LogicalKeyboardKey.keyK);
-    await type("scheduled");
-    expect(inPalette("Scheduled"), findsOneWidget);
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pumpAndSettle();
-    expect(scheduledOpens, 1);
-    await press(LogicalKeyboardKey.keyK);
-    await type("new task");
-    expect(inPalette("New task"), findsOneWidget);
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pumpAndSettle();
-    expect(newTasks, 1);
 
     // Pull requests too, for a window too narrow to show the sidebar.
     await press(LogicalKeyboardKey.keyK);
@@ -1978,7 +1940,6 @@ const _sessionActions = SessionListActionDispatcher(
   onSessionMarkedUnread: null,
   openSession: _openNothing,
   createSessionSearch: _searchNothing,
-  openTaskRuns: _openNoTaskRuns,
 );
 void _deleted({required BuildContext context, required String sessionId}) {}
 void _openSession({
@@ -2037,5 +1998,3 @@ SessionSearchCubit _searchNothing({
   required ProjectInventoryService projectInventory,
   required String? excludedSessionId,
 }) => throw UnimplementedError("These tests do not send sessions");
-
-void _openNoTaskRuns({required BuildContext context, required String taskId}) {}

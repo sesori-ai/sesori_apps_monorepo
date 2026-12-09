@@ -339,8 +339,6 @@ void main() {
         signedInPaths,
         equals([
           AppRouteDef.sesori.path,
-          AppRouteDef.scheduledTasks.path,
-          AppRouteDef.scheduledTaskEditor.path,
           AppRouteDef.settings.path,
         ]),
       );
@@ -360,9 +358,6 @@ void main() {
           AppRouteDef.sesoriNewProfile.path,
           AppRouteDef.archivedSessions.path,
           AppRouteDef.archivedSessionDetail.path,
-          AppRouteDef.scheduledTasks.path,
-          AppRouteDef.scheduledTaskDetail.path,
-          AppRouteDef.scheduledTaskEditor.path,
           AppRouteDef.settingsHarnesses.path,
           AppRouteDef.settingsHarnessDetail.path,
           AppRouteDef.settings.path,
@@ -494,8 +489,6 @@ void main() {
         ]);
         expect(_signedInRoutes().whereType<GoRoute>().map((route) => route.path), [
           AppRouteDef.sesori.path,
-          AppRouteDef.scheduledTasks.path,
-          AppRouteDef.scheduledTaskEditor.path,
           AppRouteDef.settings.path,
         ]);
       });

@@ -168,7 +168,6 @@ class FirebasePushMessagingSource implements PushMessagingSource {
       projectId: notificationData.projectId,
       sessionId: notificationData.sessionId,
       sessionTitle: message.notification?.title,
-      taskId: notificationData.taskId,
     );
     if (target == null) {
       return null;

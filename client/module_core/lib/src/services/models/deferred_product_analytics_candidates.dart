@@ -80,7 +80,6 @@ final class DeferredProductAnalyticsCandidates {
     FounderCallLinkOpenedEvent() ||
     FounderCallDeclinedEvent() ||
     SideQuestionAskedEvent() ||
-    ScheduledTaskSavedEvent() ||
     SessionMessageEditedEvent() ||
     SessionForkedEvent() ||
     SessionSentToSessionEvent() ||

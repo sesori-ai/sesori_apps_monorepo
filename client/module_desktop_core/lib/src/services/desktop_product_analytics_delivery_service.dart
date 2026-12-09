@@ -154,7 +154,6 @@ class DesktopProductAnalyticsDeliveryService({
     SessionMessageEditedEvent() ||
     SessionSentToSessionEvent() ||
     SessionForkedEvent() ||
-    ScheduledTaskSavedEvent() ||
     QuestionPageFinishedEvent() => event.parameters,
   };
 }

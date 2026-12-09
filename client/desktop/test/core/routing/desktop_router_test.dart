@@ -65,9 +65,6 @@ void main() {
     final pages = shell.routes.whereType<GoRoute>().toList();
     for (final def in [
       AppRouteDef.archivedSessions,
-      AppRouteDef.scheduledTasks,
-      AppRouteDef.scheduledTaskDetail,
-      AppRouteDef.scheduledTaskEditor,
       AppRouteDef.pullRequests,
       AppRouteDef.newSession,
       AppRouteDef.sessionDetail,

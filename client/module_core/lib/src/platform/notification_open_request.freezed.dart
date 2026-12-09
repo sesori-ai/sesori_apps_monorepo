@@ -15,30 +15,68 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$NotificationOpenTarget {
 
-
+ String get projectId; String get sessionId; String? get sessionTitle;
+/// Create a copy of NotificationOpenTarget
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$NotificationOpenTargetCopyWith<NotificationOpenTarget> get copyWith => _$NotificationOpenTargetCopyWithImpl<NotificationOpenTarget>(this as NotificationOpenTarget, _$identity);
 
 
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is NotificationOpenTarget);
+  final _this = this as NotificationOpenTarget;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is NotificationOpenTarget&&(identical(other.projectId, _this.projectId) || other.projectId == _this.projectId)&&(identical(other.sessionId, _this.sessionId) || other.sessionId == _this.sessionId)&&(identical(other.sessionTitle, _this.sessionTitle) || other.sessionTitle == _this.sessionTitle));
 }
 
 
 @override
-int get hashCode => runtimeType.hashCode;
+int get hashCode {
+  final _this = this as NotificationOpenTarget;
+  return Object.hash(runtimeType,_this.projectId,_this.sessionId,_this.sessionTitle);
+}
 
 @override
 String toString() {
-    return 'NotificationOpenTarget()';
+  final _this = this as NotificationOpenTarget;
+  return 'NotificationOpenTarget(projectId: ${_this.projectId}, sessionId: ${_this.sessionId}, sessionTitle: ${_this.sessionTitle})';
 }
 
 
 }
 
 /// @nodoc
-class $NotificationOpenTargetCopyWith<$Res>  {
-$NotificationOpenTargetCopyWith(NotificationOpenTarget _, $Res Function(NotificationOpenTarget) __);
+abstract mixin class $NotificationOpenTargetCopyWith<$Res>  {
+  factory $NotificationOpenTargetCopyWith(NotificationOpenTarget value, $Res Function(NotificationOpenTarget) _then) = _$NotificationOpenTargetCopyWithImpl;
+@useResult
+$Res call({
+ String projectId, String sessionId, String? sessionTitle
+});
+
+
+
+
+}
+/// @nodoc
+class _$NotificationOpenTargetCopyWithImpl<$Res>
+    implements $NotificationOpenTargetCopyWith<$Res> {
+  _$NotificationOpenTargetCopyWithImpl(this._self, this._then);
+
+  final NotificationOpenTarget _self;
+  final $Res Function(NotificationOpenTarget) _then;
+
+/// Create a copy of NotificationOpenTarget
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? projectId = null,Object? sessionId = null,Object? sessionTitle = freezed,}) {
+  return _then(NotificationOpenTarget.session(
+projectId: null == projectId ? _self.projectId : projectId // ignore: cast_nullable_to_non_nullable
+as String,sessionId: null == sessionId ? _self.sessionId : sessionId // ignore: cast_nullable_to_non_nullable
+as String,sessionTitle: freezed == sessionTitle ? _self.sessionTitle : sessionTitle // ignore: cast_nullable_to_non_nullable
+as String?,
+  ));
+}
+
 }
 
 
@@ -50,13 +88,13 @@ class NotificationOpenSession implements NotificationOpenTarget {
   const NotificationOpenSession({required this.projectId, required this.sessionId, required this.sessionTitle});
   
 
- final  String projectId;
- final  String sessionId;
- final  String? sessionTitle;
+@override final  String projectId;
+@override final  String sessionId;
+@override final  String? sessionTitle;
 
 /// Create a copy of NotificationOpenTarget
 /// with the given fields replaced by the non-null parameter values.
-@JsonKey(includeFromJson: false, includeToJson: false)
+@override @JsonKey(includeFromJson: false, includeToJson: false)
 @pragma('vm:prefer-inline')
 $NotificationOpenSessionCopyWith<NotificationOpenSession> get copyWith => _$NotificationOpenSessionCopyWithImpl<NotificationOpenSession>(this, _$identity);
 
@@ -84,7 +122,7 @@ String toString() {
 /// @nodoc
 abstract mixin class $NotificationOpenSessionCopyWith<$Res> implements $NotificationOpenTargetCopyWith<$Res> {
   factory $NotificationOpenSessionCopyWith(NotificationOpenSession value, $Res Function(NotificationOpenSession) _then) = _$NotificationOpenSessionCopyWithImpl;
-@useResult
+@override @useResult
 $Res call({
  String projectId, String sessionId, String? sessionTitle
 });
@@ -103,80 +141,12 @@ class _$NotificationOpenSessionCopyWithImpl<$Res>
 
 /// Create a copy of NotificationOpenTarget
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? projectId = null,Object? sessionId = null,Object? sessionTitle = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? projectId = null,Object? sessionId = null,Object? sessionTitle = freezed,}) {
   return _then(NotificationOpenSession(
 projectId: null == projectId ? _self.projectId : projectId // ignore: cast_nullable_to_non_nullable
 as String,sessionId: null == sessionId ? _self.sessionId : sessionId // ignore: cast_nullable_to_non_nullable
 as String,sessionTitle: freezed == sessionTitle ? _self.sessionTitle : sessionTitle // ignore: cast_nullable_to_non_nullable
 as String?,
-  ));
-}
-
-
-}
-
-/// @nodoc
-
-
-class NotificationOpenTask implements NotificationOpenTarget {
-  const NotificationOpenTask({required this.taskId});
-  
-
- final  String taskId;
-
-/// Create a copy of NotificationOpenTarget
-/// with the given fields replaced by the non-null parameter values.
-@JsonKey(includeFromJson: false, includeToJson: false)
-@pragma('vm:prefer-inline')
-$NotificationOpenTaskCopyWith<NotificationOpenTask> get copyWith => _$NotificationOpenTaskCopyWithImpl<NotificationOpenTask>(this, _$identity);
-
-
-
-@override
-bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is NotificationOpenTask&&(identical(other.taskId, taskId) || other.taskId == taskId));
-}
-
-
-@override
-int get hashCode {
-    return Object.hash(runtimeType,taskId);
-}
-
-@override
-String toString() {
-    return 'NotificationOpenTarget.task(taskId: $taskId)';
-}
-
-
-}
-
-/// @nodoc
-abstract mixin class $NotificationOpenTaskCopyWith<$Res> implements $NotificationOpenTargetCopyWith<$Res> {
-  factory $NotificationOpenTaskCopyWith(NotificationOpenTask value, $Res Function(NotificationOpenTask) _then) = _$NotificationOpenTaskCopyWithImpl;
-@useResult
-$Res call({
- String taskId
-});
-
-
-
-
-}
-/// @nodoc
-class _$NotificationOpenTaskCopyWithImpl<$Res>
-    implements $NotificationOpenTaskCopyWith<$Res> {
-  _$NotificationOpenTaskCopyWithImpl(this._self, this._then);
-
-  final NotificationOpenTask _self;
-  final $Res Function(NotificationOpenTask) _then;
-
-/// Create a copy of NotificationOpenTarget
-/// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? taskId = null,}) {
-  return _then(NotificationOpenTask(
-taskId: null == taskId ? _self.taskId : taskId // ignore: cast_nullable_to_non_nullable
-as String,
   ));
 }
 

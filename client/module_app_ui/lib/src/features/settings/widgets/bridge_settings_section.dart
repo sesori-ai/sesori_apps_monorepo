@@ -39,10 +39,6 @@ class const BridgeSettingsSection({
   /// own.
   required final VoidCallback? onOpenArchived,
 
-  /// Opens Scheduled, or null where the surface gives Scheduled a row of its
-  /// own.
-  required final VoidCallback? onOpenScheduled,
-
   /// Switches to a computer picked from the computer entry's menu.
   required final ComputerSwitchCallback onSwitchComputer,
 
@@ -71,7 +67,6 @@ class const BridgeSettingsSection({
     final onOpenHarnesses = this.onOpenHarnesses;
     final onOpenProjects = this.onOpenProjects;
     final onOpenArchived = this.onOpenArchived;
-    final onOpenScheduled = this.onOpenScheduled;
     // Keyed, so a row that comes with the loaded settings, such as Internal
     // builds, opens in place instead of snapping in.
     final desktopRestart = context.watch<DesktopRestartOfferCubit>().state;
@@ -110,24 +105,13 @@ class const BridgeSettingsSection({
             onTap: offline ? null : onOpenArchived,
           ),
         ),
-      if (onOpenScheduled != null)
-        (
-          "scheduled",
-          PregoGroupedRow(
-            key: const Key("settings_scheduled"),
-            icon: TablerRegular.calendar_time,
-            title: Text(context.loc.scheduledTasksTitle),
-            trailing: const Icon(TablerRegular.chevron_right),
-            onTap: offline ? null : onOpenScheduled,
-          ),
-        ),
       ("yolo", const _YoloSettingsRow()),
       ("plugin_warmup", const _PluginWarmupSettingsRow()),
       if (showPreventSleep) ("prevent_sleep", const _PreventSleepSettingsRow()),
       if (showReleaseTrack) ("release_track", const _ReleaseTrackSettingsRow()),
     ];
     // Offline, one line above the group says why every row, Harnesses,
-    // Projects, Archived and Scheduled included, is dimmed and disabled, in place of the
+    // Projects and Archived included, is dimmed and disabled, in place of the
     // rows each saying it.
     final description = offline ? context.loc.settingsBridgeOffline : this.description;
     return SettingsSection(
