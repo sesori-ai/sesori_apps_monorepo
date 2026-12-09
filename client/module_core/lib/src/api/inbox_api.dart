@@ -21,6 +21,14 @@ class InboxApi({required final RelayHttpApiClient _client}) {
         timeout: const Duration(seconds: 30),
       );
 
+  Future<ApiResponse<PageSubmitResult>> rejectPage({required RejectInboxPageRequest request}) =>
+      _client.postWithTimeout(
+        "/inbox/page/reject",
+        fromJson: PageSubmitResult.fromJson,
+        body: request,
+        timeout: const Duration(seconds: 30),
+      );
+
   Future<ApiResponse<TodoSettleResult>> settleTodo({required SettleTodoRequest request}) => _client.postWithTimeout(
     "/todo/settle",
     fromJson: TodoSettleResult.fromJson,

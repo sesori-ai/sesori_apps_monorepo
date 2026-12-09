@@ -365,7 +365,7 @@ for a sub-agent's page.
 - The page slides up from the bottom over the session, covering it on a narrow
   window or as a wide panel over the dimmed session from 960 px. Reduced motion
   shows and hides it at once. A fixed header holds the title, "From <harness ·
-  session>", Close and a Page actions menu with Dismiss page. The intro and the
+  session>", Close and a Page actions menu with Reject page. The intro and the
   sections scroll below it. A sticky bar shows a "<n> left" pill beside Submit,
   counting unanswered required and optional questions, which cross-fades to a
   check mark ("All answered" to screen readers) once none is left, at once
@@ -409,29 +409,39 @@ for a sub-agent's page.
   Every other outcome keeps the page open with its reason: a failed or invalid
   Submit, one refused because the page settled elsewhere, and an archived
   session's refusal.
-- Dismiss page settles the page as dismissed through `/question/reject`. Once
+- On an agent's session page, Reject page rejects the page through `/question/reject` (stored as the
+  `dismissed` wire state); it takes no note, because the agent's reject carries none, and the page then reads
+  "Rejected". A page Sesori filed in Questions instead opens a sheet with an optional note for Sesori (at most
+  4000 characters once trimmed; a longer one keeps the sheet open with the limit under the field), sends it
+  through `/inbox/page/reject`, and reads "Rejected · note"; tapping it shows the full note. Once
   the bridge accepts it, the page slides down at once as it was, like an
   accepted Submit, and the "You closed … without answering" line confirms it.
-  A dismiss refused because the page settled elsewhere keeps the page open,
-  read-only. On a page with a pick, a typed answer or any note, Dismiss page
-  first asks "Dismiss without sending your answers?" in a floating sheet whose
-  question wraps rather than being cut, with Cancel and a destructive Dismiss;
-  Cancel leaves everything as it was. An untouched page dismisses in one tap. Close, Escape, Android back and a tap on the dimmed
+  A reject refused because the page settled elsewhere keeps the page open,
+  read-only. On a page with a pick, a typed answer or any note, Reject page
+  first asks "Reject without sending your answers?" in a floating sheet whose
+  question wraps rather than being cut, with Cancel and a destructive Reject;
+  Cancel leaves everything as it was. An untouched page is rejected in one tap. Close, Escape, Android back and a tap on the dimmed
   area only hide the page, so they never ask.
 - The first submit or dismiss on any surface wins. A page open on another
   surface turns read-only with that surface's own picks and "Answered on
-  another device" (or "Dismissed"), and a later Submit there gets the same
+  another device" (or "Rejected"), and a later Submit there gets the same
   result. A failed submit or dismiss looks the page up again before it shows
-  "Couldn't send your answers. Try again." or "Couldn't dismiss the page. Try
+  "Couldn't send your answers. Try again." or "Couldn't reject the page. Try
   again.", so a page settled meanwhile turns read-only without flashing the
-  failure first. An open page also looks itself up again after a reconnect.
+  failure first; when that lookup finds the page changed, the failure
+  line also says so ("Couldn't send your answers, and this page was
+  updated. Check them before you send." or "Couldn't reject the page, and it
+  was updated. Check it before you try again."). A submit or reject refused because the
+  page settled, whose lookup can't yet say how, reads "Closed on another
+  device" until a reconnect finds the true outcome. An open page also looks
+  itself up again after a reconnect.
 - Archiving a session withdraws its pending pages for good, since archiving is
   permanent. Their needs-you markers go away, a pending page reads as missing,
   and the agent gets no notice, because an archived session gets nothing. On a
   page that is open when the session is archived, Submit and dismiss get the
   archived refusal (409). The app then looks the page up, the lookup reports it
   missing, and the page drops its draft and shows "This page is no longer
-  available." without a failure line. Answered and dismissed pages of an archived session still reopen
+  available." without a failure line. Answered and rejected pages of an archived session still reopen
   read-only from their transcript line.
 - An accepted Submit adds one Sesori Automation line, "You answered “Title”.",
   to the session that shows the page. A dismissal adds "You closed “Title”
@@ -559,7 +569,7 @@ the prompt write is held, proving cancellation does not remove the later request
   accepts a Submit with a required question unanswered. It stays open after
   its own accepted Submit or dismiss, closes after a failed or refused one or
   one settled elsewhere, changes or folds anything while it slides down, or
-  its needs-you card flashes back as it leaves. Dismiss page throws away picks
+  its needs-you card flashes back as it leaves. Reject page throws away picks
   or notes without asking, asks on an untouched page, or cuts its question
   short. A note vanishes in one frame when the page settles elsewhere. A page answered on
   another surface stays editable, or a second submit sends a second notice.

@@ -28,25 +28,28 @@ Each entry: what it is, where it lives, and why it is still needed.
   reuse this backend instead of the route; delete the route once no supported
   app calls it.
 - The `tasks` Sesori tool group and `ScheduledTaskAgentService`: non-pivot
-  sessions and v1.16 apps still create and run 1.x scheduled tasks.
+  sessions and v1.16 apps still create and run 1.x scheduled tasks on computers with no profile. It switches
+  off for a computer at Sesori setup (Q2 and 72, PLAN.md Later phases) and goes at 1.x end of support (70).
 - `ScheduledTaskTimerListener`'s 1.x task pass (`ScheduledTaskRunService.runDue`):
   duties share the timer, so only that pass goes with the scheduled tasks; the
   timer and `ScheduledTaskOccurrenceCalculator` stay for duties.
 - The 1.x task runner (`ScheduledTaskRunService`, `ScheduledTaskService`, the `scheduled_tasks` and
   `scheduled_task_runs` tables) and its bridge routes: a computer still on the 1.x app has no profile, and its tasks
-  keep running as 1.x tasks until v1.16 apps stop being supported (no plan step yet).
+  keep running as 1.x tasks until 1.x end of support (70).
 - Adopting 1.x tasks (`LegacyTaskAdoptionService`, called by setup, at every start from `_recoverSesori()` and on
   every `ScheduledTaskService.changes` event; the `reassignDuties` notice, `sesori_duties.needsReassignment`,
   `ScheduledTaskService.announceRemoved`, and `WorkTemplate.command` with `DutyService`'s command runner, which only
-  adopted duties use): goes with the 1.x runner once v1.16 apps stop being supported (no plan step yet) and none can make a task.
+  adopted duties use): goes with the 1.x runner at 1.x end of support (70), once no 1.x app can create tasks. Feature 40 is done by step 27.
 - `send_page` and marker pages (`interactionKind: page`) in `agent_pages`:
-  non-pivot sessions still ask through them.
+  non-pivot sessions still ask through them on computers with no profile. The `pages` group switches off for a
+  computer at Sesori setup (Q2 and 73, PLAN.md Later phases) and goes at 1.x end of support (70).
 - `marksOfSessions`: still marks 1.x scheduled-task sessions.
 - The toggle-based grant for non-pivot sessions (the `agent-tools` master
   switch and per-group toggles narrowing `SesoriMcpAccessService.groupsFor`,
   and `mint` adding the groups that are on to every launch): 1.x sessions
   still get their tools from the settings toggles. `SesoriToolGroupIds.toggled`
-  (the groups with a switch, unlike `agents`) goes with them.
+  (the groups with a switch, unlike `agents`) goes with them. Q2 and 58 (PLAN.md, Later phases) switch this off
+  for a computer at Sesori setup; the code goes at 1.x end of support (70).
 - Bridge routes that lost their last caller in the new app (step 27): the
   scheduled-task routes `GET /scheduled-tasks` and `POST /scheduled-task/runs`,
   `/scheduled-task/create`, `/scheduled-task/update`, `/scheduled-task/enabled`,

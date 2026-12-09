@@ -123,9 +123,11 @@ class InboxLoaded implements InboxState {
   return EqualUnmodifiableListView(_waitingPages);
 }
 
-/// The recently answered pages, newest first.
+/// The recently settled pages, newest first: answered, rejected by the
+/// user, or withdrawn by Sesori.
  final  List<SesoriInboxPage> _answeredPages;
-/// The recently answered pages, newest first.
+/// The recently settled pages, newest first: answered, rejected by the
+/// user, or withdrawn by Sesori.
  List<SesoriInboxPage> get answeredPages {
   if (_answeredPages is EqualUnmodifiableListView) return _answeredPages;
   // ignore: implicit_dynamic_type

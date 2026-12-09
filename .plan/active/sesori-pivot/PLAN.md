@@ -125,10 +125,10 @@ Side chats (`side_chat`) are **kept**.
   - Duties, question pages, To-dos, instructions and skills are kept, because they are keyed to the profile. Only the old orchestrator's work list is lost.
   - The user sees a "Sesori restarted" line, from the `sesoriRestarted` notice on the new brief.
 - **Permissions and tool grants.**
-  - Sesori and every agent run with the YOLO override.
+  - Sesori and every agent run with the YOLO override. Feature 56 (Later phases) replaces it with auto mode or auto-approve, for Sesori's own session too.
   - Grants use mechanism (b), described under step 3: the bridge always mints a token once any profile exists, then narrows the groups for each bound caller in `tools/list` and `tools/call`.
   - Pivot sessions get every group except `tasks` and `pages`, whatever the toggles say.
-  - Non-pivot callers are limited to their toggles.
+  - Non-pivot callers are limited to their toggles, until Q2 (Later phases) gives them no Sesori groups once the computer has a profile.
   - Neither the plugin interface nor any plugin changes.
   - Duty scripts don't change who is trusted to run what: they are shell commands an agent can already run under YOLO.
 - **Routing.** Page answers, To-do outcomes and Can't do go to the orchestrator of their profile, which is resolved when the notice is delivered. `for_agent` is only a display tag and context for Sesori.
@@ -156,7 +156,7 @@ Side chats (`side_chat`) are **kept**.
   - Eligible harnesses are those with `injectsSesoriTools`. They are sent on the wire through `GET /sesori`.
 - **Role checks on every call.** Each tool checks the caller's role and profile.
 - **Pause.** An agent is paused when `sesori_agents.pausedAt` is set (with a reason).
-  - Messages wait in the outbox, because `build` returns nothing for a paused recipient.
+  - Messages wait in the outbox, because `build` returns nothing for a paused recipient. Feature 25b (Later phases) makes new `message_agent` sends to a paused agent fail instead; messages already waiting at pause time still go out on resume.
   - Work-list edits and duty fires still change the list but send no notice.
   - Wake-ups and check-ins are held.
   - Answers are unaffected, because they go to the orchestrator.
@@ -304,7 +304,7 @@ Side chats (`side_chat`) are **kept**.
   - A task's `command` becomes `WorkTemplate.command`. It runs through `ScheduledCommandService` when the duty fires, and its output is appended to the item's details.
   - The original task is deleted in the same transaction (step 27; it was disabled before).
 - `DutyService.resumePending()` sends one after-turn `reassignDuties{dutyIds}` notice and clears the flags in `onSent`.
-- Tasks a v1.16 app creates after setup stay 1.x tasks (ledger). Changed by Sesori decision (a), 2026-12-09 (step 27): they are now
+- Tasks a v1.16 app creates after setup stay 1.x tasks (ledger). Feature 40 changed this in step 27, with Sesori decision (a), 2026-12-09: they are now
   adopted on every task change, enabled whatever their approval mode (still off if paused or their command's
   folder is gone); tasks from before setup keep this step's rule.
 - *Verify:*
@@ -440,7 +440,7 @@ Side chats (`side_chat`) are **kept**.
 - `AgentsCubit`, `AgentDetailCubit` and `CalendarCubit` all subscribe to `SesoriProfileService`.
 - Widgets in `module_app_ui`:
   - Agents list: name, harness, state, label.
-  - Agent page, read-only, with tabs **Talk · Work · Skills**:
+  - Agent page, read-only in this step (Later phases add Stop turn, Pause/Resume and a model picker for 25b and 22), with tabs **Talk · Work · Skills**:
     - Work has a **Recurring** section, with script duties shown as "checks every N min".
     - Skills shows the instructions, then the agent's own skills, then shared ones.
   - "Ask Sesori about <name>".
@@ -514,19 +514,57 @@ These PRs are almost all deletions, and several are well over 1,500 lines (`sess
     - The prompts sheet stays in Sesori's chat. Search across sessions goes only if the user approves it separately.
     - Quota auto-continue is on by default for Sesori and its agents, counted against the daily cap, with one global switch.
     - Edit and resend in Sesori's chat is allowed only until Sesori has acted on the message.
-    - Still open: Sesori tools in plain harness sessions, and direct stop/pause of agents.
+    - The last two calls were answered later: Sesori tools in plain harness sessions (Q2 on page 4) and direct stop/pause of agents (25b on page 2).
   - **No 1.x feature is removed without the user's explicit yes for that feature** (2026-12-09). Removal PRs can be built, but each merges only once Sesori confirms every feature it removes. Fork and the send-to-session UI are approved (2026-12-09).
-  - **First, and blocking release: 2.0 activation analytics.** Activation is defined by `session_created_with_message`, which 2.0 never sends, and 2.0 has no events of its own yet.
-  - A tool for Sesori to retire an agent. The Agents screen already says Sesori retires agents.
-  - Changing an agent's model after `create_agent`.
-  - Each agent's wake-ups listed on its Work tab.
-  - Agent sessions that hang unseen. Decline forms raised inside them, and turn a needed MCP sign-in into a To-do.
-  - The MCP server list moves under Settings › Harnesses; this is the phone's only way to it.
-  - Remove the PR refresh-interval setting, which does nothing.
-  - Always warm the open profile's harness, in place of the warm-up toggle.
-  - The desktop command palette searches agents, profiles and tabs.
-  - Desktop "restart when idle" judges idleness with background agents running.
-  - Pending input on another paired computer shows in the computer menu (#2924).
+  - **Page 1/4 answers (home, sessions, projects; 2026-12-09)**, by audit number:
+    - Drop: 1 (session-list home, unread), 2 (New session), 3 (worktree option), 4 (Projects), 6 (session picker and search), 7 (pins), 8 (rename), 9 (archive, unarchive, delete, Archived).
+    - 10 Adapt: Sesori gets a `retire_agent` tool.
+    - 12: the send-to-session UI goes, and its summary-and-merge backend stays. On that backend Sesori gets `merge_agent` (agent A into B) and `move_agent` (an agent with its duties and work moves to another profile, only after the user approves it on a question page). Merging whole profiles stays future work, and these tools must not block it.
+    - 13 Adapt, as already built. 15 (full agent transcript) is deferred until the user has seen the new work screen, so no removal may block it.
+    - Keep: 16 (connect-a-computer onboarding, on Sesori's home) and 17 (Computers). 18 Adapt: each computer's waiting count shows in the computer menu (#2924).
+  - **Design rule (user, 2026-12-09): everything can be done from the phone.**
+  - **Page 2/4 answers (chat and composer; 2026-12-09):**
+    - Keep: 19 (transcript in Sesori's chat), 20 (attachments), 21 (voice), 24 (queued prompts), 25a (stop Sesori's turn), 29 (background tasks bar), 33 (side chats), 34 (file preview), 36 (harness notices).
+    - Drop: 30 (approval mode for Sesori sessions), 32 (session question pages, which duplicate inbox pages), 37 (session Changes/diffs), 38 (session PR mark).
+    - 23 command picker: hide its entry point in Sesori's chat and keep the code, to revisit later.
+    - 25b: the agent page gets Stop turn and Pause/Resume, and Sesori gets `pause_agent`. `message_agent` to a paused agent is refused, not queued. The refusal says who paused it (the user or Sesori), and Sesori resumes the agent before sending, asking the user first when it judges it should. Messages already waiting when the agent was paused still go out on resume. The step-22 agent page, built read-only, gains these controls.
+    - 28 Adapt: each agent's wake-ups show on its Work tab. 35 Adapt: the MCP inventory moves under Settings › Harnesses.
+    - 31: an MCP sign-in becomes a special To-do that completes the OAuth in the app. How harness questions, permissions and forms in agent sessions reach the user is being asked again.
+    - 22 and the forms part of 31 were asked again and are answered under the follow-up answers below, so no removal waits on them. A removal that touches the 1.x model/effort picker moves it rather than deleting it, for Sesori's composer to reuse. Agent-session forms keep step 4's guard until the 31 routing replaces it.
+  - **Page 3/4 answers (2026-12-09):**
+    - Drop: 39, 41, 42, 46 (the PR monitor is the only PR tracking), 47, 54.
+    - Keep: 43 (command tasks become script duties), 44, 45 (on the PRs entry), 49, 50, 52, 53, 55 (on Sesori's chat).
+    - 48 Adapt: the command palette indexes agents, profiles and panel tabs.
+    - 51: "restart when idle" goes. After "restart now", the bridge sends a continuation to every agent that was mid-turn (paused agents stay paused), and Sesori's own resume message names the agents that were resumed.
+    - 40 Migrate (user, 2026-12-09, replacing the earlier Drop): at Sesori setup every 1.x task becomes a duty. The bridge retries the adoption at every start while a profile exists, and also adopts tasks created after setup. Adoption is a move: the 1.x task doesn't keep running beside its duty.
+    - With no profile yet (still on the 1.x app), tasks keep running as 1.x tasks, and the outside-session groups (58, 72–74, including the `tasks` group and `send_page`) stay available.
+    - At setup, the outside-session tools switch off for that computer at the same moment, so Q2 No applies once the user is on 2.0.
+    - At 1.x end of support, the 1.x task runner, the remaining groups and the 1.x routes go (70).
+  - **Page 4/4 answers (2026-12-09):**
+    - Q2 No: sessions outside Sesori get no Sesori MCP tools. 58 (the master and per-group toggles), 72 (`tasks`), 73 (`pages`/send_page) and 74 (the 1.x `wake_ups` group) go. Sesori's and agents' own tools are unaffected, and so is the hand-off tool for feature 5. This replaces step 3's toggle-based grant: once the computer has a profile, non-pivot sessions get no Sesori groups (see 40 for the timing).
+    - 56: the YOLO setting goes. Claude Code agents run in its auto mode, and so does any harness with an equivalent. Whatever auto mode refuses reaches the user from the phone, by the same path the 31 forms answer picks. Other harnesses fully auto-approve, by launch flag where possible, otherwise through the bridge. This is its own step, and it replaces the YOLO launch override that Decisions and steps 3 and 5 give Sesori and agents.
+    - 56 also covers Sesori's own session: auto mode where its harness has one, otherwise auto-approve everything. What auto mode refuses there goes straight to the user as an inbox page, because nothing sits above Sesori to answer it.
+    - 57 Adapt: always warm the open profile's orchestrator harness; the toggle goes. 59 Keep, with a switch in app settings to turn it off.
+    - Keep: 60, 61, 62, 66, 68, 69, 71, 75, and 76 (feedback prompt and founder call, disabled for now through Remote Config).
+    - Drop: 63, 67, and 70 once the 1.x clients are gone.
+    - Adapt: 64 ("AI interaction" also covers Sesori's urgent questions and To-dos), 65 (the completion push reads "Sesori replied"), 77 (2.0 events and a new activation definition before release).
+  - **Follow-up answers (2026-12-09):**
+    - 22: Sesori's chat composer gets a model and effort picker, as in 1.x. Agents' models change both by a Sesori tool (`update_agent`) and by a picker on the agent page.
+    - 31: harness questions, permissions and forms in agent sessions go to Sesori first. It answers them itself or turns them into an inbox page. What auto mode refuses (56) takes the same path.
+    - Every feature is decided except 15, which waits until the user has seen the new Work screen.
+  - **Remaining work, in order** (rough; each becomes its own plan or plan step when it starts):
+    1. 2.0 activation analytics (77), which blocks release. Activation is defined by `session_created_with_message`, which 2.0 never sends, and 2.0 has no events of its own yet.
+    2. The tool that reads the computer's recent harness sessions and hands one to an agent (5). Step 25 merges only after it.
+    3. Task migration (40): adoption retried at every start and covering tasks created after setup, as a move. The outside-session groups (58, 72–74) switch off at setup, replacing step 3's toggle-based grant on computers with a profile.
+    4. Steps 25–33 as planned. Fold in the approved removals that have no step yet: 30, 32, 46, 56's setting, 57's toggle, and 67 with step 27. 38, 47 and 63 fall under steps 25, 31 and 26, and 37 under #3030 and #3032. 70, with the 1.x task runner and the remaining groups, waits for 1.x end of support.
+    5. Harness questions, permissions and forms routed to Sesori (31), replacing step 4's reject-and-guidance guard, with auto mode for Claude Code and its equivalents, and auto-approve for the other harnesses (56).
+    6. Agent control: Stop turn and Pause/Resume on the agent page, `pause_agent`, and refusal of new messages to paused agents (25b).
+    7. Models: the picker in Sesori's composer, `update_agent` and the agent-page picker (22).
+    8. Agent tools: `retire_agent` (10), `merge_agent` and `move_agent` (12).
+    9. MCP sign-in as a To-do completed in the app (31).
+    10. After "restart now", agents that were mid-turn continue (51).
+    11. Small adaptations: wake-ups on the Work tab (28), the MCP inventory under Settings › Harnesses (35), each computer's waiting count (18), command palette indexing (48), always warming the harness (57), the keep-awake switch (59), the push labels (64, 65) and hiding the command picker (23).
+    12. Direct agent-to-agent messages, then the PR format as a shared skill.
 - **First phase-2 step: merge one profile into another.**
   - The user asks Sesori to merge profile X into its own.
   - Sesori gets read tools for X:
