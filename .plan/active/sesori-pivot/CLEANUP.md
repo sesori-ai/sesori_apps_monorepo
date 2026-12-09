@@ -268,7 +268,9 @@ Each entry: what it is, where it lives, and why it is still needed.
   the palette, which lists the app-wide commands and the other computers; the
   Search row goes with the 1.x sidebar (step 31), and the palette's agents,
   profiles and panel tabs come with feature 48. Nothing 1.x-only is left in the
-  palette. A 1.x session's page is now reached only from its notification.
+  palette. On desktop, a 1.x session's page is now reached only from its
+  notification (accepted 2026-12-09: 1.x sessions go away with the pivot); step 31
+  and the cleanup plan must not count on any other desktop way back to one.
 - `session_message_sent` and `session_created_with_message` stopped being
   activation in step 24b; they and their `harness` parameter go with the 1.x
   session screens. The old Singular claim marker `first_session_run_v1` stays

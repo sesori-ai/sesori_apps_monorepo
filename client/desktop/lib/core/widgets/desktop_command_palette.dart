@@ -41,7 +41,7 @@ Future<void> showDesktopCommandPalette({
   required BuildContext context,
   required List<DesktopCommand> commands,
 }) {
-  // The dialog's route sits above the auth gate, so its cubit is read here.
+  // The dialog's route doesn't inherit the shell's providers, so the auth gate is read here.
   final authGate = context.read<AuthGateCubit>();
   // ignore: no_slop_linter/avoid_raw_modal_presenters, a desktop-only Spotlight-style command palette overlay, not a sheet or dialog
   return showDialog<void>(

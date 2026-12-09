@@ -41,7 +41,7 @@ The biggest orphans:
    `pages`. The user's own global AGENTS.md workflow depends on the bridge PR monitor in terminal sessions.
 3. **Prompt navigation in Sesori's chat.** Step 29 removes "search and prompts" (the `session_prompts` cubit and the
    prompt index). Sesori's chat is one conversation that never ends, so jumping between your own prompts and searching
-   it matter more there than in 1.x. *Question:* keep the prompts jump and add search inside Sesori's chat?
+   it matter more there than in 1.x. (Resolved: step 29 kept the prompts sheet and its search.) *Question:* keep the prompts jump and add search inside Sesori's chat?
    *Recommended:* keep the prompts sheet, adapted to Sesori's chat. Drop cross-session search. Evidence: #931 (closed,
    built), `transcriptPromptsOpened` event.
 4. **Direct control of a running agent.** In 1.x the user can abort any session. In 2.0 the agent page is read-only,
@@ -76,7 +76,7 @@ The biggest orphans:
 | Fork session | Branches a session at a message | Covered by step 28 | Drop | Already decided. Issue #2495, event `sessionForked` | FOLLOWS |
 | Send to session / handoff (`transcriptHandoff*`) | Merges a summary into another session | Covered by step 28 | Drop | `merge_agent` and `move_agent` (planned) replace it. Event `sessionSentToSession` | FOLLOWS |
 | `/pull-requests` screen | Lists watched PRs | Covered by feedback steps 9–10 | Adapt, as planned (profile-scoped PRs entry plus Work tab) | Feedback item 7 | FOLLOWS |
-| Prompts sheet in a session (`transcriptPrompts*`, `/session/prompts`, prompt index) | Jumps between your own prompts in a long transcript | Covered by step 29 (removed) | Keep, adapted to Sesori's chat | See Real call 3. Issue #931, event `transcriptPromptsOpened` | REAL CALL |
+| Prompts sheet in a session (`transcriptPrompts*`, `/session/prompts`, prompt index) | Jumps between your own prompts in a long transcript | Kept by step 29 (the user's Keep) | Keep, adapted to Sesori's chat | See Real call 3. Issue #931, event `transcriptPromptsOpened` | REAL CALL |
 | Viewing an agent's full session | Opens any session's transcript | Replaced by the agent page's Messages/Work/Skills (feedback step 5: "No full-session view") | Drop | Already decided by the user | FOLLOWS |
 | Connect-a-computer onboarding (install and run commands, "why bridge", offline view) | Gets a new user's computer connected | Covered by step 25 (moves to Sesori's home, per the ledger) | Keep, on Sesori's home | Events `installCommandCopied/Shared`, `runCommandCopied`, `whyBridgeOpened`, `needHelpMenuOpened` | FOLLOWS |
 | Computers (switch, rename, remove, turn off the bridge, home computer button) | Manages several computers on one login | Replaced by step 17 (open profile per computer) | Keep | Issue #947. Events `computerSwitched`, `computerManaged` | FOLLOWS |
