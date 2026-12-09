@@ -3673,12 +3673,29 @@ class SessionDetailCubit(
     return result;
   }
 
+  /// Whether a failed head is still held for [forkAndContinueFailedSend]; false
+  /// once it was sent or removed, which the page answers instead of forking.
+  bool get holdsFailedSend => _promptQueue.failed != null;
+
+  /// As [holdsFailedSend], for the launch follow-up [promptId].
+  bool holdsFailedLaunchFollowUp({required String promptId}) => _failedLaunchFollowUp(promptId: promptId) != null;
+
+  FailedLaunchFollowUp? _failedLaunchFollowUp({required String promptId}) {
+    final followUps = switch (state) {
+      SessionDetailLoaded(:final launchFollowUps) || SessionDetailLoading(:final launchFollowUps) => launchFollowUps,
+      SessionDetailHarnessUnavailable() || SessionDetailFailed() => const <LaunchFollowUp>[],
+    };
+    return switch (followUps.where((followUp) => followUp.submission.promptId == promptId).firstOrNull) {
+      final FailedLaunchFollowUp failed => failed,
+      _ => null,
+    };
+  }
+
   /// Forks this session and sends the failed head there, for a message the
   /// harness refused because another app holds this session. See
-  /// [_forkAndContinue].
+  /// [_forkAndContinue]. The page checks [holdsFailedSend] first.
   Future<SessionForkResult> forkAndContinueFailedSend({required bool recreateFromBase}) async {
     final failed = _promptQueue.failed;
-    // Settled meanwhile: there is nothing left to continue.
     if (failed == null) return const SessionForkNothingToFork();
     final promptId = failed.submission.promptId;
     return await _forkAndContinue(
@@ -3691,18 +3708,14 @@ class SessionDetailCubit(
   }
 
   /// Forks this session and sends the failed launch follow-up [promptId]
-  /// there; see [_forkAndContinue].
+  /// there; see [_forkAndContinue]. The page checks
+  /// [holdsFailedLaunchFollowUp] first.
   Future<SessionForkResult> forkAndContinueLaunchFollowUp({
     required String promptId,
     required bool recreateFromBase,
   }) async {
-    final followUps = switch (state) {
-      SessionDetailLoaded(:final launchFollowUps) || SessionDetailLoading(:final launchFollowUps) => launchFollowUps,
-      SessionDetailHarnessUnavailable() || SessionDetailFailed() => const <LaunchFollowUp>[],
-    };
-    final followUp = followUps.where((followUp) => followUp.submission.promptId == promptId).firstOrNull;
-    // Settled meanwhile: there is nothing left to continue.
-    if (followUp is! FailedLaunchFollowUp) return const SessionForkNothingToFork();
+    final followUp = _failedLaunchFollowUp(promptId: promptId);
+    if (followUp == null) return const SessionForkNothingToFork();
     return await _forkAndContinue(
       submission: followUp.submission,
       recreateFromBase: recreateFromBase,

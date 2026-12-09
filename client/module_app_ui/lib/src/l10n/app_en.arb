@@ -1203,6 +1203,10 @@
   "@sesoriRestarted": {"description": "Divider in Sesori's chat where Sesori lost its conversation and started a new one, followed by the date.", "placeholders": {"harnessName": {"type": "String"}}},
   "sessionDetailRetry": "Retry",
   "sessionDetailForkAndContinue": "Fork and continue here",
+  "sessionDetailForkAndContinueSettled": "This message was already sent or removed, so there’s nothing to continue.",
+  "@sessionDetailForkAndContinueSettled": {
+    "description": "Alert when Fork and continue here is tapped on a refused message that was sent or removed meanwhile, so no fork is made."
+  },
   "@sessionDetailForkAndContinue": {
     "description": "Action under a message the harness refused because another app on the computer holds the session: forks the session, opens the fork, and sends the message there, removing it here."
   },

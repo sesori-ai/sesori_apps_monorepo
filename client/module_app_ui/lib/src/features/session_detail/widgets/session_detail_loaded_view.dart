@@ -344,12 +344,14 @@ class SessionDetailLoadedView extends StatelessWidget {
   /// there, through the fork flow, then opens the fork.
   void _forkAndContinue({
     required BuildContext context,
+    required bool stillHeld,
     required Future<SessionForkResult> Function({required bool recreateFromBase}) fork,
   }) {
     final openSession = SessionDetailPresentationScope.of(context).openSession;
     unawaited(
-      runSessionFork(
+      runForkAndContinue(
         context: context,
+        stillHeld: stillHeld,
         fork: fork,
         open: ({required fork}) =>
             openSession(projectId: fork.projectID, sessionId: fork.id, sessionTitle: fork.title, readOnly: false),
@@ -387,7 +389,14 @@ class SessionDetailLoadedView extends StatelessWidget {
           : context.read<SessionDetailCubit>().retryFailedSend,
       onRemoveFailedSend: canRemoveFailedSend ? context.read<SessionDetailCubit>().removeFailedSend : null,
       onForkFailedSend: canForkAndContinue
-          ? () => _forkAndContinue(context: context, fork: context.read<SessionDetailCubit>().forkAndContinueFailedSend)
+          ? () {
+              final cubit = context.read<SessionDetailCubit>();
+              _forkAndContinue(
+                context: context,
+                stillHeld: cubit.holdsFailedSend,
+                fork: cubit.forkAndContinueFailedSend,
+              );
+            }
           : null,
       launchFollowUps: state.launchFollowUps,
       promptTurnShapes: state.promptTurnShapes,
@@ -396,13 +405,15 @@ class SessionDetailLoadedView extends StatelessWidget {
           : context.read<SessionDetailCubit>().retryLaunchFollowUp,
       onRemoveLaunchFollowUp: readOnly ? null : context.read<SessionDetailCubit>().removeLaunchFollowUp,
       onForkLaunchFollowUp: canForkAndContinue
-          ? ({required promptId}) => _forkAndContinue(
-              context: context,
-              fork: ({required recreateFromBase}) => context.read<SessionDetailCubit>().forkAndContinueLaunchFollowUp(
-                promptId: promptId,
-                recreateFromBase: recreateFromBase,
-              ),
-            )
+          ? ({required promptId}) {
+              final cubit = context.read<SessionDetailCubit>();
+              _forkAndContinue(
+                context: context,
+                stillHeld: cubit.holdsFailedLaunchFollowUp(promptId: promptId),
+                fork: ({required recreateFromBase}) =>
+                    cubit.forkAndContinueLaunchFollowUp(promptId: promptId, recreateFromBase: recreateFromBase),
+              );
+            }
           : null,
       bridgeQueuedPrompts: state.bridgeQueuedPrompts,
       bridgePromptAttachments: state.bridgePromptAttachments,

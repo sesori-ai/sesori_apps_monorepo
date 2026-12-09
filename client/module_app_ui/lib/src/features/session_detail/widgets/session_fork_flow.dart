@@ -85,6 +85,26 @@ Future<void> runSessionFork({
   }
 }
 
+/// "Fork and continue here" on a refused message: [runSessionFork] with
+/// [fork], or, when the message was sent or removed meanwhile and [stillHeld]
+/// is false, an alert saying there is nothing left to continue, so the tap is
+/// never ignored.
+Future<void> runForkAndContinue({
+  required BuildContext context,
+  required bool stillHeld,
+  required Future<SessionForkResult> Function({required bool recreateFromBase}) fork,
+  required void Function({required Session fork}) open,
+}) async {
+  if (!stillHeld) {
+    PregoPopupAlertPresenter.of(context).show(
+      title: context.loc.sessionDetailForkAndContinueSettled,
+      variant: PregoPopupAlertsNotificationsVariant.warning,
+    );
+    return;
+  }
+  await runSessionFork(context: context, fork: fork, open: open);
+}
+
 void _showRefused({required PregoPopupAlertPresenter presenter, required String title, required String message}) =>
     presenter.show(
       title: title,

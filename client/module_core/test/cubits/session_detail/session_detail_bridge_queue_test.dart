@@ -1027,10 +1027,12 @@ void main() {
       test("continues in a fork under a new prompt id and leaves the origin", () async {
         final cubit = await failedSend();
         answerFork(SessionForked(session: testSession(id: "fork-1")));
+        expect(cubit.holdsFailedSend, isTrue);
 
         final result = await cubit.forkAndContinueFailedSend(recreateFromBase: false);
 
         expect(result, isA<SessionForked>());
+        expect(cubit.holdsFailedSend, isFalse, reason: "a second tap is answered, not forked");
         expect(sends.map((send) => send.$1), [_sessionId, "fork-1"]);
         expect(sends.last.$2, isNot(sends.first.$2), reason: "the fork gets its own prompt");
         expect(_failedOf(state: _loadedState(cubit)), isNull);
@@ -4930,6 +4932,7 @@ void main() {
           return ApiResponse<void>.success(null);
         });
         final cubit = await createLoadedCubit(sessionLaunchRepository: repository, actionService: actions);
+        expect(cubit.holdsFailedLaunchFollowUp(promptId: "prm_a"), isTrue);
 
         final result = await cubit.forkAndContinueLaunchFollowUp(promptId: "prm_a", recreateFromBase: false);
         await Future<void>.delayed(Duration.zero);
@@ -4937,6 +4940,8 @@ void main() {
         expect(result, isA<SessionForked>());
         expect(sentToFork, ["and then prm_a"]);
         expect((cubit.state as SessionDetailLoaded).launchFollowUps, isEmpty);
+        // A second tap on the bubble's last frame is answered, not forked.
+        expect(cubit.holdsFailedLaunchFollowUp(promptId: "prm_a"), isFalse);
       });
 
       test("a screen opened before the create reply still gets the launch's follow-ups", () async {

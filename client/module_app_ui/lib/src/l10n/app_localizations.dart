@@ -2938,6 +2938,12 @@ abstract class AppLocalizations {
   /// **'Fork and continue here'**
   String get sessionDetailForkAndContinue;
 
+  /// Alert when Fork and continue here is tapped on a refused message that was sent or removed meanwhile, so no fork is made.
+  ///
+  /// In en, this message translates to:
+  /// **'This message was already sent or removed, so there’s nothing to continue.'**
+  String get sessionDetailForkAndContinueSettled;
+
   /// Action that refreshes harness availability after authentication may have been restored elsewhere.
   ///
   /// In en, this message translates to:

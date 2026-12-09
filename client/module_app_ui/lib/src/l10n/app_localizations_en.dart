@@ -1615,6 +1615,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionDetailForkAndContinue => 'Fork and continue here';
 
   @override
+  String get sessionDetailForkAndContinueSettled =>
+      'This message was already sent or removed, so there’s nothing to continue.';
+
+  @override
   String get sessionDetailRecheck => 'Recheck';
 
   @override
