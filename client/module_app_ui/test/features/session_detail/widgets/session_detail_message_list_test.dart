@@ -6419,23 +6419,20 @@ void main() {
       debugDisableShadows = true;
     });
 
-    testWidgets("hides the rows beside the compacted pin under a band of the page", (tester) async {
+    testWidgets("keeps the compacted pin's halo to the bubble's width and corners", (tester) async {
+      debugDisableShadows = false;
+      addTearDown(() => debugDisableShadows = true);
       await _pumpTurns(tester, messages: tallTurns);
       await _scrollRowTo(tester, rowId: "a6-1", top: _topInset - 100);
 
       final pin = pinOf(tester, "u6") ?? fail("u6 is not pinned");
       expect(pin.elevation, 1);
-      final width = pins(tester).size.width;
-      // Across the whole row, under the bubble and its halo, with the rows
-      // fading into it above and below.
-      expect(
-        pins(tester),
-        paints
-          ..rect(rect: Rect.fromLTRB(0, pin.top - 24, width, pin.top))
-          ..rect(rect: Rect.fromLTWH(0, pin.top, width, pin.height))
-          ..rect(rect: Rect.fromLTRB(0, pin.top + pin.height, width, pin.top + pin.height + 24))
-          ..rrect(),
-      );
+      final bubble = pinnedBubble(tester, "u6");
+      final halo = RRect.fromRectAndRadius(bubble, const Radius.circular(UserMessageBubble.radius)).inflate(14);
+      expect(bubble.width, lessThan(pins(tester).size.width / 2), reason: "the fixture's bubble must not fill the row");
+      expect(halo.outerRect.width, moreOrLessEquals(bubble.width + 28));
+      expect(pins(tester), paints..rrect(rrect: halo));
+      expect(pins(tester), _paintsNothingWiderThan(width: halo.outerRect.width, besideTopEdge: false));
     });
 
     testWidgets("compacts a long prompt to a three-line bubble", (tester) async {
@@ -6495,6 +6492,7 @@ void main() {
           await tester.binding.setSurfaceSize(Size(width, 600));
           addTearDown(() => tester.binding.setSurfaceSize(null));
           debugDisableShadows = false;
+          addTearDown(() => debugDisableShadows = true);
           await _pumpPointerTurns(tester, messages: tallTurns);
           await _scrollRowTo(tester, rowId: "a6-1", top: _topInset - 100);
 
@@ -6504,18 +6502,15 @@ void main() {
             pinnedBubble(tester, "u6"),
             const Radius.circular(UserMessageBubble.radius),
           ).inflate(14);
-          // The rows fade out at the top edge, then into the pin's soft-edged
-          // band, and the halo lifts the bubble off them.
+          // The rows fade out at the top edge, and the halo, hugging the
+          // bubble, lifts it off them.
           expect(
             pins(tester),
             paints
               ..rect(rect: Rect.fromLTWH(0, 0, width, 10))
-              ..rect(rect: Rect.fromLTRB(0, pin.top - 24, width, pin.top))
-              ..rect(rect: Rect.fromLTWH(0, pin.top, width, pin.height))
-              ..rect(rect: Rect.fromLTRB(0, pin.top + pin.height, width, pin.top + pin.height + 24))
               ..rrect(rrect: halo),
           );
-          debugDisableShadows = true;
+          expect(pins(tester), _paintsNothingWiderThan(width: halo.outerRect.width, besideTopEdge: true));
         });
 
         testWidgets("compacts a prompt with an image to three lines in a $width column", (tester) async {
@@ -6783,29 +6778,47 @@ void main() {
       expect(pin.height, pin.fullHeight, reason: "the pin has grown back into its bubble");
     });
 
-    testWidgets("a tap on the band beside the bubble does nothing", (tester) async {
-      await _pumpTurns(tester, messages: shortTurns);
+    // Answers whose lines run across the row, so their words lie under the
+    // pin's halo and beyond it.
+    final wideTurns = [
+      for (var turn = 0; turn < 20; turn++) ...[
+        _message(messageId: "u$turn", role: "user", text: "Prompt $turn"),
+        _message(
+          messageId: "a$turn-0",
+          role: "assistant",
+          text: List.generate(12, (index) => "Answer $turn, paragraph $index, ${"wide " * 40}").join("\n\n"),
+        ),
+      ],
+    ];
+
+    /// A point on [bubble]'s halo, beside it, over a reply's words.
+    Offset onHalo(WidgetTester tester, Rect bubble) {
+      final point = Offset(bubble.left - 7, bubble.center.dy);
+      expect(
+        tester.hitTestOnBinding(point).path.any((entry) => entry.target is RenderParagraph),
+        isTrue,
+        reason: "a reply's words must lie under the halo",
+      );
+      return point;
+    }
+
+    testWidgets("a tap on the halo beside the bubble does nothing", (tester) async {
+      await _pumpTurns(tester, messages: wideTurns);
       await _scrollRowTo(tester, rowId: "a8-0", top: _topInset - 100);
       final offset = _position(tester).pixels;
       final bubble = pinnedBubble(tester, "u8");
 
-      await tester.tapAt(Offset(bubble.left / 2, bubble.center.dy));
+      await tester.tapAt(onHalo(tester, bubble));
       await tester.pumpAndSettle();
 
       expect(_position(tester).pixels, offset);
       expect(pinOf(tester, "u8"), isNotNull);
     });
 
-    testWidgets("a long-press or a right-click on the band never opens the hidden reply's menu", (tester) async {
-      await _pumpTurns(tester, messages: shortTurns);
+    testWidgets("a long-press or a right-click on the halo never opens the hidden reply's menu", (tester) async {
+      await _pumpTurns(tester, messages: wideTurns);
       await _scrollRowTo(tester, rowId: "a8-0", top: _topInset - 100);
-      final bubble = pinnedBubble(tester, "u8");
-      final beside = Offset(bubble.left / 2, bubble.center.dy);
-      expect(
-        tester.hitTestOnBinding(beside).path.any((entry) => entry.target is RenderParagraph),
-        isTrue,
-        reason: "a reply's words must lie under the band",
-      );
+      final beside = onHalo(tester, pinnedBubble(tester, "u8"));
 
       await tester.longPressAt(beside);
       await tester.pumpAndSettle();
@@ -6815,6 +6828,22 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text("Copy"), findsNothing);
       expect(pinOf(tester, "u8"), isNotNull);
+    });
+
+    testWidgets("a long-press on a reply beyond the halo opens its menu", (tester) async {
+      await _pumpTurns(tester, messages: wideTurns);
+      await _scrollRowTo(tester, rowId: "a8-0", top: _topInset - 100);
+      final bubble = pinnedBubble(tester, "u8");
+      final beyond = Offset(bubble.left - 40, bubble.center.dy);
+      expect(
+        tester.hitTestOnBinding(beyond).path.any((entry) => entry.target is RenderParagraph),
+        isTrue,
+        reason: "a reply's words must show beside the halo",
+      );
+
+      await tester.longPressAt(beyond);
+      await tester.pumpAndSettle();
+      expect(find.text("Copy"), findsOne);
     });
 
     testWidgets("a drag that starts on the pin still scrolls the rows beneath", (tester) async {
@@ -8711,3 +8740,19 @@ QueuedSessionSubmission _textSubmission({required String promptId, required Stri
       agentModel: null,
       fastMode: false,
     );
+
+/// Fails when the pins paint any surface wider than [width]: a band of the page
+/// across the row rather than a halo hugging the bubble. Under a pointer the
+/// rows' fade over the top edge's first 10 pixels spans the row, so it is
+/// allowed [besideTopEdge].
+PaintPattern _paintsNothingWiderThan({required double width, required bool besideTopEdge}) =>
+    paints..everything((method, arguments) {
+      final rect = switch ((method, arguments.firstOrNull)) {
+        (#drawRect, final Rect rect) => rect,
+        (#drawRRect, final RRect rrect) => rrect.outerRect,
+        _ => null,
+      };
+      if (rect == null || rect.width <= width + 0.5) return true;
+      if (besideTopEdge && rect.top == 0 && rect.height == 10) return true;
+      throw "painted $rect, ${rect.width} wide, wider than the halo's $width";
+    });

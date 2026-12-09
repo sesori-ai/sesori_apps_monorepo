@@ -53,14 +53,11 @@ stored or sent to the bridge.
   in as the scroll continues, while the rest of its bubble scrolls on above the
   pin line. A reversed scroll retraces every step. A
   soft page-coloured halo shows only while rows slide under the compacted
-  bubble, and the pin line never clips it. With it, a band of the page's
-  colour spans the pin's whole row, so the rows sliding under the pin never
-  show beside the bubble: it covers exactly the pin's height and the rows fade
-  into it over 24 px above and below, with no hard edge cutting a line, and it
-  comes and goes with the halo. On desktop it stops short of the scrollbar's
-  track, so the thumb stays visible at the top. Under a pointer the pin compacts
-  to the same three lines, an attached image included, and keeps the same
-  halo and band; the rows also fade out over the top edge's first 10 pixels, where the
+  bubble, and the pin line never clips it. The halo hugs the bubble: it has
+  the bubble's width and corner radius, grown by its own spread and blur, and
+  never spans the row, so the rows beside it stay in view. Under a pointer the
+  pin compacts to the same three lines, an attached image included, and keeps
+  the same halo; the rows also fade out over the top edge's first 10 pixels, where the
   desktop header cuts them. The next user message, never an
   answer or automation, pushes the pinned one up and out, step for step with
   the scroll. A move too far for the next pin to be ready holds the last pin
@@ -77,16 +74,17 @@ stored or sent to the bridge.
   the bubble glides back to that message, whose bubble grows back to full height
   as it lands at the top edge, which stops following like any jump; with
   reduced motion it jumps there instead. A tap, long-press or right-click on
-  the band beside the bubble does nothing, never opening the hidden reply's
+  the halo beside the bubble does nothing, never opening the hidden reply's
   menu, following its links or pressing its controls, and a drag or a wheel
-  that starts anywhere on the band still scrolls. Screen readers find the bubble as a button labelled with the prompt's
+  that starts anywhere on the halo still scrolls. Beyond the halo the rows take
+  presses as usual. On desktop the halo leaves the scrollbar's track free. Screen readers find the bubble as a button labelled with the prompt's
   words as the row renders them — emphasis markers, backticks, table pipes and
   link targets resolved, not read out as source; an image named as the row names
   it, by its alt text or by the same generic name the mention falls back to; and
   each list item, table cell and paragraph on a line of its own — or the
   attachment's name when the prompt has no text, with the hint "Jump to this
   prompt", also when the prompt's own row is far above and not built, and find no
-  action on the band around it.
+  action on the halo around it.
 - A command, skill or MCP prompt run that shows as an invocation card (see
   `session-turns.md`) pins as that card, not as a bubble: the same surface and
   content at the leading edge, pixel-identical with the row where it takes
@@ -286,14 +284,14 @@ Touch and trackpad cases run per platform (iOS, Android, macOS).
     leaving only at the screen's edges;
   - taking over exactly where it covers its bubble, its halo unclipped by the
     pin line;
-  - once compacted, its full-width band of the page's colour hiding the rows
-    beside the bubble, with 24 px fades above and below;
+  - once compacted, its halo hugging the bubble, the same width and corner
+    radius, never a full-width band;
   - compacted to three lines at a narrow width and at a large text scale, while
     a short prompt pins whole;
   - under a pointer in 620 and 960 px columns, a prompt with an image compacted
     to three lines;
-  - under a pointer in 620 and 960 px columns, the pin's band and halo painted
-    over the top edge's 10-pixel fade;
+  - under a pointer in 620 and 960 px columns, the pin's halo painted over the
+    top edge's 10-pixel fade, hugging the bubble;
   - hidden before the first prompt;
   - held through far moves and runs of them, painted every frame, with one
     bubble per message and none hidden on screen without its pin;
@@ -308,7 +306,7 @@ Touch and trackpad cases run per platform (iOS, Android, macOS).
 - The pinned bubble's semantics: its label is the prompt's words rather than
   its Markdown; an image-only prompt is spoken as the row names it, with and
   without alt text; a list, a table and a struck word are spoken as the row lays
-  them out; the band carries no semantics action beside the bubble's.
+  them out; the halo carries no semantics action beside the bubble's.
 - The unloaded prompt's pin: its preview over a range that starts mid-turn; its
   fade-in as the index arrives, kept through a refetch; a tap loading through
   it with the spinner only after the delay, the crossfade into the loaded copy
@@ -317,8 +315,8 @@ Touch and trackpad cases run per platform (iOS, Android, macOS).
 - A tap on the pinned bubble glides to its prompt, never turning back, and lands
   with the pin grown to full height; with reduced motion it jumps instead; its
   semantics button does the same, also when that prompt is not built; a tap
-  beside the bubble does nothing, a long-press or right-click there opens no
-  hidden reply's menu, and a drag on the band still scrolls.
+  beside the bubble, on its halo, does nothing, a long-press or right-click
+  there opens no hidden reply's menu, and a drag on the halo still scrolls.
 - The Prompts screen's list: rows, indentation, day headers and the "No date"
   group, the untimed case, the count and empty rows, the row semantics, and
   both entry buttons.
@@ -405,8 +403,8 @@ On the release-target phone and on macOS, on a session of three or more pages:
 - The pinned message through short and long prompts and steers, both ways, with
   no lag, pop or jump: compacting and pushed out by the next user message step
   for step with the scroll, a pasted prompt taller than the screen read to its
-  last line before its end pins, its halo and band only over sliding rows, no
-  row words showing beside the pinned bubble, and gliding back on a tap on the
+  last line before its end pins, its halo only over sliding rows and hugging
+  the bubble rather than spanning the screen, and gliding back on a tap on the
   bubble.
 - The Prompts screen from the phone bar and the macOS toolbar: opening on the
   prompt being read with no visible scroll, its numbers matching the prompts'
@@ -486,16 +484,15 @@ answer, and on a trackpad while text streams.
   bubble or shorter than three lines, shows its halo while nothing slides under
   it or has it clipped at the pin line, or a tap beside the bubble jumps. Under
   a pointer the pin shrinks to one line, so an attached image shows as a strip.
-  Row words show beside a compacted pin, or its band has a hard edge that cuts
-  a line of text above or below the bubble, replaces the halo, shows while
-  nothing slides under the pin, or hides the desktop scrollbar's thumb. A
-  long-press or right-click on the band opens the hidden reply's menu, or a tap
-  there follows its link or presses its control.
+  The halo spans the row's width instead of hugging the bubble, or takes a
+  different corner radius from it. A long-press or right-click on the halo
+  opens the hidden reply's menu, or a tap there follows its link or presses its
+  control.
 - A tap on the pinned bubble jumps instead of gliding, or glides under reduced
   motion; the pinned bubble fetches a remote image, or a press on a control
   in it acts instead of gliding; a scroll that pins a long pasted prompt
   stalls; pinning a prompt that contains a code block loads an older page.
-- A screen reader or switch control finds an action on the band beside the
+- A screen reader or switch control finds an action on the halo beside the
   pinned bubble, or reads the pinned bubble's label as Markdown source:
   `**bold**`, backticks, table pipes or a whole URL instead of the prompt's
   words, or names an image differently from the mention on screen, or runs two

@@ -528,10 +528,11 @@ class _StickyPromptsElement(super.widget) extends MultiChildRenderObjectElement 
 }
 
 /// Lays out one copy of bubble content per opener in [openerIds], and paints
-/// the ones [stickyLayout] pins. Hit testing is translucent: a pinned band claims a
-/// tap, a right-click and a long-press, so a press beside the bubble does
-/// nothing rather than reaching a row the band hides, while a drag or a wheel
-/// that starts on it still scrolls the rows.
+/// the ones [stickyLayout] pins. Each pin's halo hugs its bubble, at the
+/// bubble's own width and corner radius, so the rows beside it stay in view.
+/// Hit testing is translucent: a pin's halo claims a tap, a right-click and a
+/// long-press, so a press on it does nothing rather than reaching a row the
+/// halo hides, while a drag or a wheel that starts on it still scrolls the rows.
 ///
 /// While [fade] runs, [fadingOpenerId]'s pin fades in: over from the copy
 /// after [openerIds]' when [hasLeavingCopy], the bubble moving between the
@@ -553,8 +554,8 @@ class RenderTranscriptStickyPrompts({
   required BoxBorder cardBorder,
   required Color haloColor,
 
-  /// The side the transcript's scrollbar runs down, which the bands leave
-  /// clear so its thumb shows over them.
+  /// The side the transcript's scrollbar runs down, which the halos leave
+  /// clear of presses, so its thumb stays draggable beside them.
   required EdgeInsets scrollbarTrack,
 
   /// Whether the rows fade out at the top edge, where a header rather than a
@@ -666,8 +667,8 @@ class RenderTranscriptStickyPrompts({
     markNeedsSemanticsUpdate();
   }
 
-  /// Claim a tap, a right-click and a long-press on a pin's band, so none of
-  /// them reaches a row the band hides. They join the arena before the rows'
+  /// Claim a tap, a right-click and a long-press on a pin's halo, so none of
+  /// them reaches a row the halo hides. They join the arena before the rows'
   /// own recognizers, and the long-press runs out no later than a message
   /// menu's, so they win it, while a drag still beats them all.
   late final TapGestureRecognizer _tap = TapGestureRecognizer(debugOwner: this)..onTap = _handleTap;
@@ -807,17 +808,22 @@ class RenderTranscriptStickyPrompts({
     TranscriptPinEnd(:final fade) => surface == _PinSurface.card && fade >= 0.5,
   };
 
-  /// [pin]'s band: its height across the pane, short of the scrollbar's track.
-  Rect _bandOf({required TranscriptPinnedPrompt pin}) =>
-      Rect.fromLTRB(_scrollbarTrack.left, pin.top, size.width - _scrollbarTrack.right, pin.top + pin.height);
+  /// The solid part of a pin's halo beyond its bubble: the halo's spread.
+  static final double _haloSpread = pregoPageHaloShadow(color: const Color(0x00000000)).spreadRadius;
 
-  /// The front-most pin whose bubble, or whole band across the pane with
-  /// [band], holds [position].
-  TranscriptPinnedPrompt? _pinAt({required Offset position, required bool band}) {
+  /// Where [pin]'s halo hides the rows: its bubble grown by [_haloSpread],
+  /// short of the scrollbar's track.
+  Rect _haloOf({required TranscriptPinnedPrompt pin, required RenderBox child}) => _bubbleOf(pin: pin, child: child)
+      .inflate(_haloSpread)
+      .intersect(Rect.fromLTRB(_scrollbarTrack.left, 0, size.width - _scrollbarTrack.right, size.height));
+
+  /// The front-most pin whose bubble, or the halo around it with [halo],
+  /// holds [position].
+  TranscriptPinnedPrompt? _pinAt({required Offset position, required bool halo}) {
     for (final pin in _layout.pinned.reversed) {
       final child = _childFor(openerId: pin.openerId);
       if (child == null || !child.hasSize) continue;
-      final rect = band ? _bandOf(pin: pin) : _bubbleOf(pin: pin, child: child);
+      final rect = halo ? _haloOf(pin: pin, child: child) : _bubbleOf(pin: pin, child: child);
       if (rect.contains(position)) return pin;
     }
     return null;
@@ -825,11 +831,11 @@ class RenderTranscriptStickyPrompts({
 
   @override
   bool hitTest(BoxHitTestResult result, {required Offset position}) {
-    if (_pinAt(position: position, band: true) == null) return false;
+    if (_pinAt(position: position, halo: true) == null) return false;
     // The pressed copy first, so its prompt's menu takes a long-press or a
     // right-click before the message under the pin can. A press on the
     // bubble's padding counts as one on its copy.
-    if (_pinAt(position: position, band: false) case final pin?) {
+    if (_pinAt(position: position, halo: false) case final pin?) {
       if (_childFor(openerId: pin.openerId) case final child? when child.hasSize) {
         final content = _contentOf(
           pin: pin,
@@ -857,7 +863,7 @@ class RenderTranscriptStickyPrompts({
   @override
   void handleEvent(PointerEvent event, BoxHitTestEntry entry) {
     if (event is! PointerDownEvent) return;
-    _tapTarget = _pinAt(position: entry.localPosition, band: false)?.openerId;
+    _tapTarget = _pinAt(position: entry.localPosition, halo: false)?.openerId;
     _tap.addPointer(event);
     _longPress.addPointer(event);
     _secondaryClick.addPointer(event);
@@ -871,9 +877,6 @@ class RenderTranscriptStickyPrompts({
   void paint(PaintingContext context, Offset offset) {
     final pinned = _layout.pinned;
     if (fadesTopEdge) _paintTopEdge(canvas: context.canvas, offset: offset);
-    for (final pin in pinned) {
-      _paintBand(canvas: context.canvas, offset: offset, pin: pin);
-    }
     while (_clipLayers.length < pinned.length) {
       _clipLayers.add(LayerHandle<ClipRRectLayer>());
     }
@@ -926,32 +929,6 @@ class RenderTranscriptStickyPrompts({
           colors: [_haloColor, _haloColor.withValues(alpha: 0)],
         ).createShader(edge),
     );
-  }
-
-  /// How far the rows fade into a pin's band, above and below it.
-  static const double _bandFade = 24;
-
-  /// A surface of the page's background across [pin]'s whole row, under the
-  /// pins and their halos, so the rows sliding under a pinned bubble never
-  /// show beside it. It comes and goes with the pin's halo, and the rows fade
-  /// into it over [_bandFade] at its edges.
-  void _paintBand({required Canvas canvas, required Offset offset, required TranscriptPinnedPrompt pin}) {
-    if (pin.elevation <= 0) return;
-    final color = _haloColor.withValues(alpha: _haloColor.a * pin.elevation);
-    final clear = color.withValues(alpha: 0);
-    final band = _bandOf(pin: pin).shift(offset);
-    final above = Rect.fromLTRB(band.left, band.top - _bandFade, band.right, band.top);
-    final below = Rect.fromLTRB(band.left, band.bottom, band.right, band.bottom + _bandFade);
-    Paint fade({required Rect rect, required List<Color> colors}) => Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: colors,
-      ).createShader(rect);
-    canvas
-      ..drawRect(above, fade(rect: above, colors: [clear, color]))
-      ..drawRect(band, Paint()..color = color)
-      ..drawRect(below, fade(rect: below, colors: [color, clear]));
   }
 
   /// Paints [pin]'s bubble and [child] in it, crossfading from [leaving]'s
