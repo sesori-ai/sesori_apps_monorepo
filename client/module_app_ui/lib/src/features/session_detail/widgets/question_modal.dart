@@ -443,7 +443,9 @@ class _QuestionModalState() extends State<QuestionModal> {
                             ...info.options.map(
                               (option) => RequestOptionTile(
                                 label: option.label,
-                                description: option.description.isEmpty ? null : option.description,
+                                description: option.description.isEmpty
+                                    ? null
+                                    : Text(option.description, style: requestOptionDescriptionStyle(prego: prego)),
                                 isMultiple: info.multiple,
                                 isSelected: !draft.isDeclined && draft.selectedLabels.contains(option.label),
                                 onTap: () => _onOptionTap(label: option.label),

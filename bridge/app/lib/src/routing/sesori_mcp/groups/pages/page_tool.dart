@@ -24,6 +24,7 @@ enum PageTool({
         "(free text). Sesori gives every question its own note field and ends every page with a free-text "
         '"Anything else?" field, so do not add your own catch-all question such as "Anything else?" or '
         '"Other comments". '
+        "$pageWritingGuide "
         "Images are absolute paths to png, jpg, gif or webp files, copied when sent. Limits: title 200 "
         "characters, 20 images (20 MiB each, 50 MiB in all), 50 questions, 12 options per question. "
         "Question ids are unique in the page and option ids in their question.",
@@ -31,7 +32,7 @@ enum PageTool({
       "type": "object",
       "properties": {
         "title": {"type": "string"},
-        "intro": {"type": "string", "description": "Markdown under the title."},
+        "intro": pageIntroSchema,
         "sections": {"type": "array", "items": pageSectionSchema},
       },
       "required": ["title", "sections"],
@@ -42,6 +43,22 @@ enum PageTool({
   SesoriToolDefinition get definition =>
       SesoriToolDefinition(name: wireName, description: description, readOnly: readOnly, inputSchema: inputSchema);
 }
+
+/// How to write a page that reads well on a phone, for every tool that takes
+/// one.
+const String pageWritingGuide =
+    "Write for a phone screen. The intro is at most two short sentences of context, or leave it out; put details "
+    "in a section body. In bodies, prefer a short bulleted list to paragraphs, one idea per bullet, and separate "
+    "paragraphs with a blank line. An option's label names the choice in a few words; its description adds one "
+    "idea in one sentence.";
+
+/// The schema of a page's intro, for every tool that takes a page.
+const Map<String, Object?> pageIntroSchema = {
+  "type": "string",
+  "description": "Markdown under the title: at most 2 short sentences. Put details in a section body.",
+};
+
+const String _bodyDescription = "Markdown. Prefer bullets to paragraphs; one idea per bullet.";
 
 const Map<String, Object?> _pageImageSchema = {
   "type": "object",
@@ -59,8 +76,13 @@ const Map<String, Object?> _pageOptionSchema = {
   "type": "object",
   "properties": {
     "id": {"type": "string"},
-    "label": {"type": "string"},
-    "description": {"type": "string", "description": "Markdown."},
+    "label": {"type": "string", "description": "A few words naming the choice."},
+    "description": {
+      "type": "string",
+      "description":
+          "Markdown, one sentence: what sets this option apart, such as what it costs or changes. Don't repeat the "
+          "label.",
+    },
     "image": _pageImageSchema,
     "recommended": {"type": "boolean", "description": "Shows a label; never preselected."},
   },
@@ -73,7 +95,7 @@ const Map<String, Object?> _pageQuestionSchema = {
   "properties": {
     "id": {"type": "string"},
     "title": {"type": "string"},
-    "body": {"type": "string", "description": "Markdown."},
+    "body": {"type": "string", "description": _bodyDescription},
     "images": _pageImagesSchema,
     "kind": {
       "type": "string",
@@ -95,7 +117,7 @@ const Map<String, Object?> pageSectionSchema = {
   "type": "object",
   "properties": {
     "heading": {"type": "string"},
-    "body": {"type": "string", "description": "Markdown."},
+    "body": {"type": "string", "description": _bodyDescription},
     "images": _pageImagesSchema,
     "questions": {
       "type": "array",

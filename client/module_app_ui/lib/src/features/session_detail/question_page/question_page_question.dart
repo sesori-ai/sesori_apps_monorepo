@@ -41,8 +41,9 @@ class const QuestionPageLinks({super.key, required final MarkdownTapLinkCallback
 
 /// Agent-written Markdown in the chat's styles. Images in it render nothing,
 /// so the page never loads from the network; the agent shows images through
-/// the page's own image fields. Links open only when tapped. It is set in
-/// [textStyle], or the chat's text when null.
+/// the page's own image fields. Links open only when tapped. A single newline
+/// breaks the line, as the writer meant, rather than joining the lines. It is
+/// set in [textStyle], or the chat's text when null.
 class const QuestionPageMarkdown({super.key, required final String data, required final TextStyle? textStyle})
     extends StatelessWidget {
   @override
@@ -52,6 +53,7 @@ class const QuestionPageMarkdown({super.key, required final String data, require
     return MarkdownBody(
       data: data,
       selectable: false,
+      softLineBreak: true,
       onTapLink: onTapLink,
       imageBuilder: (_, _, _) => const SizedBox.shrink(),
       styleSheet: _styleSheet(prego: context.prego, textStyle: textStyle),
@@ -66,16 +68,34 @@ class const QuestionPageMarkdown({super.key, required final String data, require
   }
 }
 
-/// The chat's style sheet, with its text and inline spans set in [textStyle]
-/// when given, so one run of text keeps one size.
+/// The chat's style sheet, with its text, inline spans, headings and blocks
+/// set in [textStyle] when given, so one run of text keeps one size. Inline
+/// code keeps the chat's ratio to its text.
 MarkdownStyleSheet _styleSheet({required PregoDesignSystem prego, required TextStyle? textStyle}) {
   final chat = buildChatMessageMarkdownStyleSheet(prego: prego);
   if (textStyle == null) return chat;
+  final bold = textStyle.copyWith(fontWeight: chat.strong?.fontWeight);
+  final codeSize = switch ((textStyle.fontSize, chat.p?.fontSize)) {
+    (final size?, final chatSize?) => size * prego.textTheme.inlineCodeSize / chatSize,
+    _ => textStyle.fontSize,
+  };
   return chat.copyWith(
     p: textStyle,
+    listBullet: textStyle,
+    blockquote: textStyle,
+    checkbox: textStyle,
+    tableHead: bold,
+    tableBody: textStyle,
+    h1: bold,
+    h2: bold,
+    h3: bold,
+    h4: bold,
+    h5: bold,
+    h6: bold,
+    code: chat.code?.copyWith(fontSize: codeSize),
     a: textStyle.copyWith(color: chat.a?.color),
     em: textStyle.copyWith(fontStyle: FontStyle.italic),
-    strong: textStyle.copyWith(fontWeight: chat.strong?.fontWeight),
+    strong: bold,
     del: textStyle.copyWith(decoration: TextDecoration.lineThrough),
   );
 }
@@ -323,7 +343,14 @@ class const _Options({
           RequestOptionTile(
             key: Key("question-page-option-${option.id}"),
             label: option.label,
-            description: option.description,
+            // A link in it opens on its own tap; any other tap picks the option.
+            description: switch (option.description) {
+              final description? => QuestionPageMarkdown(
+                data: description,
+                textStyle: requestOptionDescriptionStyle(prego: prego),
+              ),
+              null => null,
+            },
             isMultiple: isMultiple,
             isSelected: selected.contains(option.id),
             onTap: enabled ? () => onTap(optionId: option.id, isSelected: selected.contains(option.id)) : null,

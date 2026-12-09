@@ -526,7 +526,7 @@
     },
     {
       "name": "send_page",
-      "description": "Ask the user on a page in the Sesori app, on whichever device they pick up: for decisions, choices between options, or input you need from them, especially several questions at once or anything that needs images. Also shows information that needs no answer. Returns at once; Sesori messages this session with the user's answers, or that they closed the page, so don't wait or poll for it, and don't ask the same thing in chat too. A page has sections, each with an optional heading, a Markdown body, images and questions. Question kinds: single (pick one option), multiple (pick any options) or text (free text). Sesori gives every question its own note field and ends every page with a free-text \"Anything else?\" field, so do not add your own catch-all question such as \"Anything else?\" or \"Other comments\". Images are absolute paths to png, jpg, gif or webp files, copied when sent. Limits: title 200 characters, 20 images (20 MiB each, 50 MiB in all), 50 questions, 12 options per question. Question ids are unique in the page and option ids in their question.",
+      "description": "Ask the user on a page in the Sesori app, on whichever device they pick up: for decisions, choices between options, or input you need from them, especially several questions at once or anything that needs images. Also shows information that needs no answer. Returns at once; Sesori messages this session with the user's answers, or that they closed the page, so don't wait or poll for it, and don't ask the same thing in chat too. A page has sections, each with an optional heading, a Markdown body, images and questions. Question kinds: single (pick one option), multiple (pick any options) or text (free text). Sesori gives every question its own note field and ends every page with a free-text \"Anything else?\" field, so do not add your own catch-all question such as \"Anything else?\" or \"Other comments\". Write for a phone screen. The intro is at most two short sentences of context, or leave it out; put details in a section body. In bodies, prefer a short bulleted list to paragraphs, one idea per bullet, and separate paragraphs with a blank line. An option's label names the choice in a few words; its description adds one idea in one sentence. Images are absolute paths to png, jpg, gif or webp files, copied when sent. Limits: title 200 characters, 20 images (20 MiB each, 50 MiB in all), 50 questions, 12 options per question. Question ids are unique in the page and option ids in their question.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -535,7 +535,7 @@
           },
           "intro": {
             "type": "string",
-            "description": "Markdown under the title."
+            "description": "Markdown under the title: at most 2 short sentences. Put details in a section body."
           },
           "sections": {
             "type": "array",
@@ -547,7 +547,7 @@
                 },
                 "body": {
                   "type": "string",
-                  "description": "Markdown."
+                  "description": "Markdown. Prefer bullets to paragraphs; one idea per bullet."
                 },
                 "images": {
                   "type": "array",
@@ -581,7 +581,7 @@
                       },
                       "body": {
                         "type": "string",
-                        "description": "Markdown."
+                        "description": "Markdown. Prefer bullets to paragraphs; one idea per bullet."
                       },
                       "images": {
                         "type": "array",
@@ -619,11 +619,12 @@
                               "type": "string"
                             },
                             "label": {
-                              "type": "string"
+                              "type": "string",
+                              "description": "A few words naming the choice."
                             },
                             "description": {
                               "type": "string",
-                              "description": "Markdown."
+                              "description": "Markdown, one sentence: what sets this option apart, such as what it costs or changes. Don't repeat the label."
                             },
                             "image": {
                               "type": "object",
@@ -1464,7 +1465,7 @@
     },
     {
       "name": "file_question_page",
-      "description": "File a question page in the user's Questions inbox in the Sesori app: for decisions, choices between options, or input only the user can give. It never blocks you: keep working, and the user's answers come back to you later as a Sesori notice. The user may submit with some questions unanswered. Until the user opens the page you can add questions with add_to_question_page, so collect related questions on one page instead of filing several. The page has the same sections, images, question kinds and limits as send_page. Only urgent pages notify the user's phone. Sesori only.",
+      "description": "File a question page in the user's Questions inbox in the Sesori app: for decisions, choices between options, or input only the user can give. It never blocks you: keep working, and the user's answers come back to you later as a Sesori notice. The user may submit with some questions unanswered. Until the user opens the page you can add questions with add_to_question_page, so collect related questions on one page instead of filing several. The page has the same sections, images, question kinds and limits as send_page. Write for a phone screen. The intro is at most two short sentences of context, or leave it out; put details in a section body. In bodies, prefer a short bulleted list to paragraphs, one idea per bullet, and separate paragraphs with a blank line. An option's label names the choice in a few words; its description adds one idea in one sentence. Only urgent pages notify the user's phone. Sesori only.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1473,7 +1474,7 @@
           },
           "intro": {
             "type": "string",
-            "description": "Markdown under the title."
+            "description": "Markdown under the title: at most 2 short sentences. Put details in a section body."
           },
           "sections": {
             "type": "array",
@@ -1485,7 +1486,7 @@
                 },
                 "body": {
                   "type": "string",
-                  "description": "Markdown."
+                  "description": "Markdown. Prefer bullets to paragraphs; one idea per bullet."
                 },
                 "images": {
                   "type": "array",
@@ -1519,7 +1520,7 @@
                       },
                       "body": {
                         "type": "string",
-                        "description": "Markdown."
+                        "description": "Markdown. Prefer bullets to paragraphs; one idea per bullet."
                       },
                       "images": {
                         "type": "array",
@@ -1557,11 +1558,12 @@
                               "type": "string"
                             },
                             "label": {
-                              "type": "string"
+                              "type": "string",
+                              "description": "A few words naming the choice."
                             },
                             "description": {
                               "type": "string",
-                              "description": "Markdown."
+                              "description": "Markdown, one sentence: what sets this option apart, such as what it costs or changes. Don't repeat the label."
                             },
                             "image": {
                               "type": "object",
@@ -1649,7 +1651,7 @@
     },
     {
       "name": "add_to_question_page",
-      "description": "Add sections and questions to a waiting question page. Refused once the user has opened or answered it; then file a new page. The limits count the whole page, and question ids stay unique across it. Find ids with list_question_pages. Sesori only.",
+      "description": "Add sections and questions to a waiting question page. Refused once the user has opened or answered it; then file a new page. The limits count the whole page, and question ids stay unique across it. Find ids with list_question_pages. Write as for file_question_page: short sections, bullets over paragraphs, one idea per option description. Sesori only.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1666,7 +1668,7 @@
                 },
                 "body": {
                   "type": "string",
-                  "description": "Markdown."
+                  "description": "Markdown. Prefer bullets to paragraphs; one idea per bullet."
                 },
                 "images": {
                   "type": "array",
@@ -1700,7 +1702,7 @@
                       },
                       "body": {
                         "type": "string",
-                        "description": "Markdown."
+                        "description": "Markdown. Prefer bullets to paragraphs; one idea per bullet."
                       },
                       "images": {
                         "type": "array",
@@ -1738,11 +1740,12 @@
                               "type": "string"
                             },
                             "label": {
-                              "type": "string"
+                              "type": "string",
+                              "description": "A few words naming the choice."
                             },
                             "description": {
                               "type": "string",
-                              "description": "Markdown."
+                              "description": "Markdown, one sentence: what sets this option apart, such as what it costs or changes. Don't repeat the label."
                             },
                             "image": {
                               "type": "object",
