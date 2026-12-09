@@ -34,6 +34,12 @@ sealed class InboxState with _$InboxState {
   }) = InboxLoaded;
 }
 
+extension InboxLoadedTodos on InboxLoaded {
+  /// The To-do [id], open or recently settled, or null when neither list has it.
+  SesoriInboxTodo? todoById({required String id}) =>
+      [...openTodos, ...settledTodos].where((todo) => todo.id == id).firstOrNull;
+}
+
 /// The user's choice on one item: an option id for a one-tap answer, or a
 /// To-do's outcome.
 @Freezed()

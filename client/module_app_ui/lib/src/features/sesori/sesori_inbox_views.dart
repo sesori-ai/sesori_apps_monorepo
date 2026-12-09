@@ -635,10 +635,7 @@ class const SesoriTodoDetail({
     final prego = context.prego;
     final state = context.watch<InboxCubit>().state;
     final (todo, send) = switch (state) {
-      InboxLoaded(:final openTodos, :final settledTodos, :final todoOutcomes) => (
-        [...openTodos, ...settledTodos].where((todo) => todo.id == this.todo.id).firstOrNull ?? this.todo,
-        todoOutcomes[this.todo.id],
-      ),
+      final InboxLoaded loaded => (loaded.todoById(id: this.todo.id) ?? this.todo, loaded.todoOutcomes[this.todo.id]),
       InboxLoading() || InboxLoadFailed() => (this.todo, null),
     };
     final outcome = _todoOutcome(todo: todo, loc: loc);

@@ -178,18 +178,20 @@ class InboxCubit({
               if (todo.id != todoId) todo,
           ],
           // Settled on another surface, its outcome comes with the next load.
-          settledTodos: switch ((response, loaded.openTodos.where((todo) => todo.id == todoId).firstOrNull)) {
-            (SuccessResponse(data: TodoSettleAccepted()), final todo?) => [
+          settledTodos: switch ((response, outcome, loaded.todoById(id: todoId))) {
+            (SuccessResponse(data: TodoSettleAccepted()), SesoriTodoDone(:final note), final todo?) => [
               todo.copyWith(
-                state: switch (outcome) {
-                  SesoriTodoCantDo(:final note) => SesoriInboxTodoState.cantDo(note: note, settledAt: settledAt),
-                  SesoriTodoDone(:final note) => SesoriInboxTodoState.done(note: note, settledAt: settledAt),
-                  // Never sent by this app; shown as done until the next load.
-                  SesoriTodoOutcomeUnknown() => SesoriInboxTodoState.done(note: null, settledAt: settledAt),
-                },
+                state: SesoriInboxTodoState.done(note: note, settledAt: settledAt),
               ),
               ...loaded.settledTodos,
             ],
+            (SuccessResponse(data: TodoSettleAccepted()), SesoriTodoCantDo(:final note), final todo?) => [
+              todo.copyWith(
+                state: SesoriInboxTodoState.cantDo(note: note, settledAt: settledAt),
+              ),
+              ...loaded.settledTodos,
+            ],
+            // Settled on another surface, its outcome comes with the next load.
             _ => loaded.settledTodos,
           },
           todoOutcomes: _without(map: loaded.todoOutcomes, id: todoId),

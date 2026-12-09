@@ -60,10 +60,7 @@ void openInboxTodo({
   required VoidCallback showTodos,
 }) {
   final todo = switch (inbox) {
-    InboxLoaded(:final openTodos, :final settledTodos) => [
-      ...openTodos,
-      ...settledTodos,
-    ].where((todo) => todo.id == todoId).firstOrNull,
+    final InboxLoaded loaded => loaded.todoById(id: todoId),
     InboxLoading() || InboxLoadFailed() => null,
   };
   if (todo != null) return openTodo(todo: todo);
