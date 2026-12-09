@@ -2516,158 +2516,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionListPinnedEditDone => 'Done';
 
   @override
-  String get sessionListSendToSession => 'Merge into…';
-
-  @override
-  String get sendSessionTitle => 'Merge into another session';
-
-  @override
-  String get sendSessionTo => 'Into';
-
-  @override
-  String get sendSessionChooseTarget => 'Choose a session';
-
-  @override
-  String get sendSessionArchiveAfter => 'Archive this session after merging';
-
-  @override
-  String get sendSessionSend => 'Merge';
-
-  @override
-  String get sessionPickerTitle => 'Choose a session';
-
-  @override
-  String get sessionPickerSearchHint => 'Search sessions';
-
-  @override
-  String get sessionPickerNoMatches => 'No sessions match';
-
-  @override
-  String get sessionPickerRunning => 'Running';
-
-  @override
-  String get sessionPickerRunningStopsTurn => 'Running: merging stops its current turn';
-
-  @override
-  String sendSessionSourceBusy(String source) {
-    return '“$source” is still working. Merge it when it finishes.';
-  }
-
-  @override
-  String get sendSessionStop => 'Stop';
-
-  @override
-  String sendSessionStopFailed(String source) {
-    return 'Couldn\'t stop “$source”';
-  }
-
-  @override
-  String sendSessionSending(String source, String target) {
-    return 'Merging into “$target”. “$source” is writing a summary first.';
-  }
-
-  @override
-  String sendSessionSent(String target) {
-    return 'Merged into “$target”';
-  }
-
-  @override
-  String sendSessionSentArchived(String target, String source) {
-    return 'Merged into “$target”. Archived “$source”.';
-  }
-
-  @override
-  String get sendSessionOpen => 'Open';
-
-  @override
-  String get sendSessionUnsupported => 'Update Sesori on this computer to merge sessions.';
-
-  @override
-  String sendSessionUnconfirmed(String target) {
-    return 'Couldn\'t confirm the merge. Check “$target”.';
-  }
-
-  @override
-  String sendSessionFailed(String source) {
-    return 'Couldn\'t merge “$source”';
-  }
-
-  @override
-  String get sendSessionFailedSameSession => 'Couldn\'t merge: a session can\'t be merged into itself.';
-
-  @override
-  String sendSessionFailedSourceArchived(String source) {
-    return 'Couldn\'t merge: “$source” is archived.';
-  }
-
-  @override
-  String sendSessionFailedTargetArchived(String target) {
-    return 'Couldn\'t merge: “$target” is archived.';
-  }
-
-  @override
-  String sendSessionFailedSourceNotRoot(String source) {
-    return 'Couldn\'t merge: “$source” is a sub-agent\'s session.';
-  }
-
-  @override
-  String sendSessionFailedSourceBusy(String source) {
-    return 'Couldn\'t merge: “$source” is still working.';
-  }
-
-  @override
-  String sendSessionFailedSourceAwaitingInput(String source) {
-    return 'Couldn\'t merge: “$source” is waiting for your answer.';
-  }
-
-  @override
-  String sendSessionFailedSourceUnavailable(String source) {
-    return 'Couldn\'t merge: “$source” didn\'t respond.';
-  }
-
-  @override
-  String sendSessionFailedSourceOptionsUnavailable(String source) {
-    return 'Couldn\'t merge: “$source” uses a model or setting that\'s no longer available. Send it a message with another model, then try again.';
-  }
-
-  @override
-  String sendSessionFailedSourceEmpty(String source) {
-    return 'Couldn\'t merge: “$source” has nothing to merge yet.';
-  }
-
-  @override
-  String get sendSessionFailedSummaryStopped => 'Couldn\'t merge: the summary was stopped.';
-
-  @override
-  String get sendSessionFailedSummaryFailed => 'Couldn\'t merge: the summary failed.';
-
-  @override
-  String get sendSessionFailedSummaryTimedOut => 'Couldn\'t merge: the summary took too long.';
-
-  @override
-  String get sendSessionFailedSummaryMissing => 'Couldn\'t merge: the summary came back empty.';
-
-  @override
-  String sendSessionFailedTranscriptUnavailable(String source) {
-    return 'Couldn\'t merge: “$source”\'s conversation couldn\'t be read.';
-  }
-
-  @override
-  String sendSessionFailedTargetRefused(String target) {
-    return 'Couldn\'t merge: “$target” didn\'t accept it.';
-  }
-
-  @override
-  String sendSessionFailedTargetRefusedReason(String reason) {
-    return 'Couldn\'t merge: $reason';
-  }
-
-  @override
-  String sendSessionFailedTargetOptionsUnavailable(String target) {
-    return 'Couldn\'t merge: “$target” uses a model or setting that\'s no longer available. Send it a message with another model, then try again.';
-  }
-
-  @override
   String get sessionListDeletePinnedNotice => 'It is pinned.';
 
   @override
@@ -3572,10 +3420,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'It was sent while the agent was working, so it joined that turn. Edit the message that started the turn instead.';
 
   @override
-  String get sessionDetailEditMidTurnForkBody =>
-      'It was sent while the agent was working, so it joined that turn. Edit the message that started the turn instead, or fork from here to send it again in a new session.';
-
-  @override
   String transcriptForkedFrom(String title) {
     return 'Forked from $title';
   }
@@ -3629,43 +3473,6 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
-
-  @override
-  String get sessionDetailForkFromHere => 'Fork from here';
-
-  @override
-  String get sessionListFork => 'Fork';
-
-  @override
-  String get sessionForkForking => 'Forking…';
-
-  @override
-  String get sessionForkNothingToFork => 'Nothing to fork yet';
-
-  @override
-  String get sessionForkNothingToForkBody => 'The session hasn\'t finished a reply yet.';
-
-  @override
-  String get sessionForkRefused => 'Couldn\'t fork this session';
-
-  @override
-  String get sessionForkRefusedBody => 'The session didn\'t accept the fork. Nothing changed.';
-
-  @override
-  String get sessionForkFailed => 'Couldn\'t confirm the fork. Check your session list before trying again.';
-
-  @override
-  String get sessionForkWorktreeMissingTitle => 'This session\'s worktree is gone';
-
-  @override
-  String get sessionForkWorktreeMissingBody =>
-      'Its earlier work can\'t be restored. The fork can start in a new worktree from where this session began.';
-
-  @override
-  String get sessionForkWorktreeMissingCreate => 'Create new worktree';
-
-  @override
-  String get sessionForkCancel => 'Cancel';
 
   @override
   String get sessionDetailMessageCopied => 'Copied to clipboard';
@@ -5234,13 +5041,38 @@ class AppLocalizationsEn extends AppLocalizations {
   String get questionPageActions => 'Page actions';
 
   @override
-  String get questionPageDismiss => 'Dismiss page';
+  String get questionPageDismiss => 'Reject page';
 
   @override
-  String get questionPageDismissConfirmTitle => 'Dismiss without sending your answers?';
+  String get questionPageDismissConfirmTitle => 'Reject without sending your answers?';
 
   @override
-  String get questionPageDismissConfirmAction => 'Dismiss';
+  String get questionPageDismissConfirmAction => 'Reject';
+
+  @override
+  String get questionPageRejectTitle => 'Reject this page?';
+
+  @override
+  String get questionPageRejectNoteLabel => 'Note for Sesori (optional)';
+
+  @override
+  String get questionPageRejectNoteHint => 'Why not, or what to do instead';
+
+  @override
+  String questionPageRejectNoteTooLong(int max, int length) {
+    return 'Keep the note to $max characters or fewer ($length now)';
+  }
+
+  @override
+  String get questionPageWithdrawnTitle => 'Withdrawn by Sesori';
+
+  @override
+  String get questionPageOutcomeClose => 'Close';
+
+  @override
+  String questionPageWithdrawn(String reason) {
+    return 'Withdrawn by Sesori · $reason';
+  }
 
   @override
   String get questionPageDismissConfirmCancel => 'Cancel';
@@ -5299,7 +5131,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get questionPageAnsweredElsewhere => 'Answered on another device';
 
   @override
-  String get questionPageDismissed => 'Dismissed';
+  String get questionPageClosedElsewhere => 'Closed on another device';
+
+  @override
+  String get questionPageDismissed => 'Rejected';
 
   @override
   String get questionPageMissing => 'This page is no longer available.';
@@ -5358,14 +5193,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get questionPageSubmitFailed => 'Couldn\'t send your answers. Try again.';
 
   @override
-  String get questionPageDismissFailed => 'Couldn\'t dismiss the page. Try again.';
+  String get questionPageDismissFailed => 'Couldn\'t reject the page. Try again.';
+
+  @override
+  String get questionPageSubmitFailedChanged =>
+      'Couldn\'t send your answers, and this page was updated. Check them before you send.';
+
+  @override
+  String get questionPageDismissFailedChanged =>
+      'Couldn\'t reject the page, and it was updated. Check it before you try again.';
 
   @override
   String get questionPageUnknownResult => 'Sesori didn\'t understand the reply. Update the app and try again.';
 
   @override
-  String get questionPageChanged =>
-      'Sesori updated this page while you had it open. Your answers are kept; check them and send again.';
+  String get questionPageChanged => 'This page was updated. Your answers are kept; check them before you send.';
 
   @override
   String get questionPageImageUnavailable => 'Image unavailable';
@@ -5755,6 +5597,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String sesoriQuestionFrom(String agent) {
     return 'from $agent';
   }
+
+  @override
+  String get sesoriQuestionUpdated => 'Updated';
 
   @override
   String sesoriQuestionCount(int count) {

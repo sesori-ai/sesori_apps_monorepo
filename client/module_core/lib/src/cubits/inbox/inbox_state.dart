@@ -15,7 +15,8 @@ sealed class InboxState with _$InboxState {
     /// The pages that wait for an answer, most urgent first, then oldest first.
     required List<SesoriInboxPage> waitingPages,
 
-    /// The recently answered pages, newest first.
+    /// The recently settled pages, newest first: answered, rejected by the
+    /// user, or withdrawn by Sesori.
     required List<SesoriInboxPage> answeredPages,
 
     /// The To-dos that wait, most urgent first, then oldest first.

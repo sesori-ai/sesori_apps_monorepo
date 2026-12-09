@@ -52,8 +52,8 @@ void main() {
       await _step("page-open");
       expect(
         find.byKey(const Key("question-page-menu")).hitTestable(),
-        findsNothing,
-        reason: "a Sesori page has no dismiss",
+        findsOneWidget,
+        reason: "a Sesori page can be rejected",
       );
 
       await tester.tap(option);

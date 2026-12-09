@@ -222,7 +222,8 @@ final class const _NoneWaitingEntry() extends _QuestionEntry;
 
 final class const _AnsweredHeadingEntry() extends _QuestionEntry;
 
-final class const _AnsweredEntry({required final SesoriInboxPage page, required final List<PageAnswer> answers})
+/// A settled page and the line that says how it settled.
+final class const _AnsweredEntry({required final SesoriInboxPage page, required final String outcome})
     extends _QuestionEntry;
 
 class const _QuestionList({
@@ -238,7 +239,7 @@ class const _QuestionList({
       if (waitingPages.isEmpty && answeredPages.isNotEmpty) const _NoneWaitingEntry(),
       if (answeredPages.isNotEmpty) const _AnsweredHeadingEntry(),
       for (final page in answeredPages)
-        if (page.state case SesoriInboxPageAnswered(:final answers)) _AnsweredEntry(page: page, answers: answers),
+        if (_outcome(page: page, loc: loc) case final outcome?) _AnsweredEntry(page: page, outcome: outcome),
     ];
     return _InboxList<_QuestionEntry>(
       entries: entries,
@@ -273,13 +274,13 @@ class const _QuestionList({
           action: null,
           accent: null,
         ),
-        _AnsweredEntry(:final page, :final answers) => PregoGroupedRowPosition(
+        _AnsweredEntry(:final page, :final outcome) => PregoGroupedRowPosition(
           isLast: index == entries.length - 1,
           child: PregoGroupedRow(
             key: Key("sesori-answered-${page.page.id}"),
             title: Text(page.page.title, maxLines: 1, overflow: TextOverflow.ellipsis),
             subtitle: Text(
-              _answerSummary(page: page.page, answers: answers, loc: loc),
+              outcome,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -291,6 +292,15 @@ class const _QuestionList({
     );
   }
 }
+
+/// How a settled page ended: what the user answered, that they rejected it
+/// (with their note), or that Sesori withdrew it (with its reason).
+String? _outcome({required SesoriInboxPage page, required AppLocalizations loc}) => switch (page.state) {
+  SesoriInboxPageAnswered(:final answers) => _answerSummary(page: page.page, answers: answers, loc: loc),
+  SesoriInboxPageRejected(:final note) => [loc.questionPageDismissed, ?note].join(" · "),
+  SesoriInboxPageWithdrawn(:final reason) => loc.questionPageWithdrawn(reason),
+  SesoriInboxPagePending() || SesoriInboxPageUnknown() => null,
+};
 
 /// A waiting question: who asks and how urgently, its title, and either its
 /// one-tap answers or Answer. The whole card opens the page.
@@ -308,6 +318,7 @@ class const _QuestionCard({
       if (agent != null) loc.sesoriQuestionFrom(agent.name),
       context.formatTimestamp(page.createdAt),
       if (questions.length > 1) loc.sesoriQuestionCount(questions.length),
+      if (page.updatedAt != null) loc.sesoriQuestionUpdated,
     ].join(" · ");
     final sending = switch (send) {
       InboxSending(:final choice) => choice,

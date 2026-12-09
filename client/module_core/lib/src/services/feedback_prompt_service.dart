@@ -96,6 +96,7 @@ class FeedbackPromptService({
     _pendingTurns.remove(sessionId)?.cancel();
     _spoiledTurns.add(sessionId);
     return _update(() async {
+      if (await _config is FeedbackPromptDisabled) return;
       final state = await _repository.readState();
       if (state case FeedbackPromptCounting(:final pointsBySession, :final lastShownAt)
           when pointsBySession.containsKey(sessionId)) {
@@ -111,6 +112,7 @@ class FeedbackPromptService({
 
   /// The previous launch crashed: every session's points are dropped.
   Future<void> recordCrash() => _update(() async {
+    if (await _config is FeedbackPromptDisabled) return;
     final state = await _repository.readState();
     if (state case FeedbackPromptCounting(:final pointsBySession, :final lastShownAt) when pointsBySession.isNotEmpty) {
       await _repository.writeState(
@@ -165,11 +167,14 @@ class FeedbackPromptService({
   }
 
   Future<void> _recordFinishedTurn({required String sessionId}) => _update(() async {
+    // With the switch off the stored points are frozen, neither earned nor
+    // dropped, so turning it back on resumes from the progress it had.
+    final config = await _config;
+    if (config is! FeedbackPromptEnabled) return;
     final state = await _repository.readState();
     if (state is! FeedbackPromptCounting) return;
     final pointsBySession = {...state.pointsBySession, sessionId: (state.pointsBySession[sessionId] ?? 0) + 1};
     final counted = FeedbackPromptCounting(pointsBySession: pointsBySession, lastShownAt: state.lastShownAt);
-    final config = await _config;
     final now = DateTime.now().toUtc();
     final lastShownAt = state.lastShownAt;
     final isDue =

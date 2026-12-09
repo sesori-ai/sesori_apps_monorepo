@@ -40,6 +40,12 @@ class InboxRepository({required final InboxApi _api, required final ConnectionSe
     request: SubmitInboxPageRequest(pageId: pageId, revision: revision, answers: answers, note: note),
   );
 
+  /// The user rejects the whole page [pageId], with an optional [note] for
+  /// Sesori, instead of answering it.
+  Future<ApiResponse<PageSubmitResult>> rejectPage({required String pageId, required String? note}) => _api.rejectPage(
+    request: RejectInboxPageRequest(pageId: pageId, note: note),
+  );
+
   Future<ApiResponse<TodoSettleResult>> settleTodo({required String todoId, required SesoriTodoOutcome outcome}) =>
       _api.settleTodo(
         request: SettleTodoRequest(todoId: todoId, outcome: outcome),

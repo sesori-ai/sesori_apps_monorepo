@@ -49,13 +49,7 @@ class const _SessionDetailMessageListHarness({
   final PromptTurnShapes promptTurnShapes = const PromptTurnShapes(),
   final SessionForkOrigin? forkedFrom,
   final void Function({required String sessionId, required String? sessionTitle})? onOpenForkOrigin,
-  final void Function({
-    required MessageWithParts message,
-    required MessageEditRefusal? refusal,
-    required VoidCallback? onFork,
-  })?
-  onEditMessage,
-  final void Function({required ForkPoint point, required MessageWithParts? ownMessage})? onForkMessage,
+  final void Function({required MessageWithParts message, required MessageEditRefusal? refusal})? onEditMessage,
 }) extends StatefulWidget {
   @override
   State<_SessionDetailMessageListHarness> createState() => _SessionDetailMessageListHarnessState();
@@ -330,7 +324,6 @@ class _SessionDetailMessageListHarnessState() extends State<_SessionDetailMessag
       home: Scaffold(
         body: SessionDetailMessageList(
           onEditMessage: widget.onEditMessage,
-          onForkMessage: widget.onForkMessage,
           forkedFrom: widget.forkedFrom,
           onOpenForkOrigin: widget.onOpenForkOrigin ?? ({required sessionId, required sessionTitle}) {},
           editingMessageId: null,
@@ -8591,60 +8584,31 @@ void main() {
     });
   });
 
-  group("Edit and resend on a follow-up sent mid-turn", () {
-    final messages = [
-      _message(messageId: "opener", role: "user", text: "Fix the build"),
-      _message(messageId: "follow-up", role: "user", text: "Also the tests"),
-    ];
+  testWidgets("Edit and resend on a follow-up sent mid-turn says why it cannot be edited", (tester) async {
+    final refusals = <MessageEditRefusal?>[];
+    await tester.pumpWidget(
+      _SessionDetailMessageListHarness(
+        initialMessages: [
+          _message(messageId: "opener", role: "user", text: "Fix the build"),
+          _message(messageId: "follow-up", role: "user", text: "Also the tests"),
+        ],
+        initialStreamingText: const {},
+        onEditMessage: ({required message, required refusal}) => refusals.add(refusal),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.longPress(find.text("Also the tests"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Edit and resend"));
+    await tester.pumpAndSettle();
 
-    Future<({MessageEditRefusal? refusal, VoidCallback? onFork})> editFollowUp(
-      WidgetTester tester, {
-      required void Function({required ForkPoint point, required MessageWithParts? ownMessage})? onForkMessage,
-    }) async {
-      final edits = <({MessageEditRefusal? refusal, VoidCallback? onFork})>[];
-      await tester.pumpWidget(
-        _SessionDetailMessageListHarness(
-          initialMessages: messages,
-          initialStreamingText: const {},
-          onEditMessage: ({required message, required refusal, required onFork}) =>
-              edits.add((refusal: refusal, onFork: onFork)),
-          onForkMessage: onForkMessage,
-        ),
-      );
-      await tester.pumpAndSettle();
-      await tester.longPress(find.text("Also the tests"));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text("Edit and resend"));
-      await tester.pumpAndSettle();
-      return edits.single;
-    }
-
-    testWidgets("hands its Fork from here to the explanation when the session forks", (tester) async {
-      final forks = <(ForkPoint, String?)>[];
-      final edit = await editFollowUp(
-        tester,
-        onForkMessage: ({required point, required ownMessage}) => forks.add((point, ownMessage?.info.id)),
-      );
-
-      expect(edit.refusal, MessageEditRefusal.sentMidTurn);
-      final onFork = edit.onFork ?? fail("The explanation got no Fork.");
-      onFork();
-      expect(forks, [(const ForkPoint.afterMessage(messageId: "follow-up"), "follow-up")]);
-    });
-
-    testWidgets("hands no Fork when the session does not fork", (tester) async {
-      final edit = await editFollowUp(tester, onForkMessage: null);
-
-      expect(edit.refusal, MessageEditRefusal.sentMidTurn);
-      expect(edit.onFork, isNull);
-    });
+    expect(refusals, [MessageEditRefusal.sentMidTurn]);
   });
 
   testWidgets(
-    "a right-click offers Edit and resend and Fork from here on a prompt, and Fork from here on a reply",
+    "a right-click offers Edit and resend on a prompt and not on a reply",
     (tester) async {
       final edits = <String>[];
-      final forks = <(ForkPoint, String?)>[];
       await tester.pumpWidget(
         PregoInteractionScope(
           mode: PregoInteractionMode.pointer,
@@ -8656,8 +8620,7 @@ void main() {
                 _message(messageId: "reply", role: "assistant", text: "Fixed it"),
               ],
               initialStreamingText: const {},
-              onEditMessage: ({required message, required refusal, required onFork}) => edits.add(message.info.id),
-              onForkMessage: ({required point, required ownMessage}) => forks.add((point, ownMessage?.info.id)),
+              onEditMessage: ({required message, required refusal}) => edits.add(message.info.id),
             ),
           ),
         ),
@@ -8669,23 +8632,13 @@ void main() {
       }
 
       await rightClick("Fix the build");
-      expect(find.text("Fork from here"), findsOneWidget);
       await tester.tap(find.text("Edit and resend"));
       await tester.pumpAndSettle();
       expect(edits, ["prompt"]);
 
-      await rightClick("Fix the build");
-      await tester.tap(find.text("Fork from here"));
-      await tester.pumpAndSettle();
       await rightClick("Fixed it");
+      expect(find.text("Copy"), findsWidgets);
       expect(find.text("Edit and resend"), findsNothing);
-      await tester.tap(find.text("Fork from here"));
-      await tester.pumpAndSettle();
-
-      expect(forks, [
-        (const ForkPoint.beforeMessage(messageId: "prompt"), "prompt"),
-        (const ForkPoint.afterMessage(messageId: "reply"), null),
-      ]);
     },
     variant: const TargetPlatformVariant({TargetPlatform.macOS}),
   );

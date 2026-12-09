@@ -4294,234 +4294,6 @@ abstract class AppLocalizations {
   /// **'Done'**
   String get sessionListPinnedEditDone;
 
-  /// Session menu entry that opens the sheet for merging this session into another session. Kept short so it fits the phone's menu.
-  ///
-  /// In en, this message translates to:
-  /// **'Merge into…'**
-  String get sessionListSendToSession;
-
-  /// Title of the sheet that merges a session into another session.
-  ///
-  /// In en, this message translates to:
-  /// **'Merge into another session'**
-  String get sendSessionTitle;
-
-  /// Label of the merge sheet's row that shows the session to merge into.
-  ///
-  /// In en, this message translates to:
-  /// **'Into'**
-  String get sendSessionTo;
-
-  /// Shown in the merge sheet's Into row before a session is chosen.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose a session'**
-  String get sendSessionChooseTarget;
-
-  /// Switch in the merge sheet: whether the merged session is archived once the merge succeeds.
-  ///
-  /// In en, this message translates to:
-  /// **'Archive this session after merging'**
-  String get sendSessionArchiveAfter;
-
-  /// Button that merges the session into the chosen one.
-  ///
-  /// In en, this message translates to:
-  /// **'Merge'**
-  String get sendSessionSend;
-
-  /// Title of the sheet that picks the session to merge into.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose a session'**
-  String get sessionPickerTitle;
-
-  /// Hint in the session picker's search field.
-  ///
-  /// In en, this message translates to:
-  /// **'Search sessions'**
-  String get sessionPickerSearchHint;
-
-  /// Shown as the session picker's list when no session matches the search.
-  ///
-  /// In en, this message translates to:
-  /// **'No sessions match'**
-  String get sessionPickerNoMatches;
-
-  /// Under a session in the session picker: it is working now, and a merge joins the running turn.
-  ///
-  /// In en, this message translates to:
-  /// **'Running'**
-  String get sessionPickerRunning;
-
-  /// Under a session in the session picker: it is working now, and its harness stops the running turn to take a merge.
-  ///
-  /// In en, this message translates to:
-  /// **'Running: merging stops its current turn'**
-  String get sessionPickerRunningStopsTurn;
-
-  /// Alert when the user tries to merge a session that is still working. {source} is the session's title.
-  ///
-  /// In en, this message translates to:
-  /// **'“{source}” is still working. Merge it when it finishes.'**
-  String sendSessionSourceBusy(String source);
-
-  /// Action on the still-working alert that stops the session.
-  ///
-  /// In en, this message translates to:
-  /// **'Stop'**
-  String get sendSessionStop;
-
-  /// Error alert when stopping the session from the still-working alert failed.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t stop “{source}”'**
-  String sendSessionStopFailed(String source);
-
-  /// Alert while a merge runs. {source} is the merged session's title, {target} the receiving session's.
-  ///
-  /// In en, this message translates to:
-  /// **'Merging into “{target}”. “{source}” is writing a summary first.'**
-  String sendSessionSending(String source, String target);
-
-  /// Alert when a merge succeeded. {target} is the receiving session's title.
-  ///
-  /// In en, this message translates to:
-  /// **'Merged into “{target}”'**
-  String sendSessionSent(String target);
-
-  /// Alert when a merge succeeded and the merged session was archived, as the merge sheet's switch asked. {target} is the receiving session's title, {source} the merged session's.
-  ///
-  /// In en, this message translates to:
-  /// **'Merged into “{target}”. Archived “{source}”.'**
-  String sendSessionSentArchived(String target, String source);
-
-  /// Action on the merged alert that opens the receiving session.
-  ///
-  /// In en, this message translates to:
-  /// **'Open'**
-  String get sendSessionOpen;
-
-  /// Alert when the computer's Sesori Bridge is too old to merge sessions.
-  ///
-  /// In en, this message translates to:
-  /// **'Update Sesori on this computer to merge sessions.'**
-  String get sendSessionUnsupported;
-
-  /// Alert when the computer's answer to a merge was lost, so the app cannot tell whether it arrived.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t confirm the merge. Check “{target}”.'**
-  String sendSessionUnconfirmed(String target);
-
-  /// Error alert when a merge failed for a reason with no more specific copy.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t merge “{source}”'**
-  String sendSessionFailed(String source);
-
-  /// Error alert when the bridge refused a merge into the same session.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t merge: a session can\'t be merged into itself.'**
-  String get sendSessionFailedSameSession;
-
-  /// Error alert when the merged session was archived.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t merge: “{source}” is archived.'**
-  String sendSessionFailedSourceArchived(String source);
-
-  /// Error alert when the receiving session was archived.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t merge: “{target}” is archived.'**
-  String sendSessionFailedTargetArchived(String target);
-
-  /// Error alert when the merged session belongs to a sub-agent, which cannot be merged.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t merge: “{source}” is a sub-agent\'s session.'**
-  String sendSessionFailedSourceNotRoot(String source);
-
-  /// Error alert when the merged session started working before the bridge could merge it.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t merge: “{source}” is still working.'**
-  String sendSessionFailedSourceBusy(String source);
-
-  /// Error alert when the merged session has a pending question or permission.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t merge: “{source}” is waiting for your answer.'**
-  String sendSessionFailedSourceAwaitingInput(String source);
-
-  /// Error alert when the merged session's harness could not be reached or refused the summary request.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t merge: “{source}” didn\'t respond.'**
-  String sendSessionFailedSourceUnavailable(String source);
-
-  /// Error alert when the merged session's harness no longer offers the model, agent or variant that session last used, so it refused the summary request.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t merge: “{source}” uses a model or setting that\'s no longer available. Send it a message with another model, then try again.'**
-  String sendSessionFailedSourceOptionsUnavailable(String source);
-
-  /// Error alert when the merged session has no conversation yet.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t merge: “{source}” has nothing to merge yet.'**
-  String sendSessionFailedSourceEmpty(String source);
-
-  /// Error alert when the summary turn was stopped before it finished.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t merge: the summary was stopped.'**
-  String get sendSessionFailedSummaryStopped;
-
-  /// Error alert when the summary turn ended with an error.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t merge: the summary failed.'**
-  String get sendSessionFailedSummaryFailed;
-
-  /// Error alert when the summary turn did not finish in time.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t merge: the summary took too long.'**
-  String get sendSessionFailedSummaryTimedOut;
-
-  /// Error alert when the summary turn finished without any text.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t merge: the summary came back empty.'**
-  String get sendSessionFailedSummaryMissing;
-
-  /// Error alert when the bridge could not read the merged session's conversation.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t merge: “{source}”\'s conversation couldn\'t be read.'**
-  String sendSessionFailedTranscriptUnavailable(String source);
-
-  /// Error alert when the receiving session's harness refused the prompt without a reason.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t merge: “{target}” didn\'t accept it.'**
-  String sendSessionFailedTargetRefused(String target);
-
-  /// Error alert when the receiving session's harness refused the prompt. {reason} is the harness's own reason.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t merge: {reason}'**
-  String sendSessionFailedTargetRefusedReason(String reason);
-
-  /// Error alert when the receiving session's harness no longer offers the model, agent or variant that session last used, so it refused the prompt.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t merge: “{target}” uses a model or setting that\'s no longer available. Send it a message with another model, then try again.'**
-  String sendSessionFailedTargetOptionsUnavailable(String target);
-
   /// Extra line of the delete question when the session being deleted is pinned.
   ///
   /// In en, this message translates to:
@@ -6088,12 +5860,6 @@ abstract class AppLocalizations {
   /// **'It was sent while the agent was working, so it joined that turn. Edit the message that started the turn instead.'**
   String get sessionDetailEditMidTurnBody;
 
-  /// Explains why a message sent mid-turn cannot be edited, in a session that can fork, where the explanation also offers Fork from here.
-  ///
-  /// In en, this message translates to:
-  /// **'It was sent while the agent was working, so it joined that turn. Edit the message that started the turn instead, or fork from here to send it again in a new session.'**
-  String get sessionDetailEditMidTurnForkBody;
-
   /// Quiet line above the oldest message of a session forked from another one; tapping it goes back to that session.
   ///
   /// In en, this message translates to:
@@ -6177,78 +5943,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 attachment couldn\'t be brought back} other{{count} attachments couldn\'t be brought back}}'**
   String sessionDetailEditBannerLeftOut(int count);
-
-  /// Transcript message menu entry that starts a new session holding the conversation up to this message. On the user's own message the fork starts just before it, with the message waiting in the new session's composer.
-  ///
-  /// In en, this message translates to:
-  /// **'Fork from here'**
-  String get sessionDetailForkFromHere;
-
-  /// Session menu entry that starts a new session holding this session's conversation through its latest finished reply.
-  ///
-  /// In en, this message translates to:
-  /// **'Fork'**
-  String get sessionListFork;
-
-  /// Alert shown while the computer makes a fork, when it takes longer than a moment.
-  ///
-  /// In en, this message translates to:
-  /// **'Forking…'**
-  String get sessionForkForking;
-
-  /// Alert shown when Fork in the session menu found no finished reply to keep.
-  ///
-  /// In en, this message translates to:
-  /// **'Nothing to fork yet'**
-  String get sessionForkNothingToFork;
-
-  /// Line under the Nothing to fork yet alert.
-  ///
-  /// In en, this message translates to:
-  /// **'The session hasn\'t finished a reply yet.'**
-  String get sessionForkNothingToForkBody;
-
-  /// Alert title shown when the computer refused a fork. Its line is the computer's reason, or the generic line.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t fork this session'**
-  String get sessionForkRefused;
-
-  /// Line of the refused-fork alert when the computer gave no reason.
-  ///
-  /// In en, this message translates to:
-  /// **'The session didn\'t accept the fork. Nothing changed.'**
-  String get sessionForkRefusedBody;
-
-  /// Alert shown when the computer's answer to a fork never arrived, so the fork may exist.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t confirm the fork. Check your session list before trying again.'**
-  String get sessionForkFailed;
-
-  /// Title of the prompt shown when an archived session's worktree was removed and nothing kept where it stood, before forking it.
-  ///
-  /// In en, this message translates to:
-  /// **'This session\'s worktree is gone'**
-  String get sessionForkWorktreeMissingTitle;
-
-  /// Body of the prompt shown before forking an archived session whose worktree is gone.
-  ///
-  /// In en, this message translates to:
-  /// **'Its earlier work can\'t be restored. The fork can start in a new worktree from where this session began.'**
-  String get sessionForkWorktreeMissingBody;
-
-  /// Button of the missing-worktree prompt that forks the session into a new worktree from where it began.
-  ///
-  /// In en, this message translates to:
-  /// **'Create new worktree'**
-  String get sessionForkWorktreeMissingCreate;
-
-  /// Button of the missing-worktree prompt that leaves the session unforked.
-  ///
-  /// In en, this message translates to:
-  /// **'Cancel'**
-  String get sessionForkCancel;
 
   /// Confirmation shown after Copy in a transcript message's menu copied the message, or the text selected in it.
   ///
@@ -8944,23 +8638,65 @@ abstract class AppLocalizations {
   /// **'Page actions'**
   String get questionPageActions;
 
-  /// Menu item on an agent's question page that closes it without answering and tells the agent so.
+  /// Menu item on a question page that closes it without answering and tells whoever asked (an agent or Sesori) so.
   ///
   /// In en, this message translates to:
-  /// **'Dismiss page'**
+  /// **'Reject page'**
   String get questionPageDismiss;
 
-  /// Title of the confirmation shown when the user taps Dismiss page on a question page where they have already picked or written something. Dismissing tells the agent the page was closed and discards those picks.
+  /// Title of the confirmation shown when the user taps Reject page on a question page where they have already picked or written something. Rejecting tells whoever asked that the page was turned down and discards those picks.
   ///
   /// In en, this message translates to:
-  /// **'Dismiss without sending your answers?'**
+  /// **'Reject without sending your answers?'**
   String get questionPageDismissConfirmTitle;
 
-  /// Destructive button of the dismiss confirmation on a question page. It closes the page without answering and tells the agent so.
+  /// Destructive button of the reject confirmation on a question page. It closes the page without answering and tells whoever asked so.
   ///
   /// In en, this message translates to:
-  /// **'Dismiss'**
+  /// **'Reject'**
   String get questionPageDismissConfirmAction;
+
+  /// Title of the sheet shown when the user taps Reject page on one of Sesori's question pages and has not picked or written anything yet. The sheet has an optional note for Sesori.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject this page?'**
+  String get questionPageRejectTitle;
+
+  /// Label of the optional note field in the sheet that rejects one of Sesori's question pages. 'Sesori' is the product name.
+  ///
+  /// In en, this message translates to:
+  /// **'Note for Sesori (optional)'**
+  String get questionPageRejectNoteLabel;
+
+  /// Hint inside the optional note field of the sheet that rejects one of Sesori's question pages.
+  ///
+  /// In en, this message translates to:
+  /// **'Why not, or what to do instead'**
+  String get questionPageRejectNoteHint;
+
+  /// Error under the note field of the reject sheet when the note is longer than the bridge accepts.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the note to {max} characters or fewer ({length} now)'**
+  String questionPageRejectNoteTooLong(int max, int length);
+
+  /// Title of the sheet that shows in full why Sesori took a question page back. 'Sesori' is the product name.
+  ///
+  /// In en, this message translates to:
+  /// **'Withdrawn by Sesori'**
+  String get questionPageWithdrawnTitle;
+
+  /// Closes the sheet that shows a settled question page's full rejection note or withdrawal reason.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get questionPageOutcomeClose;
+
+  /// How a question page settled when Sesori took it back before the user answered. 'Sesori' is the product name; the placeholder is Sesori's short reason.
+  ///
+  /// In en, this message translates to:
+  /// **'Withdrawn by Sesori · {reason}'**
+  String questionPageWithdrawn(String reason);
 
   /// Button of the dismiss confirmation on a question page that keeps the page open with everything the user entered.
   ///
@@ -9034,10 +8770,16 @@ abstract class AppLocalizations {
   /// **'Answered on another device'**
   String get questionPageAnsweredElsewhere;
 
+  /// How a question page reads when the bridge refused a submit or reject because the page had already been answered, rejected or withdrawn elsewhere, before the app learns which.
+  ///
+  /// In en, this message translates to:
+  /// **'Closed on another device'**
+  String get questionPageClosedElsewhere;
+
   /// No description provided for @questionPageDismissed.
   ///
   /// In en, this message translates to:
-  /// **'Dismissed'**
+  /// **'Rejected'**
   String get questionPageDismissed;
 
   /// No description provided for @questionPageMissing.
@@ -9139,8 +8881,20 @@ abstract class AppLocalizations {
   /// No description provided for @questionPageDismissFailed.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t dismiss the page. Try again.'**
+  /// **'Couldn\'t reject the page. Try again.'**
   String get questionPageDismissFailed;
+
+  /// Shown when sending a question page's answers failed and the page also changed meanwhile; the page now shows the new version with the answers kept.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t send your answers, and this page was updated. Check them before you send.'**
+  String get questionPageSubmitFailedChanged;
+
+  /// Shown when rejecting a question page failed and the page also changed meanwhile; the page now shows the new version.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reject the page, and it was updated. Check it before you try again.'**
+  String get questionPageDismissFailedChanged;
 
   /// No description provided for @questionPageUnknownResult.
   ///
@@ -9151,7 +8905,7 @@ abstract class AppLocalizations {
   /// No description provided for @questionPageChanged.
   ///
   /// In en, this message translates to:
-  /// **'Sesori updated this page while you had it open. Your answers are kept; check them and send again.'**
+  /// **'This page was updated. Your answers are kept; check them before you send.'**
   String get questionPageChanged;
 
   /// No description provided for @questionPageImageUnavailable.
@@ -9741,6 +9495,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'from {agent}'**
   String sesoriQuestionFrom(String agent);
+
+  /// Mark on a waiting question card whose page Sesori changed after filing it.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated'**
+  String get sesoriQuestionUpdated;
 
   /// No description provided for @sesoriQuestionCount.
   ///

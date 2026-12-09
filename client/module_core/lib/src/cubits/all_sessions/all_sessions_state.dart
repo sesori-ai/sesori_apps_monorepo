@@ -26,8 +26,8 @@ sealed class AllSessionsRow with _$AllSessionsRow {
     required bool isInterrupted,
     required int backgroundTaskCount,
 
-    /// A send of the session into another, while it lasts: this app's own,
-    /// or one the bridge reports from any device.
+    /// A send of the session into another, while the bridge reports it,
+    /// whichever device started it.
     required SessionSending? sending,
 
     /// What the row says about Sesori waking the session again by itself.
