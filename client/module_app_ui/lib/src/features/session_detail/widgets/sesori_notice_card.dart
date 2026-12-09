@@ -249,7 +249,8 @@ Widget? sesoriNoticeRow({
     SesoriNoticeTodoQuestion(:final todoId, :final todoTitle, :final question) => card(
       icon: TablerRegular.help,
       title: loc.sesoriNoticeTodoQuestion(markdownLinePlainText(line: todoTitle)),
-      body: question,
+      // The wire's question is the user's optional refine note.
+      body: question.trim().isEmpty ? null : question,
       onTap: actions == null ? null : () => actions.openTodo(todoId: todoId),
     ),
     SesoriNoticeAgentMessage() ||

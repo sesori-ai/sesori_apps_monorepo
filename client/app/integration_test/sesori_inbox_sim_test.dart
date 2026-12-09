@@ -84,13 +84,12 @@ void main() {
       await _pumpUntil(tester, () => _shows(row), "the open To-dos");
       await _step("todos");
       await tester.tap(row);
-      final cantDo = find.byKey(const Key("sesori-todo-cant-$_todo"));
-      await _pumpUntil(tester, () => _shows(cantDo), "the To-do");
-      await tester.tap(cantDo);
-      await _pumpUntil(tester, () => _shows(find.byKey(const Key("sesori-cant-do-send"))), "the Can't do sheet");
-      await tester.tap(find.byKey(const Key("sesori-cant-do-send")));
+      final refine = find.byKey(const Key("sesori-todo-refine-$_todo"));
+      await _pumpUntil(tester, () => _shows(refine), "the To-do");
+      await _step("todo");
+      await tester.enterText(find.byKey(const Key("sesori-todo-note")), "Which zone holds the blog?");
       await tester.pump(const Duration(milliseconds: 500));
-      await _step("cant-do-needs-note");
+      await _step("todo-note");
     },
     skip: !sesoriTestMode || _email.isEmpty || _password.isEmpty,
   );

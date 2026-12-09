@@ -422,7 +422,7 @@ void main() {
     await tester.tap(find.byKey(const Key("sesori-todo-dns")));
     await tester.pumpAndSettle();
     expect(find.descendant(of: panel, matching: find.byType(SesoriTodoPage)).hitTestable(), findsOneWidget);
-    expect(find.text("Asked · Which zone?"), findsOneWidget);
+    expect(find.text("Refine · Which zone?"), findsOneWidget);
     expect(chatWidth(tester), 800, reason: "the chat stays beside it");
 
     // From the chat, with the To-do already open, it stays the one page over the list.
@@ -463,7 +463,8 @@ void main() {
     await pumpPage(tester, width: 600);
     await tester.tap(find.byKey(const Key("asked-about-dns")));
     await tester.pumpAndSettle();
-    expect(find.byType(SesoriTodoDetail).hitTestable(), findsOneWidget);
+    expect(find.byType(SesoriTodoDetail), findsOneWidget);
+    expect(find.text("Add a DNS record").hitTestable(), findsOneWidget);
     expect(find.byType(SesoriTodoPage), findsNothing, reason: "not in the hidden panel");
   });
 

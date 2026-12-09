@@ -1574,7 +1574,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String sesoriNoticeTodoQuestion(String title) {
-    return 'You asked about “$title”';
+    return 'You sent “$title” back to refine';
   }
 
   @override
@@ -5651,46 +5651,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriTodoDone => 'Done';
 
   @override
-  String get sesoriTodoCantDo => 'Can\'t do';
+  String get sesoriTodoReject => 'Reject';
 
   @override
-  String get sesoriTodoCantDoTitle => 'Can\'t do this?';
+  String get sesoriTodoRefine => 'Refine';
 
   @override
-  String get sesoriTodoCantDoLabel => 'Why not?';
+  String get sesoriTodoNoteLabel => 'Note (optional)';
 
   @override
-  String get sesoriTodoCantDoHint => 'The agent reads this to plan around it';
+  String get sesoriTodoNoteHint => 'Anything Sesori should know, or what should change';
 
   @override
-  String get sesoriTodoCantDoNoteRequired => 'Tell the agent why, so it can plan around it.';
-
-  @override
-  String get sesoriTodoSheetSend => 'Send';
-
-  @override
-  String get sesoriTodoSheetCancel => 'Cancel';
+  String get sesoriTodoNoteHelp => 'Each button sends your note. Refine sends the To-do back to Sesori to change it.';
 
   @override
   String get sesoriTodoTitle => 'To-do';
 
   @override
   String get sesoriTodosHistory => 'Closed';
-
-  @override
-  String get sesoriTodoAsk => 'Ask';
-
-  @override
-  String get sesoriTodoAskTitle => 'Ask Sesori about this';
-
-  @override
-  String get sesoriTodoAskLabel => 'Your question';
-
-  @override
-  String get sesoriTodoAskHint => 'Sesori answers by updating the To-do';
-
-  @override
-  String get sesoriTodoAskRequired => 'Write your question first.';
 
   @override
   String get sesoriTodoAlreadyClosed => 'This To-do is already closed.';
@@ -5711,15 +5690,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriLinkCantOpen => 'This link can\'t be opened';
 
   @override
-  String get sesoriTodoAskedTag => 'Asked';
+  String get sesoriTodoRefiningTag => 'Refining';
+
+  @override
+  String get sesoriTodoRefineSent => 'You asked Sesori to refine this';
+
+  @override
+  String sesoriTodoRefineSentNote(String note) {
+    return 'Refine · $note';
+  }
 
   @override
   String get sesoriTodoUpdatedTag => 'Updated';
-
-  @override
-  String sesoriTodoAsked(String question) {
-    return 'Asked · $question';
-  }
 
   @override
   String get sesoriTodoAnsweredNoReply => 'Sesori updated the To-do.';
@@ -5733,8 +5715,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String sesoriTodoOutcomeCantDo(String note) {
-    return 'Can\'t do · $note';
+  String get sesoriTodoOutcomeRejected => 'Rejected';
+
+  @override
+  String sesoriTodoOutcomeRejectedNote(String note) {
+    return 'Rejected · $note';
   }
 
   @override

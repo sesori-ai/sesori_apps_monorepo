@@ -672,7 +672,9 @@ class _RejectSheetState() extends State<_RejectSheet> {
           label: loc.questionPageRejectNoteLabel,
           hintText: loc.questionPageRejectNoteHint,
           textCapitalization: TextCapitalization.sentences,
-          textInputAction: TextInputAction.done,
+          // A note can take a few lines; Return adds one.
+          minLines: 2,
+          maxLines: 6,
           validator: (value) => switch ((value ?? "").trim().length) {
             final length when length > maxRejectNoteLength => loc.questionPageRejectNoteTooLong(
               maxRejectNoteLength,
@@ -680,7 +682,6 @@ class _RejectSheetState() extends State<_RejectSheet> {
             ),
             _ => null,
           },
-          onSubmitted: (_) => _reject(),
         ),
       ),
     );

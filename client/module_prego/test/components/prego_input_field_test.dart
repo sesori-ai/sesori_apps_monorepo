@@ -124,5 +124,49 @@ void main() {
       final field = tester.widget<TextField>(find.byType(TextField));
       expect(field.enabled, isFalse);
     });
+
+    double radiusOf(WidgetTester tester) {
+      final border = tester.widget<TextField>(find.byType(TextField)).decoration?.enabledBorder;
+      if (border is! OutlineInputBorder) throw StateError("no outline border");
+      return border.borderRadius.topLeft.x;
+    }
+
+    testWidgets("a one-line field is a pill under a finger and a rounded rectangle under a pointer", (tester) async {
+      await tester.pumpWidget(_harness(PregoInputField(controller: controller, label: "Name")));
+      expect(radiusOf(tester), PregoRadius.full);
+
+      await tester.pumpWidget(
+        _harness(
+          PregoInteractionScope(
+            mode: PregoInteractionMode.pointer,
+            child: PregoInputField(controller: controller, label: "Name"),
+          ),
+        ),
+      );
+      expect(radiusOf(tester), PregoRadius.md);
+    });
+
+    testWidgets("a multi-line field is a rounded rectangle that grows with its text", (tester) async {
+      await tester.pumpWidget(
+        _harness(PregoInputField(controller: controller, label: null, minLines: 2, maxLines: 6)),
+      );
+      expect(radiusOf(tester), PregoRadius.lg);
+      final field = tester.widget<TextField>(find.byType(TextField));
+      expect((field.minLines, field.maxLines, field.keyboardType), (2, 6, TextInputType.multiline));
+      final empty = tester.getSize(find.byType(TextField)).height;
+
+      await tester.enterText(find.byType(TextFormField), "one\ntwo\nthree\nfour");
+      await tester.pump();
+      expect(tester.getSize(find.byType(TextField)).height, greaterThan(empty));
+    });
+
+    testWidgets("a field without a label shows none", (tester) async {
+      await tester.pumpWidget(_harness(PregoInputField(controller: controller, label: null, hintText: "Note")));
+      expect(
+        tester.getTopLeft(find.byType(TextField)),
+        tester.getTopLeft(find.byType(PregoInputField)),
+        reason: "nothing sits above the field",
+      );
+    });
   });
 }

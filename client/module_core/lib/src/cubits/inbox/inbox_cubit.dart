@@ -134,15 +134,20 @@ class InboxCubit({
     unawaited(_load());
   }
 
-  /// Marks To-do [todoId] done.
-  Future<TodoOutcomeResult> markDone({required String todoId}) =>
-      _settle(todoId: todoId, outcome: const SesoriTodoOutcome.done(note: null), kind: TodoOutcomeKind.done);
-
-  /// Tells Sesori the user can't do To-do [todoId], and why.
-  Future<TodoOutcomeResult> cantDo({required String todoId, required String note}) => _settle(
+  /// Marks To-do [todoId] done, with the user's optional [note]; a blank one
+  /// is none.
+  Future<TodoOutcomeResult> markDone({required String todoId, required String note}) => _settle(
     todoId: todoId,
-    outcome: SesoriTodoOutcome.cantDo(note: note),
-    kind: TodoOutcomeKind.cantDo,
+    outcome: SesoriTodoOutcome.done(note: note.trim().isEmpty ? null : note.trim()),
+    kind: TodoOutcomeKind.done,
+  );
+
+  /// Tells Sesori the user rejected To-do [todoId], with their optional
+  /// [note], empty when they left none. The wire still calls it "can't do".
+  Future<TodoOutcomeResult> reject({required String todoId, required String note}) => _settle(
+    todoId: todoId,
+    outcome: SesoriTodoOutcome.cantDo(note: note.trim()),
+    kind: TodoOutcomeKind.reject,
   );
 
   Future<TodoOutcomeResult> _settle({
@@ -227,19 +232,43 @@ class InboxCubit({
     return TodoOutcomeResult.failed;
   }
 
-  /// Asks Sesori [question] about the open To-do [todoId]. It replaces any
-  /// earlier question and its answer, and the To-do stays open.
-  Future<TodoAskResult> askTodo({required String todoId, required String question}) async {
+  /// Sends the open To-do [todoId] back to Sesori to refine, with the
+  /// user's optional [note], empty when they left none. It replaces any
+  /// earlier request and its answer, and the To-do stays open. The wire still
+  /// calls it a question.
+  Future<TodoRefineResult> refine({required String todoId, required String note}) async {
+    final current = state;
+    if (current is! InboxLoaded || current.todoOutcomes[todoId] is InboxSending) return TodoRefineResult.failed;
+    emit(
+      current.copyWith(
+        todoOutcomes: {
+          ...current.todoOutcomes,
+          todoId: const InboxSending(choice: TodoOutcomeKind.refine),
+        },
+      ),
+    );
+    final question = note.trim();
     final response = await _inboxRepository.askTodo(todoId: todoId, question: question);
-    if (isClosed) return TodoAskResult.failed;
+    if (isClosed) return TodoRefineResult.failed;
     final result = switch (response) {
-      SuccessResponse(data: TodoSettleAccepted()) => TodoAskResult.asked,
-      SuccessResponse(data: TodoSettleAlreadySettled()) => TodoAskResult.settled,
-      SuccessResponse(data: TodoSettleUnknown()) => TodoAskResult.failed,
-      ErrorResponse() => TodoAskResult.failed,
+      SuccessResponse(data: TodoSettleAccepted()) => TodoRefineResult.sent,
+      SuccessResponse(data: TodoSettleAlreadySettled()) => TodoRefineResult.settled,
+      SuccessResponse(data: TodoSettleUnknown()) => TodoRefineResult.failed,
+      ErrorResponse() => TodoRefineResult.failed,
     };
+    _update(
+      change: (loaded) => loaded.copyWith(
+        todoOutcomes: switch (result) {
+          TodoRefineResult.failed => {
+            ...loaded.todoOutcomes,
+            todoId: const InboxSendFailed(choice: TodoOutcomeKind.refine),
+          },
+          TodoRefineResult.sent || TodoRefineResult.settled => _without(map: loaded.todoOutcomes, id: todoId),
+        },
+      ),
+    );
     switch (result) {
-      case TodoAskResult.asked:
+      case TodoRefineResult.sent:
         final askedAt = DateTime.now().millisecondsSinceEpoch;
         _update(
           change: (loaded) => loaded.copyWith(
@@ -258,13 +287,13 @@ class InboxCubit({
             ],
           ),
         );
-      case TodoAskResult.settled:
-        logi("Sesori's To-do $todoId was settled before the user's question reached it");
-      case TodoAskResult.failed:
+      case TodoRefineResult.settled:
+        logi("Sesori's To-do $todoId was settled before the user's refine request reached it");
+      case TodoRefineResult.failed:
         if (response case ErrorResponse(:final error)) {
-          logw("Could not ask about Sesori's To-do $todoId", error);
+          logw("Could not send Sesori's To-do $todoId back to refine", error);
         } else {
-          logw("Asking about Sesori's To-do $todoId got a result this app doesn't know");
+          logw("Sending Sesori's To-do $todoId back to refine got a result this app doesn't know");
         }
     }
     unawaited(_load());

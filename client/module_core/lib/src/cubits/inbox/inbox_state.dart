@@ -57,9 +57,16 @@ sealed class InboxSend<T> with _$InboxSend<T> {
   const factory changed({required T choice}) = InboxSendChanged<T>;
 }
 
+/// What the user did with a To-do. Done and reject close it; refine sends it
+/// back to Sesori to change, and it stays open.
 enum TodoOutcomeKind() {
   done,
-  cantDo,
+
+  /// Sent on the wire as "can't do".
+  reject,
+
+  /// Sent on the wire as a question about the To-do.
+  refine,
 }
 
 /// What came of sending a To-do's outcome.
@@ -76,16 +83,16 @@ enum TodoOutcomeResult() {
   failed,
 }
 
-/// What came of asking Sesori about a To-do.
-enum TodoAskResult() {
-  /// Sesori has the question.
-  asked,
+/// What came of sending a To-do back to Sesori to refine.
+enum TodoRefineResult() {
+  /// Sesori has the request.
+  sent,
 
-  /// The To-do was settled before the question reached the computer, so it
-  /// was not asked.
+  /// The To-do was settled before the request reached the computer, so it
+  /// was not sent.
   settled,
 
   /// The computer could not be reached, or answered in a way this app
-  /// doesn't know.
+  /// doesn't know; the To-do is marked failed.
   failed,
 }

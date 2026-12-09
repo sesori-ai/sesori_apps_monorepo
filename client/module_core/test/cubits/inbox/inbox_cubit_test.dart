@@ -350,7 +350,8 @@ void main() {
       final cubit = createCubit();
       await pumpEventQueue();
 
-      expect(await cubit.markDone(todoId: "high"), TodoOutcomeResult.sent);
+      // A blank note is none.
+      expect(await cubit.markDone(todoId: "high", note: " \n"), TodoOutcomeResult.sent);
 
       final loaded = cubit.state as InboxLoaded;
       expect(loaded.openTodos, [_whenever]);
@@ -366,7 +367,7 @@ void main() {
       final cubit = createCubit();
       await pumpEventQueue();
 
-      final done = cubit.markDone(todoId: "high");
+      final done = cubit.markDone(todoId: "high", note: "");
       inboxes["main"] = SesoriInbox(
         pages: const [],
         todos: [
@@ -383,7 +384,7 @@ void main() {
       expect(loaded.settledTodos.where((todo) => todo.id == "high"), hasLength(1));
     });
 
-    test("Can't do sends the note, and a failure keeps the To-do with its failure", () async {
+    test("Reject sends the trimmed note as can't do, and a failure keeps the To-do with its failure", () async {
       when(
         () => inboxRepository.settleTodo(
           todoId: "high",
@@ -393,7 +394,7 @@ void main() {
       final cubit = createCubit();
       await pumpEventQueue();
 
-      expect(await cubit.cantDo(todoId: "high", note: "No card"), TodoOutcomeResult.failed);
+      expect(await cubit.reject(todoId: "high", note: "  No card\n"), TodoOutcomeResult.failed);
       await pumpEventQueue();
 
       verify(
@@ -404,7 +405,7 @@ void main() {
       ).called(1);
       final loaded = cubit.state as InboxLoaded;
       expect(loaded.openTodos, contains(_high));
-      expect(loaded.todoOutcomes, {"high": const InboxSendFailed(choice: TodoOutcomeKind.cantDo)});
+      expect(loaded.todoOutcomes, {"high": const InboxSendFailed(choice: TodoOutcomeKind.reject)});
     });
 
     test("an already settled To-do reports it, and shows how it closed once reloaded", () async {
@@ -427,7 +428,7 @@ void main() {
       final cubit = createCubit();
       await pumpEventQueue();
 
-      expect(await cubit.cantDo(todoId: "high", note: "Done elsewhere"), TodoOutcomeResult.alreadySettled);
+      expect(await cubit.reject(todoId: "high", note: ""), TodoOutcomeResult.alreadySettled);
 
       final loaded = cubit.state as InboxLoaded;
       expect(loaded.openTodos, [_whenever]);
@@ -438,7 +439,24 @@ void main() {
       expect(loaded.todoOutcomes, isEmpty);
     });
 
-    test("Ask shows the question on the open To-do once the bridge takes it", () async {
+    test("Done sends its note, trimmed", () async {
+      when(
+        () => inboxRepository.settleTodo(
+          todoId: "high",
+          outcome: const SesoriTodoOutcome.done(note: "Paid"),
+        ),
+      ).thenAnswer((_) async => ApiResponse.success(const TodoSettleResult.accepted()));
+      final cubit = createCubit();
+      await pumpEventQueue();
+
+      expect(await cubit.markDone(todoId: "high", note: " Paid "), TodoOutcomeResult.sent);
+      expect(
+        (cubit.state as InboxLoaded).todoById(id: "high")?.state,
+        isA<SesoriInboxTodoDone>().having((state) => state.note, "note", "Paid"),
+      );
+    });
+
+    test("Refine shows the request on the open To-do once the bridge takes it", () async {
       final reload = Completer<ApiResponse<SesoriInbox>>();
       var calls = 0;
       when(() => inboxRepository.loadInbox(profileId: "main")).thenAnswer((_) {
@@ -451,13 +469,28 @@ void main() {
       final cubit = createCubit();
       await pumpEventQueue();
 
-      expect(await cubit.askTodo(todoId: "high", question: "Which card?"), TodoAskResult.asked);
+      final refined = cubit.refine(todoId: "high", note: " Which card? ");
+      expect((cubit.state as InboxLoaded).todoOutcomes, {"high": const InboxSending(choice: TodoOutcomeKind.refine)});
+      expect(await refined, TodoRefineResult.sent);
+      expect((cubit.state as InboxLoaded).todoOutcomes, isEmpty);
 
       final high = (cubit.state as InboxLoaded).openTodos.firstWhere((todo) => todo.id == "high");
       expect(high.question, isA<SesoriInboxTodoQuestionAsked>().having((q) => q.question, "question", "Which card?"));
     });
 
-    test("Ask whose reload brought Sesori's answer first keeps the answer", () async {
+    test("Refine sends an empty note when the user left none", () async {
+      when(
+        () => inboxRepository.askTodo(todoId: "high", question: ""),
+      ).thenAnswer((_) async => ApiResponse.success(const TodoSettleResult.accepted()));
+      final cubit = createCubit();
+      await pumpEventQueue();
+
+      expect(await cubit.refine(todoId: "high", note: "  "), TodoRefineResult.sent);
+      final high = (cubit.state as InboxLoaded).openTodos.firstWhere((todo) => todo.id == "high");
+      expect(high.question, isA<SesoriInboxTodoQuestionAsked>().having((q) => q.question, "question", ""));
+    });
+
+    test("Refine whose reload brought Sesori's answer first keeps the answer", () async {
       final ask = Completer<ApiResponse<TodoSettleResult>>();
       when(
         () => inboxRepository.askTodo(todoId: "high", question: "Which card?"),
@@ -465,7 +498,7 @@ void main() {
       final cubit = createCubit();
       await pumpEventQueue();
 
-      final asked = cubit.askTodo(todoId: "high", question: "Which card?");
+      final asked = cubit.refine(todoId: "high", note: "Which card?");
       const answer = SesoriInboxTodoQuestion.answered(
         question: "Which card?",
         askedAt: 3,
@@ -483,12 +516,12 @@ void main() {
       await pumpEventQueue();
       ask.complete(ApiResponse.success(const TodoSettleResult.accepted()));
 
-      expect(await asked, TodoAskResult.asked);
+      expect(await asked, TodoRefineResult.sent);
       final high = (cubit.state as InboxLoaded).openTodos.firstWhere((todo) => todo.id == "high");
       expect(high.question, answer);
     });
 
-    test("Ask on a To-do settled meanwhile reports it settled, and a failure reports it failed", () async {
+    test("Refine on a To-do settled meanwhile reports it settled, and a failure marks it failed", () async {
       when(
         () => inboxRepository.askTodo(
           todoId: "high",
@@ -504,10 +537,12 @@ void main() {
       final cubit = createCubit();
       await pumpEventQueue();
 
-      expect(await cubit.askTodo(todoId: "high", question: "Why?"), TodoAskResult.settled);
-      expect(await cubit.askTodo(todoId: "whenever", question: "Why?"), TodoAskResult.failed);
+      expect(await cubit.refine(todoId: "high", note: "Why?"), TodoRefineResult.settled);
+      expect(await cubit.refine(todoId: "whenever", note: "Why?"), TodoRefineResult.failed);
       await pumpEventQueue();
-      expect((cubit.state as InboxLoaded).openTodos.every((todo) => todo.question == null), isTrue);
+      final loaded = cubit.state as InboxLoaded;
+      expect(loaded.openTodos.every((todo) => todo.question == null), isTrue);
+      expect(loaded.todoOutcomes, {"whenever": const InboxSendFailed(choice: TodoOutcomeKind.refine)});
     });
   });
 }

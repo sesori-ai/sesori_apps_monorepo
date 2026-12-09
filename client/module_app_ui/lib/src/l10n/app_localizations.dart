@@ -2866,10 +2866,10 @@ abstract class AppLocalizations {
   /// **'Your answers went to Sesori'**
   String get sesoriNoticePagesAnswered;
 
-  /// Card in Sesori's chat for a question the user asked about a To-do.
+  /// Card in Sesori's chat for a To-do the user sent back to refine; its note, if any, shows below.
   ///
   /// In en, this message translates to:
-  /// **'You asked about “{title}”'**
+  /// **'You sent “{title}” back to refine'**
   String sesoriNoticeTodoQuestion(String title);
 
   /// Title of the transcript card for a duty whose script failed several runs in a row; the body names the duty and shows the last lines of output.
@@ -9556,53 +9556,41 @@ abstract class AppLocalizations {
   /// **'for {agent}'**
   String sesoriTodoFor(String agent);
 
-  /// No description provided for @sesoriTodoDone.
+  /// Button that closes a To-do as done, sending the note field's text if any.
   ///
   /// In en, this message translates to:
   /// **'Done'**
   String get sesoriTodoDone;
 
-  /// No description provided for @sesoriTodoCantDo.
+  /// Button that closes a To-do the user won't do, sending the note field's text if any.
   ///
   /// In en, this message translates to:
-  /// **'Can\'t do'**
-  String get sesoriTodoCantDo;
+  /// **'Reject'**
+  String get sesoriTodoReject;
 
-  /// No description provided for @sesoriTodoCantDoTitle.
+  /// Button that sends an open To-do back to Sesori to change or clarify, with the note field's text if any. The To-do stays open.
   ///
   /// In en, this message translates to:
-  /// **'Can\'t do this?'**
-  String get sesoriTodoCantDoTitle;
+  /// **'Refine'**
+  String get sesoriTodoRefine;
 
-  /// No description provided for @sesoriTodoCantDoLabel.
+  /// Label of the field on an open To-do whose text goes with Done, Reject or Refine.
   ///
   /// In en, this message translates to:
-  /// **'Why not?'**
-  String get sesoriTodoCantDoLabel;
+  /// **'Note (optional)'**
+  String get sesoriTodoNoteLabel;
 
-  /// No description provided for @sesoriTodoCantDoHint.
+  /// Placeholder of a To-do's optional note field.
   ///
   /// In en, this message translates to:
-  /// **'The agent reads this to plan around it'**
-  String get sesoriTodoCantDoHint;
+  /// **'Anything Sesori should know, or what should change'**
+  String get sesoriTodoNoteHint;
 
-  /// No description provided for @sesoriTodoCantDoNoteRequired.
+  /// Small line under a To-do's note field, explaining the buttons below it.
   ///
   /// In en, this message translates to:
-  /// **'Tell the agent why, so it can plan around it.'**
-  String get sesoriTodoCantDoNoteRequired;
-
-  /// No description provided for @sesoriTodoSheetSend.
-  ///
-  /// In en, this message translates to:
-  /// **'Send'**
-  String get sesoriTodoSheetSend;
-
-  /// No description provided for @sesoriTodoSheetCancel.
-  ///
-  /// In en, this message translates to:
-  /// **'Cancel'**
-  String get sesoriTodoSheetCancel;
+  /// **'Each button sends your note. Refine sends the To-do back to Sesori to change it.'**
+  String get sesoriTodoNoteHelp;
 
   /// Title of the sheet that shows one To-do.
   ///
@@ -9616,43 +9604,13 @@ abstract class AppLocalizations {
   /// **'Closed'**
   String get sesoriTodosHistory;
 
-  /// Asks Sesori a question about a To-do; the To-do stays open.
-  ///
-  /// In en, this message translates to:
-  /// **'Ask'**
-  String get sesoriTodoAsk;
-
-  /// No description provided for @sesoriTodoAskTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Ask Sesori about this'**
-  String get sesoriTodoAskTitle;
-
-  /// No description provided for @sesoriTodoAskLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Your question'**
-  String get sesoriTodoAskLabel;
-
-  /// No description provided for @sesoriTodoAskHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Sesori answers by updating the To-do'**
-  String get sesoriTodoAskHint;
-
-  /// No description provided for @sesoriTodoAskRequired.
-  ///
-  /// In en, this message translates to:
-  /// **'Write your question first.'**
-  String get sesoriTodoAskRequired;
-
   /// No description provided for @sesoriTodoAlreadyClosed.
   ///
   /// In en, this message translates to:
   /// **'This To-do is already closed.'**
   String get sesoriTodoAlreadyClosed;
 
-  /// Under a Can't do note or a question longer than the app sends (4,000 characters, the computer's limit on a question).
+  /// Under a To-do's note longer than the app sends (4,000 characters, the computer's limit).
   ///
   /// In en, this message translates to:
   /// **'Keep it to 4,000 characters or fewer.'**
@@ -9682,11 +9640,23 @@ abstract class AppLocalizations {
   /// **'This link can\'t be opened'**
   String get sesoriLinkCantOpen;
 
-  /// Tag on a To-do the user asked Sesori about, while Sesori has not answered.
+  /// Tag on an open To-do the user sent back to Sesori to refine, until Sesori updates it.
   ///
   /// In en, this message translates to:
-  /// **'Asked'**
-  String get sesoriTodoAskedTag;
+  /// **'Refining'**
+  String get sesoriTodoRefiningTag;
+
+  /// On a To-do the user sent back to refine without a note.
+  ///
+  /// In en, this message translates to:
+  /// **'You asked Sesori to refine this'**
+  String get sesoriTodoRefineSent;
+
+  /// On a To-do the user sent back to refine, with their note.
+  ///
+  /// In en, this message translates to:
+  /// **'Refine · {note}'**
+  String sesoriTodoRefineSentNote(String note);
 
   /// Tag on a To-do Sesori changed after filing it.
   ///
@@ -9694,13 +9664,7 @@ abstract class AppLocalizations {
   /// **'Updated'**
   String get sesoriTodoUpdatedTag;
 
-  /// The question the user asked Sesori about a To-do.
-  ///
-  /// In en, this message translates to:
-  /// **'Asked · {question}'**
-  String sesoriTodoAsked(String question);
-
-  /// Under the user's question, when Sesori answered by changing the To-do without a reply line.
+  /// Under the user's refine request, when Sesori answered by changing the To-do without a reply line.
   ///
   /// In en, this message translates to:
   /// **'Sesori updated the To-do.'**
@@ -9718,11 +9682,17 @@ abstract class AppLocalizations {
   /// **'Done · {note}'**
   String sesoriTodoOutcomeDoneNote(String note);
 
-  /// A To-do the user couldn't do, with their reason.
+  /// A To-do the user rejected without a note.
   ///
   /// In en, this message translates to:
-  /// **'Can\'t do · {note}'**
-  String sesoriTodoOutcomeCantDo(String note);
+  /// **'Rejected'**
+  String get sesoriTodoOutcomeRejected;
+
+  /// A To-do the user rejected, with their note.
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected · {note}'**
+  String sesoriTodoOutcomeRejectedNote(String note);
 
   /// A To-do Sesori took back, with its reason.
   ///

@@ -2220,7 +2220,7 @@ void main() {
         ["p1"],
       ]);
 
-      await tester.tap(find.text("You asked about “Add DNS”"));
+      await tester.tap(find.text("You sent “Add DNS” back to refine"));
       expect(openedTodos, ["t1"]);
       expect(find.textContaining("Which zone?", findRichText: true), findsOneWidget);
     });

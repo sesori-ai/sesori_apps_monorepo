@@ -175,7 +175,7 @@ void main() {
     await tester.tap(find.byKey(const Key("sesori-todo-dns")));
     await tester.pumpAndSettle();
     expect(find.byType(SesoriTodoDetail), findsOneWidget);
-    expect(find.byKey(const Key("sesori-todo-ask-dns")), findsOneWidget);
+    expect(find.byKey(const Key("sesori-todo-refine-dns")), findsOneWidget);
   });
 
   testWidgets("the PRs tab gives way to the chat when another profile without any opens", (tester) async {
