@@ -95,10 +95,11 @@ class _PregoContextMenuState() extends State<PregoContextMenu> {
             _open(openMenu: openMenu);
           },
         ),
-        _SecondaryClickGestureRecognizer: GestureRecognizerFactoryWithHandlers<_SecondaryClickGestureRecognizer>(
-          () => _SecondaryClickGestureRecognizer(debugOwner: this),
-          (recognizer) => recognizer.onSecondaryClick = () => _open(openMenu: openMenu),
-        ),
+        PregoSecondaryClickGestureRecognizer:
+            GestureRecognizerFactoryWithHandlers<PregoSecondaryClickGestureRecognizer>(
+              () => PregoSecondaryClickGestureRecognizer(debugOwner: this),
+              (recognizer) => recognizer.onSecondaryClick = () => _open(openMenu: openMenu),
+            ),
       },
       child: Semantics(
         container: true,
@@ -111,8 +112,10 @@ class _PregoContextMenuState() extends State<PregoContextMenu> {
 }
 
 /// Claims a secondary click as its button goes down, so nothing inside the
-/// item answers it, and reports it as the button comes up if it won.
-class _SecondaryClickGestureRecognizer({super.debugOwner}) extends OneSequenceGestureRecognizer {
+/// item answers it, and reports it as the button comes up if it won. A surface
+/// hiding content beneath it uses one to keep a right-click from reaching that
+/// content.
+class PregoSecondaryClickGestureRecognizer({super.debugOwner}) extends OneSequenceGestureRecognizer {
   this : super(allowedButtonsFilter: _isSecondary);
 
   VoidCallback? onSecondaryClick;

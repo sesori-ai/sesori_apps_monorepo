@@ -57,7 +57,8 @@ stored or sent to the bridge.
   colour spans the pin's whole row, so the rows sliding under the pin never
   show beside the bubble: it covers exactly the pin's height and the rows fade
   into it over 24 px above and below, with no hard edge cutting a line, and it
-  comes and goes with the halo. Under a pointer the pin compacts
+  comes and goes with the halo. On desktop it stops short of the scrollbar's
+  track, so the thumb stays visible at the top. Under a pointer the pin compacts
   to the same three lines, an attached image included, and keeps the same
   halo and band; the rows also fade out over the top edge's first 10 pixels, where the
   desktop header cuts them. The next user message, never an
@@ -75,9 +76,10 @@ stored or sent to the bridge.
   message, except below. A tap on
   the bubble glides back to that message, whose bubble grows back to full height
   as it lands at the top edge, which stops following like any jump; with
-  reduced motion it jumps there instead. A tap on the band beside the bubble
-  does nothing, and a drag or a wheel that starts anywhere on the band still
-  scrolls. Screen readers find the bubble as a button labelled with the prompt's
+  reduced motion it jumps there instead. A tap, long-press or right-click on
+  the band beside the bubble does nothing, never opening the hidden reply's
+  menu, following its links or pressing its controls, and a drag or a wheel
+  that starts anywhere on the band still scrolls. Screen readers find the bubble as a button labelled with the prompt's
   words as the row renders them — emphasis markers, backticks, table pipes and
   link targets resolved, not read out as source; an image named as the row names
   it, by its alt text or by the same generic name the mention falls back to; and
@@ -315,7 +317,8 @@ Touch and trackpad cases run per platform (iOS, Android, macOS).
 - A tap on the pinned bubble glides to its prompt, never turning back, and lands
   with the pin grown to full height; with reduced motion it jumps instead; its
   semantics button does the same, also when that prompt is not built; a tap
-  beside the bubble does nothing, and a drag on the band still scrolls.
+  beside the bubble does nothing, a long-press or right-click there opens no
+  hidden reply's menu, and a drag on the band still scrolls.
 - The Prompts screen's list: rows, indentation, day headers and the "No date"
   group, the untimed case, the count and empty rows, the row semantics, and
   both entry buttons.
@@ -484,8 +487,10 @@ answer, and on a trackpad while text streams.
   it or has it clipped at the pin line, or a tap beside the bubble jumps. Under
   a pointer the pin shrinks to one line, so an attached image shows as a strip.
   Row words show beside a compacted pin, or its band has a hard edge that cuts
-  a line of text above or below the bubble, replaces the halo, or shows while
-  nothing slides under the pin.
+  a line of text above or below the bubble, replaces the halo, shows while
+  nothing slides under the pin, or hides the desktop scrollbar's thumb. A
+  long-press or right-click on the band opens the hidden reply's menu, or a tap
+  there follows its link or presses its control.
 - A tap on the pinned bubble jumps instead of gliding, or glides under reduced
   motion; the pinned bubble fetches a remote image, or a press on a control
   in it acts instead of gliding; a scroll that pins a long pasted prompt

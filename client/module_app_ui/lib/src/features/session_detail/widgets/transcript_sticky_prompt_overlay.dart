@@ -254,6 +254,7 @@ class _TranscriptStickyPromptOverlayState()
       cardFill: InvocationCard.fill(prego: prego),
       cardBorder: InvocationCard.border(prego: prego),
       haloColor: Theme.of(context).scaffoldBackgroundColor,
+      scrollbarTrack: PregoDesktopScrollBehavior.trackInsetOf(context: context),
       // ignore: no_slop_linter/avoid_interaction_mode_reads, pending: metrics
       fadesTopEdge: PregoInteractionScope.of(context) == PregoInteractionMode.pointer,
       fade: _curvedFade,
@@ -459,6 +460,7 @@ class const _StickyPrompts({
   required final Color cardFill,
   required final BoxBorder cardBorder,
   required final Color haloColor,
+  required final EdgeInsets scrollbarTrack,
   required final bool fadesTopEdge,
   required final Animation<double> fade,
   required final String? fadingOpenerId,
@@ -481,6 +483,7 @@ class const _StickyPrompts({
     cardFill: cardFill,
     cardBorder: cardBorder,
     haloColor: haloColor,
+    scrollbarTrack: scrollbarTrack,
     fadesTopEdge: fadesTopEdge,
     fade: fade,
     fadingOpenerId: fadingOpenerId,
@@ -500,6 +503,7 @@ class const _StickyPrompts({
       ..cardFill = cardFill
       ..cardBorder = cardBorder
       ..haloColor = haloColor
+      ..scrollbarTrack = scrollbarTrack
       ..fadesTopEdge = fadesTopEdge
       ..fade = fade
       ..fadingOpenerId = fadingOpenerId
@@ -525,8 +529,9 @@ class _StickyPromptsElement(super.widget) extends MultiChildRenderObjectElement 
 
 /// Lays out one copy of bubble content per opener in [openerIds], and paints
 /// the ones [stickyLayout] pins. Hit testing is translucent: a pinned band claims a
-/// tap, so a tap beside the bubble does nothing rather than reaching a row the
-/// pin hides, while a drag or a wheel that starts on it still scrolls the rows.
+/// tap, a right-click and a long-press, so a press beside the bubble does
+/// nothing rather than reaching a row the band hides, while a drag or a wheel
+/// that starts on it still scrolls the rows.
 ///
 /// While [fade] runs, [fadingOpenerId]'s pin fades in: over from the copy
 /// after [openerIds]' when [hasLeavingCopy], the bubble moving between the
@@ -547,6 +552,10 @@ class RenderTranscriptStickyPrompts({
   required Color cardFill,
   required BoxBorder cardBorder,
   required Color haloColor,
+
+  /// The side the transcript's scrollbar runs down, which the bands leave
+  /// clear so its thumb shows over them.
+  required EdgeInsets scrollbarTrack,
 
   /// Whether the rows fade out at the top edge, where a header rather than a
   /// glass bar with its own fade cuts them, so a line passing beside a pin is
@@ -609,6 +618,14 @@ class RenderTranscriptStickyPrompts({
     markNeedsPaint();
   }
 
+  EdgeInsets _scrollbarTrack = scrollbarTrack;
+  EdgeInsets get scrollbarTrack => _scrollbarTrack;
+  set scrollbarTrack(EdgeInsets value) {
+    if (value == _scrollbarTrack) return;
+    _scrollbarTrack = value;
+    markNeedsPaint();
+  }
+
   Animation<double> _fade = fade;
   Animation<double> get fade => _fade;
   set fade(Animation<double> value) {
@@ -649,7 +666,19 @@ class RenderTranscriptStickyPrompts({
     markNeedsSemanticsUpdate();
   }
 
+  /// Claim a tap, a right-click and a long-press on a pin's band, so none of
+  /// them reaches a row the band hides. They join the arena before the rows'
+  /// own recognizers, and the long-press runs out no later than a message
+  /// menu's, so they win it, while a drag still beats them all.
   late final TapGestureRecognizer _tap = TapGestureRecognizer(debugOwner: this)..onTap = _handleTap;
+  late final LongPressGestureRecognizer _longPress = LongPressGestureRecognizer(
+    debugOwner: this,
+    duration: PregoContextMenu.longPressDuration,
+  )..onLongPress = _ignore;
+  late final PregoSecondaryClickGestureRecognizer _secondaryClick = PregoSecondaryClickGestureRecognizer(
+    debugOwner: this,
+  );
+  static void _ignore() {}
   String? _tapTarget;
   final List<LayerHandle<ClipRRectLayer>> _clipLayers = [];
 
@@ -776,15 +805,17 @@ class RenderTranscriptStickyPrompts({
     TranscriptPinEnd(:final fade) => surface == _PinSurface.card && fade >= 0.5,
   };
 
-  /// The front-most pin whose bubble, or whole band across the row with [band],
-  /// holds [position].
+  /// [pin]'s band: its height across the pane, short of the scrollbar's track.
+  Rect _bandOf({required TranscriptPinnedPrompt pin}) =>
+      Rect.fromLTRB(_scrollbarTrack.left, pin.top, size.width - _scrollbarTrack.right, pin.top + pin.height);
+
+  /// The front-most pin whose bubble, or whole band across the pane with
+  /// [band], holds [position].
   TranscriptPinnedPrompt? _pinAt({required Offset position, required bool band}) {
     for (final pin in _layout.pinned.reversed) {
       final child = _childFor(openerId: pin.openerId);
       if (child == null || !child.hasSize) continue;
-      final rect = band
-          ? Rect.fromLTWH(_horizontalInset, pin.top, size.width - _horizontalInset * 2, pin.height)
-          : _bubbleOf(pin: pin, child: child);
+      final rect = band ? _bandOf(pin: pin) : _bubbleOf(pin: pin, child: child);
       if (rect.contains(position)) return pin;
     }
     return null;
@@ -826,6 +857,8 @@ class RenderTranscriptStickyPrompts({
     if (event is! PointerDownEvent) return;
     _tapTarget = _pinAt(position: entry.localPosition, band: false)?.openerId;
     _tap.addPointer(event);
+    _longPress.addPointer(event);
+    _secondaryClick.addPointer(event);
   }
 
   void _handleTap() {
@@ -904,7 +937,7 @@ class RenderTranscriptStickyPrompts({
     if (pin.elevation <= 0) return;
     final color = _haloColor.withValues(alpha: _haloColor.a * pin.elevation);
     final clear = color.withValues(alpha: 0);
-    final band = Rect.fromLTWH(0, pin.top, size.width, pin.height).shift(offset);
+    final band = _bandOf(pin: pin).shift(offset);
     final above = Rect.fromLTRB(band.left, band.top - _bandFade, band.right, band.top);
     final below = Rect.fromLTRB(band.left, band.bottom, band.right, band.bottom + _bandFade);
     Paint fade({required Rect rect, required List<Color> colors}) => Paint()
@@ -1117,6 +1150,8 @@ class RenderTranscriptStickyPrompts({
       handle.layer = null;
     }
     _tap.dispose();
+    _longPress.dispose();
+    _secondaryClick.dispose();
     super.dispose();
   }
 }

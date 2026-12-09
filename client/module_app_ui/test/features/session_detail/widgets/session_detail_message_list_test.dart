@@ -6769,6 +6769,27 @@ void main() {
       expect(pinOf(tester, "u8"), isNotNull);
     });
 
+    testWidgets("a long-press or a right-click on the band never opens the hidden reply's menu", (tester) async {
+      await _pumpTurns(tester, messages: shortTurns);
+      await _scrollRowTo(tester, rowId: "a8-0", top: _topInset - 100);
+      final bubble = pinnedBubble(tester, "u8");
+      final beside = Offset(bubble.left / 2, bubble.center.dy);
+      expect(
+        tester.hitTestOnBinding(beside).path.any((entry) => entry.target is RenderParagraph),
+        isTrue,
+        reason: "a reply's words must lie under the band",
+      );
+
+      await tester.longPressAt(beside);
+      await tester.pumpAndSettle();
+      expect(find.text("Copy"), findsNothing);
+
+      await tester.tapAt(beside, buttons: kSecondaryMouseButton);
+      await tester.pumpAndSettle();
+      expect(find.text("Copy"), findsNothing);
+      expect(pinOf(tester, "u8"), isNotNull);
+    });
+
     testWidgets("a drag that starts on the pin still scrolls the rows beneath", (tester) async {
       await _pumpTurns(tester, messages: shortTurns);
       await _scrollRowTo(tester, rowId: "a8-0", top: _topInset - 100);

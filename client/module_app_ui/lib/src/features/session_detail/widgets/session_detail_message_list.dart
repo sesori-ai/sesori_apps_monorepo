@@ -1460,13 +1460,17 @@ class _SessionDetailMessageListState() extends State<SessionDetailMessageList> w
       detachedOverlayBuilder: _heldByMenu
           ? null
           : (ctx) => Builder(
-              builder: (context) => JumpToEdgePill(
-                tapTargetKey: _kJumpToLatestKey,
-                label: loc.sessionDetailJumpToLatest,
-                onTap: () => _follow.animateToEdge(),
-                // Lift the pill clear of the floating composer overlaid below.
-                bottomInset: TranscriptBottomInset.of(context),
-              ),
+              builder: (context) {
+                final controls = TranscriptBottomInset.of(context);
+                return JumpToEdgePill(
+                  tapTargetKey: _kJumpToLatestKey,
+                  label: loc.sessionDetailJumpToLatest,
+                  onTap: () => _follow.animateToEdge(),
+                  // Lift the pill clear of the floating composer overlaid
+                  // below and of the fade its surface spreads above it.
+                  bottomInset: controls > 0 ? controls + PregoBottomControlsBackdrop.fadeExtent : 0,
+                );
+              },
             ),
       // Horizontal "peek" gesture: slide the transcript left to reveal each
       // message's timestamp on the right. This participates in the gesture
