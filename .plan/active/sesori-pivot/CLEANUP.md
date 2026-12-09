@@ -34,11 +34,11 @@ Each entry: what it is, where it lives, and why it is still needed.
   timer and `ScheduledTaskOccurrenceCalculator` stay for duties.
 - The 1.x task runner (`ScheduledTaskRunService`, `ScheduledTaskService`, the `scheduled_tasks` and
   `scheduled_task_runs` tables) and its bridge routes: a computer still on the 1.x app has no profile, and its tasks
-  keep running as 1.x tasks until 1.x end of support (feature 70).
+  keep running as 1.x tasks until v1.16 apps stop being supported (no plan step yet).
 - Adopting 1.x tasks (`LegacyTaskAdoptionService`, called by setup, at every start from `_recoverSesori()` and on
   every `ScheduledTaskService.changes` event; the `reassignDuties` notice, `sesori_duties.needsReassignment`,
   `ScheduledTaskService.announceRemoved`, and `WorkTemplate.command` with `DutyService`'s command runner, which only
-  adopted duties use): goes with the 1.x runner at end of support (feature 70), once no v1.16 app can make a task.
+  adopted duties use): goes with the 1.x runner once v1.16 apps stop being supported (no plan step yet) and none can make a task.
 - `send_page` and marker pages (`interactionKind: page`) in `agent_pages`:
   non-pivot sessions still ask through them.
 - `marksOfSessions`: still marks 1.x scheduled-task sessions.
