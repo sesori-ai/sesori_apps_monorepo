@@ -1,7 +1,6 @@
 import "dart:math";
 
 import "package:clock/clock.dart";
-import "package:drift/drift.dart" show Value;
 import "package:sesori_shared/sesori_shared.dart" show SesoriInboxPriority;
 
 import "../api/database/daos/sesori_todo_dao.dart";
@@ -138,17 +137,15 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
       final questionOpen = row.question != null && row.answeredAt == null;
       final written = await _dao.updateOpen(
         id: id,
-        changes: SesoriTodosTableCompanion(
-          details: switch (details) {
-            TodoDetailsReplaced(:final details) => Value(details),
-            TodoDetailsAppended(:final text) => Value(appendDetails(details: row.details, text: text)),
-            null => const Value.absent(),
-          },
-          summary: summary == null ? const Value.absent() : Value(summary),
-          updatedAt: Value(now),
-          answeredAt: questionOpen ? Value(now) : const Value.absent(),
-          reply: reply == null ? const Value.absent() : Value(reply),
-        ),
+        details: switch (details) {
+          TodoDetailsReplaced(:final details) => details,
+          TodoDetailsAppended(:final text) => appendDetails(details: row.details, text: text),
+          null => null,
+        },
+        summary: summary,
+        updatedAt: now,
+        answeredAt: questionOpen ? now : null,
+        reply: reply,
       );
       if (!written) return null;
       return switch (await _dao.getTodo(id: id)) {

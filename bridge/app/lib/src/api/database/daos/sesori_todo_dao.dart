@@ -112,11 +112,28 @@ class SesoriTodoDao({required AppDatabase database}) extends DatabaseAccessor<Ap
     return rows.firstOrNull;
   }
 
-  /// Writes [changes] to the open To-do [id]. Returns whether it did.
-  Future<bool> updateOpen({required String id, required SesoriTodosTableCompanion changes}) async {
+  /// Stamps the open To-do [id] updated at [updatedAt] and writes the given
+  /// fields; a null one stays as it is. Returns whether it did.
+  Future<bool> updateOpen({
+    required String id,
+    required String? details,
+    required String? summary,
+    required int updatedAt,
+    required int? answeredAt,
+    required String? reply,
+  }) async {
     final statement = update(sesoriTodosTable)
       ..where((row) => row.id.equals(id) & row.status.equalsValue(SesoriTodoStatus.open));
-    return await statement.write(changes) == 1;
+    final written = await statement.write(
+      SesoriTodosTableCompanion(
+        details: Value.absentIfNull(details),
+        summary: Value.absentIfNull(summary),
+        updatedAt: Value(updatedAt),
+        answeredAt: Value.absentIfNull(answeredAt),
+        reply: Value.absentIfNull(reply),
+      ),
+    );
+    return written == 1;
   }
 
   /// [profileId]'s open To-dos with a question Sesori has neither heard nor
