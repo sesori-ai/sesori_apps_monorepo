@@ -3,7 +3,7 @@
 | Step | Title | Status |
 |------|-------|--------|
 | 1 | 🌱 Raise the plan | done (#3070); items 5–7 added in a later plan PR |
-| 2 | 🌿 Collapse instructions and skill bodies | in-progress |
+| 2 | 🌿 Collapse instructions and skill bodies | in-review (deviation: collapsed shows 3 lines plus a faded half line; text up to 4 lines tall shows whole) |
 | 3 | ⚙️ Sesori's playbook and check-in goals | in-review (#3071) |
 | 4 | ⚙️ First run reads past sessions | pending (after 3) |
 | 5 | Talk tab | blocked: waiting on the user's answer |
