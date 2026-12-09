@@ -2062,7 +2062,7 @@
     },
     {
       "name": "file_todo",
-      "description": "File a To-do in the user's To-dos in the Sesori app: something only the user can do, such as signing, paying or logging in. Write the details as step-by-step instructions with links by default, and give a one-line summary for the list row (without one the app shows the first line of the details). It never blocks you; the user marks it done, says why they can't, or asks you a question about it, and that comes back to you later as a Sesori notice. Answer a question with update_todo. When a To-do goes stale or is replaced, withdraw it with withdraw_todo instead of filing a second one. Only urgent To-dos notify the user's phone. Sesori only.",
+      "description": "File a To-do in the user's To-dos in the Sesori app: something only the user can do, such as signing, paying or logging in. Write the details as step-by-step instructions with links by default, and give a one-line summary for the list row (without one the app shows the first line of the details). It never blocks you; the user marks it done, rejects it, or sends it back for you to refine, each with an optional note, and that comes back to you later as a Sesori notice. Refine it with update_todo. When a To-do goes stale or is replaced, withdraw it with withdraw_todo instead of filing a second one. Only urgent To-dos notify the user's phone. Sesori only.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2110,7 +2110,7 @@
     },
     {
       "name": "list_todos",
-      "description": "List the To-dos waiting for the user, oldest first, with their ids and any question the user asked. Sesori only.",
+      "description": "List the To-dos waiting for the user, oldest first, with their ids and any refine request the user sent. Sesori only.",
       "inputSchema": {
         "type": "object",
         "properties": {},
@@ -2122,7 +2122,7 @@
     },
     {
       "name": "update_todo",
-      "description": "Change a waiting To-do in place, for example to answer the user's question about it with step-by-step instructions. Replace its details with `details` or add to them with `append_details`, change its `summary`, and answer the user's question with a short `reply` line. While the user's question is open, name it with `question_revision` (from its notice or list_todos): the update answers it, and is refused when the user asked a newer one meanwhile. The user sees the To-do marked updated; no earlier version is kept. Refused once the To-do is done, can't be done or withdrawn. Find ids with list_todos. Sesori only.",
+      "description": "Change a waiting To-do in place, for example to refine it with step-by-step instructions when the user sent it back. Replace its details with `details` or add to them with `append_details`, change its `summary`, and answer the user's refine request with a short `reply` line. While a refine request is open, name it with `question_revision` (from its notice or list_todos): the update answers it, and is refused when the user sent a newer one meanwhile. The user sees the To-do marked updated; no earlier version is kept. Refused once the To-do is done, rejected or withdrawn. Find ids with list_todos. Sesori only.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2151,11 +2151,11 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 500,
-            "description": "Shown under the user's question: one short line answering it. Only when they asked."
+            "description": "Shown under the user's refine request: one short line answering it. Only when they sent one."
           },
           "question_revision": {
             "type": "integer",
-            "description": "The revision of the user's open question this update answers, from its notice or list_todos. Required while a question is open; omit it when none is."
+            "description": "The revision of the user's open refine request this update answers, from its notice or list_todos. Required while one is open; omit it when none is."
           }
         },
         "required": [
@@ -2169,7 +2169,7 @@
     },
     {
       "name": "withdraw_todo",
-      "description": "Withdraw a waiting To-do the user no longer needs to do, for example because it went stale or a new one replaces it. It leaves the user's To-dos and shows as withdrawn, with your reason, among the settled ones. Refused once the To-do is done or can't be done. Find ids with list_todos. Sesori only.",
+      "description": "Withdraw a waiting To-do the user no longer needs to do, for example because it went stale or a new one replaces it. It leaves the user's To-dos and shows as withdrawn, with your reason, among the settled ones. Refused once the To-do is done or rejected. Find ids with list_todos. Sesori only.",
       "inputSchema": {
         "type": "object",
         "properties": {

@@ -3,8 +3,9 @@ import "package:sesori_shared/sesori_shared.dart";
 import "../services/inbox_service.dart";
 import "request_handler.dart";
 
-/// Handles `POST /todo/ask`: the user asks Sesori a question about an open
-/// To-do, which stays open. Sesori answers by updating the To-do.
+/// Handles `POST /todo/ask`: the user sends an open To-do back to Sesori to
+/// refine, with an optional message; it stays open. Sesori answers by
+/// updating the To-do.
 class AskTodoHandler({required final InboxService _inbox})
     extends BodyRequestHandler<AskTodoRequest, TodoSettleResult> {
   this
@@ -20,7 +21,6 @@ class AskTodoHandler({required final InboxService _inbox})
     required AskTodoRequest body,
   }) async {
     requireNonEmpty(request: request, value: body.todoId, label: "To-do id");
-    requireNonEmpty(request: request, value: body.question.trim(), label: "question");
     final TodoSettleResult? result;
     try {
       result = await _inbox.askTodo(todoId: body.todoId, question: body.question);
