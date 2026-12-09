@@ -582,12 +582,44 @@ void main() {
     });
 
     test("one already settled elsewhere looks the page up to show how", () async {
-      source.outcome = PageDismissOutcome.alreadySettled;
+      source.outcome = const PageSubmitResult.alreadySettled();
       final cubit = createNoted();
       await editing(cubit);
       source.response = const QuestionPageLookup.withdrawn(page: page, reason: "Stale");
       await cubit.dismiss(note: null);
       expect((cubit.state as PageReadOnly).reason, isA<PageWithdrawn>());
+    });
+
+    test("a reject reply this app doesn't know keeps the page editable with its draft", () async {
+      source.outcome = const PageSubmitResult.unknown();
+      final cubit = createNoted();
+      await editing(cubit);
+      cubit.setChoice(questionId: "plan", optionId: "b");
+      await cubit.dismiss(note: null);
+      final state = cubit.state as PageEditing;
+      expect(state.feedback, isA<PageFeedbackUnknownResult>());
+      expect(state.draft.answers["plan"]?.value, const PageChoiceAnswer(optionId: "b"));
+      expect(drafts.get(requestId: page.id), isNotNull);
+    });
+
+    test("a failed reject keeps saying so when the lookup after it finds the page changed", () async {
+      source.failure = ApiError.generic();
+      final cubit = createNoted();
+      await editing(cubit);
+      source.response = QuestionPageLookup.pending(
+        page: PendingPage(
+          id: page.id,
+          sessionId: page.sessionId,
+          displaySessionId: page.displaySessionId,
+          title: "Revised",
+          intro: page.intro,
+          sections: page.sections,
+        ),
+      );
+      await cubit.dismiss(note: "Not now");
+      final state = cubit.state as PageEditing;
+      expect(state.page.title, "Revised");
+      expect(state.feedback, isA<PageFeedbackFailed>().having((f) => f.action, "action", PageAction.dismiss));
     });
   });
 
@@ -612,7 +644,8 @@ void main() {
 class _FakeNotedSource() implements DismissibleQuestionPageSource {
   QuestionPageLookup response = const QuestionPageLookup.pending(page: page);
   final List<String?> notes = [];
-  PageDismissOutcome outcome = PageDismissOutcome.dismissed;
+  PageSubmitResult outcome = const PageSubmitResult.accepted();
+  ApiError? failure;
 
   @override
   String get pageId => page.id;
@@ -634,8 +667,9 @@ class _FakeNotedSource() implements DismissibleQuestionPageSource {
       const PageSubmitResult.accepted();
 
   @override
-  Future<PageDismissOutcome> dismiss({required PendingPage page, required String? note}) async {
+  Future<PageSubmitResult> dismiss({required PendingPage page, required String? note}) async {
     notes.add(note);
+    if (failure case final error?) throw error;
     return outcome;
   }
 }

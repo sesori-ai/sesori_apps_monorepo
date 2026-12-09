@@ -817,6 +817,23 @@ void main() {
     verify(() => cubit.dismiss(note: "Not this week")).called(1);
   });
 
+  testWidgets("Reject page refuses a note longer than the bridge accepts and says why", (tester) async {
+    when(() => cubit.takesRejectNote).thenReturn(true);
+    await pumpScreen(tester, state: editing(draft: PageDraft.empty));
+
+    await tapDismiss(tester);
+    await tester.enterText(find.byKey(const Key("question-page-reject-note")), "x" * (maxRejectNoteLength + 1));
+    await tester.tap(find.byKey(const Key("question-page-dismiss-confirm")));
+    await tester.pumpAndSettle();
+    expect(find.text("Keep the note to 4000 characters or fewer (4001 now)"), findsOneWidget);
+    verifyNever(() => cubit.dismiss(note: any(named: "note")));
+
+    await tester.enterText(find.byKey(const Key("question-page-reject-note")), "x" * maxRejectNoteLength);
+    await tester.tap(find.byKey(const Key("question-page-dismiss-confirm")));
+    await tester.pumpAndSettle();
+    verify(() => cubit.dismiss(note: "x" * maxRejectNoteLength)).called(1);
+  });
+
   testWidgets("Reject page on one of Sesori's pages sends no note when it is left empty", (tester) async {
     when(() => cubit.takesRejectNote).thenReturn(true);
     await pumpScreen(

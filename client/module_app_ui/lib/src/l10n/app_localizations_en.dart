@@ -5247,6 +5247,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get questionPageRejectNoteHint => 'Why not, or what to do instead';
 
   @override
+  String questionPageRejectNoteTooLong(int max, int length) {
+    return 'Keep the note to $max characters or fewer ($length now)';
+  }
+
+  @override
   String questionPageWithdrawn(String reason) {
     return 'Withdrawn by Sesori · $reason';
   }

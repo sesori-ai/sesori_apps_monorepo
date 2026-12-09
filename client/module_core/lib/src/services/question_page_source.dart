@@ -29,20 +29,14 @@ abstract interface class DismissibleQuestionPageSource() implements QuestionPage
   /// Whether a reject carries the user's note to whoever asked.
   bool get takesRejectNote;
 
-  /// [note] is null unless [takesRejectNote]. Throws the [ApiError] when the
-  /// request fails.
-  Future<PageDismissOutcome> dismiss({required PendingPage page, required String? note});
+  /// [note] is null unless [takesRejectNote], and at most
+  /// [maxRejectNoteLength] characters once trimmed. Throws the [ApiError] when
+  /// the request fails.
+  Future<PageSubmitResult> dismiss({required PendingPage page, required String? note});
 }
 
-/// What a reject from this surface did.
-enum PageDismissOutcome() {
-  /// The page settled as rejected here.
-  dismissed,
-
-  /// The page had already settled, so the reject changed nothing; a lookup
-  /// shows how it settled.
-  alreadySettled,
-}
+/// The longest reject note the bridge accepts, once trimmed.
+const int maxRejectNoteLength = 4000;
 
 /// How another surface settled a page.
 enum PageSettledElsewhere() {

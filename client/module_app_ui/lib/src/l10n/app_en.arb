@@ -3570,6 +3570,8 @@
   "@questionPageRejectNoteLabel": {"description": "Label of the optional note field in the sheet that rejects one of Sesori's question pages. 'Sesori' is the product name."},
   "questionPageRejectNoteHint": "Why not, or what to do instead",
   "@questionPageRejectNoteHint": {"description": "Hint inside the optional note field of the sheet that rejects one of Sesori's question pages."},
+  "questionPageRejectNoteTooLong": "Keep the note to {max} characters or fewer ({length} now)",
+  "@questionPageRejectNoteTooLong": {"description": "Error under the note field of the reject sheet when the note is longer than the bridge accepts.", "placeholders": {"max": {"type": "int"}, "length": {"type": "int"}}},
   "questionPageWithdrawn": "Withdrawn by Sesori · {reason}",
   "@questionPageWithdrawn": {"description": "How a question page settled when Sesori took it back before the user answered. 'Sesori' is the product name; the placeholder is Sesori's short reason.", "placeholders": {"reason": {"type": "String"}}},
   "questionPageDismissConfirmCancel": "Cancel",

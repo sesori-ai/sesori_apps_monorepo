@@ -121,17 +121,17 @@ void main() {
     }
   });
 
-  test("a reject sends the note, and a page already settled reads as such", () async {
+  test("a reject sends the note and hands back the bridge's answer", () async {
     expect(source.takesRejectNote, isTrue);
     when(
       () => repository.rejectPage(pageId: "page", note: "Not now"),
     ).thenAnswer((_) async => ApiResponse.success(const PageSubmitResult.accepted()));
-    expect(await source.dismiss(page: _page, note: "Not now"), PageDismissOutcome.dismissed);
+    expect(await source.dismiss(page: _page, note: "Not now"), const PageSubmitResult.accepted());
 
     when(
       () => repository.rejectPage(pageId: "page", note: null),
     ).thenAnswer((_) async => ApiResponse.success(const PageSubmitResult.alreadySettled()));
-    expect(await source.dismiss(page: _page, note: null), PageDismissOutcome.alreadySettled);
+    expect(await source.dismiss(page: _page, note: null), const PageSubmitResult.alreadySettled());
   });
 
   test("shows an answered page with its answers, and a page no longer listed as missing", () async {

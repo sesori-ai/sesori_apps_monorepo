@@ -8974,6 +8974,12 @@ abstract class AppLocalizations {
   /// **'Why not, or what to do instead'**
   String get questionPageRejectNoteHint;
 
+  /// Error under the note field of the reject sheet when the note is longer than the bridge accepts.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the note to {max} characters or fewer ({length} now)'**
+  String questionPageRejectNoteTooLong(int max, int length);
+
   /// How a question page settled when Sesori took it back before the user answered. 'Sesori' is the product name; the placeholder is Sesori's short reason.
   ///
   /// In en, this message translates to:

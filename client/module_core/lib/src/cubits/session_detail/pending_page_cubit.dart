@@ -137,13 +137,21 @@ class PendingPageCubit({
     if (current is! PageEditing || source is! DismissibleQuestionPageSource) return;
     emit(PageSubmitting(page: current.page, draft: current.draft, action: PageAction.dismiss));
     try {
-      final outcome = await source.dismiss(page: current.page, note: source.takesRejectNote ? note : null);
+      final result = await source.dismiss(page: current.page, note: source.takesRejectNote ? note : null);
       if (isClosed) return;
-      switch (outcome) {
-        case PageDismissOutcome.dismissed:
+      switch (result) {
+        case PageSubmitAccepted():
           _settleHere(from: current, action: PageAction.dismiss);
-        case PageDismissOutcome.alreadySettled:
+        case PageSubmitAlreadySettled():
           await _settledElsewhere(from: current);
+        // A reject names no questions, so neither is an answer the reject
+        // route gives: the app is older than the bridge, as with an unknown
+        // reply. The page stays editable with its draft.
+        case PageSubmitInvalid() || PageSubmitUnknown():
+          emit(_editing(from: current, feedback: const PageFeedbackUnknownResult()));
+        // The page changed under the user: show the new one, keeping their answers.
+        case PageSubmitChanged():
+          await _recover(from: current, feedback: const PageFeedbackChanged());
       }
       // ApiError is an expected transport failure despite extending Error.
       // ignore: avoid_catching_errors
@@ -264,6 +272,8 @@ class PendingPageCubit({
           draft: editing?.draft ?? _drafts.get(requestId: _source.pageId) ?? PageDraft.empty,
           feedback: switch (editing) {
             null => const PageFeedbackNone(),
+            // A failed submit or reject says so first; the new page shows anyway.
+            PageEditing(:final PageFeedbackFailed feedback) => feedback,
             // Sesori changed the page while it was open: show the new one,
             // keeping the user's answers, and say so.
             PageEditing(page: final shown) when shown != page => const PageFeedbackChanged(),

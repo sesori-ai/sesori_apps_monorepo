@@ -623,6 +623,7 @@ class const _RejectSheet({required final double topInset, required final String 
 
 class _RejectSheetState() extends State<_RejectSheet> {
   final _note = TextEditingController();
+  final _form = GlobalKey<FormState>();
 
   @override
   void dispose() {
@@ -631,6 +632,8 @@ class _RejectSheetState() extends State<_RejectSheet> {
   }
 
   void _reject() {
+    // An over-long note shows why under the field instead of failing at the bridge.
+    if (!(_form.currentState?.validate() ?? false)) return;
     final note = _note.text.trim();
     Navigator.of(context).pop((note: note.isEmpty ? null : note));
   }
@@ -660,14 +663,24 @@ class _RejectSheetState() extends State<_RejectSheet> {
           onPressed: _reject,
         ),
       ),
-      child: PregoInputField(
-        key: const Key("question-page-reject-note"),
-        controller: _note,
-        label: loc.questionPageRejectNoteLabel,
-        hintText: loc.questionPageRejectNoteHint,
-        textCapitalization: TextCapitalization.sentences,
-        textInputAction: TextInputAction.done,
-        onSubmitted: (_) => _reject(),
+      child: Form(
+        key: _form,
+        child: PregoInputField(
+          key: const Key("question-page-reject-note"),
+          controller: _note,
+          label: loc.questionPageRejectNoteLabel,
+          hintText: loc.questionPageRejectNoteHint,
+          textCapitalization: TextCapitalization.sentences,
+          textInputAction: TextInputAction.done,
+          validator: (value) => switch ((value ?? "").trim().length) {
+            final length when length > maxRejectNoteLength => loc.questionPageRejectNoteTooLong(
+              maxRejectNoteLength,
+              length,
+            ),
+            _ => null,
+          },
+          onSubmitted: (_) => _reject(),
+        ),
       ),
     );
   }

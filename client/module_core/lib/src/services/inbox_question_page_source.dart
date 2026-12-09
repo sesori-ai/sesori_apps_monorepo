@@ -96,12 +96,9 @@ class InboxQuestionPageSource({
   bool get takesRejectNote => true;
 
   @override
-  Future<PageDismissOutcome> dismiss({required PendingPage page, required String? note}) async {
+  Future<PageSubmitResult> dismiss({required PendingPage page, required String? note}) async {
     return switch (await _repository.rejectPage(pageId: pageId, note: note)) {
-      SuccessResponse(data: PageSubmitAccepted()) => PageDismissOutcome.dismissed,
-      // The reject route answers only accepted or already settled; anything
-      // else also leaves the page to a lookup.
-      SuccessResponse() => PageDismissOutcome.alreadySettled,
+      SuccessResponse(:final data) => data,
       ErrorResponse(:final error) => throw error,
     };
   }
