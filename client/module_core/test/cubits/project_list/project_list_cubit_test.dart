@@ -745,6 +745,36 @@ void main() {
       });
     });
 
+    test("a catalog read that supersedes a retry and fails still leaves the next retry pending", () {
+      fakeAsync((async) {
+        final held = Completer<ApiResponse<Projects>>();
+        var calls = 0;
+        when(() => mockProjectRepository.listProjects()).thenAnswer(
+          (_) => switch (++calls) {
+            2 => held.future,
+            4 => Future.value(ApiResponse.success(Projects(data: [projectA]))),
+            _ => Future.value(ApiResponse.error(ApiError.generic())),
+          },
+        );
+        final inventory = buildInventory();
+        async.flushMicrotasks();
+
+        // The first automatic retry is in flight when a catalog read replaces it.
+        async.elapse(failedLoadRetryDelays.first);
+        expect(calls, 2);
+        fakeCatalogRescanService.emitCatalogChanged();
+        async.flushMicrotasks();
+        expect(calls, 3);
+        held.complete(ApiResponse.success(Projects(data: [projectB])));
+        async.flushMicrotasks();
+        expect(inventory.state, isA<ProjectListFailed>());
+
+        async.elapse(failedLoadRetryDelays[1]);
+        expect(calls, 4);
+        expect(inventory.state, isA<ProjectListLoaded>());
+      });
+    });
+
     test("the automatic retry waits for a connected bridge", () {
       fakeAsync((async) {
         statusController.add(const ConnectionStatus.connectionLost(config: _connectionConfig));

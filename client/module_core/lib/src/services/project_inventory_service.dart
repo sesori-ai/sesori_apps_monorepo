@@ -468,12 +468,10 @@ class ProjectInventoryService({
 
   /// Reloads a failed list through the shared silent refresh, so an automatic
   /// retry and a manual one join the same request instead of superseding each
-  /// other. A failure schedules the next automatic retry unless one is pending.
+  /// other. The read that ends it schedules the next retry ([_runFetchProjects]).
   Future<void> _retryFailedLoad() async {
     if (_state.isClosed || state is! ProjectListFailed) return;
-    final outcome = await _refreshProjects(force: false, catalogRefresh: false);
-    if (outcome != _ProjectFetchOutcome.failed || _state.isClosed || state is! ProjectListFailed) return;
-    if (_failedLoadRetry == null) _scheduleFailedLoadRetry();
+    await _refreshProjects(force: false, catalogRefresh: false);
   }
 
   /// Reloads a failed list now, in place of the pending automatic retry; does
@@ -647,12 +645,19 @@ class ProjectInventoryService({
             loge("Project list load failed", error);
             _loadedStateAnalyticsReporter.clearCurrentOccurrence();
             _emit(state: ProjectListState.failed(reason: error.remoteFailureReason));
-            _scheduleFailedLoadRetry();
           }
           return _ProjectFetchOutcome.failed;
       }
     } finally {
       if (!catalogRefresh && didApplySnapshot) _rearmCatalogRefreshAfterOrdinaryFetch();
+      // The one place a retry is scheduled: whichever read ends last, a load,
+      // a retry or a catalog read, leaves a failed list with a pending retry.
+      if (!_state.isClosed &&
+          requestGeneration == _fetchGeneration &&
+          state is ProjectListFailed &&
+          _failedLoadRetry == null) {
+        _scheduleFailedLoadRetry();
+      }
     }
   }
 
