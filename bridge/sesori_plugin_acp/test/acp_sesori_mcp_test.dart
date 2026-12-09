@@ -11,7 +11,7 @@ void main() {
     late RecordingSesoriMcpAccess access;
     late AcpPlugin plugin;
 
-    AcpPlugin buildPlugin({required bool replaysOnLiveProcess}) {
+    AcpPlugin buildPlugin({required bool replaysOnLiveProcess, bool takesSesoriServer = true}) {
       final configurationTracker = AcpSessionConfigurationTracker();
       final childSessionTracker = AcpChildSessionTracker();
       return _SesoriMcpTestPlugin(
@@ -33,7 +33,7 @@ void main() {
           fakes.add(fake);
           return fake;
         },
-        sesoriMcp: access,
+        sesoriMcp: takesSesoriServer ? access : null,
       );
     }
 
@@ -73,11 +73,11 @@ void main() {
 
     FakeAcpProcess live() => fakes.first;
 
-    Future<void> connect() async {
+    Future<void> connect({Map<String, dynamic> capabilities = const {"loadSession": true}}) async {
       final connecting = plugin.ensureConnected();
       await respond(live, "initialize", {
         "protocolVersion": 1,
-        "agentCapabilities": {"loadSession": true},
+        "agentCapabilities": capabilities,
         "authMethods": <Object?>[],
       });
       expect(await connecting, isTrue);
@@ -200,6 +200,80 @@ void main() {
 
       expect(await plugin.releaseSession(sessionId: "old-1"), PluginSessionRelease.notHeld);
       expect(live().written.where((frame) => frame["method"] == "session/load"), isEmpty);
+    });
+
+    test("a released session stays resident: its history loads on the live process, with the fresh launch", () async {
+      plugin = buildPlugin(replaysOnLiveProcess: true);
+      await connect();
+      await create("s1");
+
+      expect(await plugin.releaseSession(sessionId: "s1"), PluginSessionRelease.released);
+      final loading = plugin.getSessionMessages("s1");
+      final params = await respond(live, "session/load", {"sessionId": "s1"});
+      await loading;
+
+      expect(fakes, hasLength(1));
+      expect(params["mcpServers"], [httpServer("token-2")]);
+
+      // That load already carried the fresh launch, so the next turn needs none.
+      final sending = prompt(sessionId: "s1", promptId: "prompt-1");
+      await respond(live, "session/prompt", {"stopReason": "end_turn"});
+      await sending;
+      expect(live().written.where((frame) => frame["method"] == "session/load"), hasLength(1));
+      expect(access.minted, 2);
+    });
+
+    test("deleting a released session still closes it on the live process", () async {
+      plugin = buildPlugin(replaysOnLiveProcess: false);
+      await connect(
+        capabilities: {
+          "loadSession": true,
+          "sessionCapabilities": {"close": <String, dynamic>{}},
+        },
+      );
+      await create("s1");
+
+      expect(await plugin.releaseSession(sessionId: "s1"), PluginSessionRelease.released);
+      final deleting = plugin.deleteSession("s1");
+      final params = await respond(live, "session/close", {});
+      await deleting;
+
+      expect(params, {"sessionId": "s1"});
+    });
+
+    test("releasing keeps a session whose sub-agent is still working", () async {
+      plugin = buildPlugin(replaysOnLiveProcess: false);
+      await connect();
+      await create("s1");
+      plugin.childSessionTracker.spawn(
+        sessionId: "s1",
+        spawn: const AcpChildSpawn(
+          childSessionId: "c1",
+          description: "Thing",
+          agent: "worker",
+          prompt: "Do it",
+          isBackground: true,
+        ),
+        directory: "/repo",
+      );
+
+      expect(await plugin.releaseSession(sessionId: "s1"), PluginSessionRelease.kept);
+    });
+
+    test("a harness that takes no Sesori server holds nothing to release", () async {
+      plugin = buildPlugin(replaysOnLiveProcess: false, takesSesoriServer: false);
+      await connect();
+      await create("s1");
+
+      expect(await plugin.releaseSession(sessionId: "s1"), PluginSessionRelease.notHeld);
+    });
+
+    test("an agent that can neither load nor resume a session holds nothing to release", () async {
+      plugin = buildPlugin(replaysOnLiveProcess: false);
+      await connect(capabilities: const {});
+      await create("s1");
+
+      expect(await plugin.releaseSession(sessionId: "s1"), PluginSessionRelease.notHeld);
     });
 
     test("the short-lived history process gets no server, but the live sessions' activation meta", () async {

@@ -129,9 +129,13 @@ abstract class AcpPlugin({
   final Map<String, String> _sessionDirectories = {};
 
   /// sessionId -> the Sesori MCP launch its activations carry. One launch per
-  /// session until [releaseSession] drops it, so every `session/load` re-sends
-  /// the same server and a reload never re-mints a token.
+  /// session, so every `session/load` re-sends the same server and a reload
+  /// never re-mints a token, unless [releaseSession] asked for a fresh one.
   final Map<String, SesoriMcpLaunch> _sesoriMcpLaunches = {};
+
+  /// Sessions [releaseSession] let go of: each stays resident, but its next
+  /// turn loads it again with a freshly minted launch.
+  final Set<String> _sesoriReloads = {};
 
   // Cold-recovery fallbacks must never block a later repository-backed prime.
   final Map<String, String> _recoveredSessionDirectories = {};
@@ -1410,18 +1414,33 @@ abstract class AcpPlugin({
   }
 
   /// One agent process serves every session, so this lets go of the idle
-  /// [sessionId]'s activation and its Sesori launch rather than of a process:
-  /// its next turn loads it again with a fresh launch, and the agent, which
-  /// replaces a session's servers on each load, connects and lists Sesori's
-  /// tools afresh. The fresh token matters: Oh My Pi keeps each server's
-  /// tool list on disk and reuses it for a load whose server config, header
-  /// included, is unchanged. Keeps a session with a turn running or queued.
+  /// [sessionId]'s Sesori launch rather than of a process: the session stays
+  /// resident, and its next turn loads it again with a freshly minted launch,
+  /// so the agent reconnects the changed server and lists Sesori's tools
+  /// afresh. The fresh token matters: on a load whose server config, header
+  /// included, is unchanged, Oh My Pi reuses the tool list it keeps on disk
+  /// and Grok keeps the old server.
+  ///
+  /// Keeps a session with a turn running or queued, or a sub-agent still
+  /// working. Holds nothing on a harness that takes no Sesori server, for a
+  /// session with neither residency nor launch, or for a resident one the
+  /// agent can neither load nor resume.
   @override
   Future<PluginSessionRelease> releaseSession({required String sessionId}) async {
-    if (hasPendingTurn(sessionId: sessionId)) return PluginSessionRelease.kept;
-    final wasResident = _residentSessions.remove(sessionId);
-    final hadLaunch = _sesoriMcpLaunches.remove(sessionId) != null;
-    return wasResident || hadLaunch ? PluginSessionRelease.released : PluginSessionRelease.notHeld;
+    if (_sesoriMcp == null) return PluginSessionRelease.notHeld;
+    if (hasPendingTurn(sessionId: sessionId) || childSessionTracker.hasActiveWorkForRoot(sessionId: sessionId)) {
+      return PluginSessionRelease.kept;
+    }
+    if (_residentSessions.contains(sessionId)) {
+      final capabilities = _initResult?.agentCapabilities;
+      if (capabilities == null || !(capabilities.loadSession || capabilities.resumeSession)) {
+        return PluginSessionRelease.notHeld;
+      }
+    } else if (!_sesoriMcpLaunches.containsKey(sessionId)) {
+      return PluginSessionRelease.notHeld;
+    }
+    _sesoriReloads.add(sessionId);
+    return PluginSessionRelease.released;
   }
 
   @override
@@ -1585,7 +1604,7 @@ abstract class AcpPlugin({
   /// failures — the turn proceeds and surfaces any error itself, except that
   /// an [unrestorableSessionMessage] is returned for the turn to fail with.
   Future<String?> _ensureResident({required AcpStdioClient client, required String sessionId}) async {
-    if (_residentSessions.contains(sessionId)) return null;
+    if (_residentSessions.contains(sessionId) && !_sesoriReloads.contains(sessionId)) return null;
     return await _loadResident(client: client, sessionId: sessionId);
   }
 
@@ -1600,7 +1619,7 @@ abstract class AcpPlugin({
     if (!loadSupported && !resumeSupported) {
       // No way to re-activate a prior-run session — memoize residency so
       // turns proceed without re-checking.
-      _residentSessions.add(sessionId);
+      _markResident(sessionId: sessionId);
       return null;
     }
     // A prior-run session may not have been enumerated yet this run (e.g. a
@@ -1633,14 +1652,14 @@ abstract class AcpPlugin({
       captureSessionConfig(result, sessionId: sessionId, fromNewSession: false);
       // Keep suppressing until the (post-response) replay stream goes quiet.
       await _drainReplay(() => _suppressedReplayCounts[sessionId] ?? 0);
-      _residentSessions.add(sessionId);
+      _markResident(sessionId: sessionId);
     } on AcpRpcException catch (error, stack) {
       if (error.code == -32601 || error.code == -32602) {
         // The agent advertised loadSession but rejects the RPC/shape — a retry
         // cannot succeed, so memoize residency to avoid a load loop and let
         // the prompt surface any real error itself.
         Log.w("[$id] session/load unsupported (code ${error.code}); proceeding without resume-load", error, stack);
-        _residentSessions.add(sessionId);
+        _markResident(sessionId: sessionId);
       } else {
         // Transient agent error: stay non-resident so the next turn retries
         // the load instead of prompting a session the agent never loaded.
@@ -1677,11 +1696,11 @@ abstract class AcpPlugin({
       // session's current selection) — capture it, but never as the
       // new-session default.
       captureSessionConfig(result, sessionId: sessionId, fromNewSession: false);
-      _residentSessions.add(sessionId);
+      _markResident(sessionId: sessionId);
     } on AcpRpcException catch (error, stack) {
       if (error.code == -32601 || error.code == -32602) {
         Log.w("[$id] session/resume unsupported (code ${error.code}); proceeding without resume", error, stack);
-        _residentSessions.add(sessionId);
+        _markResident(sessionId: sessionId);
       } else {
         Log.w("[$id] session/resume of $sessionId failed; will retry on next turn", error, stack);
         return unrestorableSessionMessage(error: error);
@@ -1692,15 +1711,25 @@ abstract class AcpPlugin({
     return null;
   }
 
+  /// Marks [sessionId] resident after a load or resume, which also carried
+  /// any fresh launch [releaseSession] asked for.
+  void _markResident({required String sessionId}) {
+    _residentSessions.add(sessionId);
+    _sesoriReloads.remove(sessionId);
+  }
+
   /// The Sesori MCP launch [sessionId] is activated with on the live process:
   /// the one it already has, or a launch minted and bound now. Null when this
   /// harness takes no Sesori server or the user turned agent tools off.
   SesoriMcpLaunch? _sesoriMcpLaunchFor({required String sessionId}) {
     final existing = _sesoriMcpLaunches[sessionId];
-    if (existing != null) return existing;
+    if (existing != null && !_sesoriReloads.contains(sessionId)) return existing;
     final sesoriMcp = _sesoriMcp;
     final launch = sesoriMcp?.mint();
-    if (sesoriMcp == null || launch == null) return null;
+    if (sesoriMcp == null || launch == null) {
+      _sesoriMcpLaunches.remove(sessionId);
+      return null;
+    }
     sesoriMcp.bind(launch: launch, backendSessionId: sessionId);
     return _sesoriMcpLaunches[sessionId] = launch;
   }
@@ -2600,6 +2629,7 @@ abstract class AcpPlugin({
     _sessionStatuses.remove(sessionId);
     _syntheticInitialPromptTimes.remove(sessionId);
     _residentSessions.remove(sessionId);
+    _sesoriReloads.remove(sessionId);
     _sessionDirectories.remove(sessionId);
     _recoveredSessionDirectories.remove(sessionId);
     // Drops the session's project attribution, its model/provider override and
@@ -2879,6 +2909,8 @@ abstract class AcpPlugin({
         timeout: const Duration(minutes: 2),
       );
       captureSessionConfig(result, sessionId: sessionId, fromNewSession: false);
+      // That load carried any fresh launch [releaseSession] asked for.
+      _sesoriReloads.remove(sessionId);
       // Notifications reach the sink through async streams, so the response
       // can resolve while replayed updates are still queued.
       await _drainReplay(() => received);

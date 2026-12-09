@@ -359,9 +359,12 @@ class OpenCodeV2Plugin._({
   Future<PluginSessionSelection?> getSessionSelection({required String sessionId}) =>
       _service.getSessionSelection(sessionId: sessionId);
 
+  /// Nothing to let go of: OpenCode lists Sesori's tools per folder on an
+  /// unbound grant, which carries the agent tools whenever Sesori has a
+  /// profile, and each call is checked against its root session's own grant,
+  /// so a taken-over session can already call them.
   @override
-  Future<PluginSessionRelease> releaseSession({required String sessionId}) =>
-      _service.releaseSession(sessionId: sessionId);
+  Future<PluginSessionRelease> releaseSession({required String sessionId}) async => PluginSessionRelease.notHeld;
 
   @override
   Future<PluginSessionReadiness> getSessionReadiness({required String sessionId}) async =>

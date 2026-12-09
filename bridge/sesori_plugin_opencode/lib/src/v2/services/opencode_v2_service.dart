@@ -146,21 +146,6 @@ class OpenCodeV2Service({
   bool get carriesSesoriTools => _sesoriTools != null;
 
   Future<void> disposeSesoriTools() async => await _sesoriTools?.dispose();
-
-  /// OpenCode lists Sesori's tools per folder and holds no process per
-  /// session, so this lets [sessionId]'s folder list them anew. Never throws.
-  Future<PluginSessionRelease> releaseSession({required String sessionId}) async {
-    final tools = _sesoriTools;
-    if (tools == null) return PluginSessionRelease.notHeld;
-    try {
-      final refreshed = await tools.refresh(directory: await _directory(sessionId: sessionId));
-      return refreshed ? PluginSessionRelease.released : PluginSessionRelease.notHeld;
-    } on Object catch (error, stackTrace) {
-      Log.w("OpenCode v2 could not refresh the Sesori tools of session $sessionId", error, stackTrace);
-      return PluginSessionRelease.kept;
-    }
-  }
-
   Future<PluginMcpInventoryResult> getMcpInventory({required PluginMcpScope scope}) async {
     try {
       final directory = await _mcpDirectory(scope: scope);
