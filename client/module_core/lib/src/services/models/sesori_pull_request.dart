@@ -1,6 +1,7 @@
 import "package:freezed_annotation/freezed_annotation.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../../utils/held_sections.dart";
 import "pull_request_watch_stage.dart";
 
 part "sesori_pull_request.freezed.dart";
@@ -44,25 +45,33 @@ enum SesoriPullRequestGroup() {
 }
 
 /// One group's pull requests.
-final class const SesoriPullRequestSection({
-  required final SesoriPullRequestGroup group,
-  required final List<SesoriPullRequest> pullRequests,
-});
+typedef SesoriPullRequestSection = HeldSection<SesoriPullRequestGroup, SesoriPullRequest>;
 
 /// [pullRequests] under their groups, leaving out empty ones. Merged pull
 /// requests are newest first; the others by repository, then number.
-List<SesoriPullRequestSection> sesoriPullRequestSections({required List<SesoriPullRequest> pullRequests}) {
-  final sorted = [...pullRequests]..sort(_listOrder);
-  return [
-    for (final group in SesoriPullRequestGroup.values)
-      if ([
-            for (final pullRequest in sorted)
-              if (SesoriPullRequestGroup.of(status: pullRequest.watch.status) == group) pullRequest,
-          ]
-          case final grouped when grouped.isNotEmpty)
-        SesoriPullRequestSection(group: group, pullRequests: grouped),
-  ];
-}
+///
+/// While a list stays open it passes the sections it [shown] last, so a pull
+/// request keeps its group and place until the list regroups (see
+/// [arrangeHeldSections]).
+List<SesoriPullRequestSection> sesoriPullRequestSections({
+  required List<SesoriPullRequest> pullRequests,
+  required List<SesoriPullRequestSection>? shown,
+}) => arrangeHeldSections(
+  groups: SesoriPullRequestGroup.values,
+  rows: pullRequests,
+  shown: shown,
+  keyOf: (pullRequest) => (pullRequest.owner, pullRequest.watch.repository, pullRequest.watch.number),
+  groupOf: _groupOf,
+  order: _listOrder,
+);
+
+/// Whether a pull request sits under another group than its status's, as
+/// one whose status changed while the list stayed open.
+bool sesoriPullRequestsMisgrouped({required List<SesoriPullRequestSection> sections}) =>
+    heldSectionsMisgrouped(sections: sections, groupOf: _groupOf);
+
+SesoriPullRequestGroup _groupOf(SesoriPullRequest pullRequest) =>
+    SesoriPullRequestGroup.of(status: pullRequest.watch.status);
 
 int _listOrder(SesoriPullRequest a, SesoriPullRequest b) {
   // Groups first, so merged-by-date and by-repository orders never mix.

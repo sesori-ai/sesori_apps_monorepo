@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:bloc_test/bloc_test.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
@@ -110,6 +112,67 @@ void main() {
     await tester.tap(find.text("PR 4"));
 
     expect(opened, [Uri.parse("https://github.com/octo/site/pull/4")]);
+  });
+
+  testWidgets("a pull request whose group changes waits while the tab is touched, then slides there", (tester) async {
+    final cubit = _MockSesoriPullRequestsCubit();
+    final states = StreamController<SesoriPullRequestsState>();
+    addTearDown(states.close);
+    whenListen(
+      cubit,
+      states.stream,
+      initialState: SesoriPullRequestsState.loaded(pullRequests: [_toMerge, _inReview]),
+    );
+    await tester.pumpWidget(
+      _app(
+        child: Scaffold(
+          body: BlocProvider<SesoriPullRequestsCubit>.value(
+            value: cubit,
+            child: SesoriPullRequestsView(openExternalLink: ({required url, required mode}) async => true),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    double top(String text) => tester.getTopLeft(find.text(text)).dy;
+    final firstTop = top("PR 1");
+    final shownTop = top("PR 2");
+
+    final finger = await tester.startGesture(tester.getCenter(find.text("PR 1")));
+    // A watch change makes #2 ready to merge while the finger is down.
+    states.add(
+      SesoriPullRequestsState.loaded(
+        pullRequests: [
+          _toMerge,
+          _pullRequest(
+            number: 2,
+            status: const PullRequestWatchStatus.needsYou(reasons: [PullRequestWatchNeed.readyWithoutAutoMerge]),
+            owner: const SesoriPullRequestOwner.sesori(),
+          ),
+        ],
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.text("In review"), findsOneWidget, reason: "rows never move under a finger");
+    expect(top("PR 2"), shownTop);
+    expect(find.text("octo/site#2 · To merge"), findsOneWidget, reason: "only the row's content changes");
+
+    await finger.cancel();
+    await tester.pump(const Duration(milliseconds: 1900));
+    expect(find.text("In review"), findsOneWidget);
+    expect(top("PR 2"), shownTop);
+    await tester.pump(const Duration(milliseconds: 100));
+    // Partway through, the row is on its way rather than snapped there.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 130));
+    final midTop = top("PR 2");
+    await tester.pumpAndSettle();
+    final settledTop = top("PR 2");
+    expect(find.text("In review"), findsNothing);
+    expect(top("PR 1"), firstTop);
+    expect(settledTop, lessThan(shownTop));
+    expect(midTop, allOf(greaterThan(settledTop), lessThan(shownTop)));
   });
 
   testWidgets("an agent's Work tab lists its open pull requests and folds merged ones", (tester) async {

@@ -7,9 +7,10 @@ import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../extensions/build_context_x.dart";
-import "../../l10n/app_localizations.dart";
 import "../../platform/external_link_opener.dart";
+import "../../widgets/grouped_card_segment.dart";
 import "../../widgets/pull_request_watch_look.dart";
+import "../../widgets/regroup_hold.dart";
 import "../session_list/session_list_headings.dart";
 import "sesori_agent_parts.dart";
 import "sesori_status_view.dart";
@@ -89,25 +90,26 @@ class const SesoriPullRequestsView({super.key, required final ExternalLinkOpener
                       PregoSpacing.xl,
                       PregoSpacing.xl + MediaQuery.paddingOf(context).bottom,
                     ),
-                    sliver: SliverToBoxAdapter(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (pullRequests.isEmpty)
-                            Padding(
+                    sliver: SliverMainAxisGroup(
+                      slivers: [
+                        if (pullRequests.isEmpty)
+                          SliverToBoxAdapter(
+                            child: Padding(
                               padding: const EdgeInsets.symmetric(vertical: PregoSpacing.x3l),
                               child: Text(loc.sesoriPullRequestsEmpty, textAlign: TextAlign.center, style: secondary),
                             ),
-                          ..._groups(loc: loc, pullRequests: pullRequests),
-                          Padding(
+                          ),
+                        _PullRequestGroupsSliver(pullRequests: pullRequests, openExternalLink: openExternalLink),
+                        SliverToBoxAdapter(
+                          child: Padding(
                             padding: const EdgeInsets.symmetric(
                               horizontal: PregoSpacing.md,
                               vertical: PregoSpacing.lg,
                             ),
                             child: Text(loc.sesoriPullRequestsFooter, style: secondary),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -118,34 +120,106 @@ class const SesoriPullRequestsView({super.key, required final ExternalLinkOpener
       ],
     );
   }
+}
 
-  List<Widget> _groups({required AppLocalizations loc, required List<SesoriPullRequest> pullRequests}) {
-    final sections = sesoriPullRequestSections(pullRequests: pullRequests);
-    return [
-      for (final (index, SesoriPullRequestSection(:group, pullRequests: grouped)) in sections.indexed)
-        if (group == SesoriPullRequestGroup.merged)
-          SesoriMergedPullRequests(
-            merged: grouped,
-            isFirst: index == 0,
-            showsOwner: true,
-            openExternalLink: openExternalLink,
-          )
-        else ...[
-          SessionListHeading(
-            heading: switch (group) {
-              SesoriPullRequestGroup.needsYou => loc.sesoriPullRequestsNeedsYou,
-              SesoriPullRequestGroup.inReview => loc.sesoriPullRequestsInReview,
-              SesoriPullRequestGroup.ready => loc.sesoriPullRequestsReady,
-              SesoriPullRequestGroup.merged => loc.sesoriPullRequestsMerged(grouped.length),
-            },
-            isFirst: index == 0,
-            action: null,
-            accent: null,
-          ),
-          SesoriPullRequestRows(pullRequests: grouped, showsOwner: true, openExternalLink: openExternalLink),
-        ],
+/// The pull requests under Needs you, In review, Ready and a folded Merged,
+/// built lazily. While the tab stays open a pull request keeps its group and
+/// place and only its content changes; once nothing has touched or scrolled
+/// anything for a moment, those whose status changed slide to their new
+/// groups, as the watched pull requests list does.
+class const _PullRequestGroupsSliver({
+  required final List<SesoriPullRequest> pullRequests,
+  required final ExternalLinkOpener openExternalLink,
+}) extends StatefulWidget {
+  @override
+  State<_PullRequestGroupsSliver> createState() => _PullRequestGroupsSliverState();
+}
+
+class _PullRequestGroupsSliverState()
+    extends State<_PullRequestGroupsSliver>
+    with RegroupHold<_PullRequestGroupsSliver> {
+  /// The sections as this tab last showed them.
+  List<SesoriPullRequestSection>? _shown;
+
+  /// Whether the Merged group is unfolded.
+  bool _showsMerged = false;
+
+  @override
+  void regroup() => _shown = null;
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    final sections = sesoriPullRequestSections(pullRequests: widget.pullRequests, shown: _shown);
+    _shown = sections;
+    noteMisgrouped(misgrouped: sesoriPullRequestsMisgrouped(sections: sections));
+    final entries = [
+      for (final (:group, :rows) in sections) ...[
+        _HeadingEntry(group: group, count: rows.length),
+        if (group != SesoriPullRequestGroup.merged || _showsMerged)
+          for (final (index, pullRequest) in rows.indexed)
+            _RowEntry(pullRequest: pullRequest, isFirst: index == 0, isLast: index == rows.length - 1),
+      ],
     ];
+    return PregoAnimatedSliverList<_Entry>(
+      items: entries,
+      // Rows move only when the tab regroups; they slide there, and the
+      // headings they pass slide under them.
+      slidesWhenMoved: (_) => true,
+      slidesBehind: (entry) => switch (entry) {
+        _HeadingEntry() => true,
+        _RowEntry() => false,
+      },
+      itemKey: (entry) => switch (entry) {
+        _HeadingEntry(:final group) => ValueKey(group),
+        _RowEntry(:final pullRequest) => ValueKey(_rowKey(pullRequest: pullRequest)),
+      },
+      itemBuilder: (context, index, entry) => switch (entry) {
+        _HeadingEntry(:final group, :final count) => SessionListHeading(
+          heading: switch (group) {
+            SesoriPullRequestGroup.needsYou => loc.sesoriPullRequestsNeedsYou,
+            SesoriPullRequestGroup.inReview => loc.sesoriPullRequestsInReview,
+            SesoriPullRequestGroup.ready => loc.sesoriPullRequestsReady,
+            SesoriPullRequestGroup.merged => loc.sesoriPullRequestsMerged(count),
+          },
+          isFirst: index == 0,
+          action: switch (group) {
+            SesoriPullRequestGroup.merged => (
+              label: _showsMerged ? loc.sesoriWorkHideDone : loc.sesoriWorkShowDone,
+              onTap: () => setState(() => _showsMerged = !_showsMerged),
+            ),
+            SesoriPullRequestGroup.needsYou || SesoriPullRequestGroup.inReview || SesoriPullRequestGroup.ready => null,
+          },
+          accent: null,
+        ),
+        _RowEntry(:final pullRequest, :final isFirst, :final isLast) => GroupedCardSegment(
+          isFirst: isFirst,
+          isLast: isLast,
+          child: _PullRequestRow(pullRequest: pullRequest, showsOwner: true, openExternalLink: widget.openExternalLink),
+        ),
+      },
+    );
   }
+}
+
+sealed class const _Entry();
+
+final class const _HeadingEntry({required final SesoriPullRequestGroup group, required final int count}) extends _Entry;
+
+final class const _RowEntry({
+  required final SesoriPullRequest pullRequest,
+  required final bool isFirst,
+  required final bool isLast,
+}) extends _Entry;
+
+/// What tells a pull request's row apart: who watches it, and which it is.
+String _rowKey({required SesoriPullRequest pullRequest}) {
+  final SesoriPullRequest(:watch, :owner) = pullRequest;
+  final ownerKey = switch (owner) {
+    SesoriPullRequestOwnerSesori() => "sesori",
+    SesoriPullRequestOwnerAgent(:final agentId) => agentId,
+  };
+  return "$ownerKey-${watch.repository}#${watch.number}";
 }
 
 /// Pull requests as one card of rows. A row says where its pull request
@@ -228,14 +302,10 @@ class const _PullRequestRow({
     final look = pullRequestWatchLook(context: context, stage: stage);
     final reasons = pullRequestWatchAgentReasons(context: context, status: watch.status);
     final secondary = prego.colors.textSecondary;
-    final ownerKey = switch (owner) {
-      SesoriPullRequestOwnerSesori() => "sesori",
-      SesoriPullRequestOwnerAgent(:final agentId) => agentId,
-    };
     return Semantics(
       hint: loc.sesoriPullRequestOpenHint,
       child: PregoGroupedRow(
-        key: Key("sesori-pull-request-$ownerKey-${watch.repository}#${watch.number}"),
+        key: Key("sesori-pull-request-${_rowKey(pullRequest: pullRequest)}"),
         leading: Icon(look.glyph, size: 20, color: look.color),
         leadingWidth: 20,
         title: Text(watch.title, maxLines: 2, overflow: TextOverflow.ellipsis),

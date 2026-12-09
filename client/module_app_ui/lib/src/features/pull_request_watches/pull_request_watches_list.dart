@@ -1,7 +1,6 @@
 import "dart:async";
 
 import "package:clock/clock.dart";
-import "package:flutter/gestures.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:material_ui/material_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
@@ -11,7 +10,9 @@ import "package:theme_prego/module_prego.dart";
 
 import "../../extensions/build_context_x.dart";
 import "../../platform/external_link_opener.dart";
+import "../../widgets/grouped_card_segment.dart";
 import "../../widgets/pull_request_watch_look.dart";
+import "../../widgets/regroup_hold.dart";
 import "../project_list/project_path_labels.dart";
 import "../session_list/session_list_headings.dart";
 import "pull_request_watch_detail.dart";
@@ -120,73 +121,20 @@ class const PullRequestWatchesSliver({
   State<PullRequestWatchesSliver> createState() => _PullRequestWatchesSliverState();
 }
 
-class _PullRequestWatchesSliverState() extends State<PullRequestWatchesSliver> {
-  /// How long nothing may touch or scroll before rows move to their groups.
-  static const _regroupAfter = Duration(seconds: 2);
-
+class _PullRequestWatchesSliverState()
+    extends State<PullRequestWatchesSliver>
+    with RegroupHold<PullRequestWatchesSliver> {
   /// The sections as this list last showed them.
   List<PullRequestWatchSection>? _shown;
-
-  /// Whether a shown row's stage is no longer its group's, as when the open's
-  /// own reload, or any later one, changed a status.
-  bool _misgrouped = false;
-
-  Timer? _regroup;
-
-  /// The pointers on the screen, which hold the rows where they are.
-  final Set<int> _pointers = {};
-
-  ValueNotifier<bool>? _scrolling;
 
   @override
   void initState() {
     super.initState();
-    GestureBinding.instance.pointerRouter.addGlobalRoute(_onPointer);
     unawaited(context.read<PullRequestWatchListCubit>().refresh());
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final scrolling = Scrollable.maybeOf(context)?.position.isScrollingNotifier;
-    if (identical(scrolling, _scrolling)) return;
-    _scrolling?.removeListener(_restartRegroup);
-    _scrolling = scrolling?..addListener(_restartRegroup);
-  }
-
-  @override
-  void dispose() {
-    _regroup?.cancel();
-    _scrolling?.removeListener(_restartRegroup);
-    GestureBinding.instance.pointerRouter.removeGlobalRoute(_onPointer);
-    super.dispose();
-  }
-
-  void _onPointer(PointerEvent event) {
-    switch (event) {
-      case PointerDownEvent(:final pointer) || PointerPanZoomStartEvent(:final pointer):
-        _pointers.add(pointer);
-      case PointerUpEvent(:final pointer) ||
-          PointerCancelEvent(:final pointer) ||
-          PointerPanZoomEndEvent(:final pointer):
-        _pointers.remove(pointer);
-      case PointerMoveEvent() || PointerPanZoomUpdateEvent() || PointerSignalEvent():
-        break;
-      // Hovering is not touching the list.
-      default:
-        return;
-    }
-    _restartRegroup();
-  }
-
-  /// Waits [_regroupAfter] from now to regroup, as long as nothing touches
-  /// or scrolls meanwhile.
-  void _restartRegroup() {
-    _regroup?.cancel();
-    _regroup = null;
-    if (!_misgrouped || _pointers.isNotEmpty || (_scrolling?.value ?? false)) return;
-    _regroup = Timer(_regroupAfter, () => setState(() => _shown = null));
-  }
+  void regroup() => _shown = null;
 
   @override
   Widget build(BuildContext context) {
@@ -238,16 +186,12 @@ class _PullRequestWatchesSliverState() extends State<PullRequestWatchesSliver> {
       shown: _shown,
     );
     _shown = sections;
-    final misgrouped = pullRequestWatchesMisgrouped(sections: sections);
-    if (misgrouped != _misgrouped) {
-      _misgrouped = misgrouped;
-      _restartRegroup();
-    }
+    noteMisgrouped(misgrouped: pullRequestWatchesMisgrouped(sections: sections));
     final entries = [
       for (final section in sections) ...[
         _HeadingEntry(group: section.group),
-        for (final (index, item) in section.watches.indexed)
-          _RowEntry(item: item, isFirst: index == 0, isLast: index == section.watches.length - 1),
+        for (final (index, item) in section.rows.indexed)
+          _RowEntry(item: item, isFirst: index == 0, isLast: index == section.rows.length - 1),
       ],
     ];
     // The list stays mounted when the last row leaves, so it closes before
@@ -269,7 +213,7 @@ class _PullRequestWatchesSliverState() extends State<PullRequestWatchesSliver> {
           },
           itemBuilder: (context, index, entry) => switch (entry) {
             _HeadingEntry(:final group) => _heading(context: context, group: group, isFirst: index == 0),
-            _RowEntry(:final item, :final isFirst, :final isLast) => _CardSegment(
+            _RowEntry(:final item, :final isFirst, :final isLast) => GroupedCardSegment(
               isFirst: isFirst,
               isLast: isLast,
               child: _WatchRow(
@@ -325,44 +269,6 @@ final class const _RowEntry({
   required final bool isFirst,
   required final bool isLast,
 }) extends _Entry;
-
-/// One row's slice of its group's rounded card, so the card is built row by
-/// row with the list.
-class const _CardSegment({required final bool isFirst, required final bool isLast, required final Widget child})
-    extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final radius = Radius.circular(PregoGroupedRows.cornerRadiusOf(context));
-    final borderRadius = BorderRadius.vertical(
-      top: isFirst ? radius : Radius.zero,
-      bottom: isLast ? radius : Radius.zero,
-    );
-    final edge = PregoGroupedRows.edgeOf(context);
-    return PregoGroupedRowPosition(
-      isLast: isLast,
-      // Each slice draws its part of the card's edge, so the slices read as
-      // one card.
-      child: DecoratedBox(
-        position: DecorationPosition.foreground,
-        decoration: BoxDecoration(
-          borderRadius: borderRadius,
-          border: Border(
-            left: edge,
-            right: edge,
-            top: isFirst ? edge : BorderSide.none,
-            bottom: isLast ? edge : BorderSide.none,
-          ),
-        ),
-        child: Material(
-          color: context.prego.colors.bgSurface3,
-          clipBehavior: Clip.antiAlias,
-          borderRadius: borderRadius,
-          child: child,
-        ),
-      ),
-    );
-  }
-}
 
 class const _Note({super.key, required final String text}) extends StatelessWidget {
   @override

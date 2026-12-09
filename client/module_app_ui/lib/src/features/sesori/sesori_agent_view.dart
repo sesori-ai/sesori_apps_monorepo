@@ -10,6 +10,7 @@ import "package:theme_prego/module_prego.dart";
 
 import "../../extensions/build_context_x.dart";
 import "../../platform/external_link_opener.dart";
+import "../../widgets/regroup_hold.dart";
 import "../session_list/session_list_headings.dart";
 import "sesori_agent_parts.dart";
 import "sesori_collapsible_markdown.dart";
@@ -245,8 +246,15 @@ class const _WorkTab({required final AgentDetailLoaded loaded, required final Ex
   State<_WorkTab> createState() => _WorkTabState();
 }
 
-class _WorkTabState() extends State<_WorkTab> {
+class _WorkTabState() extends State<_WorkTab> with RegroupHold<_WorkTab> {
   bool _showsDone = false;
+
+  /// The pull requests' sections as this tab last showed them, so a watch
+  /// changing never moves a row under the user's finger.
+  List<SesoriPullRequestSection>? _shownPullRequests;
+
+  @override
+  void regroup() => _shownPullRequests = null;
 
   @override
   Widget build(BuildContext context) {
@@ -256,13 +264,15 @@ class _WorkTabState() extends State<_WorkTab> {
     if (openItems.isEmpty && doneItems.isEmpty && recurring.isEmpty && pullRequests.isEmpty) {
       return _EmptyNote(text: loc.sesoriWorkEmpty);
     }
-    final sections = sesoriPullRequestSections(pullRequests: pullRequests);
+    final sections = sesoriPullRequestSections(pullRequests: pullRequests, shown: _shownPullRequests);
+    _shownPullRequests = sections;
+    noteMisgrouped(misgrouped: sesoriPullRequestsMisgrouped(sections: sections));
     final openPullRequests = [
-      for (final SesoriPullRequestSection(:group, pullRequests: grouped) in sections)
+      for (final (:group, rows: grouped) in sections)
         if (group != SesoriPullRequestGroup.merged) ...grouped,
     ];
     final mergedPullRequests = [
-      for (final SesoriPullRequestSection(:group, pullRequests: grouped) in sections)
+      for (final (:group, rows: grouped) in sections)
         if (group == SesoriPullRequestGroup.merged) ...grouped,
     ];
     final secondary = prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary);

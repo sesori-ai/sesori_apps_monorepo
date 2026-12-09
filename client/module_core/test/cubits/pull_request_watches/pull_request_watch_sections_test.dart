@@ -31,8 +31,7 @@ final _today = DateTime(2026, 12, 8).millisecondsSinceEpoch;
 final _yesterday = DateTime(2026, 12, 7, 23).millisecondsSinceEpoch;
 
 List<String> _shape(List<PullRequestWatchSection> sections) => [
-  for (final section in sections)
-    "${section.group.name}: ${section.watches.map((item) => item.watch.number).join(", ")}",
+  for (final section in sections) "${section.group.name}: ${section.rows.map((item) => item.watch.number).join(", ")}",
 ];
 
 void main() {
@@ -98,7 +97,7 @@ void main() {
       "agentOnIt: 1, 4",
       "waiting: 3, 0",
     ]);
-    expect(next.first.watches.first.watch.status, _ready);
+    expect(next.first.rows.first.watch.status, _ready);
     expect(pullRequestWatchesMisgrouped(sections: shown), isFalse);
     expect(pullRequestWatchesMisgrouped(sections: next), isTrue, reason: "#1 is ready but under Agent on it");
   });

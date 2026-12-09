@@ -12,7 +12,7 @@
 | 8 | ⚙️ Update and dismiss sent question pages: app | pending (after 7) |
 | 8.e | ⚙️ Ask, update and withdraw To-dos: bridge | pending (after 7) |
 | 8.f | ⚙️ Ask, update and withdraw To-dos: app | pending (after 8.e) |
-| 9 | ⚙️ PRs on the phone | in-review: kept `GET /pull-request-watches` and added `?profile=<id>` (same response shape); agent tags are joined on the client; the 1.x auto-merge and stop-watching actions are dropped (a row opens GitHub, and the footer says to ask Sesori); merged PRs are folded; the desktop agent page's Work tab gets the PR section through the shared view |
+| 9 | ⚙️ PRs on the phone | in-review: kept `GET /pull-request-watches` and added `?profile=<id>` (same response shape); agent tags are joined on the client; the 1.x auto-merge and stop-watching actions are dropped (a row opens GitHub, and the footer says to ask Sesori); merged PRs are folded; the desktop agent page's Work tab gets the PR section through the shared view; a watch change never moves a row under the finger: both views reuse the watches list's hold (now the shared `RegroupHold` mixin and `arrangeHeldSections`), and the tab slides rows to their new groups once left alone (review) |
 | 10 | 🌿 PRs on desktop | pending (after pivot step 23) |
 | 11 | 🌱 Regression docs | pending |
 | 12 | 🌱 Verify and retire | pending |

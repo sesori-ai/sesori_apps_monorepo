@@ -219,11 +219,14 @@ void main() {
     final older = pullRequest(number: 6, status: const PullRequestWatchStatus.merged(mergedAt: 10));
     final newer = pullRequest(number: 7, status: const PullRequestWatchStatus.merged(mergedAt: 20));
 
-    final sections = sesoriPullRequestSections(pullRequests: [older, failing, toMerge, ready, newer, waiting]);
+    final sections = sesoriPullRequestSections(
+      pullRequests: [older, failing, toMerge, ready, newer, waiting],
+      shown: null,
+    );
 
     expect([for (final section in sections) section.group], SesoriPullRequestGroup.values);
     expect(
-      [for (final section in sections) section.pullRequests],
+      [for (final section in sections) section.rows],
       [
         [toMerge],
         [waiting, failing],
