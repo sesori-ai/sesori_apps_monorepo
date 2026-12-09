@@ -192,7 +192,11 @@ abstract class const RequestHandlerBase({
       return buildJsonErrorResponse(
         request: request,
         status: 409,
-        body: SendPromptErrorResponse(code: SendPromptErrorCode.refused, message: error.userFacingReason).toJson(),
+        body: SendPromptErrorResponse(
+          code: SendPromptErrorCode.refused,
+          message: error.userFacingReason,
+          refusalReason: error.refusalReason,
+        ).toJson(),
       );
     } on SessionBranchRefusedException catch (error) {
       Log.w("${request.method} ${request.path}: refused (${error.code.name})", error.cause, error.causeStackTrace);
@@ -259,7 +263,11 @@ abstract class const RequestHandlerBase({
       buildJsonErrorResponse(
         request: request,
         status: 409,
-        body: SendPromptErrorResponse(code: SendPromptErrorCode.staleSessionOptions, message: message).toJson(),
+        body: SendPromptErrorResponse(
+          code: SendPromptErrorCode.staleSessionOptions,
+          message: message,
+          refusalReason: null,
+        ).toJson(),
       );
 
   String requireNonEmpty({required RelayRequest request, required String value, required String label}) {

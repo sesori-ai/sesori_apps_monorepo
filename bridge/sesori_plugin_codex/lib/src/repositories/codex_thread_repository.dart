@@ -445,6 +445,7 @@ class CodexThreadRepository({
 
   Exception _operationException({required String operation, required CodexRpcException error}) =>
       _modelProviderException(operation: operation, error: error) ??
+      _openElsewhereException(operation: operation, error: error) ??
       (_isThreadNotFound(error: error)
           ? CodexThreadNotFoundException(
               operation: operation,
@@ -496,6 +497,25 @@ class CodexThreadRepository({
         ),
       CodexUnknownModelProviderErrorDto() => null,
     };
+  }
+
+  /// Another Codex process (Codex Desktop, the Codex CLI or IDE extension)
+  /// holds the thread's writer lock. The 0.174.0 app-server answers
+  /// `thread/resume` with -32600 "thread <id> already has an active writer"
+  /// and keeps the lock until that process exits; unsubscribing there does
+  /// not release it. Forking the thread still works.
+  PluginSessionOpenElsewhereException? _openElsewhereException({
+    required String operation,
+    required CodexRpcException error,
+  }) {
+    if (error.code != -32600 || !error.message.contains("already has an active writer")) return null;
+    return PluginSessionOpenElsewhereException(
+      operation: operation,
+      userFacingReason:
+          "This session is open in another Codex app on this computer, such as Codex Desktop, so Sesori can't "
+          "write to it. Quit that app, then retry, or fork the session to continue it here.",
+      cause: error,
+    );
   }
 
   bool _isThreadNotFound({required CodexRpcException error}) {

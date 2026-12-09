@@ -1568,6 +1568,57 @@ void main() {
       expect(plugin.currentWorkState, PluginWorkState.idle);
     });
 
+    test("a resume refused because another Codex app holds the thread fails the send as open elsewhere", () async {
+      fake.respondInOrder([const _Response(result: _initOk)]);
+      await plugin.initialize();
+      // Recorded from codex-cli 0.174.0 with an isolated CODEX_HOME: a second
+      // app-server resuming a thread the first one still holds.
+      fake.respondInOrder([
+        const _Response(
+          error: {"code": -32600, "message": "thread t-held already has an active writer"},
+        ),
+      ]);
+      Future<void> send() => plugin.sendPrompt(
+        origin: PluginPromptOrigin.user,
+        fastMode: false,
+        promptId: "prompt-1",
+        sessionId: "t-held",
+        parts: const [PluginPromptPart.text(text: "go on")],
+        variant: null,
+        agent: null,
+        model: null,
+      );
+
+      await expectLater(
+        send(),
+        throwsA(
+          isA<PluginSessionOpenElsewhereException>()
+              .having((error) => error.statusCode, "statusCode", 409)
+              .having((error) => error.userFacingReason, "userFacingReason", contains("Codex Desktop"))
+              .having((error) => error.cause, "cause", isA<CodexRpcException>()),
+        ),
+      );
+      expect(fake.sentMethods, isNot(contains("turn/start")));
+      expect(plugin.currentWorkState, PluginWorkState.idle);
+
+      // Once the other app lets go, a retry resumes the thread again.
+      fake.respondInOrder([
+        const _Response(
+          result: {
+            "thread": {"id": "t-held"},
+          },
+        ),
+        const _Response(
+          result: {
+            "turn": {"id": "u-1"},
+          },
+        ),
+      ]);
+      await send();
+      expect(fake.sentMethods.where((method) => method == "thread/resume"), hasLength(2));
+      expect(fake.sentMethods, contains("turn/start"));
+    });
+
     test("accepted turn remains busy through delayed start and clears on completion", () async {
       fake.respondInOrder([
         const _Response(result: _initOk),
