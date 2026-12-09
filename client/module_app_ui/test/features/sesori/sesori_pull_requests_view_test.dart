@@ -363,6 +363,162 @@ void main() {
     expect(find.text("PR 4").hitTestable(), findsNothing);
   });
 
+  testWidgets("an agent's Work tab rows open the same detail card as Sesori's PRs tab", (tester) async {
+    final cubit = _MockAgentDetailCubit();
+    when(() => cubit.state).thenReturn(_agentPage(pullRequests: [_merged, _ready]));
+    final pullRequests = _MockSesoriPullRequestsCubit();
+    when(() => pullRequests.state).thenReturn(SesoriPullRequestsState.loaded(pullRequests: [_merged, _ready]));
+    when(() => pullRequests.stop(pullRequest: _ready)).thenAnswer((_) async => true);
+    final opened = <Uri>[];
+    await tester.pumpWidget(
+      _app(
+        child: BlocProvider<SesoriPullRequestsCubit>.value(
+          value: pullRequests,
+          child: SesoriAgentView(
+            createCubit: () => cubit,
+            name: "SEO",
+            onAskedSesori: () {},
+            openExternalLink: ({required url, required mode}) async {
+              opened.add(url);
+              return true;
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Work"));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text("PR 3"));
+    await tester.pumpAndSettle();
+    expect(opened, isEmpty, reason: "a Work tab row opens its card, not GitHub");
+    expect(find.byKey(const Key("sesori-pull-request-auto-merge")), findsOneWidget);
+    await tester.tap(find.byKey(const Key("sesori-pull-request-open-on-github")));
+    expect(opened, [Uri.parse("https://github.com/octo/site/pull/3")]);
+    await tester.tap(find.byKey(const Key("sesori-pull-request-stop")));
+    await tester.pumpAndSettle();
+    verify(() => pullRequests.stop(pullRequest: _ready)).called(1);
+
+    // A merged one opens its card too.
+    await tester.tap(find.text("Show"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("PR 4"));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key("sesori-pull-request-open-on-github")), findsOneWidget);
+    expect(find.byKey(const Key("sesori-pull-request-auto-merge")), findsNothing);
+  });
+
+  testWidgets(
+    "a Work tab card on a failed list loads it again, holds auto-merge and Stop until it loads, then follows it",
+    (
+      tester,
+    ) async {
+      final cubit = _MockAgentDetailCubit();
+      when(() => cubit.state).thenReturn(_agentPage(pullRequests: [_ready]));
+      final pullRequests = _MockSesoriPullRequestsCubit();
+      final states = StreamController<SesoriPullRequestsState>();
+      addTearDown(states.close);
+      whenListen(pullRequests, states.stream, initialState: const SesoriPullRequestsState.loadFailed(showedTab: false));
+      when(pullRequests.refresh).thenAnswer((_) async => true);
+      await tester.pumpWidget(
+        _app(
+          child: BlocProvider<SesoriPullRequestsCubit>.value(
+            value: pullRequests,
+            child: SesoriAgentView(
+              createCubit: () => cubit,
+              name: "SEO",
+              onAskedSesori: () {},
+              openExternalLink: ({required url, required mode}) async => true,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text("Work"));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text("PR 3"));
+      await tester.pumpAndSettle();
+      verify(pullRequests.refresh).called(1);
+      expect(find.byKey(const Key("sesori-pull-request-stop")), findsOneWidget);
+
+      // Until a list loads, auto-merge and Stop can't change it, and a tap says why.
+      const failed = "Pull requests couldn't load, so this one can't change here. Reconnect and try again.";
+      expect(find.text(failed), findsNWidgets(2));
+      expect(tester.widget<PregoSwitch>(find.byType(PregoSwitch)).onChanged, isNull);
+      await tester.tap(find.byKey(const Key("sesori-pull-request-auto-merge")));
+      await tester.pumpAndSettle();
+      verifyNever(
+        () => pullRequests.setAutoMerge(
+          pullRequest: any(named: "pullRequest"),
+          enabled: any(named: "enabled"),
+        ),
+      );
+      expect(find.text(failed), findsNWidgets(3), reason: "both rows and an alert");
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+      // Stop would reach only the sessions the Work tab knew of.
+      await tester.tap(find.byKey(const Key("sesori-pull-request-stop")));
+      await tester.pumpAndSettle();
+      verifyNever(() => pullRequests.stop(pullRequest: any(named: "pullRequest")));
+      expect(find.byKey(const Key("sesori-pull-request-stop")), findsOneWidget, reason: "the card stays open");
+      expect(find.text(failed), findsNWidgets(3), reason: "both rows and an alert");
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+
+      // The list loads with another of the agent's sessions watching it too.
+      final loaded = _ready.copyWith(
+        watch: _ready.watch.copyWith(autoMerge: true),
+        otherSessionIds: const ["seo-later-session"],
+      );
+      when(() => pullRequests.stop(pullRequest: loaded)).thenAnswer((_) async => true);
+      states.add(SesoriPullRequestsState.loaded(pullRequests: [loaded]));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key("sesori-pull-request-stop")), findsOneWidget, reason: "the card stays open");
+      expect(find.text("This pull request is no longer watched."), findsNothing);
+      expect(tester.widget<PregoSwitch>(find.byType(PregoSwitch)).value, isTrue);
+
+      await tester.tap(find.byKey(const Key("sesori-pull-request-stop")));
+      await tester.pumpAndSettle();
+      verify(() => pullRequests.stop(pullRequest: loaded)).called(1);
+    },
+  );
+
+  testWidgets("a card opened from an agent's Work tab closes when another profile opens", (tester) async {
+    final cubit = _MockAgentDetailCubit();
+    when(() => cubit.state).thenReturn(_agentPage(pullRequests: [_ready]));
+    final pullRequests = _MockSesoriPullRequestsCubit();
+    final states = StreamController<SesoriPullRequestsState>();
+    addTearDown(states.close);
+    whenListen(pullRequests, states.stream, initialState: SesoriPullRequestsState.loaded(pullRequests: [_ready]));
+    await tester.pumpWidget(
+      _app(
+        child: BlocProvider<SesoriPullRequestsCubit>.value(
+          value: pullRequests,
+          child: SesoriAgentView(
+            createCubit: () => cubit,
+            name: "SEO",
+            onAskedSesori: () {},
+            openExternalLink: ({required url, required mode}) async => true,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Work"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("PR 3"));
+    await tester.pumpAndSettle();
+
+    // Its watch ends first: the card says so.
+    states.add(const SesoriPullRequestsState.loaded(pullRequests: []));
+    await tester.pumpAndSettle();
+    expect(find.text("This pull request is no longer watched."), findsOneWidget);
+
+    states.add(const SesoriPullRequestsState.loading(showedTab: true));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key("sesori-pull-request-open-on-github")), findsNothing);
+  });
+
   testWidgets("an agent's pull requests that come back after none were left join their groups afresh", (tester) async {
     final cubit = _MockAgentDetailCubit();
     final states = StreamController<AgentDetailState>();

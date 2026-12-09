@@ -371,16 +371,22 @@ class _SesoriChatState() extends State<_SesoriChat> {
       return;
     }
     final navigator = Navigator.of(context);
+    // The route sits above Sesori's cubits, so its pull request cards get
+    // this one handed on.
+    final pullRequests = context.read<SesoriPullRequestsCubit>();
     navigator.push(
       MaterialPageRoute<void>(
-        builder: (_) => SesoriAgentView(
-          createCubit: () => widget.panelContent.createAgentCubit(agentId: agentId),
-          name: agentName,
-          onAskedSesori: () {
-            navigator.pop();
-            _chatFocus.requestFocus();
-          },
-          openExternalLink: openDesktopExternalLink,
+        builder: (_) => BlocProvider.value(
+          value: pullRequests,
+          child: SesoriAgentView(
+            createCubit: () => widget.panelContent.createAgentCubit(agentId: agentId),
+            name: agentName,
+            onAskedSesori: () {
+              navigator.pop();
+              _chatFocus.requestFocus();
+            },
+            openExternalLink: openDesktopExternalLink,
+          ),
         ),
       ),
     );

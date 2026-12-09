@@ -19,7 +19,8 @@ import "sesori_status_view.dart";
 
 /// An agent's page, read-only: what it and Sesori said to each other, its
 /// work and the pull requests it watches, and its skills. The user talks to
-/// Sesori about it, never to it.
+/// Sesori about it, never to it. A pull request opens the same detail card as
+/// on Sesori's PRs tab, through the [SesoriPullRequestsCubit] above.
 class const SesoriAgentView({
   super.key,
   required final AgentDetailCubit Function() createCubit,
@@ -31,7 +32,7 @@ class const SesoriAgentView({
   /// the agent.
   required final VoidCallback onAskedSesori,
 
-  /// Opens a pull request the agent watches.
+  /// Opens a pull request the agent watches, from its card.
   required final ExternalLinkOpener openExternalLink,
 }) extends StatelessWidget {
   @override
