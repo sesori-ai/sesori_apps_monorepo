@@ -37,6 +37,7 @@ import "repositories/mappers/codex_user_agent_mapper.dart";
 import "repositories/models/codex_projected_tool.dart";
 import "repositories/models/codex_resumed_thread.dart";
 import "repositories/models/codex_thread_record.dart";
+import "services/codex_idle_thread_releaser.dart";
 import "services/codex_mcp_authentication_service.dart";
 import "services/codex_rollout_tailer.dart";
 import "services/codex_session_service.dart";
@@ -88,6 +89,10 @@ class CodexPlugin._({
   /// reconnected at once; an exit belongs to the runtime monitor.
   required final Future<void> _runtimeExit,
   required final Duration _keepaliveInterval,
+
+  /// How long a loaded thread goes without activity before the plugin lets
+  /// go of it; [CodexIdleThreadReleaser.idleTimeout] outside tests.
+  required final Duration _idleThreadTimeout,
 }) implements
     BridgeDerivedProjectsPluginApi,
     ManagedRuntimeApi,
@@ -130,6 +135,13 @@ class CodexPlugin._({
   /// with the bridge waiting between prompts that would tear down the whole
   /// session. A cheap read RPC on this cadence keeps the connection live.
   Timer? _keepaliveTimer;
+
+  late final CodexIdleThreadReleaser _idleThreads = CodexIdleThreadReleaser(
+    idleTimeout: _idleThreadTimeout,
+    loadedThreadIds: () => _sessionService.loadedThreadIds,
+    holdsWork: _threadHoldsWork,
+    release: _releaseIdleThread,
+  );
 
   /// Most recent turn id observed per thread, used to target
   /// `turn/interrupt`. Cleared on `turn/completed` / `error`.
@@ -204,6 +216,7 @@ class CodexPlugin._({
     required void Function()? onDisconnected,
     required Future<void> runtimeExit,
     required Duration keepaliveInterval,
+    required Duration idleThreadTimeout,
   }) : this._(
          serverUrl: serverUrl,
          clientFactory: clientFactory,
@@ -222,6 +235,7 @@ class CodexPlugin._({
          onDisconnected: onDisconnected,
          runtimeExit: runtimeExit,
          keepaliveInterval: keepaliveInterval,
+         idleThreadTimeout: idleThreadTimeout,
        );
 
   this : _eventBuffer = BufferedUntilFirstListener<BridgeSseEvent>() {
@@ -337,6 +351,7 @@ class CodexPlugin._({
         _subscribeToNotifications(client: client);
         _attachApprovalRegistry(client: client);
         _startKeepalive();
+        _idleThreads.start();
         _onConnected?.call();
         _connectionEstablished = true;
         unawaited(_resumeSessionsIdledByDisconnect());
@@ -414,6 +429,7 @@ class CodexPlugin._({
     _eventMapper.resetLiveItemTimes();
     _keepaliveTimer?.cancel();
     _keepaliveTimer = null;
+    _idleThreads.stop();
     unawaited(
       _serverRequestSubscription?.cancel().catchError((Object error, StackTrace stackTrace) {
         Log.w("[codex] failed to cancel server-request subscription after disconnect", error, stackTrace);
@@ -478,6 +494,7 @@ class CodexPlugin._({
       return;
     }
     final threadId = notification.threadId;
+    if (threadId != null) _idleThreads.noteActivity(threadId: threadId);
     if (threadId != null && _deletedThreadIds.contains(threadId)) {
       await _interruptDeletedThreadIfStarted(
         notification: notification,
@@ -1342,6 +1359,44 @@ class CodexPlugin._({
       _isActiveStatus(status: _sessionStatuses[sessionId]) ||
       _sessionService.isActiveTrackedChild(sessionId: sessionId);
 
+  /// Whether [threadId] or a sub-agent below it runs a turn, is about to, or
+  /// waits on a permission, question or form, so letting go of it now could
+  /// interrupt that work.
+  bool _threadHoldsWork({required String threadId}) {
+    final pendingInputSessionIds = _approvalRegistry?.pendingSessionIds ?? const <String>{};
+    final scope = {threadId, ..._sessionService.scopedDescendantSessionIds(sessionId: threadId)};
+    return _sessionsIdledByDisconnect.contains(threadId) ||
+        _interruptOnTurnStartThreadIds.contains(threadId) ||
+        _sessionService.deferredRootIds.contains(threadId) ||
+        scope.any(
+          (sessionId) =>
+              _hasTurnOrAdmissionEvidence(sessionId: sessionId) || pendingInputSessionIds.contains(sessionId),
+        );
+  }
+
+  /// Lets go of the idle [threadId] unless a command its turns started still
+  /// runs in the background: Codex kills those when it unloads the thread.
+  Future<void> _releaseIdleThread({required String threadId}) async {
+    final bool hasBackgroundTerminals;
+    try {
+      hasBackgroundTerminals = await _sessionService.hasBackgroundTerminals(threadId: threadId);
+    } on Object catch (error, stackTrace) {
+      // Without the list a release could kill a background command, so the
+      // thread is kept for another idle timeout.
+      Log.w("[codex] kept idle thread $threadId: listing its background terminals failed", error, stackTrace);
+      _idleThreads.noteActivity(threadId: threadId);
+      return;
+    }
+    if (hasBackgroundTerminals) {
+      _idleThreads.noteActivity(threadId: threadId);
+      return;
+    }
+    // A turn, prompt or event may have arrived while Codex answered.
+    if (!_idleThreads.isIdle(threadId: threadId) || _threadHoldsWork(threadId: threadId)) return;
+    Log.d("[codex] releasing thread $threadId after ${_idleThreadTimeout.inMinutes} idle minutes");
+    await _sessionService.releaseThread(threadId: threadId);
+  }
+
   /// [userStop] marks a Stop's interrupts, whose turns end with a stopped row.
   Future<void> _abortSessions({required Set<String> sessionIds, required bool userStop}) => Future.wait([
     // Construct every future before awaiting, so one exact-thread failure
@@ -2064,6 +2119,7 @@ class CodexPlugin._({
     _mcpAuthentication = null;
     _keepaliveTimer?.cancel();
     _keepaliveTimer = null;
+    _idleThreads.stop();
     ({Object error, StackTrace stackTrace})? firstFailure;
     Future<void> capture(Future<void> Function() cleanup) async {
       try {

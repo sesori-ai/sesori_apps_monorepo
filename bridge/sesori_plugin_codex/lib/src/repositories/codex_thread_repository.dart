@@ -311,6 +311,21 @@ class CodexThreadRepository({
     request: () => _appServerApi.archiveThread(threadId: threadId),
   );
 
+  Future<void> unsubscribeThread({required String threadId}) => _request(
+    operation: "thread/unsubscribe",
+    request: () => _appServerApi.unsubscribeThread(threadId: threadId),
+  );
+
+  /// Whether a command [threadId]'s turns started still runs in the
+  /// background.
+  Future<bool> hasBackgroundTerminals({required String threadId}) async {
+    final terminals = await _request(
+      operation: "thread/backgroundTerminals/list",
+      request: () => _appServerApi.listBackgroundTerminals(threadId: threadId),
+    );
+    return terminals.data.isNotEmpty;
+  }
+
   Future<void> compactThread({required String threadId}) => _request(
     operation: "thread/compact/start",
     request: () => _appServerApi.compactThread(threadId: threadId),

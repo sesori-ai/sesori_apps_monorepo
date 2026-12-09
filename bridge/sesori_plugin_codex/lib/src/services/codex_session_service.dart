@@ -59,6 +59,11 @@ class CodexSessionService({
   CodexModelRepository? _modelRepository;
   CodexSkillRepository? _skillRepository;
   final Set<String> _loadedThreads = {};
+
+  /// `thread/unsubscribe` requests still in flight. A resume waits for its
+  /// thread's, so Codex never sees the unsubscribe after the resume that
+  /// subscribes again.
+  final Map<String, Future<void>> _releasingThreads = {};
   final Map<String, String> _threadModels = {};
   final Set<String> _announcedSubAgentThreadIds = {};
   final Set<String> _deletedSubAgentThreadIds = {};
@@ -78,6 +83,7 @@ class CodexSessionService({
     _modelRepository = null;
     _skillRepository = null;
     _loadedThreads.clear();
+    _releasingThreads.clear();
     _threadModels.clear();
     _announcedSubAgentThreadIds.clear();
     _deletedSubAgentThreadIds.clear();
@@ -589,6 +595,7 @@ class CodexSessionService({
     required bool force,
   }) async {
     if (!force && _loadedThreads.contains(threadId)) return null;
+    await _releasingThreads[threadId];
     // The rollout's directory adds the thread's project config layers, whose
     // developer_instructions the resume would otherwise replace.
     final cwd = (await _catalogRepository.findSessionById(sessionId: threadId))?.cwd;
@@ -950,6 +957,31 @@ class CodexSessionService({
 
   void markThreadUnloaded({required String threadId}) {
     _loadedThreads.remove(threadId);
+  }
+
+  /// The threads this connection started, resumed or forked and still holds.
+  Set<String> get loadedThreadIds => Set.unmodifiable(_loadedThreads);
+
+  Future<bool> hasBackgroundTerminals({required String threadId}) =>
+      _connectedThreadRepository.hasBackgroundTerminals(threadId: threadId);
+
+  /// Lets go of the loaded [threadId], so Codex unloads it once its own
+  /// unload delay passes and other Codex apps can write to it again. The
+  /// next turn resumes it, which subscribes this connection again.
+  Future<void> releaseThread({required String threadId}) async {
+    if (!_loadedThreads.remove(threadId)) return;
+    final release = _connectedThreadRepository
+        .unsubscribeThread(threadId: threadId)
+        .then<void>(
+          (_) {},
+          onError: (Object error, StackTrace stackTrace) {
+            // The next turn resumes the thread either way.
+            Log.w("[codex] failed to unsubscribe from idle thread $threadId", error, stackTrace);
+          },
+        );
+    _releasingThreads[threadId] = release;
+    await release;
+    _releasingThreads.removeWhere((id, pending) => id == threadId && identical(pending, release));
   }
 
   String directoryForSession({required String sessionId}) =>

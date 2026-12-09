@@ -31,6 +31,7 @@ import "../repositories/mappers/codex_rollout_tool_mapper.dart";
 import "../repositories/mappers/codex_session_mapper.dart";
 import "../repositories/mappers/codex_user_content_mapper.dart";
 import "../services/codex_authentication_service.dart";
+import "../services/codex_idle_thread_releaser.dart";
 import "../services/codex_rollout_tailer.dart";
 import "../services/codex_session_service.dart";
 import "codex_desktop_app_locator.dart";
@@ -54,6 +55,7 @@ CodexPlugin buildCodexPlugin({
   required void Function()? onDisconnected,
   required Future<void> runtimeExit,
   required Duration keepaliveInterval,
+  required Duration idleThreadTimeout,
   required Duration rolloutPollInterval,
   required SesoriMcpAccess sesoriMcp,
 }) {
@@ -115,6 +117,7 @@ CodexPlugin buildCodexPlugin({
     onDisconnected: onDisconnected,
     runtimeExit: runtimeExit,
     keepaliveInterval: keepaliveInterval,
+    idleThreadTimeout: idleThreadTimeout,
   );
 }
 
@@ -729,6 +732,7 @@ class const CodexPluginDescriptor({
       onDisconnected: reporter.markDisconnected,
       runtimeExit: handle.process.exitCode,
       keepaliveInterval: const Duration(seconds: 30),
+      idleThreadTimeout: CodexIdleThreadReleaser.idleTimeout,
       rolloutPollInterval: const Duration(milliseconds: 50),
       sesoriMcp: host.sesoriMcp,
     );
