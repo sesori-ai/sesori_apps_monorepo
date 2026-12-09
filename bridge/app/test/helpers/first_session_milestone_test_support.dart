@@ -8,7 +8,8 @@ import "package:sesori_bridge/src/auth/token_refresher.dart";
 import "package:sesori_bridge/src/foundation/abortable_request.dart";
 
 /// Records the first-session requests it gets, with the token each was sent
-/// with; fails with [failure] or waits for [pending] when set.
+/// with; waits for [pending] when set, and fails the next call with [failure]
+/// when set.
 class FakeFirstSessionServerApi() implements SesoriServerApi {
   final List<RecordFirstSessionRequest> requests = [];
   final List<String> accessTokens = [];
@@ -24,7 +25,10 @@ class FakeFirstSessionServerApi() implements SesoriServerApi {
     requests.add(request);
     accessTokens.add(accessToken);
     if (pending case final pending?) await pending.future;
-    if (failure case final failure?) throw failure;
+    if (failure case final failure?) {
+      this.failure = null;
+      throw failure;
+    }
   }
 
   @override

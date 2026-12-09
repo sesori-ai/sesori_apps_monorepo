@@ -60,15 +60,31 @@ void main() {
     expect(api.requests, hasLength(1));
   });
 
-  test("sends one request while one is in flight", () async {
+  test("an offer made during a failing call is retried after it, and later ones are skipped", () async {
+    final pending = Completer<void>();
+    api.pending = pending;
+    api.failure = failure(statusCode: 503);
+
+    final first = service.recordIfNeeded();
+    final second = service.recordIfNeeded();
+    pending.complete();
+    await Future.wait([first, second]);
+    await service.recordIfNeeded();
+
+    expect(api.requests, hasLength(2));
+  });
+
+  test("records an account offered while another account's call is in flight", () async {
     final pending = Completer<void>();
     api.pending = pending;
 
     final first = service.recordIfNeeded();
-    await service.recordIfNeeded();
+    await pumpEventQueue();
+    tokens.token = unsignedJwt(userId: "user-2");
+    final second = service.recordIfNeeded();
     pending.complete();
-    await first;
+    await Future.wait([first, second]);
 
-    expect(api.requests, hasLength(1));
+    expect(api.accessTokens, [unsignedJwt(userId: "user-1"), unsignedJwt(userId: "user-2")]);
   });
 }
