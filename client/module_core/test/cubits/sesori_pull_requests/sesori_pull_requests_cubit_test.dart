@@ -201,6 +201,58 @@ void main() {
     expect(cubit.state.showsTab, isTrue);
   });
 
+  test("while shown, pull requests keep their group; ended ones leave and new ones join, then regroup in order", () {
+    SesoriPullRequest pullRequest({required int number, required PullRequestWatchStatus status}) => SesoriPullRequest(
+      watch: _watch(number: number, status: status),
+      owner: const SesoriPullRequestOwner.sesori(),
+    );
+    const reviewing = PullRequestWatchStatus.waiting();
+    const toMerge = PullRequestWatchStatus.needsYou(reasons: [PullRequestWatchNeed.readyWithoutAutoMerge]);
+    final shown = sesoriPullRequestSections(
+      pullRequests: [
+        pullRequest(number: 20, status: reviewing),
+        pullRequest(number: 30, status: reviewing),
+        pullRequest(number: 40, status: reviewing),
+      ],
+      shown: null,
+    );
+    expect(sesoriPullRequestsMisgrouped(sections: shown), isFalse);
+
+    // #20 became ready to merge, #30 ended and #10 arrived.
+    final pullRequests = [
+      pullRequest(number: 20, status: toMerge),
+      pullRequest(number: 40, status: reviewing),
+      pullRequest(number: 10, status: reviewing),
+    ];
+    final held = sesoriPullRequestSections(pullRequests: pullRequests, shown: shown);
+
+    List<String> shape(List<SesoriPullRequestSection> sections) => [
+      for (final (:group, :rows) in sections) "${group.name}: ${rows.map((row) => row.watch.number).join(", ")}",
+    ];
+    expect(shape(held), ["inReview: 20, 40, 10"]);
+    expect(sesoriPullRequestsMisgrouped(sections: held), isTrue);
+
+    final regrouped = sesoriPullRequestSections(pullRequests: pullRequests, shown: null);
+    expect(shape(regrouped), ["needsYou: 20", "inReview: 10, 40"]);
+    expect(sesoriPullRequestsMisgrouped(sections: regrouped), isFalse);
+  });
+
+  test("a new pull request that joins its group out of order is out of place, though every group is right", () {
+    SesoriPullRequest pullRequest({required int number}) => SesoriPullRequest(
+      watch: _watch(number: number, status: const PullRequestWatchStatus.waiting()),
+      owner: const SesoriPullRequestOwner.sesori(),
+    );
+    final shown = sesoriPullRequestSections(pullRequests: [pullRequest(number: 20)], shown: null);
+
+    final held = sesoriPullRequestSections(
+      pullRequests: [pullRequest(number: 20), pullRequest(number: 10)],
+      shown: shown,
+    );
+
+    expect([for (final row in held.single.rows) row.watch.number], [20, 10]);
+    expect(sesoriPullRequestsMisgrouped(sections: held), isTrue);
+  });
+
   test("a shown pull request keeps its place when its agent is renamed and its status changes", () {
     SesoriPullRequest pullRequest({
       required int number,

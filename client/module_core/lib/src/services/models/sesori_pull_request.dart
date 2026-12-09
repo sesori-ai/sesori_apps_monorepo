@@ -76,10 +76,12 @@ String sesoriPullRequestKey({required SesoriPullRequest pullRequest}) {
   return "$ownerKey-${watch.repository}#${watch.number}";
 }
 
-/// Whether a pull request sits under another group than its status's, as
-/// one whose status changed while the list stayed open.
+/// Whether a pull request is out of place: under another group than its
+/// status's, as one whose status changed while the list stayed open, or out
+/// of its group's order, as one that joined the end. The list regroups once
+/// left alone.
 bool sesoriPullRequestsMisgrouped({required List<SesoriPullRequestSection> sections}) =>
-    heldSectionsMisgrouped(sections: sections, groupOf: _groupOf);
+    heldSectionsOutOfPlace(sections: sections, groupOf: _groupOf, order: _listOrder);
 
 SesoriPullRequestGroup _groupOf(SesoriPullRequest pullRequest) =>
     SesoriPullRequestGroup.of(status: pullRequest.watch.status);

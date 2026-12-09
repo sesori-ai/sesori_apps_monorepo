@@ -261,12 +261,14 @@ class _WorkTabState() extends State<_WorkTab> with RegroupHold<_WorkTab> {
     final loc = context.loc;
     final prego = context.prego;
     final AgentDetailLoaded(:openItems, :doneItems, :recurring, :pullRequests) = widget.loaded;
-    if (openItems.isEmpty && doneItems.isEmpty && recurring.isEmpty && pullRequests.isEmpty) {
-      return _EmptyNote(text: loc.sesoriWorkEmpty);
-    }
+    // Arranged even when nothing shows, so pull requests that come back
+    // join their groups afresh rather than where they last were.
     final sections = sesoriPullRequestSections(pullRequests: pullRequests, shown: _shownPullRequests);
     _shownPullRequests = sections;
     noteMisgrouped(misgrouped: sesoriPullRequestsMisgrouped(sections: sections));
+    if (openItems.isEmpty && doneItems.isEmpty && recurring.isEmpty && pullRequests.isEmpty) {
+      return _EmptyNote(text: loc.sesoriWorkEmpty);
+    }
     final openPullRequests = [
       for (final (:group, rows: grouped) in sections)
         if (group != SesoriPullRequestGroup.merged) ...grouped,

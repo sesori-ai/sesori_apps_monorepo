@@ -200,6 +200,61 @@ void main() {
     expect(find.text("PR 4").hitTestable(), findsNothing);
   });
 
+  testWidgets("an agent's pull requests that come back after none were left join their groups afresh", (tester) async {
+    final cubit = _MockAgentDetailCubit();
+    final states = StreamController<AgentDetailState>();
+    addTearDown(states.close);
+    SesoriPullRequest pullRequest({required int number, required bool toMerge}) => _pullRequest(
+      number: number,
+      status: toMerge
+          ? const PullRequestWatchStatus.needsYou(reasons: [PullRequestWatchNeed.readyWithoutAutoMerge])
+          : const PullRequestWatchStatus.waiting(),
+      owner: _seo,
+    );
+    whenListen(
+      cubit,
+      states.stream,
+      initialState: _agentPage(
+        pullRequests: [
+          pullRequest(number: 1, toMerge: true),
+          pullRequest(number: 2, toMerge: false),
+        ],
+      ),
+    );
+    await tester.pumpWidget(
+      _app(
+        child: SesoriAgentView(
+          createCubit: () => cubit,
+          name: "SEO",
+          onAskedSesori: () {},
+          openExternalLink: ({required url, required mode}) async => true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Work"));
+    await tester.pumpAndSettle();
+    double top(String text) => tester.getTopLeft(find.text(text)).dy;
+    expect(top("PR 1"), lessThan(top("PR 2")));
+
+    states.add(_agentPage(pullRequests: []));
+    await tester.pumpAndSettle();
+    expect(find.text("PR 1"), findsNothing);
+
+    // Both come back with their stages swapped while the tab shows none.
+    states.add(
+      _agentPage(
+        pullRequests: [
+          pullRequest(number: 1, toMerge: false),
+          pullRequest(number: 2, toMerge: true),
+        ],
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(top("PR 2"), lessThan(top("PR 1")), reason: "nothing was shown for them to hold to");
+  });
+
   testWidgets("a pull to refresh that fails while the list shows says so", (tester) async {
     final cubit = _MockSesoriPullRequestsCubit();
     when(() => cubit.state).thenReturn(SesoriPullRequestsState.loaded(pullRequests: [_ready]));

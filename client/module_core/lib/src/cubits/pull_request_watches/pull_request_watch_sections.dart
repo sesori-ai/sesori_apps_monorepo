@@ -35,10 +35,11 @@ List<PullRequestWatchSection> arrangePullRequestWatches({
   );
 }
 
-/// Whether a row sits under another group than its status's, as one whose
-/// status changed while the list stayed open.
+/// Whether a row is out of place: under another group than its status's, as
+/// one whose status changed while the list stayed open, or out of its group's
+/// order, as one that joined the end. The list regroups once left alone.
 bool pullRequestWatchesMisgrouped({required List<PullRequestWatchSection> sections}) =>
-    heldSectionsMisgrouped(sections: sections, groupOf: _groupOf);
+    heldSectionsOutOfPlace(sections: sections, groupOf: _groupOf, order: _listOrder);
 
 PullRequestWatchStage _groupOf(PullRequestWatchListItem item) => PullRequestWatchStage.of(status: item.watch.status);
 

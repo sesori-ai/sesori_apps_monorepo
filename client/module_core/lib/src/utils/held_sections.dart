@@ -44,9 +44,20 @@ List<HeldSection<G, T>> arrangeHeldSections<G, K, T>({
   ];
 }
 
-/// Whether a row sits under another group than its [groupOf] one, as one
-/// whose state changed while the list stayed open.
-bool heldSectionsMisgrouped<G, T>({
+/// Whether [sections] differ from a fresh arrangement: a row sits under
+/// another group than its [groupOf] one, as one whose state changed while the
+/// list stayed open, or a group's rows are out of [order], as when a new row
+/// joined its group's end.
+bool heldSectionsOutOfPlace<G, T>({
   required List<HeldSection<G, T>> sections,
   required G Function(T row) groupOf,
-}) => sections.any((section) => section.rows.any((row) => groupOf(row) != section.group));
+  required Comparator<T> order,
+}) {
+  for (final (:group, :rows) in sections) {
+    for (final (index, row) in rows.indexed) {
+      if (groupOf(row) != group) return true;
+      if (index > 0 && order(rows[index - 1], row) > 0) return true;
+    }
+  }
+  return false;
+}
