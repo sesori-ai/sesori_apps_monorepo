@@ -520,6 +520,15 @@ These PRs are almost all deletions, and several are well over 1,500 lines (`sess
     - 12: the send-to-session UI goes, and its summary-and-merge backend stays. On that backend Sesori gets `merge_agent` (agent A into B) and `move_agent` (an agent with its duties and work moves to another profile, only after the user approves it on a question page). Merging whole profiles stays future work, and these tools must not block it.
     - 13 Adapt, as already built. 15 (full agent transcript) is deferred until the user has seen the new work screen, so no removal may block it.
     - Keep: 16 (connect-a-computer onboarding, on Sesori's home) and 17 (Computers). 18 Adapt: each computer's waiting count shows in the computer menu (#2924).
+  - **Design rule (user, 2026-12-09): everything can be done from the phone.**
+  - **Page 2/4 answers (chat and composer; 2026-12-09):**
+    - Keep: 19 (transcript in Sesori's chat), 20 (attachments), 21 (voice), 24 (queued prompts), 25a (stop Sesori's turn), 29 (background tasks bar), 33 (side chats), 34 (file preview), 36 (harness notices).
+    - Drop: 30 (approval mode for Sesori sessions), 32 (session question pages, which duplicate inbox pages), 37 (session Changes/diffs), 38 (session PR mark).
+    - 23 command picker: hide its entry point in Sesori's chat and keep the code, to revisit later.
+    - 25b: the agent page gets Stop turn and Pause/Resume, and Sesori gets `pause_agent`. `message_agent` to a paused agent is refused, not queued. The refusal says who paused it (the user or Sesori), and Sesori resumes the agent before sending, asking the user first when it judges it should.
+    - 28 Adapt: each agent's wake-ups show on its Work tab. 35 Adapt: the MCP inventory moves under Settings › Harnesses.
+    - 31: an MCP sign-in becomes a special To-do that completes the OAuth in the app. How harness questions, permissions and forms in agent sessions reach the user is being asked again.
+    - 22 (model/effort picker) is being asked again. Hold any removal that touches 22, or the forms part of 31.
     - Step 25 merges only after the tool for sessions started outside Sesori (5). Step 27 (#3102) merges only after 1.x tasks are adopted as duties at every bridge start, so no task keeps running unseen.
   - **First, and blocking release: 2.0 activation analytics.** Activation is defined by `session_created_with_message`, which 2.0 never sends, and 2.0 has no events of its own yet.
   - A tool for Sesori to retire an agent. The Agents screen already says Sesori retires agents.
