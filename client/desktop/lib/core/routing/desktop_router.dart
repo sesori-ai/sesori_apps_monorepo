@@ -316,7 +316,10 @@ class const _PageFade({@override required final Duration transitionDuration}) ex
     Widget child,
   ) => FadeTransition(
     opacity: animation.drive(CurveTween(curve: pregoPointerEnterCurve)),
-    child: child,
+    // A desktop page's text is selectable, as in desktop apps; its controls
+    // keep their clicks and stay out of the selection. One area per page, so
+    // Select All and Copy never reach a page hidden under it.
+    child: PregoRouteSelectionArea(route: route, child: child),
   );
 }
 

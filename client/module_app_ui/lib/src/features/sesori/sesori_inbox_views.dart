@@ -984,7 +984,7 @@ class const _InboxCard({
     final details = this.details;
     final notice = this.notice;
     final urgent = priority == SesoriInboxPriority.urgent;
-    return Material(
+    final card = Material(
       color: prego.colors.bgSurface3,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
@@ -994,6 +994,7 @@ class const _InboxCard({
             : BorderSide(color: prego.colors.borderSecondary),
       ),
       child: InkWell(
+        mouseCursor: WidgetStateMouseCursor.clickable,
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(PregoSpacing.xl),
@@ -1044,6 +1045,9 @@ class const _InboxCard({
         ),
       ),
     );
+    // A card that opens on a tap is a control: a page drag selects around it,
+    // and its click cursor is not overridden by the text's I-beam.
+    return onTap == null ? card : SelectionContainer.disabled(child: card);
   }
 }
 

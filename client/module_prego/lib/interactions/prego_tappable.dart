@@ -66,6 +66,7 @@ class PregoTappable extends StatelessWidget {
     required this.borderRadius,
     this.useSuperellipse = false,
     this.overlayInset = 0.0,
+    this.selectableWhenInert = false,
   }) : _builders = _SimpleBuilders(
          child: child,
          containerBuilder: containerBuilder,
@@ -83,6 +84,7 @@ class PregoTappable extends StatelessWidget {
     required this.borderRadius,
     this.useSuperellipse = false,
     this.overlayInset = 0.0,
+    this.selectableWhenInert = false,
   }) : _builders = _StateAwareBuilders(
          childBuilder: childBuilder,
          containerBuilder: containerBuilder,
@@ -110,18 +112,30 @@ class PregoTappable extends StatelessWidget {
   /// Set this to your border width to restrict the overlay to the background fill.
   final double overlayInset;
 
+  /// Whether the content is text a page selects while [onTap] is null, as a
+  /// read-only card's is. A control's label, even a disabled or loading
+  /// button's, stays out of the selection.
+  final bool selectableWhenInert;
+
   @override
   Widget build(BuildContext context) {
     // Unwrap sealed builders into unified types.
-    final Widget Function({required Set<WidgetState> state}) childBuilder;
+    final Widget Function({required Set<WidgetState> state}) contentBuilder;
     final Widget Function({required Widget child, required Set<WidgetState> state}) containerBuilder;
     switch (_builders) {
       case _SimpleBuilders(:final child, containerBuilder: final cb):
-        childBuilder = ({required Set<WidgetState> state}) => child;
+        contentBuilder = ({required Set<WidgetState> state}) => child;
         containerBuilder = ({required Widget child, required Set<WidgetState> state}) => cb(child);
       case _StateAwareBuilders(childBuilder: final cb, containerBuilder: final ccb):
-        childBuilder = cb;
+        contentBuilder = cb;
         containerBuilder = ccb;
+    }
+    // A control's label is no text to select: a drag over it in a selection
+    // area selects around it, and the tap stays the control's. A read-only
+    // card opts in to its text being selected while it has no tap.
+    Widget childBuilder({required Set<WidgetState> state}) {
+      final content = contentBuilder(state: state);
+      return selectableWhenInert && this.onTap == null ? content : SelectionContainer.disabled(child: content);
     }
 
     final resolvedOverlayColor =
@@ -238,6 +252,7 @@ class _AndroidTappableState() extends State<_AndroidTappable> {
           child: Material(
             type: .transparency,
             child: InkWell(
+              mouseCursor: WidgetStateMouseCursor.clickable,
               borderRadius: widget.useSuperellipse ? null : _rippleBorderRadius,
               customBorder: widget.useSuperellipse
                   ? RoundedSuperellipseBorder(borderRadius: _rippleBorderRadius)
@@ -608,7 +623,7 @@ class _IosTappableState()
     final prego = context.prego;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return GestureDetector(
+    final tappable = GestureDetector(
       behavior: .opaque,
       onTapDown: widget.onTap == null ? null : (_) => _handleTapDown(),
       onTapUp: widget.onTap == null ? null : (_) => _handleTapUp(),
@@ -680,6 +695,11 @@ class _IosTappableState()
           );
         },
       ),
+    );
+    // An iPad pointer shows the hand over an enabled control, as on desktop.
+    return MouseRegion(
+      cursor: widget.onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
+      child: tappable,
     );
   }
 }

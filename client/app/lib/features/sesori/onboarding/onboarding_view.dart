@@ -303,20 +303,23 @@ class const _InfoLabel({
             // child GestureDetector's tap action lands on a separate semantics
             // node the assistive-tech focus doesn't target.
             onTap: toggle,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: toggle,
-              // 40×40 hit area keeps the tap target comfortably above the
-              // touch-target minimum while the 14px glyph stays visually snug
-              // against the step title via the small leading inset.
-              child: SizedBox(
-                width: 40,
-                height: 40,
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Padding(
-                    padding: const EdgeInsetsDirectional.only(start: PregoSpacing.xs),
-                    child: Icon(TablerRegular.info_circle, size: PregoIconSize.sm, color: prego.colors.textSecondary),
+            child: MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: toggle,
+                // 40×40 hit area keeps the tap target comfortably above the
+                // touch-target minimum while the 14px glyph stays visually snug
+                // against the step title via the small leading inset.
+                child: SizedBox(
+                  width: 40,
+                  height: 40,
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Padding(
+                      padding: const EdgeInsetsDirectional.only(start: PregoSpacing.xs),
+                      child: Icon(TablerRegular.info_circle, size: PregoIconSize.sm, color: prego.colors.textSecondary),
+                    ),
                   ),
                 ),
               ),
@@ -618,19 +621,27 @@ class const _OsSegmentedControl({
                         button: true,
                         selected: i == selectedIndex,
                         label: labels[i],
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: i == selectedIndex ? null : () => onChanged(i),
-                          child: Center(
-                            child: Text(
-                              labels[i],
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              textAlign: TextAlign.center,
-                              // Selected segment is bolded to highlight it,
-                              // matching the design.
-                              style: (i == selectedIndex ? prego.textTheme.textSm.bold : prego.textTheme.textSm.regular)
-                                  .copyWith(color: prego.colors.textPrimary),
+                        child: SelectionContainer.disabled(
+                          child: MouseRegion(
+                            cursor: i == selectedIndex ? SystemMouseCursors.basic : SystemMouseCursors.click,
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: i == selectedIndex ? null : () => onChanged(i),
+                              child: Center(
+                                child: Text(
+                                  labels[i],
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  textAlign: TextAlign.center,
+                                  // Selected segment is bolded to highlight it,
+                                  // matching the design.
+                                  style:
+                                      (i == selectedIndex
+                                              ? prego.textTheme.textSm.bold
+                                              : prego.textTheme.textSm.regular)
+                                          .copyWith(color: prego.colors.textPrimary),
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -733,21 +744,23 @@ class _InstallCommandBoxState() extends State<_InstallCommandBox> {
       // bgSurface3 tab strip instead of behind it on the Scaffold's Material.
       child: Material(
         type: MaterialType.transparency,
-        child: InkWell(
-          mouseCursor: WidgetStateMouseCursor.clickable,
-          onTap: selected ? null : () => setState(() => _selectedIndex = index),
-          borderRadius: BorderRadius.circular(PregoRadius.sm),
-          child: Padding(
-            // 40px-tall tab: the 20px label line with 10px above and below —
-            // off the spacing scale, so it is written out.
-            padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.lg, vertical: 10),
-            // The selected tab reads as the active method (brand color); the
-            // rest stay quiet in the tertiary text color. Both are bold to match
-            // the Figma tab strip.
-            child: Text(
-              method.label,
-              style: prego.textTheme.textSm.bold.copyWith(
-                color: selected ? colors.textPrimaryOnBrand : colors.textTertiary,
+        child: SelectionContainer.disabled(
+          child: InkWell(
+            mouseCursor: WidgetStateMouseCursor.clickable,
+            onTap: selected ? null : () => setState(() => _selectedIndex = index),
+            borderRadius: BorderRadius.circular(PregoRadius.sm),
+            child: Padding(
+              // 40px-tall tab: the 20px label line with 10px above and below —
+              // off the spacing scale, so it is written out.
+              padding: const EdgeInsets.symmetric(horizontal: PregoSpacing.lg, vertical: 10),
+              // The selected tab reads as the active method (brand color); the
+              // rest stay quiet in the tertiary text color. Both are bold to match
+              // the Figma tab strip.
+              child: Text(
+                method.label,
+                style: prego.textTheme.textSm.bold.copyWith(
+                  color: selected ? colors.textPrimaryOnBrand : colors.textTertiary,
+                ),
               ),
             ),
           ),

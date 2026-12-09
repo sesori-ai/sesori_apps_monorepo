@@ -119,14 +119,18 @@ Future<void> _showDesktopSettings({
             // overlay is above the gated cockpit; dismiss its owned UI as well.
             listenWhen: (_, state) => state is AuthGateSignedOut,
             listener: (_, _) => close(),
-            child: _DesktopSettingsModal(
-              initialTab: initialTab,
-              initialBridgeSubpage: bridgeSubpage,
-              onClose: close,
-              onLogoutCompleted: () {
-                close();
-                onLogoutCompleted();
-              },
+            // Its text is selectable as a desktop page's is.
+            child: PregoReadableSelectionArea(
+              page: true,
+              child: _DesktopSettingsModal(
+                initialTab: initialTab,
+                initialBridgeSubpage: bridgeSubpage,
+                onClose: close,
+                onLogoutCompleted: () {
+                  close();
+                  onLogoutCompleted();
+                },
+              ),
             ),
           ),
         );
@@ -437,28 +441,30 @@ class const _SettingsTabRow({
   Widget build(BuildContext context) {
     final prego = context.prego;
     final color = selected ? prego.colors.textPrimary : prego.colors.textSecondary;
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: InkWell(
-        mouseCursor: WidgetStateMouseCursor.clickable,
-        onTap: onPressed,
-        borderRadius: BorderRadius.circular(PregoRadius.sm),
-        hoverColor: prego.colors.bgSecondaryHover.withValues(alpha: 0.5),
-        child: Ink(
-          decoration: BoxDecoration(
-            color: selected ? desktopSidebarSelectedFill(prego.colors) : null,
-            borderRadius: BorderRadius.circular(PregoRadius.sm),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: _tabInset, vertical: 5),
-          child: Row(
-            spacing: PregoSpacing.md,
-            children: [
-              Icon(icon, size: 16, color: color),
-              Expanded(
-                child: Text(label, style: prego.textTheme.textSm.medium.copyWith(color: color)),
-              ),
-            ],
+    return SelectionContainer.disabled(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        child: InkWell(
+          mouseCursor: WidgetStateMouseCursor.clickable,
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(PregoRadius.sm),
+          hoverColor: prego.colors.bgSecondaryHover.withValues(alpha: 0.5),
+          child: Ink(
+            decoration: BoxDecoration(
+              color: selected ? desktopSidebarSelectedFill(prego.colors) : null,
+              borderRadius: BorderRadius.circular(PregoRadius.sm),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: _tabInset, vertical: 5),
+            child: Row(
+              spacing: PregoSpacing.md,
+              children: [
+                Icon(icon, size: 16, color: color),
+                Expanded(
+                  child: Text(label, style: prego.textTheme.textSm.medium.copyWith(color: color)),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -720,7 +726,11 @@ class const _FadeThrough({@override required final Duration transitionDuration})
     opacity: CurvedAnimation(parent: animation, curve: const Interval(0.5, 1)),
     child: FadeTransition(
       opacity: ReverseAnimation(CurvedAnimation(parent: secondaryAnimation, curve: const Interval(0, 0.5))),
-      child: child,
+      // Each page in a tab selects on its own, as a routed page does: the
+      // window's area never reaches a page hidden under the current one.
+      child: SelectionContainer.disabled(
+        child: PregoRouteSelectionArea(route: route, child: child),
+      ),
     ),
   );
 }

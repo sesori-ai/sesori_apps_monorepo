@@ -539,10 +539,13 @@ class _FailureReasonState() extends State<_FailureReason> {
           return Semantics(
             button: true,
             expanded: _expanded,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => setState(() => _expanded = !_expanded),
-              child: text,
+            child: MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => setState(() => _expanded = !_expanded),
+                child: text,
+              ),
             ),
           );
         },

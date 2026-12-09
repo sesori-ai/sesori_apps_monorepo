@@ -15,17 +15,20 @@ class const RequestChoiceTile({
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    final inkWell = InkWell(
+      mouseCursor: onTap == null ? SystemMouseCursors.basic : WidgetStateMouseCursor.clickable,
+      customBorder: shape,
+      onTap: onTap,
+      child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12), child: child),
+    );
     final tile = Material(
       key: materialKey,
       color: color,
       shape: shape,
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        mouseCursor: onTap == null ? MouseCursor.defer : WidgetStateMouseCursor.clickable,
-        customBorder: shape,
-        onTap: onTap,
-        child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12), child: child),
-      ),
+      // A read-only page's option is text to select; an answerable one is a
+      // control, whose label stays out of the selection.
+      child: onTap == null ? inkWell : SelectionContainer.disabled(child: inkWell),
     );
     return bottomSpacing == 0
         ? tile

@@ -202,7 +202,11 @@ class const PregoGroupedRow({
       child: row,
     );
     if (onTap != null) {
-      tile = InkWell(mouseCursor: WidgetStateMouseCursor.clickable, onTap: onTap, child: tile);
+      // A tappable row is a control: a drag over the page selects around it,
+      // and a click stays the row's. A read-only row's text stays selectable.
+      tile = SelectionContainer.disabled(
+        child: InkWell(mouseCursor: WidgetStateMouseCursor.clickable, onTap: onTap, child: tile),
+      );
     }
 
     if (PregoGroupedRowPosition.isLastOf(context)) return tile;

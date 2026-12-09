@@ -99,59 +99,62 @@ class const _ProfileTitle({
       child: Semantics(
         button: true,
         hint: othersWaiting ? context.loc.sesoriProfilesOthersWaiting : context.loc.sesoriProfilesSwitchHint,
-        child: InkWell(
-          key: const Key("sesori-header-profiles"),
-          borderRadius: BorderRadius.circular(PregoRadius.md),
-          onTap: onPressed,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: PregoSpacing.xs),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: PregoSpacing.xs,
-              children: [
-                Flexible(
-                  child: AnimatedSwitcher(
-                    duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 220),
-                    layoutBuilder: (current, previous) => Stack(
-                      alignment: AlignmentDirectional.centerStart,
-                      children: [...previous, ?current],
-                    ),
-                    child: Text(
-                      context.loc.sesoriHomeTitle(profileName),
-                      key: ValueKey(profileName),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: prego.textTheme.textLg.bold.copyWith(color: prego.colors.textPrimary),
+        child: SelectionContainer.disabled(
+          child: InkWell(
+            mouseCursor: WidgetStateMouseCursor.clickable,
+            key: const Key("sesori-header-profiles"),
+            borderRadius: BorderRadius.circular(PregoRadius.md),
+            onTap: onPressed,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: PregoSpacing.xs),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: PregoSpacing.xs,
+                children: [
+                  Flexible(
+                    child: AnimatedSwitcher(
+                      duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 220),
+                      layoutBuilder: (current, previous) => Stack(
+                        alignment: AlignmentDirectional.centerStart,
+                        children: [...previous, ?current],
+                      ),
+                      child: Text(
+                        context.loc.sesoriHomeTitle(profileName),
+                        key: ValueKey(profileName),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: prego.textTheme.textLg.bold.copyWith(color: prego.colors.textPrimary),
+                      ),
                     ),
                   ),
-                ),
-                // The dot floats over the ▾, so it never moves the title.
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Icon(TablerRegular.chevron_down, size: PregoIconSize.sm, color: prego.colors.textTertiary),
-                    PositionedDirectional(
-                      top: -2,
-                      end: -4,
-                      child: AnimatedScale(
-                        key: const Key("sesori-header-others-waiting"),
-                        scale: othersWaiting ? 1 : 0,
-                        duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200),
-                        curve: Curves.easeOutBack,
-                        child: Container(
-                          width: 8,
-                          height: 8,
-                          decoration: BoxDecoration(
-                            color: prego.colors.textPrimary,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: prego.colors.bgSurface1, width: 1.5),
+                  // The dot floats over the ▾, so it never moves the title.
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Icon(TablerRegular.chevron_down, size: PregoIconSize.sm, color: prego.colors.textTertiary),
+                      PositionedDirectional(
+                        top: -2,
+                        end: -4,
+                        child: AnimatedScale(
+                          key: const Key("sesori-header-others-waiting"),
+                          scale: othersWaiting ? 1 : 0,
+                          duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200),
+                          curve: Curves.easeOutBack,
+                          child: Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              color: prego.colors.textPrimary,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: prego.colors.bgSurface1, width: 1.5),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
-              ],
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),

@@ -790,129 +790,135 @@ class const _PageBody({
           // drag runs from one body into the next; around the scroll view, so
           // a drag past its edge scrolls it, and painted as one highlight
           // through the gaps between the areas.
-          child: PregoReadableSelectionArea(
-            child: PregoNestedSelectionHighlight(
-              moved: scroll,
-              child: CustomScrollView(
-                controller: scroll,
-                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                slivers: [
-                  SliverPadding(
-                    padding: const EdgeInsets.all(PregoSpacing.xl),
-                    sliver: SliverToBoxAdapter(
-                      // Only the page's text joins the selection around the
-                      // scroll view; the options, fields and the rest stay out.
-                      child: PregoSelectionOnlyInNestedAreas(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            // The title is the page's largest, boldest text; the
-                            // intro and bodies are muted and the section headings
-                            // small labels, so each question is what the eye lands on.
-                            // The title and intro, and each section's heading and
-                            // body, are selectable together.
-                            PregoReadableSelectionArea(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  Text(
-                                    page.title,
-                                    key: const Key("question-page-title"),
-                                    style: prego.textTheme.textXl.bold.copyWith(color: prego.colors.textPrimary),
+          // Its own selection: an island under any area around it, though as an
+          // overlay route it sits outside the desktop page's.
+          child: SelectionContainer.disabled(
+            child: PregoReadableSelectionArea(
+              child: PregoNestedSelectionHighlight(
+                moved: scroll,
+                child: CustomScrollView(
+                  controller: scroll,
+                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                  slivers: [
+                    SliverPadding(
+                      padding: const EdgeInsets.all(PregoSpacing.xl),
+                      sliver: SliverToBoxAdapter(
+                        // Only the page's text joins the selection around the
+                        // scroll view; the options, fields and the rest stay out.
+                        child: PregoSelectionOnlyInNestedAreas(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              // The title is the page's largest, boldest text; the
+                              // intro and bodies are muted and the section headings
+                              // small labels, so each question is what the eye lands on.
+                              // The title and intro, and each section's heading and
+                              // body, are selectable together.
+                              PregoReadableSelectionArea(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: [
+                                    Text(
+                                      page.title,
+                                      key: const Key("question-page-title"),
+                                      style: prego.textTheme.textXl.bold.copyWith(color: prego.colors.textPrimary),
+                                    ),
+                                    if (intro != null) ...[
+                                      const SizedBox(height: PregoSpacing.md),
+                                      QuestionPageMarkdown(
+                                        key: const Key("question-page-intro"),
+                                        data: intro,
+                                        textStyle: questionPageBodyStyle(prego: prego),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                              for (final (sectionIndex, section) in page.sections.indexed) ...[
+                                const SizedBox(height: PregoSpacing.x3l),
+                                if (section.heading != null || section.body != null)
+                                  PregoReadableSelectionArea(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                                      children: [
+                                        if (section.heading case final heading?) ...[
+                                          Text(
+                                            heading,
+                                            key: Key("question-page-section-heading-$sectionIndex"),
+                                            style: prego.textTheme.textSm.bold.copyWith(
+                                              color: prego.colors.textTertiary,
+                                            ),
+                                          ),
+                                          const SizedBox(height: PregoSpacing.sm),
+                                        ],
+                                        if (section.body case final body?) ...[
+                                          QuestionPageMarkdown(
+                                            data: body,
+                                            textStyle: questionPageBodyStyle(prego: prego),
+                                          ),
+                                          const SizedBox(height: PregoSpacing.md),
+                                        ],
+                                      ],
+                                    ),
                                   ),
-                                  if (intro != null) ...[
+                                for (final image in section.images) ...[
+                                  QuestionPageImage(image: image, maxHeight: questionPageImageMaxHeight),
+                                  const SizedBox(height: PregoSpacing.md),
+                                ],
+                                for (final (questionIndex, question) in section.questions.indexed) ...[
+                                  const SizedBox(height: PregoSpacing.lg),
+                                  QuestionPageQuestion(
+                                    key: questionKeys[question.id] ??= GlobalKey(
+                                      debugLabel: "question-page-${question.id}",
+                                    ),
+                                    question: question,
+                                    number: numbers[sectionIndex][questionIndex],
+                                    answer: draft.answers[question.id],
+                                    enabled: enabled,
+                                    issue: switch ((flagged.contains(question.id), draft.answers[question.id]?.value)) {
+                                      (false, _) => null,
+                                      (true, null) => QuestionPageIssue.needsAnswer,
+                                      (true, _) => QuestionPageIssue.refused,
+                                    },
+                                    answerController: answerField(question.id),
+                                    noteController: noteField(question.id),
+                                    showsNote: !readOnly || draft.answers[question.id]?.note != null,
+                                  ),
+                                ],
+                              ],
+                              // A read-only page shows the closing note only when one was
+                              // written; a submitting page keeps it so nothing moves. It
+                              // folds away when the page settles while open.
+                              QuestionPageFold(
+                                shown: !readOnly || draft.note != null,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: [
+                                    const SizedBox(height: PregoSpacing.x4l),
+                                    Text(
+                                      loc.questionPageClosingNoteTitle,
+                                      style: prego.textTheme.textMd.bold.copyWith(color: prego.colors.textPrimary),
+                                    ),
                                     const SizedBox(height: PregoSpacing.md),
-                                    QuestionPageMarkdown(
-                                      key: const Key("question-page-intro"),
-                                      data: intro,
-                                      textStyle: questionPageBodyStyle(prego: prego),
+                                    QuestionPageTextField(
+                                      key: const Key("question-page-closing-note"),
+                                      controller: closingNote,
+                                      hint: loc.questionPageClosingNoteHint,
+                                      enabled: enabled,
+                                      isFlagged: false,
+                                      minLines: 2,
+                                      onChanged: (note) => cubit.setNote(note: note),
                                     ),
                                   ],
-                                ],
+                                ),
                               ),
-                            ),
-                            for (final (sectionIndex, section) in page.sections.indexed) ...[
-                              const SizedBox(height: PregoSpacing.x3l),
-                              if (section.heading != null || section.body != null)
-                                PregoReadableSelectionArea(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                                    children: [
-                                      if (section.heading case final heading?) ...[
-                                        Text(
-                                          heading,
-                                          key: Key("question-page-section-heading-$sectionIndex"),
-                                          style: prego.textTheme.textSm.bold.copyWith(color: prego.colors.textTertiary),
-                                        ),
-                                        const SizedBox(height: PregoSpacing.sm),
-                                      ],
-                                      if (section.body case final body?) ...[
-                                        QuestionPageMarkdown(
-                                          data: body,
-                                          textStyle: questionPageBodyStyle(prego: prego),
-                                        ),
-                                        const SizedBox(height: PregoSpacing.md),
-                                      ],
-                                    ],
-                                  ),
-                                ),
-                              for (final image in section.images) ...[
-                                QuestionPageImage(image: image, maxHeight: questionPageImageMaxHeight),
-                                const SizedBox(height: PregoSpacing.md),
-                              ],
-                              for (final (questionIndex, question) in section.questions.indexed) ...[
-                                const SizedBox(height: PregoSpacing.lg),
-                                QuestionPageQuestion(
-                                  key: questionKeys[question.id] ??= GlobalKey(
-                                    debugLabel: "question-page-${question.id}",
-                                  ),
-                                  question: question,
-                                  number: numbers[sectionIndex][questionIndex],
-                                  answer: draft.answers[question.id],
-                                  enabled: enabled,
-                                  issue: switch ((flagged.contains(question.id), draft.answers[question.id]?.value)) {
-                                    (false, _) => null,
-                                    (true, null) => QuestionPageIssue.needsAnswer,
-                                    (true, _) => QuestionPageIssue.refused,
-                                  },
-                                  answerController: answerField(question.id),
-                                  noteController: noteField(question.id),
-                                  showsNote: !readOnly || draft.answers[question.id]?.note != null,
-                                ),
-                              ],
                             ],
-                            // A read-only page shows the closing note only when one was
-                            // written; a submitting page keeps it so nothing moves. It
-                            // folds away when the page settles while open.
-                            QuestionPageFold(
-                              shown: !readOnly || draft.note != null,
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  const SizedBox(height: PregoSpacing.x4l),
-                                  Text(
-                                    loc.questionPageClosingNoteTitle,
-                                    style: prego.textTheme.textMd.bold.copyWith(color: prego.colors.textPrimary),
-                                  ),
-                                  const SizedBox(height: PregoSpacing.md),
-                                  QuestionPageTextField(
-                                    key: const Key("question-page-closing-note"),
-                                    controller: closingNote,
-                                    hint: loc.questionPageClosingNoteHint,
-                                    enabled: enabled,
-                                    isFlagged: false,
-                                    minLines: 2,
-                                    onChanged: (note) => cubit.setNote(note: note),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -972,40 +978,46 @@ class const _Bar({
     };
     final Widget content;
     if (settled case (final icon, final label, final detail)) {
-      content = GestureDetector(
-        key: const ValueKey("settled"),
-        behavior: HitTestBehavior.opaque,
-        onTap: switch (detail) {
-          final detail? => () {
-            final topInset = MediaQuery.paddingOf(context).top;
-            unawaited(
-              showPregoModalRoute<void>(
-                context: context,
-                builder: (_) => _OutcomeSheet(topInset: topInset, title: detail.title, text: detail.text),
-              ),
-            );
-          },
-          null => null,
-        },
-        child: Semantics(
-          button: detail != null,
-          child: Row(
-            children: [
-              Icon(icon, size: PregoIconSize.md, color: prego.colors.textSecondary),
-              const SizedBox(width: PregoSpacing.md),
-              Expanded(
-                child: Text(
-                  label,
-                  key: const Key("question-page-settled"),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: prego.textTheme.textSm.medium.copyWith(color: prego.colors.textSecondary),
+      final row = MouseRegion(
+        cursor: detail == null ? SystemMouseCursors.basic : SystemMouseCursors.click,
+        child: GestureDetector(
+          key: const ValueKey("settled"),
+          behavior: HitTestBehavior.opaque,
+          onTap: switch (detail) {
+            final detail? => () {
+              final topInset = MediaQuery.paddingOf(context).top;
+              unawaited(
+                showPregoModalRoute<void>(
+                  context: context,
+                  builder: (_) => _OutcomeSheet(topInset: topInset, title: detail.title, text: detail.text),
                 ),
-              ),
-            ],
+              );
+            },
+            null => null,
+          },
+          child: Semantics(
+            button: detail != null,
+            child: Row(
+              children: [
+                Icon(icon, size: PregoIconSize.md, color: prego.colors.textSecondary),
+                const SizedBox(width: PregoSpacing.md),
+                Expanded(
+                  child: Text(
+                    label,
+                    key: const Key("question-page-settled"),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: prego.textTheme.textSm.medium.copyWith(color: prego.colors.textSecondary),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       );
+      // Without an outcome to open, the row is text to select; with one, it is
+      // a control, whose label stays out of the selection.
+      content = detail == null ? row : SelectionContainer.disabled(child: row);
     } else {
       final problem = _problem(state: state, loc: loc);
       content = Row(

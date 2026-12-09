@@ -71,21 +71,23 @@ class const _Segment({
         color: isSelected ? colors.bgBrandSolid : Colors.transparent,
         borderRadius: radius,
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          mouseCursor: WidgetStateMouseCursor.clickable,
-          onTap: onTap,
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              // Seven levels share a phone's width; a long word shrinks a
-              // little rather than losing its end.
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  style: prego.textTheme.textXs.medium.copyWith(
-                    color: isSelected ? colors.textWhite : colors.textSecondary,
+        child: SelectionContainer.disabled(
+          child: InkWell(
+            mouseCursor: WidgetStateMouseCursor.clickable,
+            onTap: onTap,
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                // Seven levels share a phone's width; a long word shrinks a
+                // little rather than losing its end.
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    style: prego.textTheme.textXs.medium.copyWith(
+                      color: isSelected ? colors.textWhite : colors.textSecondary,
+                    ),
                   ),
                 ),
               ),

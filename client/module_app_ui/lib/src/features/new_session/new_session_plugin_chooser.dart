@@ -125,55 +125,58 @@ class const _HarnessTrigger({
     // the control announces both: the label says what it picks, the value says
     // what is picked. The visible text is excluded to keep the harness name
     // from being read a second time as a loose node.
-    return Semantics(
-      button: true,
-      label: context.loc.newSessionPluginChooserLabel,
-      value: label,
-      onTap: onPressed,
-      excludeSemantics: true,
-      child: Material(
-        color: pointer ? prego.colors.bgSurface2 : prego.colors.bgSurface4,
-        shape: RoundedRectangleBorder(
-          borderRadius: borderRadius,
-          side: BorderSide(color: prego.colors.borderSecondary),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          key: const Key("new_session_plugin_trigger"),
-          onTap: onPressed,
-          borderRadius: borderRadius,
-          child: SizedBox(
-            height: pointer ? _pointerHeight : height,
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: pointer ? 10 : 12),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (pluginId != null) ...[
-                    PregoBrandLogo(
-                      pluginId: pluginId,
-                      size: pointer ? PregoIconSize.sm : 20,
-                      color: prego.colors.textSecondary,
-                    ),
-                    SizedBox(width: prego.spacing.sm),
-                  ],
-                  Flexible(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: (pointer ? prego.textTheme.textXs : prego.textTheme.textSm).medium.copyWith(
+    return SelectionContainer.disabled(
+      child: Semantics(
+        button: true,
+        label: context.loc.newSessionPluginChooserLabel,
+        value: label,
+        onTap: onPressed,
+        excludeSemantics: true,
+        child: Material(
+          color: pointer ? prego.colors.bgSurface2 : prego.colors.bgSurface4,
+          shape: RoundedRectangleBorder(
+            borderRadius: borderRadius,
+            side: BorderSide(color: prego.colors.borderSecondary),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            mouseCursor: WidgetStateMouseCursor.clickable,
+            key: const Key("new_session_plugin_trigger"),
+            onTap: onPressed,
+            borderRadius: borderRadius,
+            child: SizedBox(
+              height: pointer ? _pointerHeight : height,
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: pointer ? 10 : 12),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (pluginId != null) ...[
+                      PregoBrandLogo(
+                        pluginId: pluginId,
+                        size: pointer ? PregoIconSize.sm : 20,
                         color: prego.colors.textSecondary,
                       ),
+                      SizedBox(width: prego.spacing.sm),
+                    ],
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: (pointer ? prego.textTheme.textXs : prego.textTheme.textSm).medium.copyWith(
+                          color: prego.colors.textSecondary,
+                        ),
+                      ),
                     ),
-                  ),
-                  SizedBox(width: prego.spacing.sm),
-                  Icon(
-                    TablerRegular.chevron_down,
-                    size: pointer ? PregoIconSize.sm : PregoIconSize.md,
-                    color: prego.colors.textSecondary,
-                  ),
-                ],
+                    SizedBox(width: prego.spacing.sm),
+                    Icon(
+                      TablerRegular.chevron_down,
+                      size: pointer ? PregoIconSize.sm : PregoIconSize.md,
+                      color: prego.colors.textSecondary,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
