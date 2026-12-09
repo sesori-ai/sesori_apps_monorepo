@@ -51,7 +51,6 @@ import "../services/founder_call_service.dart";
 import "../services/message_composer_restore_service.dart";
 import "../services/models/catalog_rescan_state.dart";
 import "../services/models/session_activity_info.dart";
-import "../services/models/session_list_item_state.dart";
 import "../services/new_session_selection_tracker.dart";
 import "../services/plugin_management_service.dart";
 import "../services/product_analytics_service.dart";
@@ -60,7 +59,6 @@ import "../services/selected_computer_service.dart";
 import "../services/sesori_funnel_analytics_service.dart";
 import "../services/session_detail_load_service.dart";
 import "../services/session_launch_service.dart";
-import "../services/session_unseen_tracker.dart";
 import "../services/session_viewing_service.dart";
 import "../services/sse_event_tracker.dart";
 
@@ -129,100 +127,6 @@ MockSessionViewingService stubbedSessionViewingService() {
   when(() => mock.setViewingSession(any())).thenReturn(null);
   when(() => mock.clearViewingSession(any())).thenReturn(null);
   return mock;
-}
-
-/// In-memory [SessionUnseenTracker] stand-in mirroring its lean contract:
-/// overwrite-only maps plus a tick guard. Tests drive it via
-/// [emitSessionUnseen] or the real seed/apply methods.
-class FakeSessionUnseenTracker() extends Mock implements SessionUnseenTracker {
-  final BehaviorSubject<Map<String, Map<String, SessionListItemState>>> _sessionUnseen = BehaviorSubject.seeded(
-    const {},
-  );
-
-  @override
-  ValueStream<Map<String, Map<String, SessionListItemState>>> get sessionUnseen => _sessionUnseen.stream;
-
-  @override
-  Map<String, Map<String, SessionListItemState>> get currentSessionUnseen => _sessionUnseen.value;
-
-  int _tick = 0;
-  final Map<String, int> _projectTick = {};
-
-  @override
-  int get tick => _tick;
-
-  final List<({String projectId, Map<String, SessionListItemState> stateBySessionId})> seededSessions = [];
-
-  @override
-  void seedSessions({
-    required String projectId,
-    required Map<String, SessionListItemState> stateBySessionId,
-    required int sinceTick,
-  }) {
-    seededSessions.add((projectId: projectId, stateBySessionId: stateBySessionId));
-    if ((_projectTick[projectId] ?? 0) > sinceTick) return;
-    final sessions = Map<String, Map<String, SessionListItemState>>.from(_sessionUnseen.value);
-    final current = sessions[projectId] ?? const <String, SessionListItemState>{};
-    sessions[projectId] = {
-      ...current,
-      for (final entry in stateBySessionId.entries)
-        entry.key: (
-          unseen: entry.value.unseen,
-          lastUserActivityAt: latestUserActivityAt(
-            first: current[entry.key]?.lastUserActivityAt,
-            second: entry.value.lastUserActivityAt,
-          ),
-        ),
-    };
-    _sessionUnseen.add(sessions);
-  }
-
-  @override
-  LocalSessionUnseenWrite applyLocalSessionUnseen({
-    required String projectId,
-    required String sessionId,
-    required bool unseen,
-  }) {
-    _projectTick[projectId] = ++_tick;
-    final sessions = Map<String, Map<String, SessionListItemState>>.from(_sessionUnseen.value);
-    final projectSessions = Map<String, SessionListItemState>.from(sessions[projectId] ?? const {});
-    final previous = projectSessions[sessionId];
-    final SessionListItemState written = (unseen: unseen, lastUserActivityAt: previous?.lastUserActivityAt);
-    projectSessions[sessionId] = written;
-    sessions[projectId] = projectSessions;
-    _sessionUnseen.add(sessions);
-    return (previous: previous, written: written);
-  }
-
-  @override
-  void restoreLocalSessionUnseen({
-    required String projectId,
-    required String sessionId,
-    required LocalSessionUnseenWrite write,
-  }) {
-    final sessions = Map<String, Map<String, SessionListItemState>>.from(_sessionUnseen.value);
-    final projectSessions = Map<String, SessionListItemState>.from(sessions[projectId] ?? const {});
-    if (projectSessions[sessionId] != write.written) return;
-    if (write.previous case final previous?) {
-      projectSessions[sessionId] = previous;
-    } else {
-      projectSessions.remove(sessionId);
-    }
-    sessions[projectId] = projectSessions;
-    _sessionUnseen.add(sessions);
-  }
-
-  void emitSessionUnseen(Map<String, Map<String, SessionListItemState>> unseen) {
-    for (final projectId in unseen.keys) {
-      _projectTick[projectId] = ++_tick;
-    }
-    _sessionUnseen.add(unseen);
-  }
-
-  @override
-  Future<void> onDispose() async {
-    if (!_sessionUnseen.isClosed) await _sessionUnseen.close();
-  }
 }
 
 class MockProjectApi() extends Mock implements ProjectApi;

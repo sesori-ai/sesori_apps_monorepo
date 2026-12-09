@@ -14,7 +14,6 @@ import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
 import "../../core/di/injection.dart";
-import "../../core/widgets/desktop_sidebar.dart";
 import "desktop_attention_preference_section.dart";
 import "desktop_general_settings_screen.dart";
 import "desktop_harnesses_settings_screen.dart";
@@ -416,7 +415,7 @@ IconData _tabIcon({required DesktopSettingsTab tab}) => switch (tab) {
 /// Start inset of the sidebar's title and tab row content.
 const double _tabInset = PregoSpacing.md;
 
-/// A settings tab in the main sidebar's row style: 13 medium, inset, with the
+/// A settings tab row: 13 medium, inset, with the
 /// selected row filled.
 class const _SettingsTabRow({
   super.key,
@@ -440,7 +439,7 @@ class const _SettingsTabRow({
           hoverColor: prego.colors.bgSecondaryHover.withValues(alpha: 0.5),
           child: Ink(
             decoration: BoxDecoration(
-              color: selected ? desktopSidebarSelectedFill(prego.colors) : null,
+              color: selected ? prego.colors.pointerSelectionFill : null,
               borderRadius: BorderRadius.circular(PregoRadius.sm),
             ),
             padding: const EdgeInsets.symmetric(horizontal: _tabInset, vertical: 5),

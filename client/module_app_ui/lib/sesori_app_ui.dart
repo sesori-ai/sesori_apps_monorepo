@@ -13,6 +13,7 @@ export "src/features/login/email_login_form.dart";
 export "src/features/mcp/mcp_inventory_view.dart";
 export "src/features/mcp/mcp_server_controls_view.dart";
 export "src/features/sesori/sesori_agent_links.dart";
+export "src/features/sesori/sesori_agent_parts.dart" show sesoriName;
 export "src/features/sesori/sesori_agent_view.dart";
 export "src/features/sesori/sesori_agents_view.dart";
 export "src/features/sesori/sesori_calendar_view.dart";

@@ -29,43 +29,6 @@ VoidCallback? _manageComputersFrom({required BuildContext context, required Home
     ? () => onManageComputers(context: context)
     : null;
 
-/// The computer this account is paired with, in a single line, and the
-/// trigger of the computer menu, in the wide sidebar's footer (D10). Only the
-/// status dot changes with the state. Before any bridge is registered there is
-/// no computer to name, so the line says what setup is waiting for.
-///
-/// While the computer's name is unknown the line holds its place with a
-/// skeleton, so nothing moves when the name lands.
-Widget? homeComputerSubtitle({
-  required BuildContext context,
-  required ComputerSwitchCallback onSwitchComputer,
-  required HomeAction onManageComputers,
-}) {
-  if (context.watch<ProjectListCubit>().state case ProjectListBridgeDisconnected(hasRegisteredBridges: false)) {
-    return PregoNavSubtitle(
-      text: context.loc.projectsOnboardingWaitingForComputer,
-      icon: TablerRegular.broadcast_off,
-      status: PregoNavStatus.error,
-    );
-  }
-  final status = _computerStatus(context: context);
-  return switch (context.watch<BridgeIdentityCubit>().state) {
-    BridgeIdentityPending() => const PregoNavSubtitleSkeleton(),
-    BridgeIdentityNamed(:final bridge) => ComputerMenu(
-      onSelect: ({required bridgeId}) => onSwitchComputer(bridgeId: bridgeId, source: ComputerSwitchSource.menu),
-      onManageComputers: _manageComputersFrom(context: context, onManageComputers: onManageComputers),
-      currentFirst: false,
-      triggerBuilder: (context, toggle) => PregoNavSubtitle(
-        text: bridge.name,
-        icon: TablerRegular.device_laptop,
-        status: status,
-        action: PregoNavSubtitleAction(onTap: toggle, semanticsHint: context.loc.computerMenuSwitchHint),
-      ),
-    ),
-    BridgeIdentityUnnamed() => null,
-  };
-}
-
 /// The phone bar's computer: a glyph whose corner dot reports the computer's
 /// status, crossfading as it changes, and which opens the computer menu with
 /// the current computer first, since the button does not name it.

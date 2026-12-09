@@ -27,7 +27,7 @@ class const DesktopConnectionPill({super.key}) extends StatelessWidget {
       ConnectionOverlayConnectionLost() => context.loc.connectionLostTitle,
     };
     final colors = context.prego.colors;
-    // A stopped bridge is explained by the page and the sidebar; a pill would be
+    // A stopped bridge is explained by the page and the recovery card; a pill would be
     // a third voice, in another colour.
     final stopped = context.select((BridgeControlCubit cubit) {
       final process = cubit.state.processState;

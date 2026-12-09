@@ -9,13 +9,12 @@ import "package:theme_prego/module_prego.dart";
 
 typedef _RecoveryAction = ({String label, VoidCallback onPressed});
 
-/// Exceptional supervision stays beside navigation, never above routed content.
-class const DesktopBridgeRecoveryCard({
-  super.key,
+/// Exceptional supervision, docked under the page rather than over it, so it
+/// never covers the composer.
+class const DesktopBridgeRecoveryCard({super.key}) extends StatelessWidget {
+  /// As wide as a short message and its actions need, not the window.
+  static const double _maxWidth = 560;
 
-  /// Shown as one icon button, while the sidebar is not fully open.
-  required final bool compact,
-}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<BridgeControlCubit>().state;
@@ -65,20 +64,12 @@ class const DesktopBridgeRecoveryCard({
     final colors = context.prego.colors;
     final foreground = notice.isError ? colors.textErrorPrimary : colors.textWarningPrimary;
     final onPrimary = state.activity.locksCommands ? null : notice.primary.onPressed;
-    if (compact) {
-      return IconButton(
-        key: const Key("desktop-bridge-recovery"),
-        tooltip: "${notice.message} ${notice.primary.label}",
-        onPressed: onPrimary,
-        icon: Icon(notice.icon, color: foreground, size: PregoIconSize.md),
-      );
-    }
     final messageStyle = context.prego.textTheme.textSm.regular.copyWith(color: colors.textPrimary);
     final firstLineHeight = switch (messageStyle) {
       TextStyle(:final fontSize?, :final height?) => MediaQuery.textScalerOf(context).scale(fontSize) * height,
       _ => null,
     };
-    return Padding(
+    final card = Padding(
       padding: const EdgeInsets.all(PregoSpacing.md),
       child: DecoratedBox(
         key: const Key("desktop-bridge-recovery"),
@@ -139,6 +130,13 @@ class const DesktopBridgeRecoveryCard({
             ),
           ),
         ),
+      ),
+    );
+    return Center(
+      heightFactor: 1,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: _maxWidth),
+        child: card,
       ),
     );
   }

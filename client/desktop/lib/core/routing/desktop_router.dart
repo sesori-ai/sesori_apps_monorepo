@@ -11,7 +11,7 @@ import "../../features/sesori/desktop_sesori_screen.dart";
 import "../../features/sessions/desktop_session_detail_screen.dart";
 import "../../features/settings/desktop_settings_modal.dart";
 import "../widgets/desktop_cockpit_shell.dart";
-import "../widgets/desktop_sidebar_expansion.dart";
+import "../widgets/desktop_title_line.dart";
 
 /// Root navigator shared by desktop routes and app-wide presentation hosts.
 final GlobalKey<NavigatorState> desktopRootNavigatorKey = GlobalKey<NavigatorState>();
@@ -33,8 +33,8 @@ void scheduleDesktopRouterReady() {
   });
 }
 
-/// One routed main pane beside the sidebar, under a single authenticated shell.
-/// The sidebar's shared list stays mounted across main-pane navigation.
+/// One routed main pane under a single authenticated shell, whose title-line
+/// controls stay mounted across navigation.
 final GoRouter desktopRouter = GoRouter(
   navigatorKey: desktopRootNavigatorKey,
   initialLocation: AppRouteDef.splash.path,
@@ -51,7 +51,6 @@ List<RouteBase> buildDesktopRoutes() => <RouteBase>[
           // scope from inside their providers.
           builder: (context) => DesktopCockpitShell(
             onSesoriHome: state.uri.path == AppRouteDef.sesori.path,
-            onOpenSesori: () => _goRoute(context: context, route: const AppRoute.sesori()),
             onManageComputers: () => unawaited(
               showDesktopComputersSettings(
                 context: context,
@@ -62,9 +61,9 @@ List<RouteBase> buildDesktopRoutes() => <RouteBase>[
             onOpenSettings: () => _openSettings(context: context, initialTab: DesktopSettingsTab.general),
             onGoBack: () => _goBack(context: context),
             // A route over the page, such as a file preview, keeps its top bar
-            // clear of what a hidden sidebar leaves in the corner, as pages do.
+            // clear of the title line's controls, as pages do.
             child: TopBarLeadingClearance(
-              wrap: DesktopSidebarRestoreInset.new,
+              wrap: DesktopTitleLineInset.new,
               child: Builder(
                 builder: (context) => SessionDetailRouteVisibility(
                   isVisible: ModalRoute.isCurrentOf(context) ?? false,
@@ -90,7 +89,9 @@ List<RouteBase> buildDesktopRoutes() => <RouteBase>[
             sessionId: sessionId,
             sessionTitle: null,
             readOnly: false,
-            // Sesori's chat is no subtask and no fork.
+            // Sesori's chat is no subtask and no fork, and has no toolbar to
+            // lead back to itself.
+            onOpenSesori: () {},
             onOpenParentSession: ({required parentSessionId}) {},
             onReturnToSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) {},
             onOpenSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) =>
@@ -133,8 +134,11 @@ List<RouteBase> buildDesktopRoutes() => <RouteBase>[
             sessionId: route.sessionId,
             sessionTitle: route.sessionTitle,
             readOnly: route.readOnly,
+            // A session reached from its notification or a handoff goes back
+            // to Sesori's chat from its toolbar.
+            onOpenSesori: () => _goRoute(context: context, route: const AppRoute.sesori()),
             // A subtask pushed over its parent pops back there with the transcript kept; one reached
-            // any other way (the sidebar, a notification) opens its parent.
+            // any other way (a notification) opens its parent.
             onOpenParentSession: ({required parentSessionId}) {
               final parent = AppRoute.sessionDetail(
                 projectId: route.projectId,
@@ -188,7 +192,7 @@ List<RouteBase> buildDesktopRoutes() => <RouteBase>[
 ];
 
 /// Main-pane pages cross-fade in place, the way desktop apps swap content; the
-/// sidebar never moves. Reduced motion switches instantly.
+/// title line's controls never move. Reduced motion switches instantly.
 Widget _withPageFade({required BuildContext context, required Widget child}) {
   final fade = prefersReducedMotion(context)
       ? const _PageFade(transitionDuration: Duration.zero)

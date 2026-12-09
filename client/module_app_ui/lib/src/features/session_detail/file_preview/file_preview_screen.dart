@@ -285,7 +285,7 @@ class const _Header({
       padding: EdgeInsetsDirectional.only(top: padding.top, start: PregoSpacing.xs, end: PregoSpacing.sm),
       alignment: Alignment.center,
       // On a desktop the shell may draw over the top-start corner: the window's
-      // controls, or a hidden sidebar's restore button.
+      // controls and the cockpit's title-line buttons.
       child: TopBarLeadingClearance.clear(
         context: context,
         child: Row(

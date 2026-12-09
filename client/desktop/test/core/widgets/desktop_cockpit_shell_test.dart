@@ -2,7 +2,6 @@ import "dart:async";
 
 import "package:bloc_test/bloc_test.dart";
 import "package:flutter/foundation.dart";
-import "package:flutter/gestures.dart";
 import "package:flutter/services.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
@@ -17,7 +16,7 @@ import "package:sesori_desktop/core/di/injection.dart";
 import "package:sesori_desktop/core/widgets/desktop_cockpit_shell.dart";
 import "package:sesori_desktop/core/widgets/desktop_connection_pill.dart";
 import "package:sesori_desktop/core/widgets/desktop_page_toolbar.dart";
-import "package:sesori_desktop/core/widgets/desktop_sidebar_expansion.dart";
+import "package:sesori_desktop/core/widgets/desktop_title_line.dart";
 import "package:sesori_desktop_core/sesori_desktop_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
@@ -31,29 +30,25 @@ void main() {
   late int contentTaps;
   late _MockProjectListCubit projects;
   late _MockComputerSwitcherCubit computerSwitcher;
-  late _MockRepository repository;
-  late DesktopSidebarCubit sidebar;
-  late _MockWindowHost windowHost;
   late _MockAuthGateCubit authGate;
   late _MockLocalBridgeStartupCubit startup;
   late SessionLaunchRepository launches;
+  late _MockWindowHost windowHost;
 
   setUpAll(() {
-    registerFallbackValue(const DesktopSidebarLayout());
     registerFallbackValue(ComputerSwitchSource.menu);
   });
   tearDown(GetIt.instance.reset);
   setUp(() {
-    // Wide enough for the sidebar's saved width; a narrower window has its own tests.
     final view = TestWidgetsFlutterBinding.instance.platformDispatcher.views.first;
     view.physicalSize = const Size(1200, 600) * view.devicePixelRatio;
     addTearDown(view.resetPhysicalSize);
-    // The shell asks for the window host on macOS only, where it hides the title bar.
+    launches = inMemorySessionLaunchRepository();
+    // macOS only: the shell's title-line corner moves and zooms the window.
     windowHost = _MockWindowHost();
     when(windowHost.startDragging).thenAnswer((_) async {});
     when(windowHost.toggleZoom).thenAnswer((_) async {});
     GetIt.instance.registerSingleton<WindowHost>(windowHost);
-    launches = inMemorySessionLaunchRepository();
     bridgeControlCubit = _MockBridgeControlCubit();
     authGate = _MockAuthGateCubit();
     whenListen(authGate, const Stream<AuthGateState>.empty(), initialState: const AuthGateState.signedIn(user: null));
@@ -78,9 +73,6 @@ void main() {
       const Stream<ComputerSwitcherState>.empty(),
       initialState: const ComputerSwitcherState(computers: [], targetId: null, localId: null),
     );
-    repository = _MockRepository();
-    when(repository.readSidebarLayout).thenAnswer((_) async => const DesktopSidebarLayout());
-    when(() => repository.writeSidebarLayout(layout: any(named: "layout"))).thenAnswer((_) async {});
   });
 
   void seedComputers({
@@ -93,12 +85,29 @@ void main() {
     initialState: ComputerSwitcherState(computers: computers, targetId: targetId, localId: localId),
   );
 
-  Widget app({
-    required BridgeControlState state,
-    Widget? child,
-    Brightness brightness = Brightness.light,
+  Widget shell({
     bool onSesoriHome = true,
-  }) {
+    VoidCallback onOpenBridgeSettings = _noOp,
+    VoidCallback onOpenSettings = _noOp,
+    VoidCallback onGoBack = _noOp,
+    Widget? child,
+  }) => DesktopCockpitShell(
+    onSesoriHome: onSesoriHome,
+    onManageComputers: _noOp,
+    onOpenBridgeSettings: onOpenBridgeSettings,
+    onOpenSettings: onOpenSettings,
+    onGoBack: onGoBack,
+    child:
+        child ??
+        GestureDetector(
+          key: const Key("cockpit-content"),
+          behavior: HitTestBehavior.opaque,
+          onTap: () => contentTaps++,
+          child: const ColoredBox(color: Colors.transparent),
+        ),
+  );
+
+  Widget app({required BridgeControlState state, Widget? child, bool onSesoriHome = true}) {
     whenListen(bridgeControlCubit, const Stream<BridgeControlState>.empty(), initialState: state);
     final launchService = inMemorySessionLaunchService(launchRepository: launches);
     return MultiBlocProvider(
@@ -109,7 +118,7 @@ void main() {
         BlocProvider<LocalBridgeStartupCubit>.value(value: startup),
       ],
       child: MaterialApp(
-        theme: buildPregoThemeData(brightness: brightness),
+        theme: buildPregoThemeData(brightness: Brightness.light),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         // As in the router, the cockpit's cubits sit below the root navigator,
@@ -120,36 +129,36 @@ void main() {
             BlocProvider<ComputerSwitcherCubit>.value(value: computerSwitcher),
             RepositoryProvider.value(value: launchService),
             BlocProvider(create: (_) => SessionLaunchCubit(launchService: launchService)),
-            BlocProvider<DesktopSidebarCubit>(create: (_) => sidebar = DesktopSidebarCubit(repository: repository)),
           ],
-          child:
-              child ??
-              DesktopCockpitShell(
-                onSesoriHome: onSesoriHome,
-                onOpenSesori: _noOp,
-                onManageComputers: _noOp,
-                onOpenBridgeSettings: _noOp,
-                onOpenSettings: _noOp,
-                onGoBack: _noOp,
-                child: GestureDetector(
-                  key: const Key("cockpit-content"),
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => contentTaps++,
-                  child: const ColoredBox(color: Colors.transparent),
-                ),
-              ),
+          child: child ?? shell(onSesoriHome: onSesoriHome),
         ),
       ),
     );
   }
 
   final running = _state(processState: const BridgeProcessRunning(pid: 42));
+  final page = find.byKey(const Key("cockpit-content"));
+  final computerButton = find.byKey(const Key("desktop-title-computer"));
+  final settingsButton = find.byKey(const Key("desktop-title-settings"));
+  final popover = find.byKey(const Key("desktop-bridge-popover"));
+  final recoveryCard = find.byKey(const Key("desktop-bridge-recovery"));
+  String computerTooltip(WidgetTester tester) =>
+      tester.widget<Tooltip>(find.ancestor(of: computerButton, matching: find.byType(Tooltip)).first).message ?? "";
+  // The status dot's circle, one per colour while a change crossfades.
+  final statusDots = find.descendant(
+    of: computerButton,
+    matching: find.byWidgetPredicate(
+      (widget) => switch (widget) {
+        DecoratedBox(decoration: BoxDecoration(shape: BoxShape.circle)) => true,
+        _ => false,
+      },
+    ),
+  );
 
-  group("the sidebar's computer row", () {
+  group("the title line's computer button", () {
     final local = _computer(id: "local", name: "this-mac", status: BridgeRegistrationStatus.active);
     final studio = _computer(id: "studio", name: "Studio Mac", status: BridgeRegistrationStatus.active);
     final gpu = _computer(id: "gpu", name: "gpu-box", status: BridgeRegistrationStatus.inactive);
-    final row = find.byKey(const Key("desktop-sidebar-computer"));
 
     late _MockComputerSwitchDispatcher switches;
 
@@ -165,17 +174,18 @@ void main() {
       addTearDown(() => getIt.unregister<ComputerSwitchDispatcher>());
     });
 
-    testWidgets("names the computer being viewed, not this one", (tester) async {
+    testWidgets("names the computer being viewed, not this one, in its tooltip and semantics", (tester) async {
+      final semantics = tester.ensureSemantics();
       seedComputers(computers: [local, studio], targetId: studio.id, localId: local.id);
       await tester.pumpWidget(app(state: running));
       await tester.pumpAndSettle();
 
-      expect(find.descendant(of: row, matching: find.text("Studio Mac")), findsOneWidget);
-      expect(
-        tester.widget<Tooltip>(find.descendant(of: row, matching: find.byType(Tooltip))).message,
-        "Studio Mac, Online",
-      );
-      expect(find.text("This computer"), findsNothing);
+      expect(computerTooltip(tester), "Studio Mac, Online");
+      expect(find.bySemanticsLabel("Studio Mac, Online"), findsOneWidget);
+      // Icon-only: the name is not drawn on the title line.
+      expect(find.text("Studio Mac"), findsNothing);
+      expect(find.textContaining("This computer"), findsNothing);
+      semantics.dispose();
     });
 
     testWidgets("says This computer on this computer, with its own bridge's status", (tester) async {
@@ -183,8 +193,8 @@ void main() {
       await tester.pumpWidget(app(state: running));
       await tester.pumpAndSettle();
 
-      expect(find.descendant(of: row, matching: find.text("This computer")), findsOneWidget);
-      expect(find.text("this-mac"), findsNothing);
+      expect(computerTooltip(tester), "This computer, Bridge status");
+      expect(find.textContaining("this-mac"), findsNothing);
     });
 
     testWidgets("doesn't claim this computer before the list names another", (tester) async {
@@ -192,32 +202,53 @@ void main() {
       await tester.pumpWidget(app(state: running));
       await tester.pumpAndSettle();
 
-      expect(find.descendant(of: row, matching: find.text("Computers")), findsOneWidget);
-      expect(find.text("This computer"), findsNothing);
+      expect(computerTooltip(tester), "Computers, Switch computer");
     });
 
-    testWidgets("a switch crossfades the name in place", (tester) async {
+    testWidgets("a switch crossfades the status dot's colour in place", (tester) async {
       final states = StreamController<ComputerSwitcherState>();
       addTearDown(states.close);
       whenListen(
         computerSwitcher,
         states.stream,
-        initialState: ComputerSwitcherState(computers: [local, studio], targetId: local.id, localId: local.id),
+        initialState: ComputerSwitcherState(computers: [local, gpu], targetId: local.id, localId: local.id),
       );
       await tester.pumpWidget(app(state: running));
       await tester.pumpAndSettle();
-      final start = tester.getTopLeft(find.text("This computer"));
+      expect(statusDots, findsOneWidget);
+      final dotRect = tester.getRect(statusDots);
 
-      states.add(ComputerSwitcherState(computers: [local, studio], targetId: studio.id, localId: local.id));
+      states.add(ComputerSwitcherState(computers: [local, gpu], targetId: gpu.id, localId: local.id));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 110));
-      expect(find.text("This computer"), findsOneWidget);
-      expect(tester.getTopLeft(find.text("Studio Mac")), start);
-      expect(tester.getTopLeft(find.text("This computer")), start);
+      expect(statusDots, findsNWidgets(2));
+      // Both colours sit where the dot was; it never moves.
+      expect(tester.getRect(statusDots.first), dotRect);
+      expect(tester.getRect(statusDots.last), dotRect);
 
       await tester.pumpAndSettle();
-      expect(find.text("This computer"), findsNothing);
-      expect(tester.getTopLeft(find.text("Studio Mac")), start);
+      expect(statusDots, findsOneWidget);
+      expect(tester.getRect(statusDots), dotRect);
+      expect(computerTooltip(tester), startsWith("gpu-box, "));
+    });
+
+    testWidgets("with reduced motion, a switch changes the status dot's colour at once", (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(reduceMotion: true);
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      final states = StreamController<ComputerSwitcherState>();
+      addTearDown(states.close);
+      whenListen(
+        computerSwitcher,
+        states.stream,
+        initialState: ComputerSwitcherState(computers: [local, gpu], targetId: local.id, localId: local.id),
+      );
+      await tester.pumpWidget(app(state: running));
+      await tester.pumpAndSettle();
+
+      states.add(ComputerSwitcherState(computers: [local, gpu], targetId: gpu.id, localId: local.id));
+      await tester.pump();
+      await tester.pump();
+      expect(statusDots, findsOneWidget);
     });
 
     testWidgets("its menu switches computers above this computer's bridge controls", (tester) async {
@@ -225,14 +256,11 @@ void main() {
       await tester.pumpWidget(app(state: running));
       await tester.pumpAndSettle();
 
-      await tester.tap(row);
+      await tester.tap(computerButton);
       await tester.pumpAndSettle();
       expect(find.text("Manage computers…"), findsOneWidget);
       expect(find.text("Open logs"), findsOneWidget);
-      expect(
-        tester.getTopLeft(find.text("gpu-box")).dy,
-        lessThan(tester.getTopLeft(find.byKey(const Key("desktop-bridge-popover"))).dy),
-      );
+      expect(tester.getTopLeft(find.text("gpu-box")).dy, lessThan(tester.getTopLeft(popover).dy));
 
       await tester.tap(find.text("gpu-box"));
       await tester.pumpAndSettle();
@@ -244,7 +272,7 @@ void main() {
       await tester.pumpWidget(app(state: running));
       await tester.pumpAndSettle();
 
-      await tester.tap(row);
+      await tester.tap(computerButton);
       await tester.pumpAndSettle();
       expect(find.text("This computer"), findsOneWidget);
       expect(find.text("this-mac"), findsNothing);
@@ -255,9 +283,9 @@ void main() {
       await tester.pumpWidget(app(state: running));
       await tester.pumpAndSettle();
 
-      await tester.tap(row);
+      await tester.tap(computerButton);
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key("desktop-bridge-popover")), findsOneWidget);
+      expect(popover, findsOneWidget);
       expect(find.text("Manage computers…"), findsNothing);
       expect(find.byKey(const ValueKey("computer-menu-local")), findsNothing);
     });
@@ -266,22 +294,17 @@ void main() {
       seedComputers(computers: [local, studio, gpu], targetId: studio.id, localId: local.id);
       await tester.pumpWidget(app(state: running));
       await tester.pumpAndSettle();
+      final palette = find.byKey(const Key("desktop-command-palette"));
+      final query = find.descendant(of: palette, matching: find.byType(TextField));
 
-      await tester.tap(find.byKey(const Key("desktop-sidebar-search")));
-      await tester.pumpAndSettle();
-      await tester.enterText(
-        find.descendant(of: find.byKey(const Key("desktop-command-palette")), matching: find.byType(TextField)),
-        "switch",
-      );
+      await _pressShortcut(tester: tester, key: LogicalKeyboardKey.keyK);
+      await tester.enterText(query, "switch");
       await tester.pump();
       expect(find.textContaining("Switch to this computer"), findsOneWidget);
       expect(find.textContaining("Switch to gpu-box"), findsOneWidget);
       expect(find.textContaining("Switch to Studio Mac"), findsNothing);
 
-      await tester.enterText(
-        find.descendant(of: find.byKey(const Key("desktop-command-palette")), matching: find.byType(TextField)),
-        "gpu",
-      );
+      await tester.enterText(query, "gpu");
       await tester.pump();
       await tester.tap(find.textContaining("Switch to gpu-box"));
       await tester.pumpAndSettle();
@@ -289,162 +312,7 @@ void main() {
     });
   });
 
-  final panel = find.byKey(const Key("desktop-cockpit-sidebar"));
-  final resize = find.byKey(const Key("desktop-sidebar-resize"));
-  final toggle = find.byKey(const Key("desktop-sidebar-toggle"));
-  final restore = find.byKey(const Key("desktop-sidebar-restore"));
-  final page = find.byKey(const Key("cockpit-content"));
-  // The page starts at the open sidebar's edge, or at the window's edge while
-  // the sidebar is hidden.
-  double pageStart(WidgetTester tester) => tester.getTopLeft(page).dx;
-  double besideOpenPanel({required double width}) => width;
-
-  testWidgets("sidebar shortcut preserves focus, ignores repeats and respects automatic collapse", (tester) async {
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(900, 600);
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    final focus = FocusNode();
-    addTearDown(focus.dispose);
-    await tester.pumpWidget(
-      app(
-        state: running,
-        child: DesktopCockpitShell(
-          onSesoriHome: true,
-          onOpenSesori: _noOp,
-          onManageComputers: _noOp,
-          onOpenBridgeSettings: _noOp,
-          onOpenSettings: _noOp,
-          onGoBack: _noOp,
-          child: SizedBox.expand(
-            key: const Key("cockpit-content"),
-            child: TextField(focusNode: focus),
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    final macOS = defaultTargetPlatform == TargetPlatform.macOS;
-    final modifier = macOS ? LogicalKeyboardKey.metaLeft : LogicalKeyboardKey.controlLeft;
-    final hint = macOS ? "⌘" : "Ctrl+";
-    expect(find.byTooltip("Collapse sidebar (${hint}B)"), findsOneWidget);
-    expect(find.byTooltip("Settings ($hint,)"), findsOneWidget);
-    // The cockpit admits shortcuts before a child requests focus.
-    await tester.sendKeyDownEvent(modifier);
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.keyB);
-    await tester.pumpAndSettle();
-    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.keyB);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.keyB);
-    await tester.sendKeyUpEvent(modifier);
-    await tester.pumpAndSettle();
-    expect(sidebar.state.collapsed, isTrue);
-    expect(pageStart(tester), 0);
-    expect(find.byTooltip("Expand sidebar (${hint}B)"), findsOneWidget);
-    focus.requestFocus();
-    await tester.pump();
-    final wrongModifier = macOS ? LogicalKeyboardKey.controlLeft : LogicalKeyboardKey.metaLeft;
-    await tester.sendKeyDownEvent(wrongModifier);
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyB);
-    await tester.sendKeyUpEvent(wrongModifier);
-    expect(sidebar.state.collapsed, isTrue);
-    await tester.sendKeyDownEvent(modifier);
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyB);
-    await tester.sendKeyUpEvent(modifier);
-    await tester.pumpAndSettle();
-    expect(sidebar.state.collapsed, isFalse);
-    expect(pageStart(tester), besideOpenPanel(width: DesktopCockpitShell.narrowSidebarWidth));
-    expect(focus.hasFocus, isTrue);
-    verify(() => repository.writeSidebarLayout(layout: any(named: "layout"))).called(2);
-    // Too narrow a window hides the sidebar, and neither the button nor the
-    // shortcut brings it back.
-    tester.view.physicalSize = const Size(700, 600);
-    await tester.pumpAndSettle();
-    expect(pageStart(tester), 0);
-    expect(find.byTooltip("Expand sidebar"), findsOneWidget);
-    expect(tester.widget<IconButton>(restore).onPressed, isNull);
-    await tester.sendKeyDownEvent(modifier);
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyB);
-    await tester.sendKeyUpEvent(modifier);
-    await tester.pumpAndSettle();
-    expect(sidebar.state.collapsed, isFalse);
-    expect(pageStart(tester), 0);
-    verifyNever(() => repository.writeSidebarLayout(layout: any(named: "layout")));
-    tester.view.physicalSize = const Size(900, 600);
-    await tester.pumpAndSettle();
-    expect(pageStart(tester), besideOpenPanel(width: DesktopCockpitShell.narrowSidebarWidth));
-    expect(focus.hasFocus, isTrue);
-  }, variant: TargetPlatformVariant.desktop());
-
-  testWidgets("a hidden sidebar comes back from the page's corner, which the toolbar leaves free", (tester) async {
-    await tester.pumpWidget(
-      app(
-        state: running,
-        child: const DesktopCockpitShell(
-          onSesoriHome: true,
-          onOpenSesori: _noOp,
-          onManageComputers: _noOp,
-          onOpenBridgeSettings: _noOp,
-          onOpenSettings: _noOp,
-          onGoBack: _noOp,
-          child: DesktopPageToolbar(
-            breadcrumb: null,
-            status: null,
-            title: "Fixture page",
-            titleDetail: null,
-            subtitle: null,
-            keptSuffix: null,
-            actions: [],
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    final title = find.text("Fixture page");
-    final titleInset = tester.getTopLeft(title).dx - besideOpenPanel(width: 288);
-    expect(restore, findsNothing);
-    await tester.tap(toggle);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 80));
-    // Midway, the control is still under the pointer, and the title clears the name.
-    expect(tester.getTopLeft(restore).dx, DesktopSidebarRestoreInset.buttonStart);
-    expect(
-      tester.getTopLeft(title).dx,
-      greaterThanOrEqualTo(DesktopSidebarRestoreInset.clearance),
-    );
-    await tester.pumpAndSettle();
-    const size = DesktopSidebarRestoreInset.buttonSize;
-    expect(
-      tester.getRect(restore),
-      Rect.fromCenter(
-        center: Offset(
-          DesktopSidebarRestoreInset.buttonStart + size / 2,
-          DesktopSidebarRestoreInset.titleLineCentre,
-        ),
-        width: size,
-        height: size,
-      ),
-    );
-    expect(tester.getTopLeft(title).dx, titleInset + DesktopSidebarRestoreInset.clearance);
-    await tester.tap(restore);
-    await tester.pumpAndSettle();
-    expect(sidebar.state.collapsed, isFalse);
-    expect(tester.getTopLeft(title).dx, titleInset + besideOpenPanel(width: 288));
-    expect(restore, findsNothing);
-  }, variant: const TargetPlatformVariant({TargetPlatform.linux, TargetPlatform.macOS}));
-
-  testWidgets("the sidebar has no Pull requests, session or Archived row", (tester) async {
-    await tester.pumpWidget(app(state: running));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key("desktop-sidebar-search")), findsOneWidget);
-    // Pull requests live on Sesori's PRs tab now.
-    expect(find.text("Pull requests"), findsNothing);
-    final footer = find.byKey(const Key("desktop-sidebar-footer"));
-    expect(find.descendant(of: footer, matching: find.byIcon(TablerLight.calendar_time)), findsNothing);
-    expect(find.text("New session"), findsNothing);
-    expect(find.text("Archived sessions"), findsNothing);
-  });
-
-  testWidgets("Bridge opens from the footer without replacing the main pane", (tester) async {
+  testWidgets("Bridge opens from the computer menu without replacing the page", (tester) async {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
@@ -452,188 +320,146 @@ void main() {
     await tester.pumpWidget(app(state: running));
     await tester.pumpAndSettle();
     final content = tester.element(page);
-    await tester.tap(
-      find.byWidgetPredicate(
-        (widget) => widget is Semantics && widget.properties.label == "This computer, Bridge status",
-      ),
-    );
+    await tester.tap(computerButton);
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key("desktop-bridge-popover")), findsOneWidget);
+    expect(popover, findsOneWidget);
     expect(tester.element(page), same(content));
-    await tester.tapAt(const Offset(1050, 10));
+    await tester.tapAt(const Offset(1050, 400));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key("desktop-bridge-popover")), findsNothing);
+    expect(popover, findsNothing);
     expect(contentTaps, 0);
   });
 
-  testWidgets("renders shared routes and dispatches existing route actions", (tester) async {
+  testWidgets("the computer menu opens Bridge settings", (tester) async {
     var bridgeOpens = 0;
     var settingsOpens = 0;
     await tester.pumpWidget(
       app(
         state: running,
-        child: DesktopCockpitShell(
-          onSesoriHome: true,
-          onOpenSesori: _noOp,
-          onManageComputers: _noOp,
-          onOpenBridgeSettings: () => bridgeOpens++,
-          onOpenSettings: () => settingsOpens++,
-          onGoBack: _noOp,
-          child: const SizedBox.shrink(),
-        ),
+        child: shell(onOpenBridgeSettings: () => bridgeOpens++, onOpenSettings: () => settingsOpens++),
       ),
     );
-    expect(find.byType(NavigationRail), findsNothing);
-    expect(tester.getSize(panel).width, 288);
-    await tester.tap(find.text("This computer"));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key("desktop-bridge-popover")), findsOneWidget);
+    expect(find.byType(NavigationRail), findsNothing);
+    await tester.tap(computerButton);
+    await tester.pumpAndSettle();
+    expect(popover, findsOneWidget);
     expect(bridgeOpens, 0);
     await tester.tap(find.text("Bridge settings…"));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key("desktop-sidebar-settings")));
-    expect((bridgeOpens, settingsOpens), (1, 1));
+    expect((bridgeOpens, settingsOpens), (1, 0));
   });
 
-  testWidgets("the sidebar is the only navigation pane at every desktop width", (tester) async {
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetDevicePixelRatio);
-    addTearDown(tester.view.resetPhysicalSize);
-    for (final width in [560.0, 900.0, 1400.0]) {
-      tester.view.physicalSize = Size(width, 700);
-      await tester.pumpWidget(app(state: running));
-      await tester.pumpAndSettle();
-      // Too narrow a window hides the sidebar; otherwise the page starts at its edge.
-      expect(
-        tester.getSize(page).width,
-        switch (width) {
-          < DesktopCockpitShell.autoCollapseBreakpoint => width,
-          < DesktopCockpitShell.narrowWindowWidth =>
-            width - besideOpenPanel(width: DesktopCockpitShell.narrowSidebarWidth),
-          _ => width - besideOpenPanel(width: 288),
-        },
-      );
-    }
-  });
-
-  testWidgets("a screen reader finds the resize handle's name on the handle, not the window", (tester) async {
-    final semantics = tester.ensureSemantics();
-    await tester.pumpWidget(app(state: running));
-    await tester.pump();
-    final handle = tester.getSemantics(resize);
-    expect(handle.getSemanticsData().tooltip, "Drag to resize, click to collapse");
-    expect(handle.rect.size, tester.getSize(resize));
-    semantics.dispose();
-  });
-
-  testWidgets("the sidebar fills the window's height and its handle sits astride its edge", (tester) async {
-    await tester.pumpWidget(app(state: running));
-    final rect = tester.getRect(panel);
-    expect(rect, const Rect.fromLTRB(0, 0, 288, 600));
-    expect(tester.getRect(resize), Rect.fromLTRB(rect.right - 5, 0, rect.right + 4, 600));
-    expect(pageStart(tester), rect.right);
-    expect(find.byType(VerticalDivider), findsNothing);
-
-    // Hidden, the panel and its gap give the page the whole window.
-    await tester.tap(toggle);
+  testWidgets("the Settings button opens settings and names its shortcut", (tester) async {
+    var settingsOpens = 0;
+    await tester.pumpWidget(
+      app(
+        state: running,
+        child: shell(onOpenSettings: () => settingsOpens++),
+      ),
+    );
     await tester.pumpAndSettle();
-    expect(panel, findsNothing);
-    expect(resize, findsNothing);
-    expect(pageStart(tester), 0);
-  });
+    final hint = defaultTargetPlatform == TargetPlatform.macOS ? "⌘," : "Ctrl+,";
+    expect(find.byTooltip("Settings ($hint)"), findsOneWidget);
+    await tester.tap(settingsButton);
+    await tester.pumpAndSettle();
+    expect(settingsOpens, 1);
+    await _pressShortcut(tester: tester, key: LogicalKeyboardKey.comma);
+    expect(settingsOpens, 2);
+  }, variant: TargetPlatformVariant.desktop());
 
   testWidgets(
-    "on macOS the panel carries the traffic lights, its top drags and zooms, and the restore button clears them",
+    "on macOS a double-click on the title line's corner zooms the window, and its buttons' taps aren't delayed",
     variant: TargetPlatformVariant.only(TargetPlatform.macOS),
     (tester) async {
-      await tester.pumpWidget(app(state: running));
-      expect(tester.getRect(panel), const Rect.fromLTRB(0, 0, 288, 600));
-      // The first control starts below the lights, which end 33 pt from the window's top.
-      expect(tester.getTopLeft(find.byKey(const Key("desktop-sidebar-sesori"))).dy, 44);
-      // The toggle and the product's name share the lights' line.
-      const lightsLine = DesktopSidebarRestoreInset.titleLineCentre;
-      expect(tester.getCenter(find.byKey(const Key("desktop-sidebar-toggle"))).dy, lightsLine);
-      expect(tester.getCenter(find.text("Sesori").last).dy, lightsLine);
+      var settingsOpens = 0;
+      await tester.pumpWidget(
+        app(
+          state: running,
+          child: shell(onOpenSettings: () => settingsOpens++),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final strip = find.byKey(const Key("desktop-title-zoom-strip"));
+      expect(tester.getRect(strip).width, DesktopTitleLineInset.clearance);
 
-      Future<void> drag({required Offset from}) async {
-        final gesture = await tester.startGesture(from, kind: PointerDeviceKind.mouse);
-        await gesture.moveBy(const Offset(40, 0));
-        await gesture.up();
-        await tester.pump();
-      }
-
-      Future<void> doubleClick({required Offset at}) async {
-        await tester.tapAt(at, kind: PointerDeviceKind.mouse);
-        await tester.pump(kDoubleTapMinTime);
-        await tester.tapAt(at, kind: PointerDeviceKind.mouse);
-        await tester.pumpAndSettle();
-      }
-
-      // The room the panel leaves for the lights stands in for the title bar.
-      await drag(from: const Offset(140, 26));
-      verify(windowHost.startDragging).called(1);
-      await doubleClick(at: const Offset(140, 26));
+      // Under the traffic lights, where nothing else takes a click.
+      final corner = tester.getTopLeft(strip) + const Offset(40, 46);
+      await tester.tapAt(corner);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tapAt(corner);
+      await tester.pumpAndSettle();
       verify(windowHost.toggleZoom).called(1);
 
-      // Hidden, the sidebar leaves the lights over the page; the restore
-      // button starts past them.
-      await tester.tap(toggle);
-      await tester.pumpAndSettle();
-      expect(tester.getTopLeft(restore).dx, 84);
-
-      // The window's top band belongs to the app root, not to the shell.
-      await drag(from: const Offset(500, 20));
-      verifyNever(windowHost.startDragging);
+      // A button on the strip answers its tap at once, with no double-tap wait.
+      await tester.tap(settingsButton);
+      await tester.pump();
+      expect(settingsOpens, 1);
+      verifyNever(windowHost.toggleZoom);
     },
   );
 
-  testWidgets("dragging the edge far past the minimum collapses, leaving the toggle and the name", (tester) async {
-    await tester.pumpWidget(app(state: running));
-    final gesture = await tester.startGesture(tester.getCenter(resize));
-    await gesture.moveBy(const Offset(-30, 0));
-    await tester.pump();
-    await gesture.moveBy(const Offset(-200, 0));
-    await tester.pump();
-    expect(tester.getSize(panel).width, DesktopSidebarCubit.minWidth);
-    await gesture.up();
-    await tester.pumpAndSettle();
-    expect(sidebar.state.collapsed, isTrue);
-    expect(pageStart(tester), 0);
-    expect(restore, findsOneWidget);
-    expect(find.text("Sesori"), findsOneWidget);
-    await tester.tap(restore);
-    await tester.pumpAndSettle();
-    expect(tester.getSize(panel).width, 288);
-  });
+  testWidgets(
+    "on macOS the title line's controls clear the traffic lights and a page toolbar clears the controls",
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+    (tester) async {
+      await tester.pumpWidget(
+        app(
+          state: running,
+          child: shell(
+            // As in the router, a page's top bar clears the title line's controls.
+            child: const TopBarLeadingClearance(
+              wrap: DesktopTitleLineInset.new,
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: DesktopPageToolbar(
+                  breadcrumb: null,
+                  status: null,
+                  title: "Fixture page",
+                  titleDetail: null,
+                  subtitle: null,
+                  keptSuffix: null,
+                  actions: [],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      const size = DesktopTitleLineInset.buttonSize;
+      // The controls start past the lights and share their line.
+      expect(DesktopTitleLineInset.controlsStart, 84);
+      final computer = tester.getRect(computerButton);
+      expect(
+        computer,
+        Rect.fromCenter(
+          center: Offset(DesktopTitleLineInset.controlsStart + size / 2, DesktopTitleLineInset.titleLineCentre),
+          width: size,
+          height: size,
+        ),
+      );
+      final settings = tester.getRect(settingsButton);
+      expect(settings.center.dy, DesktopTitleLineInset.titleLineCentre);
+      expect(settings.left, greaterThan(computer.right));
+      // The toolbar's title starts past the controls, so they never cover it.
+      final title = tester.getTopLeft(find.text("Fixture page")).dx;
+      expect(title, greaterThanOrEqualTo(DesktopTitleLineInset.clearance));
+      expect(title, greaterThan(settings.right));
+    },
+  );
 
-  testWidgets("a drag let go just past the minimum stays open at the minimum", (tester) async {
+  testWidgets("on other desktops the title line's controls start near the window's edge", (tester) async {
     await tester.pumpWidget(app(state: running));
-    final gesture = await tester.startGesture(tester.getCenter(resize));
-    await gesture.moveBy(const Offset(-30, 0));
-    await tester.pump();
-    await gesture.moveBy(const Offset(-80, 0));
-    await tester.pump();
-    await gesture.up();
     await tester.pumpAndSettle();
-    expect(sidebar.state.collapsed, isFalse);
-    expect(tester.getSize(panel).width, DesktopSidebarCubit.minWidth);
-  });
+    expect(tester.getTopLeft(computerButton).dx, DesktopTitleLineInset.controlsStart);
+    expect(tester.getCenter(computerButton).dy, DesktopTitleLineInset.titleLineCentre);
+  }, variant: const TargetPlatformVariant({TargetPlatform.linux, TargetPlatform.windows}));
 
-  testWidgets("in a narrow window a drag starts from the edge shown, not the saved width", (tester) async {
-    tester.view
-      ..physicalSize = const Size(900, 800)
-      ..devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
+  testWidgets("the page fills the window while the bridge runs", (tester) async {
     await tester.pumpWidget(app(state: running));
-    expect(tester.getSize(panel).width, 240);
-    final gesture = await tester.startGesture(tester.getCenter(resize));
-    await gesture.moveBy(const Offset(-30, 0));
-    await tester.pump();
-    await gesture.moveBy(const Offset(-10, 0));
-    await tester.pump();
-    expect(tester.getSize(panel).width, 200);
-    await gesture.up();
-    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(tester.getRect(page), const Rect.fromLTWH(0, 0, 1200, 600));
   });
 
   testWidgets("a stopped bridge leaves relay recovery reachable", (tester) async {
@@ -649,133 +475,13 @@ void main() {
     expect(find.byKey(const Key("desktop-connection-pill")), findsOneWidget);
   });
 
-  testWidgets("drag resizes immediately and persists on end, and a click collapses", (tester) async {
-    await tester.pumpWidget(app(state: running));
-    final gesture = await tester.startGesture(tester.getCenter(resize));
-    await gesture.moveBy(const Offset(30, 0));
-    await tester.pump();
-    await gesture.moveBy(const Offset(60, 0));
-    await tester.pump();
-    expect(tester.getSize(panel).width, 378);
-    verifyNever(() => repository.writeSidebarLayout(layout: any(named: "layout")));
-    await gesture.up();
-    await tester.pump();
-    verify(() => repository.writeSidebarLayout(layout: any(named: "layout"))).called(1);
-    await tester.tap(resize);
-    await tester.pumpAndSettle();
-    expect(sidebar.state.collapsed, isTrue);
-    expect(sidebar.state.width, 378);
-    expect(resize, findsNothing);
-    verify(() => repository.writeSidebarLayout(layout: any(named: "layout"))).called(1);
-  });
-
-  for (final (bound, offsets, widths) in [
-    ("maximum", [250.0, 230.0, 120.0], [420.0, 420.0, 408.0]),
-    ("minimum", [-160.0, -140.0, -60.0], [200.0, 200.0, 228.0]),
-  ]) {
-    testWidgets("drag preserves $bound overshoot until the pointer returns inside the bound", (tester) async {
-      await tester.pumpWidget(app(state: running));
-      final origin = tester.getCenter(resize);
-      final gesture = await tester.startGesture(origin, kind: PointerDeviceKind.mouse);
-      await gesture.moveBy(const Offset(20, 0));
-      await tester.pump();
-      for (var index = 0; index < offsets.length; index++) {
-        await gesture.moveTo(origin + Offset(offsets[index], 0));
-        await tester.pump();
-        expect(tester.getSize(panel).width, widths[index]);
-      }
-      verifyNever(() => repository.writeSidebarLayout(layout: any(named: "layout")));
-      await gesture.up();
-      await tester.pump(const Duration(milliseconds: 100));
-      verify(() => repository.writeSidebarLayout(layout: DesktopSidebarLayout(width: widths.last))).called(1);
-    });
-  }
-
-  testWidgets("an admitted drag commits once on cancellation", (tester) async {
-    await tester.pumpWidget(app(state: running));
-    final gesture = await tester.startGesture(tester.getCenter(resize), kind: PointerDeviceKind.mouse);
-    await gesture.moveBy(const Offset(20, 0));
-    await tester.pump();
-    await gesture.moveBy(const Offset(30, 0));
-    await tester.pump();
-    verifyNever(() => repository.writeSidebarLayout(layout: any(named: "layout")));
-    final layout = sidebar.state;
-    await gesture.cancel();
-    await tester.pump(const Duration(milliseconds: 100));
-    verify(() => repository.writeSidebarLayout(layout: layout)).called(1);
-  });
-
-  testWidgets("collapse slides the sidebar out as the page widens, and restore brings back its saved width", (
-    tester,
-  ) async {
-    await tester.pumpWidget(app(state: running));
-    sidebar.resize(width: 310);
-    await tester.pump();
-    await tester.tap(toggle);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 80));
-    expect(pageStart(tester), inExclusiveRange(0, besideOpenPanel(width: 310)));
-    // The panel slides whole; its rows never squeeze.
-    expect(tester.getSize(panel).width, 310);
-    await tester.pump(const Duration(milliseconds: 220));
-    expect(pageStart(tester), 0);
-    expect(panel, findsNothing);
-    expect(resize, findsNothing);
-    await tester.tap(restore);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 80));
-    expect(pageStart(tester), inExclusiveRange(0, besideOpenPanel(width: 310)));
-    await tester.pump(const Duration(milliseconds: 220));
-    expect(pageStart(tester), besideOpenPanel(width: 310));
-    expect(tester.getSize(panel).width, 310);
-    expect(tester.takeException(), isNull);
-  });
-
-  for (final features in [
-    const FakeAccessibilityFeatures(disableAnimations: true),
-    const FakeAccessibilityFeatures(reduceMotion: true),
-  ]) {
-    testWidgets("collapse respects ${features.disableAnimations ? 'disabled animations' : 'platform reduced motion'}", (
-      tester,
-    ) async {
-      tester.platformDispatcher.accessibilityFeaturesTestValue = features;
-      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
-      await tester.pumpWidget(app(state: running));
-      await tester.tap(toggle);
-      await tester.pump();
-      expect(pageStart(tester), 0);
-      await tester.tap(restore);
-      await tester.pump();
-      expect(pageStart(tester), besideOpenPanel(width: 288));
-    });
-  }
-
-  testWidgets("narrow-window collapse is temporary and never persisted", (tester) async {
-    addTearDown(() => tester.view.resetPhysicalSize());
-    addTearDown(() => tester.view.resetDevicePixelRatio());
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(759, 600);
-    await tester.pumpWidget(app(state: running));
-    expect(pageStart(tester), 0);
-    expect(sidebar.state.collapsed, isFalse);
-    tester.view.physicalSize = const Size(760, 600);
-    await tester.pumpAndSettle();
-    expect(pageStart(tester), besideOpenPanel(width: DesktopCockpitShell.narrowSidebarWidth));
-    verifyNever(() => repository.writeSidebarLayout(layout: any(named: "layout")));
-    unawaited(sidebar.toggleCollapsed());
-    tester.view.physicalSize = const Size(1200, 700);
-    await tester.pumpAndSettle();
-    expect(pageStart(tester), 0);
-  });
-
   testWidgets("connection transitions overlay unchanged content bounds", (tester) async {
     final root = app(state: running);
     final updates = StreamController<ConnectionOverlayState>();
     addTearDown(updates.close);
     whenListen(overlay, updates.stream, initialState: const ConnectionOverlayState.hidden(connected: true));
     await tester.pumpWidget(root);
-    final content = find.byKey(const Key("cockpit-content"));
-    final bounds = tester.getRect(content);
+    final bounds = tester.getRect(page);
     for (final state in [
       const ConnectionOverlayState.reconnecting(),
       const ConnectionOverlayState.bridgeOffline(),
@@ -786,13 +492,13 @@ void main() {
       await tester.pump();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 90));
-      expect(tester.getRect(content), bounds);
+      expect(tester.getRect(page), bounds);
       await tester.pump(const Duration(milliseconds: 100));
       expect(
         find.byKey(const Key("desktop-connection-pill")),
         state is ConnectionOverlayHidden ? findsNothing : findsOneWidget,
       );
-      expect(tester.getRect(content), bounds);
+      expect(tester.getRect(page), bounds);
     }
   });
 
@@ -856,7 +562,7 @@ void main() {
     expect(find.byKey(const Key("desktop-connection-pill")), findsNothing);
   });
 
-  testWidgets("recovery stays in the sidebar and respects command locks", (tester) async {
+  testWidgets("recovery docks under the page without covering it and respects command locks", (tester) async {
     when(bridgeControlCubit.takeOver).thenAnswer((_) async {});
     final base = _state(processState: const BridgeProcessContention());
     final widget = app(state: base);
@@ -864,9 +570,15 @@ void main() {
     addTearDown(updates.close);
     whenListen(bridgeControlCubit, updates.stream, initialState: base);
     await tester.pumpWidget(widget);
-    final card = find.byKey(const Key("desktop-bridge-recovery"));
-    expect(tester.getRect(card).right, lessThanOrEqualTo(tester.getRect(panel).right));
-    expect(tester.getRect(page).top, 0);
+    final card = tester.getRect(recoveryCard);
+    final content = tester.getRect(page);
+    expect(content.top, 0);
+    expect(card.top, greaterThanOrEqualTo(content.bottom));
+    expect(card.overlaps(content), isFalse);
+    expect(card.bottom, lessThanOrEqualTo(600));
+    // As wide as its message needs, centred under the page.
+    expect(card.width, lessThanOrEqualTo(560));
+    expect(card.center.dx, moreOrLessEquals(600));
     final takeOver = find.widgetWithText(PregoButtonsSolid, "Take over");
     await tester.tap(takeOver);
     verify(bridgeControlCubit.takeOver).called(1);
@@ -903,14 +615,16 @@ void main() {
             onSesoriHome: onSesoriHome,
           ),
         );
-        expect(find.byKey(const Key("desktop-bridge-recovery")), onSesoriHome ? findsNothing : findsOneWidget);
+        expect(recoveryCard, onSesoriHome ? findsNothing : findsOneWidget);
+        // Without the card, the page keeps the window's whole height.
+        if (onSesoriHome) expect(tester.getRect(page).bottom, 600);
       },
     );
   }
 
   testWidgets("keeps ordinary running supervision out of the content", (tester) async {
     await tester.pumpWidget(app(state: running));
-    expect(find.byKey(const Key("desktop-bridge-recovery")), findsNothing);
+    expect(recoveryCard, findsNothing);
   });
 
   testWidgets("renders retained bundle repair guidance with explicit retry but no child log action", (tester) async {
@@ -922,25 +636,33 @@ void main() {
     whenListen(bridgeControlCubit, updates.stream, initialState: failed);
     await tester.pumpWidget(widget);
 
-    expect(find.byKey(const Key("desktop-bridge-recovery")), findsOneWidget);
+    expect(recoveryCard, findsOneWidget);
+    expect(tester.getRect(recoveryCard).top, greaterThanOrEqualTo(tester.getRect(page).bottom));
     expect(find.text(_bundleRepairMessage), findsOneWidget);
     expect(find.byType(AlertDialog), findsNothing);
     verifyNever(bridgeControlCubit.startBridge);
     expect(find.text("Open logs"), findsNothing);
-    await tester.ensureVisible(find.text("Retry"));
+    await tester.ensureVisible(find.widgetWithText(PregoButtonsSolid, "Retry"));
     // The card's scroll view lays out the jump before the tap lands.
     await tester.pump();
-    await tester.tap(find.text("Retry"));
+    await tester.tap(find.widgetWithText(PregoButtonsSolid, "Retry"));
     verify(bridgeControlCubit.startBridge).called(1);
 
     updates.add(running);
     await tester.pump();
-    expect(find.byKey(const Key("desktop-bridge-recovery")), findsNothing);
+    expect(recoveryCard, findsNothing);
   });
 
   testWidgets("a trackpad overscroll stretches steadily while the buttons slide under a resting cursor", (
     tester,
   ) async {
+    // The window's minimum width, with large text, so the long guidance scrolls in the card.
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(480, 600);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await tester.pumpWidget(
       app(
         state: _state(processState: const BridgeProcessStartFailed(message: _bundleRepairMessage)),
@@ -950,7 +672,7 @@ void main() {
     await expectSteadyTrackpadOverscroll(tester: tester, target: find.widgetWithText(PregoButtonsSolid, "Retry"));
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
-  testWidgets("integrates crash recovery and logs in the sidebar", (tester) async {
+  testWidgets("integrates crash recovery and logs under the page", (tester) async {
     when(bridgeControlCubit.openLogs).thenAnswer((_) async {});
     when(bridgeControlCubit.recoverConnection).thenAnswer((_) async {});
     await tester.pumpWidget(
@@ -961,8 +683,9 @@ void main() {
       ),
     );
     expect(find.text("The local bridge stopped after repeated crashes."), findsOneWidget);
-    await tester.tap(find.text("Retry"));
-    await tester.tap(find.text("Open logs"));
+    expect(tester.getRect(recoveryCard).top, greaterThanOrEqualTo(tester.getRect(page).bottom));
+    await tester.tap(find.widgetWithText(PregoButtonsSolid, "Retry"));
+    await tester.tap(find.widgetWithText(PregoButtonsSolid, "Open logs"));
     verify(bridgeControlCubit.recoverConnection).called(1);
     verify(bridgeControlCubit.openLogs).called(1);
   });
@@ -970,7 +693,7 @@ void main() {
   testWidgets("offers takeover from the integrated supervision surface", (tester) async {
     when(bridgeControlCubit.takeOver).thenAnswer((_) async {});
     await tester.pumpWidget(app(state: _state(processState: const BridgeProcessContention())));
-    await tester.tap(find.text("Take over"));
+    await tester.tap(find.widgetWithText(PregoButtonsSolid, "Take over"));
     verify(bridgeControlCubit.takeOver).called(1);
   });
 
@@ -986,7 +709,7 @@ void main() {
     );
     expect(find.text("Take over"), findsOneWidget);
     expect(find.text("Start bridge"), findsNothing);
-    await tester.tap(find.text("Take over"));
+    await tester.tap(find.widgetWithText(PregoButtonsSolid, "Take over"));
     verify(bridgeControlCubit.takeOver).called(1);
   });
 
@@ -995,7 +718,7 @@ void main() {
     await tester.pumpWidget(app(state: _state(processState: const BridgeProcessLoginRequired())));
     expect(find.textContaining("account is required"), findsOneWidget);
     expect(find.textContaining("install"), findsNothing);
-    await tester.tap(find.text("Start bridge"));
+    await tester.tap(find.widgetWithText(PregoButtonsSolid, "Start bridge"));
     verify(bridgeControlCubit.recoverConnection).called(1);
   });
 
@@ -1008,17 +731,14 @@ void main() {
     addTearDown(auth.close);
     whenListen(authGate, auth.stream, initialState: const AuthGateState.signedIn(user: null));
     var backs = 0;
+    var settingsOpens = 0;
     await tester.pumpWidget(
       PregoInteractionScope(
         mode: PregoInteractionMode.pointer,
         child: app(
           state: running,
-          child: DesktopCockpitShell(
-            onSesoriHome: true,
-            onOpenSesori: _noOp,
-            onManageComputers: _noOp,
-            onOpenBridgeSettings: _noOp,
-            onOpenSettings: _noOp,
+          child: shell(
+            onOpenSettings: () => settingsOpens++,
             onGoBack: () => backs++,
             child: const SizedBox.expand(),
           ),
@@ -1026,57 +746,47 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final macOS = defaultTargetPlatform == TargetPlatform.macOS;
-    final modifier = macOS ? LogicalKeyboardKey.metaLeft : LogicalKeyboardKey.controlLeft;
     final palette = find.byKey(const Key("desktop-command-palette"));
     Finder inPalette(String text) => find.descendant(of: palette, matching: find.textContaining(text));
-    Future<void> press(LogicalKeyboardKey key) async {
-      await tester.sendKeyDownEvent(modifier);
-      await tester.sendKeyEvent(key);
-      await tester.sendKeyUpEvent(modifier);
-      await tester.pumpAndSettle();
-    }
+    Future<void> press(LogicalKeyboardKey key) => _pressShortcut(tester: tester, key: key);
 
     Future<void> type(String query) async {
       await tester.enterText(find.descendant(of: palette, matching: find.byType(TextField)), query);
       await tester.pumpAndSettle();
     }
 
+    // Cmd/Ctrl+K still opens the palette now that no sidebar row does.
     await press(LogicalKeyboardKey.keyK);
     expect(palette, findsOneWidget);
     expect(inPalette("New session"), findsNothing);
-    expect(inPalette("Toggle sidebar"), findsOneWidget);
-    expect(find.descendant(of: palette, matching: find.text(macOS ? "⌘B" : "Ctrl+B")), findsOneWidget);
+    expect(inPalette("Settings"), findsOneWidget);
+    expect(inPalette("Go back"), findsOneWidget);
+    // The sidebar, and its command, are gone.
+    expect(inPalette("Toggle sidebar"), findsNothing);
     // Commands only: the palette searches no sessions.
     expect(find.descendant(of: palette, matching: find.text("Sessions")), findsNothing);
     expect(find.descendant(of: palette, matching: find.text("Search commands")), findsOneWidget);
 
     await type("SIDEBAR");
-    expect(inPalette("Toggle sidebar"), findsOneWidget);
-    expect(inPalette("Go back"), findsNothing);
-    await type("nothing like it");
     expect(find.descendant(of: palette, matching: find.text("No matches")), findsOneWidget);
+    await type("GO BACK");
+    expect(inPalette("Go back"), findsOneWidget);
+    expect(inPalette("Settings"), findsNothing);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(palette, findsNothing);
+    expect(backs, 0);
 
-    // The sidebar row opens it too; Enter runs the first command, Toggle sidebar.
-    await tester.tap(find.byKey(const Key("desktop-sidebar-search")));
-    await tester.pumpAndSettle();
+    // Enter runs the first command, Settings.
+    await press(LogicalKeyboardKey.keyK);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
-    expect(sidebar.state.collapsed, isTrue);
-    expect(palette, findsNothing);
-
-    await press(LogicalKeyboardKey.keyK);
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pumpAndSettle();
+    expect(settingsOpens, 1);
     expect(palette, findsNothing);
 
     // A command runs from the palette, and its shortcut still works.
     await press(LogicalKeyboardKey.keyK);
     await type("go back");
-    expect(inPalette("Go back"), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(backs, 1);
@@ -1096,6 +806,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(palette, findsNothing);
   }, variant: TargetPlatformVariant.desktop());
+}
+
+/// Presses [key] with the platform's command modifier: Cmd on macOS, else Ctrl.
+Future<void> _pressShortcut({required WidgetTester tester, required LogicalKeyboardKey key}) async {
+  final modifier = defaultTargetPlatform == TargetPlatform.macOS
+      ? LogicalKeyboardKey.metaLeft
+      : LogicalKeyboardKey.controlLeft;
+  await tester.sendKeyDownEvent(modifier);
+  await tester.sendKeyEvent(key);
+  await tester.sendKeyUpEvent(modifier);
+  await tester.pumpAndSettle();
 }
 
 BridgeControlState _state({
@@ -1145,12 +866,10 @@ class _MockAuthGateCubit() extends MockCubit<AuthGateState> implements AuthGateC
 
 void _noOp() {}
 
-class _MockWindowHost() extends Mock implements WindowHost;
-
 class _MockBridgeControlCubit() extends MockCubit<BridgeControlState> implements BridgeControlCubit;
 class _MockConnectionOverlayCubit() extends MockCubit<ConnectionOverlayState> implements ConnectionOverlayCubit;
 class _MockLocalBridgeStartupCubit() extends MockCubit<LocalBridgeStartupState> implements LocalBridgeStartupCubit;
 class _MockComputerSwitcherCubit() extends MockCubit<ComputerSwitcherState> implements ComputerSwitcherCubit;
 class _MockProjectListCubit() extends MockCubit<ProjectListState> implements ProjectListCubit;
 
-class _MockRepository() extends Mock implements DesktopInstanceRepository;
+class _MockWindowHost() extends Mock implements WindowHost;

@@ -2,8 +2,8 @@ import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:theme_prego/module_prego.dart";
 
-/// A session's leading status column: two glyphs fill its [width] points. The
-/// sidebar rows and the session page's title share it.
+/// A session's leading status column: two glyphs fill its [width] points,
+/// leading the session page's title.
 class const DesktopSessionSignals({
   super.key,
   required final bool isAwaitingInput,

@@ -100,6 +100,11 @@ Each entry: what it is, where it lives, and why it is still needed.
   through `ProjectApi` (the inventory below); the project session list
   (`POST /sessions`) lost its last caller in this app in step 29, with the
   session window.
+- The `session.unseen_changed` SSE event (`SesoriSessionUnseenChanged`) lost its
+  last reader in the new app when step 31 removed `SessionUnseenTracker`; the
+  client still decodes it and ignores it. v1.16 apps still show unread
+  sessions from it, so the bridge keeps sending it. Step 31 removed no client
+  API call: the inventory still reads `/projects`.
 - `SessionMetadataRepository` and `SesoriServerApi.generateSessionMetadata`
   (`POST /sessions/generate-metadata`): only `SessionCreationService` calls
   them, for 1.x New-session and for scheduled-task runs with a text prompt.
@@ -117,8 +122,10 @@ Each entry: what it is, where it lives, and why it is still needed.
   `client/module_core` and `client/module_app_ui` (for example `SessionApi`,
   `SessionRepository`, `PluginRepository` and `SessionDetailLoadService`). The gate in `SesoriProfileService` covers only the
   Sesori screens; the 1.x screens still reach pre-2.0 bridges through these
-  paths. They become removable once steps 25–31 have removed the 1.x screens,
-  so that every remaining client path to a computer passes the 2.0.0 gate.
+  paths. Steps 25–31 removed every 1.x screen except the 1.x session page,
+  which still opens from its notification (accepted, see below), so they
+  become removable once that page goes and every remaining client path to a
+  computer passes the 2.0.0 gate.
   Check each marker then rather than removing them wholesale. Defaults that let
   a *newer bridge* read requests from v1.16 apps stay until those apps are
   gone.
@@ -132,7 +139,8 @@ Each entry: what it is, where it lives, and why it is still needed.
   bridge" result. (The add-project dialog's update hint went with step 26, and
   the pull-request watch list's unsupported-bridge state with step 30.) Under the gate a
   2.0 screen never meets a pre-2.0 bridge, so only the 1.x screens show them,
-  and they go once steps 25–31 remove those screens. The shared
+  and they go with the last of them, the 1.x session page that still opens from
+  its notification (steps 25–31 removed the rest). The shared
   `bridge_update_sheet.dart` stays: the gate's "Update Sesori on this
   computer" opens it.
 - `BridgeSettingsResponse.checkIns` is nullable only because 1.x bridges omit
@@ -142,14 +150,16 @@ Each entry: what it is, where it lives, and why it is still needed.
   (`client/module_app_ui/lib/src/widgets/home_computer_button.dart`) serve
   Sesori's home header and its disconnected state. They read `ProjectListCubit`
   for the computer's status. Step 26 removed the project screens but kept
-  `ProjectListCubit` and `ProjectInventoryService` for this status, because the
-  session page, the desktop palette's search and the pull request list still
-  read the inventory. Step 29 removed the palette's search and the session
-  window (the session page's only tie to the inventory), and step 30 the pull
-  request list, but the desktop sidebar footer's recovery card
-  (`DesktopSidebar` watches `ProjectListCubit`, step 31) still reads it, so the
-  move still waits. Once it goes, move them to whatever then reports the
-  computer's status.
+  `ProjectListCubit` and `ProjectInventoryService` for this status. Steps 29–31
+  removed every other reader of the inventory (the palette's search, the session
+  window, the pull request list and the desktop sidebar). What still reads
+  `ProjectListCubit` is the computer status itself: these two, Sesori's home on
+  phone and desktop, the onboarding view's analytics, and the desktop shell,
+  which hides its recovery card on Sesori's home while the bridge is
+  disconnected (`DesktopCockpitShell.showsRecovery`). Step 31's desktop computer
+  button on the title line (`DesktopTitleLineControls`) reads `BridgeControlCubit`
+  and `ComputerSwitcherCubit`, not the inventory. Move these readers to a lean
+  computer-status source (see the inventory entry below) when the inventory goes.
 - Sesori's home picks its disconnected page in the widget
   (`_ when <ProjectListCubit is disconnected>` in
   `client/app/lib/features/sesori/sesori_home_screen.dart` and
@@ -170,21 +180,20 @@ Each entry: what it is, where it lives, and why it is still needed.
   `scheduledTaskWeekly`, `scheduledTaskInZone`, `scheduledTaskNewerApp` and
   the other `scheduledTask*` keys `DutyScheduleFormatter` and
   `sesori_agent_parts.dart` read). Rename them to `duty*` when convenient.
-- Desktop step 23 leaves 1.x ways in and out of Sesori's page: the 1.x
-  sidebar's "Sesori" row (`desktop-sidebar-sesori`, `onOpenSesori` on
-  `DesktopSidebar` and `DesktopCockpitShell`), which goes with the 1.x
-  sidebar (step 31). `/sesori/new-profile` is a flat cockpit route
-  beside them; fold it under `/sesori` if the shell's routes are regrouped.
+- `/sesori/new-profile` is a flat desktop cockpit route beside `/sesori`; fold
+  it under `/sesori` if the shell's routes are regrouped. (Step 31 removed the
+  1.x sidebar's "Sesori" row and the shell's `onOpenSesori`.)
 - `DesktopSessionDetailScreen` gained `hasToolbar` and `expectedDetailRoute`
-  only so Sesori's chat can reuse it without the 1.x breadcrumb toolbar.
-  Once the 1.x session pages go, the screen serves only Sesori's chat and
-  both parameters can collapse into it.
-- `desktop_sidebar_expansion.dart` (`DesktopExpansionAnimator`,
-  `DesktopSidebarExpansionBuilder`, `DesktopSidebarExpansionSelector`) now
-  also drives Sesori's panel, and `DesktopSidePanelCubit` repeats
-  `DesktopSidebarCubit`'s restore, resize and hide-from-drag logic. When the
-  1.x sidebar goes (step 31), rename the file and helpers to
-  `desktop_expansion*` and drop whichever cubit no longer has a panel.
+  only so Sesori's chat can reuse it without the 1.x breadcrumb toolbar, and
+  `onOpenSesori` (step 31) only so a 1.x session page, reached from its
+  notification, leads back to Sesori from its toolbar's breadcrumb now that the
+  sidebar is gone. Once the 1.x session pages go, the screen serves only
+  Sesori's chat and all three parameters can collapse into it, with the
+  desktop router's `sessionDetail` route.
+- Step 31 removed the desktop sidebar's persisted layout (`DesktopSidebarLayout`,
+  `DesktopInstanceStorage`/`DesktopInstanceRepository`'s read and write). Its
+  file, `desktop-instance/sidebar-layout`, stays on disk unread on upgraded
+  installs; delete it with the other 1.x storage.
 - Step 28 removed the client's fork (the user approved it on 2026-12-09):
   "Fork from here", the session menu's Fork, the edit-unavailable dialog's
   fork button, their cubit, service, repository and API calls, the `session_forked`
@@ -225,13 +234,14 @@ Each entry: what it is, where it lives, and why it is still needed.
   page's rename-title follow-up), together with the client calls only it made:
   `SessionRepository`/`SessionApi`'s session page, rename, pin and pin-order
   calls and `ProjectRepository`/`ProjectApi`'s project session list. What is
-  still left, because each piece sits in a shared service: `CatalogRescanService`'s
-  manual scan, which lost its only button with the sidebar's scan row, and
-  `SessionUnseenTracker.seedSessions`, whose only production caller was the
-  window (the inventory still reads the tracker). Remove them when the
-  remaining session screens go (step 31). (Step 30 removed `SessionActionService`,
-  `SessionCleanupService` with its outcome and refusal models, and the
-  `SessionRepository`/`SessionApi` archive, delete and mark-seen calls.)
+  still left: `CatalogRescanService`, whose manual scan (`startAll`) lost its
+  only button with the sidebar's scan row, so nothing starts a scan; it is still
+  constructed for the inventory, which reloads the project list on its
+  `catalogChanged`. Remove it with the inventory. (Step 30 removed
+  `SessionActionService`, `SessionCleanupService` with its outcome and refusal
+  models, and the `SessionRepository`/`SessionApi` archive, delete and
+  mark-seen calls. Step 31 removed `SessionUnseenTracker` with its
+  `seedSessions`, see the inventory entry.)
 - `SessionLaunchService`, `SessionLaunchCubit` and `SessionLaunchFailureAlerts`
   (`client/module_core` `services/session_launch_service.dart` and
   `cubits/session_launch`, `client/module_app_ui`
@@ -248,13 +258,25 @@ Each entry: what it is, where it lives, and why it is still needed.
   for its session page. They go with the 1.x session pages.
 - The project inventory (`ProjectInventoryService`, `ProjectListService`,
   `ProjectListCubit`, `ProjectRepository`/`ProjectApi`'s list and get calls,
-  `ProjectListState`): step 26 removed every project screen, and step 29 the
-  session window and desktop search it fed, and step 30 the pull request list,
-  but the inventory still feeds the desktop sidebar (step 31) and the computer
-  status above, and voice transcription still looks a project up through
-  `ProjectRepository` directly. Remove them when those go. (`projectDisplayName`
-  and its "No project" and "Default project" strings went with step 30, their
-  last reader.)
+  `ProjectListState`): step 26 removed every project screen, step 29 the
+  session window and desktop search it fed, step 30 the pull request list and
+  step 31 the desktop sidebar. It now serves only as the computer status above
+  (whether the bridge is reachable, and whether the account has any computer),
+  plus the onboarding analytics it reports; nobody reads the projects it
+  loads. Step 31 dropped its project ordering (`SessionUnseenTracker` and its
+  fake, `SessionListItemState`, `ProjectListService.orderProjects`,
+  `mergeTimestampUpdates` and `listedProjects`, the inventory's session-activity
+  and timestamp-merge handlers), so the list is sorted only by updated time,
+  then name, then ID. Its re-read on activity from an unlisted project
+  (`_onProjectTimestampsAdvanced`, fed by `SseEventTracker`'s
+  `projectTimestampUpdates`) now only lets the analytics see an empty inventory
+  turn non-empty; remove it, and the tracker's project-timestamp streams that
+  nothing else reads, with the inventory. Replace
+  it with a computer-status service that reads the connection and the account's
+  computers, then make Sesori's home disconnected state a `SesoriHomeState`
+  variant (entry above). Voice transcription still looks a project up through
+  `ProjectRepository` directly. (`projectDisplayName` and its "No project" and
+  "Default project" strings went with step 30, their last reader.)
 - The persisted `BoolPreferenceKey.dedicatedWorktree`
   (`new_session_dedicated_worktree_v1`) and `PluginPreferenceKey` (New
   session's last harness per computer) lost their readers and writers in step 26
@@ -278,14 +300,14 @@ Each entry: what it is, where it lives, and why it is still needed.
   went with step 27, which took its last entry, Past runs.) Move them to a shared home and rename the
   folder; they are not removed with the 1.x session screens.
 - Step 29 removed the desktop command palette's cross-project session search
-  (feature 6, approved). Cmd/Ctrl+K and the 1.x sidebar's Search row still open
-  the palette, which lists the app-wide commands and the other computers; the
-  Search row goes with the 1.x sidebar (step 31), and the palette's agents,
-  profiles and panel tabs come with feature 48. Nothing 1.x-only is left in the
-  palette. Since step 30 removed the pull request list and its session rows, a
-  1.x session's page is reached only from its notification, on desktop and
-  phone (accepted 2026-12-09: 1.x sessions go away with the pivot); step 31
-  and the cleanup plan must not count on any other way back to one.
+  (feature 6, approved). Cmd/Ctrl+K still opens the palette, which lists the
+  app-wide commands (Settings, Go back) and the other computers; step 31
+  removed the 1.x sidebar's Search row and its Toggle sidebar command, and the
+  palette's agents, profiles and panel tabs come with feature 48. Nothing
+  1.x-only is left in the palette. Since step 30 removed the pull request list
+  and its session rows, a 1.x session's page is reached only from its
+  notification, on desktop and phone (accepted 2026-12-09: 1.x sessions go away
+  with the pivot); the cleanup plan must not count on any other way back to one.
 - Step 30 removed the computer-wide Pull requests list (audit 13: the phone
   home button and sheet, desktop's sidebar row, `/pull-requests` page and
   palette command, `PullRequestWatchListCubit` with its sections and refresh

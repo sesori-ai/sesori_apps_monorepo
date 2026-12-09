@@ -219,7 +219,6 @@ class AdaptiveSessionRouterTestHarness() {
     getIt.registerSingleton<SessionApprovalService>(SessionApprovalService(repository: sessionRepository));
     getIt.registerSingleton<ConnectionService>(connectionService);
     getIt.registerSingleton<SseEventTracker>(sseEventTracker);
-    getIt.registerSingleton<SessionUnseenTracker>(FakeSessionUnseenTracker());
     getIt.registerSingleton<SessionViewingService>(stubbedSessionViewingService());
     getIt.registerSingleton<LifecycleSource>(MockLifecycleSource());
     getIt.registerSingleton<RouteSource>(routeSource);

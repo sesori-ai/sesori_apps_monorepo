@@ -15,9 +15,10 @@ import "package:theme_prego/module_prego.dart";
 import "../../core/di/injection.dart";
 import "../../core/external_link.dart";
 import "../../core/widgets/desktop_connection_pill_slot.dart";
+import "../../core/widgets/desktop_expansion.dart";
 import "../../core/widgets/desktop_page_toolbar.dart";
 import "../../core/widgets/desktop_panel_resize_handle.dart";
-import "../../core/widgets/desktop_sidebar_expansion.dart";
+import "../../core/widgets/desktop_title_line.dart";
 import "desktop_disconnected_pane.dart";
 import "desktop_sesori_side_panel.dart";
 
@@ -26,7 +27,6 @@ import "desktop_sesori_side_panel.dart";
 typedef DesktopSesoriChatBuilder = Widget Function({required String projectId, required String sessionId});
 
 /// The product's name, which is not translated.
-const String _sesoriName = "Sesori";
 
 /// Sesori's home on desktop: connecting a computer while none is connected,
 /// the first run on a computer without Sesori, then
@@ -148,7 +148,7 @@ class const DesktopSesoriView({
 
     final Widget body = switch (state) {
       // No computer to reach Sesori on: bring one back, or start this one. The
-      // sidebar's footer leaves the lost bridge to this page.
+      // shell's recovery card leaves the lost bridge to this page.
       _ when isDisconnected => DesktopDisconnectedPane(
         key: const ValueKey("disconnected"),
         onOpenAccountSettings: onOpenAccountSettings,
@@ -230,7 +230,9 @@ class const DesktopSesoriView({
           }
 
           return CallbackShortcuts(
-            bindings: {if (chatState != null) _panelShortcut: togglePanel},
+            bindings: {
+              if (chatState != null) ...{_panelShortcut: togglePanel, _panelShortcutWithAlt: togglePanel},
+            },
             child: Column(
               children: [
                 // The toolbar stays while the page under it changes; only what it
@@ -279,8 +281,17 @@ class const DesktopSesoriView({
   }
 }
 
-/// Hides and shows the panel: Option-Cmd-B on macOS, Ctrl+Alt+B elsewhere.
-final _panelShortcut = SingleActivator(
+/// Hides and shows the panel: Cmd-B on macOS, Ctrl+B elsewhere, which the
+/// sidebar it replaced answered to.
+SingleActivator get _panelShortcut => SingleActivator(
+  LogicalKeyboardKey.keyB,
+  meta: defaultTargetPlatform == TargetPlatform.macOS,
+  control: defaultTargetPlatform != TargetPlatform.macOS,
+  includeRepeats: false,
+);
+
+/// The panel's first shortcut, Option-Cmd-B (Ctrl+Alt+B elsewhere), kept.
+SingleActivator get _panelShortcutWithAlt => SingleActivator(
   LogicalKeyboardKey.keyB,
   meta: defaultTargetPlatform == TargetPlatform.macOS,
   control: defaultTargetPlatform != TargetPlatform.macOS,
@@ -376,16 +387,19 @@ class _SesoriChatState() extends State<_SesoriChat> {
     final pullRequests = context.read<SesoriPullRequestsCubit>();
     navigator.push(
       MaterialPageRoute<void>(
-        builder: (_) => BlocProvider.value(
-          value: pullRequests,
-          child: SesoriAgentView(
-            createCubit: () => widget.panelContent.createAgentCubit(agentId: agentId),
-            name: agentName,
-            onAskedSesori: () {
-              navigator.pop();
-              _chatFocus.requestFocus();
-            },
-            openExternalLink: openDesktopExternalLink,
+        // The page runs under the title line, whose controls stay on top.
+        builder: (_) => DesktopTitleLineInset.clearPregoBar(
+          child: BlocProvider.value(
+            value: pullRequests,
+            child: SesoriAgentView(
+              createCubit: () => widget.panelContent.createAgentCubit(agentId: agentId),
+              name: agentName,
+              onAskedSesori: () {
+                navigator.pop();
+                _chatFocus.requestFocus();
+              },
+              openExternalLink: openDesktopExternalLink,
+            ),
           ),
         ),
       ),
@@ -451,8 +465,8 @@ class _SesoriChatState() extends State<_SesoriChat> {
               ),
       ),
     );
-    // The panel sits below the corner a hidden sidebar leaves, so its pages'
-    // top bars need no room for it.
+    // The panel sits at the window's trailing edge, away from the title line's
+    // controls, so its pages' top bars need no room for them.
     final panel = TopBarLeadingClearance.remove(
       child: DesktopSesoriSidePanel(
         key: _panel,
@@ -494,7 +508,6 @@ class _SesoriChatState() extends State<_SesoriChat> {
                       : DesktopPanelResizeHandle(
                           gestureKey: const Key("desktop-sesori-panel-resize"),
                           tooltip: loc.desktopSesoriPanelResize,
-                          side: DesktopPanelSide.end,
                           width: width,
                           savedWidth: saved,
                           minWidth: DesktopSidePanelCubit.minWidth,
@@ -516,7 +529,7 @@ class _SesoriChatState() extends State<_SesoriChat> {
 
 /// The chat with the panel at the page's trailing edge. The panel moves by
 /// transform and the chat's trailing edge follows it frame by frame, as the
-/// cockpit's sidebar and page do. It tells the shell how much of the edge the
+/// cockpit's panels do. It tells the shell how much of the edge the
 /// panel covers, so the connection pill moves aside with it.
 class const _PanelLayout({
   required final Animation<double> expansion,
@@ -611,7 +624,7 @@ class _PanelLayoutState() extends State<_PanelLayout> {
     return Stack(
       fit: StackFit.expand,
       children: [
-        DesktopSidebarExpansionBuilder(
+        DesktopExpansionBuilder(
           expansion: expansion,
           builder: (expansion, chat) => Padding(
             padding: EdgeInsetsDirectional.only(end: width * expansion),
@@ -623,7 +636,7 @@ class _PanelLayoutState() extends State<_PanelLayout> {
           end: 0,
           top: 0,
           bottom: 0,
-          child: DesktopSidebarExpansionSelector<bool>(
+          child: DesktopExpansionSelector<bool>(
             expansion: expansion,
             select: (expansion) => expansion > 0,
             // Hidden, it keeps its tabs and scroll offsets but leaves the focus
@@ -631,7 +644,7 @@ class _PanelLayoutState() extends State<_PanelLayout> {
             builder: (context, shown) => Visibility(
               visible: shown,
               maintainState: true,
-              child: DesktopSidebarExpansionBuilder(
+              child: DesktopExpansionBuilder(
                 expansion: expansion,
                 builder: (expansion, panel) => Transform.translate(
                   offset: Offset(towardEnd * extent * (1 - expansion), 0),
@@ -671,7 +684,7 @@ class const _PlainTitle({super.key}) extends StatelessWidget {
     return Semantics(
       header: true,
       child: Text(
-        _sesoriName,
+        sesoriName,
         maxLines: 1,
         style: prego.textTheme.textMd.bold.copyWith(color: prego.colors.textPrimary),
       ),
@@ -785,13 +798,13 @@ class const _PanelToggle({
     final hidden = context.select((DesktopSidePanelCubit cubit) => cubit.state.hidden) || autoHidden;
     final label = hidden ? loc.desktopSesoriPanelShow : loc.desktopSesoriPanelHide;
     return SizedBox.square(
-      dimension: DesktopSidebarRestoreInset.buttonSize,
+      dimension: DesktopTitleLineInset.buttonSize,
       child: IconButton(
         key: const Key("desktop-sesori-panel-toggle"),
         // A page too narrow for the panel keeps it hidden.
         tooltip: autoHidden
             ? label
-            : loc.desktopShortcutHint(label, defaultTargetPlatform == TargetPlatform.macOS ? "⌥⌘B" : "Ctrl+Alt+B"),
+            : loc.desktopShortcutHint(label, defaultTargetPlatform == TargetPlatform.macOS ? "⌘B" : "Ctrl+B"),
         padding: EdgeInsets.zero,
         onPressed: autoHidden ? null : onPressed,
         icon: Stack(
@@ -842,7 +855,7 @@ class const DesktopSesoriNewProfileScreen({
         child: Column(
           children: [
             DesktopPageToolbar(
-              breadcrumb: (label: _sesoriName, onPressed: onBack),
+              breadcrumb: (label: sesoriName, onPressed: onBack),
               status: null,
               title: context.loc.sesoriNewProfile,
               titleDetail: null,

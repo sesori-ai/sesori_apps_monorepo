@@ -241,7 +241,7 @@ class const DesktopBridgeRecoveryView({
     // What went wrong replaces the routine explanation, and retrying replaces
     // starting, so the page gives one reason and one next step. Another
     // bridge owning this computer is taken over rather than started, as the
-    // sidebar's recovery card does; the sidebar leaves this page to say it.
+    // shell's recovery card does; the shell leaves this page to say it.
     final (:reason, :actionLabel, :isFailure, :takeOver) = switch (controlState.processState) {
       _ when controlState.canTakeOver => (
         reason: loc.desktopBridgeTakenOver,

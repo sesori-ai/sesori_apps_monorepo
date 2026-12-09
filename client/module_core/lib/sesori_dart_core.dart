@@ -391,7 +391,6 @@ export "src/services/session_interaction_calculator.dart";
 export "src/services/session_launch_service.dart";
 export "src/services/session_scheduled_mark_calculator.dart";
 export "src/services/session_selection_calculator.dart";
-export "src/services/session_unseen_tracker.dart";
 export "src/services/session_viewing_service.dart";
 export "src/services/sse_event_tracker.dart";
 export "src/services/voice_transcription_service.dart";

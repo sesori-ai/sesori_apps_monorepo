@@ -246,6 +246,21 @@ void main() {
     expect(router.state.pathParameters[sessionIdPathParam], "s");
   });
 
+  testWidgets("a session's Sesori breadcrumb lands on Sesori's home, however the session was reached", (
+    tester,
+  ) async {
+    final router = _callbackRouter(initialRoute: _detail(readOnly: false));
+    addTearDown(router.dispose);
+    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    await tester.tap(find.text("open child"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("sesori").last);
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, const AppRoute.sesori().buildPath());
+    expect(find.text("home"), findsOneWidget);
+    expect(router.canPop(), isFalse);
+  });
+
   testWidgets("a fork returns to the origin under it and otherwise selects the origin", (tester) async {
     final router = _callbackRouter(initialRoute: const AppRoute.sesori());
     addTearDown(router.dispose);
@@ -365,6 +380,7 @@ GoRouter _callbackRouter({required AppRoute initialRoute}) {
                             readOnly: true,
                           ),
                         ),
+                        button(label: "sesori", action: screen.onOpenSesori),
                         button(
                           label: "main session",
                           action: () => screen.onOpenParentSession(parentSessionId: "s"),

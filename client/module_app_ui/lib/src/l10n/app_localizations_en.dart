@@ -58,25 +58,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get desktopSidebarCollapse => 'Collapse sidebar';
-
-  @override
-  String get desktopSidebarExpand => 'Expand sidebar';
-
-  @override
-  String get desktopSidebarResize => 'Drag to resize, click to collapse';
-
-  @override
-  String get desktopSearch => 'Search';
-
-  @override
   String get desktopCommandPaletteHint => 'Search commands';
 
   @override
   String get desktopCommandPaletteCommands => 'Commands';
-
-  @override
-  String get desktopToggleSidebar => 'Toggle sidebar';
 
   @override
   String get desktopSesoriPanelHide => 'Hide side panel';
@@ -98,9 +83,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get listSearchClear => 'Clear search';
-
-  @override
-  String get desktopSidebarRefreshSuccess => 'Projects and sessions updated';
 
   @override
   String get desktopBridgeTakenOver =>

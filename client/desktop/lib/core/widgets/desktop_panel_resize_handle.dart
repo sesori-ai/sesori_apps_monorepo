@@ -3,20 +3,13 @@ import "package:flutter/gestures.dart";
 import "package:material_ui/material_ui.dart";
 import "package:theme_prego/module_prego.dart";
 
-/// The window edge a resizable panel docks to.
-enum DesktopPanelSide() {
-  start,
-  end,
-}
-
-/// The edge of a resizable panel, such as the sidebar: a hairline that lights
+/// The edge of a resizable panel docked to the window's end, such as Sesori's: a hairline that lights
 /// up near the pointer. Dragging it resizes the panel; letting go well past
 /// [minWidth] hides it, and a click toggles it.
 class const DesktopPanelResizeHandle({
   super.key,
   required final Key gestureKey,
   required final String tooltip,
-  required final DesktopPanelSide side,
 
   /// The width the panel shows, which a narrow window can hold under [savedWidth].
   required final double width,
@@ -90,12 +83,8 @@ class _DesktopPanelResizeHandleState() extends State<DesktopPanelResizeHandle> w
 
   @override
   Widget build(BuildContext context) {
-    // A panel grows away from the window edge it docks to.
-    final towardStart = Directionality.of(context) == TextDirection.rtl ? 1.0 : -1.0;
-    final growth = switch (widget.side) {
-      DesktopPanelSide.start => -towardStart,
-      DesktopPanelSide.end => towardStart,
-    };
+    // The panel docks to the window's end edge, so it grows toward the start.
+    final growth = Directionality.of(context) == TextDirection.rtl ? 1.0 : -1.0;
     return MouseRegion(
       cursor: SystemMouseCursors.resizeLeftRight,
       onEnter: (event) {
