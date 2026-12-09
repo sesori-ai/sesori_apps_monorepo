@@ -187,13 +187,13 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   OpenCode v2 lists Sesori's tools per folder on an unbound grant, which carries the agent tools when Sesori already
   had a profile as it was minted, and checks each call against its root session's own grant. So it answers `notHeld`
   unless the folder's socket was opened before the first profile existed (the upgrade path: a 1.x bridge with folders
-  open sets Sesori up), or OpenCode's listing on it got no answer from the bridge. While that socket relays a Sesori
+  open sets Sesori up), or OpenCode's listing on it got no tool list from the bridge (a failed request or a JSON-RPC error). While that socket relays a Sesori
   tool call, or any session of its folder has a turn running, it answers `kept`, since closing the socket would drop
   their calls. Otherwise it closes that socket and
   opens one on a fresh grant, after letting any connect in flight settle for up to the attach wait; activity during
   the swap waits for the new socket, so the folder never holds two. A folder whose socket failed connects again at
-  once instead of after its backoff. Either way it answers `released` once the bridge has answered OpenCode's listing
-  on a socket with the agent tools, and `kept` while that has not happened within the attach wait, or the session
+  once instead of after its backoff. Either way it answers `released` once the bridge has answered OpenCode's listing with a tool
+  list on a socket with the agent tools, and `kept` while that has not happened within the attach wait, or the session
   lookup fails; each later try picks up from the folder's state, so the notice keeps waiting until a listing
   succeeds. A session OpenCode no longer has answers `notHeld`. The session's own call grant, cached per root session,
   is dropped when it was minted before the first profile, since a bound grant keeps only the groups it was minted
@@ -699,6 +699,11 @@ task to its start and compare it with the app's view of the session. Use fixture
   Oh My Pi 19.4.9 and Grok 1.0.30 were checked live: both relist with a fresh token, and both keep the old list on a
   reload with the same one. GitHub Copilot 1.0.124 was checked live: it refuses the reload, and after the close and
   second load it relists. An agent that keeps a loaded session's servers keeps its old tool list.
+- The OpenCode v2 socket swap was checked live once on OpenCode 2.4.6, driving `V2SesoriToolsService` with a stub
+  grant and MCP server rather than a full bridge: a folder socket opened on a pre-setup grant was swapped, the
+  release answered `released` once the new socket listed, a second release answered `notHeld`, and the notice turn
+  called `get_brief` on a fresh call grant. The busy and in-flight-call checks, a failed listing and the stale-grant
+  drop are unit-tested only.
 - On Claude Code, Pi, Codex and the ACP harnesses, a process or session that holds work for the whole wait (a
   long-running dev server, a recurring ScheduleWakeup, an ACP sub-agent) gets the takeover notice on its old tool
   list; it relists once a turn end or a quiet minute finds it free.

@@ -156,6 +156,17 @@ void main() {
       expect(fixture.sockets, hasLength(3));
     });
 
+    test("does not count a listing the bridge answered with a JSON-RPC error, until a real one", () async {
+      fixture.listError = true;
+      await service.attach(directory: _directory);
+
+      expect(await service.releaseFor(directory: _directory, folderBusy: _idle), PluginSessionRelease.kept);
+      expect(await service.releaseFor(directory: _directory, folderBusy: _idle), PluginSessionRelease.kept);
+      fixture.listError = false;
+      expect(await service.releaseFor(directory: _directory, folderBusy: _idle), PluginSessionRelease.released);
+      expect(fixture.sockets, hasLength(4));
+    });
+
     test("drops a session's call grant minted before Sesori had a profile, and keeps a fresh one", () async {
       access.agentTools = false;
       await service.attach(directory: _directory);
@@ -444,6 +455,9 @@ class _Fixture({required final HttpServer _server}) {
   /// Has the bridge's MCP endpoint fail every request.
   bool failBridge = false;
 
+  /// Has the bridge's MCP endpoint answer `tools/list` with a JSON-RPC error.
+  bool listError = false;
+
   /// While set, the bridge's MCP endpoint answers only once it completes.
   Completer<void>? holdBridge;
 
@@ -553,6 +567,19 @@ class _Fixture({required final HttpServer _server}) {
     final token = request.headers.value(HttpHeaders.authorizationHeader)?.replaceFirst("Bearer ", "");
     bridgeTokens.add(token);
     final message = jsonDecode(await utf8.decodeStream(request)) as Map<String, dynamic>;
+    if (listError && message["method"] == "tools/list") {
+      request.response
+        ..headers.contentType = ContentType.json
+        ..write(
+          jsonEncode({
+            "jsonrpc": "2.0",
+            "id": message["id"],
+            "error": {"code": -32603, "message": "boom"},
+          }),
+        );
+      await request.response.close();
+      return;
+    }
     request.response
       ..headers.contentType = ContentType.json
       ..write(
@@ -560,6 +587,7 @@ class _Fixture({required final HttpServer _server}) {
           "jsonrpc": "2.0",
           "id": message["id"],
           "result": {
+            if (message["method"] == "tools/list") "tools": <Object>[],
             "content": [
               {"type": "text", "text": "$token ${message["method"]}"},
             ],

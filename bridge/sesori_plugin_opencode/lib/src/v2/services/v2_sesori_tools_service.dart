@@ -231,7 +231,10 @@ class V2SesoriToolsService({
         reply = _repository.toolError(request: request, text: "Sesori's tools work only inside an OpenCode session.");
       case V2ClientMcpListing() || V2ClientMcpOtherRequest():
         final forwarded = await _forwardOrNull(request: request, launch: folderLaunch);
-        answered = forwarded != null;
+        answered = switch (request) {
+          V2ClientMcpListing() => forwarded != null && _repository.isToolList(reply: forwarded),
+          _ => forwarded != null,
+        };
         reply = forwarded ?? _repository.unanswered(request: request);
     }
     try {
@@ -243,7 +246,8 @@ class V2SesoriToolsService({
       return;
     }
     // OpenCode registers the tools once it has listed them; a listing the
-    // bridge did not answer registers none, so only ends the attempt.
+    // bridge did not answer with a tool list registers none, so only ends the
+    // attempt.
     if (request is! V2ClientMcpListing) return;
     if (answered) open.toolsListed = true;
     if (!open.listed.isCompleted) open.listed.complete();

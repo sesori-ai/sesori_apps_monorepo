@@ -34,6 +34,23 @@ sealed class V2ClientMcpMeta with _$V2ClientMcpMeta {
   factory fromJson(Map<String, dynamic> json) => _$V2ClientMcpMetaFromJson(json);
 }
 
+/// The bridge's reply to a `tools/list`, as far as the Sesori tools service
+/// checks it: a JSON-RPC error carries no [result].
+@Freezed(copyWith: false, toJson: false)
+sealed class V2ClientMcpListReply with _$V2ClientMcpListReply {
+  const factory({required V2ClientMcpToolList? result}) = _V2ClientMcpListReply;
+
+  factory fromJson(Map<String, dynamic> json) => _$V2ClientMcpListReplyFromJson(json);
+}
+
+@Freezed(copyWith: false, toJson: false)
+sealed class V2ClientMcpToolList with _$V2ClientMcpToolList {
+  /// Each tool as listed; only their presence is checked.
+  const factory({required List<Object?> tools}) = _V2ClientMcpToolList;
+
+  factory fromJson(Map<String, dynamic> json) => _$V2ClientMcpToolListFromJson(json);
+}
+
 String? _textOrNull(Object? value) => value is String ? value : null;
 
 /// A request OpenCode sends over a client-MCP socket. [frame] is the message

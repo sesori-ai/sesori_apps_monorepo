@@ -26,3 +26,15 @@ _V2ClientMcpParams _$V2ClientMcpParamsFromJson(Map json) => _V2ClientMcpParams(
 
 _V2ClientMcpMeta _$V2ClientMcpMetaFromJson(Map json) =>
     _V2ClientMcpMeta(sessionId: _textOrNull(json['ai.opencode/sessionID']));
+
+_V2ClientMcpListReply _$V2ClientMcpListReplyFromJson(Map json) =>
+    _V2ClientMcpListReply(
+      result: json['result'] == null
+          ? null
+          : V2ClientMcpToolList.fromJson(
+              Map<String, dynamic>.from(json['result'] as Map),
+            ),
+    );
+
+_V2ClientMcpToolList _$V2ClientMcpToolListFromJson(Map json) =>
+    _V2ClientMcpToolList(tools: json['tools'] as List<dynamic>);

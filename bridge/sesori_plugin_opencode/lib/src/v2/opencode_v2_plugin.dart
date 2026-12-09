@@ -361,8 +361,11 @@ class OpenCodeV2Plugin._({
 
   /// OpenCode lists Sesori's tools per folder on an unbound grant, which
   /// carries the agent tools when Sesori had a profile as it was minted, and
-  /// checks each call against its root session's own grant. So only a folder
-  /// socket opened before that needs opening again.
+  /// checks each call against its root session's own grant. So this reopens
+  /// a folder socket opened before that, or one whose `tools/list` got no
+  /// valid answer from the bridge, and drops the session's call grant when it
+  /// was minted before the first profile, so its next call gets a fresh one.
+  /// It keeps the folder while a socket swap would drop calls in flight.
   @override
   Future<PluginSessionRelease> releaseSession({required String sessionId}) =>
       _service.releaseSession(sessionId: sessionId);
