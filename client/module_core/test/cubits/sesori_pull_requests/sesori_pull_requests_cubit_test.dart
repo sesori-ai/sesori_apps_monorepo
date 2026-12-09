@@ -27,6 +27,7 @@ void main() {
   late MockAgentsRepository agentsRepository;
   late MockPullRequestWatchRepository pullRequestWatchRepository;
   late MockConnectionService connectionService;
+  late MockSessionRepository sessionRepository;
   late BehaviorSubject<SesoriComputerState> computer;
   late BehaviorSubject<ConnectionStatus> status;
   late PublishSubject<SseEvent> events;
@@ -42,6 +43,7 @@ void main() {
         calendarRepository: MockCalendarRepository(),
         pullRequestWatchRepository: pullRequestWatchRepository,
       ),
+      sessionRepository: sessionRepository,
       connectionService: connectionService,
     );
     addTearDown(cubit.close);
@@ -53,6 +55,7 @@ void main() {
     agentsRepository = MockAgentsRepository();
     pullRequestWatchRepository = MockPullRequestWatchRepository();
     connectionService = MockConnectionService();
+    sessionRepository = MockSessionRepository();
     computer = BehaviorSubject.seeded(readyComputer(profile: mainProfile));
     status = BehaviorSubject.seeded(connectedStatus());
     events = PublishSubject();
@@ -90,8 +93,15 @@ void main() {
           SesoriPullRequest(
             watch: seoWatch,
             owner: const SesoriPullRequestOwner.agent(agentId: "seo", name: "SEO"),
+            sessionId: "seo-session",
+            otherSessionIds: const [],
           ),
-          SesoriPullRequest(watch: sesoriWatch, owner: const SesoriPullRequestOwner.sesori()),
+          SesoriPullRequest(
+            watch: sesoriWatch,
+            owner: const SesoriPullRequestOwner.sesori(),
+            sessionId: "sesori-session",
+            otherSessionIds: const ["side-chat-session"],
+          ),
         ],
       ),
     );
@@ -116,6 +126,216 @@ void main() {
     expect((cubit.state as SesoriPullRequestsLoaded).pullRequests, hasLength(1));
     // A pull to refresh that fails says so.
     expect(await cubit.refresh(), isFalse);
+  });
+
+  group("auto-merge and stop", () {
+    SesoriPullRequest shown(SesoriPullRequestsCubit cubit, {required int number}) =>
+        (cubit.state as SesoriPullRequestsLoaded).pullRequests.singleWhere((row) => row.watch.number == number);
+
+    test("auto-merge moves at once, and the bridge's answer settles it on the owner's session", () async {
+      final cubit = createCubit();
+      await pumpEventQueue();
+      final answer = Completer<PullRequestWatchAutoMergeResult>();
+      when(
+        () => sessionRepository.setPullRequestWatchAutoMerge(
+          sessionId: "seo-session",
+          repository: "octo/site",
+          number: 4,
+          enabled: true,
+        ),
+      ).thenAnswer((_) => answer.future);
+
+      final change = cubit.setAutoMerge(pullRequest: shown(cubit, number: 4), enabled: true);
+      expect(shown(cubit, number: 4).watch.autoMerge, isTrue);
+
+      // A reload meanwhile does not flick it back.
+      events.add(SseEvent(data: const SesoriSseEvent.pullRequestWatchesChanged()));
+      await pumpEventQueue();
+      expect(shown(cubit, number: 4).watch.autoMerge, isTrue);
+
+      answer.complete(
+        PullRequestWatchAutoMergeUpdated(
+          session: testSession(id: "seo-session").copyWith(pullRequestWatches: [seoWatch.copyWith(autoMerge: true)]),
+        ),
+      );
+      expect(await change, isA<PullRequestWatchAutoMergeUpdated>());
+      expect(shown(cubit, number: 4).watch.autoMerge, isTrue);
+    });
+
+    test("a newer change owns the switch, and a failed one puts it back", () async {
+      final cubit = createCubit();
+      await pumpEventQueue();
+      final first = Completer<PullRequestWatchAutoMergeResult>();
+      when(
+        () => sessionRepository.setPullRequestWatchAutoMerge(
+          sessionId: "seo-session",
+          repository: "octo/site",
+          number: 4,
+          enabled: true,
+        ),
+      ).thenAnswer((_) => first.future);
+      when(
+        () => sessionRepository.setPullRequestWatchAutoMerge(
+          sessionId: "seo-session",
+          repository: "octo/site",
+          number: 4,
+          enabled: false,
+        ),
+      ).thenAnswer((_) async => PullRequestWatchAutoMergeFailure(error: GenericError()));
+
+      final on = cubit.setAutoMerge(pullRequest: shown(cubit, number: 4), enabled: true);
+      final off = cubit.setAutoMerge(pullRequest: shown(cubit, number: 4), enabled: false);
+      expect(await off, isA<PullRequestWatchAutoMergeFailure>());
+      // The failed change settles the switch back where the bridge last listed it.
+      expect(shown(cubit, number: 4).watch.autoMerge, isFalse);
+
+      // The older answer, landing last, moves nothing.
+      first.complete(
+        PullRequestWatchAutoMergeUpdated(
+          session: testSession(id: "seo-session").copyWith(pullRequestWatches: [seoWatch.copyWith(autoMerge: true)]),
+        ),
+      );
+      await on;
+      expect(shown(cubit, number: 4).watch.autoMerge, isFalse);
+    });
+
+    test("auto-merge changes on each of the owner's sessions watching the pull request", () async {
+      final cubit = createCubit();
+      await pumpEventQueue();
+      for (final sessionId in ["sesori-session", "side-chat-session"]) {
+        when(
+          () => sessionRepository.setPullRequestWatchAutoMerge(
+            sessionId: sessionId,
+            repository: "octo/site",
+            number: 5,
+            enabled: true,
+          ),
+        ).thenAnswer(
+          (_) async => PullRequestWatchAutoMergeUpdated(
+            session: testSession(id: sessionId).copyWith(pullRequestWatches: [sesoriWatch.copyWith(autoMerge: true)]),
+          ),
+        );
+      }
+
+      expect(
+        await cubit.setAutoMerge(pullRequest: shown(cubit, number: 5), enabled: true),
+        isA<PullRequestWatchAutoMergeUpdated>(),
+      );
+      for (final sessionId in ["sesori-session", "side-chat-session"]) {
+        verify(
+          () => sessionRepository.setPullRequestWatchAutoMerge(
+            sessionId: sessionId,
+            repository: "octo/site",
+            number: 5,
+            enabled: true,
+          ),
+        ).called(1);
+      }
+      expect(shown(cubit, number: 5).watch.autoMerge, isTrue);
+    });
+
+    test("a failed merge puts auto-merge back and says why", () async {
+      final cubit = createCubit();
+      await pumpEventQueue();
+      when(
+        () => sessionRepository.setPullRequestWatchAutoMerge(
+          sessionId: "sesori-session",
+          repository: "octo/site",
+          number: 5,
+          enabled: true,
+        ),
+      ).thenAnswer(
+        (_) async =>
+            const PullRequestWatchAutoMergeNotMerged(reason: PullRequestMergeFailureReason.headMoved, detail: null),
+      );
+
+      final change = await cubit.setAutoMerge(pullRequest: shown(cubit, number: 5), enabled: true);
+
+      expect(change, isA<PullRequestWatchAutoMergeNotMerged>());
+      expect(shown(cubit, number: 5).watch.autoMerge, isFalse);
+      // The side chat's watch is left alone once the merge failed.
+      verifyNever(
+        () => sessionRepository.setPullRequestWatchAutoMerge(
+          sessionId: "side-chat-session",
+          repository: any(named: "repository"),
+          number: any(named: "number"),
+          enabled: any(named: "enabled"),
+        ),
+      );
+    });
+
+    test("stopping removes the pull request once the bridge agrees, and keeps it when it refuses", () async {
+      final cubit = createCubit();
+      await pumpEventQueue();
+      when(
+        () => sessionRepository.stopPullRequestWatch(sessionId: "seo-session", repository: "octo/site", number: 4),
+      ).thenAnswer((_) async => ApiResponse.error(GenericError()));
+
+      expect(await cubit.stop(pullRequest: shown(cubit, number: 4)), isFalse);
+      expect((cubit.state as SesoriPullRequestsLoaded).pullRequests, hasLength(2));
+
+      when(
+        () => sessionRepository.stopPullRequestWatch(sessionId: "seo-session", repository: "octo/site", number: 4),
+      ).thenAnswer((_) async => ApiResponse.success(testSession(id: "seo-session")));
+
+      expect(await cubit.stop(pullRequest: shown(cubit, number: 4)), isTrue);
+      expect([for (final row in (cubit.state as SesoriPullRequestsLoaded).pullRequests) row.watch.number], [5]);
+    });
+
+    test("stopping hides the pull request at once, once, and stops each of the owner's sessions", () async {
+      final cubit = createCubit();
+      await pumpEventQueue();
+      final answers = {
+        for (final sessionId in ["sesori-session", "side-chat-session"]) sessionId: Completer<ApiResponse<Session>>(),
+      };
+      for (final MapEntry(key: sessionId, value: answer) in answers.entries) {
+        when(
+          () => sessionRepository.stopPullRequestWatch(sessionId: sessionId, repository: "octo/site", number: 5),
+        ).thenAnswer((_) => answer.future);
+      }
+      final pullRequest = shown(cubit, number: 5);
+
+      final stop = cubit.stop(pullRequest: pullRequest);
+      expect([for (final row in (cubit.state as SesoriPullRequestsLoaded).pullRequests) row.watch.number], [4]);
+      // A second stop while the first is on its way sends nothing more.
+      expect(await cubit.stop(pullRequest: pullRequest), isTrue);
+
+      answers["sesori-session"]?.complete(ApiResponse.success(testSession(id: "sesori-session")));
+      answers["side-chat-session"]?.complete(ApiResponse.error(GenericError()));
+      expect(await stop, isFalse);
+      // One session refused, so the pull request is back.
+      expect(shown(cubit, number: 5).watch.number, 5);
+      for (final sessionId in ["sesori-session", "side-chat-session"]) {
+        verify(
+          () => sessionRepository.stopPullRequestWatch(sessionId: sessionId, repository: "octo/site", number: 5),
+        ).called(1);
+      }
+    });
+  });
+
+  test("a stop answered after a switch to another profile and back touches nothing", () async {
+    final cubit = createCubit();
+    await pumpEventQueue();
+    final answer = Completer<ApiResponse<Session>>();
+    when(
+      () => sessionRepository.stopPullRequestWatch(sessionId: "seo-session", repository: "octo/site", number: 4),
+    ).thenAnswer((_) => answer.future);
+    when(() => agentsRepository.listAgents(profileId: "side")).thenAnswer((_) async => ApiResponse.success([]));
+    when(
+      () => pullRequestWatchRepository.listProfileWatches(profileId: "side"),
+    ).thenAnswer((_) async => ApiResponse.success([]));
+    final pullRequest = (cubit.state as SesoriPullRequestsLoaded).pullRequests.first;
+
+    final stop = cubit.stop(pullRequest: pullRequest);
+    computer.add(readyComputer(profile: mainProfile.copyWith(id: "side")));
+    await pumpEventQueue();
+    computer.add(readyComputer(profile: mainProfile));
+    await pumpEventQueue();
+    answer.complete(ApiResponse.error(GenericError()));
+
+    expect(await stop, isFalse);
+    // The reloaded list shows the pull request, which the old stop leaves alone.
+    expect([for (final row in (cubit.state as SesoriPullRequestsLoaded).pullRequests) row.watch.number], [4, 5]);
   });
 
   test("an older load that answers last does not replace a newer one", () async {
@@ -205,6 +425,8 @@ void main() {
     SesoriPullRequest pullRequest({required int number, required PullRequestWatchStatus status}) => SesoriPullRequest(
       watch: _watch(number: number, status: status),
       owner: const SesoriPullRequestOwner.sesori(),
+      sessionId: "sesori-session",
+      otherSessionIds: const [],
     );
     const reviewing = PullRequestWatchStatus.waiting();
     const toMerge = PullRequestWatchStatus.needsYou(reasons: [PullRequestWatchNeed.readyWithoutAutoMerge]);
@@ -241,6 +463,8 @@ void main() {
     SesoriPullRequest pullRequest({required int number}) => SesoriPullRequest(
       watch: _watch(number: number, status: const PullRequestWatchStatus.waiting()),
       owner: const SesoriPullRequestOwner.sesori(),
+      sessionId: "sesori-session",
+      otherSessionIds: const [],
     );
     final shown = sesoriPullRequestSections(pullRequests: [pullRequest(number: 20)], shown: null);
 
@@ -261,6 +485,8 @@ void main() {
     }) => SesoriPullRequest(
       watch: _watch(number: number, status: status),
       owner: SesoriPullRequestOwner.agent(agentId: "seo", name: name),
+      sessionId: "seo-session",
+      otherSessionIds: const [],
     );
     const reviewing = PullRequestWatchStatus.waiting();
     const toMerge = PullRequestWatchStatus.needsYou(reasons: [PullRequestWatchNeed.readyWithoutAutoMerge]);
@@ -293,6 +519,8 @@ void main() {
     SesoriPullRequest pullRequest({required int number, required PullRequestWatchStatus status}) => SesoriPullRequest(
       watch: _watch(number: number, status: status),
       owner: const SesoriPullRequestOwner.sesori(),
+      sessionId: "sesori-session",
+      otherSessionIds: const [],
     );
     final toMerge = pullRequest(
       number: 9,

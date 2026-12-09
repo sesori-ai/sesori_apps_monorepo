@@ -105,7 +105,6 @@ extension on AppRoute {
   /// instance instead of decoding the URL a second time.
   Widget get screen {
     return switch (this) {
-      AppRoutePullRequests() => throw StateError("The phone shows pull requests in a sheet, not a route"),
       AppRouteSplash() => const SplashScreen(),
       AppRouteLogin() => const LoginScreen(),
       AppRouteSesori() => SesoriHomeScreen(
@@ -319,9 +318,6 @@ List<RouteBase> _buildAppRoutes({required GlobalKey<NavigatorState> signedInNavi
         child: SessionScope(
           createProjectInventory: getIt.call<ProjectInventoryService>,
           sessionLaunchService: getIt<SessionLaunchService>(),
-          connectionService: getIt<ConnectionService>(),
-          pullRequestWatchRepository: getIt<PullRequestWatchRepository>(),
-          sessionRepository: getIt<SessionRepository>(),
           // Above that navigator, so its alerts join the pages' alert slot.
           alertNavigatorKey: signedInNavigatorKey,
           // Sesori's home and its onboarding name the computer they reach.

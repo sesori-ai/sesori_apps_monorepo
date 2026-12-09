@@ -21,7 +21,6 @@ void main() {
     for (final def in [
       AppRouteDef.sesori,
       AppRouteDef.sesoriNewProfile,
-      AppRouteDef.pullRequests,
       AppRouteDef.sessionDetail,
     ]) {
       final page = pages.singleWhere((page) => page.path == def.path);

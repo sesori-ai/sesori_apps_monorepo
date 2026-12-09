@@ -145,20 +145,25 @@ List<SesoriPullRequest> _ownedPullRequests({
 }) {
   final agentsBySession = {for (final agent in agents) agent.sessionId: agent};
   // Watches are per session, so two sessions of one owner can watch the
-  // same pull request; it lists once.
-  final listed = <(String?, String, int)>{};
-  return [
-    for (final item in watches)
-      if (agentsBySession[item.sessionId] case final agent
-          when listed.add((agent?.id, item.watch.repository, item.watch.number)))
-        SesoriPullRequest(
-          watch: item.watch,
-          owner: switch (agent) {
-            final agent? => SesoriPullRequestOwner.agent(agentId: agent.id, name: agent.name),
-            null => const SesoriPullRequestOwner.sesori(),
-          },
-        ),
-  ];
+  // same pull request; it lists once, with each of them.
+  final listed = <(String?, String, int), SesoriPullRequest>{};
+  for (final item in watches) {
+    final agent = agentsBySession[item.sessionId];
+    listed.update(
+      (agent?.id, item.watch.repository, item.watch.number),
+      (pullRequest) => pullRequest.copyWith(otherSessionIds: [...pullRequest.otherSessionIds, item.sessionId]),
+      ifAbsent: () => SesoriPullRequest(
+        watch: item.watch,
+        owner: switch (agent) {
+          final agent? => SesoriPullRequestOwner.agent(agentId: agent.id, name: agent.name),
+          null => const SesoriPullRequestOwner.sesori(),
+        },
+        sessionId: item.sessionId,
+        otherSessionIds: const [],
+      ),
+    );
+  }
+  return [...listed.values];
 }
 
 /// When each agent's next scheduled duty fires, by agent id. A script duty's

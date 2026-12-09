@@ -2,7 +2,7 @@ import "dart:async";
 
 import "package:injectable/injectable.dart";
 import "package:sesori_auth/sesori_auth.dart";
-import "package:sesori_shared/sesori_shared.dart" hide SessionCleanupRejection;
+import "package:sesori_shared/sesori_shared.dart";
 
 import "../api/session_api.dart";
 import "../foundation/models/composer/composer_attachment.dart";
@@ -12,7 +12,6 @@ import "../logging/logging.dart";
 import "models/pull_request_watch_auto_merge_result.dart";
 import "models/session_abort_not_accepted_exception.dart";
 import "models/session_abort_rejected_exception.dart";
-import "models/session_cleanup_rejection.dart";
 import "models/session_messages_through_result.dart";
 import "models/session_options_repository_result.dart";
 import "models/session_prompt_index_result.dart";
@@ -29,28 +28,6 @@ class SessionRepository({
   required final SessionApi _api,
 }) {
   final StreamController<AcceptedMessage> _acceptedMessages = StreamController.broadcast();
-
-  Future<ApiResponse<Session>> archiveSession({
-    required String sessionId,
-    required bool deleteWorktree,
-    required bool force,
-  }) async {
-    try {
-      return await _api.archiveSession(
-        sessionId: sessionId,
-        deleteWorktree: deleteWorktree,
-        force: force,
-      );
-    } on SessionCleanupApiRejectedException catch (error, stackTrace) {
-      Error.throwWithStackTrace(
-        SessionCleanupRejectedException(
-          rejection: SessionCleanupRejection(issues: error.rejection.issues),
-          innerError: error,
-        ),
-        stackTrace,
-      );
-    }
-  }
 
   Future<ApiResponse<Session>> setAutoContinuation({required String sessionId, required bool enabled}) {
     return _api.setAutoContinuation(sessionId: sessionId, enabled: enabled);
@@ -118,30 +95,6 @@ class SessionRepository({
     return _api.stopAcceptingEdits(sessionId: sessionId);
   }
 
-  Future<ApiResponse<void>> deleteSession({
-    required String sessionId,
-    required bool deleteWorktree,
-    required bool deleteSessionFolder,
-    required bool force,
-  }) async {
-    try {
-      return await _api.deleteSession(
-        sessionId: sessionId,
-        deleteWorktree: deleteWorktree,
-        deleteSessionFolder: deleteSessionFolder,
-        force: force,
-      );
-    } on SessionCleanupApiRejectedException catch (error, stackTrace) {
-      Error.throwWithStackTrace(
-        SessionCleanupRejectedException(
-          rejection: SessionCleanupRejection(issues: error.rejection.issues),
-          innerError: error,
-        ),
-        stackTrace,
-      );
-    }
-  }
-
   /// Throws typed exceptions only for exact non-mutating 409 outcomes.
   Future<ApiResponse<bool>> abortSession({
     required String sessionId,
@@ -163,10 +116,6 @@ class SessionRepository({
         stackTrace,
       );
     }
-  }
-
-  Future<ApiResponse<void>> markSessionSeen({required String sessionId, required bool read}) {
-    return _api.markSessionSeen(sessionId: sessionId, read: read);
   }
 
   Future<ApiResponse<void>> replyToQuestion({

@@ -2,8 +2,9 @@
 
 > Sesori pivot step 26 removed projects from the app: the project picker, Add project, and the Projects tab in
 > Settings. Step 29 removed the command palette's session search: Cmd/Ctrl+K and the Search row still open the
-> palette, which now lists only the app-wide commands and the other computers. Step 32 rewrites this document; until
-> then, treat the removed app behaviour described here as 1.x only.
+> palette, which now lists only the app-wide commands and the other computers. Step 30 removed the Pull requests row,
+> page and palette command. Step 32 rewrites this document; until then, treat the removed app behaviour described
+> here as 1.x only.
 
 ## Capability
 

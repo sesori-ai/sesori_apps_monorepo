@@ -11,8 +11,6 @@ import "../logging/logging.dart";
 import "../utils/bounded_json_encoder.dart";
 import "client/relay_http_client.dart";
 
-class const SessionCleanupApiRejectedException({required final SessionCleanupRejection rejection}) implements Exception;
-
 /// A `confirm` stop the bridge refused because sub-agents are running.
 class const SessionAbortApiRejectedException({required final SessionAbortRejection rejection}) implements Exception;
 
@@ -284,29 +282,6 @@ class SessionApi({required final RelayHttpApiClient _client}) {
     filename: attachment.filename,
   );
 
-  Future<ApiResponse<Session>> archiveSession({
-    required String sessionId,
-    required bool deleteWorktree,
-    required bool force,
-  }) async {
-    final response = await _client.patch(
-      "/session/update/archive",
-      fromJson: Session.fromJson,
-      body: UpdateSessionArchiveRequest(
-        sessionId: sessionId,
-        archived: true,
-        deleteWorktree: deleteWorktree,
-        // COMPATIBILITY 2026-08-13 (v1.7.1): Published bridges require this
-        // retired field. Remove it when v1.7.1 bridges are unsupported.
-        deleteBranch: false,
-        force: force,
-      ),
-    );
-
-    _throwIfCleanupRejected(response);
-    return response;
-  }
-
   Future<ApiResponse<Session>> setAutoContinuation({required String sessionId, required bool enabled}) {
     return _client.patch(
       "/session/auto-continuation",
@@ -390,47 +365,6 @@ class SessionApi({required final RelayHttpApiClient _client}) {
       fromJson: SuccessEmptyResponse.fromJson,
       body: SessionIdRequest(sessionId: sessionId),
     );
-  }
-
-  Future<ApiResponse<void>> deleteSession({
-    required String sessionId,
-    required bool deleteWorktree,
-    required bool deleteSessionFolder,
-    required bool force,
-  }) async {
-    final response = await _client.delete(
-      "/session/delete",
-      fromJson: SuccessEmptyResponse.fromJson,
-      body: DeleteSessionRequest(
-        sessionId: sessionId,
-        deleteWorktree: deleteWorktree,
-        // COMPATIBILITY 2026-08-13 (v1.7.1): Published bridges require this
-        // retired field. Remove it when v1.7.1 bridges are unsupported.
-        deleteBranch: false,
-        force: force,
-        deleteSessionFolder: deleteSessionFolder,
-      ),
-    );
-
-    _throwIfCleanupRejected(response);
-    return response;
-  }
-
-  void _throwIfCleanupRejected<T>(ApiResponse<T> response) {
-    if (response case ErrorResponse(error: NonSuccessCodeError(errorCode: 409, rawErrorString: final rawBody))) {
-      try {
-        if (rawBody == null) {
-          throw const FormatException("invalid cleanup rejection json");
-        }
-        final rejection = SessionCleanupRejection.fromJson(jsonDecodeMap(rawBody));
-        throw SessionCleanupApiRejectedException(rejection: rejection);
-      } on SessionCleanupApiRejectedException {
-        rethrow;
-      } on Object catch (e) {
-        logw("Failed to parse 409 cleanup rejection body: ${e.toString()}");
-        return;
-      }
-    }
   }
 
   Future<ApiResponse<SessionListResponse>> getChildren({required String sessionId}) {
@@ -599,18 +533,6 @@ class SessionApi({required final RelayHttpApiClient _client}) {
       }
     }
     return response;
-  }
-
-  /// Marks a session read ([read] == true) or unread ([read] == false).
-  Future<ApiResponse<SuccessEmptyResponse>> markSessionSeen({
-    required String sessionId,
-    required bool read,
-  }) {
-    return _client.post(
-      "/session/seen",
-      fromJson: SuccessEmptyResponse.fromJson,
-      body: MarkSessionSeenRequest(sessionId: sessionId, read: read),
-    );
   }
 
   Future<ApiResponse<PendingQuestionResponse>> getPendingQuestions({required String sessionId}) {

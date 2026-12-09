@@ -12,7 +12,6 @@ import "../../widgets/computer_menu.dart";
 import "../../widgets/home_computer_button.dart";
 import "../../widgets/regroup_hold.dart";
 import "../../widgets/settings_gear_button.dart";
-import "../pull_request_watches/pull_request_watches_button.dart";
 
 /// The tabs of Sesori's home.
 enum SesoriTab() {
@@ -26,8 +25,8 @@ enum SesoriTab() {
 }
 
 /// The header above every tab of Sesori's home: the open profile, which
-/// opens the profile sheet, the pages beside the chat, the computer's pull
-/// requests, the computer and Settings.
+/// opens the profile sheet, the pages beside the chat, the computer and
+/// Settings.
 class const SesoriHomeHeader({
   super.key,
   required final String profileName,
@@ -35,7 +34,6 @@ class const SesoriHomeHeader({
   required final VoidCallback onProfiles,
   required final VoidCallback onAgents,
   required final VoidCallback onCalendar,
-  required final VoidCallback onPullRequests,
   required final ComputerSwitchCallback onSwitchComputer,
   required final HomeAction onManageComputers,
   required final VoidCallback onSettings,
@@ -68,8 +66,6 @@ class const SesoriHomeHeader({
                 semanticLabel: loc.sesoriCalendar,
                 onPressed: onCalendar,
               ),
-              // The computer's watched pull requests; hidden while it has none.
-              PullRequestWatchesButton(size: PregoButtonsIconGlassSize.lg, onPressed: onPullRequests),
               HomeComputerButton(onSwitchComputer: onSwitchComputer, onManageComputers: onManageComputers),
               SettingsGearButton(
                 key: const Key("sesori-header-settings"),

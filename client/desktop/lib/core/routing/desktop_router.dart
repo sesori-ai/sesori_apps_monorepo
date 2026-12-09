@@ -10,7 +10,6 @@ import "../../features/auth_gate/auth_gate.dart";
 import "../../features/sesori/desktop_sesori_screen.dart";
 import "../../features/sessions/desktop_session_detail_screen.dart";
 import "../../features/settings/desktop_settings_modal.dart";
-import "../external_link.dart";
 import "../widgets/desktop_cockpit_shell.dart";
 import "../widgets/desktop_sidebar_expansion.dart";
 
@@ -61,7 +60,6 @@ List<RouteBase> buildDesktopRoutes() => <RouteBase>[
             ),
             onOpenBridgeSettings: () => _openSettings(context: context, initialTab: DesktopSettingsTab.bridge),
             onOpenSettings: () => _openSettings(context: context, initialTab: DesktopSettingsTab.general),
-            onOpenPullRequests: () => _openPage(context: context, route: const AppRoute.pullRequests()),
             onGoBack: () => _goBack(context: context),
             // A route over the page, such as a file preview, keeps its top bar
             // clear of what a hidden sidebar leaves in the corner, as pages do.
@@ -122,24 +120,6 @@ List<RouteBase> buildDesktopRoutes() => <RouteBase>[
         builder: (BuildContext context, GoRouterState state) => DesktopSesoriNewProfileScreen(
           onBack: () => _popRouteOrGo(context: context, fallback: const AppRoute.sesori()),
           onOpenHarnessSettings: () => showDesktopHarnessSettings(context: context, onLogoutCompleted: _goDesktopHome),
-        ),
-      ),
-      GoRoute(
-        path: AppRouteDef.pullRequests.path,
-        builder: (BuildContext context, GoRouterState state) => PullRequestWatchesPage(
-          onExit: () => _popRouteOrGo(context: context, fallback: const AppRoute.sesori()),
-          openExternalLink: openDesktopExternalLink,
-          onOpenSession: ({required projectId, required projectName, required sessionId, required sessionTitle}) =>
-              _pushRoute(
-                context: context,
-                route: AppRoute.sessionDetail(
-                  projectId: projectId,
-                  projectName: projectName,
-                  sessionId: sessionId,
-                  sessionTitle: sessionTitle,
-                  readOnly: false,
-                ),
-              ),
         ),
       ),
       GoRoute(
@@ -261,16 +241,6 @@ void _openHarnessSettings({required BuildContext context}) {
       onLogoutCompleted: _goDesktopHome,
     ),
   );
-}
-
-/// Pushes a page such as Pull requests over the current page,
-/// which its close returns to. Already on that page, it keeps the one page.
-void _openPage({required BuildContext context, required AppRoute route}) {
-  // ignore: no_slop_linter/avoid_raw_go_router, desktop router's typed route boundary
-  final router = GoRouter.of(context);
-  if (router.state.uri.path == route.buildPath()) return;
-  // ignore: no_slop_linter/avoid_raw_go_router, desktop router's typed route boundary
-  unawaited(router.push<void>(route.buildPath()));
 }
 
 void _goDesktopHome() {

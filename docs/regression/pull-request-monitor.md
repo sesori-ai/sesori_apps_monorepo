@@ -1,5 +1,12 @@
 # Pull Request Monitor
 
+> Sesori pivot step 30 removed the app's computer-wide Pull requests list: the phone home button and sheet, the
+> desktop sidebar row, page and palette command, and the session header's pull-request button. Watched PRs now show
+> on Sesori's PRs tab, where a tap opens a card with Open on GitHub, the Auto-merge switch and Stop watching, and on
+> an agent's Work tab, whose rows open GitHub. The bridge's watching, reports and routes are unchanged, and v1.16 apps
+> still call them. Step 32 rewrites this document; until then, treat the removed app behaviour described here as 1.x
+> only.
+
 ## Capability
 
 An agent in a Sesori session can hand a GitHub pull request to the bridge to watch. The bridge's `pr_monitor` tool

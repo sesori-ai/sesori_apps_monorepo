@@ -11,8 +11,8 @@ import "desktop_bridge_popover.dart";
 import "desktop_bridge_recovery_card.dart";
 import "desktop_window_drag_area.dart";
 
-/// Desktop navigation frame: Sesori, Search and Pull requests,
-/// above the computer and Settings.
+/// Desktop navigation frame: Sesori and Search, above the computer and
+/// Settings.
 class const DesktopSidebar({
   super.key,
 
@@ -26,7 +26,6 @@ class const DesktopSidebar({
   /// Opens Sesori's chat, the app's home.
   required final VoidCallback onOpenSesori,
   required final VoidCallback onOpenSearch,
-  required final VoidCallback onOpenPullRequests,
   required final VoidCallback onToggleCollapsed,
   required final ComputerSwitchCallback onSwitchComputer,
   required final VoidCallback onManageComputers,
@@ -64,7 +63,6 @@ class const DesktopSidebar({
               shortcut: defaultTargetPlatform == TargetPlatform.macOS ? "⌘K" : "Ctrl+K",
               onPressed: onOpenSearch,
             ),
-            _PullRequestsButton(onPressed: onOpenPullRequests),
             const Spacer(),
             _SidebarFooter(
               // Sesori's home explains a lost bridge itself, in the centre;
@@ -218,29 +216,6 @@ class const _SidebarComputerRow({
           builder: (context, close) => DesktopBridgePopover(close: close, onOpenSettings: onOpenBridgeSettings),
         ),
       ],
-    );
-  }
-}
-
-/// Always shown, so the sidebar never shifts; a muted count trails it while
-/// some watched pull requests wait for the user to merge them.
-class const _PullRequestsButton({required final VoidCallback onPressed}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final toMerge = context.select(
-      (PullRequestWatchListCubit cubit) => switch (cubit.state) {
-        PullRequestWatchListLoaded(:final toMergeCount) => toMergeCount,
-        PullRequestWatchListLoading() || PullRequestWatchListFailed() || PullRequestWatchListUnsupported() => 0,
-      },
-    );
-    return _SidebarButton(
-      key: const Key("desktop-sidebar-pull-requests"),
-      label: context.loc.pullRequestWatchesTitle,
-      icon: const Icon(TablerLight.git_pull_request, size: _navIconSize),
-      status: toMerge > 0 ? context.loc.pullRequestWatchesToMergeStatus(toMerge) : null,
-      shortcut: null,
-      trailing: PullRequestWatchesCountBadge(count: toMerge),
-      onPressed: onPressed,
     );
   }
 }

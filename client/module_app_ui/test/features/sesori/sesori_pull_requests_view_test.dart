@@ -37,6 +37,8 @@ SesoriPullRequest _pullRequest({
     status: status,
   ),
   owner: owner,
+  sessionId: "session-$number",
+  otherSessionIds: const [],
 );
 
 final _toMerge = _pullRequest(
@@ -71,7 +73,7 @@ AgentDetailState _agentPage({required List<SesoriPullRequest> pullRequests}) => 
 );
 
 void main() {
-  testWidgets("Pull requests groups them, tags each with who watches it, folds Merged and opens a row", (
+  testWidgets("Pull requests groups them, tags each with who watches it, folds Merged and opens a row's card", (
     tester,
   ) async {
     final cubit = _MockSesoriPullRequestsCubit();
@@ -110,8 +112,51 @@ void main() {
     await tester.tap(find.text("Show"));
     await tester.pumpAndSettle();
     await tester.tap(find.text("PR 4"));
+    await tester.pumpAndSettle();
+    expect(opened, isEmpty, reason: "a tab row opens its card, not GitHub");
+    expect(find.byKey(const Key("sesori-pull-request-auto-merge")), findsNothing, reason: "merged has no auto-merge");
 
+    await tester.tap(find.byKey(const Key("sesori-pull-request-open-on-github")));
     expect(opened, [Uri.parse("https://github.com/octo/site/pull/4")]);
+  });
+
+  testWidgets("the card's auto-merge and Stop watching say why when they fail", (tester) async {
+    final cubit = _MockSesoriPullRequestsCubit();
+    when(() => cubit.state).thenReturn(SesoriPullRequestsState.loaded(pullRequests: [_toMerge]));
+    when(() => cubit.setAutoMerge(pullRequest: _toMerge, enabled: true)).thenAnswer(
+      (_) async => const PullRequestWatchAutoMergeNotMerged(
+        reason: PullRequestMergeFailureReason.refused,
+        detail: "At least 1 approving review is required.",
+      ),
+    );
+    when(() => cubit.stop(pullRequest: _toMerge)).thenAnswer((_) async => false);
+    await tester.pumpWidget(
+      _app(
+        child: Scaffold(
+          body: BlocProvider<SesoriPullRequestsCubit>.value(
+            value: cubit,
+            child: SesoriPullRequestsView(openExternalLink: ({required url, required mode}) async => true),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text("PR 1"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key("sesori-pull-request-auto-merge")));
+    await tester.pumpAndSettle();
+    verify(() => cubit.setAutoMerge(pullRequest: _toMerge, enabled: true)).called(1);
+    expect(find.text("Could not merge the pull request"), findsOneWidget);
+    expect(find.text("At least 1 approving review is required."), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+
+    await tester.tap(find.byKey(const Key("sesori-pull-request-stop")));
+    await tester.pumpAndSettle();
+    verify(() => cubit.stop(pullRequest: _toMerge)).called(1);
+    expect(find.byKey(const Key("sesori-pull-request-stop")), findsNothing, reason: "the card closes");
+    expect(find.text("Could not stop watching the pull request. Reconnect and try again."), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 5));
   });
 
   testWidgets("a pull request whose group changes waits while the tab is touched, then slides there", (tester) async {

@@ -76,6 +76,7 @@ class const DesktopSesoriScreen({
         create: (_) => SesoriPullRequestsCubit(
           profileService: getIt<SesoriProfileService>(),
           agentsService: getIt<SesoriAgentsService>(),
+          sessionRepository: getIt<SessionRepository>(),
           connectionService: getIt<ConnectionService>(),
         ),
       ),
