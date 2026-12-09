@@ -3,8 +3,8 @@
 /// A field on `bg-surface-3` with an optional external label above it —
 /// unlike Material's floating label, the label never moves into the border, so
 /// the field keeps a constant height whether or not it holds text. A one-line
-/// field is a pill under a finger; under a pointer, and whenever it takes more
-/// than one line, it is a rounded rectangle, like the buttons beside it.
+/// field is a pill everywhere; a field that takes more than one line is a
+/// rounded rectangle, like the buttons beside it.
 library;
 
 import "package:flutter/services.dart";
