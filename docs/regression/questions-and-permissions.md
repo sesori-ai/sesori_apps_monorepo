@@ -430,7 +430,8 @@ for a sub-agent's page.
   again.", so a page settled meanwhile turns read-only without flashing the
   failure first; when that lookup finds the page changed, the failure
   line also says so ("Couldn't send your answers, and this page was
-  updated. Check them before you send."). A submit or reject refused because the
+  updated. Check them before you send." or "Couldn't reject the page, and it
+  was updated. Check it before you try again."). A submit or reject refused because the
   page settled, whose lookup can't yet say how, reads "Closed on another
   device" until a reconnect finds the true outcome. An open page also looks
   itself up again after a reconnect.
