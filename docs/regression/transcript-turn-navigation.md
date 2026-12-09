@@ -53,9 +53,13 @@ stored or sent to the bridge.
   in as the scroll continues, while the rest of its bubble scrolls on above the
   pin line. A reversed scroll retraces every step. A
   soft page-coloured halo shows only while rows slide under the compacted
-  bubble, and the pin line never clips it. Under a pointer the pin compacts
+  bubble, and the pin line never clips it. With it, a band of the page's
+  colour spans the pin's whole row, so the rows sliding under the pin never
+  show beside the bubble: it covers exactly the pin's height and the rows fade
+  into it over 24 px above and below, with no hard edge cutting a line, and it
+  comes and goes with the halo. Under a pointer the pin compacts
   to the same three lines, an attached image included, and keeps the same
-  halo; the rows also fade out over the top edge's first 10 pixels, where the
+  halo and band; the rows also fade out over the top edge's first 10 pixels, where the
   desktop header cuts them. The next user message, never an
   answer or automation, pushes the pinned one up and out, step for step with
   the scroll. A move too far for the next pin to be ready holds the last pin
@@ -280,12 +284,14 @@ Touch and trackpad cases run per platform (iOS, Android, macOS).
     leaving only at the screen's edges;
   - taking over exactly where it covers its bubble, its halo unclipped by the
     pin line;
+  - once compacted, its full-width band of the page's colour hiding the rows
+    beside the bubble, with 24 px fades above and below;
   - compacted to three lines at a narrow width and at a large text scale, while
     a short prompt pins whole;
   - under a pointer in 620 and 960 px columns, a prompt with an image compacted
     to three lines;
-  - under a pointer in 620 and 960 px columns, the pin's halo painted over the
-    top edge's 10-pixel fade;
+  - under a pointer in 620 and 960 px columns, the pin's band and halo painted
+    over the top edge's 10-pixel fade;
   - hidden before the first prompt;
   - held through far moves and runs of them, painted every frame, with one
     bubble per message and none hidden on screen without its pin;
@@ -396,8 +402,9 @@ On the release-target phone and on macOS, on a session of three or more pages:
 - The pinned message through short and long prompts and steers, both ways, with
   no lag, pop or jump: compacting and pushed out by the next user message step
   for step with the scroll, a pasted prompt taller than the screen read to its
-  last line before its end pins, its halo only over sliding rows, and gliding
-  back on a tap on the bubble.
+  last line before its end pins, its halo and band only over sliding rows, no
+  row words showing beside the pinned bubble, and gliding back on a tap on the
+  bubble.
 - The Prompts screen from the phone bar and the macOS toolbar: opening on the
   prompt being read with no visible scroll, its numbers matching the prompts'
   places in the session after paging back to the start, and a tap landing an
@@ -475,9 +482,10 @@ answer, and on a trackpad while text streams.
   takes over, compacts a prompt of three lines or fewer, grows taller than its
   bubble or shorter than three lines, shows its halo while nothing slides under
   it or has it clipped at the pin line, or a tap beside the bubble jumps. Under
-  a pointer the pin shrinks to one line, so an attached image shows as a strip,
-  or a full-width band with a hard edge replaces the halo and cuts a line of
-  text below the bubble.
+  a pointer the pin shrinks to one line, so an attached image shows as a strip.
+  Row words show beside a compacted pin, or its band has a hard edge that cuts
+  a line of text above or below the bubble, replaces the halo, or shows while
+  nothing slides under the pin.
 - A tap on the pinned bubble jumps instead of gliding, or glides under reduced
   motion; the pinned bubble fetches a remote image, or a press on a control
   in it acts instead of gliding; a scroll that pins a long pasted prompt

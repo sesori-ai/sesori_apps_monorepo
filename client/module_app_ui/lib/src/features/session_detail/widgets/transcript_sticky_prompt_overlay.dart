@@ -836,6 +836,9 @@ class RenderTranscriptStickyPrompts({
   void paint(PaintingContext context, Offset offset) {
     final pinned = _layout.pinned;
     if (fadesTopEdge) _paintTopEdge(canvas: context.canvas, offset: offset);
+    for (final pin in pinned) {
+      _paintBand(canvas: context.canvas, offset: offset, pin: pin);
+    }
     while (_clipLayers.length < pinned.length) {
       _clipLayers.add(LayerHandle<ClipRRectLayer>());
     }
@@ -888,6 +891,32 @@ class RenderTranscriptStickyPrompts({
           colors: [_haloColor, _haloColor.withValues(alpha: 0)],
         ).createShader(edge),
     );
+  }
+
+  /// How far the rows fade into a pin's band, above and below it.
+  static const double _bandFade = 24;
+
+  /// A surface of the page's background across [pin]'s whole row, under the
+  /// pins and their halos, so the rows sliding under a pinned bubble never
+  /// show beside it. It comes and goes with the pin's halo, and the rows fade
+  /// into it over [_bandFade] at its edges.
+  void _paintBand({required Canvas canvas, required Offset offset, required TranscriptPinnedPrompt pin}) {
+    if (pin.elevation <= 0) return;
+    final color = _haloColor.withValues(alpha: _haloColor.a * pin.elevation);
+    final clear = color.withValues(alpha: 0);
+    final band = Rect.fromLTWH(0, pin.top, size.width, pin.height).shift(offset);
+    final above = Rect.fromLTRB(band.left, band.top - _bandFade, band.right, band.top);
+    final below = Rect.fromLTRB(band.left, band.bottom, band.right, band.bottom + _bandFade);
+    Paint fade({required Rect rect, required List<Color> colors}) => Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: colors,
+      ).createShader(rect);
+    canvas
+      ..drawRect(above, fade(rect: above, colors: [clear, color]))
+      ..drawRect(band, Paint()..color = color)
+      ..drawRect(below, fade(rect: below, colors: [color, clear]));
   }
 
   /// Paints [pin]'s bubble and [child] in it, crossfading from [leaving]'s

@@ -6406,6 +6406,25 @@ void main() {
       debugDisableShadows = true;
     });
 
+    testWidgets("hides the rows beside the compacted pin under a band of the page", (tester) async {
+      await _pumpTurns(tester, messages: tallTurns);
+      await _scrollRowTo(tester, rowId: "a6-1", top: _topInset - 100);
+
+      final pin = pinOf(tester, "u6") ?? fail("u6 is not pinned");
+      expect(pin.elevation, 1);
+      final width = pins(tester).size.width;
+      // Across the whole row, under the bubble and its halo, with the rows
+      // fading into it above and below.
+      expect(
+        pins(tester),
+        paints
+          ..rect(rect: Rect.fromLTRB(0, pin.top - 24, width, pin.top))
+          ..rect(rect: Rect.fromLTWH(0, pin.top, width, pin.height))
+          ..rect(rect: Rect.fromLTRB(0, pin.top + pin.height, width, pin.top + pin.height + 24))
+          ..rrect(),
+      );
+    });
+
     testWidgets("compacts a long prompt to a three-line bubble", (tester) async {
       await _pumpTurns(tester, messages: tallTurns);
       await _scrollRowTo(tester, rowId: "a6-1", top: _topInset - 100);
@@ -6472,12 +6491,15 @@ void main() {
             pinnedBubble(tester, "u6"),
             const Radius.circular(UserMessageBubble.radius),
           ).inflate(14);
-          // The rows fade out at the top edge, then the halo lifts the bubble
-          // off them, rather than a band hiding the rows across the column.
+          // The rows fade out at the top edge, then into the pin's soft-edged
+          // band, and the halo lifts the bubble off them.
           expect(
             pins(tester),
             paints
               ..rect(rect: Rect.fromLTWH(0, 0, width, 10))
+              ..rect(rect: Rect.fromLTRB(0, pin.top - 24, width, pin.top))
+              ..rect(rect: Rect.fromLTWH(0, pin.top, width, pin.height))
+              ..rect(rect: Rect.fromLTRB(0, pin.top + pin.height, width, pin.top + pin.height + 24))
               ..rrect(rrect: halo),
           );
           debugDisableShadows = true;

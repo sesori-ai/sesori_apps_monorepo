@@ -1113,13 +1113,18 @@ defaults and queued client sends coherent.
   only the current popup route. It never turns Escape into ordinary page Back,
   and a closer surface-specific handler such as the image viewer wins.
 - Transcript content scrolling behind the top navigation dissolves into a strong
-  surface-colour fade. Behind the floating composer controls, each control (tasks
-  bar, composer, notices) carries a page-coloured halo painted in one shared
-  layer beneath them all, so neighbouring halos merge, no halo covers another
-  control, and the composer's halo runs on to the window bottom. The pill row
-  shares one halo, so no words show between pills: as wide as the pills on
-  desktop, where they hug their labels, and the full strip on touch. Titles and
-  controls stay visually separate and screenshot-readable without text collisions.
+  surface-colour fade. The floating composer controls (needs-you cards, notices,
+  the edit banner, the pickers row, tasks bar and composer) stand on one opaque
+  page-coloured surface spanning the pane's whole width, from the top of the
+  topmost control to the window bottom, and the transcript fades into it over the
+  16 px above it. So no transcript words show beside, between or behind them, in
+  Sesori's chat and on a session page alike, on a phone and on desktop. At rest the
+  newest row ends above that surface. Presses on the surface never reach the
+  hidden transcript; the fade above it takes none. Each control also carries a
+  page-coloured halo painted in one shared layer above the surface and beneath
+  them all, so neighbouring halos merge, no halo covers another control, and the
+  composer's halo runs on to the window bottom. Titles and controls stay visually
+  separate and screenshot-readable without text collisions.
 - When the software keyboard opens, interactive content resizes above it while
   the page surface remains painted underneath it. Rounded or translucent iOS
   keyboards never reveal a black route or platform background around their edges.
@@ -1401,8 +1406,10 @@ and require authoritative lifecycle plus plugin settlement before claiming pass.
   running session as if they were user activity.
 - Scrolled transcript text collides with the navigation title or a floating
   composer control, or stays clearly legible where it passes under the fade or a
-  control's halo; a halo paints over a neighbouring control; or a halo lags
-  behind its control as it moves, resizes, or fades.
+  control's halo; transcript words show beside, between or behind the edit
+  banner, the pickers row or any other floating control; a halo paints over a
+  neighbouring control; or a halo lags behind its control as it moves, resizes,
+  or fades.
 - A live append or streaming update moves a detached viewport, an outgoing
   prompt blanks or duplicates during its sending-to-sent transition, keyboard
   and composer insets obscure newest content, or the keyboard reveals a black
