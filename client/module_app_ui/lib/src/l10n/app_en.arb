@@ -3608,6 +3608,7 @@
   "questionPageSubmitFailed": "Couldn't send your answers. Try again.",
   "questionPageDismissFailed": "Couldn't dismiss the page. Try again.",
   "questionPageUnknownResult": "Sesori didn't understand the reply. Update the app and try again.",
+  "questionPageChanged": "Sesori changed this page while you had it open. Check your answers and send again.",
   "questionPageImageUnavailable": "Image unavailable",
   "sesoriHomeTitle": "Sesori · {profile}",
   "@sesoriHomeTitle": {"description": "Header of Sesori's home. 'Sesori' is the product name; the placeholder is the open profile's name.", "placeholders": {"profile": {"type": "String"}}},

@@ -75,7 +75,12 @@ class InboxCubit({
         note: null,
       ),
     ];
-    final response = await _inboxRepository.submitPage(pageId: pageId, answers: answers, note: null);
+    final response = await _inboxRepository.submitPage(
+      pageId: pageId,
+      revision: page.updatedAt,
+      answers: answers,
+      note: null,
+    );
     if (isClosed) return;
     switch (response) {
       case SuccessResponse(data: PageSubmitAccepted()):
@@ -105,6 +110,10 @@ class InboxCubit({
             quickAnswers: _without(map: loaded.quickAnswers, id: pageId),
           ),
         );
+      // Sesori changed the page since it was shown: the load below shows the new one.
+      case SuccessResponse(data: PageSubmitChanged()):
+        logw("Sesori's page $pageId changed before the one-tap answer reached it");
+        _fail(pageId: pageId, optionId: optionId);
       case SuccessResponse(data: PageSubmitInvalid() || PageSubmitUnknown()):
         logw("Sesori's page $pageId refused the one-tap answer: ${response.data}");
         _fail(pageId: pageId, optionId: optionId);

@@ -218,6 +218,7 @@ Map<String, dynamic> _$OpenInboxPageRequestToJson(
 _SubmitInboxPageRequest _$SubmitInboxPageRequestFromJson(Map json) =>
     _SubmitInboxPageRequest(
       pageId: json['pageId'] as String,
+      revision: (json['revision'] as num?)?.toInt(),
       answers: (json['answers'] as List<dynamic>)
           .map((e) => PageAnswer.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList(),
@@ -228,6 +229,7 @@ Map<String, dynamic> _$SubmitInboxPageRequestToJson(
   _SubmitInboxPageRequest instance,
 ) => <String, dynamic>{
   'pageId': instance.pageId,
+  'revision': ?instance.revision,
   'answers': instance.answers.map((e) => e.toJson()).toList(),
   'note': ?instance.note,
 };

@@ -9,8 +9,9 @@ import "page_answer_text_builder.dart";
 /// question pages or settled To-dos: one notice for everything it has not heard yet.
 class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text}) {
   static const String _intro =
-      "The user answered in the inbox. Every answer is for you. An item tagged “for” an agent was filed for that "
-      "agent: pass on what it needs with message_agent, because text you only write in your reply reaches no agent.";
+      "The user acted on items in the inbox. Everything here is for you. An item tagged “for” an agent was filed "
+      "for that agent: pass on what it needs with message_agent, because text you only write in your reply reaches "
+      "no agent.";
 
   /// [pages] the user answered or rejected and [todos] the user settled, each oldest
   /// first. [agentNames] maps the ids of the profile's agents to their names,
@@ -87,7 +88,7 @@ class const InboxAnswerNoticeBuilder({required final PageAnswerTextBuilder _text
           },
         for (final (:todo, :note) in cantDo)
           "${todoItem(todo: todo)}: the user can't do it: ${_text.userText(text: note)}",
-        "Act on the answers, and acknowledge them in one short line.",
+        "Act on each item as its line says, and acknowledge them in one short line.",
       ].join("\n"),
       reference: null,
       detail: SesoriNotice.pagesAnswered(

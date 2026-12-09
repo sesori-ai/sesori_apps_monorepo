@@ -40,15 +40,16 @@ const _page = PendingPage(
   ],
 );
 
-SesoriInboxPage _entry({required int? openedAt, required SesoriInboxPageState state}) => SesoriInboxPage(
-  page: _page,
-  priority: SesoriInboxPriority.normal,
-  forAgent: null,
-  createdAt: 1,
-  openedAt: openedAt,
-  updatedAt: null,
-  state: state,
-);
+SesoriInboxPage _entry({required int? openedAt, required SesoriInboxPageState state, int? updatedAt}) =>
+    SesoriInboxPage(
+      page: _page,
+      priority: SesoriInboxPriority.normal,
+      forAgent: null,
+      createdAt: 1,
+      openedAt: openedAt,
+      updatedAt: updatedAt,
+      state: state,
+    );
 
 void main() {
   late _MockInboxRepository repository;
@@ -139,10 +140,13 @@ void main() {
     await expectLater(source.lookup(), throwsA(isA<ApiError>()));
   });
 
-  test("sends only the answered questions, in page order, with the note", () async {
+  test("sends only the answered questions, in page order, with the note and the version shown", () async {
+    inboxHas(pages: [_entry(openedAt: 2, updatedAt: 7, state: const SesoriInboxPageState.pending())]);
+    await source.lookup();
     when(
       () => repository.submitPage(
         pageId: "page",
+        revision: 7,
         answers: any(named: "answers"),
         note: "Soon",
       ),
@@ -153,6 +157,7 @@ void main() {
     final answers = verify(
       () => repository.submitPage(
         pageId: "page",
+        revision: 7,
         answers: captureAny(named: "answers"),
         note: "Soon",
       ),

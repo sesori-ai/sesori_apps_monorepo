@@ -941,6 +941,10 @@ PageSubmitResult _$PageSubmitResultFromJson(
           return PageSubmitInvalid.fromJson(
             json
           );
+                case 'changed':
+          return PageSubmitChanged.fromJson(
+            json
+          );
         
           default:
             return PageSubmitUnknown.fromJson(
@@ -1116,6 +1120,41 @@ bool operator ==(Object other) {
 int get hashCode {
     return Object.hash(runtimeType,const DeepCollectionEquality().hash(_questionIds));
 }
+
+
+
+}
+
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class PageSubmitChanged implements PageSubmitResult {
+  const PageSubmitChanged({ String? $type}): $type = $type ?? 'changed';
+  factory PageSubmitChanged.fromJson(Map<String, dynamic> json) => _$PageSubmitChangedFromJson(json);
+
+
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+
+@override
+Map<String, dynamic> toJson() {
+  return _$PageSubmitChangedToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PageSubmitChanged);
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => runtimeType.hashCode;
 
 
 

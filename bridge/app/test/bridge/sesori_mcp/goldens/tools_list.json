@@ -1981,7 +1981,8 @@
           "reason": {
             "type": "string",
             "minLength": 1,
-            "description": "Shown to the user, up to 200 characters: one short line on why the page is withdrawn."
+            "maxLength": 200,
+            "description": "Shown to the user: one short line on why the page is withdrawn."
           }
         },
         "required": [

@@ -147,21 +147,29 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
     });
   }
 
-  /// Answers the pending page [id] and returns it. Null when the page is
-  /// missing or already settled, so of concurrent settles only one wins.
+  /// Answers the pending page [id] while its content is still at [revision],
+  /// the [QuestionPage.updatedAt] the user answered, and returns it. Null when
+  /// the page is missing, already settled or changed since, so of concurrent
+  /// settles only one wins and answers never land on content the user did
+  /// not see.
   Future<QuestionPage?> answer({
     required String id,
+    required DateTime? revision,
     required List<PageAnswer> answers,
     required String? note,
-  }) => _settle(
-    id: id,
-    status: SesoriQuestionPageStatus.answered,
-    outcome: QuestionPageAnswers(answers: answers, note: note).toJson(),
-    toldSesori: false,
-  );
+  }) async {
+    final row = await _dao.answerPendingAt(
+      id: id,
+      revision: revision?.millisecondsSinceEpoch,
+      outcomeJson: jsonEncode(QuestionPageAnswers(answers: answers, note: note).toJson()),
+      settledAt: _clock.now().millisecondsSinceEpoch,
+    );
+    return row == null ? null : _fromRow(row: row);
+  }
 
   /// Withdraws the pending page [id] for [reason], as Sesori asked. Sesori
-  /// needs no telling, so the page is stamped as told. Null like [answer].
+  /// needs no telling, so the page is stamped as told. Null when the page is
+  /// missing or already settled.
   Future<QuestionPage?> withdraw({required String id, required String reason}) => _settle(
     id: id,
     status: SesoriQuestionPageStatus.withdrawn,
@@ -169,7 +177,8 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
     toldSesori: true,
   );
 
-  /// The user rejected the whole pending page [id]. Null like [answer].
+  /// The user rejected the whole pending page [id]. Null when the page is
+  /// missing or already settled.
   Future<QuestionPage?> reject({required String id, required String? note}) => _settle(
     id: id,
     status: SesoriQuestionPageStatus.rejected,

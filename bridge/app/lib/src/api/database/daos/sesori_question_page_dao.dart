@@ -105,17 +105,56 @@ class SesoriQuestionPageDao({required AppDatabase database})
     return written == 1;
   }
 
-  /// Moves page [id] from pending to [status] in one statement. Returns the
-  /// updated row, or null when no pending page has that id.
+  /// Moves page [id] from pending to answered in one statement, only while
+  /// its content is still at [revision] (its `updatedAt`, null for never
+  /// updated). Returns the updated row, or null when it did not.
+  Future<SesoriQuestionPageDto?> answerPendingAt({
+    required String id,
+    required int? revision,
+    required String outcomeJson,
+    required int settledAt,
+  }) => _settlePendingWhere(
+    id: id,
+    status: SesoriQuestionPageStatus.answered,
+    outcomeJson: outcomeJson,
+    settledAt: settledAt,
+    notifiedAt: null,
+    atRevision: (row) => switch (revision) {
+      final revision? => row.updatedAt.equals(revision),
+      null => row.updatedAt.isNull(),
+    },
+  );
+
+  /// Moves page [id] from pending to [status] in one statement, whatever its
+  /// content. Returns the updated row, or null when no pending page has
+  /// that id.
   Future<SesoriQuestionPageDto?> settlePending({
     required String id,
     required SesoriQuestionPageStatus status,
     required String outcomeJson,
     required int settledAt,
     required int? notifiedAt,
+  }) => _settlePendingWhere(
+    id: id,
+    status: status,
+    outcomeJson: outcomeJson,
+    settledAt: settledAt,
+    notifiedAt: notifiedAt,
+    atRevision: (row) => const Constant(true),
+  );
+
+  Future<SesoriQuestionPageDto?> _settlePendingWhere({
+    required String id,
+    required SesoriQuestionPageStatus status,
+    required String outcomeJson,
+    required int settledAt,
+    required int? notifiedAt,
+    required Expression<bool> Function($SesoriQuestionPagesTableTable row) atRevision,
   }) async {
     final statement = update(sesoriQuestionPagesTable)
-      ..where((row) => row.id.equals(id) & row.status.equalsValue(SesoriQuestionPageStatus.pending));
+      ..where(
+        (row) => row.id.equals(id) & row.status.equalsValue(SesoriQuestionPageStatus.pending) & atRevision(row),
+      );
     final rows = await statement.writeReturning(
       SesoriQuestionPagesTableCompanion(
         status: Value(status),

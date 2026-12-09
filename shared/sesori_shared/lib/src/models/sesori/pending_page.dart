@@ -146,6 +146,10 @@ sealed class PageSubmitResult with _$PageSubmitResult {
   const factory alreadySettled() = PageSubmitAlreadySettled;
   const factory invalid({required List<String> questionIds}) = PageSubmitInvalid;
 
+  /// Sesori changed an inbox page after the user loaded it, so the answers
+  /// were not applied: load the page again and resubmit.
+  const factory changed() = PageSubmitChanged;
+
   factory fromJson(Map<String, dynamic> json) => _$PageSubmitResultFromJson(json);
 }
 

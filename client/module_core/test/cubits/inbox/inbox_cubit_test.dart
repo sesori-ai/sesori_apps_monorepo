@@ -237,6 +237,7 @@ void main() {
       when(
         () => inboxRepository.submitPage(
           pageId: "normal-old",
+          revision: null,
           answers: any(named: "answers"),
           note: null,
         ),
@@ -257,6 +258,7 @@ void main() {
       final answers = verify(
         () => inboxRepository.submitPage(
           pageId: "normal-old",
+          revision: null,
           answers: captureAny(named: "answers"),
           note: null,
         ),
@@ -274,6 +276,7 @@ void main() {
       when(
         () => inboxRepository.submitPage(
           pageId: any(named: "pageId"),
+          revision: any(named: "revision"),
           answers: any(named: "answers"),
           note: null,
         ),

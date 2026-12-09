@@ -1,5 +1,6 @@
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolDefinition;
 
+import "../../../../services/inbox_service.dart";
 import "../pages/page_tool.dart";
 
 /// The tools Sesori's orchestrator files questions and To-dos for the user
@@ -104,7 +105,8 @@ enum InboxTool({
         "reason": {
           "type": "string",
           "minLength": 1,
-          "description": "Shown to the user, up to 200 characters: one short line on why the page is withdrawn.",
+          "maxLength": InboxService.maxWithdrawReasonLength,
+          "description": "Shown to the user: one short line on why the page is withdrawn.",
         },
       },
       "required": ["page_id", "reason"],

@@ -5350,6 +5350,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get questionPageUnknownResult => 'Sesori didn\'t understand the reply. Update the app and try again.';
 
   @override
+  String get questionPageChanged =>
+      'Sesori changed this page while you had it open. Check your answers and send again.';
+
+  @override
   String get questionPageImageUnavailable => 'Image unavailable';
 
   @override

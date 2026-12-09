@@ -213,11 +213,16 @@ class InboxService({
       rethrow;
     }
     if (updated == null) {
-      // The user settled the page while its images were copied.
+      // The user settled the page while its images were copied; the stored
+      // page keeps its own images.
       await _pageDrafts.discard(composed: composed);
       throw const InboxRefusedException(reason: InboxRefusal.pageSettled);
     }
+    // The new content has its own copies; the replaced content's are unused.
+    await _pageDrafts.discardStored(sections: page.page.sections);
     Log.i("Sesori updated question page $pageId");
+    // Count listeners also reload open inboxes, which then show the new content.
+    await _emitCounts(profileId: updated.profileId);
     return InboxPageWritten(page: updated);
   }
 
@@ -300,24 +305,36 @@ class InboxService({
     return true;
   }
 
-  /// The user submitted page [pageId]. Unlike an agent's page, required
-  /// questions may be left unanswered. Null when there is no such page.
+  /// The user submitted page [pageId] as they saw it at [revision], its
+  /// `updatedAt`. Unlike an agent's page, required questions may be left
+  /// unanswered. A page Sesori updated since is refused as changed, so answers
+  /// never apply to content the user did not see. Null when there is no such
+  /// page.
   Future<PageSubmitResult?> submitPage({
     required String pageId,
+    required int? revision,
     required List<PageAnswer> answers,
     required String? note,
   }) async {
     final page = await _pages.find(id: pageId);
     if (page == null) return null;
     if (page.state is! QuestionPagePending) return const PageSubmitAlreadySettled();
+    if (page.updatedAt?.millisecondsSinceEpoch != revision) return const PageSubmitChanged();
     final invalid = _validator.invalidQuestionIds(
       page: page.page,
       answers: answers,
       required: RequiredAnswers.optional,
     );
     if (invalid.isNotEmpty) return PageSubmitInvalid(questionIds: invalid);
-    final answered = await _pages.answer(id: pageId, answers: answers, note: note);
-    if (answered == null) return const PageSubmitAlreadySettled();
+    // Settles only at the revision validated above, so a concurrent update
+    // or settle makes this write miss instead of mixing two revisions.
+    final answered = await _pages.answer(id: pageId, revision: page.updatedAt, answers: answers, note: note);
+    if (answered == null) {
+      return switch (await _pages.find(id: pageId)) {
+        QuestionPage(state: QuestionPagePending()) => const PageSubmitChanged(),
+        _ => const PageSubmitAlreadySettled(),
+      };
+    }
     Log.i("Question page $pageId was answered");
     await _emitCounts(profileId: answered.profileId);
     // The notice may wait for Sesori's turn to end; the submit does not.

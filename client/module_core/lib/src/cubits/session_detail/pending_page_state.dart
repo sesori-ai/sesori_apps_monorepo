@@ -77,3 +77,7 @@ final class const PageFeedbackFailed({required final PageAction action, required
 
 /// The bridge answered the submit in a shape this app doesn't know.
 final class const PageFeedbackUnknownResult() extends PageFeedback;
+
+/// Sesori changed the page after it was shown, so the answers were not
+/// sent; the page now shows the new version.
+final class const PageFeedbackChanged() extends PageFeedback;

@@ -1555,7 +1555,10 @@ as String,
 /// @nodoc
 mixin _$SubmitInboxPageRequest {
 
- String get pageId; List<PageAnswer> get answers; String? get note;
+ String get pageId;/// The page's `updatedAt` as the user saw it, null for a page never
+/// updated. A page Sesori has updated since answers
+/// [PageSubmitResult.changed], so answers apply only to what the user saw.
+ int? get revision; List<PageAnswer> get answers; String? get note;
 /// Create a copy of SubmitInboxPageRequest
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1569,20 +1572,20 @@ $SubmitInboxPageRequestCopyWith<SubmitInboxPageRequest> get copyWith => _$Submit
 @override
 bool operator ==(Object other) {
   final _this = this as SubmitInboxPageRequest;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SubmitInboxPageRequest&&(identical(other.pageId, _this.pageId) || other.pageId == _this.pageId)&&const DeepCollectionEquality().equals(other.answers, _this.answers)&&(identical(other.note, _this.note) || other.note == _this.note));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SubmitInboxPageRequest&&(identical(other.pageId, _this.pageId) || other.pageId == _this.pageId)&&(identical(other.revision, _this.revision) || other.revision == _this.revision)&&const DeepCollectionEquality().equals(other.answers, _this.answers)&&(identical(other.note, _this.note) || other.note == _this.note));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as SubmitInboxPageRequest;
-  return Object.hash(runtimeType,_this.pageId,const DeepCollectionEquality().hash(_this.answers),_this.note);
+  return Object.hash(runtimeType,_this.pageId,_this.revision,const DeepCollectionEquality().hash(_this.answers),_this.note);
 }
 
 @override
 String toString() {
   final _this = this as SubmitInboxPageRequest;
-  return 'SubmitInboxPageRequest(pageId: ${_this.pageId}, answers: ${_this.answers}, note: ${_this.note})';
+  return 'SubmitInboxPageRequest(pageId: ${_this.pageId}, revision: ${_this.revision}, answers: ${_this.answers}, note: ${_this.note})';
 }
 
 
@@ -1593,7 +1596,7 @@ abstract mixin class $SubmitInboxPageRequestCopyWith<$Res>  {
   factory $SubmitInboxPageRequestCopyWith(SubmitInboxPageRequest value, $Res Function(SubmitInboxPageRequest) _then) = _$SubmitInboxPageRequestCopyWithImpl;
 @useResult
 $Res call({
- String pageId, List<PageAnswer> answers, String? note
+ String pageId, int? revision, List<PageAnswer> answers, String? note
 });
 
 
@@ -1610,10 +1613,11 @@ class _$SubmitInboxPageRequestCopyWithImpl<$Res>
 
 /// Create a copy of SubmitInboxPageRequest
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? pageId = null,Object? answers = null,Object? note = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? pageId = null,Object? revision = freezed,Object? answers = null,Object? note = freezed,}) {
   return _then(SubmitInboxPageRequest(
 pageId: null == pageId ? _self.pageId : pageId // ignore: cast_nullable_to_non_nullable
-as String,answers: null == answers ? _self.answers : answers // ignore: cast_nullable_to_non_nullable
+as String,revision: freezed == revision ? _self.revision : revision // ignore: cast_nullable_to_non_nullable
+as int?,answers: null == answers ? _self.answers : answers // ignore: cast_nullable_to_non_nullable
 as List<PageAnswer>,note: freezed == note ? _self.note : note // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
@@ -1627,10 +1631,14 @@ as String?,
 @JsonSerializable()
 
 class _SubmitInboxPageRequest implements SubmitInboxPageRequest {
-  const _SubmitInboxPageRequest({required this.pageId, required  List<PageAnswer> answers, required this.note}): _answers = answers;
+  const _SubmitInboxPageRequest({required this.pageId, required this.revision, required  List<PageAnswer> answers, required this.note}): _answers = answers;
   factory _SubmitInboxPageRequest.fromJson(Map<String, dynamic> json) => _$SubmitInboxPageRequestFromJson(json);
 
 @override final  String pageId;
+/// The page's `updatedAt` as the user saw it, null for a page never
+/// updated. A page Sesori has updated since answers
+/// [PageSubmitResult.changed], so answers apply only to what the user saw.
+@override final  int? revision;
  final  List<PageAnswer> _answers;
 @override List<PageAnswer> get answers {
   if (_answers is EqualUnmodifiableListView) return _answers;
@@ -1653,18 +1661,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SubmitInboxPageRequest&&(identical(other.pageId, pageId) || other.pageId == pageId)&&const DeepCollectionEquality().equals(other.answers, _answers)&&(identical(other.note, note) || other.note == note));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SubmitInboxPageRequest&&(identical(other.pageId, pageId) || other.pageId == pageId)&&(identical(other.revision, revision) || other.revision == revision)&&const DeepCollectionEquality().equals(other.answers, _answers)&&(identical(other.note, note) || other.note == note));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,pageId,const DeepCollectionEquality().hash(_answers),note);
+    return Object.hash(runtimeType,pageId,revision,const DeepCollectionEquality().hash(_answers),note);
 }
 
 @override
 String toString() {
-    return 'SubmitInboxPageRequest(pageId: $pageId, answers: $answers, note: $note)';
+    return 'SubmitInboxPageRequest(pageId: $pageId, revision: $revision, answers: $answers, note: $note)';
 }
 
 
@@ -1675,7 +1683,7 @@ abstract mixin class _$SubmitInboxPageRequestCopyWith<$Res> implements $SubmitIn
   factory _$SubmitInboxPageRequestCopyWith(_SubmitInboxPageRequest value, $Res Function(_SubmitInboxPageRequest) _then) = __$SubmitInboxPageRequestCopyWithImpl;
 @override @useResult
 $Res call({
- String pageId, List<PageAnswer> answers, String? note
+ String pageId, int? revision, List<PageAnswer> answers, String? note
 });
 
 
@@ -1692,10 +1700,11 @@ class __$SubmitInboxPageRequestCopyWithImpl<$Res>
 
 /// Create a copy of SubmitInboxPageRequest
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? pageId = null,Object? answers = null,Object? note = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? pageId = null,Object? revision = freezed,Object? answers = null,Object? note = freezed,}) {
   return _then(_SubmitInboxPageRequest(
 pageId: null == pageId ? _self.pageId : pageId // ignore: cast_nullable_to_non_nullable
-as String,answers: null == answers ? _self._answers : answers // ignore: cast_nullable_to_non_nullable
+as String,revision: freezed == revision ? _self.revision : revision // ignore: cast_nullable_to_non_nullable
+as int?,answers: null == answers ? _self._answers : answers // ignore: cast_nullable_to_non_nullable
 as List<PageAnswer>,note: freezed == note ? _self.note : note // ignore: cast_nullable_to_non_nullable
 as String?,
   ));

@@ -29,13 +29,15 @@ class InboxRepository({required final InboxApi _api, required final ConnectionSe
   Future<ApiResponse<SuccessEmptyResponse>> openPage({required String pageId}) =>
       _api.openPage(request: OpenInboxPageRequest(pageId: pageId));
 
-  /// The user's answers to page [pageId]; some may be missing.
+  /// The user's answers to page [pageId] as of [revision], the page's
+  /// `updatedAt` when the user loaded it; some answers may be missing.
   Future<ApiResponse<PageSubmitResult>> submitPage({
     required String pageId,
+    required int? revision,
     required List<PageAnswer> answers,
     required String? note,
   }) => _api.submitPage(
-    request: SubmitInboxPageRequest(pageId: pageId, answers: answers, note: note),
+    request: SubmitInboxPageRequest(pageId: pageId, revision: revision, answers: answers, note: note),
   );
 
   Future<ApiResponse<TodoSettleResult>> settleTodo({required String todoId, required SesoriTodoOutcome outcome}) =>

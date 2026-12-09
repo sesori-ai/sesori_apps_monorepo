@@ -240,6 +240,12 @@ Map<String, dynamic> _$PageSubmitInvalidToJson(PageSubmitInvalid instance) =>
       'type': instance.$type,
     };
 
+PageSubmitChanged _$PageSubmitChangedFromJson(Map json) =>
+    PageSubmitChanged($type: json['type'] as String?);
+
+Map<String, dynamic> _$PageSubmitChangedToJson(PageSubmitChanged instance) =>
+    <String, dynamic>{'type': instance.$type};
+
 _PageLookupRequest _$PageLookupRequestFromJson(Map json) => _PageLookupRequest(
   sessionId: json['sessionId'] as String,
   requestId: json['requestId'] as String,

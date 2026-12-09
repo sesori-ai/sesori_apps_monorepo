@@ -252,6 +252,31 @@ void main() {
     expect(reportedEvents(), 0);
   });
 
+  test("a page changed since it was shown loads the new version and keeps the draft", () async {
+    submitAnswers(const PageSubmitResult.changed());
+    final cubit = create();
+    await editing(cubit);
+    answerAll(cubit);
+    lookupAnswers(
+      PageLookupResponse.pending(
+        page: PendingPage(
+          id: page.id,
+          sessionId: page.sessionId,
+          displaySessionId: page.displaySessionId,
+          title: "Revised",
+          intro: page.intro,
+          sections: page.sections,
+        ),
+      ),
+    );
+    await cubit.submit();
+    final state = cubit.state as PageEditing;
+    expect(state.feedback, isA<PageFeedbackChanged>());
+    expect(state.page.title, "Revised");
+    expect(state.draft.note, "Thanks");
+    expect(drafts.get(requestId: page.id), isNotNull);
+  });
+
   test("a failed submit keeps the draft editable with the failure", () async {
     when(() => repository.submitPage(request: any(named: "request")))
         .thenAnswer((_) async => ApiResponse.error(ApiError.generic()));

@@ -3,6 +3,7 @@ import "dart:convert";
 import "dart:io";
 
 import "package:clock/clock.dart";
+import "package:image/image.dart" as img;
 import "package:sesori_bridge/src/api/database/daos/agent_pages_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_question_page_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_todo_dao.dart";
@@ -245,6 +246,7 @@ void main() {
     expect(
       await service.submitPage(
         pageId: pageId,
+        revision: null,
         answers: [_answer(questionId: "nope")],
         note: null,
       ),
@@ -253,16 +255,20 @@ void main() {
     expect(
       await service.submitPage(
         pageId: pageId,
+        revision: null,
         answers: [_answer(questionId: "q1")],
         note: "later",
       ),
       const PageSubmitResult.accepted(),
     );
     expect(
-      await service.submitPage(pageId: pageId, answers: const [], note: null),
+      await service.submitPage(pageId: pageId, revision: null, answers: const [], note: null),
       const PageSubmitResult.alreadySettled(),
     );
-    expect(await service.submitPage(pageId: "question-page-missing", answers: const [], note: null), isNull);
+    expect(
+      await service.submitPage(pageId: "question-page-missing", revision: null, answers: const [], note: null),
+      isNull,
+    );
     await expectLater(
       addQuestion(pageId: pageId, questionId: "q3"),
       throwsA(isA<InboxRefusedException>().having((e) => e.reason, "reason", InboxRefusal.pageSettled)),
@@ -295,7 +301,10 @@ void main() {
     }
 
     expect(await update(questionIds: ["q1", "q1"]), isA<InboxPageDraftRejected>());
+    final countsBefore = counts.length;
     expect(await update(questionIds: ["q1", "q2"]), isA<InboxPageWritten>());
+    await pumpEventQueue();
+    expect(counts.length, greaterThan(countsBefore), reason: "the phone reloads the changed page");
     final updated = (await service.inbox(profileId: seo.profileId)).pages.single;
     expect(updated.page.title, "Launch, revised");
     expect(updated.page.intro, "Plans changed.");
@@ -318,9 +327,20 @@ void main() {
       ),
       throwsA(isA<InboxRefusedException>().having((e) => e.reason, "reason", InboxRefusal.unknownPage)),
     );
+    // Answers given to the page as it was before the update are not applied.
     expect(
       await service.submitPage(
         pageId: pageId,
+        revision: null,
+        answers: [_answer(questionId: "q1")],
+        note: null,
+      ),
+      const PageSubmitResult.changed(),
+    );
+    expect(
+      await service.submitPage(
+        pageId: pageId,
+        revision: updated.updatedAt,
         answers: [_answer(questionId: "q2")],
         note: null,
       ),
@@ -330,6 +350,49 @@ void main() {
       update(questionIds: ["q1"]),
       throwsA(isA<InboxRefusedException>().having((e) => e.reason, "reason", InboxRefusal.pageSettled)),
     );
+  });
+
+  test("updating a page deletes the image copies of the content it replaced", () async {
+    final files = Directory.systemTemp.createTempSync("inbox_update_images_");
+    addTearDown(() => files.deleteSync(recursive: true));
+    final shot = File("${files.path}/shot.png")..writeAsBytesSync(img.encodePng(img.Image(width: 3, height: 2)));
+    final filed = await service.filePage(
+      caller: _orchestrator,
+      draft: PageDraft(
+        title: "Launch",
+        intro: null,
+        sections: [
+          PageSectionDraft(
+            heading: null,
+            body: null,
+            images: [PageImageDraft(path: shot.path, caption: null)],
+            questions: [_question(id: "q1", isRequired: true)],
+          ),
+        ],
+      ),
+      priority: SesoriInboxPriority.normal,
+      forAgentId: null,
+    );
+    final filedPage = switch (filed) {
+      InboxPageWritten(:final page) => page,
+      InboxPageDraftRejected(:final problem) => fail("Rejected: $problem"),
+    };
+    final copy = File(filedPage.page.sections.single.images.single.path);
+    expect(copy.existsSync(), isTrue);
+
+    final updated = await service.updatePage(
+      caller: _orchestrator,
+      pageId: filedPage.page.id,
+      draft: PageDraft(
+        title: "Launch",
+        intro: null,
+        sections: [
+          _section(questions: [_question(id: "q1", isRequired: true)]),
+        ],
+      ),
+    );
+    expect(updated, isA<InboxPageWritten>());
+    expect(copy.existsSync(), isFalse);
   });
 
   test("Sesori withdraws a waiting page with a reason, and is not told about it", () async {
@@ -346,7 +409,7 @@ void main() {
     expect(page.state, isA<SesoriInboxPageWithdrawn>().having((s) => s.reason, "reason", "Answered in chat"));
     expect(await service.pendingPages(caller: _orchestrator), isEmpty);
     expect(
-      await service.submitPage(pageId: pageId, answers: const [], note: null),
+      await service.submitPage(pageId: pageId, revision: null, answers: const [], note: null),
       const PageSubmitResult.alreadySettled(),
     );
     expect(await service.rejectPage(pageId: pageId, note: null), const PageSubmitResult.alreadySettled());
@@ -484,7 +547,7 @@ void main() {
     });
     expect(updated, isA<SesoriToolSuccess>(), reason: updated.text);
     expect((await call("list_question_pages", {})).text, contains("“Launch, revised”, urgent, 1 questions, opened"));
-    expect((await call("list_question_pages", {})).text, endsWith(", updated"));
+    expect((await call("list_question_pages", {})).text, endsWith(", changed by you since filing"));
 
     await expectLater(
       call("dismiss_question_page", {"page_id": pageId, "reason": " "}),
@@ -533,6 +596,7 @@ void main() {
     final submit = SubmitInboxPageHandler(inbox: service);
     final submitted = await post(submit, "/inbox/page/submit", {
       "pageId": pageId,
+      "revision": null,
       "answers": <Object?>[],
       "note": null,
     });
@@ -590,6 +654,7 @@ void main() {
       expect(
         await service.submitPage(
           pageId: pageId,
+          revision: null,
           answers: [_answer(questionId: "q1")],
           note: null,
         ),
@@ -677,6 +742,7 @@ void main() {
       expect(
         await service.submitPage(
           pageId: withNote,
+          revision: null,
           answers: [_answer(questionId: "q1")],
           note: null,
         ),

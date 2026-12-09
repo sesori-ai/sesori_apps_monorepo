@@ -162,6 +162,11 @@ sealed class OpenInboxPageRequest with _$OpenInboxPageRequest {
 sealed class SubmitInboxPageRequest with _$SubmitInboxPageRequest {
   const factory({
     required String pageId,
+
+    /// The page's `updatedAt` as the user saw it, null for a page never
+    /// updated. A page Sesori has updated since answers
+    /// [PageSubmitResult.changed], so answers apply only to what the user saw.
+    required int? revision,
     required List<PageAnswer> answers,
     required String? note,
   }) = _SubmitInboxPageRequest;

@@ -107,6 +107,9 @@ class PendingPageCubit({
           );
         case PageSubmitUnknown():
           emit(_editing(from: current, feedback: const PageFeedbackUnknownResult()));
+        // The page changed under the user: show the new one, keeping their answers.
+        case PageSubmitChanged():
+          await _recover(from: current, feedback: const PageFeedbackChanged());
       }
       // ApiError is an expected transport failure despite extending Error.
       // ignore: avoid_catching_errors
@@ -114,7 +117,7 @@ class PendingPageCubit({
       if (isClosed) return;
       await _recover(
         from: current,
-        failure: PageFeedbackFailed(action: PageAction.submit, cause: error),
+        feedback: PageFeedbackFailed(action: PageAction.submit, cause: error),
       );
     }
   }
@@ -133,7 +136,7 @@ class PendingPageCubit({
       if (isClosed) return;
       await _recover(
         from: current,
-        failure: PageFeedbackFailed(action: PageAction.dismiss, cause: error),
+        feedback: PageFeedbackFailed(action: PageAction.dismiss, cause: error),
       );
     }
   }
@@ -184,8 +187,9 @@ class PendingPageCubit({
   /// acted on, so look again before showing [failure]. The page stays
   /// submitting until then, so a page settled elsewhere turns read-only
   /// without flashing the failure first.
-  Future<void> _recover({required PageEditing from, required PageFeedbackFailed failure}) async {
-    final failed = _editing(from: from, feedback: failure);
+  /// Looks the page up again, showing [feedback] on what it finds.
+  Future<void> _recover({required PageEditing from, required PageFeedback feedback}) async {
+    final failed = _editing(from: from, feedback: feedback);
     try {
       final response = await _source.lookup();
       if (isClosed) return;
@@ -194,7 +198,7 @@ class PendingPageCubit({
       // ignore: avoid_catching_errors
     } on ApiError catch (error) {
       if (isClosed) return;
-      logw("Failed to look page ${_source.pageId} up after a failed ${failure.action.name}", error);
+      logw("Failed to look page ${_source.pageId} up again", error);
       emit(failed);
     }
   }

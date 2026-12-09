@@ -145,8 +145,8 @@ class InboxToolGroup({required final InboxService _inbox}) implements SesoriTool
     final questions = page.page.sections.fold(0, (count, section) => count + section.questions.length);
     final opened = page.openedAt == null
         ? "not opened yet"
-        : "opened, so it takes no more added questions but can still be updated";
-    final updated = page.updatedAt == null ? "" : ", updated";
+        : "opened (add_to_question_page is refused; update_question_page still works)";
+    final updated = page.updatedAt == null ? "" : ", changed by you since filing";
     return "- ${page.page.id}: “${page.page.title}”, ${page.priority.name}, $questions questions, $opened$updated";
   }
 
