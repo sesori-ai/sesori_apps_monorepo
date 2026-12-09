@@ -1594,7 +1594,7 @@ void main() {
         throwsA(
           isA<PluginSessionOpenElsewhereException>()
               .having((error) => error.statusCode, "statusCode", 409)
-              .having((error) => error.userFacingReason, "userFacingReason", contains("Codex Desktop"))
+              .having((error) => error.userFacingReason, "userFacingReason", contains("another Codex app"))
               .having((error) => error.cause, "cause", isA<CodexRpcException>()),
         ),
       );

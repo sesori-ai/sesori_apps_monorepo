@@ -249,14 +249,11 @@ class _SessionDetailMessageListHarnessState() extends State<_SessionDetailMessag
     });
   }
 
-  void failSending({String? reason}) {
+  void failSending({String? reason}) => failSendingWith(failure: PromptSendFailure.rejected(reason: reason));
+
+  void failSendingWith({required PromptSendFailure failure}) {
     if (_localSend case LocalSendSending(:final submission)) {
-      setState(
-        () => _localSend = LocalSendPhase.failed(
-          submission: submission,
-          failure: PromptSendFailure.rejected(reason: reason),
-        ),
-      );
+      setState(() => _localSend = LocalSendPhase.failed(submission: submission, failure: failure));
     }
   }
 
@@ -2769,6 +2766,31 @@ void main() {
     final remove = tester.getRect(find.widgetWithText(TextButton, "Remove"));
     expect(line.width, lessThanOrEqualTo(UserMessageBubble.maxContentWidth(rowWidth: row.width)));
     expect(line.right, moreOrLessEquals(remove.right, epsilon: 0.01));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets("a send refused because another app holds the session names the harness, with Retry and Remove", (
+    tester,
+  ) async {
+    final harnessKey = GlobalKey<_SessionDetailMessageListHarnessState>();
+    await tester.pumpWidget(
+      _SessionDetailMessageListHarness(
+        key: harnessKey,
+        initialMessages: const [],
+        initialStreamingText: const {},
+        initialQueuedMessages: [_textSubmission(promptId: "prm_held", text: "first")],
+      ),
+    );
+    await tester.pumpAndSettle();
+    harnessKey.harness.beginSending();
+    await tester.pump();
+    harnessKey.harness.failSendingWith(failure: const PromptSendFailure.sessionOpenElsewhere());
+    await tester.pumpAndSettle();
+
+    expect(find.text("Couldn’t send"), findsOneWidget);
+    expect(find.text(AppLocalizationsEn().sessionDetailSendFailedSessionOpenInHarness("OpenCode")), findsOneWidget);
+    expect(find.widgetWithText(TextButton, "Retry"), findsOneWidget);
+    expect(find.widgetWithText(TextButton, "Remove"), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
