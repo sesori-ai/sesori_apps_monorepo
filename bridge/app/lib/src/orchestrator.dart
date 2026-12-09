@@ -1410,6 +1410,7 @@ class Orchestrator({
       agentPageRepository: agentPageRepository,
       runningTurnListener: runningTurnListener,
       interruptedTurnListener: interruptedTurnListener,
+      sesoriAgentService: sesoriAgentService,
       sesoriMessageService: sesoriMessageService,
       workListService: workListService,
       legacyTaskAdoptionService: legacyTaskAdoptionService,
@@ -1575,6 +1576,7 @@ class OrchestratorSession._({
   required final AgentPageRepository _agentPageRepository,
   required final RunningTurnListener _runningTurnListener,
   required final InterruptedTurnListener _interruptedTurnListener,
+  required final SesoriAgentService _sesoriAgentService,
   required final SesoriMessageService _sesoriMessageService,
   required final WorkListService _workListService,
   required final LegacyTaskAdoptionService _legacyTaskAdoptionService,
@@ -1863,7 +1865,7 @@ class OrchestratorSession._({
   }
 
   /// Repairs a profile whose orchestrator is missing, then delivers every
-  /// message, work-list change, inbox answer and reassignment request that
+  /// opening notice, message, work-list change, inbox answer and reassignment request that
   /// waited across the restart, so a recovered orchestrator gets what was
   /// sent to it.
   Future<void> _recoverSesori() async {
@@ -1876,6 +1878,7 @@ class OrchestratorSession._({
     // off; the notice below asks the orchestrator to give them owners.
     await _legacyTaskAdoptionService.adoptPending();
     await Future.wait([
+      _sesoriAgentService.resumeOpeningNotices(agentId: null),
       _sesoriMessageService.resumePending(agentId: null),
       _workListService.resumePending(agentId: null),
       _inboxService.resumePending(),

@@ -20,6 +20,12 @@ class FakeBridgePlugin() implements NativeProjectsPluginApi {
     return sessionSelection;
   }
 
+  /// The sessions [releaseSession] was called for, in order.
+  final List<String> releasedSessions = [];
+
+  @override
+  Future<void> releaseSession({required String sessionId}) async => releasedSessions.add(sessionId);
+
   @override
   Future<Duration?> getPromptCacheLife({required String sessionId}) async => promptCacheLife;
 

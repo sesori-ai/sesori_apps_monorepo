@@ -95,6 +95,40 @@ void main() {
       expect(fake.sentThreadIdsFor(method: "turn/start"), ["t-idle", "t-idle"]);
     });
 
+    /// Runs a turn and waits until the plugin reports [threadId] idle, as
+    /// the bridge does before it asks for a release.
+    Future<void> runTurnToIdle({required String threadId}) async {
+      final idle = plugin.events.firstWhere((event) => event is BridgeSseSessionIdle && event.sessionID == threadId);
+      await runTurn(threadId: threadId);
+      await idle.timeout(const Duration(seconds: 1));
+    }
+
+    test("a release lets go of a thread at once, and the next prompt resumes it", () async {
+      await runTurnToIdle(threadId: "t-handover");
+
+      await plugin.releaseSession(sessionId: "t-handover");
+      expect(fake.unsubscribedThreadIds, ["t-handover"]);
+
+      await sendPrompt(threadId: "t-handover");
+      expect(fake.sentThreadIdsFor(method: "thread/resume"), ["t-handover", "t-handover"]);
+    });
+
+    test("a release keeps a thread whose turn or background command still runs", () async {
+      await startTurn(threadId: "t-running");
+      fake.backgroundTerminals["t-terminal"] = [
+        {"itemId": "item-1", "processId": "41", "command": "npm run dev", "cwd": "/work/sample"},
+      ];
+      await runTurnToIdle(threadId: "t-terminal");
+
+      await plugin.releaseSession(sessionId: "t-running");
+      await plugin.releaseSession(sessionId: "t-terminal");
+      // A thread this connection never loaded has nothing to release.
+      await plugin.releaseSession(sessionId: "t-unknown");
+
+      expect(fake.sentThreadIdsFor(method: "thread/backgroundTerminals/list"), contains("t-terminal"));
+      expect(fake.unsubscribedThreadIds, isEmpty);
+    });
+
     test("keeps a thread whose turn is still running", () async {
       await startTurn(threadId: "t-running");
 

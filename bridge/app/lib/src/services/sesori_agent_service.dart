@@ -2,6 +2,7 @@ import "dart:async";
 
 import "package:clock/clock.dart";
 import "package:path/path.dart" as p;
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolCaller;
 
@@ -161,20 +162,7 @@ class SesoriAgentService({
     await _learning.seedInstructions(member: agent, text: member.instructions);
     // Before the tool returns, so the orchestrator's first message comes
     // after it.
-    await _notices.deliver(
-      sessionId: agent.sessionId,
-      timing: SessionNoticeTiming.afterTurn,
-      build: () => SessionNotice(
-        summary: "Sesori started ${agent.name}",
-        guidance:
-            "You are ${agent.name}, one of Sesori's long-lived agents. Sesori, the user's orchestrator, gives you "
-            "your work with messages and you answer it with message_sesori. Call get_brief now for your "
-            "instructions, then wait for Sesori's first message.",
-        reference: null,
-        detail: null,
-      ),
-      onSent: null,
-    );
+    await _deliverOpeningNotice(agent: agent);
     return agent;
   }
 
@@ -223,24 +211,79 @@ class SesoriAgentService({
     );
     // What it was waiting on before it ran in YOLO.
     await _autoApproval.approvePending();
-    unawaited(
-      _notices.deliver(
-        sessionId: agent.sessionId,
-        timing: SessionNoticeTiming.afterTurn,
-        build: () => SessionNotice(
-          summary: "Sesori made this conversation ${agent.name}",
-          guidance:
-              "The user started this conversation outside Sesori and handed it to Sesori, the user's orchestrator. "
-              "From now on you are ${agent.name}, one of Sesori's long-lived agents: everything above stays your "
-              "context, Sesori gives you your work with messages and you answer it with message_sesori. Call "
-              "get_brief now for your instructions, then wait for Sesori's first message.",
-          reference: null,
-          detail: null,
-        ),
-        onSent: null,
-      ),
-    );
+    unawaited(_deliverOpeningNotice(agent: agent));
     return agent;
+  }
+
+  /// Sends the opening notices that wait: the one of [agentId] when given,
+  /// such as an agent just resumed, otherwise every one, as at startup.
+  /// Completes once each delivery ends; never throws.
+  Future<void> resumeOpeningNotices({required String? agentId}) async {
+    try {
+      final List<SesoriAgent> agents;
+      if (agentId == null) {
+        agents = await _agents.agentsAwaitingOpeningNotice();
+      } else {
+        final agent = await _agents.agentById(agentId: agentId);
+        agents = agent == null ? const [] : [agent];
+      }
+      await Future.wait([for (final agent in agents) _deliverOpeningNotice(agent: agent)]);
+    } on Object catch (error, stackTrace) {
+      Log.w(
+        "Could not resume the waiting opening notices${agentId == null ? "" : " of agent $agentId"}",
+        error,
+        stackTrace,
+      );
+    }
+  }
+
+  /// Tells [agent] who it is once its session's turn ends, unless it was
+  /// told already or is paused. The agent's row records the notice until it
+  /// is sent, so a bridge restart sends it again. Completes once the delivery
+  /// ends; never throws.
+  Future<void> _deliverOpeningNotice({required SesoriAgent agent}) async {
+    final outcome = await _notices.deliver(
+      sessionId: agent.sessionId,
+      timing: SessionNoticeTiming.afterTurn,
+      build: () async {
+        // Read again on the session's lane: the agent may have paused or
+        // been told meanwhile.
+        final current = await _agents.agentById(agentId: agent.id);
+        if (current == null || current.pause != null) return null;
+        switch (await _agents.pendingOpeningNotice(agentId: agent.id)) {
+          case null:
+            return null;
+          case SesoriOpeningNotice.started:
+            return SessionNotice(
+              summary: "Sesori started ${current.name}",
+              guidance:
+                  "You are ${current.name}, one of Sesori's long-lived agents. Sesori, the user's orchestrator, "
+                  "gives you your work with messages and you answer it with message_sesori. Call get_brief now "
+                  "for your instructions, then wait for Sesori's first message.",
+              reference: null,
+              detail: null,
+            );
+          case SesoriOpeningNotice.takenOver:
+            // The harness lists Sesori's tools once per launch, so a process
+            // it ran before the takeover lacks get_brief and message_sesori.
+            // Letting go of it here, at the turn boundary on the lane, makes
+            // the notice's own turn start a fresh one.
+            await _sessions.releaseSessionProcess(sessionId: current.sessionId);
+            return SessionNotice(
+              summary: "Sesori made this conversation ${current.name}",
+              guidance:
+                  "The user started this conversation outside Sesori and handed it to Sesori, the user's "
+                  "orchestrator. From now on you are ${current.name}, one of Sesori's long-lived agents: everything "
+                  "above stays your context, Sesori gives you your work with messages and you answer it with "
+                  "message_sesori. Call get_brief now for your instructions, then wait for Sesori's first message.",
+              reference: null,
+              detail: null,
+            );
+        }
+      },
+      onSent: () => _agents.markOpeningNoticeSent(agentId: agent.id),
+    );
+    Log.i("Opening notice of agent ${agent.id}: ${outcome.name}");
   }
 
   /// The agents of the caller's profile, oldest first.
@@ -261,7 +304,7 @@ class SesoriAgentService({
   ];
 
   /// Resumes the paused agent [agentId] of the caller's profile and delivers
-  /// the messages that waited for it and the changes to its work list made
+  /// its opening notice when that waited, the messages that waited for it and the changes to its work list made
   /// while it was paused.
   Future<SesoriAgent> resumeAgent({required SesoriToolCaller caller, required String agentId}) async {
     final orchestrator = await _orchestrator(caller: caller);
@@ -271,6 +314,7 @@ class SesoriAgentService({
     }
     if (agent.pause == null) throw const SesoriAgentRefusedException(reason: SesoriAgentRefusal.notPaused);
     await _agents.setPause(agentId: agent.id, pause: null);
+    unawaited(resumeOpeningNotices(agentId: agent.id));
     unawaited(_messages.resumePending(agentId: agent.id));
     unawaited(_work.resumePending(agentId: agent.id));
     return agent;

@@ -1322,20 +1322,50 @@ final class PiSessionService({
       if (_disposed || !identical(_sessions[sessionId], state) || state.hasWork || state.idleGeneration != generation) {
         return;
       }
-      _extensionUi.cancelForOwner(sessionId: sessionId, processGeneration: null);
-      state.residentGeneration = null;
-      final teardown = _processes.teardown(sessionId: sessionId);
-      state.idleReap = teardown;
-      unawaited(_activeIdleReaps.track(operation: teardown));
-      try {
-        await teardown;
-      } finally {
-        if (identical(state.idleReap, teardown)) state.idleReap = null;
-      }
-      if (identical(_sessions[sessionId], state) && state.idleGeneration == generation) {
-        _sessions.remove(sessionId);
-      }
+      await _tearDownIdle(sessionId: sessionId, state: state, generation: generation);
     }());
+  }
+
+  /// Ends [sessionId]'s idle resident process now, as the idle reap would, so
+  /// the next turn starts a fresh process that lists its MCP tools again.
+  /// Keeps a process that holds work or that a reap already ends. Never
+  /// throws.
+  Future<void> releaseProcess({required String sessionId}) async {
+    final state = _sessions[sessionId];
+    if (_disposed || state == null || state.residentGeneration == null || state.idleReap != null) return;
+    if (state.hasWork) {
+      Log.i("[pi] kept the process of $sessionId on release: it holds work");
+      return;
+    }
+    // Moving the generation on disarms the idle reap this release replaces.
+    final generation = ++state.idleGeneration;
+    try {
+      await _tearDownIdle(sessionId: sessionId, state: state, generation: generation);
+    } on Object catch (error, stackTrace) {
+      Log.w("[pi] releasing the process of $sessionId failed", error, stackTrace);
+    }
+  }
+
+  /// Ends the idle [sessionId]'s process, and forgets [state] unless a turn
+  /// or a newer reap claimed it meanwhile.
+  Future<void> _tearDownIdle({
+    required String sessionId,
+    required _PiSessionTurnState state,
+    required int generation,
+  }) async {
+    _extensionUi.cancelForOwner(sessionId: sessionId, processGeneration: null);
+    state.residentGeneration = null;
+    final teardown = _processes.teardown(sessionId: sessionId);
+    state.idleReap = teardown;
+    unawaited(_activeIdleReaps.track(operation: teardown));
+    try {
+      await teardown;
+    } finally {
+      if (identical(state.idleReap, teardown)) state.idleReap = null;
+    }
+    if (identical(_sessions[sessionId], state) && state.idleGeneration == generation) {
+      _sessions.remove(sessionId);
+    }
   }
 
   bool _isCurrent({

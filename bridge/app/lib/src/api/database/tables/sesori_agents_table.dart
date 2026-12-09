@@ -9,6 +9,15 @@ enum SesoriAgentKind() {
   agent,
 }
 
+/// The opening notice that tells a new agent who it is.
+enum SesoriOpeningNoticeKind() {
+  /// For an agent Sesori started in a new session.
+  started,
+
+  /// For an agent Sesori made of a session started outside it.
+  takenOver,
+}
+
 /// The orchestrator and agents of each profile. Each has exactly one session,
 /// and the row goes with its profile or its session.
 @DataClassName("SesoriAgentDto")
@@ -38,6 +47,10 @@ class SesoriAgentsTable() extends Table {
 
   /// UTC milliseconds.
   IntColumn get createdAt => integer()();
+
+  /// The opening notice the agent has not been sent yet; null once it was
+  /// sent, and always for an orchestrator.
+  TextColumn get pendingOpeningNotice => textEnum<SesoriOpeningNoticeKind>().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};

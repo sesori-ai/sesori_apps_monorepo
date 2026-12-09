@@ -151,4 +151,49 @@ void main() {
     final remaining = await db.select(db.sesoriAgentsTable).get();
     expect(remaining, isEmpty);
   });
+
+  test("forgets the role of a member whose session or profile is deleted, also from outside Sesori", () async {
+    await add(profileId: mainId, role: SesoriAgentRole.orchestrator, sessionId: "s1");
+    await add(profileId: mainId, role: SesoriAgentRole.agent, sessionId: "s2");
+    await add(profileId: workId, role: SesoriAgentRole.orchestrator, sessionId: "s3");
+
+    // As when the harness reports the session deleted.
+    await db.sessionDao.deleteSession(sessionId: "s2");
+    await pumpEventQueue();
+    expect(agents.isPivotSession(sessionId: "s2"), isFalse);
+    expect(agents.roleOfSession(sessionId: "s2"), isNull);
+
+    await (db.delete(db.sesoriProfilesTable)..where((row) => row.id.equals(workId))).go();
+    await pumpEventQueue();
+    expect(agents.isPivotSession(sessionId: "s3"), isFalse);
+    expect(agents.isPivotSession(sessionId: "s1"), isTrue);
+  });
+
+  test("records each new agent's opening notice until it is sent; an orchestrator has none", () async {
+    final orchestrator = await add(profileId: mainId, role: SesoriAgentRole.orchestrator, sessionId: "s1");
+    final started = await add(profileId: mainId, role: SesoriAgentRole.agent, sessionId: "s2");
+    final (agent: takenOver, alongside: _) = await agents.adoptSession(
+      profileId: mainId,
+      name: "Docs",
+      label: null,
+      sessionId: "s3",
+      pluginId: "claude",
+      alongside: (_) async {},
+    );
+
+    expect(await agents.pendingOpeningNotice(agentId: orchestrator.id), isNull);
+    expect(await agents.pendingOpeningNotice(agentId: started.id), SesoriOpeningNotice.started);
+    expect(await agents.pendingOpeningNotice(agentId: takenOver.id), SesoriOpeningNotice.takenOver);
+    expect(
+      [for (final agent in await agents.agentsAwaitingOpeningNotice()) agent.id],
+      unorderedEquals([
+        started.id,
+        takenOver.id,
+      ]),
+    );
+
+    await agents.markOpeningNoticeSent(agentId: started.id);
+    expect(await agents.pendingOpeningNotice(agentId: started.id), isNull);
+    expect([for (final agent in await agents.agentsAwaitingOpeningNotice()) agent.id], [takenOver.id]);
+  });
 }

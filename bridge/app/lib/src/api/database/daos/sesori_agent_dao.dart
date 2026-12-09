@@ -42,6 +42,23 @@ class SesoriAgentDao({required AppDatabase database}) extends DatabaseAccessor<A
     return [for (final row in rows) (sessionId: row.sessionId, kind: row.kind)];
   }
 
+  /// Marks the opening notice of the agent [id] sent.
+  Future<void> clearPendingOpeningNotice({required String id}) async {
+    await (update(sesoriAgentsTable)..where((row) => row.id.equals(id))).write(
+      const SesoriAgentsTableCompanion(pendingOpeningNotice: Value(null)),
+    );
+  }
+
+  /// Every agent whose opening notice has not been sent yet.
+  Future<List<SesoriAgentDto>> listWithPendingOpeningNotice() {
+    return (select(sesoriAgentsTable)..where((row) => row.pendingOpeningNotice.isNotNull())).get();
+  }
+
+  /// Fires after any roster row was deleted, also by the cascade of its
+  /// session or profile.
+  Stream<void> get deletions =>
+      db.tableUpdates(TableUpdateQuery.onTable(sesoriAgentsTable, limitUpdateKind: UpdateKind.delete));
+
   /// Every orchestrator, at most one per profile.
   Future<List<SesoriAgentDto>> listOrchestrators() {
     return (select(sesoriAgentsTable)..where((row) => row.kind.equalsValue(SesoriAgentKind.orchestrator))).get();

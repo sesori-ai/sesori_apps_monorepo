@@ -495,6 +495,39 @@ void main() {
       );
     });
 
+    test("a release ends an idle process at once, and the next turn resumes it afresh", () async {
+      unawaited(harness.enqueue("first"));
+      final first = await harness.firstProcess;
+      await waitForFrame(first, "user");
+      first.emit(_result());
+      await harness.waitForIdle();
+
+      await harness.service.releaseProcess(sessionId: testSessionId);
+      expect(harness.repository.isResident(sessionId: testSessionId), isFalse);
+      // Nothing left to release.
+      await harness.service.releaseProcess(sessionId: testSessionId);
+
+      unawaited(harness.enqueue("second"));
+      final second = await harness.processAt(1);
+      await waitForFrame(second, "user");
+      expect(harness.specs.last.launch, isA<ClaudeResumedSession>());
+    });
+
+    test("a release keeps a process that runs a turn or waits for a ScheduleWakeup", () async {
+      unawaited(harness.enqueue("first"));
+      final process = await harness.firstProcess;
+      await waitForFrame(process, "user");
+
+      await harness.service.releaseProcess(sessionId: testSessionId);
+      expect(harness.repository.isResident(sessionId: testSessionId), isTrue);
+
+      process.emit(_scheduleWakeupFrame(delaySeconds: 600));
+      process.emit(_result());
+      await harness.waitForIdle();
+      await harness.service.releaseProcess(sessionId: testSessionId);
+      expect(harness.repository.isResident(sessionId: testSessionId), isTrue);
+    });
+
     test("aborting an idle session preserves its scheduled reap", () async {
       unawaited(harness.enqueue("first"));
       final process = await harness.firstProcess;

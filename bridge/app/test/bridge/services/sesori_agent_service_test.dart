@@ -56,6 +56,7 @@ import "../routing/routing_test_helpers.dart";
 void main() {
   late AppDatabase db;
   late TestPluginRuntime runtime;
+  late FakeBridgePlugin plugin;
   late SesoriAgentRepository agents;
   late LearningRepository learning;
   late _SessionCreation creation;
@@ -113,7 +114,7 @@ void main() {
   setUp(() async {
     db = createTestDatabase();
     addTearDown(db.close);
-    final plugin = FakeBridgePlugin();
+    plugin = FakeBridgePlugin();
     final lifecycle = await createSinglePluginLifecycleService(plugin: plugin);
     runtime = runtimeForLifecycleService(service: lifecycle) as TestPluginRuntime;
     runtime.sesoriToolsPluginIds.add(plugin.id);
@@ -284,6 +285,9 @@ void main() {
     expect(opening.timing, SessionNoticeTiming.afterTurn);
     expect(opening.notice.summary, "Sesori started SEO");
     expect(opening.notice.guidance, contains("Call get_brief now"));
+    // A new session's process already lists the agent's tools.
+    expect(plugin.releasedSessions, isEmpty);
+    expect(await agents.pendingOpeningNotice(agentId: agent.id), isNull);
 
     // An agent's brief has no playbook: only Sesori plans the team.
     expect(
@@ -674,11 +678,16 @@ void main() {
     expect(await learning.readInstructions(member: agent), "Finish the docs pass.");
     expect(approvals.approvePendingCalls, 1);
     expect(overrides.single.session.approvalOverride, SessionApprovalMode.yolo);
+    await pumpEventQueue();
     final opening = notices.delivered.single;
     expect(opening.sessionId, "plain");
     expect(opening.timing, SessionNoticeTiming.afterTurn);
     expect(opening.notice.summary, "Sesori made this conversation Docs");
     expect(opening.notice.guidance, contains("Call get_brief now"));
+    // The process it ran before listed no agent tools, so the notice's turn
+    // starts a fresh one.
+    expect(plugin.releasedSessions, ["backend-plain"]);
+    expect(await agents.pendingOpeningNotice(agentId: agent.id), isNull);
     expect(
       await succeeded(tool: "list_outside_sessions", sessionId: "orchestrator-a"),
       "No sessions started outside Sesori match.",
@@ -779,6 +788,50 @@ void main() {
       (await agents.membersOfProfile(profileId: profileA)).map((member) => member.name),
       ["Sesori", "Docs"],
     );
+    // The opening notice finishes before the database closes.
+    await pumpEventQueue();
+  });
+
+  test("an opening notice a restart cut off is sent at startup, and only once", () async {
+    // The delivery never ends, as when the bridge stops first.
+    notices.hold = Completer<void>().future;
+    await succeeded(
+      tool: "create_agent_from_session",
+      sessionId: "orchestrator-a",
+      arguments: {"session_id": "plain", "name": "Docs", "role": "Finish the docs pass."},
+    );
+    await pumpEventQueue();
+    expect(notices.delivered, isEmpty);
+    final restarted = await loadTestSesoriAgents(database: db);
+    final waiting = (await restarted.agentsAwaitingOpeningNotice()).single;
+    expect(waiting.name, "Docs");
+    expect(await restarted.pendingOpeningNotice(agentId: waiting.id), SesoriOpeningNotice.takenOver);
+
+    notices.hold = null;
+    await service.resumeOpeningNotices(agentId: null);
+    expect(notices.delivered.single.notice.summary, "Sesori made this conversation Docs");
+    expect(await agents.agentsAwaitingOpeningNotice(), isEmpty);
+    await service.resumeOpeningNotices(agentId: null);
+    expect(notices.delivered, hasLength(1));
+  });
+
+  test("a paused agent gets its opening notice once it is resumed", () async {
+    notices.hold = Completer<void>().future;
+    await succeeded(
+      tool: "create_agent_from_session",
+      sessionId: "orchestrator-a",
+      arguments: {"session_id": "plain", "name": "Docs", "role": "Finish the docs pass."},
+    );
+    await pumpEventQueue();
+    await succeeded(tool: "pause_self", sessionId: "plain", arguments: {"reason": "Waiting"});
+    notices.hold = null;
+    await service.resumeOpeningNotices(agentId: null);
+    expect(notices.delivered, isEmpty);
+
+    final docs = (await agents.agentsAwaitingOpeningNotice()).single;
+    await succeeded(tool: "resume_agent", sessionId: "orchestrator-a", arguments: {"agent_id": docs.id});
+    await pumpEventQueue();
+    expect(notices.delivered.single.notice.summary, "Sesori made this conversation Docs");
   });
 }
 

@@ -161,7 +161,14 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   session count as Sesori's. The override goes out to every client as an approval-override update, and pending
   approvals are approved. A second hand-over of the same session waits for the lane and is refused. The opening notice
   (the user started the conversation outside Sesori, it keeps it as context, call `get_brief`) is queued for after the
-  session's current turn, so the call returns at once even while the session works or waits for the user. The session
+  session's current turn, so the call returns at once even while the session works or waits for the user. Right
+  before sending it, on the session's lane, the bridge asks the plugin to release the session's idle process
+  (`BridgePlugin.releaseSession`): Claude Code and Pi end the resident process and Codex unsubscribes the thread, so the
+  notice's turn starts a fresh one that lists the agent tools; a process holding a turn, an abort, a wakeup or a queue
+  is kept. The roster row records the notice still owed (`pending_opening_notice`, `started` or `takenOver`, schema
+  v41) and clears it once sent, so startup and `resume_agent` send one a restart or a pause cut off, at least once.
+  The same holds for `create_agent`'s notice. The role cache drops a session whose roster row a session or profile
+  delete removed. The session
   keeps its harness, folder, model and transcript, and no new session is created. It then no longer appears in
   `list_outside_sessions`.
 - `message_agent` is the orchestrator's only and reaches only its own profile's agents; `message_sesori` is an agent's
@@ -648,10 +655,10 @@ task to its start and compare it with the app's view of the session. Use fixture
   a rescan, and a session the user has open in a terminal or IDE reads as idle unless the bridge itself runs its turn.
   `create_agent_from_session` cannot tell whether the session is still open there; the tool tells Sesori to ask the
   user to close it first, since two writers to one harness session can diverge.
-- A harness process the bridge already holds for a handed-over session (for example one the 1.x app drove) keeps the
-  tool list it fetched before the handover, without the agent tools, until the bridge releases the idle process: the
-  MCP server advertises `listChanged: false` and has no stream to push `notifications/tools/list_changed`. The
-  opening notice is not kept across a bridge restart.
+- On the ACP harnesses (Oh My Pi, Grok, GitHub Copilot) and OpenCode, a session the bridge already drove before the
+  handover keeps the tool list it fetched then, without the agent tools: `releaseSession` is a no-op there (ACP keeps
+  every session in one shared agent process; OpenCode lists tools per folder), and the MCP server advertises
+  `listChanged: false` with no stream to push `notifications/tools/list_changed`.
 
 ## Harness Scope
 

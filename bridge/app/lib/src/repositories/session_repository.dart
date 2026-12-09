@@ -1058,6 +1058,22 @@ class SessionRepository({
     return removed ?? false;
   }
 
+  /// Lets go of the harness process that holds the idle [sessionId], so its
+  /// next prompt starts it afresh and lists Sesori's tools again. Does
+  /// nothing while the plugin is not running. Never throws.
+  Future<void> releaseSessionProcess({required String sessionId}) async {
+    try {
+      final binding = await _requireBinding(sessionId: sessionId, operation: SessionOperation.releaseSession);
+      await _runtime.useIfActive(
+        pluginId: binding.pluginId,
+        operation: SessionOperation.releaseSession,
+        body: (plugin, _) => plugin.releaseSession(sessionId: binding.backendSessionId),
+      );
+    } on Object catch (error, stackTrace) {
+      Log.w("Could not release the harness process of session $sessionId", error, stackTrace);
+    }
+  }
+
   /// The agent and model [sessionId]'s backend has selected, with a check that
   /// the plugin generation that read them is still current. Null when the
   /// plugin is not running or cannot tell. Never starts a stopped backend.

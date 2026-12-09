@@ -358,6 +358,12 @@ class OpenCodeV2Plugin._({
   @override
   Future<PluginSessionSelection?> getSessionSelection({required String sessionId}) =>
       _service.getSessionSelection(sessionId: sessionId);
+
+  /// OpenCode lists Sesori's tools per folder, with no session, so a
+  /// session's tools never change under it.
+  @override
+  Future<void> releaseSession({required String sessionId}) async {}
+
   @override
   Future<PluginSessionReadiness> getSessionReadiness({required String sessionId}) async =>
       PluginSessionReadiness.unavailable;

@@ -1,6 +1,7 @@
 import "dart:math";
 
 import "package:clock/clock.dart";
+import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 
 import "../api/database/daos/sesori_agent_dao.dart";
 import "../api/database/database.dart";
@@ -10,8 +11,12 @@ import "random_hex_id.dart";
 
 /// The orchestrator and agents of every profile. [isPivotSession] and
 /// [roleOfSession] answer synchronously, for tool-grant, guard and push
-/// checks, from the role of each of their sessions that [load] reads once
-/// and [addAgent] and [adoptSession] add to.
+/// checks, from the role of each of their sessions that [load] reads once,
+/// [addAgent] and [adoptSession] add to, and every deleted roster row, also
+/// one its session's or profile's deletion took along, removes from.
+///
+/// Every new agent waits for its opening notice until
+/// [markOpeningNoticeSent], so the notice survives a bridge restart.
 class SesoriAgentRepository._({
   required final SesoriAgentDao _dao,
   required final Clock _clock,
@@ -21,14 +26,32 @@ class SesoriAgentRepository._({
 
   final Map<String, SesoriAgentRole> _rolesBySession = rolesBySession;
 
+  /// Completes once the roles reflect the latest deletion seen.
+  Future<void> _pruning = Future<void>.value();
+
   static Future<SesoriAgentRepository> load({required SesoriAgentDao dao, required Clock clock}) async {
-    return SesoriAgentRepository._(
+    final repository = SesoriAgentRepository._(
       dao: dao,
       clock: clock,
       rolesBySession: {
         for (final (:sessionId, :kind) in await dao.listSessionKinds()) sessionId: _roleOf(kind: kind),
       },
     );
+    // The stream ends when the database closes.
+    dao.deletions.listen((_) => repository._pruning = repository._pruning.then((_) => repository._prune()));
+    return repository;
+  }
+
+  /// Drops the role of every session whose roster row is gone. Only sessions
+  /// known before the read can go, so a member added meanwhile stays.
+  Future<void> _prune() async {
+    final known = _rolesBySession.keys.toSet();
+    try {
+      final stored = {for (final (:sessionId, kind: _) in await _dao.listSessionKinds()) sessionId};
+      known.difference(stored).forEach(_rolesBySession.remove);
+    } on Object catch (error, stackTrace) {
+      Log.w("Could not drop the roles of deleted Sesori agents", error, stackTrace);
+    }
   }
 
   /// Whether [sessionId] is an orchestrator's or an agent's session.
@@ -70,6 +93,20 @@ class SesoriAgentRepository._({
     );
   }
 
+  /// The opening notice the agent [agentId] still waits for; null once it was
+  /// sent, for an orchestrator and for an unknown agent.
+  Future<SesoriOpeningNotice?> pendingOpeningNotice({required String agentId}) async {
+    final kind = (await _dao.getById(id: agentId))?.pendingOpeningNotice;
+    return kind == null ? null : _openingNoticeOf(kind: kind);
+  }
+
+  /// Every agent that still waits for its opening notice.
+  Future<List<SesoriAgent>> agentsAwaitingOpeningNotice() async => [
+    for (final row in await _dao.listWithPendingOpeningNotice()) _fromRow(row: row),
+  ];
+
+  Future<void> markOpeningNoticeSent({required String agentId}) => _dao.clearPendingOpeningNotice(id: agentId);
+
   /// Every profile's orchestrator, by profile id. A profile without one is
   /// absent.
   Future<Map<String, SesoriAgent>> orchestratorsByProfile() async => {
@@ -78,7 +115,8 @@ class SesoriAgentRepository._({
 
   /// Stores a new, running roster member of [profileId] on [sessionId]. The
   /// profile and session rows must exist, the session must have no other
-  /// member, and a profile has at most one [SesoriAgentRole.orchestrator].
+  /// member, and a profile has at most one [SesoriAgentRole.orchestrator]. A
+  /// new agent waits for its [SesoriOpeningNotice.started] notice.
   Future<SesoriAgent> addAgent({
     required String profileId,
     required SesoriAgentRole role,
@@ -94,6 +132,10 @@ class SesoriAgentRepository._({
       label: label,
       sessionId: sessionId,
       pluginId: pluginId,
+      openingNotice: switch (role) {
+        SesoriAgentRole.orchestrator => null,
+        SesoriAgentRole.agent => SesoriOpeningNoticeKind.started,
+      },
     );
     _rolesBySession[sessionId] = role;
     return agent;
@@ -104,7 +146,8 @@ class SesoriAgentRepository._({
   /// [alongside] with it in the same transaction, so the session's other
   /// writes commit or fail with the row, and returns what [alongside]
   /// returned. [isPivotSession] answers for the session only once both
-  /// committed.
+  /// committed. The agent waits for its [SesoriOpeningNotice.takenOver]
+  /// notice.
   Future<({SesoriAgent agent, T alongside})> adoptSession<T>({
     required String profileId,
     required String name,
@@ -121,6 +164,7 @@ class SesoriAgentRepository._({
         label: label,
         sessionId: sessionId,
         pluginId: pluginId,
+        openingNotice: SesoriOpeningNoticeKind.takenOver,
       );
       return (agent: agent, alongside: await alongside(agent));
     });
@@ -135,6 +179,7 @@ class SesoriAgentRepository._({
     required String? label,
     required String sessionId,
     required String pluginId,
+    required SesoriOpeningNoticeKind? openingNotice,
   }) async {
     final agent = SesoriAgent(
       id: generateRandomHexId(secureRandom: _secureRandom, prefix: "agent-", byteLength: 8),
@@ -162,6 +207,7 @@ class SesoriAgentRepository._({
         pausedAt: null,
         pauseReason: null,
         createdAt: agent.createdAt.millisecondsSinceEpoch,
+        pendingOpeningNotice: openingNotice,
       ),
     );
     return agent;
@@ -185,6 +231,11 @@ class SesoriAgentRepository._({
     },
     createdAt: DateTime.fromMillisecondsSinceEpoch(row.createdAt, isUtc: true),
   );
+
+  static SesoriOpeningNotice _openingNoticeOf({required SesoriOpeningNoticeKind kind}) => switch (kind) {
+    SesoriOpeningNoticeKind.started => SesoriOpeningNotice.started,
+    SesoriOpeningNoticeKind.takenOver => SesoriOpeningNotice.takenOver,
+  };
 
   static SesoriAgentRole _roleOf({required SesoriAgentKind kind}) => switch (kind) {
     SesoriAgentKind.orchestrator => SesoriAgentRole.orchestrator,

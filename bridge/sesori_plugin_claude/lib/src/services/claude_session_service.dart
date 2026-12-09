@@ -1093,20 +1093,57 @@ final class ClaudeSessionService({
         // timeout past its fire time instead of pinning the process forever.
         if (_clock.now().isAfter(wakeupAt.add(idleTimeout))) break;
       }
-      final teardown = _processes.teardown(sessionId: sessionId);
-      unawaited(_inFlightTeardowns.track(operation: teardown));
-      _teardownsBySession[sessionId] = teardown;
-      try {
-        await teardown;
-      } finally {
-        if (identical(_teardownsBySession[sessionId], teardown)) {
-          unawaited(_teardownsBySession.remove(sessionId));
-        }
-        if (identical(_turns[sessionId], state) && state.pending == 0 && state.idleGeneration == generation) {
-          _turns.remove(sessionId);
-        }
-      }
+      await _tearDownIdle(sessionId: sessionId, state: state, generation: generation);
     }());
+  }
+
+  /// Ends [sessionId]'s idle resident process now, as the idle reap would, so
+  /// the next turn resumes it in a fresh process that lists its MCP tools
+  /// again. Keeps a process that holds a turn, a queued prompt, a task or a
+  /// pending wakeup, all of which live only inside it, and one an abort or a
+  /// reap already ends. Never throws.
+  Future<void> releaseProcess({required String sessionId}) async {
+    if (_disposed || !_processes.isResident(sessionId: sessionId) || _teardownsBySession.containsKey(sessionId)) {
+      return;
+    }
+    final state = _turns[sessionId];
+    if (state != null &&
+        (state.keepsProcess || state.aborting != null || state.wakeupAt != null || state.queue.isNotEmpty)) {
+      Log.i("[claude] kept the process of $sessionId on release: it holds work");
+      return;
+    }
+    // Moving the generation on disarms the idle reap this release replaces.
+    final generation = state == null ? 0 : ++state.idleGeneration;
+    try {
+      await _tearDownIdle(sessionId: sessionId, state: state, generation: generation);
+    } on Object catch (error, stackTrace) {
+      Log.w("[claude] releasing the process of $sessionId failed", error, stackTrace);
+    }
+  }
+
+  /// Ends the idle [sessionId]'s process, and forgets [state] unless a turn
+  /// or a newer reap claimed it meanwhile.
+  Future<void> _tearDownIdle({
+    required String sessionId,
+    required _SessionTurnState? state,
+    required int generation,
+  }) async {
+    final teardown = _processes.teardown(sessionId: sessionId);
+    unawaited(_inFlightTeardowns.track(operation: teardown));
+    _teardownsBySession[sessionId] = teardown;
+    try {
+      await teardown;
+    } finally {
+      if (identical(_teardownsBySession[sessionId], teardown)) {
+        unawaited(_teardownsBySession.remove(sessionId));
+      }
+      if (state != null &&
+          identical(_turns[sessionId], state) &&
+          state.pending == 0 &&
+          state.idleGeneration == generation) {
+        _turns.remove(sessionId);
+      }
+    }
   }
 
   /// Busy while any process holds work a plugin stop would kill, a shell left

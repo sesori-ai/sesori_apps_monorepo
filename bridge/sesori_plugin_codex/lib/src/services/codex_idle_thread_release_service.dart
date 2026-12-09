@@ -91,16 +91,45 @@ class CodexIdleThreadReleaseService({
       if (!_isIdle(threadId: threadId)) continue;
       _releasing.add(threadId);
       unawaited(
-        _release(threadId: threadId, holdsWork: holdsWork).whenComplete(() => _releasing.remove(threadId)),
+        _release(
+          threadId: threadId,
+          holdsWork: holdsWork,
+          afterIdleTimeout: true,
+        ).whenComplete(() => _releasing.remove(threadId)),
       );
     }
   }
 
-  /// Lets go of the idle [threadId] unless a command its turns started still
-  /// runs in the background: Codex kills those when it unloads the thread.
+  /// Lets go of the root thread [threadId] now, however recently it was
+  /// active, unless it holds work a sweep's release would keep it for. The
+  /// next turn resumes it. Never throws.
+  Future<void> releaseNow({
+    required String threadId,
+    required bool Function({required String threadId}) holdsWork,
+  }) async {
+    if (!_sessionService.releasableThreadIds.contains(threadId) ||
+        _releasing.contains(threadId) ||
+        _sessionService.rootSessionId(sessionId: threadId) != null ||
+        holdsWork(threadId: threadId)) {
+      return;
+    }
+    _releasing.add(threadId);
+    try {
+      await _release(threadId: threadId, holdsWork: holdsWork, afterIdleTimeout: false);
+    } on Object catch (error, stackTrace) {
+      Log.w("[codex] releasing thread $threadId failed", error, stackTrace);
+    } finally {
+      _releasing.remove(threadId);
+    }
+  }
+
+  /// Lets go of [threadId], once idle for the idle timeout when
+  /// [afterIdleTimeout], unless a command its turns started still runs in the
+  /// background: Codex kills those when it unloads the thread.
   Future<void> _release({
     required String threadId,
     required bool Function({required String threadId}) holdsWork,
+    required bool afterIdleTimeout,
   }) async {
     final CodexBackgroundTerminals terminals;
     try {
@@ -128,8 +157,12 @@ class CodexIdleThreadReleaseService({
     }
     // A turn, prompt or event may have arrived while Codex answered, or the
     // connection may have dropped, which clears every activity mark.
-    if (!_isIdle(threadId: threadId) || holdsWork(threadId: threadId)) return;
-    Log.d("[codex] releasing thread $threadId after ${_idleTimeout.inMinutes} idle minutes");
+    if ((afterIdleTimeout && !_isIdle(threadId: threadId)) || holdsWork(threadId: threadId)) return;
+    Log.d(
+      afterIdleTimeout
+          ? "[codex] releasing thread $threadId after ${_idleTimeout.inMinutes} idle minutes"
+          : "[codex] releasing thread $threadId on request",
+    );
     await _sessionService.releaseThread(threadId: threadId);
   }
 }
