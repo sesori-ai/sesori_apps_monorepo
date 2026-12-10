@@ -1164,6 +1164,47 @@ void main() {
       await runFuture.timeout(const Duration(seconds: 5));
     });
 
+    test("listed to a client while YOLO is approving it, its reply reaches the client", () async {
+      final (:harness, :events, :runFuture) = await start(retryDelays: const [Duration.zero]);
+      final plugin = harness.plugins.single;
+      plugin
+        ..pendingPermissionsResult = [
+          const PluginPendingPermission(
+            id: "ask",
+            sessionID: "backend-session",
+            displaySessionId: null,
+            tool: "bash",
+            description: "make build",
+            allowAlways: true,
+          ),
+        ]
+        ..permissionReplyStarted = Completer<void>()
+        ..permissionReplyGate = Completer<void>();
+      final approving = plugin.permissionReplyStarted?.future;
+      final gate = plugin.permissionReplyGate;
+
+      plugin.emitEvent(ask);
+      await approving;
+      final snapshot = await _dispatch(
+        dispatcher: harness.composition.routedRequestDispatcher,
+        request: makeRequest(
+          "POST",
+          "/session/permissions",
+          body: jsonEncode(const SessionIdRequest(sessionId: "stable-session").toJson()),
+        ),
+      );
+      expect(snapshot.body, contains("ask"));
+      gate?.complete();
+      await _waitFor(() => plugin.lastReplyToPermissionRequestId == "ask", reason: "the approval");
+      plugin.emitEvent(replied);
+
+      await _waitFor(() => events.whereType<SesoriPermissionReplied>().isNotEmpty, reason: "the settlement");
+      expect(plugin.permissionReplies, 1);
+
+      await harness.composition.session.cancel();
+      await runFuture.timeout(const Duration(seconds: 5));
+    });
+
     test("answered during the retries, it is never shown", () async {
       final (:harness, :events, :runFuture) = await start(
         retryDelays: const [Duration(milliseconds: 200), Duration(milliseconds: 200)],

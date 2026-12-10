@@ -287,6 +287,9 @@ void main() {
 
       expect(unresolved, [permission]);
       expect(permissionRepository.requestIds, ["first"]);
+      // The approval succeeded, but the client lists the request: its reply
+      // must reach the client.
+      expect(autoApproval.consumeReply(requestId: "first", sessionId: "session-one"), isFalse);
     });
 
     test("the snapshot passes through untouched when yolo is off", () async {

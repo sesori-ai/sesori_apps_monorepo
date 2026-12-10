@@ -33,10 +33,19 @@ class PermissionAutoApprovalService({
 }) {
   final Set<({String requestId, String sessionId})> _approvedPermissions = {};
 
+  /// Requests a snapshot served to a client while their approval was still
+  /// in flight: the client lists them, so it needs their reply.
+  // ponytail: an entry whose request never gets a reply stays until dispose.
+  final Set<({String requestId, String sessionId})> _servedWhileApproving = {};
+
   bool _disposed = false;
 
+  /// Whether the reply to the request is the bridge's own approval, which no
+  /// client needs to see.
   bool consumeReply({required String requestId, required String sessionId}) {
-    return _approvedPermissions.remove((requestId: requestId, sessionId: sessionId));
+    final key = (requestId: requestId, sessionId: sessionId);
+    final served = _servedWhileApproving.remove(key);
+    return _approvedPermissions.remove(key) && !served;
   }
 
   /// Whether [sessionId] is an orchestrator's or an agent's session. Those
@@ -101,8 +110,14 @@ class PermissionAutoApprovalService({
       try {
         // Kept unless this call answered it: YOLO may have been switched off
         // since the check above, or another approval may still fail.
-        if (await approve(requestId: permission.id, sessionId: permission.sessionID) != YoloApproval.approved) {
-          unresolved.add(permission);
+        switch (await approve(requestId: permission.id, sessionId: permission.sessionID)) {
+          case YoloApproval.approved:
+            break;
+          case YoloApproval.inFlight:
+            _servedWhileApproving.add((requestId: permission.id, sessionId: permission.sessionID));
+            unresolved.add(permission);
+          case YoloApproval.notYolo || YoloApproval.disposed:
+            unresolved.add(permission);
         }
       } on Object catch (error, stackTrace) {
         Log.w(
@@ -191,5 +206,6 @@ class PermissionAutoApprovalService({
   void dispose() {
     _disposed = true;
     _approvedPermissions.clear();
+    _servedWhileApproving.clear();
   }
 }
