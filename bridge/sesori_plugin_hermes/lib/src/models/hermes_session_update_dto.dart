@@ -47,3 +47,33 @@ sealed class HermesSessionProvenanceDto with _$HermesSessionProvenanceDto {
 
   factory fromJson(Map<String, dynamic> json) => _$HermesSessionProvenanceDtoFromJson(json);
 }
+
+/// The parts of a `tool_call` or `tool_call_update` that name the tool Hermes
+/// calls: its title is `<tool name>` or `<tool name>: <preview>`
+/// (`acp_adapter/tools.py::build_tool_title`), and the input it echoes for a
+/// tool it has no renderer for, `tool_call` included. That input is any
+/// tool's own arguments, so it is read as [HermesToolCallInputDto] only for
+/// `tool_call`.
+@freezed
+sealed class HermesToolUpdateDto with _$HermesToolUpdateDto {
+  const factory({required String? title, required Map<String, dynamic>? rawInput}) = _HermesToolUpdateDto;
+
+  factory fromJson(Map<String, dynamic> json) => _$HermesToolUpdateDtoFromJson(json);
+}
+
+/// The input of Hermes's `tool_call` bridge, which calls a tool found through
+/// `tool_search`: a batch `{"calls": [{name, arguments}]}`, or the single
+/// `{name, arguments}` (`tools/deferral.py::normalize_tool_call_entries`).
+@freezed
+sealed class HermesToolCallInputDto with _$HermesToolCallInputDto {
+  const factory({required String? name, required List<HermesToolCallEntryDto>? calls}) = _HermesToolCallInputDto;
+
+  factory fromJson(Map<String, dynamic> json) => _$HermesToolCallInputDtoFromJson(json);
+}
+
+@freezed
+sealed class HermesToolCallEntryDto with _$HermesToolCallEntryDto {
+  const factory({required String? name}) = _HermesToolCallEntryDto;
+
+  factory fromJson(Map<String, dynamic> json) => _$HermesToolCallEntryDtoFromJson(json);
+}

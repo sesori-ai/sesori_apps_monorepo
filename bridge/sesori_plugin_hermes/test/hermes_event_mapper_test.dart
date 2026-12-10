@@ -374,6 +374,99 @@ void main() {
         expect(mapper.map(sessionInfo(reason: null)).whereType<BridgeSseMessagePartUpdated>(), isEmpty);
       });
     });
+
+    group("Sesori's tools", () {
+      const sesoriBrief = "mcp__editor_sesori_bridge_1a2b3c4d__get_brief";
+
+      PluginMessagePartTool toolPart({required Map<String, dynamic> update}) {
+        final events = mapper.map(
+          AcpNotification(method: AcpMethods.sessionUpdate, params: {"sessionId": "s1", "update": update}),
+        );
+        return events.whereType<BridgeSseMessagePartUpdated>().single.part as PluginMessagePartTool;
+      }
+
+      test("a direct call is marked, and its titleless completion keeps the mark", () {
+        // Hermes titles a call `<registry name>` or `<registry name>: <preview>`
+        // (acp_adapter/tools.py::build_tool_title).
+        final started = toolPart(
+          update: {
+            "sessionUpdate": "tool_call",
+            "toolCallId": "call-1",
+            "title": "$sesoriBrief: profile",
+            "kind": "other",
+            "status": "pending",
+          },
+        );
+        expect(started.sesoriTool, "get_brief");
+
+        final completed = toolPart(
+          update: {"sessionUpdate": "tool_call_update", "toolCallId": "call-1", "status": "completed"},
+        );
+        expect(completed.sesoriTool, "get_brief");
+      });
+
+      test("a tool_call bridge calling one Sesori tool is marked", () {
+        // Hermes echoes `tool_call`'s arguments as rawInput; its preview names
+        // the server by its display title.
+        const title = "tool_call: Editor Sesori Bridge 1a2b3c4d · get brief";
+        for (final rawInput in <Map<String, dynamic>>[
+          {
+            "calls": [
+              {"name": sesoriBrief, "arguments": <String, dynamic>{}},
+            ],
+          },
+          {"name": sesoriBrief, "arguments": <String, dynamic>{}},
+        ]) {
+          expect(
+            mapper.sesoriToolForToolUpdate(update: {"title": title, "rawInput": rawInput}),
+            "get_brief",
+            reason: "$rawInput",
+          );
+        }
+      });
+
+      test("only an exact Sesori tool under the session's editor server is marked", () {
+        for (final (update, reason) in <(Map<String, dynamic>, String)>[
+          ({"title": "mcp__editor_sesori_bridge_1a2b3c4d__not_a_sesori_tool"}, "not one of sesoriToolNames"),
+          ({"title": "mcp__sesori_bridge__get_brief"}, "a profile server, not the session's"),
+          ({"title": "mcp__editor_github_1a2b3c4d__get_brief"}, "another editor server"),
+          ({"title": "mcp__editor_sesori_bridge_1a2b3c4d__get_brief_x"}, "a longer tool name"),
+          ({"title": "get_brief"}, "a bare name"),
+          (
+            {
+              "title": "terminal: ls",
+              "rawInput": {"name": sesoriBrief},
+            },
+            "another tool's arguments",
+          ),
+          ({"title": "tool_search: Searching tools · sesori"}, "a search calls nothing"),
+          ({"title": "tool_call"}, "no input"),
+          (
+            {
+              "title": "tool_call: Editor Sesori Bridge 1a2b3c4d · get brief +1",
+              "rawInput": {
+                "calls": [
+                  {"name": sesoriBrief},
+                  {"name": sesoriBrief},
+                ],
+              },
+            },
+            "a batch",
+          ),
+          (
+            {
+              "title": "tool_call",
+              "rawInput": {"calls": "[]"},
+            },
+            "a batch sent as a string",
+          ),
+          ({"title": 7}, "a malformed title"),
+          (<String, dynamic>{}, "no title"),
+        ]) {
+          expect(mapper.sesoriToolForToolUpdate(update: update), isNull, reason: reason);
+        }
+      });
+    });
   });
 }
 

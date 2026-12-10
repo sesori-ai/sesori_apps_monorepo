@@ -252,6 +252,55 @@ class HermesEventMapper({
   // shares the live notices' kind, and so does the content-refused row, which
   // stands in for the live content-policy reason. The partial-turn row warns
   // that actions may already have run, which the live reason does not say.
+  /// The registry name Hermes gives a tool of Sesori's server, which the
+  /// bridge hands each session as an editor MCP server: `editor_`, the
+  /// server's name, and an 8-hex per-session tag
+  /// (`gateway/session_local_mcp.py::_server_names`), then `__` and the tool.
+  static final RegExp _sesoriToolName = RegExp("^mcp__editor_${sesoriMcpServerName}_[0-9a-f]{8}__([a-z_]+)\$");
+
+  /// Marks a call of one of [sesoriToolNames], made directly or through
+  /// Hermes's `tool_call` bridge when it calls exactly one tool. A batch of
+  /// several calls is not marked, even when all are Sesori's. The mark only
+  /// changes how a client shows the call: approvals go by session, never by
+  /// it.
+  @override
+  String? sesoriToolForToolUpdate({required Map<String, dynamic> update}) {
+    final HermesToolUpdateDto tool;
+    try {
+      tool = HermesToolUpdateDto.fromJson(update);
+    } on Object catch (error) {
+      Log.d("[hermes] read a tool update without its tool name (${error.runtimeType})");
+      return null;
+    }
+    final toolName = tool.title?.split(": ").first;
+    final calledName = switch ((toolName, tool.rawInput)) {
+      ("tool_call", final Map<String, dynamic> input) => _bridgedToolName(input: input),
+      ("tool_call", null) => null,
+      _ => toolName,
+    };
+    if (calledName == null) return null;
+    final sesoriTool = _sesoriToolName.firstMatch(calledName)?.group(1);
+    return sesoriToolNames.contains(sesoriTool) ? sesoriTool : null;
+  }
+
+  /// The one tool a `tool_call` input calls, or null for a batch of several
+  /// or an input Hermes would reject.
+  static String? _bridgedToolName({required Map<String, dynamic> input}) {
+    final HermesToolCallInputDto call;
+    try {
+      call = HermesToolCallInputDto.fromJson(input);
+    } on Object catch (error) {
+      // ponytail: a batch sent as a JSON string, which Hermes tolerates, goes unmarked.
+      Log.d("[hermes] read a tool_call input without its tool name (${error.runtimeType})");
+      return null;
+    }
+    return switch (call) {
+      HermesToolCallInputDto(calls: [final entry]) => entry.name,
+      HermesToolCallInputDto(calls: null, :final name) => name,
+      _ => null,
+    };
+  }
+
   @override
   AcpHaltNotice? classifyHaltNotice({required String text}) {
     if (isHermesPartialTurnRow(text: text)) {
