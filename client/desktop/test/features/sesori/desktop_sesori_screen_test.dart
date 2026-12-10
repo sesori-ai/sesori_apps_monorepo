@@ -177,6 +177,30 @@ void main() {
                           onPressed: () => SesoriChatActions.maybeOf(context)?.openTodo(todoId: "dns"),
                           child: const Text("You asked about DNS"),
                         ),
+                        // Stands in for a refine card whose To-do the lists no longer hold.
+                        TextButton(
+                          key: const Key("asked-about-gone"),
+                          onPressed: () => SesoriChatActions.maybeOf(context)?.openTodo(todoId: "gone"),
+                          child: const Text("You asked about a gone To-do"),
+                        ),
+                        // Stand in for answers cards that name only To-dos.
+                        for (final todoIds in [
+                          ["dns"],
+                          ["mx"],
+                          ["gone"],
+                          ["dns", "mx"],
+                        ])
+                          TextButton(
+                            key: Key("settled-${todoIds.join("-")}"),
+                            onPressed: () => SesoriChatActions.maybeOf(context)?.openSettledTodos(todoIds: todoIds),
+                            child: Text("You settled ${todoIds.join(", ")}"),
+                          ),
+                        // Stands in for an answers card whose page the Answered list no longer holds.
+                        TextButton(
+                          key: const Key("answered-gone"),
+                          onPressed: () => SesoriChatActions.maybeOf(context)?.openAnsweredPages(pageIds: ["gone"]),
+                          child: const Text("You answered a gone page"),
+                        ),
                       ],
                     ),
                   ),
@@ -555,6 +579,120 @@ void main() {
     expect(find.byType(SesoriTodosView, skipOffstage: false), findsOneWidget, reason: "the list waits behind it");
   });
 
+  testWidgets("an answers card naming one settled To-do opens it read-only in the To-dos tab", (tester) async {
+    whenListen(inbox, const Stream<InboxState>.empty(), initialState: _withDns);
+    await pumpPage(tester);
+    await tester.tap(find.byKey(const Key("settled-mx")));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: panel, matching: find.byType(SesoriTodoPage)).hitTestable(), findsOneWidget);
+    expect(find.text("Add an MX record").hitTestable(), findsOneWidget);
+    expect(find.byKey(const Key("sesori-todo-refine-mx")), findsNothing, reason: "a closed To-do takes no action");
+  });
+
+  testWidgets("an answers card naming a To-do the lists no longer hold says so", (tester) async {
+    whenListen(inbox, const Stream<InboxState>.empty(), initialState: _withDns);
+    await pumpPage(tester);
+    await tester.tap(find.byKey(const Key("settled-gone")));
+    await tester.pump();
+    expect(find.text("This To-do is no longer in your lists"), findsOneWidget);
+    expect(find.byType(SesoriTodoPage, skipOffstage: false), findsNothing);
+    await tester.pumpAndSettle(const Duration(seconds: 10));
+  });
+
+  testWidgets("a refine card whose To-do the lists no longer hold says so", (tester) async {
+    whenListen(inbox, const Stream<InboxState>.empty(), initialState: _withDns);
+    await pumpPage(tester);
+    await tester.tap(find.byKey(const Key("asked-about-gone")));
+    await tester.pump();
+    expect(find.text("This To-do is no longer in your lists"), findsOneWidget);
+    expect(find.byType(SesoriTodoPage, skipOffstage: false), findsNothing);
+    await tester.pumpAndSettle(const Duration(seconds: 10));
+  });
+
+  testWidgets("an answers card naming several To-dos shows the To-dos tab", (tester) async {
+    whenListen(inbox, const Stream<InboxState>.empty(), initialState: _withDns);
+    await pumpPage(tester);
+    await tester.tap(find.byKey(const Key("settled-dns-mx")));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: panel, matching: find.byType(SesoriTodosView)).hitTestable(), findsOneWidget);
+  });
+
+  testWidgets("a page too narrow for the panel shows a card's To-dos over the chat, and a row opens one", (
+    tester,
+  ) async {
+    whenListen(inbox, const Stream<InboxState>.empty(), initialState: _withDns);
+    await pumpPage(tester, width: 600);
+    await tester.tap(find.byKey(const Key("settled-dns-mx")));
+    await tester.pumpAndSettle();
+    expect(find.byType(SesoriTodosView).hitTestable(), findsOneWidget);
+    expect(find.descendant(of: panel, matching: find.byType(SesoriTodosView)), findsNothing);
+
+    await tester.tap(find.byKey(const Key("sesori-todo-dns")));
+    await tester.pumpAndSettle();
+    expect(find.byType(SesoriTodoDetail), findsOneWidget);
+  });
+
+  testWidgets("an answers card naming several To-dos closes a To-do open in the panel to show the list", (
+    tester,
+  ) async {
+    whenListen(inbox, const Stream<InboxState>.empty(), initialState: _withDns);
+    await pumpPage(tester);
+    await tester.tap(find.byKey(const Key("asked-about-dns")));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: panel, matching: find.byType(SesoriTodoPage)).hitTestable(), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key("settled-dns-mx")));
+    await tester.pumpAndSettle();
+    expect(find.byType(SesoriTodoPage, skipOffstage: false), findsNothing);
+    expect(find.descendant(of: panel, matching: find.byType(SesoriTodosView)).hitTestable(), findsOneWidget);
+  });
+
+  testWidgets("a row in the To-dos list over the chat opens over it, even once the page is wide again", (tester) async {
+    whenListen(inbox, const Stream<InboxState>.empty(), initialState: _withDns);
+    await pumpPage(tester, width: 600);
+    await tester.tap(find.byKey(const Key("settled-dns-mx")));
+    await tester.pumpAndSettle();
+    expect(find.byType(SesoriTodosView).hitTestable(), findsOneWidget);
+
+    tester.view.physicalSize = const Size(1200, 800);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key("sesori-todo-dns")).hitTestable().first);
+    await tester.pumpAndSettle();
+    expect(find.byType(SesoriTodoDetail), findsOneWidget);
+    expect(find.byType(SesoriTodoPage, skipOffstage: false), findsNothing, reason: "not behind the list, in the panel");
+  });
+
+  testWidgets("a card's To-do while the lists still load shows the To-dos tab rather than calling it gone", (
+    tester,
+  ) async {
+    whenListen(inbox, const Stream<InboxState>.empty(), initialState: const InboxState.loading());
+    await pumpPage(tester);
+    await tester.tap(find.byKey(const Key("asked-about-gone")));
+    await tester.pump();
+    expect(find.text("This To-do is no longer in your lists"), findsNothing);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.descendant(of: panel, matching: find.byType(SesoriTodosView)).hitTestable(), findsOneWidget);
+  });
+
+  testWidgets("an answers card's To-do the lists still hold open opens read-only", (tester) async {
+    whenListen(inbox, const Stream<InboxState>.empty(), initialState: _withDns);
+    await pumpPage(tester);
+    await tester.tap(find.byKey(const Key("settled-dns")));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: panel, matching: find.byType(SesoriTodoPage)).hitTestable(), findsOneWidget);
+    expect(find.text("This To-do is closed."), findsOneWidget);
+    expect(find.byKey(const Key("sesori-todo-done-dns")), findsNothing);
+  });
+
+  testWidgets("a page too narrow for the panel shows a card's Questions over the chat", (tester) async {
+    whenListen(inbox, const Stream<InboxState>.empty(), initialState: _withDns);
+    await pumpPage(tester, width: 600);
+    await tester.tap(find.byKey(const Key("answered-gone")));
+    await tester.pumpAndSettle();
+    expect(find.byType(SesoriQuestionsView).hitTestable(), findsOneWidget);
+    expect(find.descendant(of: panel, matching: find.byType(SesoriQuestionsView)), findsNothing);
+  });
+
   testWidgets("a profile switch takes the To-dos tab back to its list", (tester) async {
     final inboxStates = StreamController<InboxState>();
     addTearDown(inboxStates.close);
@@ -665,11 +803,24 @@ const _dns = SesoriInboxTodo(
   state: SesoriInboxTodoState.open(),
 );
 
+const _doneMx = SesoriInboxTodo(
+  id: "mx",
+  title: "Add an MX record",
+  details: "Open Cloudflare",
+  summary: null,
+  priority: SesoriInboxPriority.normal,
+  forAgent: null,
+  createdAt: 1,
+  updatedAt: null,
+  question: null,
+  state: SesoriInboxTodoState.done(note: null, settledAt: 3),
+);
+
 const _withDns = InboxState.loaded(
   waitingPages: [],
   answeredPages: [],
   openTodos: [_dns],
-  settledTodos: [],
+  settledTodos: [_doneMx],
   quickAnswers: {},
   todoOutcomes: {},
 );

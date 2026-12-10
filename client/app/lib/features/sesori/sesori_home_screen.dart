@@ -382,14 +382,28 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
     showQuestions: () => _select(tab: SesoriTab.questions),
   );
 
-  void _openTodo({required SesoriInboxTodo todo}) =>
-      unawaited(showSesoriTodo(context: context, todo: todo, openExternalLink: openExternalLink));
+  void _openTodo({required SesoriInboxTodo todo}) => _showTodo(todo: todo, knownClosed: false);
+
+  /// Shows [todo] in a sheet; [knownClosed] as [SesoriTodoDetail.knownClosed].
+  void _showTodo({required SesoriInboxTodo todo, required bool knownClosed}) => unawaited(
+    showSesoriTodo(context: context, todo: todo, openExternalLink: openExternalLink, knownClosed: knownClosed),
+  );
 
   void _openTodoById({required String todoId}) => openInboxTodo(
     inbox: context.read<InboxCubit>().state,
     todoId: todoId,
     openTodo: _openTodo,
     showTodos: () => _select(tab: SesoriTab.todos),
+    showGone: () => showSesoriTodoGone(context: context),
+  );
+
+  void _openSettledTodos({required List<String> todoIds}) => openSettledInboxTodos(
+    inbox: context.read<InboxCubit>().state,
+    todoIds: todoIds,
+    // The card is about its outcome: closed even while the lists catch up.
+    openTodo: ({required todo}) => _showTodo(todo: todo, knownClosed: true),
+    showTodos: () => _select(tab: SesoriTab.todos),
+    showGone: () => showSesoriTodoGone(context: context),
   );
 
   @override
@@ -494,6 +508,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
                                       child: SesoriChatActions(
                                         openAnsweredPages: _openAnswered,
                                         openTodo: _openTodoById,
+                                        openSettledTodos: _openSettledTodos,
                                         undoSkillShare: context.read<SesoriHomeCubit>().undoSkillShare,
                                         // Focusing would raise the keyboard over the chat.
                                         composerTakesKeyboard: false,

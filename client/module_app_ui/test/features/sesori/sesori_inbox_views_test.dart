@@ -123,6 +123,7 @@ void main() {
     WidgetTester tester, {
     required SesoriInboxTodo todo,
     ExternalLinkOpener openExternalLink = _noLinks,
+    bool knownClosed = false,
   }) async {
     final navigator = GlobalKey<NavigatorState>();
     await tester.pumpWidget(
@@ -141,7 +142,7 @@ void main() {
       MaterialPageRoute<void>(
         builder: (_) => Scaffold(
           body: SingleChildScrollView(
-            child: SesoriTodoDetail(todo: todo, openExternalLink: openExternalLink),
+            child: SesoriTodoDetail(todo: todo, openExternalLink: openExternalLink, knownClosed: knownClosed),
           ),
         ),
       ),
@@ -546,6 +547,24 @@ void main() {
     expect(find.byKey(const Key("sesori-todo-refine-dns")), findsNothing);
   });
 
+  testWidgets("an open To-do the lists no longer hold says it left this profile's To-dos", (tester) async {
+    when(() => cubit.state).thenReturn(loaded(open: const [], settled: const []));
+    await pumpDetail(tester, todo: _dns);
+
+    expect(find.text("This To-do is no longer in this profile's To-dos."), findsOneWidget);
+    expect(find.byKey(const Key("sesori-todo-done-dns")), findsNothing);
+  });
+
+  testWidgets("a To-do known closed stays read-only while the lists still hold it open", (tester) async {
+    when(() => cubit.state).thenReturn(loaded(open: const [_dns], settled: const []));
+    await pumpDetail(tester, todo: _dns, knownClosed: true);
+
+    expect(find.text("This To-do is closed."), findsOneWidget);
+    expect(find.byKey(const Key("sesori-todo-done-dns")), findsNothing);
+    expect(find.byKey(const Key("sesori-todo-refine-dns")), findsNothing);
+    expect(find.byKey(const Key("sesori-todo-note")), findsNothing);
+  });
+
   testWidgets("Done closes the To-do once the bridge takes it", (tester) async {
     when(
       () => cubit.markDone(
@@ -928,18 +947,38 @@ void main() {
     }
   });
 
-  test("a card's To-do opens when the lists hold it, and the To-dos list otherwise", () {
+  test("a card's To-do opens when the lists hold it, says it is gone when loaded without it, else shows the list", () {
     final opened = <String>[];
     void open({required InboxState inbox, required String todoId}) => openInboxTodo(
       inbox: inbox,
       todoId: todoId,
       openTodo: ({required todo}) => opened.add(todo.id),
       showTodos: () => opened.add("list"),
+      showGone: () => opened.add("gone"),
     );
 
     open(inbox: loaded(), todoId: "dns");
-    open(inbox: loaded(), todoId: "gone");
+    open(inbox: loaded(), todoId: "missing");
+    // Lists not loaded yet cannot say the To-do is gone: the list shows its spinner or Retry.
     open(inbox: const InboxState.loading(), todoId: "dns");
-    expect(opened, ["dns", "list", "list"]);
+    open(inbox: const InboxState.loadFailed(), todoId: "dns");
+    expect(opened, ["dns", "gone", "list", "list"]);
+  });
+
+  test("an answers card's one To-do opens, a gone one says so, and several show the To-dos list", () {
+    final opened = <String>[];
+    void open({required InboxState inbox, required List<String> todoIds}) => openSettledInboxTodos(
+      inbox: inbox,
+      todoIds: todoIds,
+      openTodo: ({required todo}) => opened.add(todo.id),
+      showTodos: () => opened.add("list"),
+      showGone: () => opened.add("gone"),
+    );
+
+    open(inbox: loaded(), todoIds: ["dns"]);
+    open(inbox: loaded(), todoIds: ["missing"]);
+    open(inbox: const InboxState.loading(), todoIds: ["dns"]);
+    open(inbox: loaded(), todoIds: ["dns", "missing"]);
+    expect(opened, ["dns", "gone", "list", "list"]);
   });
 }

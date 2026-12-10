@@ -4603,6 +4603,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriLinkCantOpen => 'This link can\'t be opened';
 
   @override
+  String get sesoriChatTodoGone => 'This To-do is no longer in your lists';
+
+  @override
+  String get sesoriTodoKnownClosed => 'This To-do is closed.';
+
+  @override
   String get sesoriTodoRefiningTag => 'Refining';
 
   @override

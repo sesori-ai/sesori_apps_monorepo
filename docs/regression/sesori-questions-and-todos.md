@@ -101,16 +101,24 @@ Questions use `InboxQuestionPageSource`, where session pages use `AgentQuestionP
   running turn where the harness can, delivered at least once; a Refine reaches it as a `todoQuestion` notice. The
   bridge side is in [Sesori MCP](sesori-mcp.md).
 - In Sesori's chat, the "Your answers went to Sesori" card opens the one page it names from the Answered list; for
-  several pages, or one the list no longer holds, it shows the Questions tab. The "You sent “<title>” back to
-  refine" card opens that To-do, or the To-dos tab when the lists no longer hold it. The phone and desktop shells
-  provide these through `SesoriChatActions`; an ordinary session's chat shows the cards plain.
+  several pages, or one the list no longer holds, it shows the Questions tab. When it names no page, only To-do
+  outcomes, it opens its one To-do the way the To-dos tab does (a sheet on the phone, the panel or a sheet on desktop),
+  read-only from Closed once settled, and read-only ("This To-do is closed.") even while the lists still hold it open;
+  several To-dos show the To-dos tab (closing a To-do open over its list), and one the loaded lists no longer hold
+  answers with "This To-do is no longer in your lists"; while the lists load or after they failed, the To-dos tab shows
+  with its spinner or Retry instead. The "You sent “<title>” back to refine" card opens that To-do, or gives the same
+  answer when the loaded lists no longer hold it; while the lists load or after they failed, it shows the To-dos tab
+  with its spinner or Retry, like the answers card. On desktop with the panel hidden for lack of room, a card that falls
+  back to the Questions or To-dos tab shows that list over the chat instead, and its rows open over it, also once the
+  window is wide again. The phone and desktop shells provide these through `SesoriChatActions`; an ordinary session's
+  chat shows the cards plain.
 
 ## Regression Levels
 
 | Level | Boundary | Plugins | Platforms | Added coverage |
 |---|---|---|---|---|
 | L1 Smoke | Client end to end | Representative | Headless iOS simulator | Sesori files a page and a To-do; both appear in their tabs with counts; answering the page in one tap moves it to Answered. |
-| L2 Routine | Automated | None | Not included | `inbox_cubit_test`, `inbox_question_page_source_test`, `inbox_repository_test`, `pending_page_cubit_test`, `sesori_inbox_views_test`, `question_page_screen_test`, `sesori_home_screen_test`, and the bridge's `inbox_service_test` and `sesori_inbox_migration_test`: ordering, reload triggers, one-tap eligibility and refusals, open-then-reload, revisions and changed pages, partial submit, To-do actions, note limit, stale and gone details, and the chat cards' fallbacks. |
+| L2 Routine | Automated | None | Not included | `inbox_cubit_test`, `inbox_question_page_source_test`, `inbox_repository_test`, `pending_page_cubit_test`, `sesori_inbox_views_test`, `question_page_screen_test`, `sesori_home_screen_test`, `desktop_sesori_screen_test`, `session_detail_message_list_test`, and the bridge's `inbox_service_test` and `sesori_inbox_migration_test`: ordering, reload triggers, one-tap eligibility and refusals, open-then-reload, revisions and changed pages, partial submit, To-do actions, note limit, stale and gone details, and the chat cards' fallbacks, including a To-do-only answers card opening its To-do or saying it is gone, a refine card's gone To-do, and the lists shown over the chat on a narrow desktop window. |
 | L3 Release | Client end to end | Representative | Headless iOS simulator | A multi-question page opened from Answer, submitted partially with the unanswered prompt; a page rejected with a note; a settled page reopened read-only from Answered and from the chat card; Done, Reject with a note, and Refine answered by Sesori's `update_todo`; urgent ordering. |
 | L4 Extended | Client end to end | Representative | Headless iOS simulator | Sesori updates a page while it is open (changed reload with kept answers) and while its card is shown (one-tap refused as changed); Sesori withdraws an open page and an open To-do; the same item settled on a second client first; bridge offline during a one-tap answer and a To-do send; profile switch with a To-do open; reconnect reloads. |
 | L5 Full | No additional coverage | Not included | Not included | No additional coverage. |

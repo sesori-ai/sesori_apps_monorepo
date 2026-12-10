@@ -234,11 +234,16 @@ Widget? sesoriNoticeRow({
       body: loc.sesoriNoticeSkillLearnedBody(name, agentName),
       onTap: null,
     ),
-    SesoriNoticePagesAnswered(:final pageIds) => card(
+    SesoriNoticePagesAnswered(:final pageIds, :final todoIds) => card(
       icon: TablerRegular.checks,
       title: loc.sesoriNoticePagesAnswered,
       body: summary,
-      onTap: actions == null || pageIds.isEmpty ? null : () => actions.openAnsweredPages(pageIds: pageIds),
+      // Pages lead; a card with only To-do outcomes opens those.
+      onTap: switch ((actions, pageIds, todoIds)) {
+        (null, _, _) || (_, [], []) => null,
+        (final actions?, [], _) => () => actions.openSettledTodos(todoIds: todoIds),
+        (final actions?, _, _) => () => actions.openAnsweredPages(pageIds: pageIds),
+      },
     ),
     // The summary names the duty; its notice carries only the id.
     SesoriNoticeDutyScriptFailing(:final lastLines) => card(

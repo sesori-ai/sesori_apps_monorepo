@@ -2590,7 +2590,7 @@ abstract class AppLocalizations {
   /// **'“{skillName}”. {agentName} only.'**
   String sesoriNoticeSkillLearnedBody(String skillName, String agentName);
 
-  /// Title of the transcript card that tells Sesori what the user answered and did; the body lists it. Tapping opens the questions.
+  /// Title of the transcript card that tells Sesori what the user answered and did; the body lists it. Tapping opens the questions, or the To-dos when it names no question.
   ///
   /// In en, this message translates to:
   /// **'Your answers went to Sesori'**
@@ -7815,6 +7815,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This link can\'t be opened'**
   String get sesoriLinkCantOpen;
+
+  /// Alert after tapping a card in Sesori's chat whose To-do the loaded To-dos lists no longer hold, such as one closed long ago.
+  ///
+  /// In en, this message translates to:
+  /// **'This To-do is no longer in your lists'**
+  String get sesoriChatTodoGone;
+
+  /// Under a To-do opened from a card in Sesori's chat about its outcome, while the To-dos lists still show it open; its actions are hidden.
+  ///
+  /// In en, this message translates to:
+  /// **'This To-do is closed.'**
+  String get sesoriTodoKnownClosed;
 
   /// Tag on an open To-do the user sent back to Sesori to refine, until Sesori updates it.
   ///

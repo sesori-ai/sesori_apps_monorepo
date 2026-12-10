@@ -7,7 +7,7 @@ import "package:go_router/go_router.dart";
 import "package:material_ui/material_ui.dart";
 import "package:mocktail/mocktail.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart"
-    show AppLocalizations, ConnectionBanner, HomeComputerButton, SesoriTodoDetail;
+    show AppLocalizations, ConnectionBanner, HomeComputerButton, SesoriChatActions, SesoriTodoDetail, SesoriTodosView;
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_mobile/features/sesori/onboarding/bridge_onboarding.dart" show ConnectBridgeChecklist;
 import "package:sesori_mobile/features/sesori/sesori_home_screen.dart";
@@ -42,6 +42,28 @@ const _profile = SesoriProfileSummary(
   agentCount: 0,
   skillCount: 0,
   orchestrator: SesoriOrchestratorSummary(projectId: "project-1", sessionId: "orchestrator"),
+);
+
+const _withSettledMx = InboxState.loaded(
+  waitingPages: [],
+  answeredPages: [],
+  openTodos: [],
+  settledTodos: [
+    SesoriInboxTodo(
+      id: "mx",
+      title: "Add an MX record",
+      details: "Open Cloudflare",
+      summary: null,
+      priority: SesoriInboxPriority.normal,
+      forAgent: null,
+      createdAt: 1,
+      updatedAt: null,
+      question: null,
+      state: SesoriInboxTodoState.done(note: null, settledAt: 3),
+    ),
+  ],
+  quickAnswers: {},
+  todoOutcomes: {},
 );
 
 const _pullRequest = SesoriPullRequest(
@@ -112,7 +134,27 @@ void main() {
           path: "/",
           builder: (_, _) => Scaffold(
             body: SesoriHomeView(
-              chatBuilder: ({required projectId, required sessionId}) => const Text("the chat"),
+              chatBuilder: ({required projectId, required sessionId}) => Builder(
+                builder: (context) => Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text("the chat"),
+                    // Stands in for a refine card whose To-do the lists no longer hold.
+                    TextButton(
+                      key: const Key("asked-about-gone"),
+                      onPressed: () => SesoriChatActions.maybeOf(context)?.openTodo(todoId: "gone"),
+                      child: const Text("You asked about a gone To-do"),
+                    ),
+                    // Stand in for answers cards that name only To-dos.
+                    for (final todoId in ["dns", "mx", "gone"])
+                      TextButton(
+                        key: Key("settled-$todoId"),
+                        onPressed: () => SesoriChatActions.maybeOf(context)?.openSettledTodos(todoIds: [todoId]),
+                        child: Text("You settled $todoId"),
+                      ),
+                  ],
+                ),
+              ),
               onSwitchComputer: ({required bridgeId, required source}) {},
               onManageComputers: ({required context}) {},
             ),
@@ -315,6 +357,84 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(SesoriTodoDetail), findsOneWidget);
     expect(find.byKey(const Key("sesori-todo-refine-dns")), findsOneWidget);
+  });
+
+  testWidgets("an answers card naming one settled To-do opens it read-only in a sheet", (tester) async {
+    whenListen(inbox, const Stream<InboxState>.empty(), initialState: _withSettledMx);
+    await tester.pumpWidget(app);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key("settled-mx")));
+    await tester.pumpAndSettle();
+    expect(find.byType(SesoriTodoDetail), findsOneWidget);
+    expect(find.text("Add an MX record"), findsWidgets);
+    expect(find.byKey(const Key("sesori-todo-refine-mx")), findsNothing, reason: "a closed To-do takes no action");
+  });
+
+  testWidgets("an answers card naming a To-do the lists no longer hold says so", (tester) async {
+    whenListen(inbox, const Stream<InboxState>.empty(), initialState: _withSettledMx);
+    await tester.pumpWidget(app);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key("settled-gone")));
+    await tester.pump();
+    expect(find.text("This To-do is no longer in your lists"), findsOneWidget);
+    expect(find.byType(SesoriTodoDetail), findsNothing);
+    await tester.pumpAndSettle(const Duration(seconds: 10));
+  });
+
+  testWidgets("an answers card's To-do the lists still hold open opens read-only", (tester) async {
+    whenListen(
+      inbox,
+      const Stream<InboxState>.empty(),
+      initialState: const InboxState.loaded(
+        waitingPages: [],
+        answeredPages: [],
+        openTodos: [
+          SesoriInboxTodo(
+            id: "dns",
+            title: "Add a DNS record",
+            details: "Open Cloudflare",
+            summary: null,
+            priority: SesoriInboxPriority.high,
+            forAgent: null,
+            createdAt: 1,
+            updatedAt: null,
+            question: null,
+            state: SesoriInboxTodoState.open(),
+          ),
+        ],
+        settledTodos: [],
+        quickAnswers: {},
+        todoOutcomes: {},
+      ),
+    );
+    await tester.pumpWidget(app);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key("settled-dns")));
+    await tester.pumpAndSettle();
+    expect(find.byType(SesoriTodoDetail), findsOneWidget);
+    expect(find.text("This To-do is closed."), findsOneWidget);
+    expect(find.byKey(const Key("sesori-todo-done-dns")), findsNothing);
+  });
+
+  testWidgets("a refine card whose To-do the lists no longer hold says so", (tester) async {
+    whenListen(inbox, const Stream<InboxState>.empty(), initialState: _withSettledMx);
+    await tester.pumpWidget(app);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key("asked-about-gone")));
+    await tester.pump();
+    expect(find.text("This To-do is no longer in your lists"), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 10));
+  });
+
+  testWidgets("a card's To-do while the lists failed to load shows the To-dos tab rather than calling it gone", (
+    tester,
+  ) async {
+    await tester.pumpWidget(app);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key("asked-about-gone")));
+    await tester.pumpAndSettle();
+    expect(find.text("This To-do is no longer in your lists"), findsNothing);
+    expect(find.byType(SesoriTodosView).hitTestable(), findsOneWidget);
   });
 
   testWidgets("the PRs tab gives way to the chat when another profile without any opens", (tester) async {

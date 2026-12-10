@@ -593,6 +593,9 @@ Future<void> showSesoriTodo({
   required BuildContext context,
   required SesoriInboxTodo todo,
   required ExternalLinkOpener openExternalLink,
+
+  /// As [SesoriTodoDetail.knownClosed].
+  required bool knownClosed,
 }) {
   final cubit = context.read<InboxCubit>();
   return showPregoModal<void>(
@@ -602,8 +605,46 @@ Future<void> showSesoriTodo({
     builder: (_) => BlocProvider.value(
       value: cubit,
       child: SingleChildScrollView(
-        child: SesoriTodoDetail(todo: todo, openExternalLink: openExternalLink),
+        child: SesoriTodoDetail(todo: todo, openExternalLink: openExternalLink, knownClosed: knownClosed),
       ),
+    ),
+  );
+}
+
+/// Shows the To-dos list in a sheet on touch and a dialog under a pointer,
+/// with the [InboxCubit] above [context], for a host whose To-dos tab is out
+/// of sight. A row opens its To-do through [onOpenTodo].
+Future<void> showSesoriTodos({
+  required BuildContext context,
+  required void Function({required SesoriInboxTodo todo}) onOpenTodo,
+}) {
+  final cubit = context.read<InboxCubit>();
+  return showPregoModal<void>(
+    context: context,
+    title: context.loc.sesoriTodosTitle,
+    bodySize: PregoBottomSheetBodySize.seventyPercent,
+    builder: (_) => BlocProvider.value(
+      value: cubit,
+      child: SesoriTodosView(onOpenTodo: onOpenTodo, showsHeading: false),
+    ),
+  );
+}
+
+/// Shows the Questions list as [showSesoriTodos] does the To-dos. A row opens
+/// its page through [onOpenPage].
+Future<void> showSesoriQuestions({
+  required BuildContext context,
+  required void Function({required SesoriInboxPage page}) onOpenPage,
+  required ExternalLinkOpener openExternalLink,
+}) {
+  final cubit = context.read<InboxCubit>();
+  return showPregoModal<void>(
+    context: context,
+    title: context.loc.sesoriTabQuestions,
+    bodySize: PregoBottomSheetBodySize.seventyPercent,
+    builder: (_) => BlocProvider.value(
+      value: cubit,
+      child: SesoriQuestionsView(onOpenPage: onOpenPage, openExternalLink: openExternalLink, showsHeading: false),
     ),
   );
 }
@@ -614,6 +655,9 @@ class const SesoriTodoPage({
   super.key,
   required final SesoriInboxTodo todo,
   required final ExternalLinkOpener openExternalLink,
+
+  /// As [SesoriTodoDetail.knownClosed].
+  required final bool knownClosed,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -625,7 +669,7 @@ class const SesoriTodoPage({
         SliverPadding(
           padding: EdgeInsets.fromLTRB(0, PregoSpacing.lg, 0, MediaQuery.paddingOf(context).bottom),
           sliver: SliverToBoxAdapter(
-            child: SesoriTodoDetail(todo: todo, openExternalLink: openExternalLink),
+            child: SesoriTodoDetail(todo: todo, openExternalLink: openExternalLink, knownClosed: knownClosed),
           ),
         ),
       ],
@@ -642,6 +686,11 @@ class const SesoriTodoDetail({
   super.key,
   required final SesoriInboxTodo todo,
   required final ExternalLinkOpener openExternalLink,
+
+  /// Whether the To-do is known to be closed, as when it opens from a card in
+  /// Sesori's chat about its outcome: while the lists still hold it open, it
+  /// says it is closed instead of offering its actions.
+  required final bool knownClosed,
 }) extends StatefulWidget {
   @override
   State<SesoriTodoDetail> createState() => _SesoriTodoDetailState();
@@ -772,6 +821,9 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
             ] else if (blocked == _Blocked.gone) ...[
               const SizedBox(height: PregoSpacing.lg),
               Text(loc.sesoriTodoGone, key: const Key("sesori-todo-gone"), style: secondaryStyle),
+            ] else if (widget.knownClosed) ...[
+              const SizedBox(height: PregoSpacing.lg),
+              Text(loc.sesoriTodoKnownClosed, key: const Key("sesori-todo-known-closed"), style: secondaryStyle),
             ] else if (todo.state is SesoriInboxTodoOpen) ...[
               const SizedBox(height: PregoSpacing.x2l),
               Form(

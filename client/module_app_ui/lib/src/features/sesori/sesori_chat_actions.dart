@@ -1,11 +1,14 @@
 import "package:material_ui/material_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart" show SesoriInboxPage, SesoriInboxTodo;
+import "package:theme_prego/module_prego.dart";
+
+import "../../extensions/build_context_x.dart";
 
 /// What Sesori's chat can do beyond the transcript, given by the shell that
 /// shows it. A chat without it, such as an ordinary session's, leaves its
-/// Sesori cards plain: answered pages and To-do questions do not open, and
-/// Undo is hidden.
+/// Sesori cards plain: answered pages, settled To-dos and To-do questions do
+/// not open, and Undo is hidden.
 class const SesoriChatActions({
   super.key,
 
@@ -14,6 +17,10 @@ class const SesoriChatActions({
 
   /// Shows the To-do [todoId], as a card about the user's question on it.
   required final void Function({required String todoId}) openTodo,
+
+  /// Shows the To-dos [todoIds] the user settled, read-only, from an answers
+  /// card that names no question page.
+  required final void Function({required List<String> todoIds}) openSettledTodos,
 
   /// Takes back Sesori sharing the skill [skillId] with everyone; what came
   /// of it.
@@ -52,18 +59,46 @@ void openAnsweredInboxPages({
   showQuestions();
 }
 
-/// Opens the To-do [todoId] from [inbox]'s lists. One the lists no longer
-/// hold shows the To-dos tab through [showTodos].
+/// Opens the To-do [todoId] from [inbox]'s lists, where a closed one opens
+/// read-only. One the loaded lists no longer hold says so through [showGone],
+/// so the tap still answers. Lists still loading, or failed, show the To-dos
+/// through [showTodos], with their spinner or Retry.
 void openInboxTodo({
   required InboxState inbox,
   required String todoId,
   required void Function({required SesoriInboxTodo todo}) openTodo,
   required VoidCallback showTodos,
+  required VoidCallback showGone,
 }) {
-  final todo = switch (inbox) {
-    final InboxLoaded loaded => loaded.todoById(id: todoId),
-    InboxLoading() || InboxLoadFailed() => null,
-  };
-  if (todo != null) return openTodo(todo: todo);
+  switch (inbox) {
+    case final InboxLoaded loaded:
+      final todo = loaded.todoById(id: todoId);
+      if (todo != null) return openTodo(todo: todo);
+      showGone();
+    case InboxLoading() || InboxLoadFailed():
+      showTodos();
+  }
+}
+
+/// Opens the To-do a settled-To-dos card names, as [openInboxTodo]. Several
+/// show the To-dos through [showTodos], as several answered pages show the
+/// Questions tab.
+void openSettledInboxTodos({
+  required InboxState inbox,
+  required List<String> todoIds,
+  required void Function({required SesoriInboxTodo todo}) openTodo,
+  required VoidCallback showTodos,
+  required VoidCallback showGone,
+}) {
+  if (todoIds case [final todoId]) {
+    return openInboxTodo(inbox: inbox, todoId: todoId, openTodo: openTodo, showTodos: showTodos, showGone: showGone);
+  }
   showTodos();
 }
+
+/// Tells the user the To-do a card names is no longer in the lists.
+void showSesoriTodoGone({required BuildContext context}) => PregoPopupAlertPresenter.of(context).show(
+  title: context.loc.sesoriChatTodoGone,
+  content: const PregoPopupAlertContent(),
+  variant: PregoPopupAlertsNotificationsVariant.info,
+);
