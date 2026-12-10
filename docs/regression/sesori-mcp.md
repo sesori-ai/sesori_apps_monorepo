@@ -34,7 +34,7 @@ active Hermes profile has no MCP servers of its own, because a session given one
 | `schedule_wakeup` | Sets a wake-up for the caller's root session: a label, a prompt and `when` (`in` or `every` N minutes, or `daily`, `weekdays` or `weekly` at `HH:MM` in `time_zone`, default the bridge computer's), and an optional `command` to run first. Needs no approval unless it runs a command outside Approve everything. |
 | `list_wakeups` | The root session's wake-ups, soonest first: label, id, next time, how it repeats and whether it runs a command first. |
 | `cancel_wakeup` | Cancels one of the root session's wake-ups by `wakeup_id`. |
-| `get_brief` | Sesori's orchestrator or an agent: who it is, its label, whether it is paused, its saved instructions, and the open items on its own work list ("Your open work:", one line each with name, id and open/total subtasks; left out when none). The orchestrator's brief also carries the fixed playbook. |
+| `get_brief` | Sesori's orchestrator or an agent: who it is, its label, whether it is paused, its saved instructions, and the open items on its own work list ("Your open work:", one line each with name and id, plus open/total subtasks where it has any; left out when none). The orchestrator's brief also carries the fixed playbook. |
 | `list_harnesses` | Orchestrator: the harnesses on this computer that can run an agent, and whether each can start now (the same source as `GET /sesori`). |
 | `create_agent` | Orchestrator: starts a long-lived agent from `name`, `role`, `harness` and optional `model` (`provider/model`), `folder` and `label`. |
 | `list_agents` | Orchestrator: its profile's agents with id, label, harness and whether each is paused and why. |
