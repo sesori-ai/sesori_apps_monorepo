@@ -45,6 +45,10 @@ class SesoriProfileService({
   /// lists it.
   _ProfileAdd? _add;
 
+  /// The attempts whose screen closed, so a retry still reloading for one
+  /// neither adds its profile nor takes up its add again.
+  final Expando<bool> _closedAttempts = Expando("closed profile add attempts");
+
   /// Bumped by every connection change and setup answer, so an answer that a
   /// newer one superseded, on the same computer or another, is dropped.
   int _generation = 0;
@@ -127,14 +131,19 @@ class SesoriProfileService({
       // The earlier add's profile now belongs to this newer pick.
       earlier.attempt = attempt;
       if (earlier.kept == null) await refresh();
+      if (_closedAttempts[attempt] ?? false) {
+        logw("Not adding profile on $pluginId: its screen closed during the retry");
+        return ApiResponse.error(ApiError.generic());
+      }
       if (earlier.kept case final kept?) {
         await select(profileId: kept.id);
         return ApiResponse.success(kept);
       }
       // Only a load of this computer that succeeds after the failure, and
-      // does not list the profile, forgets the add. Until then the bridge
-      // may hold it, so adding it again could make a second one.
-      if (identical(_add, earlier)) {
+      // does not list the profile, shows the bridge stored nothing. Until one
+      // has, the bridge may hold it, so adding it again could make a second
+      // one.
+      if (!earlier.absent) {
         logw("Not adding profile on $pluginId again: whether the bridge kept the earlier add is not known yet");
         return ApiResponse.error(ApiError.generic());
       }
@@ -208,6 +217,7 @@ class SesoriProfileService({
   /// Forgets the add of [attempt] once its screen closes, so a profile that
   /// shows up later is not opened in its name.
   void forgetAdd({required SesoriProfileAddAttempt attempt}) {
+    _closedAttempts[attempt] = true;
     if (identical(_add?.attempt, attempt)) _add = null;
   }
 
@@ -299,7 +309,10 @@ class SesoriProfileService({
       _chosenProfileIds[bridgeId] = found.id;
       return found;
     }
-    if (add.failedAt case final failedAt? when generation > failedAt && identical(_add, add)) _add = null;
+    if (add.failedAt case final failedAt? when generation > failedAt) {
+      add.absent = true;
+      if (identical(_add, add)) _add = null;
+    }
     return null;
   }
 
@@ -362,6 +375,10 @@ class _ProfileAdd({
 
   /// The profile a load found for this add, once one has.
   SesoriProfileSummary? kept;
+
+  /// Whether a load that started after the failure listed no such profile,
+  /// so the bridge stored nothing and adding it again makes no second one.
+  bool absent = false;
 
   bool isFor({required String? bridgeId, required String name, required String pluginId}) =>
       bridgeId == this.bridgeId && name == this.name && pluginId == this.pluginId;

@@ -529,6 +529,71 @@ void main() {
       verify(() => repository.addProfile(profileName: "Profile a3", pluginId: "claude-code")).called(1);
     });
 
+    test("adds again once the retry's reload shows the bridge kept nothing", () async {
+      final service = createService();
+      await switchTo(bridgeId: "computer-a");
+      when(() => repository.addProfile(profileName: "Profile a3", pluginId: "claude-code")).thenAnswer((_) async {
+        status.add(_reconnecting(bridgeId: "computer-a"));
+        await pumpEventQueue();
+        return ApiResponse.error(ApiError.generic());
+      });
+      await service.addProfile(
+        attempt: _attempt(name: "Profile a3", pluginId: "claude-code"),
+      );
+      when(() => repository.loadState()).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+      status.add(_connected(bridgeId: "computer-a"));
+      await pumpEventQueue();
+      when(() => repository.loadState()).thenAnswer((_) async => ApiResponse.success(_sesoriA));
+
+      await service.addProfile(
+        attempt: _attempt(name: "Profile a3", pluginId: "claude-code"),
+      );
+
+      verify(() => repository.addProfile(profileName: "Profile a3", pluginId: "claude-code")).called(2);
+    });
+
+    for (final (label, lookup) in [
+      ("fails", ApiResponse<SesoriState>.error(ApiError.generic())),
+      ("does not list the profile", ApiResponse.success(_sesoriA)),
+    ]) {
+      test("adds nothing when the screen closes while the retry's reload $label", () async {
+        final service = createService();
+        await switchTo(bridgeId: "computer-a");
+        final kept = <SesoriKeptProfileAdd>[];
+        service.keptProfileAdds.listen(kept.add);
+        when(() => repository.addProfile(profileName: "Profile a3", pluginId: "claude-code")).thenAnswer((_) async {
+          status.add(_reconnecting(bridgeId: "computer-a"));
+          await pumpEventQueue();
+          return ApiResponse.error(ApiError.generic());
+        });
+        await service.addProfile(
+          attempt: _attempt(name: "Profile a3", pluginId: "claude-code"),
+        );
+        when(() => repository.loadState()).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+        status.add(_connected(bridgeId: "computer-a"));
+        await pumpEventQueue();
+        final heldLoad = Completer<ApiResponse<SesoriState>>();
+        when(() => repository.loadState()).thenAnswer((_) => heldLoad.future);
+
+        final attempt = _attempt(name: "Profile a3", pluginId: "claude-code");
+        final retrying = service.addProfile(attempt: attempt);
+        await pumpEventQueue();
+        service.forgetAdd(attempt: attempt);
+        heldLoad.complete(lookup);
+
+        expect(await retrying, isA<ErrorResponse<SesoriProfileSummary>>());
+        verify(() => repository.addProfile(profileName: "Profile a3", pluginId: "claude-code")).called(1);
+        // The add stays forgotten: a profile with that name showing up later
+        // does not open in its name.
+        when(() => repository.loadState()).thenAnswer(
+          (_) async => ApiResponse.success(_sesori(profileIds: ["a1", "a2", "a3"])),
+        );
+        await service.refresh();
+        expect(service.selection.value?.profileId, "a1");
+        expect(kept, isEmpty);
+      });
+    }
+
     test("sends no retry to the computer the app switched to during its reload", () async {
       final service = createService();
       await switchTo(bridgeId: "computer-a");
