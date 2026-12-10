@@ -279,7 +279,8 @@ stand. Use only scratch repositories and fixture text.
 - A merge is not pinned to the head, goes ahead after a poll saw the PR retargeted to another base, carries a body,
   is retried on an unchanged PR, or an unknown outcome is retried without reconciling.
 - An agent turns auto-merge on for a PR where the default is off without the calling session's Allow outside Approve
-  everything, or an Allow applies to a later watch of the PR.
+  everything, or an Allow applies to a later watch of the PR or after auto-merge was set again for the watch while
+  its card was open.
 - Auto-merge turns on by default anywhere without the calling session's Allow outside Approve everything, an Allow
   applies after the auto-merge settings changed under its card, or a settings change alters an existing watch's
   auto-merge.

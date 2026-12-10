@@ -51,8 +51,8 @@ class const PullRequestConfigDescriptionBuilder() {
           "The user declined auto-merge for ${target.displayKey}; it stays off, so marking it ready hands it to a "
               "human reviewer. Do not ask again unless the user does.",
         PullRequestApprovalAnswer.outdated =>
-          "The user allowed auto-merge for ${target.displayKey}, but this session no longer watches it, so nothing "
-              "changed.",
+          "The user allowed auto-merge for ${target.displayKey}, but this session no longer watches it, or its "
+              "auto-merge was set again while they decided, so nothing changed.",
       };
 
   /// The notice line the user sees once they answered.

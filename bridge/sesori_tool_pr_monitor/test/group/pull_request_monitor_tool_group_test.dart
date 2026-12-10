@@ -188,6 +188,19 @@ void main() {
     );
   });
 
+  test("auto_merge false while an Allow card is open outdates that card", () async {
+    snapshots.enqueue(emptySnapshot);
+    await call(tool: "watch_pr", session: "root", pr: "sesori/example#42", extra: {"auto_merge": true});
+    final off = await call(tool: "watch_pr", session: "root", pr: "sesori/example#42", extra: {"auto_merge": false});
+    expect(off.text, contains("auto-merge: off (source: set by an agent"));
+
+    host.asked.single.answer.complete(SesoriToolApprovalOutcome.allowed);
+    await pumpEventQueue();
+
+    expect(host.sent.single.summary, "PR monitor: auto-merge for sesori/example#42 not applied");
+    expect((await call(tool: "pr_watch_status", session: "root")).text, contains("auto-merge: off ("));
+  });
+
   test("an agent's auto-merge needs no Allow where the user turned the default on", () async {
     host.approvesEverything = true;
     await call(tool: "configure_pr_monitor", session: "root", pr: null, extra: {"auto_merge": "on"});

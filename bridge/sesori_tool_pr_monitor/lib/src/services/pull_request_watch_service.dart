@@ -438,6 +438,7 @@ class PullRequestWatchService({
         ),
       );
     }
+    final shown = (watch: watch, choices: watch.autoMergeChoices);
     final approval = await _host.requestApproval(
       sessionId: askingSessionId,
       title: PullRequestConfigDescriptionBuilder.approvalTitle,
@@ -451,13 +452,13 @@ class PullRequestWatchService({
             target: target,
             enabled: true,
             source: PullRequestAutoMergeSource.requested,
-            shown: watch,
+            shown: shown,
           ),
         );
       case SesoriToolApprovalDropped():
         return const PullRequestAutoMergeApprovalDropped();
       case SesoriToolApprovalShown(:final answer):
-        unawaited(_applyAutoMergeAnswer(sessionId: sessionId, target: target, shown: watch, answer: answer));
+        unawaited(_applyAutoMergeAnswer(sessionId: sessionId, target: target, shown: shown, answer: answer));
         return const PullRequestAutoMergeAwaitingApproval();
     }
   }
@@ -467,7 +468,7 @@ class PullRequestWatchService({
   Future<void> _applyAutoMergeAnswer({
     required String sessionId,
     required PullRequestTarget target,
-    required _Watch shown,
+    required _ShownAutoMerge shown,
     required Future<SesoriToolApprovalOutcome> answer,
   }) async {
     final PullRequestApprovalAnswer result;
@@ -577,15 +578,14 @@ class PullRequestWatchService({
   }
 
   /// [setAutoMerge], for [shown] only when it is set: an Allow card's watch
-  /// that ended, or was replaced by a new watch, counts as not watched.
-  // ponytail: a watch whose auto-merge went on and back off while its card
-  // was open still takes the Allow; add a change count if that ever matters.
+  /// that ended, was replaced by a new watch, or had auto-merge set again
+  /// after the card was shown counts as not watched.
   Future<PullRequestAutoMergeResult> _setAutoMerge({
     required String sessionId,
     required PullRequestTarget target,
     required bool enabled,
     required PullRequestAutoMergeSource source,
-    required _Watch? shown,
+    required _ShownAutoMerge? shown,
   }) async {
     final runtime = _runtimes[target.registryKey];
     if (runtime == null || !runtime.watches.containsKey(sessionId)) return const PullRequestAutoMergeNotWatched();
@@ -593,8 +593,14 @@ class PullRequestWatchService({
       runtime: runtime,
       operation: () async {
         final watch = runtime.watches[sessionId];
-        if (watch == null || (shown != null && !identical(watch, shown))) {
-          return const PullRequestAutoMergeNotWatched();
+        if (watch == null) return const PullRequestAutoMergeNotWatched();
+        switch (shown) {
+          case null:
+            watch.autoMergeChoices++;
+          case (watch: final shownWatch, :final choices)
+              when !identical(watch, shownWatch) || watch.autoMergeChoices != choices:
+            return const PullRequestAutoMergeNotWatched();
+          case _:
         }
         if (watch.stored.autoMerge == enabled) {
           // The value stays, but it is now this choice rather than a setting's.
@@ -1306,6 +1312,9 @@ class _PullRequestRuntime({required final PullRequestTarget target, required var
 ///
 /// [resumed] is true until the first report after a restart, which says it
 /// covers the downtime.
+/// The watch an Allow card was for, and its [_Watch.autoMergeChoices] then.
+typedef _ShownAutoMerge = ({_Watch watch, int choices});
+
 class _Watch({
   required final String sessionId,
   required var StoredPullRequestWatch stored,
@@ -1313,4 +1322,8 @@ class _Watch({
 }) {
   /// A report or reminder is waiting for the session.
   bool delivering = false;
+
+  /// How many times auto-merge was set for this watch; an Allow card shown
+  /// before a later setting is outdated.
+  int autoMergeChoices = 0;
 }
