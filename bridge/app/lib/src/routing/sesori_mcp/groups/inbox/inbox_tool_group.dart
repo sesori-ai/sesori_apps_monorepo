@@ -219,7 +219,8 @@ class InboxToolGroup({required final InboxService _inbox}) implements SesoriTool
         limit: maxListedSettledPages,
       );
       final cut = total > pages.length
-          ? " (the newest ${pages.length} of $total; search with query to find older ones)"
+          ? " (the newest ${pages.length} of $total; ${search == null ? "search with query" : "narrow the query"} to "
+                "find older ones)"
           : "";
       final header =
           "Settled question pages$matching, most recently settled first$cut. Under each answered page, one line per "

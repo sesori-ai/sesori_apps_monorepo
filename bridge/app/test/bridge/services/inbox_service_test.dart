@@ -803,6 +803,10 @@ void main() {
     expect(capped, isNot(contains(answered)));
     expect(capped.split("\n").where((line) => line.startsWith("- ")), hasLength(20));
     expect(await list({"status": "settled", "query": "Postgres"}), contains(answered));
+    expect(
+      await list({"status": "settled", "query": "launch"}),
+      contains("(the newest 20 of 24; narrow the query to find older ones)"),
+    );
   });
 
   test("Sesori lists, updates and withdraws waiting To-dos with the tools, until they settle", () async {
