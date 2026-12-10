@@ -4,7 +4,6 @@ import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show Par
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart";
 
-import "../repositories/learning_repository.dart";
 import "../repositories/models/sesori_agent.dart";
 import "../repositories/models/sesori_profile.dart";
 import "../repositories/models/session_notice.dart";
@@ -16,6 +15,7 @@ import "../repositories/session_repository.dart";
 import "../repositories/todo_repository.dart";
 import "../repositories/work_list_repository.dart";
 import "../runtime/plugin_runtime.dart" show HarnessSessionHistoryStore;
+import "learning_service.dart";
 import "legacy_task_adoption_service.dart";
 import "plugin_lifecycle_service.dart";
 import "session_creation_service.dart";
@@ -49,7 +49,7 @@ class const SesoriSetupRefusedException({required final SesoriSetupRefusal reaso
 class SesoriSetupService({
   required final SesoriProfileRepository _profiles,
   required final SesoriAgentRepository _agents,
-  required final LearningRepository _learning,
+  required final LearningService _learning,
   required final QuestionPageRepository _pages,
   required final TodoRepository _todos,
   required final SessionRepository _sessions,
@@ -164,18 +164,19 @@ class SesoriSetupService({
   /// sends the orchestrator its opening brief.
   ///
   /// The profile row comes first, so the orchestrator's launch is minted
-  /// Sesori's tools. The scheduled tasks from before become the profile's
-  /// duties next, and once the brief is sent the orchestrator is asked,
-  /// after its turn, to give each an owner. Should a later step fail, the
-  /// profile is left with its orchestrator missing, which [state] reports
-  /// and [ensureOrchestrators] repairs at the next start, keeping the
-  /// duties.
+  /// Sesori's tools, then its PR format skill. The scheduled tasks from
+  /// before become the profile's duties next, and once the brief is sent the
+  /// orchestrator is asked, after its turn, to give each an owner. Should a
+  /// later step fail, the profile is left with its orchestrator missing,
+  /// which [state] reports and [ensureOrchestrators] repairs at the next
+  /// start, keeping the duties.
   Future<void> setUp({required String profileName, required String pluginId}) => _storingProfile(
     operation: ({required stored}) async {
       if (_profiles.hasProfiles) throw const SesoriSetupRefusedException(reason: SesoriSetupRefusal.alreadySetUp);
       final (:name, :harness) = await _checkNewProfile(profileName: profileName, pluginId: pluginId);
       final profile = await _profiles.createProfile(name: name, orchestratorPluginId: pluginId);
       stored();
+      await _learning.seedPrFormatSkill(profileId: profile.id);
       await _legacyTasks.adopt(profileId: profile.id);
       await _startFirstOrchestrator(profile: profile, isFirstProfile: true, harness: harness);
       // Waits for the brief's turn, so it never holds up setup's answer.
@@ -192,6 +193,7 @@ class SesoriSetupService({
       final (:name, :harness) = await _checkNewProfile(profileName: profileName, pluginId: pluginId);
       final profile = await _profiles.createProfile(name: name, orchestratorPluginId: pluginId);
       stored();
+      await _learning.seedPrFormatSkill(profileId: profile.id);
       await _startFirstOrchestrator(profile: profile, isFirstProfile: false, harness: harness);
       return await _summary(
         profile: profile,
@@ -200,10 +202,11 @@ class SesoriSetupService({
     },
   );
 
-  /// Gives every profile that is not archived and has no orchestrator a new
-  /// one, on the profile's harness, with a [SesoriNotice.sesoriRestarted]
-  /// brief. The profile keeps everything keyed to it; only the lost
-  /// orchestrator's own conversation and work list are gone.
+  /// Gives every profile that is not archived its PR format skill if it
+  /// never had it, and, when it has no orchestrator, a new one on the
+  /// profile's harness, with a [SesoriNotice.sesoriRestarted] brief. The
+  /// profile keeps everything keyed to it; only the lost orchestrator's own
+  /// conversation and work list are gone.
   ///
   /// A profile whose harness cannot start a session now or carry Sesori's
   /// tools, or whose new orchestrator fails to start, is logged and tried
@@ -212,7 +215,10 @@ class SesoriSetupService({
     operation: () async {
       final orchestrators = await _agents.orchestratorsByProfile();
       for (final profile in await _profiles.listProfiles()) {
-        if (profile.archivedAt != null || orchestrators.containsKey(profile.id)) continue;
+        if (profile.archivedAt != null) continue;
+        // Profiles from before the PR format skill shipped get it here, once.
+        await _learning.seedPrFormatSkill(profileId: profile.id);
+        if (orchestrators.containsKey(profile.id)) continue;
         final pluginId = profile.orchestratorPluginId;
         final harness = eligibleHarnesses().where((harness) => harness.pluginId == pluginId).firstOrNull;
         if (harness == null || !harness.available) {

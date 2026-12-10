@@ -174,6 +174,16 @@ void main() {
       );
     });
 
+    test("records the PR format seed per profile, and never outside the profile's folder", () async {
+      expect(learning.prFormatSkillSeeded(profileId: "profile-1"), isFalse);
+      await learning.markPrFormatSkillSeeded(profileId: "profile-1");
+      expect(learning.prFormatSkillSeeded(profileId: "profile-1"), isTrue);
+      expect(learning.prFormatSkillSeeded(profileId: "profile-2"), isFalse);
+
+      expect(learning.prFormatSkillSeeded(profileId: "../profile-1"), isFalse);
+      await expectLater(learning.markPrFormatSkillSeeded(profileId: "../profile-2"), throwsArgumentError);
+    });
+
     test("skips a SKILL.md it cannot read and refuses an agent skill without agents", () async {
       Directory(p.join(root.path, "profile-1", "skills", "folder", "SKILL.md")).createSync(recursive: true);
       await learning.writeSkill(

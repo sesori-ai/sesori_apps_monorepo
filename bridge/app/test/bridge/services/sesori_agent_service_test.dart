@@ -170,13 +170,14 @@ void main() {
       notices: notices,
       clock: clock,
     );
+    final learningService = LearningService(agents: agents, learning: learning, notices: notices, clock: clock);
     service = SesoriAgentService(
       agents: agents,
-      learning: LearningService(agents: agents, learning: learning, notices: notices, clock: clock),
+      learning: learningService,
       setup: SesoriSetupService(
         profiles: profiles,
         agents: agents,
-        learning: learning,
+        learning: learningService,
         pages: QuestionPageRepository(
           dao: SesoriQuestionPageDao(database: db),
           clock: clock,
