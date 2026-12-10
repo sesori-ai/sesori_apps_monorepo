@@ -6,10 +6,13 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../../capabilities/server_connection/connection_service.dart";
 import "../../capabilities/server_connection/models/connection_status.dart";
+import "../../foundation/models/product_analytics/product_analytics_event.dart";
 import "../../logging/logging.dart";
 import "../../repositories/inbox_repository.dart";
+import "../../repositories/models/analytics_delivery_result.dart";
 import "../../repositories/models/inbox_counts.dart";
 import "../../services/models/sesori_computer_state.dart";
+import "../../services/product_analytics_service.dart";
 import "../../services/sesori_profile_service.dart";
 import "inbox_state.dart";
 
@@ -21,6 +24,7 @@ class InboxCubit({
   required final SesoriProfileService _profileService,
   required final InboxRepository _inboxRepository,
   required final ConnectionService _connectionService,
+  required final ProductAnalyticsService _productAnalyticsService,
 }) extends Cubit<InboxState> {
   late final StreamSubscription<SesoriComputerState> _computerSubscription;
   late final StreamSubscription<InboxCounts> _countsSubscription;
@@ -81,6 +85,16 @@ class InboxCubit({
       answers: answers,
       note: null,
     );
+    // Reported before the disposal check: an accepted answer counts even when the user left the screen.
+    if (response case SuccessResponse(data: PageSubmitAccepted())) {
+      _report(
+        event: ProductAnalyticsEvent.inboxQuestionPageFinished(
+          outcome: AnalyticsQuestionPageOutcome.answered,
+          surface: AnalyticsInboxPageSurface.oneTap,
+          questionCount: AnalyticsQuestionCountBucket.ofPage(page: page.page),
+        ),
+      );
+    }
     if (isClosed) return;
     switch (response) {
       case SuccessResponse(data: PageSubmitAccepted()):
@@ -140,6 +154,7 @@ class InboxCubit({
     todoId: todoId,
     outcome: SesoriTodoOutcome.done(note: note.trim().isEmpty ? null : note.trim()),
     kind: TodoOutcomeKind.done,
+    analyticsOutcome: AnalyticsInboxTodoOutcome.done,
   );
 
   /// Tells Sesori the user rejected To-do [todoId], with their optional
@@ -148,12 +163,14 @@ class InboxCubit({
     todoId: todoId,
     outcome: SesoriTodoOutcome.cantDo(note: note.trim()),
     kind: TodoOutcomeKind.reject,
+    analyticsOutcome: AnalyticsInboxTodoOutcome.dismissed,
   );
 
   Future<TodoOutcomeResult> _settle({
     required String todoId,
     required SesoriTodoOutcome outcome,
     required TodoOutcomeKind kind,
+    required AnalyticsInboxTodoOutcome analyticsOutcome,
   }) async {
     final current = state;
     if (current is! InboxLoaded || current.todoOutcomes[todoId] is InboxSending) return TodoOutcomeResult.failed;
@@ -166,6 +183,10 @@ class InboxCubit({
       ),
     );
     final response = await _inboxRepository.settleTodo(todoId: todoId, outcome: outcome);
+    // Reported before the disposal check: an accepted outcome counts even when the user left the screen.
+    if (response case SuccessResponse(data: TodoSettleAccepted())) {
+      _report(event: ProductAnalyticsEvent.inboxTodoFinished(outcome: analyticsOutcome));
+    }
     if (isClosed) return TodoOutcomeResult.failed;
     switch (response) {
       case SuccessResponse(data: TodoSettleAccepted()):
@@ -251,6 +272,10 @@ class InboxCubit({
     // The request it replaces, so an answer to that one never passes for one to this.
     final previous = current.todoById(id: todoId)?.question;
     final response = await _inboxRepository.askTodo(todoId: todoId, question: question);
+    // Reported before the disposal check: an accepted request counts even when the user left the screen.
+    if (response case SuccessResponse(data: TodoSettleAccepted())) {
+      _report(event: const ProductAnalyticsEvent.inboxTodoRefineRequested());
+    }
     if (isClosed) return TodoRefineResult.failed;
     final result = switch (response) {
       SuccessResponse(data: TodoSettleAccepted()) => TodoRefineResult.sent,
@@ -346,6 +371,22 @@ class InboxCubit({
   /// brings the lists up to date.
   void _update({required InboxLoaded Function(InboxLoaded loaded) change}) {
     if (state case final InboxLoaded loaded) emit(change(loaded));
+  }
+
+  /// Best effort: a failed report never changes what the user sent.
+  void _report({required ProductAnalyticsEvent event}) {
+    unawaited(
+      _productAnalyticsService
+          .logEvent(event: event, occurredAtUtc: DateTime.now().toUtc())
+          .then<void>((delivery) {
+            if (delivery == AnalyticsDeliveryResult.failed && _productAnalyticsService.state.isActive) {
+              logw("Failed to deliver ${event.wireName} analytics event");
+            }
+          })
+          .catchError((Object error, StackTrace stackTrace) {
+            logw("Failed to report ${event.wireName} analytics event", error, stackTrace);
+          }),
+    );
   }
 
   @override

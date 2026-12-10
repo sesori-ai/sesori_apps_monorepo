@@ -359,6 +359,40 @@ void main() {
         (SesoriFunnelMilestone.firstAgentWorkCompleted, "sesori_first_agent_work_completed"),
       ])
         (ProductAnalyticsEvent.sesoriFunnelStep(milestone: milestone), wireName, const <String, String>{}),
+      for (final (count, wireValue) in [
+        (AnalyticsQuestionCountBucket.none, "0"),
+        (AnalyticsQuestionCountBucket.one, "1"),
+        (AnalyticsQuestionCountBucket.twoToFive, "2_5"),
+        (AnalyticsQuestionCountBucket.sixPlus, "6_plus"),
+      ])
+        (
+          ProductAnalyticsEvent.inboxQuestionPageOpened(questionCount: count),
+          "inbox_question_page_opened",
+          {"question_count": wireValue},
+        ),
+      for (final (outcome, outcomeWire) in [
+        (AnalyticsQuestionPageOutcome.answered, "answered"),
+        (AnalyticsQuestionPageOutcome.dismissed, "dismissed"),
+      ])
+        for (final (surface, surfaceWire) in [
+          (AnalyticsInboxPageSurface.oneTap, "one_tap"),
+          (AnalyticsInboxPageSurface.page, "page"),
+        ])
+          (
+            ProductAnalyticsEvent.inboxQuestionPageFinished(
+              outcome: outcome,
+              surface: surface,
+              questionCount: AnalyticsQuestionCountBucket.one,
+            ),
+            "inbox_question_page_finished",
+            {"outcome": outcomeWire, "surface": surfaceWire, "question_count": "1"},
+          ),
+      for (final (outcome, wireValue) in [
+        (AnalyticsInboxTodoOutcome.done, "done"),
+        (AnalyticsInboxTodoOutcome.dismissed, "dismissed"),
+      ])
+        (ProductAnalyticsEvent.inboxTodoFinished(outcome: outcome), "inbox_todo_finished", {"outcome": wireValue}),
+      (const ProductAnalyticsEvent.inboxTodoRefineRequested(), "inbox_todo_refine_requested", const <String, String>{}),
     ];
 
     for (final (event, expectedName, expectedParameters) in cases) {

@@ -20,6 +20,7 @@ final class DeferredProductAnalyticsCandidates {
   final _DeferredProductAnalyticsCandidate _projectAvailable;
   final _DeferredProductAnalyticsCandidate _sessionActivity;
   final _DeferredProductAnalyticsCandidate _founderCallShown;
+  final _DeferredProductAnalyticsCandidate _inboxPageOpened;
 
   const new _({
     required this.generation,
@@ -27,16 +28,19 @@ final class DeferredProductAnalyticsCandidates {
     required _DeferredProductAnalyticsCandidate projectAvailable,
     required _DeferredProductAnalyticsCandidate sessionActivity,
     required _DeferredProductAnalyticsCandidate founderCallShown,
+    required _DeferredProductAnalyticsCandidate inboxPageOpened,
   }) : _activation = activation,
        _projectAvailable = projectAvailable,
        _sessionActivity = sessionActivity,
-       _founderCallShown = founderCallShown;
+       _founderCallShown = founderCallShown,
+       _inboxPageOpened = inboxPageOpened;
 
   const new empty({required this.generation})
     : _activation = const _DeferredProductAnalyticsCandidateEmpty(),
       _projectAvailable = const _DeferredProductAnalyticsCandidateEmpty(),
       _sessionActivity = const _DeferredProductAnalyticsCandidateEmpty(),
-      _founderCallShown = const _DeferredProductAnalyticsCandidateEmpty();
+      _founderCallShown = const _DeferredProductAnalyticsCandidateEmpty(),
+      _inboxPageOpened = const _DeferredProductAnalyticsCandidateEmpty();
 
   DeferredProductAnalyticsRetention retain({required ProductAnalyticsEnvelope envelope}) {
     if (envelope.event.isActivation) return _retainActivation(envelope: envelope);
@@ -55,6 +59,9 @@ final class DeferredProductAnalyticsCandidates {
     // The computer-connected sheet can open right after a fresh sign-in,
     // before the preference resolves; it is the A/B test's activation event.
     FounderCallShownEvent() => _retainFounderCallShown(envelope: envelope),
+    // A page reports its first open only once: the bridge then holds it opened.
+    // The first one opened before the preference resolves is kept.
+    InboxQuestionPageOpenedEvent() => _retainInboxPageOpened(envelope: envelope),
     // Activation (one funnel step) was retained above; the rest are not held.
     SessionMessageSentEvent() ||
     SessionCreatedWithMessageEvent() ||
@@ -92,6 +99,9 @@ final class DeferredProductAnalyticsCandidates {
     SideQuestionAskedEvent() ||
     SessionMessageEditedEvent() ||
     QuestionPageFinishedEvent() ||
+    InboxQuestionPageFinishedEvent() ||
+    InboxTodoFinishedEvent() ||
+    InboxTodoRefineRequestedEvent() ||
     DesktopRestartRequestedEvent() => DeferredProductAnalyticsRetention(candidates: this, retained: false),
   };
 
@@ -105,6 +115,7 @@ final class DeferredProductAnalyticsCandidates {
           projectAvailable: _projectAvailable,
           sessionActivity: _sessionActivity,
           founderCallShown: _founderCallShown,
+          inboxPageOpened: _inboxPageOpened,
         ),
       );
     }
@@ -117,6 +128,7 @@ final class DeferredProductAnalyticsCandidates {
           projectAvailable: const _DeferredProductAnalyticsCandidateEmpty(),
           sessionActivity: _sessionActivity,
           founderCallShown: _founderCallShown,
+          inboxPageOpened: _inboxPageOpened,
         ),
       );
     }
@@ -129,6 +141,7 @@ final class DeferredProductAnalyticsCandidates {
           projectAvailable: _projectAvailable,
           sessionActivity: const _DeferredProductAnalyticsCandidateEmpty(),
           founderCallShown: _founderCallShown,
+          inboxPageOpened: _inboxPageOpened,
         ),
       );
     }
@@ -141,6 +154,20 @@ final class DeferredProductAnalyticsCandidates {
           projectAvailable: _projectAvailable,
           sessionActivity: _sessionActivity,
           founderCallShown: const _DeferredProductAnalyticsCandidateEmpty(),
+          inboxPageOpened: _inboxPageOpened,
+        ),
+      );
+    }
+    if (_inboxPageOpened case _DeferredProductAnalyticsCandidateRetained(:final envelope)) {
+      return DeferredProductAnalyticsDrainNext(
+        envelope: envelope,
+        remainingCandidates: DeferredProductAnalyticsCandidates._(
+          generation: generation,
+          activation: _activation,
+          projectAvailable: _projectAvailable,
+          sessionActivity: _sessionActivity,
+          founderCallShown: _founderCallShown,
+          inboxPageOpened: const _DeferredProductAnalyticsCandidateEmpty(),
         ),
       );
     }
@@ -156,6 +183,7 @@ final class DeferredProductAnalyticsCandidates {
         projectAvailable: _projectAvailable,
         sessionActivity: _sessionActivity,
         founderCallShown: _founderCallShown,
+        inboxPageOpened: _inboxPageOpened,
       ),
       retained: retention.retained,
     );
@@ -170,6 +198,7 @@ final class DeferredProductAnalyticsCandidates {
         projectAvailable: retention.candidate,
         sessionActivity: _sessionActivity,
         founderCallShown: _founderCallShown,
+        inboxPageOpened: _inboxPageOpened,
       ),
       retained: retention.retained,
     );
@@ -184,6 +213,7 @@ final class DeferredProductAnalyticsCandidates {
         projectAvailable: _projectAvailable,
         sessionActivity: retention.candidate,
         founderCallShown: _founderCallShown,
+        inboxPageOpened: _inboxPageOpened,
       ),
       retained: retention.retained,
     );
@@ -198,6 +228,22 @@ final class DeferredProductAnalyticsCandidates {
         projectAvailable: _projectAvailable,
         sessionActivity: _sessionActivity,
         founderCallShown: retention.candidate,
+        inboxPageOpened: _inboxPageOpened,
+      ),
+      retained: retention.retained,
+    );
+  }
+
+  DeferredProductAnalyticsRetention _retainInboxPageOpened({required ProductAnalyticsEnvelope envelope}) {
+    final retention = _inboxPageOpened.retain(envelope: envelope);
+    return DeferredProductAnalyticsRetention(
+      candidates: DeferredProductAnalyticsCandidates._(
+        generation: generation,
+        activation: _activation,
+        projectAvailable: _projectAvailable,
+        sessionActivity: _sessionActivity,
+        founderCallShown: _founderCallShown,
+        inboxPageOpened: retention.candidate,
       ),
       retained: retention.retained,
     );

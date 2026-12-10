@@ -3,6 +3,8 @@ import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
+import "../helpers/test_helpers.dart";
+
 class _MockInboxRepository() extends Mock implements InboxRepository;
 
 const _page = PendingPage(
@@ -55,14 +57,37 @@ SesoriInboxPage _entry({required int? openedAt, required SesoriInboxPageState st
 void main() {
   late _MockInboxRepository repository;
   late InboxQuestionPageSource source;
+  late MockProductAnalyticsService analytics;
+
+  List<ProductAnalyticsEvent> reported() => verify(
+    () => analytics.logEvent(
+      event: captureAny(named: "event"),
+      occurredAtUtc: any(named: "occurredAtUtc"),
+    ),
+  ).captured.cast<ProductAnalyticsEvent>();
+
+  void expectNothingReported() => verifyNever(
+    () => analytics.logEvent(
+      event: any(named: "event"),
+      occurredAtUtc: any(named: "occurredAtUtc"),
+    ),
+  );
 
   void inboxHas({required List<SesoriInboxPage> pages}) => when(
     () => repository.loadInbox(profileId: "main"),
   ).thenAnswer((_) async => ApiResponse.success(SesoriInbox(pages: pages, todos: const [])));
 
+  setUpAll(registerAllFallbackValues);
+
   setUp(() {
     repository = _MockInboxRepository();
-    source = InboxQuestionPageSource(repository: repository, profileId: "main", pageId: "page");
+    analytics = stubbedProductAnalyticsService();
+    source = InboxQuestionPageSource(
+      repository: repository,
+      productAnalyticsService: analytics,
+      profileId: "main",
+      pageId: "page",
+    );
     when(() => repository.openPage(pageId: "page"))
         .thenAnswer((_) async => ApiResponse.success(const SuccessEmptyResponse()));
   });
@@ -71,10 +96,40 @@ void main() {
     inboxHas(pages: [_entry(openedAt: null, state: const SesoriInboxPageState.pending())]);
     expect(await source.lookup(), const QuestionPageLookup.pending(page: _page));
     verify(() => repository.openPage(pageId: "page")).called(1);
+    expect(reported(), [
+      const ProductAnalyticsEvent.inboxQuestionPageOpened(questionCount: AnalyticsQuestionCountBucket.twoToFive),
+    ]);
 
     inboxHas(pages: [_entry(openedAt: 2, state: const SesoriInboxPageState.pending())]);
     expect(await source.lookup(), const QuestionPageLookup.pending(page: _page));
     verifyNever(() => repository.openPage(pageId: "page"));
+    expectNothingReported();
+  });
+
+  test("reports the open even when the load after opening fails", () async {
+    var loads = 0;
+    when(() => repository.loadInbox(profileId: "main")).thenAnswer((_) async {
+      loads++;
+      return loads == 1
+          ? ApiResponse.success(
+              SesoriInbox(
+                pages: [_entry(openedAt: null, state: const SesoriInboxPageState.pending())],
+                todos: const [],
+              ),
+            )
+          : ApiResponse.error(ApiError.generic());
+    });
+    await expectLater(source.lookup(), throwsA(isA<ApiError>()));
+    expect(reported(), [
+      const ProductAnalyticsEvent.inboxQuestionPageOpened(questionCount: AnalyticsQuestionCountBucket.twoToFive),
+    ]);
+  });
+
+  test("reports no open when opening the page fails", () async {
+    inboxHas(pages: [_entry(openedAt: null, state: const SesoriInboxPageState.pending())]);
+    when(() => repository.openPage(pageId: "page")).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
+    await expectLater(source.lookup(), throwsA(isA<ApiError>()));
+    expectNothingReported();
   });
 
   test("shows the page as opening froze it, with questions added just before", () async {
@@ -103,6 +158,10 @@ void main() {
       (_) async => ApiResponse.success(SesoriInbox(pages: [loads.removeAt(0)], todos: const [])),
     );
     expect(await source.lookup(), const QuestionPageLookup.pending(page: frozen));
+    // It counts the questions of the page the user sees.
+    expect(reported(), [
+      const ProductAnalyticsEvent.inboxQuestionPageOpened(questionCount: AnalyticsQuestionCountBucket.none),
+    ]);
   });
 
   test("shows a page Sesori withdrew with its reason, and one the user rejected with the note", () async {
@@ -127,11 +186,19 @@ void main() {
       () => repository.rejectPage(pageId: "page", note: "Not now"),
     ).thenAnswer((_) async => ApiResponse.success(const PageSubmitResult.accepted()));
     expect(await source.dismiss(page: _page, note: "Not now"), const PageSubmitResult.accepted());
+    expect(reported(), [
+      const ProductAnalyticsEvent.inboxQuestionPageFinished(
+        outcome: AnalyticsQuestionPageOutcome.dismissed,
+        surface: AnalyticsInboxPageSurface.page,
+        questionCount: AnalyticsQuestionCountBucket.twoToFive,
+      ),
+    ]);
 
     when(
       () => repository.rejectPage(pageId: "page", note: null),
     ).thenAnswer((_) async => ApiResponse.success(const PageSubmitResult.alreadySettled()));
     expect(await source.dismiss(page: _page, note: null), const PageSubmitResult.alreadySettled());
+    expectNothingReported();
   });
 
   test("shows an answered page with its answers, and a page no longer listed as missing", () async {
@@ -190,6 +257,13 @@ void main() {
         note: null,
       ),
     ]);
+    expect(reported(), [
+      const ProductAnalyticsEvent.inboxQuestionPageFinished(
+        outcome: AnalyticsQuestionPageOutcome.answered,
+        surface: AnalyticsInboxPageSurface.page,
+        questionCount: AnalyticsQuestionCountBucket.twoToFive,
+      ),
+    ]);
   });
 
   test("a submit sends the revision of the version it answers, even after a newer lookup", () async {
@@ -242,5 +316,6 @@ void main() {
         note: any(named: "note"),
       ),
     );
+    expectNothingReported();
   });
 }

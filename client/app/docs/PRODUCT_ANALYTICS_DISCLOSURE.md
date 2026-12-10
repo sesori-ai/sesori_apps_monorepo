@@ -31,6 +31,22 @@ prompt. No other event carries it, and
 model, provider, agent, tool, and command names stay excluded. App versions from before it send none; reporting counts those as
 `unknown`, a value no client sends.
 
+## Sesori inbox
+
+The mobile and desktop apps report how the user handles Sesori's inbox, each
+event only after the bridge confirms the action. The events carry only these
+pinned values, never a question, answer, note, To-do title or text, agent or
+profile name, or any page, To-do, agent or profile id:
+
+- `inbox_question_page_opened`: `question_count` (`0`, `1`, `2_5`, `6_plus`),
+  the first time a question page is opened;
+- `inbox_question_page_finished`: `outcome` (`answered`, `dismissed`),
+  `surface` (`one_tap` from the Questions list, `page` from the full page) and
+  `question_count`;
+- `inbox_todo_finished`: `outcome` (`done`, `dismissed`);
+- `inbox_todo_refine_requested`: no parameters, when the user sends a To-do
+  back to Sesori to refine.
+
 ## Desktop app
 
 The owner approved this wording themselves on 2026-10-31, with no outside review.

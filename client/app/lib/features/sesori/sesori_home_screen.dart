@@ -53,6 +53,7 @@ class const SesoriHomeScreen({
             profileService: getIt<SesoriProfileService>(),
             inboxRepository: getIt<InboxRepository>(),
             connectionService: getIt<ConnectionService>(),
+            productAnalyticsService: getIt<ProductAnalyticsService>(),
           ),
         ),
         // The Pull requests tab, and whether the profile has any for it to

@@ -174,6 +174,30 @@ void main() {
         params: const {},
       ),
       (
+        event: const ProductAnalyticsEvent.inboxQuestionPageOpened(questionCount: AnalyticsQuestionCountBucket.one),
+        name: "inbox_question_page_opened",
+        params: const {"question_count": "1"},
+      ),
+      (
+        event: const ProductAnalyticsEvent.inboxQuestionPageFinished(
+          outcome: AnalyticsQuestionPageOutcome.answered,
+          surface: AnalyticsInboxPageSurface.oneTap,
+          questionCount: AnalyticsQuestionCountBucket.one,
+        ),
+        name: "inbox_question_page_finished",
+        params: const {"outcome": "answered", "surface": "one_tap", "question_count": "1"},
+      ),
+      (
+        event: const ProductAnalyticsEvent.inboxTodoFinished(outcome: AnalyticsInboxTodoOutcome.dismissed),
+        name: "inbox_todo_finished",
+        params: const {"outcome": "dismissed"},
+      ),
+      (
+        event: const ProductAnalyticsEvent.inboxTodoRefineRequested(),
+        name: "inbox_todo_refine_requested",
+        params: const {},
+      ),
+      (
         event: const ProductAnalyticsEvent.promptFilesSent(
           fileCount: AnalyticsFileCountBucket.twoToFour,
           source: AnalyticsFileSource.mixed,
@@ -329,8 +353,8 @@ void main() {
       ),
     ];
 
-    test("covers all 32 event names the desktop sends", () {
-      expect(sentEvents.map((event) => event.name).toSet(), hasLength(32));
+    test("covers all 36 event names the desktop sends", () {
+      expect(sentEvents.map((event) => event.name).toSet(), hasLength(36));
     });
 
     for (final sent in sentEvents) {

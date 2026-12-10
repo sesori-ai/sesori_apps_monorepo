@@ -983,6 +983,14 @@ extension GetItInjectableX on _i174.GetIt {
       ),
       dispose: (i) => i.dispose(),
     );
+    gh.factoryParam<_i954.InboxQuestionPageSource, String, String>(
+      (profileId, pageId) => _i954.InboxQuestionPageSource(
+        repository: gh<_i771.InboxRepository>(),
+        productAnalyticsService: gh<_i204.ProductAnalyticsService>(),
+        profileId: profileId,
+        pageId: pageId,
+      ),
+    );
     gh.lazySingleton<_i1033.BridgeSettingsService>(
       () => _i1033.BridgeSettingsService(
         repository: gh<_i102.BridgeSettingsRepository>(),
@@ -1003,13 +1011,6 @@ extension GetItInjectableX on _i174.GetIt {
         registeredBridgesService: gh<_i699.RegisteredBridgesService>(),
         productAnalyticsService: gh<_i204.ProductAnalyticsService>(),
         catalogRescanService: gh<_i572.CatalogRescanService>(),
-      ),
-    );
-    gh.factoryParam<_i954.InboxQuestionPageSource, String, String>(
-      (profileId, pageId) => _i954.InboxQuestionPageSource(
-        repository: gh<_i771.InboxRepository>(),
-        profileId: profileId,
-        pageId: pageId,
       ),
     );
     gh.lazySingleton<_i516.NotificationOpenDispatcher>(
