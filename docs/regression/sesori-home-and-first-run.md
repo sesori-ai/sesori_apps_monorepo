@@ -12,7 +12,8 @@ between a computer's profiles, and `/sesori/new-profile` adds one.
 the open profile; `SesoriHomeCubit`, `ProfileSwitcherCubit` and `SesoriNewProfileCubit` follow it. The bridge serves
 `GET /sesori` (profiles oldest first, each with `openCount`, `agentCount`, `skillCount` and its `orchestrator`
 session, plus the eligible harnesses), `POST /sesori/setup` (the first profile) and `POST /sesori/profiles` (a further,
-empty profile). The orchestrator's first-run brief and scan, and the `sesori.inbox.counts` event, are in
+empty profile). `GET /sesori` answers only once every setup or add the bridge already received has stored its profile
+or refused, which can wait for a dormant harness to start, but never for the new orchestrator. The orchestrator's first-run brief and scan, and the `sesori.inbox.counts` event, are in
 [sesori-mcp.md](sesori-mcp.md).
 
 This document covers the phone. The desktop `/sesori` page and its side panel are in
@@ -93,17 +94,24 @@ This document covers the phone. The desktop `/sesori` page and its side panel ar
   the profile first." and focus on a pick without one), the intro, the harness rows under "Sesori here thinks with"
   and a footer saying sign-ins are shared. Use adds the trimmed name on that harness (`POST /sesori/profiles`, up to
   180 s), then closes onto the new profile's chat. A failure shows on the picker. A failed add whose profile the
-  bridge kept opens that profile, so a retry adds no second one. While Sesori is not ready on the computer the screen
-  shows "Waiting for your computer…".
+  bridge kept opens that profile and closes the screen, so a retry adds no second one. That holds when the connection
+  drops before the bridge answers too: the screen shows the failure, and once the load after the reconnect lists a
+  new profile with that name on that harness, it opens and the screen closes, even if a disconnect reset the picker
+  meanwhile. A retry of the same name and harness reloads first and opens the kept profile instead of adding another;
+  until a load after the failure succeeds, the retry shows the failure again rather than risk a second profile. The
+  app forgets a failed add once a load that starts after the failure does not list it, or once its screen closes, so
+  a same-named profile added elsewhere later never opens by itself. A profile added while the app switched to another
+  computer opens once the app is back on the computer that added it. While Sesori is not ready on the
+  computer the screen shows "Waiting for your computer…".
 
 ## Regression Levels
 
 | Level | Additional coverage |
 | --- | --- |
 | L1 Smoke | Client end to end on a headless iOS simulator against a 2.0 bridge already set up, representative plugin: after login the home opens the open profile's chat, a prompt gets a reply, and Questions and To-dos switch and back. |
-| L2 Routine | Automated: `sesori_profile_service_test` (version gate, open profile per computer and across restarts, reconnects, superseded answers, load failures, `setUp` and `addProfile` including kept profiles), `sesori_home_cubit_test`, `profile_switcher_cubit_test`, `sesori_new_profile_cubit_test`, `inbox_repository_test`; widgets in `sesori_home_widgets_test` (tab bar badges and PRs tab, header, first run, profile sheet, new profile) and `sesori_home_screen_test` (header in failure states, Try again, disconnected page, PRs tab staying and leaving); bridge `sesori_setup_service_test` for setup, add, refusals and orchestrator repair. |
+| L2 Routine | Automated: `sesori_profile_service_test` (version gate, open profile per computer and across restarts, reconnects, superseded answers, load failures, `setUp` and `addProfile` including kept profiles, a connection dropped before the answer and forgotten adds), `sesori_home_cubit_test`, `profile_switcher_cubit_test`, `sesori_new_profile_cubit_test`, `inbox_repository_test`; widgets in `sesori_home_widgets_test` (tab bar badges and PRs tab, header, first run, profile sheet, new profile) and `sesori_home_screen_test` (header in failure states, Try again, disconnected page, PRs tab staying and leaving); bridge `sesori_setup_service_test` for setup, add, refusals, `GET /sesori` waiting for an add to store its profile, and orchestrator repair. |
 | L3 Release | On a headless iOS simulator, every production plugin Sesori can run on: the first run on a computer without Sesori (`sesori_home_sim_test`), its busy and failed picks, the "now runs on" divider; Profiles (`sesori_profiles_sim_test`): add a profile, switch both ways and see counts, badges and the ▾ dot follow; a 1.x bridge's update page and its How to update sheet; a failed load and Try again; no computer ever paired, and a paired computer offline; badges updating live while another device files and answers items. |
-| L4 Extended | Kill the bridge during setup, then restart it: the home loads the kept profile and "Sesori is restarting…" turns into the chat once the bridge starts. Kill it during a new profile: the screen shows the failure, and after the restart the kept profile is listed in the Profiles sheet (it does not open by itself; see Known Limitations). Switch computers with different profiles and back; relaunch the app and check the remembered profile; reconnect after items changed while the app was away; very long profile names, the largest text size and reduced motion. |
+| L4 Extended | Kill the bridge during setup, then restart it: the home loads the kept profile and "Sesori is restarting…" turns into the chat once the bridge starts. Kill it during a new profile, or drop the connection after Use and before the bridge answers (also right after Use, while a dormant harness is still starting, then reconnect quickly): the screen shows the failure, and once the app reconnects and the bridge lists the kept profile, that profile opens and the screen closes; tapping Use again before then shows the failure again, or opens the kept profile once a load has listed it, and the Profiles sheet shows no second one (see Known Limitations for a same-named profile added elsewhere meanwhile). Switch computers with different profiles and back; relaunch the app and check the remembered profile; reconnect after items changed while the app was away; very long profile names, the largest text size and reduced motion. |
 | L5 Full | No additional coverage. |
 
 ## Exploration Guidance
@@ -137,13 +145,13 @@ than deleting a real one. Two bridges signed in to the same account share a brid
   profile set up on another device also shows after the next connect.
 - A profile without an orchestrator stays "Sesori is restarting…" until the bridge restarts.
 - Profiles cannot be renamed, archived or deleted from the app.
+- The bridge answers with no request id, so a profile kept from a dropped add is recognised by its name and harness
+  plus an id the computer did not list before the add. If another device adds a profile with the same name and
+  harness in that window, the app opens that one and closes the screen.
 - The home header is a plain bar, not glass; the chat would have to scroll under a header whose height changes with
   the connection banner.
 - The no-computer state is read from the 1.x project list's disconnected state rather than from Sesori's own state
   (tracked in `.plan/active/sesori-1x-removal/CLEANUP.md`).
-- A new profile opens by itself after a failure only when the reload right after it lists the kept profile. If the
-  connection drops before the bridge answers, the screen shows the failure and the kept profile appears in the
-  Profiles sheet after reconnecting; adding it again from the still-open screen makes a second profile.
 
 ## Sources
 

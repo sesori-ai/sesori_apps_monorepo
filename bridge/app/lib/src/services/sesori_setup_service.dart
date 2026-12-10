@@ -1,6 +1,6 @@
 import "dart:async";
 
-import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show ParallelLock;
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show ParallelLock, PendingOperations;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart";
 
@@ -138,8 +138,18 @@ class SesoriSetupService({
   // an orchestrator.
   final ParallelLock _lock = ParallelLock(maxParallelOperations: 1);
 
+  /// Each setup or add from its request until it has stored its profile or
+  /// refused, so [state] never answers in between.
+  final PendingOperations _profileStores = PendingOperations();
+
   /// The profiles in use and the harnesses an orchestrator can run on.
+  ///
+  /// Waits for every setup or add already asked for to store its profile or
+  /// refuse, which can take a while when a dormant harness has to start
+  /// first. An app whose connection dropped before an add's answer reloads
+  /// this, and must see the profile the add stores, or it would add it again.
   Future<SesoriState> state() async {
+    await _profileStores.drain();
     final orchestrators = await _agents.orchestratorsByProfile();
     return SesoriState(
       profiles: [
@@ -160,11 +170,12 @@ class SesoriSetupService({
   /// profile is left with its orchestrator missing, which [state] reports
   /// and [ensureOrchestrators] repairs at the next start, keeping the
   /// duties.
-  Future<void> setUp({required String profileName, required String pluginId}) => _lock.use(
-    operation: () async {
+  Future<void> setUp({required String profileName, required String pluginId}) => _storingProfile(
+    operation: ({required stored}) async {
       if (_profiles.hasProfiles) throw const SesoriSetupRefusedException(reason: SesoriSetupRefusal.alreadySetUp);
       final (:name, :harness) = await _checkNewProfile(profileName: profileName, pluginId: pluginId);
       final profile = await _profiles.createProfile(name: name, orchestratorPluginId: pluginId);
+      stored();
       await _legacyTasks.adopt(profileId: profile.id);
       await _startFirstOrchestrator(profile: profile, isFirstProfile: true, harness: harness);
       // Waits for the brief's turn, so it never holds up setup's answer.
@@ -175,11 +186,12 @@ class SesoriSetupService({
   /// Adds a further, empty profile once Sesori is set up, with its own
   /// orchestrator on [pluginId], as [setUp] does for the first. The tasks
   /// from before went to the first profile, so this one adopts nothing.
-  Future<SesoriProfileSummary> addProfile({required String profileName, required String pluginId}) => _lock.use(
-    operation: () async {
+  Future<SesoriProfileSummary> addProfile({required String profileName, required String pluginId}) => _storingProfile(
+    operation: ({required stored}) async {
       if (!_profiles.hasProfiles) throw const SesoriSetupRefusedException(reason: SesoriSetupRefusal.notSetUp);
       final (:name, :harness) = await _checkNewProfile(profileName: profileName, pluginId: pluginId);
       final profile = await _profiles.createProfile(name: name, orchestratorPluginId: pluginId);
+      stored();
       await _startFirstOrchestrator(profile: profile, isFirstProfile: false, harness: harness);
       return await _summary(
         profile: profile,
@@ -236,6 +248,27 @@ class SesoriSetupService({
 
   /// The trimmed [profileName] and the harness behind [pluginId], once both
   /// can start a profile.
+  /// Runs [operation] under the setup lock, and holds [state] back from this
+  /// call until [operation] calls `stored` or ends. It is tracked before
+  /// waiting for the lock, so a later [state] waits even while it queues.
+  Future<T> _storingProfile<T>({required Future<T> Function({required void Function() stored}) operation}) {
+    final settled = Completer<void>();
+    unawaited(_profileStores.track(operation: settled.future));
+    void stored() {
+      if (!settled.isCompleted) settled.complete();
+    }
+
+    return _lock.use(
+      operation: () async {
+        try {
+          return await operation(stored: stored);
+        } finally {
+          stored();
+        }
+      },
+    );
+  }
+
   Future<({String name, SesoriEligibleHarness harness})> _checkNewProfile({
     required String profileName,
     required String pluginId,

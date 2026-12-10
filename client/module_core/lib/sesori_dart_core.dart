@@ -361,6 +361,7 @@ export "src/services/models/question_page_lookup.dart";
 export "src/services/models/sesori_agent_activity.dart";
 export "src/services/models/sesori_agent_loads.dart";
 export "src/services/models/sesori_computer_state.dart";
+export "src/services/models/sesori_profile_add.dart";
 export "src/services/models/sesori_pull_request.dart";
 export "src/services/models/session_activity_info.dart";
 export "src/services/models/session_scheduled_mark.dart";

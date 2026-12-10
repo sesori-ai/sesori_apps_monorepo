@@ -160,4 +160,80 @@ $SesoriFirstRunSetupCopyWith<$Res> get setup {
 }
 }
 
+/// @nodoc
+
+
+class SesoriNewProfileAdded implements SesoriNewProfileState {
+  const SesoriNewProfileAdded({required  List<SesoriEligibleHarness> eligibleHarnesses, required this.pluginId}): _eligibleHarnesses = eligibleHarnesses;
+  
+
+ final  List<SesoriEligibleHarness> _eligibleHarnesses;
+ List<SesoriEligibleHarness> get eligibleHarnesses {
+  if (_eligibleHarnesses is EqualUnmodifiableListView) return _eligibleHarnesses;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_eligibleHarnesses);
+}
+
+ final  String pluginId;
+
+/// Create a copy of SesoriNewProfileState
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriNewProfileAddedCopyWith<SesoriNewProfileAdded> get copyWith => _$SesoriNewProfileAddedCopyWithImpl<SesoriNewProfileAdded>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriNewProfileAdded&&const DeepCollectionEquality().equals(other.eligibleHarnesses, _eligibleHarnesses)&&(identical(other.pluginId, pluginId) || other.pluginId == pluginId));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_eligibleHarnesses),pluginId);
+}
+
+@override
+String toString() {
+    return 'SesoriNewProfileState.added(eligibleHarnesses: $eligibleHarnesses, pluginId: $pluginId)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriNewProfileAddedCopyWith<$Res> implements $SesoriNewProfileStateCopyWith<$Res> {
+  factory $SesoriNewProfileAddedCopyWith(SesoriNewProfileAdded value, $Res Function(SesoriNewProfileAdded) _then) = _$SesoriNewProfileAddedCopyWithImpl;
+@useResult
+$Res call({
+ List<SesoriEligibleHarness> eligibleHarnesses, String pluginId
+});
+
+
+
+
+}
+/// @nodoc
+class _$SesoriNewProfileAddedCopyWithImpl<$Res>
+    implements $SesoriNewProfileAddedCopyWith<$Res> {
+  _$SesoriNewProfileAddedCopyWithImpl(this._self, this._then);
+
+  final SesoriNewProfileAdded _self;
+  final $Res Function(SesoriNewProfileAdded) _then;
+
+/// Create a copy of SesoriNewProfileState
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? eligibleHarnesses = null,Object? pluginId = null,}) {
+  return _then(SesoriNewProfileAdded(
+eligibleHarnesses: null == eligibleHarnesses ? _self._eligibleHarnesses : eligibleHarnesses // ignore: cast_nullable_to_non_nullable
+as List<SesoriEligibleHarness>,pluginId: null == pluginId ? _self.pluginId : pluginId // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
 // dart format on
