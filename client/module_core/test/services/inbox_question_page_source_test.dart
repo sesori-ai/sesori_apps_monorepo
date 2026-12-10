@@ -106,6 +106,25 @@ void main() {
     expectNothingReported();
   });
 
+  test("reports the open even when the load after opening fails", () async {
+    var loads = 0;
+    when(() => repository.loadInbox(profileId: "main")).thenAnswer((_) async {
+      loads++;
+      return loads == 1
+          ? ApiResponse.success(
+              SesoriInbox(
+                pages: [_entry(openedAt: null, state: const SesoriInboxPageState.pending())],
+                todos: const [],
+              ),
+            )
+          : ApiResponse.error(ApiError.generic());
+    });
+    await expectLater(source.lookup(), throwsA(isA<ApiError>()));
+    expect(reported(), [
+      const ProductAnalyticsEvent.inboxQuestionPageOpened(questionCount: AnalyticsQuestionCountBucket.twoToFive),
+    ]);
+  });
+
   test("reports no open when opening the page fails", () async {
     inboxHas(pages: [_entry(openedAt: null, state: const SesoriInboxPageState.pending())]);
     when(() => repository.openPage(pageId: "page")).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));

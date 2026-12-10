@@ -44,12 +44,15 @@ class InboxQuestionPageSource({
       if (await _repository.openPage(pageId: pageId) case ErrorResponse(:final error)) throw error;
       // Opening freezes the page, so load it again: an agent may have added
       // questions since the load above.
-      final opened = await _entry();
-      _report(
-        event: ProductAnalyticsEvent.inboxQuestionPageOpened(
-          questionCount: AnalyticsQuestionCountBucket.ofPage(page: opened?.page ?? unopened),
-        ),
-      );
+      final SesoriInboxPage? opened;
+      try {
+        opened = await _entry();
+      } on Object {
+        // The bridge opened it, so a later lookup won't open it again.
+        _reportOpened(page: unopened);
+        rethrow;
+      }
+      _reportOpened(page: opened?.page ?? unopened);
       return _respond(entry: opened);
     }
     return _respond(entry: entry);
@@ -119,6 +122,12 @@ class InboxQuestionPageSource({
     if (result is PageSubmitAccepted) _reportFinished(outcome: AnalyticsQuestionPageOutcome.dismissed, page: page);
     return result;
   }
+
+  void _reportOpened({required PendingPage page}) => _report(
+    event: ProductAnalyticsEvent.inboxQuestionPageOpened(
+      questionCount: AnalyticsQuestionCountBucket.ofPage(page: page),
+    ),
+  );
 
   void _reportFinished({required AnalyticsQuestionPageOutcome outcome, required PendingPage page}) => _report(
     event: ProductAnalyticsEvent.inboxQuestionPageFinished(

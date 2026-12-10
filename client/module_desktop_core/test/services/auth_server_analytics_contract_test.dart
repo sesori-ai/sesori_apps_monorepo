@@ -51,11 +51,16 @@ void main() {
         continue;
       }
       for (final MapEntry(:key, :value) in params.entries) {
-        final values = accepted[key];
-        if (values == null) {
+        final param = accepted[key];
+        if (param == null) {
           problems.add("event `${event.wireName}`: param `$key` is not in the server's schema");
-        } else if (!values.contains(value)) {
+        } else if (!param.values.contains(value)) {
           problems.add("event `${event.wireName}`: param `$key` value `$value` is not in the server's enum");
+        }
+      }
+      for (final MapEntry(:key, value: param) in accepted.entries) {
+        if (param.isRequired && !params.containsKey(key)) {
+          problems.add("event `${event.wireName}`: the server requires param `$key`, which the desktop doesn't send");
         }
       }
     }
@@ -72,6 +77,8 @@ void main() {
 Future<String> _loadServerSchema() async {
   final path = Platform.environment[_serverSchemaPathVariable];
   if (path != null && path.isNotEmpty) return await File(path).readAsString();
+  // raw.githubusercontent.com may serve a copy up to 5 minutes old, so a
+  // server change can take that long to show here after it merges.
   final response = await http.get(Uri.parse(_serverSchemaUrl));
   if (response.statusCode != 200) {
     throw StateError(
@@ -82,12 +89,16 @@ Future<String> _loadServerSchema() async {
   return response.body;
 }
 
-/// What the server accepts per event name: each param and its allowed values.
-class _ServerSchema({required final Map<String, Map<String, Set<String>>> events}) {
+/// One param the server accepts on an event.
+class const _ServerParam({required final Set<String> values, required final bool isRequired});
+
+/// What the server accepts per event name: each param, its allowed values and
+/// whether it is required.
+class _ServerSchema({required final Map<String, Map<String, _ServerParam>> events}) {
   /// Reads the TypeScript source textually: its string enums, its top-level
   /// consts, and each `eventBodySchema({ name, params })` in the union. A param
   /// is accepted when it is written `key: z.enum(SomeEnum)`, directly or
-  /// through a const.
+  /// through a const, and required unless `.optional()` follows.
   factory parse({required String source}) {
     final enums = <String, Map<String, String>>{
       for (final [name, body] in _groups(pattern: RegExp(r"export enum (\w+) \{([^}]*)\}"), text: source))
@@ -120,7 +131,7 @@ class _ServerSchema({required final Map<String, Map<String, Set<String>>> events
 
     final eventNames = enums["ProductAnalyticsEventName"] ?? const {};
     final union = source.substring(source.indexOf("productAnalyticsEventBodySchema"));
-    final events = <String, Map<String, Set<String>>>{};
+    final events = <String, Map<String, _ServerParam>>{};
     for (final block in union.split("eventBodySchema({").skip(1)) {
       final name = switch (_groups(pattern: RegExp(r"name: ProductAnalyticsEventName\.(\w+)"), text: block)) {
         [[final member], ...] => eventNames[member],
@@ -129,8 +140,14 @@ class _ServerSchema({required final Map<String, Map<String, Set<String>>> events
       if (name == null) throw StateError("Could not read an event name in the server's schema: $block");
       final params = expand(text: block.substring(block.indexOf("params:")), depth: 0);
       events[name] = {
-        for (final [key, enumName] in _groups(pattern: RegExp(r"(\w+): z\.enum\((\w+)\)"), text: params))
-          key: enumValues(enumName: enumName),
+        for (final [key, enumName, optional] in _groups(
+          pattern: RegExp(r"(\w+): z\.enum\((\w+)\)(\.optional\(\))?"),
+          text: params,
+        ))
+          key: _ServerParam(
+            values: enumValues(enumName: enumName),
+            isRequired: optional.isEmpty,
+          ),
       };
     }
     if (events.isEmpty) throw StateError("Found no eventBodySchema entries in the server's schema");
