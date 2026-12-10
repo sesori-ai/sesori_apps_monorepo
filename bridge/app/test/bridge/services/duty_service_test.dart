@@ -788,6 +788,23 @@ void main() {
     expect(listed.text, contains("Categories in use: none."));
     expect(listed.text, contains("Known projects: $_site."));
 
+    // An empty list, as a caller that fills every field sends, keeps the
+    // stored projects.
+    await call(
+      caller: _sesori,
+      tool: "update_duty",
+      arguments: {
+        "duty_id": duty.id,
+        "schedule": {
+          "kind": "daily",
+          "time": {"hour": 10, "minute": 0},
+        },
+        "time_zone": _zone,
+        "projects": <String>[],
+      },
+    );
+    expect((await duties.get(dutyId: duty.id))?.projects, [_site]);
+
     final categorized = await call(
       caller: _sesori,
       tool: "update_duty",
@@ -943,7 +960,7 @@ class const _Sessions({required final Map<String, String> directories}) implemen
     id: sessionId,
     backendSessionId: "backend-$sessionId",
     pluginId: "fake",
-    projectId: "/scratch",
+    projectId: directories[sessionId] ?? "/scratch",
     parentSessionId: null,
     directory: directories[sessionId] ?? "/scratch/$sessionId",
     worktreePath: null,
@@ -953,6 +970,10 @@ class const _Sessions({required final Map<String, String> directories}) implemen
     baseBranch: null,
     baseCommit: null,
   );
+
+  /// Project ids here are their paths.
+  @override
+  Future<String?> getProjectPath({required String projectId}) async => projectId;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

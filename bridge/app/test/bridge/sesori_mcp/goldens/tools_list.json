@@ -2412,7 +2412,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The projects the duty targets, each a folder from the known projects list_duties shows: the folders of your agents' sessions. Replaces every project; an empty list clears them."
+            "description": "The projects the duty targets, each a folder from the known projects list_duties shows: the folders of your agents' sessions. Replaces every project; an empty list changes nothing."
           },
           "owner": {
             "type": "string",

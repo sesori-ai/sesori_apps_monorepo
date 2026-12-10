@@ -93,7 +93,7 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
           caller: caller,
           name: name,
           category: optionalToolText(value: args.category),
-          projects: args.projects,
+          projects: _projects(given: args.projects),
           owner: switch (optionalToolText(value: args.owner)) {
             final owner? => _owner(value: owner),
             null => const DutyOwnerSesori(),
@@ -131,7 +131,7 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
           edit: DutyEdit(
             name: optionalToolText(value: args.name),
             category: optionalToolText(value: args.category),
-            projects: args.projects,
+            projects: _projects(given: args.projects),
             owner: switch (optionalToolText(value: args.owner)) {
               final owner? => _owner(value: owner),
               null => null,
@@ -176,6 +176,11 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
   static DutyOwner _owner({required String value}) =>
       value == sesoriOwner ? const DutyOwnerSesori() : DutyOwnerAgent(agentId: value);
 
+  /// [given], or null when absent or empty: a caller that fills every field
+  /// sends an empty list for one it means to leave out, as it sends blank
+  /// text.
+  static List<String>? _projects({required List<String>? given}) => given == null || given.isEmpty ? null : given;
+
   static List<String> _subtasks({required List<String> texts}) => [
     for (final text in texts) requiredToolText(value: text, field: "item_subtasks"),
   ];
@@ -191,7 +196,7 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
     return [
       "- ${duty.name} (id: ${duty.id})",
       if (duty.category case final category?) "  category: $category",
-      if (duty.projects.isNotEmpty) "  projects: ${duty.projects.join(", ")}",
+      "  projects: ${duty.projects.isEmpty ? "none" : duty.projects.join(", ")}",
       "  owner: ${duty.ownerAgentId ?? "Sesori"}",
       switch (duty.cadence) {
         DutyCadenceScheduled(:final schedule, :final timeZone) =>

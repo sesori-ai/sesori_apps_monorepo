@@ -600,6 +600,10 @@ class _Sessions({required final String Function(String sessionId) _directoryOf})
     baseCommit: null,
   );
 
+  /// Project ids here are their paths.
+  @override
+  Future<String?> getProjectPath({required String projectId}) async => projectId;
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

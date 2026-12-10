@@ -718,12 +718,14 @@ class DutyService({
     return projects.toList()..sort();
   }
 
-  /// The project folder of the session [sessionId]; null for a session in a
-  /// scratch folder of its own.
+  /// The project folder of the session [sessionId], not its worktree; null
+  /// for a session in a scratch folder of its own.
   Future<String?> _projectOf({required String sessionId}) async {
     final session = await _sessions.getStoredSession(sessionId: sessionId);
-    if (session == null || _projectIdentity.isWithinScratch(path: session.directory)) return null;
-    return session.directory;
+    if (session == null) return null;
+    final path = await _sessions.getProjectPath(projectId: session.projectId);
+    if (path == null || _projectIdentity.isWithinScratch(path: path)) return null;
+    return path;
   }
 
   /// [template] trimmed and checked by the work list's own limits, so every

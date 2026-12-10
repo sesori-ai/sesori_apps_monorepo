@@ -107,7 +107,10 @@ class DutyRepository({required final SesoriDutyDao _dao}) {
     name: row.name,
     category: row.category,
     projects: switch (jsonDecode(row.projectsJson)) {
-      final List<Object?> projects => projects.whereType<String>().toList(),
+      final List<Object?> projects => [
+        for (final project in projects)
+          project is String ? project : throw FormatException("A duty's project is not a string: ${row.projectsJson}"),
+      ],
       _ => throw FormatException("A duty's projects are not a JSON list: ${row.projectsJson}"),
     },
     cadence: DutyCadence.fromJson(jsonDecodeMap(row.cadenceJson)),

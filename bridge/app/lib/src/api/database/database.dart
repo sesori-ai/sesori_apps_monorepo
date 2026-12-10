@@ -508,8 +508,9 @@ class AppDatabase(super.e) extends _$AppDatabase {
         await m.addColumn(schema.sesoriAgents, schema.sesoriAgents.pendingOpeningNotice);
       },
       from41To42: (m, schema) async {
-        // Sesori already gave every duty a category as its label, so the
-        // label is kept under its new name. Every duty starts with no project.
+        // Sesori already relabelled its duties to categories, so each label
+        // carries over as the category, and a duty without one stays without.
+        // Every duty starts with no project.
         await m.renameColumn(schema.sesoriDuties, "label", schema.sesoriDuties.category);
         await m.addColumn(schema.sesoriDuties, schema.sesoriDuties.projectsJson);
       },

@@ -119,7 +119,7 @@ enum DutyTool({
         "projects": {
           "type": "array",
           "items": {"type": "string"},
-          "description": "$_projectsDescription Replaces every project; an empty list clears them.",
+          "description": "$_projectsDescription Replaces every project; an empty list changes nothing.",
         },
         "owner": _owner,
         "schedule": {...scheduleSchema, "description": "Same as create_duty."},
