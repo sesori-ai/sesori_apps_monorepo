@@ -7,6 +7,11 @@ import "package:hermes_plugin/hermes_plugin.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:test/test.dart";
 
+/// No Hermes profile: the descriptor tests never read a real `~/.hermes`.
+Map<String, String> _noProfileEnvironment() => const {"HOME": "/nonexistent/hermes-descriptor-test-home"};
+
+const _descriptor = HermesPluginDescriptor(profileEnvironment: _noProfileEnvironment);
+
 Map<String, String> _environmentWithHermesShim() {
   final pathDirectory = Directory.systemTemp.createTempSync("hermes-path-shim");
   addTearDown(() {
@@ -27,29 +32,29 @@ void main() {
     );
 
     test("pins the identity and harness facts", () {
-      expect(const HermesPluginDescriptor().id, "hermes");
-      expect(const HermesPluginDescriptor().displayName, "Hermes Agent");
-      expect(const HermesPluginDescriptor().projectOwnership, PluginProjectOwnership.bridgeDerived);
-      expect(const HermesPluginDescriptor().sessionOptionsScope, PluginSessionOptionsScope.plugin);
+      expect(_descriptor.id, "hermes");
+      expect(_descriptor.displayName, "Hermes Agent");
+      expect(_descriptor.projectOwnership, PluginProjectOwnership.bridgeDerived);
+      expect(_descriptor.sessionOptionsScope, PluginSessionOptionsScope.plugin);
       expect(
-        const HermesPluginDescriptor().supportsPromptAttachments,
+        _descriptor.supportsPromptAttachments,
         isTrue,
         reason: "Hermes advertises prompt image support",
       );
-      expect(const HermesPluginDescriptor().namesCommandInvocations, isTrue);
-      expect(const HermesPluginDescriptor().replaysHistoryDuringTurn, isFalse);
+      expect(_descriptor.namesCommandInvocations, isTrue);
+      expect(_descriptor.replaysHistoryDuringTurn, isFalse);
       expect(
-        const HermesPluginDescriptor().mcpCapabilities,
+        _descriptor.mcpCapabilities,
         isEmpty,
         reason: "Hermes has no MCP management, so a dormant Hermes must not read as merely inactive",
       );
-      expect(const HermesPluginDescriptor().mcpScopes, isEmpty);
+      expect(_descriptor.mcpScopes, isEmpty);
       expect(HermesPluginDescriptor.minVersion, "0.20.0");
       expect(HermesPluginDescriptor.targetVersion, "0.23.6");
     });
 
     test("declares only the binary option and no install capability", () {
-      const descriptor = HermesPluginDescriptor();
+      const descriptor = _descriptor;
       expect(descriptor.options, hasLength(1));
       expect(descriptor.options.single.name, HermesPluginDescriptor.binOption);
       expect(
@@ -73,12 +78,14 @@ void main() {
         servesAcp: false,
       );
 
-      final events = await const HermesPluginDescriptor()
+      final events = await _descriptor
           .ensureRuntime(
             host: _StartPluginHost(
               processes: processes,
               config: config,
               provisionedRuntimePath: null,
+              environment: const {"HOME": "/tmp"},
+              sesoriMcp: null,
             ),
           )
           .toList();
@@ -106,7 +113,7 @@ void main() {
         servesAcp: false,
       );
 
-      final events = await const HermesPluginDescriptor()
+      final events = await _descriptor
           .ensureRuntime(
             host: _StartPluginHost(
               processes: processes,
@@ -114,6 +121,8 @@ void main() {
                 values: {HermesPluginDescriptor.binOption: "/custom/hermes"},
               ),
               provisionedRuntimePath: null,
+              environment: const {"HOME": "/tmp"},
+              sesoriMcp: null,
             ),
           )
           .toList();
@@ -148,7 +157,7 @@ void main() {
         servesAcp: false,
       );
 
-      final result = await const HermesPluginDescriptor().inspectSetup(
+      final result = await _descriptor.inspectSetup(
         config: config,
         processes: processes,
         environment: const <String, String>{},
@@ -183,7 +192,7 @@ void main() {
         servesAcp: false,
       );
 
-      final result = await const HermesPluginDescriptor().inspectSetup(
+      final result = await _descriptor.inspectSetup(
         config: config,
         processes: processes,
         environment: const {"HERMES_HOME": "/scratch/hermes-home"},
@@ -211,7 +220,7 @@ void main() {
         servesAcp: false,
       );
 
-      final result = await const HermesPluginDescriptor().inspectSetup(
+      final result = await _descriptor.inspectSetup(
         config: config,
         processes: processes,
         environment: {"PATH": pathDirectory.path},
@@ -243,7 +252,7 @@ void main() {
         servesAcp: false,
       );
 
-      final result = await const HermesPluginDescriptor().inspectSetup(
+      final result = await _descriptor.inspectSetup(
         config: config,
         processes: processes,
         environment: {"PATH": pathDirectory.path},
@@ -253,7 +262,7 @@ void main() {
 
       File("${pathDirectory.path}${Platform.pathSeparator}hermes").writeAsStringSync("shim");
       File("${pathDirectory.path}${Platform.pathSeparator}hermes.CMD").writeAsStringSync("shim");
-      final ambiguous = await const HermesPluginDescriptor().inspectSetup(
+      final ambiguous = await _descriptor.inspectSetup(
         config: config,
         processes: _ProbeProcessService(
           spawnError: null,
@@ -280,7 +289,7 @@ void main() {
         servesAcp: false,
       );
 
-      final result = await const HermesPluginDescriptor().inspectSetup(
+      final result = await _descriptor.inspectSetup(
         config: config,
         processes: processes,
         environment: const <String, String>{},
@@ -309,7 +318,7 @@ void main() {
         servesAcp: false,
       );
 
-      final result = await const HermesPluginDescriptor().inspectSetup(
+      final result = await _descriptor.inspectSetup(
         config: config,
         processes: processes,
         environment: environment,
@@ -339,7 +348,7 @@ void main() {
         servesAcp: false,
       );
 
-      final result = await const HermesPluginDescriptor().inspectSetup(
+      final result = await _descriptor.inspectSetup(
         config: config,
         processes: processes,
         environment: environment,
@@ -363,7 +372,7 @@ void main() {
         servesAcp: false,
       );
 
-      final result = await const HermesPluginDescriptor().inspectSetup(
+      final result = await _descriptor.inspectSetup(
         config: config,
         processes: processes,
         environment: const <String, String>{},
@@ -388,7 +397,7 @@ void main() {
         servesAcp: false,
       );
 
-      final result = await const HermesPluginDescriptor().inspectSetup(
+      final result = await _descriptor.inspectSetup(
         config: const PluginConfig(values: {HermesPluginDescriptor.binOption: "/custom/hermes"}),
         processes: processes,
         environment: const <String, String>{},
@@ -413,7 +422,7 @@ void main() {
         servesAcp: false,
       );
 
-      final result = await const HermesPluginDescriptor().inspectSetup(
+      final result = await _descriptor.inspectSetup(
         config: config,
         processes: processes,
         environment: const <String, String>{},
@@ -443,7 +452,7 @@ void main() {
         servesAcp: false,
       );
 
-      final result = await const HermesPluginDescriptor().inspectSetup(
+      final result = await _descriptor.inspectSetup(
         config: config,
         processes: processes,
         environment: const <String, String>{},
@@ -474,7 +483,7 @@ void main() {
         servesAcp: false,
       );
 
-      final result = await const HermesPluginDescriptor().inspectSetup(
+      final result = await _descriptor.inspectSetup(
         config: config,
         processes: processes,
         environment: const <String, String>{},
@@ -505,7 +514,7 @@ void main() {
         servesAcp: false,
       );
 
-      final result = await const HermesPluginDescriptor().inspectSetup(
+      final result = await _descriptor.inspectSetup(
         config: config,
         processes: processes,
         environment: const <String, String>{},
@@ -536,7 +545,7 @@ void main() {
         servesAcp: false,
       );
 
-      final result = await const HermesPluginDescriptor().inspectSetup(
+      final result = await _descriptor.inspectSetup(
         config: const PluginConfig(values: {HermesPluginDescriptor.binOption: "/custom/hermes"}),
         processes: processes,
         environment: const <String, String>{},
@@ -548,12 +557,18 @@ void main() {
     });
 
     test("start discovers models before the user creates a session", () async {
-      const descriptor = HermesPluginDescriptor();
+      const descriptor = _descriptor;
       final processes = _ProbeProcessService(
         spawnError: null,
         processSequence: [
           _ProbeProcess(
             pid: 1,
+            stdoutBytes: utf8.encode("hermes-acp v1.0.0\n"),
+            stderrBytes: const [],
+            exitCode: Future<int>.value(0),
+          ),
+          _ProbeProcess(
+            pid: 2,
             stdoutBytes: utf8.encode("Model: DeepSeek-V4-Flash\nProvider: OpenCode Go\n"),
             stderrBytes: const [],
             exitCode: Future<int>.value(0),
@@ -567,6 +582,8 @@ void main() {
           processes: processes,
           config: config,
           provisionedRuntimePath: "/resolved/hermes",
+          environment: _emptyHome(),
+          sesoriMcp: _RecordingSesoriMcp(),
         ),
       );
 
@@ -589,8 +606,10 @@ void main() {
         "/resolved/hermes",
         "/resolved/hermes",
         "/resolved/hermes",
+        "/resolved/hermes",
       ]);
       expect(processes.spawnedArguments, [
+        const ["acp", "--version"],
         const ["status"],
         const ["acp"],
         const ["acp"],
@@ -598,22 +617,129 @@ void main() {
       ]);
       // Only the status probe skips a pending Hermes source update; the agent
       // launch still runs it so the update eventually finishes.
-      expect(processes.spawnedEnvironments[0]?["HERMES_DISABLE_LAZY_INSTALLS"], "1");
-      expect(processes.spawnedEnvironments[1]?.containsKey("HERMES_DISABLE_LAZY_INSTALLS"), isNot(isTrue));
+      expect(processes.spawnedEnvironments[1]?["HERMES_DISABLE_LAZY_INSTALLS"], "1");
+      expect(processes.spawnedEnvironments[2]?.containsKey("HERMES_DISABLE_LAZY_INSTALLS"), isNot(isTrue));
 
       await plugin.shutdown(budget: null);
       expect(processes.gracefulSignals, [101, 100]);
     });
+
+    group("Sesori's tools", () {
+      Future<BridgePlugin> startHermes({
+        required String version,
+        required Map<String, String> environment,
+        required _RecordingSesoriMcp sesoriMcp,
+      }) async {
+        final processes = _ProbeProcessService(
+          spawnError: null,
+          processSequence: [
+            _ProbeProcess(
+              pid: 1,
+              stdoutBytes: utf8.encode("hermes-acp v$version\n"),
+              stderrBytes: const [],
+              exitCode: Future<int>.value(0),
+            ),
+            _ProbeProcess(
+              pid: 2,
+              stdoutBytes: utf8.encode("Model: DeepSeek-V4-Flash\nProvider: OpenCode Go\n"),
+              stderrBytes: const [],
+              exitCode: Future<int>.value(0),
+            ),
+          ],
+          servesAcp: true,
+        );
+        final plugin = await _descriptor.start(
+          _StartPluginHost(
+            processes: processes,
+            config: config,
+            provisionedRuntimePath: "/resolved/hermes",
+            environment: environment,
+            sesoriMcp: sesoriMcp,
+          ),
+        );
+        addTearDown(() => plugin.shutdown(budget: null));
+        return plugin;
+      }
+
+      test("a Hermes older than ${HermesPluginDescriptor.sesoriToolsMinVersion} never gets them", () async {
+        final sesoriMcp = _RecordingSesoriMcp();
+        final plugin = await startHermes(version: "0.22.2", environment: _emptyHome(), sesoriMcp: sesoriMcp);
+
+        expect((plugin.api as SesoriToolsPluginApi).carriesSesoriTools, isFalse);
+        expect(sesoriMcp.reads, 0, reason: "no session may carry the server");
+      });
+
+      test("a profile without MCP servers of its own gets them, and loses them once it adds one", () async {
+        final (:home, :environment) = _emptyHomeAt();
+        final sesoriMcp = _RecordingSesoriMcp();
+        final plugin = await startHermes(version: "1.0.0", environment: environment, sesoriMcp: sesoriMcp);
+        final api = plugin.api as SesoriToolsPluginApi;
+
+        expect(api.carriesSesoriTools, isTrue);
+
+        _writeConfig(
+          home: home,
+          yaml: "mcp_servers:\n  github:\n    url: https://example.invalid/mcp\n",
+        );
+        expect(api.carriesSesoriTools, isFalse, reason: "a server added while Hermes runs closes the gate");
+
+        _writeConfig(home: home, yaml: "mcp_servers: {}\n");
+        expect(api.carriesSesoriTools, isTrue, reason: "removing it opens the gate again");
+      });
+
+      test("while Hermes is not running, a profile with its own MCP servers keeps it off the list", () {
+        final (:home, :environment) = _emptyHomeAt();
+        final descriptor = HermesPluginDescriptor(profileEnvironment: () => environment);
+        expect(descriptor.injectsSesoriTools, isTrue);
+
+        _writeConfig(home: home, yaml: "mcp_servers:\n  local:\n    command: echo-server\n");
+        expect(descriptor.injectsSesoriTools, isFalse);
+      });
+    });
   });
+}
+
+/// A HOME with an empty `.hermes` profile, deleted after the test.
+({String home, Map<String, String> environment}) _emptyHomeAt() {
+  final home = Directory.systemTemp.createTempSync("hermes-descriptor-home");
+  addTearDown(() => home.deleteSync(recursive: true));
+  Directory("${home.path}/.hermes").createSync();
+  return (home: home.path, environment: {"HOME": home.path});
+}
+
+Map<String, String> _emptyHome() => _emptyHomeAt().environment;
+
+void _writeConfig({required String home, required String yaml}) =>
+    File("$home/.hermes/config.yaml").writeAsStringSync(yaml);
+
+class _RecordingSesoriMcp() implements SesoriMcpAccess {
+  int reads = 0;
+
+  @override
+  SesoriMcpLaunch? mint() => throw StateError("Only a session the user starts mints a token");
+
+  @override
+  void bind({required SesoriMcpLaunch launch, required String backendSessionId}) =>
+      throw StateError("Only a session the user starts binds a token");
+
+  @override
+  SesoriSkillBundle? get skillBundle => null;
 }
 
 class _StartPluginHost({
   @override required final HostProcessService processes,
   @override required final PluginConfig config,
   @override required final String? provisionedRuntimePath,
+  @override required final Map<String, String> environment,
+  required final _RecordingSesoriMcp? _sesoriMcp,
 }) implements PluginHost {
   @override
-  Map<String, String> get environment => const {"HOME": "/tmp"};
+  SesoriMcpAccess get sesoriMcp {
+    final sesoriMcp = _sesoriMcp;
+    if (sesoriMcp == null) throw StateError("This start must not read Sesori's MCP access");
+    sesoriMcp.reads += 1;
+    return sesoriMcp;
+  }
 
   @override
   ServerClock get clock => const ServerClock();

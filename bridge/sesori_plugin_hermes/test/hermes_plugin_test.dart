@@ -5,8 +5,10 @@ import "package:acp_plugin/acp_testing.dart";
 import "package:fake_async/fake_async.dart";
 import "package:hermes_plugin/hermes_plugin.dart";
 import "package:hermes_plugin/src/api/hermes_acp_api.dart";
+import "package:hermes_plugin/src/api/hermes_profile_api.dart";
 import "package:hermes_plugin/src/hermes_event_mapper.dart";
 import "package:hermes_plugin/src/repositories/hermes_catalog_repository.dart";
+import "package:hermes_plugin/src/services/hermes_sesori_tools_gate.dart";
 import "package:hermes_plugin/src/services/hermes_session_options_service.dart";
 import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
@@ -552,6 +554,10 @@ HermesPlugin _plugin({
     commandTracker: commandTracker,
     processFactory: (_) async => fake,
     hermesSessionOptionsService: optionsService,
+    sesoriToolsGate: HermesSesoriToolsGate(
+      support: HermesSesoriToolsSupport.none,
+      profile: HermesProfileApi(environment: const {}),
+    ),
   );
 }
 

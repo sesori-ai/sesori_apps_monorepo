@@ -17,9 +17,9 @@ Claude Code sessions, Codex threads and Pi, Oh My Pi, Grok, GitHub Copilot, Anti
 sessions get the server. On Antigravity, a user session's `session/new`, `session/load` and `session/resume` also name
 it under `_meta.antigravity.eagerMcpServers`, so no lazy MCP config read asks an extra permission. The hidden
 catalog-discovery session gets neither the server nor the meta. The short-lived history process gets the meta with
-no server, and 1.5.2 skips an eager name it was not given. Hermes stays off until a Hermes release
-fixes the user's own MCP servers in sessions that get one ([hermes-agent#143502](https://github.com/NousResearch/hermes-agent/issues/143502)), and DeepSeek has no
-seam for it; their checks run headlessly against the endpoint. Per-harness status is in [harness capabilities](../HARNESS_CAPABILITIES.md).
+no server, and 1.5.2 skips an eager name it was not given. Hermes (0.22.3 and newer) sessions get it only while the
+active Hermes profile has no MCP servers of its own, because a session given one breaks the profile's own servers
+([hermes-agent#143502](https://github.com/NousResearch/hermes-agent/issues/143502)), and DeepSeek has no seam for it; their checks run headlessly against the endpoint. Per-harness status is in [harness capabilities](../HARNESS_CAPABILITIES.md).
 
 | Tool | Effect |
 |---|---|
@@ -565,10 +565,10 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   improvements through `update_task`, at most one per run. The note is added only while `agent-tools` and the `tasks` tool group are on and the
   task's harness declares that it injects the server (`BridgePluginDescriptor.injectsSesoriTools`); every plugin
   declares false until its injection step (Claude Code, Codex, Pi, Oh My Pi, Grok, GitHub Copilot, Antigravity
-  and Cursor declare true). A command task gets no note. The note goes to the harness only: the run's
+  and Cursor declare true; Hermes declares true only while its active profile has no MCP servers of its own). A command task gets no note. The note goes to the harness only: the run's
   user message shows the task's prompt, live and after reload, and a first prompt that also carries the worktree note
   hides both.
-- ACP harnesses (Oh My Pi, Grok, GitHub Copilot, Antigravity, Cursor): `session/new`, `session/load` and `session/resume` carry the server
+- ACP harnesses (Oh My Pi, Grok, GitHub Copilot, Antigravity, Cursor, and Hermes when eligible): `session/new`, `session/load` and `session/resume` carry the server
   in `mcpServers` as a streamable-HTTP entry with the token in an `Authorization` header. Neither argv, a URL nor the
   agent's environment holds the token, so `env` in the agent's shell shows none. Each session mints one token, bound
   to its ACP session id once the agent names it, and keeps it for the bridge's lifetime unless a takeover's
@@ -680,10 +680,19 @@ task to its start and compare it with the app's view of the session. Use fixture
 
 ## Known Limitations
 
-- Only Claude Code, Codex, Pi, Oh My Pi, Grok, GitHub Copilot, Antigravity, Cursor and OpenCode inject the server, as
+- Only Claude Code, Codex, Pi, Oh My Pi, Grok, GitHub Copilot, Antigravity, Cursor, OpenCode and eligible Hermes inject the server, as
   recorded in [harness capabilities](../HARNESS_CAPABILITIES.md).
-  Hermes stays off because a session given Sesori's server loses the user's own `config.yaml` MCP servers on 0.23.4
-  and older ([hermes-agent#143502](https://github.com/NousResearch/hermes-agent/issues/143502)); DeepSeek's adapter rejects MCP servers.
+  DeepSeek's adapter rejects MCP servers.
+- Hermes 1.0.0 and older lose the profile's own MCP servers in a session given Sesori's
+  ([hermes-agent#143502](https://github.com/NousResearch/hermes-agent/issues/143502)), so Hermes is eligible only
+  while its active profile (`HERMES_HOME`, `active_profile`) has no enabled `config.yaml` `mcp_servers` (with the
+  managed `HERMES_MANAGED_DIR` or `/etc/hermes` overlay merged on top) and no enabled Agent Plugin with `mcp.json`
+  servers, and project plugins (`HERMES_ENABLE_PROJECT_PLUGINS`) are off. Otherwise, or when the config cannot be
+  read, Hermes is left out of Sesori setup, `list_harnesses` and `create_agent`, its new sessions get no server, a
+  Sesori profile on it does not start, and its scheduled runs get no tool note. The check runs again at each setup,
+  listing, agent creation, new session and session load; a resident session keeps its server until it is loaded
+  again, and that load sends none. `HermesPluginDescriptor.sessionMcpKeepsProfileServersVersion` lifts the check
+  once a release has the fix.
 - Sesori tool marks are checked only by mapper tests. OpenCode's names and code-mode `execute` record and Oh My Pi's
   direct tool name are read from harness source, not a live run, and GitHub Copilot's calls are not marked (see
   [harness capabilities](../HARNESS_CAPABILITIES.md)). Antigravity's live mark was seen on 1.5.2. Its title names no
@@ -708,8 +717,7 @@ task to its start and compare it with the app's view of the session. Use fixture
 - A toggle reaches a running harness only at its next launch or resume. A skill loaded per process stays until the
   process restarts (Oh My Pi, GitHub Copilot) or the app-server's next thread start, resume or fork (Codex); its text
   says to skip tools that are missing.
-- OpenCode, Antigravity and Hermes have no skill seam, so `get_guide` is their only guide path (Hermes once it gets
-  the server).
+- OpenCode, Antigravity and Hermes have no skill seam, so `get_guide` is their only guide path.
 - A bridge restart drops waiting task requests; the phone's modal for one then fails to reply. Pages are kept in the
   bridge database and survive it. It also drops an outcome
   notice still waiting for its session to go quiet.
