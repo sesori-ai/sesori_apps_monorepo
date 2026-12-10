@@ -190,6 +190,40 @@ void main() {
       expect(events.whereType<BridgeSseSessionCompacted>(), hasLength(1));
     });
 
+    test("keeps a provider retry in the status snapshot until it ends or the turn settles", () async {
+      await connect();
+      final session = await create("session-1");
+      void emit(String method, Map<String, dynamic> params) => fake.emit({
+        "jsonrpc": "2.0",
+        "method": method,
+        "params": {"sessionId": session.id, "attempt": 1, ...params},
+      });
+      const retryStart = {"maxAttempts": 3, "delayMs": 4000, "errorMessage": "429 Too Many Requests"};
+      final isRetry = isA<PluginSessionStatusRetry>()
+          .having((status) => status.attempt, "attempt", 1)
+          .having((status) => status.message, "message", "429 Too Many Requests");
+
+      await send(session.id, "go");
+      final prompt = await waitForFrame(AcpMethods.sessionPrompt);
+      await settle();
+
+      emit("_omp/retry/start", retryStart);
+      await settle();
+      expect((await plugin.getSessionStatuses())[session.id], isRetry);
+
+      emit("_omp/retry/end", {"success": true});
+      await settle();
+      expect((await plugin.getSessionStatuses())[session.id], const PluginSessionStatus.busy());
+
+      // A retry whose end never arrives does not outlive the turn.
+      emit("_omp/retry/start", retryStart);
+      await settle();
+      expect((await plugin.getSessionStatuses())[session.id], isRetry);
+      respond(prompt, {"stopReason": "end_turn"});
+      await settle();
+      expect((await plugin.getSessionStatuses())[session.id], const PluginSessionStatus.idle());
+    });
+
     test("returns scoped authentication guidance when option discovery has no models", () async {
       final discovery = plugin.getSessionOptions(
         projectId: "/repo",

@@ -363,6 +363,38 @@ void main() {
       expect(retryStart(), isEmpty);
       expect(retryEnd({"success": true}), isEmpty);
     });
+
+    test("keeps the active retry in the status snapshot until the retry ends", () {
+      pendingTurns.add("session-1");
+
+      retryStart();
+      expect(mapper.retryStatuses, {
+        "session-1": const PluginSessionStatus.retry(attempt: 2, message: "429 Too Many Requests", next: 9000),
+      });
+      retryEnd({"success": true});
+      expect(mapper.retryStatuses, isEmpty);
+    });
+
+    test("drops a retry whose end never came when the turn settles", () {
+      pendingTurns.add("session-1");
+      retryStart();
+
+      mapper.finalizeTurn(sessionId: "session-1");
+      pendingTurns.remove("session-1");
+      expect(mapper.retryStatuses, isEmpty);
+
+      // A later turn must not pick the old retry back up.
+      pendingTurns.add("session-1");
+      expect(mapper.retryStatuses, isEmpty);
+    });
+
+    test("drops a removed session's retry", () {
+      pendingTurns.add("session-1");
+      retryStart();
+
+      mapper.forgetSession("session-1");
+      expect(mapper.retryStatuses, isEmpty);
+    });
   });
 
   test("compaction and retry notifications wait behind an accepted prompt write", () {
