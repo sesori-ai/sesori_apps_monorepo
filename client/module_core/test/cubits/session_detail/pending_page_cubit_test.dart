@@ -711,7 +711,7 @@ void main() {
 }
 
 /// A Sesori page source: its reject carries a note. Lookups answer [response].
-class _FakeNotedSource() implements DismissibleQuestionPageSource {
+class _FakeNotedSource() implements RejectableQuestionPageSource {
   QuestionPageLookup response = const QuestionPageLookup.pending(page: page);
   final List<String?> notes = [];
   PageSubmitResult outcome = const PageSubmitResult.accepted();

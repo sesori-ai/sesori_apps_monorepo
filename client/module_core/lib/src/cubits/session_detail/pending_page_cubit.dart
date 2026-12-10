@@ -81,11 +81,11 @@ class PendingPageCubit({
   bool get requiresAnswers => _source.requiresAnswers;
 
   /// Whether the user may reject the page without answering.
-  bool get canDismiss => _source is DismissibleQuestionPageSource;
+  bool get canReject => _source is RejectableQuestionPageSource;
 
   /// Whether a reject carries a note from the user.
   bool get takesRejectNote => switch (_source) {
-    final DismissibleQuestionPageSource source => source.takesRejectNote,
+    final RejectableQuestionPageSource source => source.takesRejectNote,
     _ => false,
   };
 
@@ -134,7 +134,7 @@ class PendingPageCubit({
   Future<void> reject({required String? note}) async {
     final current = state;
     final source = _source;
-    if (current is! PageEditing || source is! DismissibleQuestionPageSource) return;
+    if (current is! PageEditing || source is! RejectableQuestionPageSource) return;
     emit(PageSubmitting(page: current.page, draft: current.draft, action: PageAction.reject));
     try {
       final result = await source.reject(page: current.page, note: source.takesRejectNote ? note : null);

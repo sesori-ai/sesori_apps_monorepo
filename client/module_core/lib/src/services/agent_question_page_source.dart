@@ -15,7 +15,7 @@ class AgentQuestionPageSource({
   required final ConnectionService _connectionService,
   @factoryParam required final String requestId,
   @factoryParam required final String sessionId,
-}) implements DismissibleQuestionPageSource {
+}) implements RejectableQuestionPageSource {
   @override
   String get pageId => requestId;
 

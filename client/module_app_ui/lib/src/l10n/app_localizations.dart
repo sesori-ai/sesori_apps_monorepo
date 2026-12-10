@@ -6814,7 +6814,7 @@ abstract class AppLocalizations {
   /// **'Withdrawn by Sesori · {reason}'**
   String questionPageWithdrawn(String reason);
 
-  /// Button of the dismiss confirmation on a question page that keeps the page open with everything the user entered.
+  /// Button of the reject confirmation on a question page that keeps the page open with everything the user entered.
   ///
   /// In en, this message translates to:
   /// **'Cancel'**

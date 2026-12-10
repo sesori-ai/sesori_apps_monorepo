@@ -25,7 +25,7 @@ abstract interface class QuestionPageSource() {
 }
 
 /// A page the user may reject without answering.
-abstract interface class DismissibleQuestionPageSource() implements QuestionPageSource {
+abstract interface class RejectableQuestionPageSource() implements QuestionPageSource {
   /// Whether a reject carries the user's note to whoever asked.
   bool get takesRejectNote;
 

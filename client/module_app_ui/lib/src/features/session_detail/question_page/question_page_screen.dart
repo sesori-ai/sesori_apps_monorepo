@@ -257,7 +257,7 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
   /// Rejects the page. A page whose reject carries a note asks for one
   /// first; otherwise it asks only when the user has picked or written
   /// something that rejecting would throw away.
-  Future<void> _dismiss() async {
+  Future<void> _reject() async {
     final cubit = context.read<PendingPageCubit>();
     final hasInput = switch (cubit.state) {
       PageEditing(:final draft) => draft.hasInput,
@@ -390,12 +390,12 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
                   title: title,
                   source: widget.source,
                   onClose: widget.onClose,
-                  onDismiss: switch (state) {
-                    PageEditing() => _dismiss,
+                  onReject: switch (state) {
+                    PageEditing() => _reject,
                     _ => null,
                   },
                   showsMenu:
-                      context.read<PendingPageCubit>().canDismiss &&
+                      context.read<PendingPageCubit>().canReject &&
                       (state is PageEditing || state is PageSubmitting || state is PageSettledHere),
                 ),
                 Divider(height: 1, thickness: 1, color: prego.colors.borderSecondary),
@@ -462,7 +462,7 @@ class const _Header({
   required final VoidCallback onClose,
 
   /// Null while the page can't be dismissed, such as during a submit.
-  required final VoidCallback? onDismiss,
+  required final VoidCallback? onReject,
   required final bool showsMenu,
 }) extends StatelessWidget {
   @override
@@ -545,10 +545,10 @@ class const _Header({
                           title: loc.questionPageReject,
                           subtitle: null,
                           isSelected: false,
-                          isEnabled: onDismiss != null,
+                          isEnabled: onReject != null,
                           leadingIcon: TablerRegular.circle_x,
                           shortcutLabel: null,
-                          onTap: () => onDismiss?.call(),
+                          onTap: () => onReject?.call(),
                         ),
                       ],
                       triggerBuilder: (context, openMenu) => PregoButtonsSolid.iconOnly(

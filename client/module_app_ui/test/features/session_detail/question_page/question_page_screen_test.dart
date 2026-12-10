@@ -23,7 +23,7 @@ class _MockSessionDetailCubit() extends MockCubit<SessionDetailState> implements
 /// agent's page does.
 void _stubUnanswered(_MockPendingPageCubit cubit) {
   when(() => cubit.requiresAnswers).thenReturn(true);
-  when(() => cubit.canDismiss).thenReturn(true);
+  when(() => cubit.canReject).thenReturn(true);
   when(() => cubit.takesRejectNote).thenReturn(false);
   when(
     () => cubit.unanswered(
