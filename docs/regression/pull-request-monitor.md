@@ -327,8 +327,8 @@ stand. Use only scratch repositories and fixture text.
 ## Harness Scope
 
 The group is harness-neutral (`bridge/sesori_tool_pr_monitor`), so it covers every supporting production plugin: each
-harness that gets the Sesori MCP (Claude Code, Codex, Pi, Oh My Pi, Grok, GitHub Copilot and OpenCode 2.2.0 and
-newer). Delivery timing and skill seams differ per harness; see [harness capabilities](../HARNESS_CAPABILITIES.md).
+harness that gets the Sesori MCP (Claude Code, Codex, Pi, Oh My Pi, Grok, GitHub Copilot, Cursor and OpenCode 2.2.0
+and newer). Delivery timing and skill seams differ per harness; see [harness capabilities](../HARNESS_CAPABILITIES.md).
 
 ## Sources
 

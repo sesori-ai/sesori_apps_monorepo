@@ -221,8 +221,10 @@ class AcpApprovalRegistry({
   String? elicitationCustomAnswerKey({required String choiceKey, required Set<String> propertyKeys}) => null;
 
   /// Override to answer a permission request with allow-once without asking
-  /// the user, for a tool call the harness identifies by structured fields as
-  /// one of Sesori's own MCP tools in [sessionId]. The bridge asks the user
+  /// the user, for a tool call the harness identifies as one of Sesori's own
+  /// MCP tools in [sessionId]: by structured fields, or by a harness-generated
+  /// title only when no such field exists and its shape is re-checked on each
+  /// runtime bump (Cursor). The bridge asks the user
   /// before any Sesori tool changes a task, so a harness prompt would only ask
   /// twice. The base allows nothing.
   bool preAllowsPermission({required String sessionId, required Map<String, dynamic> params}) => false;

@@ -464,6 +464,29 @@ void main() {
   });
 
   group("CursorPluginDescriptor.start", () {
+    test("hands Sesori's MCP server to the plugin", () async {
+      SesoriMcpAccess? handed;
+      final descriptor = CursorPluginDescriptor(
+        buildPlugin:
+            ({
+              required String binaryPath,
+              required String launchDirectory,
+              required String? apiEndpoint,
+              required AcpProcessFactory processFactory,
+              required CursorSessionCleanupService sessionCleanupService,
+              required SesoriMcpAccess? sesoriMcp,
+            }) {
+              handed = sesoriMcp;
+              throw StateError("stop after the handoff");
+            },
+      );
+      final host = _StartPluginHost(processes: _ProbeProcessService(spawnError: StateError("no spawn expected")));
+
+      expect(descriptor.injectsSesoriTools, isTrue);
+      await expectLater(descriptor.start(host), throwsStateError);
+      expect(handed, same(host.sesoriMcp));
+    });
+
     test("does not probe persisted sessions before startup reconciliation", () async {
       final spawnedAcpProcesses = <FakeAcpProcess>[];
       final handledFrameIds = <FakeAcpProcess, Set<Object?>>{};
@@ -551,6 +574,9 @@ void main() {
 }
 
 class _StartPluginHost({@override required final HostProcessService processes}) implements PluginHost {
+  @override
+  final SesoriMcpAccess sesoriMcp = RecordingSesoriMcpAccess(enabled: true);
+
   @override
   PluginConfig get config => const PluginConfig(
     values: {

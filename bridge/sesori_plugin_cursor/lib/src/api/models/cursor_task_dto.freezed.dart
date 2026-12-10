@@ -16,7 +16,9 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$CursorTaskInputDto {
 
-@JsonKey(name: "_toolName", unknownEnumValue: CursorTaskTool.unknown) CursorTaskTool get toolName; String? get prompt; String? get description;
+/// Null for any other tool call: Cursor sends an empty `rawInput` first,
+/// and MCP calls carry no `_toolName`.
+@JsonKey(name: "_toolName", unknownEnumValue: CursorTaskTool.unknown) CursorTaskTool? get toolName; String? get prompt; String? get description;
 /// Create a copy of CursorTaskInputDto
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -52,7 +54,7 @@ abstract mixin class $CursorTaskInputDtoCopyWith<$Res>  {
   factory $CursorTaskInputDtoCopyWith(CursorTaskInputDto value, $Res Function(CursorTaskInputDto) _then) = _$CursorTaskInputDtoCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(name: "_toolName", unknownEnumValue: CursorTaskTool.unknown) CursorTaskTool toolName, String? prompt, String? description
+@JsonKey(name: "_toolName", unknownEnumValue: CursorTaskTool.unknown) CursorTaskTool? toolName, String? prompt, String? description
 });
 
 
@@ -69,10 +71,10 @@ class _$CursorTaskInputDtoCopyWithImpl<$Res>
 
 /// Create a copy of CursorTaskInputDto
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? toolName = null,Object? prompt = freezed,Object? description = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? toolName = freezed,Object? prompt = freezed,Object? description = freezed,}) {
   return _then(CursorTaskInputDto(
-toolName: null == toolName ? _self.toolName : toolName // ignore: cast_nullable_to_non_nullable
-as CursorTaskTool,prompt: freezed == prompt ? _self.prompt : prompt // ignore: cast_nullable_to_non_nullable
+toolName: freezed == toolName ? _self.toolName : toolName // ignore: cast_nullable_to_non_nullable
+as CursorTaskTool?,prompt: freezed == prompt ? _self.prompt : prompt // ignore: cast_nullable_to_non_nullable
 as String?,description: freezed == description ? _self.description : description // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
@@ -89,7 +91,9 @@ class _CursorTaskInputDto implements CursorTaskInputDto {
   const _CursorTaskInputDto({@JsonKey(name: "_toolName", unknownEnumValue: CursorTaskTool.unknown) required this.toolName, required this.prompt, required this.description});
   factory _CursorTaskInputDto.fromJson(Map<String, dynamic> json) => _$CursorTaskInputDtoFromJson(json);
 
-@override@JsonKey(name: "_toolName", unknownEnumValue: CursorTaskTool.unknown) final  CursorTaskTool toolName;
+/// Null for any other tool call: Cursor sends an empty `rawInput` first,
+/// and MCP calls carry no `_toolName`.
+@override@JsonKey(name: "_toolName", unknownEnumValue: CursorTaskTool.unknown) final  CursorTaskTool? toolName;
 @override final  String? prompt;
 @override final  String? description;
 
@@ -125,7 +129,7 @@ abstract mixin class _$CursorTaskInputDtoCopyWith<$Res> implements $CursorTaskIn
   factory _$CursorTaskInputDtoCopyWith(_CursorTaskInputDto value, $Res Function(_CursorTaskInputDto) _then) = __$CursorTaskInputDtoCopyWithImpl;
 @override @useResult
 $Res call({
-@JsonKey(name: "_toolName", unknownEnumValue: CursorTaskTool.unknown) CursorTaskTool toolName, String? prompt, String? description
+@JsonKey(name: "_toolName", unknownEnumValue: CursorTaskTool.unknown) CursorTaskTool? toolName, String? prompt, String? description
 });
 
 
@@ -142,10 +146,10 @@ class __$CursorTaskInputDtoCopyWithImpl<$Res>
 
 /// Create a copy of CursorTaskInputDto
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? toolName = null,Object? prompt = freezed,Object? description = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? toolName = freezed,Object? prompt = freezed,Object? description = freezed,}) {
   return _then(_CursorTaskInputDto(
-toolName: null == toolName ? _self.toolName : toolName // ignore: cast_nullable_to_non_nullable
-as CursorTaskTool,prompt: freezed == prompt ? _self.prompt : prompt // ignore: cast_nullable_to_non_nullable
+toolName: freezed == toolName ? _self.toolName : toolName // ignore: cast_nullable_to_non_nullable
+as CursorTaskTool?,prompt: freezed == prompt ? _self.prompt : prompt // ignore: cast_nullable_to_non_nullable
 as String?,description: freezed == description ? _self.description : description // ignore: cast_nullable_to_non_nullable
 as String?,
   ));

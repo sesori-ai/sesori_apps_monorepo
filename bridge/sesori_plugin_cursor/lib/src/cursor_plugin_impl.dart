@@ -177,6 +177,7 @@ class CursorPlugin._({
       onFireAndForgetNotification: handleAgentNotification,
       idGenerator: null,
       activeSessionResolver: () => activeTurnSessionId,
+      holdsSesoriServer: holdsSesoriServer,
     );
   }
 
