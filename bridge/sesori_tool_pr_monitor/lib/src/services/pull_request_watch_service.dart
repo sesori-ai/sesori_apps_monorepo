@@ -993,12 +993,7 @@ class PullRequestWatchService({
     required DateTime now,
   }) {
     final delay = _config.idleReminderDelay;
-    final autoMerge = _autoMerge(runtime: runtime);
-    if (delay == null ||
-        snapshot.state != PullRequestState.open ||
-        (!autoMerge && _readiness.hasReadyLabel(snapshot: snapshot))) {
-      return;
-    }
+    if (delay == null || !_awaitsAgent(runtime: runtime, snapshot: snapshot)) return;
     for (final watch in [...runtime.watches.values]) {
       final lastReportAt = watch.stored.lastReportAt;
       final idle = now.difference(lastReportAt.isAfter(runtime.lastActivityAt) ? lastReportAt : runtime.lastActivityAt);
@@ -1008,9 +1003,16 @@ class PullRequestWatchService({
         runtime: runtime,
         watch: watch,
         reminder: true,
-        // Activity, a merge or a close since it was queued makes it stale.
-        stillDue: () =>
-            runtime.lastActivityAt == activityAt && !runtime.dirty && runtime.snapshot?.state == PullRequestState.open,
+        // Activity, a merge or a close since it was queued makes it stale, and
+        // so does a report on its way or a hand-off to a human.
+        stillDue: () => switch (runtime.snapshot) {
+          final current? =>
+            runtime.lastActivityAt == activityAt &&
+                !runtime.dirty &&
+                !watch.delivering &&
+                _awaitsAgent(runtime: runtime, snapshot: current),
+          null => false,
+        },
         summary: _reports.buildIdleReminderSummary(target: runtime.target),
         guidance: _reports.buildIdleReminder(
           target: runtime.target,
@@ -1031,6 +1033,12 @@ class PullRequestWatchService({
       );
     }
   }
+
+  /// An open PR not handed to a human, which a ready label with auto-merge
+  /// off is: idle reminders apply to it.
+  bool _awaitsAgent({required _PullRequestRuntime runtime, required PullRequestSnapshot snapshot}) =>
+      snapshot.state == PullRequestState.open &&
+      (_autoMerge(runtime: runtime) || !_readiness.hasReadyLabel(snapshot: snapshot));
 
   void _deliver({
     required _PullRequestRuntime runtime,

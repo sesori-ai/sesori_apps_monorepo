@@ -473,6 +473,19 @@ void main() {
     },
   );
 
+  test("a waiting idle reminder is dropped once someone else labels the PR ready", () async {
+    await h.watch(sessionId: "s1");
+    h.host.hold = true;
+    await h.poll(after: const Duration(minutes: 25));
+
+    h.snapshots.enqueue(emptySnapshot.copyWith(labels: [agentReadyLabel]));
+    await h.poll();
+    h.host.release();
+    await pumpEventQueue();
+    expect(h.host.outcomes, [SesoriToolNoticeOutcome.claimLost]);
+    expect(h.host.sent, isEmpty);
+  });
+
   test("a merged PR cannot be watched, and a second watch from a session reports the first", () async {
     await h.watch(sessionId: "s1");
     expect(
