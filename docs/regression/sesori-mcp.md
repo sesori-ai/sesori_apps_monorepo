@@ -51,7 +51,12 @@ active Hermes profile has no MCP servers of its own, because a session given one
 | `file_question_page` | Orchestrator: files a page in its profile's Questions inbox: the `send_page` page plus `priority` (`urgent`, `high`, `normal` by default, `whenever`) and an optional `for_agent` tag. Never blocks the orchestrator. |
 | `list_question_pages` | Orchestrator: its profile's waiting pages, oldest first, with priority, question count and whether the user opened each. `status` `settled` lists only the answered, rejected and withdrawn pages, most recently settled first, up to 20 (the result says when it cut more), each with how it ended and its answers: chosen options, text answers and notes; `all` lists the waiting pages followed by those. `query` keeps only pages whose title, question titles, chosen option labels, text answers, notes or withdraw reason contain it, ignoring case (not the status words, dates or ids the result adds). Empty `status` and `query` read as absent. |
 | `add_to_question_page` | Orchestrator: appends sections to a waiting page by `page_id`, refused once the user opened or answered it. |
+| `update_question_page` | Orchestrator: replaces a waiting page's title, intro and sections by `page_id`, even after the user opened it; the app marks it Updated. A question that keeps its id keeps the user's draft answer. Refused once the page is answered, rejected or withdrawn. |
+| `dismiss_question_page` | Orchestrator: withdraws a waiting page by `page_id` with a one-line `reason` the user sees ("Withdrawn by Sesori · <reason>"). Refused once the page is answered, rejected or withdrawn. |
 | `file_todo` | Orchestrator: files a To-do from `title`, Markdown `details`, `priority` and an optional `for_agent` tag. |
+| `list_todos` | Orchestrator: the To-dos waiting for the user, oldest first, with their ids and any open refine request. |
+| `update_todo` | Orchestrator: changes a waiting To-do in place: `details` (replace) or `append_details`, `summary`, and a short `reply` to the user's refine request. While a refine request is open, every update must name it by `question_revision`, even one that only changes details or summary. The app marks it Updated. Refused once the To-do is done, rejected or withdrawn. |
+| `withdraw_todo` | Orchestrator: withdraws a waiting To-do by `todo_id` with a one-line `reason` the user sees. Refused once it is done, rejected or withdrawn. |
 | `list_duties` | Orchestrator: every duty of its profile; agent: the duties it owns. Each with id, category, projects, owner, schedule and time zone (or script and interval), next fire (or off, or done) and the item it adds; then the categories in use and the known projects (the folders of the profile's agents' sessions, scratch folders excluded). |
 | `create_duty` | Orchestrator: a duty from `name`, either `schedule` with `time_zone` or `script` with `every_minutes` (1 or more; both kinds or a half of one is refused), and optional `category` (up to 40 characters), `projects` (known projects only; an unknown one is refused with the known list; default the owner agent's project, or none for Sesori), `owner` (an agent id or `sesori`, the default) and the item's `item_name` (default the duty's name), `item_summary`, `item_details` and `item_subtasks`. Answers with the next fire. |
 | `update_duty` | Orchestrator, or the agent that owns the duty: change any of `create_duty`'s fields and `enabled` by `duty_id`; left-out fields keep their value, including `category` and `projects` (a new `projects` list replaces the old one); turning a duty from one kind to the other takes both fields of the new kind. Only the orchestrator changes `owner`. |
@@ -367,6 +372,11 @@ active Hermes profile has no MCP servers of its own, because a session given one
   answers given during the turn arrive together once it ends. Items are stamped `notifiedAt` only after the send, so a
   dropped notice goes out with the next answer or at the next start, and a crash between the send and the stamp sends
   that notice again. Answers wait while the profile has no orchestrator and reach the recovered one at the next start.
+- A page the user rejected reaches Sesori in the same notice, as rejected with the user's note if they left one. A
+  page or To-do Sesori withdrew is stamped as told, so Sesori never hears of its own withdrawal.
+- Each page update bumps the page's `revision` in the same write. The app's submit names the revision it showed and is
+  refused as changed when Sesori updated the page meanwhile; `add_to_question_page` is refused the same way when the
+  page moved after its ids were checked.
 - Refine is not an outcome: the To-do stays open and Sesori gets its own `todoQuestion{todoId, todoTitle, question}`
   notice, "You sent “<title>” back to refine", quoting the note or saying none was left, with the `question_revision`
   to name in `update_todo`.
@@ -445,6 +455,10 @@ active Hermes profile has no MCP servers of its own, because a session given one
 - `send_page`'s description and its `sections[].questions` field tell the agent that every question has its own note
   field and every page ends with a free-text "Anything else?" field, so it adds no catch-all question of its own. An
   agent-written "Anything else?" question would show a second box and count toward the unanswered questions.
+- Every tool that takes a page (`send_page`, `file_question_page`, `add_to_question_page`, `update_question_page`)
+  carries the same writing guide: write for a phone screen, an intro of at most two short sentences, short bulleted
+  bodies with one idea per bullet and blank lines between paragraphs, option labels of a few words and one-sentence
+  descriptions.
 - `send_page` parses strictly: an unknown key at any level is refused naming it (`sections[].questions[].colour is
   not an argument`), and other errors name the indexed field (`sections[0].questions[1].options[2].label is required.`).
   A single or multiple question needs options and a text question takes none. Caps: a 200-character title, 50

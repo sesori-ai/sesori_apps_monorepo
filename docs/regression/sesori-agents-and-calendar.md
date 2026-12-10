@@ -56,9 +56,12 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
   duty reads "Checks every N min". A pull request row opens the same detail card as Sesori's PRs tab (stage, reasons,
   Open on GitHub, auto-merge, Stop watching); rows do not regroup under the user's finger. Work items themselves open
   nothing. With nothing at all the tab says "No work yet."
-- Skills: Instructions first (collapsible Markdown), then "<name>'s own" skills, then "From everyone". An own skill's
-  subtitle says it is shared with other agents, or when the agent learned it, else its description. A skill row opens
-  its text in a bottom sheet. With none of these the tab says the agent has no skills yet.
+- Skills: Instructions first, then "<name>'s own" skills, then "From everyone". An own skill's subtitle says it is
+  shared with other agents, or when the agent learned it, else its description. A skill row opens its text in a bottom
+  sheet. With none of these the tab says the agent has no skills yet.
+- The instructions card and a skill's sheet show their Markdown collapsed: the first 3 lines and a faded half line,
+  with "Show all" to expand and "Show less" to collapse again, animated unless motion is reduced. Text up to 4 lines
+  tall shows whole, with no toggle.
 - An agent not in the open profile shows "This agent is gone." with no Retry.
 
 ### Ask Sesori about an agent
@@ -101,7 +104,7 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
 | Level | Boundary | Plugins | Platforms | Added coverage |
 |---|---|---|---|---|
 | L1 Smoke | Not included | Not included | Not included | Not included |
-| L2 Routine | Automated | None | None | Cubits: `agents_cubit_test`, `agent_detail_cubit_test`, `calendar_cubit_test` (activity, turn-end reloads, profile switch, failed first load versus kept data, Ask Sesori unless restarting, PR-only reloads, day grouping and checks). Views: `sesori_agents_views_test`, `duty_schedule_formatter_test`. Wire: `sesori_calendar_test`. Bridge routes and counts: `sesori_agent_service_test`, `duty_service_test`, `learning_service_test`, `sesori_message_service_test`, `work_list_service_test`, `sesori_setup_service_test`. Entry points: `sesori_settings_views_test`, `desktop_sesori_screen_test`, `sesori_home_widgets_test`. |
+| L2 Routine | Automated | None | None | Cubits: `agents_cubit_test`, `agent_detail_cubit_test`, `calendar_cubit_test` (activity, turn-end reloads, profile switch, failed first load versus kept data, Ask Sesori unless restarting, PR-only reloads, day grouping and checks). Views: `sesori_agents_views_test`, `sesori_collapsible_markdown_test` (instructions and skill collapse), `duty_schedule_formatter_test`. Wire: `sesori_calendar_test`. Bridge routes and counts: `sesori_agent_service_test`, `duty_service_test`, `learning_service_test`, `sesori_message_service_test`, `work_list_service_test`, `sesori_setup_service_test`. Entry points: `sesori_settings_views_test`, `desktop_sesori_screen_test`, `sesori_home_widgets_test`. |
 | L3 Release | Client end to end | Representative | Headless iOS simulator; macOS for the desktop panel | With a profile that has two agents (one paused, one with a label), scheduled and script duties, work with sub-tasks, a watched PR and skills: open Agents, an agent page on each tab and Calendar and check the rows above; let an agent finish a turn and see Agents and its page update; Ask Sesori lands "About <name>: " after an existing draft and returns to Chat; open a PR row's card and Open on GitHub. On macOS: the agent page in the panel's Agents tab, Ask Sesori focusing the composer, and a chat talk fold opening the page. |
 | L4 Extended | Client end to end | Representative | Headless iOS simulator | Switch profiles with each screen open; reconnect after changing duties while the app was away; a failed refresh keeping data; Ask Sesori while Sesori restarts; a duty in a far time zone and across a daylight saving change; a chosen category or project that disappears; an agent retired while its page is open; long names and the largest text size. |
 | L5 Full | No additional coverage | No additional coverage | No additional coverage | No additional coverage |
@@ -161,6 +164,7 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
 - `bridge/app/lib/src/services/sesori_setup_service.dart` (profile counts)
 - Tests: `client/module_core/test/cubits/{agents,agent_detail,calendar}/`,
   `client/module_app_ui/test/features/sesori/sesori_agents_views_test.dart`,
+  `client/module_app_ui/test/features/sesori/sesori_collapsible_markdown_test.dart`,
   `client/module_app_ui/test/features/sesori/duty_schedule_formatter_test.dart`,
   `client/desktop/test/features/sesori/desktop_sesori_screen_test.dart`,
   `client/module_app_ui/test/features/settings/sesori_settings_views_test.dart`,
