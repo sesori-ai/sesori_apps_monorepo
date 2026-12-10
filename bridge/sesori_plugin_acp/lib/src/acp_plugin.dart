@@ -731,6 +731,7 @@ abstract class AcpPlugin({
         if (!_connected.isClosed) _connected.add(null);
         return true;
       } catch (error, stackTrace) {
+        Log.e("[$id] failed to connect to the agent", error, stackTrace);
         await _commandListener?.dispose();
         _commandListener = null;
         if (error is PluginAuthenticationRequiredException) {
