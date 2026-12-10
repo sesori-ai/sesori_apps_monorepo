@@ -1,9 +1,11 @@
 import "../models/pull_request_target.dart";
+import "../repositories/models/pull_request_auto_merge_source.dart";
 import "../repositories/models/pull_request_baseline.dart";
 import "../repositories/models/pull_request_ci_phase.dart";
 import "../repositories/models/pull_request_merge_outcome.dart";
 import "../repositories/models/pull_request_snapshot.dart";
 import "../repositories/pull_request_action_repository.dart";
+import "models/pull_request_effective_auto_merge.dart";
 import "models/pull_request_merge_state.dart";
 import "pull_request_activity_calculator.dart";
 import "pull_request_readiness_calculator.dart";
@@ -36,7 +38,7 @@ class const PullRequestReportBuilder({
     required PullRequestSnapshot snapshot,
     required PullRequestBaseline? baseline,
     required int? forcedHoldMinutes,
-    required bool autoMergeEnabled,
+    required PullRequestEffectiveAutoMerge autoMerge,
     required PullRequestReadinessRetry? readinessFailure,
     required PullRequestMergeAttempt? mergeAttempt,
     required String? retargetedFrom,
@@ -65,7 +67,7 @@ class const PullRequestReportBuilder({
       ..._readinessLines(
         target: target,
         snapshot: snapshot,
-        autoMergeEnabled: autoMergeEnabled,
+        autoMerge: autoMerge,
         readinessFailure: readinessFailure,
         mergeAttempt: mergeAttempt,
         retargetedFrom: retargetedFrom,
@@ -128,7 +130,7 @@ class const PullRequestReportBuilder({
     required PullRequestTarget target,
     required PullRequestSnapshot? snapshot,
     required String reason,
-    required bool autoMergeEnabled,
+    required PullRequestEffectiveAutoMerge autoMerge,
     required PullRequestReadinessRetry? readinessFailure,
   }) => [
     "[PR Monitor] [${target.displayKey}](${target.url}) — $reason",
@@ -136,11 +138,13 @@ class const PullRequestReportBuilder({
       ..._readinessLines(
         target: target,
         snapshot: snapshot,
-        autoMergeEnabled: autoMergeEnabled,
+        autoMerge: autoMerge,
         readinessFailure: readinessFailure,
         mergeAttempt: null,
         retargetedFrom: null,
-      ),
+      )
+    else
+      _autoMergeLine(autoMerge: autoMerge, open: false),
   ].join("\n");
 
   String buildOutageSummary({required PullRequestTarget target}) =>
@@ -170,7 +174,7 @@ class const PullRequestReportBuilder({
     required PullRequestTarget target,
     required PullRequestSnapshot snapshot,
     required int idleMinutes,
-    required bool autoMergeEnabled,
+    required PullRequestEffectiveAutoMerge autoMerge,
     required PullRequestReadinessRetry? readinessFailure,
   }) {
     final unresolved = snapshot.reviewThreads.where((thread) => !thread.isResolved).length;
@@ -184,12 +188,12 @@ class const PullRequestReportBuilder({
       ..._readinessLines(
         target: target,
         snapshot: snapshot,
-        autoMergeEnabled: autoMergeEnabled,
+        autoMerge: autoMerge,
         readinessFailure: readinessFailure,
         mergeAttempt: null,
         retargetedFrom: null,
       ),
-      if (autoMergeEnabled && _readiness.hasReadyLabel(snapshot: snapshot)) _stuckMergeLine(target: target),
+      if (autoMerge.enabled && _readiness.hasReadyLabel(snapshot: snapshot)) _stuckMergeLine(target: target),
     ].join("\n");
   }
 
@@ -222,9 +226,35 @@ class const PullRequestReportBuilder({
     }
   }
 
-  static const String _autoMergeLine =
-      "- Auto-merge: ENABLED — readiness (automatic or mark_pr_ready) makes one squash-merge attempt, as the "
-      "user wants; never hold mark_pr_ready back to wait for a human.";
+  /// `on (source: this repository's PR monitor setting)`: the effective
+  /// auto-merge and which choice decides it, for status lines.
+  String autoMergeStateText({required PullRequestEffectiveAutoMerge autoMerge}) =>
+      "${autoMerge.enabled ? "on" : "off"} (source: ${_autoMergeSourceText(autoMerge: autoMerge)})";
+
+  /// The effective auto-merge and its source; for an [open] PR also what
+  /// readiness then does, which a merged or closed PR no longer has.
+  String _autoMergeLine({required PullRequestEffectiveAutoMerge autoMerge, required bool open}) {
+    final source = "(source: ${_autoMergeSourceText(autoMerge: autoMerge)})";
+    if (!open) return "- Auto-merge: ${autoMerge.enabled ? "ENABLED" : "OFF"} $source.";
+    return autoMerge.enabled
+        ? "- Auto-merge: ENABLED $source — readiness (automatic or mark_pr_ready) makes one squash-merge attempt, as "
+              "the user wants; never hold mark_pr_ready back to wait for a human."
+        : "- Auto-merge: OFF $source — readiness hands the PR to a human, who merges it.";
+  }
+
+  String _autoMergeSourceText({required PullRequestEffectiveAutoMerge autoMerge}) => switch (autoMerge) {
+    PullRequestOwnAutoMerge(:final source) => _sourceText(source: source),
+    PullRequestOtherWatchAutoMerge(:final source) =>
+      "another session's watch of this PR, ${_sourceText(source: source)}",
+  };
+
+  String _sourceText({required PullRequestAutoMergeSource source}) => switch (source) {
+    PullRequestAutoMergeSource.requested => "set by an agent with watch_pr or set_pr_auto_merge",
+    PullRequestAutoMergeSource.repositorySetting => "this repository's PR monitor setting",
+    PullRequestAutoMergeSource.defaultSetting => "the PR monitor's default setting",
+    PullRequestAutoMergeSource.appSwitch => "set by the user with the app's auto-merge switch",
+    PullRequestAutoMergeSource.unrecorded => "not recorded for this watch",
+  };
 
   String _reviewSummaryLine({required List<PullRequestComment> fresh}) =>
       "- [comment:review] ACTION REQUIRED: ${_countLabel(count: fresh.length, singular: "new relevant review summary")} "
@@ -259,7 +289,7 @@ class const PullRequestReportBuilder({
   List<String> _readinessLines({
     required PullRequestTarget target,
     required PullRequestSnapshot snapshot,
-    required bool autoMergeEnabled,
+    required PullRequestEffectiveAutoMerge autoMerge,
     required PullRequestReadinessRetry? readinessFailure,
     required PullRequestMergeAttempt? mergeAttempt,
     required String? retargetedFrom,
@@ -273,7 +303,7 @@ class const PullRequestReportBuilder({
         '- Ready: YES — label "$agentReadyLabel" is present.'
       else
         '- Ready: NO — label "$agentReadyLabel" is absent.',
-      if (autoMergeEnabled) _autoMergeLine,
+      _autoMergeLine(autoMerge: autoMerge, open: snapshot.state == PullRequestState.open),
       if (readinessFailure != null) "- Readiness automation failed: ${readinessFailureText(retry: readinessFailure)}",
       if (mergeAttempt != null) "- ${mergeAttemptText(target: target, attempt: mergeAttempt)}",
       if (retargetedFrom != null)

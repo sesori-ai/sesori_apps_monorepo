@@ -2,6 +2,7 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart";
 
 import "../listeners/pull_request_poll_listener.dart";
 import "../models/pull_request_target.dart";
+import "../repositories/models/pull_request_auto_merge_source.dart";
 import "../repositories/models/pull_request_snapshot.dart";
 import "../services/models/pull_request_config_change.dart";
 import "../services/models/pull_request_watch_results.dart";
@@ -65,19 +66,39 @@ class PullRequestMonitorToolGroup({
         arguments: arguments,
         run: (target) async {
           final requested = _flag(value: arguments["auto_merge"], field: "auto_merge");
-          final result = await _watches.watch(
-            sessionId: sessionId,
-            target: target,
-            autoMergeByDefault: requested ?? true,
-          );
-          final started = _watchResult(target: target, result: result);
-          if (requested != true || result is! PullRequestWatchStarted) return started;
-          final request = await _requestAutoMerge(
-            askingSessionId: caller.sessionId,
-            sessionId: sessionId,
-            target: target,
-          );
-          return SesoriToolSuccess(text: "${started.text}\n\n${request.text}");
+          // An explicit choice on an existing watch skips the identity lookup in watch(), so turning
+          // auto-merge off needs no GitHub call and works while GitHub or its sign-in is unavailable.
+          // Turning it on still goes through GitHub.
+          if (requested != null && _watches.statusOfWatch(sessionId: sessionId, target: target) != null) {
+            return await _changeExistingAutoMerge(
+              askingSessionId: caller.sessionId,
+              sessionId: sessionId,
+              target: target,
+              enabled: requested,
+            );
+          }
+          final result = await _watches.watch(sessionId: sessionId, target: target, requested: requested);
+          switch ((requested, result)) {
+            case (true, PullRequestWatchStarted()):
+              final request = await _requestAutoMerge(
+                askingSessionId: caller.sessionId,
+                sessionId: sessionId,
+                target: target,
+              );
+              return SesoriToolSuccess(
+                text: "${_watchResult(target: target, result: result).text}\n\n${request.text}",
+              );
+            case (final enabled?, PullRequestAlreadyWatched()):
+              // An explicit choice on an existing watch applies to it.
+              return await _changeExistingAutoMerge(
+                askingSessionId: caller.sessionId,
+                sessionId: sessionId,
+                target: target,
+                enabled: enabled,
+              );
+            case _:
+              return _watchResult(target: target, result: result);
+          }
         },
       ),
       PullRequestMonitorTool.unwatchPr => _withTarget(
@@ -156,14 +177,7 @@ class PullRequestMonitorToolGroup({
           if (enabled) {
             return _requestAutoMerge(askingSessionId: caller.sessionId, sessionId: sessionId, target: target);
           }
-          return _attempt(
-            failure: "Cannot change auto-merge for ${target.displayKey}",
-            run: () async => _autoMergeText(
-              target: target,
-              enabled: enabled,
-              result: await _watches.setAutoMerge(sessionId: sessionId, target: target, enabled: enabled),
-            ),
-          );
+          return _turnAutoMergeOff(sessionId: sessionId, target: target);
         },
       ),
       PullRequestMonitorTool.configurePrMonitor => _configure(
@@ -171,6 +185,48 @@ class PullRequestMonitorToolGroup({
         sessionId: sessionId,
         change: _configChange(arguments: arguments),
       ),
+    };
+  }
+
+  /// An agent's choice to turn auto-merge off for [sessionId]'s watch of
+  /// [target].
+  Future<SesoriToolResult> _turnAutoMergeOff({required String sessionId, required PullRequestTarget target}) =>
+      _attempt(
+        failure: "Cannot change auto-merge for ${target.displayKey}",
+        run: () async => _autoMergeText(
+          target: target,
+          enabled: false,
+          result: await _watches.setAutoMerge(
+            sessionId: sessionId,
+            target: target,
+            enabled: false,
+            source: PullRequestAutoMergeSource.requested,
+          ),
+        ),
+      );
+
+  /// `watch_pr` with `auto_merge` on a PR [sessionId] already watches:
+  /// applies [enabled] as `set_pr_auto_merge` does, then shows the watch.
+  Future<SesoriToolResult> _changeExistingAutoMerge({
+    required String askingSessionId,
+    required String sessionId,
+    required PullRequestTarget target,
+    required bool enabled,
+  }) async {
+    final change = enabled
+        ? await _requestAutoMerge(askingSessionId: askingSessionId, sessionId: sessionId, target: target)
+        : await _turnAutoMergeOff(sessionId: sessionId, target: target);
+    final text = [
+      "Already watching ${target.displayKey} in this session, so auto_merge: $enabled applies to that watch:",
+      change.text,
+      ?switch (_watches.statusOfWatch(sessionId: sessionId, target: target)) {
+        final status? => _statusLine(status: status),
+        null => null,
+      },
+    ].join("\n");
+    return switch (change) {
+      SesoriToolFailure() => SesoriToolFailure(text: text),
+      _ => SesoriToolSuccess(text: text),
     };
   }
 
@@ -399,7 +455,7 @@ class PullRequestMonitorToolGroup({
           SesoriToolSuccess(
             text:
                 'Started watching ${target.displayKey} — "$title". Reports arrive in this session as messages; end '
-                "your turn instead of polling.${autoMerge ? " Auto-merge enabled: $_autoMergeGuidance" : ""}"
+                "your turn instead of polling.${autoMerge.enabled ? " Auto-merge enabled: $_autoMergeGuidance" : ""}"
                 "${readyLabelRemoved ? " $_readyLabelRemovedText" : ""}\n\n$report",
           ),
         PullRequestAlreadyWatched(:final status) => SesoriToolSuccess(
@@ -455,6 +511,6 @@ class PullRequestMonitorToolGroup({
       true => "ready: yes",
       false => "ready: no",
     },
-    if (status.autoMerge) "auto-merge: squash",
+    "auto-merge: ${_reports.autoMergeStateText(autoMerge: status.autoMerge)}",
   ].join(", ");
 }

@@ -7,6 +7,7 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart";
 
 import "../models/gh_cli_exception.dart";
 import "../models/pull_request_target.dart";
+import "../repositories/models/pull_request_auto_merge_source.dart";
 import "../repositories/models/pull_request_ci_phase.dart";
 import "../repositories/models/pull_request_merge_outcome.dart";
 import "../repositories/models/pull_request_monitor_config.dart";
@@ -17,6 +18,7 @@ import "../repositories/pull_request_snapshot_repository.dart";
 import "../repositories/pull_request_watch_repository.dart";
 import "models/pull_request_approval_answer.dart";
 import "models/pull_request_config_change.dart";
+import "models/pull_request_effective_auto_merge.dart";
 import "models/pull_request_merge_state.dart";
 import "models/pull_request_watch_results.dart";
 import "pull_request_activity_calculator.dart";
@@ -89,17 +91,25 @@ class PullRequestWatchService({
     }
   }
 
-  /// Starts [sessionId]'s watch, with auto-merge only when
-  /// [autoMergeByDefault] and the settings turn it on for the repository: an
-  /// agent asking for it goes through [requestAutoMerge]. With auto-merge, a
-  /// ready label the PR already carries is removed first, unless auto-merge
-  /// already applied to it.
+  /// Starts [sessionId]'s watch. Auto-merge is off when [requested] is
+  /// false, and otherwise follows the settings for the repository: its own
+  /// setting when it has one, else the default. An agent asking for it where
+  /// the settings leave it off goes through [requestAutoMerge]. With
+  /// auto-merge, a ready label the PR already carries is removed first,
+  /// unless auto-merge already applied to it. An existing watch is left as
+  /// it is.
   Future<PullRequestWatchStart> watch({
     required String sessionId,
     required PullRequestTarget target,
-    required bool autoMergeByDefault,
+    required bool? requested,
   }) async {
-    final autoMerge = autoMergeByDefault && _config.autoMergeFor(repositoryKey: target.repositoryKey);
+    final repositoryKey = target.repositoryKey;
+    final configured = _config.autoMergeFor(repositoryKey: repositoryKey);
+    final (autoMerge, autoMergeSource) = switch (requested) {
+      false => (false, PullRequestAutoMergeSource.requested),
+      true when configured => (true, PullRequestAutoMergeSource.requested),
+      true || null => (configured, _config.autoMergeSourceFor(repositoryKey: repositoryKey)),
+    };
     final String selfLogin;
     try {
       selfLogin = await _actions.selfLogin();
@@ -145,6 +155,7 @@ class PullRequestWatchService({
           number: target.number,
           title: snapshot.title,
           autoMerge: autoMerge,
+          autoMergeSource: autoMergeSource,
           baseline: _activity.baselineOf(snapshot: snapshot),
           lastReportAt: _clock.now(),
           status: _readiness.watchStatus(
@@ -154,8 +165,10 @@ class PullRequestWatchService({
           readinessGrant: runtime.merge.grant,
         );
         await _watches.save(sessionId: sessionId, watch: stored);
-        runtime.watches[sessionId] = _Watch(sessionId: sessionId, stored: stored, resumed: false);
+        final started = _Watch(sessionId: sessionId, stored: stored, resumed: false);
+        runtime.watches[sessionId] = started;
         _announce(sessionIds: {sessionId});
+        final effective = _effectiveAutoMerge(runtime: runtime, watch: started);
         return PullRequestWatchStarted(
           title: snapshot.title,
           report: _reports.buildReport(
@@ -163,13 +176,13 @@ class PullRequestWatchService({
             snapshot: snapshot,
             baseline: null,
             forcedHoldMinutes: null,
-            autoMergeEnabled: _autoMerge(runtime: runtime),
+            autoMerge: effective,
             readinessFailure: runtime.merge.retry,
             mergeAttempt: null,
             retargetedFrom: null,
             opening: PullRequestReportOpening.watchStarted,
           ),
-          autoMerge: _autoMerge(runtime: runtime),
+          autoMerge: effective,
           readyLabelRemoved: readyLabelRemoved,
         );
       },
@@ -185,6 +198,15 @@ class PullRequestWatchService({
     final deleted = await _watches.delete(sessionId: sessionId, target: target);
     if (removed || deleted) _announce(sessionIds: {sessionId});
     return removed || deleted;
+  }
+
+  /// [sessionId]'s watch of [target] as `pr_watch_status` shows it, or null
+  /// when it watches none.
+  PullRequestWatchDetail? statusOfWatch({required String sessionId, required PullRequestTarget target}) {
+    if (_runtimes[target.registryKey] case final runtime?) {
+      if (runtime.watches[sessionId] case final watch?) return _status(runtime: runtime, watch: watch);
+    }
+    return null;
   }
 
   PullRequestWatchStatuses statusOf({required String sessionId}) => PullRequestWatchStatuses(
@@ -408,9 +430,15 @@ class PullRequestWatchService({
     final watch = _runtimes[target.registryKey]?.watches[sessionId];
     if (watch == null || watch.stored.autoMerge || _config.autoMergeFor(repositoryKey: target.repositoryKey)) {
       return PullRequestAutoMergeRequestApplied(
-        result: await setAutoMerge(sessionId: sessionId, target: target, enabled: true),
+        result: await setAutoMerge(
+          sessionId: sessionId,
+          target: target,
+          enabled: true,
+          source: PullRequestAutoMergeSource.requested,
+        ),
       );
     }
+    final shown = (watch: watch, choices: watch.autoMergeChoices);
     final approval = await _host.requestApproval(
       sessionId: askingSessionId,
       title: PullRequestConfigDescriptionBuilder.approvalTitle,
@@ -419,12 +447,18 @@ class PullRequestWatchService({
     switch (approval) {
       case SesoriToolApprovalAllowed():
         return PullRequestAutoMergeRequestApplied(
-          result: await _setAutoMerge(sessionId: sessionId, target: target, enabled: true, shown: watch),
+          result: await _setAutoMerge(
+            sessionId: sessionId,
+            target: target,
+            enabled: true,
+            source: PullRequestAutoMergeSource.requested,
+            shown: shown,
+          ),
         );
       case SesoriToolApprovalDropped():
         return const PullRequestAutoMergeApprovalDropped();
       case SesoriToolApprovalShown(:final answer):
-        unawaited(_applyAutoMergeAnswer(sessionId: sessionId, target: target, shown: watch, answer: answer));
+        unawaited(_applyAutoMergeAnswer(sessionId: sessionId, target: target, shown: shown, answer: answer));
         return const PullRequestAutoMergeAwaitingApproval();
     }
   }
@@ -434,7 +468,7 @@ class PullRequestWatchService({
   Future<void> _applyAutoMergeAnswer({
     required String sessionId,
     required PullRequestTarget target,
-    required _Watch shown,
+    required _ShownAutoMerge shown,
     required Future<SesoriToolApprovalOutcome> answer,
   }) async {
     final PullRequestApprovalAnswer result;
@@ -445,7 +479,13 @@ class PullRequestWatchService({
         result = PullRequestApprovalAnswer.declined;
       case SesoriToolApprovalOutcome.allowed:
         try {
-          result = switch (await _setAutoMerge(sessionId: sessionId, target: target, enabled: true, shown: shown)) {
+          result = switch (await _setAutoMerge(
+            sessionId: sessionId,
+            target: target,
+            enabled: true,
+            source: PullRequestAutoMergeSource.requested,
+            shown: shown,
+          )) {
             PullRequestAutoMergeNotWatched() => PullRequestApprovalAnswer.outdated,
             PullRequestAutoMergeUnchanged() || PullRequestAutoMergeSet() => PullRequestApprovalAnswer.allowed,
           };
@@ -470,7 +510,8 @@ class PullRequestWatchService({
     required String sessionId,
     required PullRequestTarget target,
     required bool enabled,
-  }) => _setAutoMerge(sessionId: sessionId, target: target, enabled: enabled, shown: null);
+    required PullRequestAutoMergeSource source,
+  }) => _setAutoMerge(sessionId: sessionId, target: target, enabled: enabled, source: source, shown: null);
 
   /// The user's own auto-merge switch for [sessionId]'s watch, from the app.
   /// Turning it on for an open PR whose ready label the bridge granted for
@@ -486,7 +527,12 @@ class PullRequestWatchService({
   }) async {
     final runtime = _runtimes[target.registryKey];
     if (!enabled || runtime == null) {
-      await setAutoMerge(sessionId: sessionId, target: target, enabled: enabled);
+      await setAutoMerge(
+        sessionId: sessionId,
+        target: target,
+        enabled: enabled,
+        source: PullRequestAutoMergeSource.appSwitch,
+      );
       return const PullRequestUserAutoMergeApplied();
     }
     return await _run(
@@ -521,7 +567,7 @@ class PullRequestWatchService({
             await _saveIfCurrent(
               runtime: runtime,
               watch: watch,
-              stored: watch.stored.copyWith(autoMerge: true),
+              stored: watch.stored.copyWith(autoMerge: true, autoMergeSource: PullRequestAutoMergeSource.appSwitch),
             )) {
           _announce(sessionIds: {sessionId});
         }
@@ -532,14 +578,14 @@ class PullRequestWatchService({
   }
 
   /// [setAutoMerge], for [shown] only when it is set: an Allow card's watch
-  /// that ended, or was replaced by a new watch, counts as not watched.
-  // ponytail: a watch whose auto-merge went on and back off while its card
-  // was open still takes the Allow; add a change count if that ever matters.
+  /// that ended, was replaced by a new watch, or had auto-merge set again
+  /// after the card was shown counts as not watched.
   Future<PullRequestAutoMergeResult> _setAutoMerge({
     required String sessionId,
     required PullRequestTarget target,
     required bool enabled,
-    required _Watch? shown,
+    required PullRequestAutoMergeSource source,
+    required _ShownAutoMerge? shown,
   }) async {
     final runtime = _runtimes[target.registryKey];
     if (runtime == null || !runtime.watches.containsKey(sessionId)) return const PullRequestAutoMergeNotWatched();
@@ -547,11 +593,27 @@ class PullRequestWatchService({
       runtime: runtime,
       operation: () async {
         final watch = runtime.watches[sessionId];
-        if (watch == null || (shown != null && !identical(watch, shown))) {
-          return const PullRequestAutoMergeNotWatched();
+        if (watch == null) return const PullRequestAutoMergeNotWatched();
+        switch (shown) {
+          case null:
+            watch.autoMergeChoices++;
+          case (watch: final shownWatch, :final choices)
+              when !identical(watch, shownWatch) || watch.autoMergeChoices != choices:
+            return const PullRequestAutoMergeNotWatched();
+          case _:
         }
-        if (watch.stored.autoMerge == enabled) return PullRequestAutoMergeUnchanged(enabled: enabled);
-        var stored = watch.stored.copyWith(autoMerge: enabled);
+        if (watch.stored.autoMerge == enabled) {
+          // The value stays, but it is now this choice rather than a setting's.
+          if (watch.stored.autoMergeSource != source) {
+            await _saveIfCurrent(
+              runtime: runtime,
+              watch: watch,
+              stored: watch.stored.copyWith(autoMergeSource: source),
+            );
+          }
+          return PullRequestAutoMergeUnchanged(enabled: enabled);
+        }
+        var stored = watch.stored.copyWith(autoMerge: enabled, autoMergeSource: source);
         var readyLabelRemoved = false;
         if (enabled && !_autoMerge(runtime: runtime)) {
           final snapshot = await _currentSnapshot(runtime: runtime);
@@ -905,7 +967,7 @@ class PullRequestWatchService({
           target: runtime.target,
           snapshot: snapshot,
           idleMinutes: idle.inMinutes,
-          autoMergeEnabled: autoMerge,
+          autoMerge: _effectiveAutoMerge(runtime: runtime, watch: watch),
           readinessFailure: runtime.merge.retry,
         ),
         timing: SesoriToolNoticeTiming.afterTurn,
@@ -1043,7 +1105,7 @@ class PullRequestWatchService({
             target: runtime.target,
             snapshot: runtime.snapshot,
             reason: reason,
-            autoMergeEnabled: watch.stored.autoMerge,
+            autoMerge: _effectiveAutoMerge(runtime: runtime, watch: watch),
             readinessFailure: runtime.merge.retry,
           ),
           timing: SesoriToolNoticeTiming.derived,
@@ -1130,7 +1192,7 @@ class PullRequestWatchService({
     snapshot: snapshot,
     baseline: watch.stored.baseline,
     forcedHoldMinutes: forcedHoldMinutes,
-    autoMergeEnabled: _autoMerge(runtime: runtime),
+    autoMerge: _effectiveAutoMerge(runtime: runtime, watch: watch),
     readinessFailure: runtime.merge.retry,
     mergeAttempt: runtime.merge.mergeAttempt,
     retargetedFrom: runtime.merge.retargetedFrom,
@@ -1146,7 +1208,7 @@ class PullRequestWatchService({
       sinceLastReport: _clock.now().difference(watch.stored.lastReportAt),
       consecutiveFailures: runtime.consecutiveFailures,
       ready: snapshot == null ? null : _readiness.hasReadyLabel(snapshot: snapshot),
-      autoMerge: watch.stored.autoMerge,
+      autoMerge: _effectiveAutoMerge(runtime: runtime, watch: watch),
     );
   }
 
@@ -1168,6 +1230,22 @@ class PullRequestWatchService({
   bool _autoMerge({required _PullRequestRuntime runtime}) => runtime.watches.entries.any(
     (entry) => entry.value.stored.autoMerge && _host.serves(sessionId: entry.key),
   );
+
+  /// Auto-merge as [watch]'s reports show it: the PR's, as [_autoMerge] has
+  /// it, with the choice that decides it. That is [watch]'s own unless it is
+  /// off and another served watch turns it on.
+  PullRequestEffectiveAutoMerge _effectiveAutoMerge({required _PullRequestRuntime runtime, required _Watch watch}) {
+    final own = watch.stored;
+    if (own.autoMerge && _host.serves(sessionId: watch.sessionId)) {
+      return PullRequestOwnAutoMerge(enabled: true, source: own.autoMergeSource);
+    }
+    for (final MapEntry(key: sessionId, value: other) in runtime.watches.entries) {
+      if (sessionId != watch.sessionId && other.stored.autoMerge && _host.serves(sessionId: sessionId)) {
+        return PullRequestOtherWatchAutoMerge(source: other.stored.autoMergeSource);
+      }
+    }
+    return PullRequestOwnAutoMerge(enabled: false, source: own.autoMergeSource);
+  }
 
   bool _isCurrent({required _PullRequestRuntime runtime, required _Watch watch}) =>
       identical(_runtimes[runtime.target.registryKey], runtime) && identical(runtime.watches[watch.sessionId], watch);
@@ -1230,6 +1308,9 @@ class _PullRequestRuntime({required final PullRequestTarget target, required var
   int pendingOperations = 0;
 }
 
+/// The watch an Allow card was for, and its [_Watch.autoMergeChoices] then.
+typedef _ShownAutoMerge = ({_Watch watch, int choices});
+
 /// One session's watch of a [_PullRequestRuntime]'s PR.
 ///
 /// [resumed] is true until the first report after a restart, which says it
@@ -1241,4 +1322,8 @@ class _Watch({
 }) {
   /// A report or reminder is waiting for the session.
   bool delivering = false;
+
+  /// How many times auto-merge was set for this watch; an Allow card shown
+  /// before a later setting is outdated.
+  int autoMergeChoices = 0;
 }

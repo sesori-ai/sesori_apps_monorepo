@@ -69,7 +69,8 @@ void main() {
     final status = await call(tool: "pr_watch_status", session: "root");
     expect(
       status.text,
-      "sesori/example#42 — watching, quiet, last report 0m ago, ready: no\n"
+      "sesori/example#42 — watching, quiet, last report 0m ago, ready: no, auto-merge: off (source: the PR monitor's "
+      "default setting)\n"
       "This computer polls 1 watched PR once a minute.\n"
       "Auto-merge by default: off. Reports wait for 2 min of quiet, running CI holds them for up to 30 min, and an "
       "open PR that stays still for 25 min gets an idle reminder. Replies starting with [Sesori reply] count as "
@@ -107,11 +108,48 @@ void main() {
     expect(started.text, contains('The "agent-ready" label it carried was removed'));
     expect(host.asked, isEmpty);
     expect(actions.calls, ["remove label"]);
-    expect((await call(tool: "pr_watch_status", session: "root")).text, contains("auto-merge: squash"));
+    expect((await call(tool: "pr_watch_status", session: "root")).text, contains("auto-merge: on ("));
     await expectLater(
       call(tool: "watch_pr", session: "child", pr: "sesori/example#42", extra: {"auto_merge": "yes"}),
       throwsA(isA<InvalidToolArguments>()),
     );
+  });
+
+  test("watch_pr with auto_merge on an existing watch applies it and shows the result", () async {
+    host.approvesEverything = true;
+    snapshots.enqueue(emptySnapshot);
+    await call(tool: "watch_pr", session: "root", pr: "sesori/example#42", extra: {"auto_merge": true});
+
+    final off = await call(tool: "watch_pr", session: "child", pr: "Sesori/Example#42", extra: {"auto_merge": false});
+
+    expect(off, isA<SesoriToolSuccess>());
+    expect(
+      off.text,
+      "Already watching Sesori/Example#42 in this session, so auto_merge: false applies to that watch:\n"
+      "Auto-merge disabled for Sesori/Example#42: marking it ready hands it to a human reviewer.\n"
+      "sesori/example#42 — watching, quiet, last report 0m ago, ready: no, auto-merge: off (source: set by an agent "
+      "with watch_pr or set_pr_auto_merge)",
+    );
+
+    final on = await call(tool: "watch_pr", session: "root", pr: "sesori/example#42", extra: {"auto_merge": true});
+    expect(on.text, contains("Auto-merge enabled for sesori/example#42"));
+    expect(on.text, endsWith("auto-merge: on (source: set by an agent with watch_pr or set_pr_auto_merge)"));
+
+    final unchanged = await call(tool: "watch_pr", session: "root", pr: "sesori/example#42");
+    expect(unchanged.text, startsWith("Already watching sesori/example#42 in this session.\n"));
+    expect(unchanged.text, contains("auto-merge: on (source: set by an agent"));
+  });
+
+  test("watch_pr turns an existing watch's auto-merge off while GitHub's sign-in is unavailable", () async {
+    host.approvesEverything = true;
+    snapshots.enqueue(emptySnapshot);
+    await call(tool: "watch_pr", session: "root", pr: "sesori/example#42", extra: {"auto_merge": true});
+    actions.selfLoginFailure = const GhCliUnauthenticatedException(detail: "signed out");
+
+    final off = await call(tool: "watch_pr", session: "root", pr: "sesori/example#42", extra: {"auto_merge": false});
+
+    expect(off.text, contains("Auto-merge disabled for sesori/example#42"));
+    expect((await call(tool: "pr_watch_status", session: "root")).text, contains("auto-merge: off ("));
   });
 
   test("an agent's auto-merge waits for the calling session's Allow, and the root hears the answer", () async {
@@ -129,13 +167,13 @@ void main() {
     );
     expect(host.asked.single.sessionId, "child", reason: "the caller's own approval settings decide");
     expect(host.asked.single.body, startsWith("Turn auto-merge on for **sesori/example#42**?"));
-    expect((await call(tool: "pr_watch_status", session: "root")).text, isNot(contains("auto-merge: squash")));
+    expect((await call(tool: "pr_watch_status", session: "root")).text, isNot(contains("auto-merge: on (")));
 
     host.asked.single.answer.complete(SesoriToolApprovalOutcome.allowed);
     await pumpEventQueue();
     expect(host.sent.single.sessionId, "root");
     expect(host.sent.single.summary, "PR monitor: auto-merge for sesori/example#42 allowed");
-    expect((await call(tool: "pr_watch_status", session: "root")).text, contains("auto-merge: squash"));
+    expect((await call(tool: "pr_watch_status", session: "root")).text, contains("auto-merge: on ("));
 
     expect(
       (await call(tool: "set_pr_auto_merge", session: "root", pr: "sesori/example#42", extra: {"enabled": false})).text,
@@ -157,9 +195,22 @@ void main() {
     expect(host.sent.last.summary, "PR monitor: auto-merge for sesori/example#42 not applied");
     expect(
       (await call(tool: "pr_watch_status", session: "root")).text,
-      isNot(contains("auto-merge: squash")),
+      isNot(contains("auto-merge: on (")),
       reason: "the Allow was for the earlier watch",
     );
+  });
+
+  test("auto_merge false while an Allow card is open outdates that card", () async {
+    snapshots.enqueue(emptySnapshot);
+    await call(tool: "watch_pr", session: "root", pr: "sesori/example#42", extra: {"auto_merge": true});
+    final off = await call(tool: "watch_pr", session: "root", pr: "sesori/example#42", extra: {"auto_merge": false});
+    expect(off.text, contains("auto-merge: off (source: set by an agent"));
+
+    host.asked.single.answer.complete(SesoriToolApprovalOutcome.allowed);
+    await pumpEventQueue();
+
+    expect(host.sent.single.summary, "PR monitor: auto-merge for sesori/example#42 not applied");
+    expect((await call(tool: "pr_watch_status", session: "root")).text, contains("auto-merge: off ("));
   });
 
   test("an agent's auto-merge needs no Allow where the user turned the default on", () async {

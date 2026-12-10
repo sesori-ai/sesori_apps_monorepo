@@ -1,5 +1,7 @@
 import "package:freezed_annotation/freezed_annotation.dart";
 
+import "pull_request_auto_merge_source.dart";
+
 part "pull_request_monitor_config.freezed.dart";
 part "pull_request_monitor_config.g.dart";
 
@@ -60,4 +62,11 @@ sealed class const PullRequestMonitorConfig._() with _$PullRequestMonitorConfig 
 
   /// The auto-merge default for [repositoryKey], a lowercased `owner/repo`.
   bool autoMergeFor({required String repositoryKey}) => repositoryAutoMerge[repositoryKey] ?? autoMerge;
+
+  /// Which setting [autoMergeFor] takes for [repositoryKey], a lowercased
+  /// `owner/repo`.
+  PullRequestAutoMergeSource autoMergeSourceFor({required String repositoryKey}) =>
+      repositoryAutoMerge.containsKey(repositoryKey)
+      ? PullRequestAutoMergeSource.repositorySetting
+      : PullRequestAutoMergeSource.defaultSetting;
 }

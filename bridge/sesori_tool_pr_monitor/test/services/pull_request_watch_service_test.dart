@@ -7,11 +7,14 @@ import "package:sesori_shared/sesori_shared.dart"
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 import "package:sesori_tool_pr_monitor/src/listeners/pull_request_poll_listener.dart";
 import "package:sesori_tool_pr_monitor/src/models/gh_cli_exception.dart";
+import "package:sesori_tool_pr_monitor/src/models/pull_request_target.dart";
+import "package:sesori_tool_pr_monitor/src/repositories/models/pull_request_auto_merge_source.dart";
 import "package:sesori_tool_pr_monitor/src/repositories/models/pull_request_merge_outcome.dart";
 import "package:sesori_tool_pr_monitor/src/repositories/models/pull_request_monitor_config.dart";
 import "package:sesori_tool_pr_monitor/src/repositories/models/pull_request_snapshot.dart";
 import "package:sesori_tool_pr_monitor/src/repositories/pull_request_watch_repository.dart";
 import "package:sesori_tool_pr_monitor/src/services/models/pull_request_config_change.dart";
+import "package:sesori_tool_pr_monitor/src/services/models/pull_request_effective_auto_merge.dart";
 import "package:sesori_tool_pr_monitor/src/services/models/pull_request_merge_state.dart";
 import "package:sesori_tool_pr_monitor/src/services/models/pull_request_watch_results.dart";
 import "package:sesori_tool_pr_monitor/src/services/pull_request_config_description_builder.dart";
@@ -49,12 +52,17 @@ class _Harness() {
 
   Future<void> watch({required String sessionId, bool autoMerge = false}) async {
     expect(
-      await service.watch(sessionId: sessionId, target: target, autoMergeByDefault: false),
+      await service.watch(sessionId: sessionId, target: target, requested: false),
       isA<PullRequestWatchStarted>(),
     );
     if (autoMerge) {
       expect(
-        await service.setAutoMerge(sessionId: sessionId, target: target, enabled: true),
+        await service.setAutoMerge(
+          sessionId: sessionId,
+          target: target,
+          enabled: true,
+          source: PullRequestAutoMergeSource.requested,
+        ),
         isNot(isA<PullRequestAutoMergeNotWatched>()),
       );
     }
@@ -444,13 +452,13 @@ void main() {
   test("a merged PR cannot be watched, and a second watch from a session reports the first", () async {
     await h.watch(sessionId: "s1");
     expect(
-      await h.service.watch(sessionId: "s1", target: target, autoMergeByDefault: false),
+      await h.service.watch(sessionId: "s1", target: target, requested: false),
       isA<PullRequestAlreadyWatched>(),
     );
 
     h.snapshots.enqueue(emptySnapshot.copyWith(state: PullRequestState.merged));
     expect(
-      await h.service.watch(sessionId: "s2", target: target, autoMergeByDefault: false),
+      await h.service.watch(sessionId: "s2", target: target, requested: false),
       isA<PullRequestAlreadyEnded>(),
     );
     expect(h.store.sessionRecords["s2"], isNull);
@@ -755,7 +763,12 @@ void main() {
       await h.watch(sessionId: "s1");
       await h.watch(sessionId: "s2", autoMerge: true);
       expect(
-        await h.service.setAutoMerge(sessionId: "s2", target: target, enabled: true),
+        await h.service.setAutoMerge(
+          sessionId: "s2",
+          target: target,
+          enabled: true,
+          source: PullRequestAutoMergeSource.requested,
+        ),
         isA<PullRequestAutoMergeUnchanged>(),
       );
       await settle(snapshot: passing);
@@ -774,16 +787,35 @@ void main() {
       await h.watch(sessionId: "s2", autoMerge: true);
 
       expect(
-        await h.service.setAutoMerge(sessionId: "s1", target: target, enabled: false),
+        await h.service.setAutoMerge(
+          sessionId: "s1",
+          target: target,
+          enabled: false,
+          source: PullRequestAutoMergeSource.requested,
+        ),
         isA<PullRequestAutoMergeSet>().having((result) => result.effective, "effective", isTrue),
       );
-      expect(h.service.statusOf(sessionId: "s1").watches.single.autoMerge, isFalse);
       expect(
-        await h.service.setAutoMerge(sessionId: "s2", target: target, enabled: false),
+        h.service.statusOf(sessionId: "s1").watches.single.autoMerge,
+        const PullRequestOtherWatchAutoMerge(source: PullRequestAutoMergeSource.requested),
+        reason: "s1's status shows that s2's watch keeps it on",
+      );
+      expect(
+        await h.service.setAutoMerge(
+          sessionId: "s2",
+          target: target,
+          enabled: false,
+          source: PullRequestAutoMergeSource.requested,
+        ),
         isA<PullRequestAutoMergeSet>().having((result) => result.effective, "effective", isFalse),
       );
       expect(
-        await h.service.setAutoMerge(sessionId: "gone", target: target, enabled: true),
+        await h.service.setAutoMerge(
+          sessionId: "gone",
+          target: target,
+          enabled: true,
+          source: PullRequestAutoMergeSource.requested,
+        ),
         isA<PullRequestAutoMergeNotWatched>(),
       );
     });
@@ -794,7 +826,12 @@ void main() {
       await h.poll();
 
       expect(
-        await h.service.setAutoMerge(sessionId: "s1", target: target, enabled: true),
+        await h.service.setAutoMerge(
+          sessionId: "s1",
+          target: target,
+          enabled: true,
+          source: PullRequestAutoMergeSource.requested,
+        ),
         isA<PullRequestAutoMergeSet>().having((result) => result.readyLabelRemoved, "readyLabelRemoved", isTrue),
       );
       h.snapshots.enqueue(passing);
@@ -1201,13 +1238,13 @@ void main() {
         expect(config().quietMinutes, 10, reason: "Allow applies on top of later changes");
         expect(config().replyLogins, ["review-app[bot]"], reason: "reply logins are not auto-merge settings");
         expect(
-          h.service.statusOf(sessionId: "s1").watches.single.autoMerge,
+          h.service.statusOf(sessionId: "s1").watches.single.autoMerge.enabled,
           isFalse,
           reason: "a watch keeps its choice",
         );
         expect(
-          await h.service.watch(sessionId: "s2", target: target, autoMergeByDefault: true),
-          isA<PullRequestWatchStarted>().having((started) => started.autoMerge, "autoMerge", isTrue),
+          await h.service.watch(sessionId: "s2", target: target, requested: null),
+          isA<PullRequestWatchStarted>().having((started) => started.autoMerge.enabled, "autoMerge", isTrue),
         );
       },
     );
@@ -1291,6 +1328,108 @@ void main() {
       expect(
         await configure(autoMerge: const PullRequestGlobalAutoMerge(enabled: false)),
         isA<PullRequestConfigApplied>(),
+      );
+    });
+  });
+
+  group("auto-merge for a new watch", () {
+    /// Auto-merge on by default, off for one repository, as the user's
+    /// settings had it when vespr-wallet/vending-machine#610 merged by itself.
+    Future<void> overrideOff() async {
+      await PullRequestWatchRepository(store: h.store).saveConfig(
+        config: PullRequestMonitorConfig.defaults.copyWith(
+          autoMerge: true,
+          repositoryAutoMerge: {"vespr-wallet/vending-machine": false},
+        ),
+      );
+      h.service = h.build();
+      await h.service.resume();
+    }
+
+    Future<PullRequestWatchStarted> start({required String pr, bool? requested}) async {
+      final result = await h.service.watch(
+        sessionId: "s1",
+        target: PullRequestTarget.parse(input: pr),
+        requested: requested,
+      );
+      if (result case final PullRequestWatchStarted started) return started;
+      fail("expected a started watch, got $result");
+    }
+
+    for (final pr in [
+      "vespr-wallet/vending-machine#610",
+      "VESPR-Wallet/Vending-Machine#610",
+      "https://github.com/vespr-wallet/vending-machine/pull/610",
+      "https://github.com/Vespr-Wallet/VENDING-MACHINE/pull/610/files",
+    ]) {
+      test("without auto_merge, a repository set off stays off for $pr", () async {
+        await overrideOff();
+        h.snapshots.replaceQueued(emptySnapshot.copyWith(labels: [agentReadyLabel]));
+
+        final started = await start(pr: pr);
+
+        const repositoryOff = PullRequestOwnAutoMerge(
+          enabled: false,
+          source: PullRequestAutoMergeSource.repositorySetting,
+        );
+        expect(started.autoMerge, repositoryOff);
+        expect(started.report, contains("- Auto-merge: OFF (source: this repository's PR monitor setting)"));
+        expect(h.store.sessionRecords["s1"]?.values.single["autoMerge"], isFalse);
+        expect(h.store.sessionRecords["s1"]?.values.single["autoMergeSource"], "repositorySetting");
+        expect(h.actions.calls, isEmpty, reason: "the ready label stays and nothing merges");
+      });
+    }
+
+    test("a marked-ready PR in a repository set off is not merged", () async {
+      await overrideOff();
+      final target = PullRequestTarget.parse(input: "vespr-wallet/vending-machine#610");
+      final passing = emptySnapshot.copyWith(
+        checks: [check(name: "build", outcome: PullRequestCheckOutcome.success)],
+      );
+      h.snapshots.replaceQueued(passing);
+      await start(pr: target.displayKey);
+
+      await h.service.setReady(sessionId: "s1", target: target, ready: true);
+      h.snapshots.enqueue(passing.copyWith(labels: [agentReadyLabel]));
+      await h.poll(after: const Duration(minutes: 5));
+      await h.poll(after: const Duration(minutes: 5));
+
+      expect(h.actions.calls, ["add label"], reason: "marking it ready hands it to a human; nothing merges");
+    });
+
+    test("without auto_merge, another repository takes the default", () async {
+      await overrideOff();
+
+      final started = await start(pr: "vespr-wallet/other#1");
+
+      expect(
+        started.autoMerge,
+        const PullRequestOwnAutoMerge(enabled: true, source: PullRequestAutoMergeSource.defaultSetting),
+      );
+      expect(started.report, contains("- Auto-merge: ENABLED (source: the PR monitor's default setting)"));
+    });
+
+    test("auto_merge false turns it off whatever the settings say, as the agent's choice", () async {
+      await overrideOff();
+
+      final started = await start(pr: "vespr-wallet/other#1", requested: false);
+
+      expect(
+        started.autoMerge,
+        const PullRequestOwnAutoMerge(enabled: false, source: PullRequestAutoMergeSource.requested),
+      );
+    });
+
+    test("a watch saved before sources were recorded loads as unrecorded", () async {
+      await start(pr: target.displayKey);
+      h.store.sessionRecords["s1"]?.values.single.remove("autoMergeSource");
+
+      h.service = h.build();
+      await h.service.resume();
+
+      expect(
+        h.service.statusOf(sessionId: "s1").watches.single.autoMerge,
+        isA<PullRequestOwnAutoMerge>().having((a) => a.source, "source", PullRequestAutoMergeSource.unrecorded),
       );
     });
   });

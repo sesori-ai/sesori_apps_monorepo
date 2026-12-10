@@ -5,6 +5,7 @@ import "../../models/pull_request_target.dart";
 import "../../repositories/models/pull_request_monitor_config.dart";
 import "../../repositories/models/pull_request_snapshot.dart";
 import "pull_request_config_change.dart";
+import "pull_request_effective_auto_merge.dart";
 import "pull_request_merge_state.dart";
 
 /// How a request to watch a PR ended.
@@ -16,8 +17,9 @@ final class const PullRequestWatchStarted({
   /// The first report, where every existing comment counts as new.
   required final String report,
 
-  /// Whether auto-merge applies to the PR, from this watch or another.
-  required final bool autoMerge,
+  /// Whether auto-merge applies to the PR, from this watch or another, and
+  /// which choice decides it.
+  required final PullRequestEffectiveAutoMerge autoMerge,
 
   /// Turning auto-merge on removed a ready label the PR already carried.
   required final bool readyLabelRemoved,
@@ -70,7 +72,9 @@ final class const PullRequestWatchDetail({
   /// Whether the PR carries the ready label; null before the first poll
   /// after a restart.
   required final bool? ready,
-  required final bool autoMerge,
+
+  /// Whether auto-merge applies to the PR, and which choice decides it.
+  required final PullRequestEffectiveAutoMerge autoMerge,
 });
 
 final class const PullRequestWatchStatuses({

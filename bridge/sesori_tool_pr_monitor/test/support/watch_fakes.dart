@@ -18,6 +18,11 @@ class FakeSnapshots() implements PullRequestSnapshotRepository {
 
   void enqueue(Object snapshotOrError) => _next.add(snapshotOrError);
 
+  /// Drops what is queued, so [snapshotOrError] is the next answer.
+  void replaceQueued(Object snapshotOrError) => _next
+    ..clear()
+    ..add(snapshotOrError);
+
   @override
   Future<PullRequestSnapshot> fetchSnapshot({
     required PullRequestTarget target,
@@ -44,8 +49,14 @@ class FakeActions() implements PullRequestActionRepository {
   /// What [removeReadyLabel] answers.
   bool carriesReadyLabel = true;
 
+  /// Thrown by [selfLogin] while set.
+  Exception? selfLoginFailure;
+
   @override
-  Future<String> selfLogin() async => "owner";
+  Future<String> selfLogin() async {
+    if (selfLoginFailure case final failure?) throw failure;
+    return "owner";
+  }
 
   @override
   Future<void> addReadyLabel({required PullRequestTarget target}) async {
