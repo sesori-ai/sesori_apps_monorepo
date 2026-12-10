@@ -94,9 +94,10 @@ sub-agent parts.
   like a built-in name and stays as the harness wrote it, and a live Codex MCP
   item names only its tool, with `server/tool` as its detail. Tool arguments do
   not reach the client: the PR, page and duty names come from the
-  `watch_pr`, `file_question_page` and `create_duty` detail line, and a part
-  without one (an older bridge, or a harness that changed the output) reads
-  "Watching a PR", "Filed a question page" or "Created a duty".
+  `watch_pr`, `file_question_page` and `create_duty` detail line. A part
+  without a valid detail line of a kind the app knows (an older bridge or app,
+  or a harness that changed or cut the output) reads "Watching a PR", "Filed a
+  question page" or "Created a duty".
 - A finished context compaction renders as one quiet "Context compacted" row in
   the step style; like visible text it ends a group. While it runs, Pi, Codex,
   DeepSeek, Grok and Oh My Pi (automatic compaction only) show the live row
