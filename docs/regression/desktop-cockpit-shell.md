@@ -308,4 +308,4 @@ chat streams. Preserve any already-running bridge during UI-only checks.
 - `client/desktop/test/features/sessions/desktop_session_detail_screen_test.dart`
 - `client/desktop/test/core/routing/desktop_router_test.dart`
 - `client/module_desktop_core/test/cubits/desktop_side_panel_cubit_test.dart`
-- `.plan/active/sesori-pivot/TRACKER.md` rows 23, 25, 29, 30 and 31
+- `.plan/completed/sesori-pivot/TRACKER.md` rows 23, 25, 29, 30 and 31

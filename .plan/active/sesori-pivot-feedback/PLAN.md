@@ -1,9 +1,8 @@
 # Sesori 2.0: first testing feedback
 
-Follow-up to `.plan/active/sesori-pivot/`, which another session still owns. This plan never edits that plan's
-`TRACKER.md` or `CLEANUP.md`, and never touches step 23's files (`client/module_desktop_core`, `client/desktop`).
-1.x leftovers found here are listed under "Leftovers" below. They move to the pivot's `CLEANUP.md` through this
-plan's own PRs only after step 23 merges.
+Follow-up to the completed `.plan/completed/sesori-pivot/`. This plan never edits that plan's `TRACKER.md`.
+1.x leftovers found here are listed under "Leftovers" below. They move to the removal plan's ledger,
+`.plan/active/sesori-1x-removal/CLEANUP.md`, through this plan's own PRs.
 
 ## Goal
 
@@ -357,4 +356,4 @@ Run the matrix below, record the results, and move the plan to `.plan/completed/
 ## Cleanup
 
 None found: these are additions, and step 2 replaces the card's full render in place. Leftovers to hand to the
-pivot's `CLEANUP.md` after step 23: none so far.
+removal plan's `CLEANUP.md`: none so far.

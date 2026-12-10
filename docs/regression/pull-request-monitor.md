@@ -364,5 +364,5 @@ newer). Delivery timing and skill seams differ per harness; see [harness capabil
   [`pull_request_watch_service_test.dart`](../../bridge/sesori_tool_pr_monitor/test/services/pull_request_watch_service_test.dart).
 - Plan: [.plan/completed/bridge-pr-monitor/PLAN.md](../../.plan/completed/bridge-pr-monitor/PLAN.md), with the plugin
   behaviour it ports in `PR_MONITOR_SPEC.md`; Sesori pivot
-  [TRACKER.md](../../.plan/active/sesori-pivot/TRACKER.md) row 30 and
-  [CLEANUP.md](../../.plan/active/sesori-pivot/CLEANUP.md) (the profile-less list route kept for v1.16 apps).
+  [TRACKER.md](../../.plan/completed/sesori-pivot/TRACKER.md) row 30 and
+  [CLEANUP.md](../../.plan/active/sesori-1x-removal/CLEANUP.md) (the profile-less list route kept for v1.16 apps).

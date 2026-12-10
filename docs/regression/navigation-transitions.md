@@ -83,4 +83,4 @@ slowly from an agent page and a session page. Toggle reduced motion while a logi
 - `client/desktop/lib/core/routing/desktop_router.dart`, `client/desktop/test/core/routing/desktop_router_test.dart`
 - `client/module_prego/lib/components/surfaces/prego_modal.dart`, with `prego_modal_test.dart`,
   `prego_popover_test.dart` and `prego_single_child_scroll_view_test.dart` under `client/module_prego/test/components/`
-- Plan: sesori-pivot steps 25, 29 and 31 in [TRACKER.md](../../.plan/active/sesori-pivot/TRACKER.md)
+- Plan: sesori-pivot steps 25, 29 and 31 in [TRACKER.md](../../.plan/completed/sesori-pivot/TRACKER.md)

@@ -166,5 +166,5 @@ Questions use `InboxQuestionPageSource`, where session pages use `AgentQuestionP
   `client/module_app_ui/test/features/sesori/sesori_inbox_views_test.dart`,
   `client/module_app_ui/test/features/session_detail/question_page/question_page_screen_test.dart`,
   `bridge/app/test/bridge/services/inbox_service_test.dart`
-- Plans: `.plan/active/sesori-pivot/TRACKER.md` row 21 (21a #3059, 21b #3060);
+- Plans: `.plan/completed/sesori-pivot/TRACKER.md` row 21 (21a #3059, 21b #3060);
   `.plan/active/sesori-pivot-feedback/TRACKER.md` rows 7, 8, 8.e and 8.f

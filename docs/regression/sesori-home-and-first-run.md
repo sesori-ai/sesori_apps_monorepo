@@ -140,7 +140,7 @@ than deleting a real one. Two bridges signed in to the same account share a brid
 - The home header is a plain bar, not glass; the chat would have to scroll under a header whose height changes with
   the connection banner.
 - The no-computer state is read from the 1.x project list's disconnected state rather than from Sesori's own state
-  (tracked in the pivot plan's `.plan/active/sesori-pivot/CLEANUP.md` while that plan is active).
+  (tracked in `.plan/active/sesori-1x-removal/CLEANUP.md`).
 - A new profile opens by itself after a failure only when the reload right after it lists the kept profile. If the
   connection drops before the bridge answers, the screen shows the failure and the kept profile appears in the
   Profiles sheet after reconnecting; adding it again from the still-open screen makes a second profile.
@@ -176,4 +176,4 @@ than deleting a real one. Two bridges signed in to the same account share a brid
   `client/app/test/features/sesori/sesori_home_screen_test.dart`,
   `client/app/integration_test/sesori_home_sim_test.dart`, `client/app/integration_test/sesori_profiles_sim_test.dart`,
   `bridge/app/test/bridge/services/sesori_setup_service_test.dart`
-- `.plan/active/sesori-pivot/TRACKER.md` rows 17, 18, 18b, 19, 20 and 22 (22c)
+- `.plan/completed/sesori-pivot/TRACKER.md` rows 17, 18, 18b, 19, 20 and 22 (22c)

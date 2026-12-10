@@ -1,8 +1,9 @@
-# Sesori pivot — 1.x cleanup ledger
+# Sesori 1.x removal — source ledger
 
 Code and contracts kept only so v1.16 apps and pre-pivot state keep working.
-Every pivot step appends what it leaves behind here. A separate plan removes
-these once few v1.16 apps remain; nothing here is removed during phase 1.
+The Sesori pivot (`.plan/completed/sesori-pivot/`) appended what each of its
+steps left behind; this plan ([PLAN.md](PLAN.md)) now owns the ledger. Work
+that finds another 1.x leftover adds it here.
 
 Each entry: what it is, where it lives, and why it is still needed.
 

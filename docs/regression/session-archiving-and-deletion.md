@@ -188,4 +188,4 @@ and remove leftover test worktrees and branches after the asserted cleanup.
   `client/module_app_ui/lib/src/features/session_detail/widgets/session_detail_loaded_view.dart`,
   `session_detail_body.dart` and `session_detail_scaffold_sections.dart`; tests `session_detail_body_test`,
   `desktop_session_detail_screen_test`, `session_detail_cubit_test`, `side_chat_cubit_test`.
-- Plans: `.plan/active/sesori-pivot/TRACKER.md` rows 25 and 30, `.plan/active/sesori-pivot/CLEANUP.md`.
+- Plans: `.plan/completed/sesori-pivot/TRACKER.md` rows 25 and 30, `.plan/active/sesori-1x-removal/CLEANUP.md`.
