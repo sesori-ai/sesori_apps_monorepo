@@ -64,23 +64,38 @@ class const DesktopTitleLineInset({super.key, required final Widget child}) exte
 /// The computer the title line shows, and how wide its name is drawn there,
 /// for the controls and for the pages that keep clear of them. The cockpit puts
 /// it above both.
-class const DesktopTitleLineScope({super.key, required final Widget child}) extends StatelessWidget {
-  /// How long the controls and the pages' clearance take to follow a new width
+class const DesktopTitleLineScope({super.key, required final Widget child}) extends StatefulWidget {
+  /// How long the controls and the pages' clearance take to follow a new name
   /// together, as the title line's status dot fades.
   static const Duration resize = Duration(milliseconds: 220);
 
   @override
+  State<DesktopTitleLineScope> createState() => _DesktopTitleLineScopeState();
+}
+
+class _DesktopTitleLineScopeState() extends State<DesktopTitleLineScope> {
+  /// The name the last build measured, to tell a new name from a new cap or
+  /// text scale.
+  String? _measuredName;
+
+  @override
   Widget build(BuildContext context) {
     final computer = _titleLineComputer(context);
-    // One animation that the controls and every page's clearance read, so a
-    // name arriving or a rename slides the toolbar rather than snapping it.
+    // A new name (one arriving, a rename, a switch) slides; a width the window's
+    // cap or the text scale changes follows at once, so a live resize never
+    // trails the window's edge.
+    final newName = _measuredName != null && _measuredName != computer.name;
+    _measuredName = computer.name;
+    // One animation that the controls and every page's clearance read, so they
+    // always move together.
     return TweenAnimationBuilder<double>(
       tween: Tween(
         end: _ComputerButton.nameWidth(context: context, name: computer.name),
       ),
-      duration: context.isReducedMotion ? Duration.zero : resize,
+      duration: newName && !context.isReducedMotion ? DesktopTitleLineScope.resize : Duration.zero,
       curve: Curves.easeOut,
-      builder: (context, nameWidth, _) => _TitleLineExtent(computer: computer, nameWidth: nameWidth, child: child),
+      builder: (context, nameWidth, _) =>
+          _TitleLineExtent(computer: computer, nameWidth: nameWidth, child: widget.child),
     );
   }
 }

@@ -258,6 +258,34 @@ void main() {
       expect(tester.getTopLeft(toolbarTitle).dx, greaterThan(tester.getRect(settingsButton).right));
     });
 
+    testWidgets("a window resize across the name's cap resizes the controls and the page at once", (tester) async {
+      final long = _computer(
+        id: "long",
+        name: "Alexandru's MacBook Pro in the upstairs studio",
+        status: BridgeRegistrationStatus.active,
+      );
+      seedComputers(computers: [local, long], targetId: long.id, localId: local.id);
+      await tester.pumpWidget(
+        app(
+          state: running,
+          child: shell(child: toolbarPage),
+        ),
+      );
+      await tester.pumpAndSettle();
+      // Capped at 16% of the 1200-point window.
+      expect(tester.getRect(computerName).width, 192);
+
+      // A live drag-resize: the controls keep up with the window's edge, frame by frame.
+      tester.view.physicalSize = const Size(700, 600) * tester.view.devicePixelRatio;
+      await tester.pump();
+      expect(tester.getRect(computerName).width, 112);
+      final clearance = DesktopTitleLineInset.clearanceOf(tester.element(toolbarTitle));
+      expect(tester.getRect(settingsButton).right, lessThanOrEqualTo(clearance));
+      expect(tester.getTopLeft(toolbarTitle).dx, greaterThanOrEqualTo(clearance));
+      await tester.pumpAndSettle();
+      expect(DesktopTitleLineInset.clearanceOf(tester.element(toolbarTitle)), clearance);
+    });
+
     testWidgets("with reduced motion, a rename resizes the controls and the page at once", (tester) async {
       tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(reduceMotion: true);
       addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);

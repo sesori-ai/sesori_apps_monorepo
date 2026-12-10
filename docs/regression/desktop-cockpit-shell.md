@@ -31,8 +31,9 @@ home's states and first run in
   another viewed computer's presence) and its name ("This computer" for the local one; "Computers" until the account's
   list names another viewed computer, never "This computer"), with a hand cursor. The name follows a switch and a
   rename, and is cut short with an ellipsis past a cap that grows with the window (100 points at the narrowest, 200 at
-  most); the tooltip and screen-reader label give the full name and status. A new width slides the controls and the
-  page's clearance together over 220 ms, at once under reduced motion. The name is measured as drawn (bold text,
+  most); the tooltip and screen-reader label give the full name and status. A new name (arriving, renamed, switched)
+  slides the controls and the page's clearance together over 220 ms, at once under reduced motion; a width the
+  window's cap or the text scale changes applies at once, so a live resize never trails the window's edge. The name is measured as drawn (bold text,
   spacing overrides) and its text scale stops at the app's Larger size, so it never clips the fixed title line. The dot's colour crossfades over 220 ms in
   place on a switch, at once under reduced motion.
 - The computer button opens a flat menu: the account's computers ("This computer" among them) and Manage computers,
@@ -190,7 +191,7 @@ L2 automated coverage:
 
 - Title line (`desktop_cockpit_shell_test`): the computer button naming the viewed computer on the line and in its
   tooltip, This computer with its bridge status, the name following a switch and a rename with the page's toolbar
-  moving past it on a shared slide (at once under reduced motion), bold text measured as drawn, a large text scale
+  moving past it on a shared slide (at once under reduced motion), a window resize across the cap applying at once, bold text measured as drawn, a large text scale
   stopping at Larger with no clipping, a long name cut short with an ellipsis in the narrowest window clear of Settings and the page, no claim before the list names another, the dot crossfading (at once under reduced motion), the menu
   switching computers above the bridge controls and naming this computer, the lone computer's bridge controls alone,
   Bridge and Settings opening without replacing the page, Settings naming its shortcut, the macOS corner's
