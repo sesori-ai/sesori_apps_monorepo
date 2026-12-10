@@ -2,8 +2,8 @@ import "package:freezed_annotation/freezed_annotation.dart";
 
 import "../../repositories/models/pull_request_merge_outcome.dart";
 import "../../repositories/models/pull_request_readiness_grant.dart";
+import "../../repositories/models/pull_request_readiness_hold.dart";
 import "../../repositories/models/pull_request_snapshot.dart";
-import "pull_request_readiness_hold.dart";
 
 part "pull_request_merge_state.freezed.dart";
 
@@ -38,7 +38,7 @@ sealed class PullRequestMergeState with _$PullRequestMergeState {
     /// and only a later quiet report may add it back.
     required bool restoreAfterReport,
 
-    /// While set, readiness is never added automatically.
+    /// Readiness is never added automatically at a head the hold covers.
     required PullRequestReadinessHold? hold,
   }) = _PullRequestMergeState;
 

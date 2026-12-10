@@ -3,10 +3,10 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart" show Log;
 import "../models/pull_request_target.dart";
 import "../repositories/models/pull_request_merge_outcome.dart";
 import "../repositories/models/pull_request_readiness_grant.dart";
+import "../repositories/models/pull_request_readiness_hold.dart";
 import "../repositories/models/pull_request_snapshot.dart";
 import "../repositories/pull_request_action_repository.dart";
 import "models/pull_request_merge_state.dart";
-import "models/pull_request_readiness_hold.dart";
 import "models/pull_request_watch_results.dart";
 import "pull_request_readiness_calculator.dart";
 

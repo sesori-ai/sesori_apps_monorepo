@@ -1196,8 +1196,7 @@ void main() {
       await h.service.setReady(sessionId: "s1", target: target, ready: false);
       expect(h.snapshots.fetches.length, fetchesBefore, reason: "no full fetch before the label comes off");
       expect(h.actions.calls, ["remove label"]);
-      expect(h.store.sessionRecords["s1"]?.values.single["readinessHeldAtHead"], isNull);
-      expect(h.store.sessionRecords["s1"]?.values.single["readinessHoldUnbound"], isTrue);
+      expect(h.store.sessionRecords["s1"]?.values.single["readinessHold"], {"kind": "unbound"});
 
       // head-2 was pushed before the unmark; the recovery poll binds the hold to it.
       h.snapshots.enqueue(passing.copyWith(headSha: "head-2"));
@@ -1205,8 +1204,7 @@ void main() {
       await h.poll(after: const Duration(minutes: 2));
       await h.poll(after: const Duration(minutes: 30));
       expect(h.actions.calls, ["remove label"]);
-      expect(h.store.sessionRecords["s1"]?.values.single["readinessHeldAtHead"], "head-2");
-      expect(h.store.sessionRecords["s1"]?.values.single["readinessHoldUnbound"], isFalse);
+      expect(h.store.sessionRecords["s1"]?.values.single["readinessHold"], {"kind": "atHead", "sha": "head-2"});
 
       h.snapshots.enqueue(passing.copyWith(headSha: "head-3"));
       await h.poll();
@@ -1229,12 +1227,11 @@ void main() {
     test("an unmark's hold survives a restart, so an auto-merge PR is neither labelled nor merged", () async {
       await h.watch(sessionId: "s1", autoMerge: true);
       await h.service.setReady(sessionId: "s1", target: target, ready: false);
-      expect(h.store.sessionRecords["s1"]?.values.single["readinessHeldAtHead"], "head-1");
+      expect(h.store.sessionRecords["s1"]?.values.single["readinessHold"], {"kind": "atHead", "sha": "head-1"});
 
       h.service = h.build();
       await h.service.resume();
-      await h.poll();
-      await h.poll(after: const Duration(minutes: 2));
+      await settle(snapshot: passing);
       await h.poll(after: const Duration(minutes: 30));
       expect(h.actions.calls, ["remove label"]);
 
@@ -1242,6 +1239,20 @@ void main() {
       await h.poll();
       await h.poll(after: const Duration(minutes: 2));
       expect(h.actions.calls, ["remove label", "add label", "merge head-2"]);
+    });
+
+    test("a restart after the hold reached only one of two watches keeps the hold", () async {
+      await h.watch(sessionId: "s1", autoMerge: true);
+      await h.watch(sessionId: "s2", autoMerge: true);
+      await h.service.setReady(sessionId: "s1", target: target, ready: false);
+      // The bridge stopped before the second watch's record was saved.
+      h.store.sessionRecords["s2"]?.values.single.remove("readinessHold");
+
+      h.service = h.build();
+      await h.service.resume();
+      await settle(snapshot: passing);
+      await h.poll(after: const Duration(minutes: 30));
+      expect(h.actions.calls, ["remove label"]);
     });
 
     test("an unmark with a ready-label retry pending and auto-merge on neither labels nor merges", () async {

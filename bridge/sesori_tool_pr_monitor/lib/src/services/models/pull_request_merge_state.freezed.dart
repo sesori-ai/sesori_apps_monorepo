@@ -26,7 +26,7 @@ mixin _$PullRequestMergeState {
 /// activity, readiness waits for the agent's own judgment.
  bool get resetPending;/// The ready label was just withdrawn: the report saying so goes first,
 /// and only a later quiet report may add it back.
- bool get restoreAfterReport;/// While set, readiness is never added automatically.
+ bool get restoreAfterReport;/// Readiness is never added automatically at a head the hold covers.
  PullRequestReadinessHold? get hold;
 /// Create a copy of PullRequestMergeState
 /// with the given fields replaced by the non-null parameter values.
@@ -147,7 +147,7 @@ class _PullRequestMergeState implements PullRequestMergeState {
 /// The ready label was just withdrawn: the report saying so goes first,
 /// and only a later quiet report may add it back.
 @override final  bool restoreAfterReport;
-/// While set, readiness is never added automatically.
+/// Readiness is never added automatically at a head the hold covers.
 @override final  PullRequestReadinessHold? hold;
 
 /// Create a copy of PullRequestMergeState

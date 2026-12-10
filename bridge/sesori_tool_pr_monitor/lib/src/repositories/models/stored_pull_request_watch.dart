@@ -4,6 +4,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "pull_request_auto_merge_source.dart";
 import "pull_request_baseline.dart";
 import "pull_request_readiness_grant.dart";
+import "pull_request_readiness_hold.dart";
 
 part "stored_pull_request_watch.freezed.dart";
 part "stored_pull_request_watch.g.dart";
@@ -43,15 +44,9 @@ sealed class StoredPullRequestWatch with _$StoredPullRequestWatch {
     /// holds the same one.
     required PullRequestReadinessGrant? readinessGrant,
 
-    /// The head at which `unmark_pr_ready` holds the PR's readiness off, as
-    /// of its last poll; every watch of the PR holds the same one. Watches
-    /// saved before the field have no hold.
-    required String? readinessHeldAtHead,
-
-    /// An unmark holds readiness off at whatever head the next poll sees,
-    /// because reading the head at unmark failed; [readinessHeldAtHead] is
-    /// null meanwhile.
-    @JsonKey(defaultValue: false) required bool readinessHoldUnbound,
+    /// The `unmark_pr_ready` hold as of the PR's last poll; every watch of
+    /// the PR holds the same one.
+    required PullRequestReadinessHold? readinessHold,
   }) = _StoredPullRequestWatch;
 
   factory fromJson(Map<String, dynamic> json) => _$StoredPullRequestWatchFromJson(json);

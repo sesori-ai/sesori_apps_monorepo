@@ -12,11 +12,37 @@ part of 'pull_request_readiness_hold.dart';
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
+PullRequestReadinessHold _$PullRequestReadinessHoldFromJson(
+  Map<String, dynamic> json
+) {
+        switch (json['kind']) {
+                  case 'unbound':
+          return PullRequestReadinessHoldUnbound.fromJson(
+            json
+          );
+                case 'atHead':
+          return PullRequestReadinessHoldAtHead.fromJson(
+            json
+          );
+        
+          default:
+            throw CheckedFromJsonException(
+  json,
+  'kind',
+  'PullRequestReadinessHold',
+  'Invalid union type "${json['kind']}"!'
+);
+        }
+      
+}
+
 /// @nodoc
 mixin _$PullRequestReadinessHold {
 
 
 
+  /// Serializes this PullRequestReadinessHold to a JSON map.
+  Map<String, dynamic> toJson();
 
 
 @override
@@ -24,7 +50,7 @@ bool operator ==(Object other) {
     return identical(this, other) || (other.runtimeType == runtimeType&&other is PullRequestReadinessHold);
 }
 
-
+@JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode => runtimeType.hashCode;
 
@@ -44,23 +70,30 @@ $PullRequestReadinessHoldCopyWith(PullRequestReadinessHold _, $Res Function(Pull
 
 
 /// @nodoc
-
+@JsonSerializable()
 
 class PullRequestReadinessHoldUnbound implements PullRequestReadinessHold {
-  const PullRequestReadinessHoldUnbound();
-  
+  const PullRequestReadinessHoldUnbound({ String? $type}): $type = $type ?? 'unbound';
+  factory PullRequestReadinessHoldUnbound.fromJson(Map<String, dynamic> json) => _$PullRequestReadinessHoldUnboundFromJson(json);
 
 
 
+@JsonKey(name: 'kind')
+final String $type;
 
 
+
+@override
+Map<String, dynamic> toJson() {
+  return _$PullRequestReadinessHoldUnboundToJson(this, );
+}
 
 @override
 bool operator ==(Object other) {
     return identical(this, other) || (other.runtimeType == runtimeType&&other is PullRequestReadinessHoldUnbound);
 }
 
-
+@JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode => runtimeType.hashCode;
 
@@ -76,13 +109,17 @@ String toString() {
 
 
 /// @nodoc
-
+@JsonSerializable()
 
 class PullRequestReadinessHoldAtHead implements PullRequestReadinessHold {
-  const PullRequestReadinessHoldAtHead({required this.sha});
-  
+  const PullRequestReadinessHoldAtHead({required this.sha,  String? $type}): $type = $type ?? 'atHead';
+  factory PullRequestReadinessHoldAtHead.fromJson(Map<String, dynamic> json) => _$PullRequestReadinessHoldAtHeadFromJson(json);
 
  final  String sha;
+
+@JsonKey(name: 'kind')
+final String $type;
+
 
 /// Create a copy of PullRequestReadinessHold
 /// with the given fields replaced by the non-null parameter values.
@@ -90,14 +127,17 @@ class PullRequestReadinessHoldAtHead implements PullRequestReadinessHold {
 @pragma('vm:prefer-inline')
 $PullRequestReadinessHoldAtHeadCopyWith<PullRequestReadinessHoldAtHead> get copyWith => _$PullRequestReadinessHoldAtHeadCopyWithImpl<PullRequestReadinessHoldAtHead>(this, _$identity);
 
-
+@override
+Map<String, dynamic> toJson() {
+  return _$PullRequestReadinessHoldAtHeadToJson(this, );
+}
 
 @override
 bool operator ==(Object other) {
     return identical(this, other) || (other.runtimeType == runtimeType&&other is PullRequestReadinessHoldAtHead&&(identical(other.sha, sha) || other.sha == sha));
 }
 
-
+@JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
     return Object.hash(runtimeType,sha);

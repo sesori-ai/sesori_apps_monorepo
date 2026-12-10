@@ -31,8 +31,11 @@ _StoredPullRequestWatch _$StoredPullRequestWatchFromJson(Map json) => _StoredPul
       : PullRequestReadinessGrant.fromJson(
           Map<String, dynamic>.from(json['readinessGrant'] as Map),
         ),
-  readinessHeldAtHead: json['readinessHeldAtHead'] as String?,
-  readinessHoldUnbound: json['readinessHoldUnbound'] as bool? ?? false,
+  readinessHold: json['readinessHold'] == null
+      ? null
+      : PullRequestReadinessHold.fromJson(
+          Map<String, dynamic>.from(json['readinessHold'] as Map),
+        ),
 );
 
 Map<String, dynamic> _$StoredPullRequestWatchToJson(
@@ -49,8 +52,7 @@ Map<String, dynamic> _$StoredPullRequestWatchToJson(
   'lastReportAt': instance.lastReportAt.toIso8601String(),
   'status': instance.status.toJson(),
   'readinessGrant': ?instance.readinessGrant?.toJson(),
-  'readinessHeldAtHead': ?instance.readinessHeldAtHead,
-  'readinessHoldUnbound': instance.readinessHoldUnbound,
+  'readinessHold': ?instance.readinessHold?.toJson(),
 };
 
 const _$PullRequestAutoMergeSourceEnumMap = {
