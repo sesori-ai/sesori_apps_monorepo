@@ -186,13 +186,16 @@ class LearningRepository({
   /// Whether [profileId] was given the PR format skill, which it keeps even
   /// once the skill is edited or deleted.
   bool prFormatSkillSeeded({required String profileId}) =>
+      _folderNamePattern.hasMatch(profileId) &&
       _files.entityType(path: _prFormatSeededPath(profileId: profileId)) != FileSystemEntityType.notFound;
 
   /// Records that [profileId] was given the PR format skill.
-  Future<void> markPrFormatSkillSeeded({required String profileId}) => _replaceFile(
-    path: _prFormatSeededPath(profileId: profileId),
-    bytes: const [],
-  );
+  Future<void> markPrFormatSkillSeeded({required String profileId}) async {
+    await _replaceFile(
+      path: _prFormatSeededPath(profileId: profileId),
+      bytes: const [],
+    );
+  }
 
   /// An id for a new skill of [profileId] named [name], unused in it: [name]
   /// in lowercase words joined by hyphens, numbered when taken.
@@ -275,8 +278,10 @@ class LearningRepository({
     return p.join(_directoryOf(profileId: member.profileId), "instructions", "$fileName.md");
   }
 
-  String _prFormatSeededPath({required String profileId}) =>
-      p.join(_directoryOf(profileId: profileId), _prFormatSeededFileName);
+  String _prFormatSeededPath({required String profileId}) {
+    if (!_folderNamePattern.hasMatch(profileId)) throw ArgumentError.value(profileId, "profileId", "Not a profile id");
+    return p.join(_directoryOf(profileId: profileId), _prFormatSeededFileName);
+  }
 
   String _skillsDirectory({required String profileId}) {
     if (!_folderNamePattern.hasMatch(profileId)) throw ArgumentError.value(profileId, "profileId", "Not a profile id");

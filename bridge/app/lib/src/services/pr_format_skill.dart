@@ -28,5 +28,6 @@ Use this whenever you open or retitle a pull request. A repo's own AGENTS.md or 
 ## Screenshots
 
 When a PR changes what users see, show it: before/after screenshots for layout, a short recording for flows. Use
-fixture or dev data only, and follow the repo's own image-hosting rule.
+fixture or dev data only, with no secrets, tokens or private user content in the capture, and follow the repo's own
+image-hosting rule.
 """;
