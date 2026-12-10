@@ -4927,13 +4927,13 @@ abstract class AppLocalizations {
   /// Headline line of the onboarding 'Why is this needed?' sheet, explaining that the AI model runs on the developer's own machine.
   ///
   /// In en, this message translates to:
-  /// **'Your LLM of choice runs on your computer.'**
+  /// **'Your AI agents run on your computer.'**
   String get projectsOnboardingWhyLede;
 
   /// Supporting line under the 'Why is this needed?' headline, explaining the Bridge's role.
   ///
   /// In en, this message translates to:
-  /// **'The Bridge securely connects it to Sesori on your phone. It comes with Sesori Desktop, or you can install it from the terminal.'**
+  /// **'The Bridge securely connects them to Sesori on your phone. It comes with Sesori Desktop, or you can install it from the terminal.'**
   String get projectsOnboardingWhyBody;
 
   /// Title of the 'secure access' reassurance row in the 'Why is this needed?' sheet.
@@ -4945,7 +4945,7 @@ abstract class AppLocalizations {
   /// Subtitle of the 'secure access' reassurance row.
   ///
   /// In en, this message translates to:
-  /// **'Your sessions are end-to-end encrypted.'**
+  /// **'Your chats are end-to-end encrypted.'**
   String get projectsOnboardingWhySecureSubtitle;
 
   /// Title of the 'connect from anywhere' reassurance row in the 'Why is this needed?' sheet.
@@ -4969,7 +4969,7 @@ abstract class AppLocalizations {
   /// Subtitle of the 'get notified' reassurance row.
   ///
   /// In en, this message translates to:
-  /// **'Know when a session needs you.'**
+  /// **'Know when an agent needs you.'**
   String get projectsOnboardingWhyNotifiedSubtitle;
 
   /// Section header above the FAQ list in the 'Why is this needed?' sheet.
@@ -4987,31 +4987,31 @@ abstract class AppLocalizations {
   /// DRAFT copy pending final wording. Answer to the 'connect directly' FAQ question.
   ///
   /// In en, this message translates to:
-  /// **'Your AI assistant runs on your computer, not our servers. The Bridge is the secure link that lets your phone reach it from anywhere.'**
+  /// **'Sesori and its agents run on your computer, not our servers. The Bridge is the secure link that lets your phone reach them from anywhere.'**
   String get projectsOnboardingWhyFaqDirectAnswer;
 
   /// FAQ question about whether the developer's computer must stay powered on.
   ///
   /// In en, this message translates to:
-  /// **'Does my PC stay on?'**
+  /// **'Does my computer stay on?'**
   String get projectsOnboardingWhyFaqPcOnQuestion;
 
   /// DRAFT copy pending final wording. Answer to the 'does my PC stay on' FAQ question.
   ///
   /// In en, this message translates to:
-  /// **'Your computer needs to be on and running Sesori for live sessions. You can start or stop it whenever you like.'**
+  /// **'Your computer needs to be on and running Sesori for your agents to keep working. You can start or stop it whenever you like.'**
   String get projectsOnboardingWhyFaqPcOnAnswer;
 
   /// FAQ question about whether Sesori can read the developer's session data.
   ///
   /// In en, this message translates to:
-  /// **'Can Sesori read my sessions?'**
+  /// **'Can Sesori\'s servers read my chats?'**
   String get projectsOnboardingWhyFaqReadQuestion;
 
   /// DRAFT copy pending final wording. Answer to the 'can Sesori read my sessions' FAQ question.
   ///
   /// In en, this message translates to:
-  /// **'No. Everything between your phone and computer is end-to-end encrypted — the relay only passes along sealed data it can\'t read.'**
+  /// **'No. Your chats between phone and computer are end-to-end encrypted: the relay only passes along sealed data it can\'t read. Your AI tool\'s provider sees what your agents send it.'**
   String get projectsOnboardingWhyFaqReadAnswer;
 
   /// No description provided for @harnessManagementRefreshSetupDescription.

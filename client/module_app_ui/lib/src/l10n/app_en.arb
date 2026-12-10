@@ -2100,11 +2100,11 @@
   "@sessionDetailEditBannerLeftOut": {"description": "Line of the edit banner counting the edited message's attachments the computer could no longer provide.", "placeholders": {"count": {"type": "int"}}},
   "sessionDetailMessageCopied": "Copied to clipboard",
   "@sessionDetailMessageCopied": {"description": "Confirmation shown after Copy in a transcript message's menu copied the message, or the text selected in it."},
-  "projectsOnboardingWhyLede": "Your LLM of choice runs on your computer.",
+  "projectsOnboardingWhyLede": "Your AI agents run on your computer.",
   "@projectsOnboardingWhyLede": {
     "description": "Headline line of the onboarding 'Why is this needed?' sheet, explaining that the AI model runs on the developer's own machine."
   },
-  "projectsOnboardingWhyBody": "The Bridge securely connects it to Sesori on your phone. It comes with Sesori Desktop, or you can install it from the terminal.",
+  "projectsOnboardingWhyBody": "The Bridge securely connects them to Sesori on your phone. It comes with Sesori Desktop, or you can install it from the terminal.",
   "@projectsOnboardingWhyBody": {
     "description": "Supporting line under the 'Why is this needed?' headline, explaining the Bridge's role."
   },
@@ -2112,7 +2112,7 @@
   "@projectsOnboardingWhySecureTitle": {
     "description": "Title of the 'secure access' reassurance row in the 'Why is this needed?' sheet."
   },
-  "projectsOnboardingWhySecureSubtitle": "Your sessions are end-to-end encrypted.",
+  "projectsOnboardingWhySecureSubtitle": "Your chats are end-to-end encrypted.",
   "@projectsOnboardingWhySecureSubtitle": {
     "description": "Subtitle of the 'secure access' reassurance row."
   },
@@ -2128,7 +2128,7 @@
   "@projectsOnboardingWhyNotifiedTitle": {
     "description": "Title of the 'get notified' reassurance row in the 'Why is this needed?' sheet."
   },
-  "projectsOnboardingWhyNotifiedSubtitle": "Know when a session needs you.",
+  "projectsOnboardingWhyNotifiedSubtitle": "Know when an agent needs you.",
   "@projectsOnboardingWhyNotifiedSubtitle": {
     "description": "Subtitle of the 'get notified' reassurance row."
   },
@@ -2140,23 +2140,23 @@
   "@projectsOnboardingWhyFaqDirectQuestion": {
     "description": "FAQ question about why the phone cannot reach the computer without the Bridge."
   },
-  "projectsOnboardingWhyFaqDirectAnswer": "Your AI assistant runs on your computer, not our servers. The Bridge is the secure link that lets your phone reach it from anywhere.",
+  "projectsOnboardingWhyFaqDirectAnswer": "Sesori and its agents run on your computer, not our servers. The Bridge is the secure link that lets your phone reach them from anywhere.",
   "@projectsOnboardingWhyFaqDirectAnswer": {
     "description": "DRAFT copy pending final wording. Answer to the 'connect directly' FAQ question."
   },
-  "projectsOnboardingWhyFaqPcOnQuestion": "Does my PC stay on?",
+  "projectsOnboardingWhyFaqPcOnQuestion": "Does my computer stay on?",
   "@projectsOnboardingWhyFaqPcOnQuestion": {
     "description": "FAQ question about whether the developer's computer must stay powered on."
   },
-  "projectsOnboardingWhyFaqPcOnAnswer": "Your computer needs to be on and running Sesori for live sessions. You can start or stop it whenever you like.",
+  "projectsOnboardingWhyFaqPcOnAnswer": "Your computer needs to be on and running Sesori for your agents to keep working. You can start or stop it whenever you like.",
   "@projectsOnboardingWhyFaqPcOnAnswer": {
     "description": "DRAFT copy pending final wording. Answer to the 'does my PC stay on' FAQ question."
   },
-  "projectsOnboardingWhyFaqReadQuestion": "Can Sesori read my sessions?",
+  "projectsOnboardingWhyFaqReadQuestion": "Can Sesori's servers read my chats?",
   "@projectsOnboardingWhyFaqReadQuestion": {
     "description": "FAQ question about whether Sesori can read the developer's session data."
   },
-  "projectsOnboardingWhyFaqReadAnswer": "No. Everything between your phone and computer is end-to-end encrypted — the relay only passes along sealed data it can't read.",
+  "projectsOnboardingWhyFaqReadAnswer": "No. Your chats between phone and computer are end-to-end encrypted: the relay only passes along sealed data it can't read. Your AI tool's provider sees what your agents send it.",
   "@projectsOnboardingWhyFaqReadAnswer": {
     "description": "DRAFT copy pending final wording. Answer to the 'can Sesori read my sessions' FAQ question."
   },
