@@ -49,7 +49,7 @@ class const HermesPluginDescriptor({
   static const String minVersion = "0.20.0";
 
   /// Latest stable Hermes Agent release targeted by this plugin.
-  static const String targetVersion = "0.23.6";
+  static const String targetVersion = "1.0.0";
 
   /// Oldest Hermes Agent release that scopes each ACP session's MCP servers
   /// to that session (0.22.1) and rebinds them when a load sends a changed

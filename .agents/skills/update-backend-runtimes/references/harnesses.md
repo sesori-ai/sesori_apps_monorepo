@@ -441,8 +441,10 @@ concrete problem can justify a documented temporary hold with a resolution path.
   profile's own servers
   ([hermes-agent#143502](https://github.com/NousResearch/hermes-agent/issues/143502)).
   On each refresh, check whether the target release contains the fix
-  ([hermes-agent#166305](https://github.com/NousResearch/hermes-agent/pull/166305), or
-  any later PR that closes #143502). If it does, verify live that a session given
+  ([hermes-agent#166305](https://github.com/NousResearch/hermes-agent/pull/166305), the
+  competing [#154438](https://github.com/NousResearch/hermes-agent/pull/154438) and
+  [#167455](https://github.com/NousResearch/hermes-agent/pull/167455), or any later PR
+  that closes #143502; none is in 1.0.0, checked 2026-12-10). If it does, verify live that a session given
   Sesori's server still calls a `config.yaml` server's tool and an enabled Agent
   Plugin's `mcp.json` server's tool, then set
   `HermesPluginDescriptor.sessionMcpKeepsProfileServersVersion` to the first release
