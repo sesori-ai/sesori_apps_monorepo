@@ -107,7 +107,7 @@ class const PermissionModal({
     final description = MarkdownBody(
       data: permission.description,
       selectable: true,
-      onTapLink: buildMarkdownLinkTapHandler(openExternalLink: openExternalLink),
+      onTapLink: buildMarkdownLinkTapHandler(context: context, openExternalLink: openExternalLink),
       builders: {
         "pre": _WrappingCodeBlockBuilder(padding: prego.spacing.md),
         PermissionFieldChangeBuilder.tag: PermissionFieldChangeBuilder(),

@@ -6,21 +6,34 @@ import "package:material_ui/material_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:theme_prego/module_prego.dart";
 
+import "../extensions/build_context_x.dart";
 import "../platform/external_link_opener.dart";
 import "chat_link.dart";
 import "code_block.dart";
 
 /// Creates a [MarkdownBody.onTapLink] handler backed by product-owned link
-/// policy.
-MarkdownTapLinkCallback buildMarkdownLinkTapHandler({required ExternalLinkOpener openExternalLink}) {
+/// policy. A tap on a link the policy won't open still answers, with an alert.
+MarkdownTapLinkCallback buildMarkdownLinkTapHandler({
+  required BuildContext context,
+  required ExternalLinkOpener openExternalLink,
+}) {
   // ignore: no_slop_linter/prefer_required_named_parameters, callback signature is defined by MarkdownBody.onTapLink
   return (String text, String? href, String title) {
-    if (href == null) return;
-    final uri = Uri.tryParse(href);
-    if (uri == null || !isAllowedExternalLinkUri(uri: uri)) return;
+    final uri = Uri.tryParse(href ?? "");
+    if (uri == null || !isAllowedExternalLinkUri(uri: uri)) {
+      _showLinkCantOpen(context: context);
+      return;
+    }
     unawaited(openExternalLink(url: uri, mode: UrlLaunchMode.externalApp).then<void>((_) {}));
   };
 }
+
+/// Answers a tap on a link the app won't open.
+void _showLinkCantOpen({required BuildContext context}) => PregoPopupAlertPresenter.of(context).show(
+  title: context.loc.sesoriLinkCantOpen,
+  content: const PregoPopupAlertContent(),
+  variant: PregoPopupAlertsNotificationsVariant.error,
+);
 
 /// One line of Markdown as plain text: without a leading list or heading
 /// marker, with links as their text, and without bold or code marks.

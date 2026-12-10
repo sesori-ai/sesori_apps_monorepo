@@ -34,7 +34,7 @@ class const SesoriQuestionsView({
   Widget build(BuildContext context) {
     final state = context.watch<InboxCubit>().state;
     return QuestionPageLinks(
-      onTapLink: buildMarkdownLinkTapHandler(openExternalLink: openExternalLink),
+      onTapLink: buildMarkdownLinkTapHandler(context: context, openExternalLink: openExternalLink),
       child: _InboxTab(
         title: showsHeading ? context.loc.sesoriTabQuestions : null,
         openCount: switch (state) {
@@ -735,18 +735,7 @@ class _SesoriTodoDetailState() extends State<SesoriTodoDetail> {
     };
     final secondaryStyle = prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary);
     return QuestionPageLinks(
-      onTapLink: (text, href, title) {
-        final uri = Uri.tryParse(href ?? "");
-        if (uri != null && isAllowedExternalLinkUri(uri: uri)) {
-          return buildMarkdownLinkTapHandler(openExternalLink: widget.openExternalLink)(text, href, title);
-        }
-        // A tap on a link the app won't open still answers.
-        PregoPopupAlertPresenter.of(context).show(
-          title: loc.sesoriLinkCantOpen,
-          content: const PregoPopupAlertContent(),
-          variant: PregoPopupAlertsNotificationsVariant.error,
-        );
-      },
+      onTapLink: buildMarkdownLinkTapHandler(context: context, openExternalLink: widget.openExternalLink),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, 0, PregoSpacing.xl, PregoSpacing.xl),
         child: Column(

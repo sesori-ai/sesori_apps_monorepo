@@ -431,7 +431,10 @@ class _QuestionModalState() extends State<QuestionModal> {
                             MarkdownBody(
                               data: info.question,
                               selectable: true,
-                              onTapLink: buildMarkdownLinkTapHandler(openExternalLink: widget.openExternalLink),
+                              onTapLink: buildMarkdownLinkTapHandler(
+                                context: context,
+                                openExternalLink: widget.openExternalLink,
+                              ),
                               styleSheet: buildSessionMarkdownStyleSheet(
                                 prego: prego,
                                 paragraphStyle: prego.textTheme.textSm.medium,

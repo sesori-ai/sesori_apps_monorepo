@@ -139,7 +139,7 @@ class _LoginScreenBodyState() extends State<_LoginScreenBody> {
   void _handleAgreementLinkTap(String text, String? href, String title) {
     final document = href == null ? null : LegalLinks.documentFor(href);
     if (document == null) {
-      buildMarkdownLinkTapHandler(openExternalLink: openExternalLink)(text, href, title);
+      buildMarkdownLinkTapHandler(context: context, openExternalLink: openExternalLink)(text, href, title);
       return;
     }
     unawaited(showLegalDocumentSheet(context, document: document));

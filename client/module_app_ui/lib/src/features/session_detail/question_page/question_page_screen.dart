@@ -102,9 +102,12 @@ Future<void> showInboxQuestionPage({
   context: context,
   content: ({required close, required leave}) => BlocProvider(
     create: (_) => createCubit(),
-    child: QuestionPageLinks(
-      onTapLink: buildMarkdownLinkTapHandler(openExternalLink: openExternalLink),
-      child: QuestionPageScreen(title: title, source: source, onClose: close, onSettledHere: leave),
+    // The route's own context, so a blocked link's alert shows over the page.
+    child: Builder(
+      builder: (context) => QuestionPageLinks(
+        onTapLink: buildMarkdownLinkTapHandler(context: context, openExternalLink: openExternalLink),
+        child: QuestionPageScreen(title: title, source: source, onClose: close, onSettledHere: leave),
+      ),
     ),
   ),
 );
