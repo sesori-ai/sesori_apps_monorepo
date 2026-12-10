@@ -354,17 +354,17 @@ void main() {
         .thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
     final cubit = create();
     await editing(cubit);
-    await cubit.dismiss(note: null);
+    await cubit.reject(note: null);
     expect(
       (cubit.state as PageEditing).feedback,
-      isA<PageFeedbackFailed>().having((f) => f.action, "action", PageAction.dismiss),
+      isA<PageFeedbackFailed>().having((f) => f.action, "action", PageAction.reject),
     );
     expect(reportedEvents(), 0);
 
     when(() => repository.rejectQuestion(requestId: page.id, sessionId: "owner"))
         .thenAnswer((_) async => ApiResponse.success(null));
-    await cubit.dismiss(note: null);
-    expect(cubit.state, isA<PageSettledHere>().having((s) => s.action, "action", PageAction.dismiss));
+    await cubit.reject(note: null);
+    expect(cubit.state, isA<PageSettledHere>().having((s) => s.action, "action", PageAction.reject));
     expect(drafts.get(requestId: page.id), isNull);
     expect(reportedEvents(), 1);
   });
@@ -377,7 +377,7 @@ void main() {
     lookupAnswers(const PageLookupResponse.dismissed(page: page));
     final states = <PendingPageState>[];
     final sub = cubit.stream.listen(states.add);
-    await cubit.dismiss(note: null);
+    await cubit.reject(note: null);
     await Future<void>.delayed(Duration.zero);
     await sub.cancel();
     expect(states, [isA<PageSubmitting>(), isA<PageReadOnly>()]);
@@ -415,7 +415,7 @@ void main() {
         () => repository.rejectQuestion(requestId: page.id, sessionId: "owner"),
       ).thenAnswer((_) async => ApiResponse.error(archived));
 
-      expect(await act(action: (cubit) => cubit.dismiss(note: null)), [isA<PageSubmitting>(), isA<PageMissing>()]);
+      expect(await act(action: (cubit) => cubit.reject(note: null)), [isA<PageSubmitting>(), isA<PageMissing>()]);
     });
   });
 
@@ -607,9 +607,9 @@ void main() {
       final cubit = createNoted();
       await editing(cubit);
       expect(cubit.takesRejectNote, isTrue);
-      await cubit.dismiss(note: "Not now");
+      await cubit.reject(note: "Not now");
       expect(source.notes, ["Not now"]);
-      expect(cubit.state, isA<PageSettledHere>().having((s) => s.action, "action", PageAction.dismiss));
+      expect(cubit.state, isA<PageSettledHere>().having((s) => s.action, "action", PageAction.reject));
     });
 
     test("one already settled elsewhere looks the page up to show how", () async {
@@ -617,7 +617,7 @@ void main() {
       final cubit = createNoted();
       await editing(cubit);
       source.response = const QuestionPageLookup.withdrawn(page: page, reason: "Stale");
-      await cubit.dismiss(note: null);
+      await cubit.reject(note: null);
       expect((cubit.state as PageReadOnly).reason, isA<PageWithdrawn>());
     });
 
@@ -628,7 +628,7 @@ void main() {
         final cubit = createNoted();
         await editing(cubit);
         source.lookupFailure = ApiError.generic();
-        await cubit.dismiss(note: null);
+        await cubit.reject(note: null);
         expect((cubit.state as PageReadOnly).reason, isA<PageClosedElsewhere>());
 
         source.lookupFailure = null;
@@ -649,7 +649,7 @@ void main() {
       await editing(cubit);
       cubit.setChoice(questionId: "plan", optionId: "b");
       source.response = QuestionPageLookup.pending(page: _revised);
-      await cubit.dismiss(note: "Not now");
+      await cubit.reject(note: "Not now");
       final state = cubit.state as PageEditing;
       expect(state.page.title, "Revised");
       expect(state.feedback, isA<PageFeedbackChanged>());
@@ -660,7 +660,7 @@ void main() {
       source.outcome = const PageSubmitResult.invalid(questionIds: []);
       final cubit = createNoted();
       await editing(cubit);
-      await cubit.dismiss(note: null);
+      await cubit.reject(note: null);
       expect((cubit.state as PageEditing).feedback, isA<PageFeedbackUnknownResult>());
     });
 
@@ -669,7 +669,7 @@ void main() {
       final cubit = createNoted();
       await editing(cubit);
       cubit.setChoice(questionId: "plan", optionId: "b");
-      await cubit.dismiss(note: null);
+      await cubit.reject(note: null);
       final state = cubit.state as PageEditing;
       expect(state.feedback, isA<PageFeedbackUnknownResult>());
       expect(state.draft.answers["plan"]?.value, const PageChoiceAnswer(optionId: "b"));
@@ -681,13 +681,13 @@ void main() {
       final cubit = createNoted();
       await editing(cubit);
       source.response = QuestionPageLookup.pending(page: _revised);
-      await cubit.dismiss(note: "Not now");
+      await cubit.reject(note: "Not now");
       final state = cubit.state as PageEditing;
       expect(state.page.title, "Revised");
       expect(
         state.feedback,
         isA<PageFeedbackFailed>()
-            .having((f) => f.action, "action", PageAction.dismiss)
+            .having((f) => f.action, "action", PageAction.reject)
             .having((f) => f.pageChanged, "pageChanged", isTrue),
       );
     });
@@ -741,7 +741,7 @@ class _FakeNotedSource() implements DismissibleQuestionPageSource {
       const PageSubmitResult.accepted();
 
   @override
-  Future<PageSubmitResult> dismiss({required PendingPage page, required String? note}) async {
+  Future<PageSubmitResult> reject({required PendingPage page, required String? note}) async {
     notes.add(note);
     if (failure case final error?) throw error;
     return outcome;

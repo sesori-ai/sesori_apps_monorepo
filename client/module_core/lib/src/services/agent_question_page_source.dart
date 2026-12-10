@@ -55,7 +55,7 @@ class AgentQuestionPageSource({
   bool get takesRejectNote => false;
 
   @override
-  Future<PageSubmitResult> dismiss({required PendingPage page, required String? note}) async {
+  Future<PageSubmitResult> reject({required PendingPage page, required String? note}) async {
     await _service.dismiss(page: page);
     return const PageSubmitResult.accepted();
   }

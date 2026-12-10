@@ -3920,13 +3920,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get questionPageActions => 'Page actions';
 
   @override
-  String get questionPageDismiss => 'Reject page';
+  String get questionPageReject => 'Reject page';
 
   @override
-  String get questionPageDismissConfirmTitle => 'Reject without sending your answers?';
+  String get questionPageRejectConfirmTitle => 'Reject without sending your answers?';
 
   @override
-  String get questionPageDismissConfirmAction => 'Reject';
+  String get questionPageRejectConfirmAction => 'Reject';
 
   @override
   String get questionPageRejectTitle => 'Reject this page?';
@@ -3954,7 +3954,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get questionPageDismissConfirmCancel => 'Cancel';
+  String get questionPageRejectConfirmCancel => 'Cancel';
 
   @override
   String questionPageSource(String source) {
@@ -4013,7 +4013,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get questionPageClosedElsewhere => 'Closed on another device';
 
   @override
-  String get questionPageDismissed => 'Rejected';
+  String get questionPageRejected => 'Rejected';
 
   @override
   String get questionPageMissing => 'This page is no longer available.';
@@ -4072,14 +4072,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get questionPageSubmitFailed => 'Couldn\'t send your answers. Try again.';
 
   @override
-  String get questionPageDismissFailed => 'Couldn\'t reject the page. Try again.';
+  String get questionPageRejectFailed => 'Couldn\'t reject the page. Try again.';
 
   @override
   String get questionPageSubmitFailedChanged =>
       'Couldn\'t send your answers, and this page was updated. Check them before you send.';
 
   @override
-  String get questionPageDismissFailedChanged =>
+  String get questionPageRejectFailedChanged =>
       'Couldn\'t reject the page, and it was updated. Check it before you try again.';
 
   @override

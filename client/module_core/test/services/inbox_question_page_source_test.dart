@@ -185,7 +185,7 @@ void main() {
     when(
       () => repository.rejectPage(pageId: "page", note: "Not now"),
     ).thenAnswer((_) async => ApiResponse.success(const PageSubmitResult.accepted()));
-    expect(await source.dismiss(page: _page, note: "Not now"), const PageSubmitResult.accepted());
+    expect(await source.reject(page: _page, note: "Not now"), const PageSubmitResult.accepted());
     expect(reported(), [
       const ProductAnalyticsEvent.inboxQuestionPageFinished(
         outcome: AnalyticsQuestionPageOutcome.dismissed,
@@ -197,7 +197,7 @@ void main() {
     when(
       () => repository.rejectPage(pageId: "page", note: null),
     ).thenAnswer((_) async => ApiResponse.success(const PageSubmitResult.alreadySettled()));
-    expect(await source.dismiss(page: _page, note: null), const PageSubmitResult.alreadySettled());
+    expect(await source.reject(page: _page, note: null), const PageSubmitResult.alreadySettled());
     expectNothingReported();
   });
 

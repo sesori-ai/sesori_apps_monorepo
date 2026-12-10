@@ -112,14 +112,14 @@ void main() {
       final menu = find.byKey(const Key("question-page-menu"));
       await _pumpUntil(tester, () => _shows(menu.hitTestable()), "the waiting page");
       await tester.tap(menu);
-      final dismiss = find.byKey(const Key("question-page-dismiss"));
+      final dismiss = find.byKey(const Key("question-page-reject"));
       await _pumpUntil(tester, () => _shows(dismiss), "the page's menu");
       await tester.tap(dismiss);
       final note = find.byKey(const Key("question-page-reject-note"));
       await _pumpUntil(tester, () => _shows(note), "the reject sheet");
       await tester.enterText(find.descendant(of: note, matching: find.byType(EditableText)), "Fixture: not needed.");
       await _step("reject-note");
-      await tester.tap(find.byKey(const Key("question-page-dismiss-confirm")));
+      await tester.tap(find.byKey(const Key("question-page-reject-confirm")));
       final rejected = find.byKey(const Key("sesori-answered-$_reject"));
       await _pumpUntil(tester, () => _shows(rejected) && !_shows(waiting), "the rejected page under Answered");
       await tester.scrollUntilVisible(rejected, 200, scrollable: find.byType(Scrollable).last);
@@ -243,7 +243,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       await tester.tap(card.first);
       await _pumpUntil(tester, () => _shows(settledBar), "the page the card names, read-only");
-      _expectSettledPage(tester, title: _rejectTitle, settled: "${loc.questionPageDismissed} · Fixture: not needed.");
+      _expectSettledPage(tester, title: _rejectTitle, settled: "${loc.questionPageRejected} · Fixture: not needed.");
       await _step("card-opened");
       await tester.tap(close);
       await _pumpUntil(tester, () => !_shows(close), "the page to close");

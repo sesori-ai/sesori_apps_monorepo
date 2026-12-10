@@ -114,7 +114,7 @@ class InboxQuestionPageSource({
   bool get takesRejectNote => true;
 
   @override
-  Future<PageSubmitResult> dismiss({required PendingPage page, required String? note}) async {
+  Future<PageSubmitResult> reject({required PendingPage page, required String? note}) async {
     final result = switch (await _repository.rejectPage(pageId: pageId, note: note)) {
       SuccessResponse(:final data) => data,
       ErrorResponse(:final error) => throw error,

@@ -32,7 +32,7 @@ abstract interface class DismissibleQuestionPageSource() implements QuestionPage
   /// [note] is null unless [takesRejectNote], and at most
   /// [maxRejectNoteLength] characters once trimmed. Throws the [ApiError] when
   /// the request fails.
-  Future<PageSubmitResult> dismiss({required PendingPage page, required String? note});
+  Future<PageSubmitResult> reject({required PendingPage page, required String? note});
 }
 
 /// The longest reject note the bridge accepts, once trimmed.
