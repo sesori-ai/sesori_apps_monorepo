@@ -105,6 +105,7 @@ class OmpPlugin._({
       childSessions: childSessionTracker,
       compactionTracker: OmpCompactionTracker(clock: clock),
       hasPendingTurn: ({required sessionId}) => plugin.hasPendingTurn(sessionId: sessionId),
+      clock: clock,
     );
     return plugin = OmpPlugin._(
       launchSpec: launchSpec,
@@ -302,15 +303,18 @@ class OmpPlugin._({
   }
 
   /// A running automatic compaction keeps its session busy: OMP is working,
-  /// and holds a prompt sent meanwhile until the compaction ends.
+  /// and holds a prompt sent meanwhile until the compaction ends. A turn
+  /// waiting on a provider retry shows that retry.
   @override
   Future<Map<String, PluginSessionStatus>> getSessionStatuses() async {
     final statuses = await super.getSessionStatuses();
     final compacting = _ompEventMapper.compactingSessionIds;
-    if (compacting.isEmpty) return statuses;
+    final retrying = _ompEventMapper.retryStatuses;
+    if (compacting.isEmpty && retrying.isEmpty) return statuses;
     return Map.unmodifiable({
       ...statuses,
       for (final sessionId in compacting) sessionId: const PluginSessionStatus.busy(),
+      ...retrying,
     });
   }
 

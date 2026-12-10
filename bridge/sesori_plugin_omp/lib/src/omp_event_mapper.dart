@@ -2,11 +2,12 @@ import "package:acp_plugin/acp_plugin.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 import "models/omp_compaction_models.dart";
+import "models/omp_retry_models.dart";
 import "omp_identity.dart";
 import "trackers/omp_compaction_tracker.dart";
 
 /// Oh My Pi's ACP mapping: OMP's own tool names and its automatic compaction
-/// notifications on top of stock ACP.
+/// and provider-retry notifications on top of stock ACP.
 ///
 /// A compaction outside an accepted prompt (OMP's opt-in idle compaction)
 /// reads as busy only through the plugin's status query, so a history read
@@ -21,13 +22,27 @@ class OmpEventMapper({
   required super.childSessions,
   required final OmpCompactionTracker compactionTracker,
   required final bool Function({required String sessionId}) hasPendingTurn,
+  required final ServerClock clock,
 }) extends AcpEventMapper {
   /// Sent for automatic compaction only; a manual `/compact` sends neither.
   static const String compactionStartMethod = "_omp/compaction/start";
   static const String compactionEndMethod = "_omp/compaction/end";
 
+  /// Sent around a provider retry (from 19.4.10).
+  static const String retryStartMethod = "_omp/retry/start";
+  static const String retryEndMethod = "_omp/retry/end";
+
   /// Sessions whose compaction is still running; the harness is working.
   List<String> get compactingSessionIds => compactionTracker.runningSessionIds;
+
+  /// The retry status of each session whose turn is waiting on a provider
+  /// retry, so a status refresh keeps showing it.
+  final Map<String, PluginSessionStatus> _retryStatuses = {};
+
+  Map<String, PluginSessionStatus> get retryStatuses => Map.unmodifiable({
+    for (final MapEntry(key: sessionId, value: status) in _retryStatuses.entries)
+      if (hasPendingTurn(sessionId: sessionId)) sessionId: status,
+  });
 
   /// OMP sends its own tool name as a top-level `name` on `tool_call` (outside
   /// the ACP schema, from 18.18.8); its `kind` buckets task, wait and ask as
@@ -74,16 +89,18 @@ class OmpEventMapper({
   @override
   List<BridgeSseEvent> finalizeTurn({required String sessionId}) {
     compactionTracker.forgetSession(sessionId: sessionId);
+    _retryStatuses.remove(sessionId);
     return super.finalizeTurn(sessionId: sessionId);
   }
 
   @override
   void forgetSession(String sessionId) {
     compactionTracker.forgetSession(sessionId: sessionId);
+    _retryStatuses.remove(sessionId);
     super.forgetSession(sessionId);
   }
 
-  /// Drops the compactions that died with the OMP process and returns the
+  /// Drops the compactions and retries that died with the OMP process and returns the
   /// idle events for those that held their session busy outside a turn.
   List<BridgeSseEvent> endCompactionsAfterExit() {
     final idle = [
@@ -91,6 +108,7 @@ class OmpEventMapper({
         if (!hasPendingTurn(sessionId: sessionId)) BridgeSseSessionIdle(sessionID: sessionId),
     ];
     compactionTracker.clear();
+    _retryStatuses.clear();
     return idle;
   }
 
@@ -135,6 +153,8 @@ class OmpEventMapper({
       // the accepted user message.
       notification.method == compactionStartMethod ||
       notification.method == compactionEndMethod ||
+      notification.method == retryStartMethod ||
+      notification.method == retryEndMethod ||
       super.shouldBufferDuringPromptWrite(notification: notification);
 
   @override
@@ -143,12 +163,41 @@ class OmpEventMapper({
       return switch (notification.method) {
         compactionStartMethod => _mapCompactionStart(OmpCompactionStartDto.fromJson(notification.params)),
         compactionEndMethod => _mapCompactionEnd(OmpCompactionEndDto.fromJson(notification.params)),
+        retryStartMethod => _mapRetryStart(OmpRetryStartDto.fromJson(notification.params)),
+        retryEndMethod => _mapRetryEnd(OmpRetryEndDto.fromJson(notification.params)),
         _ => super.mapExtension(notification),
       };
     } on Object catch (error, stackTrace) {
       Log.w("[${OmpPluginIdentity.id}] ignored malformed ${notification.method} notification", error, stackTrace);
       return const [];
     }
+  }
+
+  /// Shows the retry wait as the session's status, as OpenCode and Pi do.
+  /// Only inside a turn: a live status outside one would read as a finished
+  /// turn once it went idle (see the class comment).
+  List<BridgeSseEvent> _mapRetryStart(OmpRetryStartDto start) {
+    final sessionId = start.sessionId;
+    if (!hasPendingTurn(sessionId: sessionId) || start.attempt < 0 || start.delayMs < 0) return const [];
+    final status = PluginSessionStatus.retry(
+      attempt: start.attempt,
+      message: start.errorMessage ?? "Oh My Pi is retrying the provider request.",
+      next: clock.now().millisecondsSinceEpoch + start.delayMs,
+    );
+    _retryStatuses[sessionId] = status;
+    return [BridgeSseSessionStatus(sessionID: sessionId, status: status)];
+  }
+
+  /// Back to plain busy. A failed retry also fails the prompt, and the shared
+  /// ACP path ends the turn with that error.
+  List<BridgeSseEvent> _mapRetryEnd(OmpRetryEndDto end) {
+    final sessionId = end.sessionId;
+    if (end.finalError case final finalError?) {
+      Log.w("[${OmpPluginIdentity.id}] provider retry in $sessionId failed: $finalError");
+    }
+    _retryStatuses.remove(sessionId);
+    if (!hasPendingTurn(sessionId: sessionId)) return const [];
+    return [BridgeSseSessionStatus(sessionID: sessionId, status: const PluginSessionStatus.busy())];
   }
 
   List<BridgeSseEvent> _mapCompactionStart(OmpCompactionStartDto start) {

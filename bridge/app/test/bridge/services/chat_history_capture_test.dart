@@ -2961,6 +2961,7 @@ void main() {
         childSessions: AcpChildSessionTracker(),
         compactionTracker: OmpCompactionTracker(clock: const ServerClock()),
         hasPendingTurn: ({required sessionId}) => false,
+        clock: const ServerClock(),
       )..beginTurn(sessionId: sessionId, messageId: "live-user");
       await _captureAcpEvents(
         history: history,
