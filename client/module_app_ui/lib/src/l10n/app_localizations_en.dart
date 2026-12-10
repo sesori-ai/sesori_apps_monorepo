@@ -1696,16 +1696,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriToolFiledQuestionPage => 'Filed a question page';
 
   @override
+  String sesoriToolFiledNamedQuestionPage(String title) {
+    return 'Filed page “$title”';
+  }
+
+  @override
   String get sesoriToolFiledTodo => 'Filed a To-do';
 
   @override
   String get sesoriToolCreatedDuty => 'Created a duty';
 
   @override
+  String sesoriToolCreatedNamedDuty(String name) {
+    return 'Created duty “$name”';
+  }
+
+  @override
   String get sesoriToolCreatedAgent => 'Created an agent';
 
   @override
   String get sesoriToolWatchingPr => 'Watching a PR';
+
+  @override
+  String sesoriToolWatchingPrNumber(String pr) {
+    return 'Watching #$pr';
+  }
 
   @override
   String get sesoriToolRepliedOnPr => 'Replied on a PR';

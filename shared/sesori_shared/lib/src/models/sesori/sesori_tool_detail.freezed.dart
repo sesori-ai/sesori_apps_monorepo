@@ -24,6 +24,18 @@ SesoriToolDetail _$SesoriToolDetailFromJson(
           return SesoriToolDetailShareSkill.fromJson(
             json
           );
+                case 'watchPr':
+          return SesoriToolDetailWatchPr.fromJson(
+            json
+          );
+                case 'filedQuestionPage':
+          return SesoriToolDetailFiledQuestionPage.fromJson(
+            json
+          );
+                case 'createdDuty':
+          return SesoriToolDetailCreatedDuty.fromJson(
+            json
+          );
         
           default:
             return SesoriToolDetailUnknown.fromJson(
@@ -215,6 +227,231 @@ class _$SesoriToolDetailShareSkillCopyWithImpl<$Res>
   return _then(SesoriToolDetailShareSkill(
 skillId: null == skillId ? _self.skillId : skillId // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class SesoriToolDetailWatchPr implements SesoriToolDetail {
+  const SesoriToolDetailWatchPr({required this.pr,  String? $type}): $type = $type ?? 'watchPr';
+  factory SesoriToolDetailWatchPr.fromJson(Map<String, dynamic> json) => _$SesoriToolDetailWatchPrFromJson(json);
+
+ final  int pr;
+
+@JsonKey(name: 'kind')
+final String $type;
+
+
+/// Create a copy of SesoriToolDetail
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriToolDetailWatchPrCopyWith<SesoriToolDetailWatchPr> get copyWith => _$SesoriToolDetailWatchPrCopyWithImpl<SesoriToolDetailWatchPr>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriToolDetailWatchPrToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriToolDetailWatchPr&&(identical(other.pr, pr) || other.pr == pr));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,pr);
+}
+
+@override
+String toString() {
+    return 'SesoriToolDetail.watchPr(pr: $pr)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriToolDetailWatchPrCopyWith<$Res> implements $SesoriToolDetailCopyWith<$Res> {
+  factory $SesoriToolDetailWatchPrCopyWith(SesoriToolDetailWatchPr value, $Res Function(SesoriToolDetailWatchPr) _then) = _$SesoriToolDetailWatchPrCopyWithImpl;
+@useResult
+$Res call({
+ int pr
+});
+
+
+
+
+}
+/// @nodoc
+class _$SesoriToolDetailWatchPrCopyWithImpl<$Res>
+    implements $SesoriToolDetailWatchPrCopyWith<$Res> {
+  _$SesoriToolDetailWatchPrCopyWithImpl(this._self, this._then);
+
+  final SesoriToolDetailWatchPr _self;
+  final $Res Function(SesoriToolDetailWatchPr) _then;
+
+/// Create a copy of SesoriToolDetail
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? pr = null,}) {
+  return _then(SesoriToolDetailWatchPr(
+pr: null == pr ? _self.pr : pr // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class SesoriToolDetailFiledQuestionPage implements SesoriToolDetail {
+  const SesoriToolDetailFiledQuestionPage({required this.title,  String? $type}): $type = $type ?? 'filedQuestionPage';
+  factory SesoriToolDetailFiledQuestionPage.fromJson(Map<String, dynamic> json) => _$SesoriToolDetailFiledQuestionPageFromJson(json);
+
+ final  String title;
+
+@JsonKey(name: 'kind')
+final String $type;
+
+
+/// Create a copy of SesoriToolDetail
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriToolDetailFiledQuestionPageCopyWith<SesoriToolDetailFiledQuestionPage> get copyWith => _$SesoriToolDetailFiledQuestionPageCopyWithImpl<SesoriToolDetailFiledQuestionPage>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriToolDetailFiledQuestionPageToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriToolDetailFiledQuestionPage&&(identical(other.title, title) || other.title == title));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,title);
+}
+
+@override
+String toString() {
+    return 'SesoriToolDetail.filedQuestionPage(title: $title)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriToolDetailFiledQuestionPageCopyWith<$Res> implements $SesoriToolDetailCopyWith<$Res> {
+  factory $SesoriToolDetailFiledQuestionPageCopyWith(SesoriToolDetailFiledQuestionPage value, $Res Function(SesoriToolDetailFiledQuestionPage) _then) = _$SesoriToolDetailFiledQuestionPageCopyWithImpl;
+@useResult
+$Res call({
+ String title
+});
+
+
+
+
+}
+/// @nodoc
+class _$SesoriToolDetailFiledQuestionPageCopyWithImpl<$Res>
+    implements $SesoriToolDetailFiledQuestionPageCopyWith<$Res> {
+  _$SesoriToolDetailFiledQuestionPageCopyWithImpl(this._self, this._then);
+
+  final SesoriToolDetailFiledQuestionPage _self;
+  final $Res Function(SesoriToolDetailFiledQuestionPage) _then;
+
+/// Create a copy of SesoriToolDetail
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? title = null,}) {
+  return _then(SesoriToolDetailFiledQuestionPage(
+title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class SesoriToolDetailCreatedDuty implements SesoriToolDetail {
+  const SesoriToolDetailCreatedDuty({required this.name,  String? $type}): $type = $type ?? 'createdDuty';
+  factory SesoriToolDetailCreatedDuty.fromJson(Map<String, dynamic> json) => _$SesoriToolDetailCreatedDutyFromJson(json);
+
+ final  String name;
+
+@JsonKey(name: 'kind')
+final String $type;
+
+
+/// Create a copy of SesoriToolDetail
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriToolDetailCreatedDutyCopyWith<SesoriToolDetailCreatedDuty> get copyWith => _$SesoriToolDetailCreatedDutyCopyWithImpl<SesoriToolDetailCreatedDuty>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriToolDetailCreatedDutyToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriToolDetailCreatedDuty&&(identical(other.name, name) || other.name == name));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,name);
+}
+
+@override
+String toString() {
+    return 'SesoriToolDetail.createdDuty(name: $name)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriToolDetailCreatedDutyCopyWith<$Res> implements $SesoriToolDetailCopyWith<$Res> {
+  factory $SesoriToolDetailCreatedDutyCopyWith(SesoriToolDetailCreatedDuty value, $Res Function(SesoriToolDetailCreatedDuty) _then) = _$SesoriToolDetailCreatedDutyCopyWithImpl;
+@useResult
+$Res call({
+ String name
+});
+
+
+
+
+}
+/// @nodoc
+class _$SesoriToolDetailCreatedDutyCopyWithImpl<$Res>
+    implements $SesoriToolDetailCreatedDutyCopyWith<$Res> {
+  _$SesoriToolDetailCreatedDutyCopyWithImpl(this._self, this._then);
+
+  final SesoriToolDetailCreatedDuty _self;
+  final $Res Function(SesoriToolDetailCreatedDuty) _then;
+
+/// Create a copy of SesoriToolDetail
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? name = null,}) {
+  return _then(SesoriToolDetailCreatedDuty(
+name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,
   ));
 }

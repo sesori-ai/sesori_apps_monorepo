@@ -627,8 +627,9 @@ active Hermes profile has no MCP servers of its own, because a session given one
 - `message_agent` and `share_skill` start their result with a `[SESORI TOOL DETAIL] <kind> <json>` line (the agent,
   its name and the first 200 characters of the message; the shared skill's id and name). It comes first because
   plugins keep only the first 500 characters of a tool's output. The bridge reads that line from a part marked as one
-  of these two tools into `sesoriDetail`, live and after history load, as wire data for the app's agent talk and
-  shared-skill Undo. Other tools, Sesori's included (`read_skill` returns text an agent wrote), are never read. An
+  of these tools into `sesoriDetail`, live and after history load, as wire data for the app's agent talk and
+  shared-skill Undo. A successful `watch_pr`, `file_question_page` and `create_duty` lead with one too (the PR
+  number, the page title, the duty name) for the app's row labels; a failed call has none. Other tools, Sesori's included (`read_skill` returns text an agent wrote), are never read. An
   unknown kind decodes as `unknown`; a broken or missing line, or a harness that changes the result, leaves the part
   without detail, shown as the tool it was.
 

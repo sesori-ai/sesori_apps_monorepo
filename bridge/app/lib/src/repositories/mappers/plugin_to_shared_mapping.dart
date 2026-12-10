@@ -284,10 +284,11 @@ extension PluginQueuedPromptsMapping on Iterable<PluginQueuedPrompt> {
 }
 
 /// The Sesori tools whose results start with a detail line, by the names
-/// `MessageTool.messageAgent` and `LearningTool.shareSkill` advertise. Other
-/// Sesori tools may return text an agent wrote, such as a skill's, so their
-/// output is never read for one.
-const _toolsWithDetail = {"message_agent", "share_skill"};
+/// `MessageTool.messageAgent`, `LearningTool.shareSkill`,
+/// `PullRequestMonitorTool.watchPr`, `InboxTool.fileQuestionPage` and
+/// `DutyTool.createDuty` advertise. Other Sesori tools may return text an
+/// agent wrote, such as a skill's, so their output is never read for one.
+const _toolsWithDetail = {"message_agent", "share_skill", "watch_pr", "file_question_page", "create_duty"};
 
 extension SesoriToolDetailResultMapping on SesoriToolDetail {
   /// The result [text] of a Sesori tool, led by this detail on the line

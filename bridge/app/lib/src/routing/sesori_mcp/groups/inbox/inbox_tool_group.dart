@@ -1,6 +1,7 @@
-import "package:sesori_shared/sesori_shared.dart" show SesoriInboxPriority;
+import "package:sesori_shared/sesori_shared.dart" show SesoriInboxPriority, SesoriToolDetail;
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 
+import "../../../../repositories/mappers/plugin_to_shared_mapping.dart";
 import "../../../../repositories/models/question_page.dart";
 import "../../../../repositories/models/sesori_tool_group_ids.dart";
 import "../../../../repositories/models/todo.dart";
@@ -71,15 +72,18 @@ class InboxToolGroup({required final InboxService _inbox}) implements SesoriTool
     switch (InboxTool.values.firstWhere((candidate) => candidate.wireName == tool)) {
       case InboxTool.fileQuestionPage:
         final args = _arguments.parse(json: arguments, fromJson: FileQuestionPageArguments.fromJson);
-        return _pageWritten(
-          result: await _inbox.filePage(
-            caller: caller,
-            draft: _drafts.draft(title: args.title, intro: args.intro, sections: args.sections),
-            priority: _priority(value: args.priority),
-            forAgentId: optionalToolText(value: args.forAgent),
-          ),
-          verb: "Filed",
+        final result = await _inbox.filePage(
+          caller: caller,
+          draft: _drafts.draft(title: args.title, intro: args.intro, sections: args.sections),
+          priority: _priority(value: args.priority),
+          forAgentId: optionalToolText(value: args.forAgent),
         );
+        return switch ((result, _pageWritten(result: result, verb: "Filed"))) {
+          (InboxPageWritten(:final page), SesoriToolSuccess(:final text)) => SesoriToolSuccess(
+            text: SesoriToolDetail.filedQuestionPage(title: page.page.title).leading(text: text),
+          ),
+          (_, final written) => written,
+        };
       case InboxTool.listQuestionPages:
         final args = _arguments.parse(json: arguments, fromJson: ListQuestionPagesArguments.fromJson);
         return SesoriToolSuccess(

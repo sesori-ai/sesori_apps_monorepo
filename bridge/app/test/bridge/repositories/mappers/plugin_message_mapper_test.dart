@@ -422,6 +422,22 @@ void main() {
       expect(detailOf(part.toShared(sessionId: "s1")), detail);
     });
 
+    test("reads the detail of watch_pr, file_question_page and create_duty", () {
+      const details = {
+        "watch_pr": SesoriToolDetail.watchPr(pr: 3160),
+        "file_question_page": SesoriToolDetail.filedQuestionPage(title: "Pick a launch date"),
+        "create_duty": SesoriToolDetail.createdDuty(name: "Weekly deps"),
+      };
+
+      for (final MapEntry(key: tool, value: detail) in details.entries) {
+        final part = toolPart(
+          sesoriTool: tool,
+          output: detail.leading(text: "Done."),
+        );
+        expect(detailOf(part.toShared(sessionId: "s1")), detail, reason: tool);
+      }
+    });
+
     test("the live path reads it past the output limit", () {
       final long = SesoriToolDetail.messageAgent(agentId: "seo", agentName: "SEO", preview: "a" * 280);
       final part = toolPart(

@@ -2956,6 +2956,12 @@ abstract class AppLocalizations {
   /// **'Filed a question page'**
   String get sesoriToolFiledQuestionPage;
 
+  /// Transcript row for a call to Sesori's file_question_page tool, naming the question page it filed.
+  ///
+  /// In en, this message translates to:
+  /// **'Filed page “{title}”'**
+  String sesoriToolFiledNamedQuestionPage(String title);
+
   /// No description provided for @sesoriToolFiledTodo.
   ///
   /// In en, this message translates to:
@@ -2968,6 +2974,12 @@ abstract class AppLocalizations {
   /// **'Created a duty'**
   String get sesoriToolCreatedDuty;
 
+  /// Transcript row for a call to Sesori's create_duty tool, naming the recurring duty it created.
+  ///
+  /// In en, this message translates to:
+  /// **'Created duty “{name}”'**
+  String sesoriToolCreatedNamedDuty(String name);
+
   /// No description provided for @sesoriToolCreatedAgent.
   ///
   /// In en, this message translates to:
@@ -2979,6 +2991,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Watching a PR'**
   String get sesoriToolWatchingPr;
+
+  /// Transcript row for a call to Sesori's watch_pr tool, naming the pull request number it watches, such as 'Watching #3160'.
+  ///
+  /// In en, this message translates to:
+  /// **'Watching #{pr}'**
+  String sesoriToolWatchingPrNumber(String pr);
 
   /// No description provided for @sesoriToolRepliedOnPr.
   ///

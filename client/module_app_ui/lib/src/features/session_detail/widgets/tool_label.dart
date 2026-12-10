@@ -56,11 +56,20 @@ String _sesoriToolLabel({
   },
   "message_sesori" => loc.sesoriToolMessagedSesori,
   "send_page" => loc.sesoriToolSentPage,
-  "file_question_page" => loc.sesoriToolFiledQuestionPage,
+  "file_question_page" => switch (detail) {
+    SesoriToolDetailFiledQuestionPage(:final title) => loc.sesoriToolFiledNamedQuestionPage(title),
+    _ => loc.sesoriToolFiledQuestionPage,
+  },
   "file_todo" => loc.sesoriToolFiledTodo,
-  "create_duty" => loc.sesoriToolCreatedDuty,
+  "create_duty" => switch (detail) {
+    SesoriToolDetailCreatedDuty(:final name) => loc.sesoriToolCreatedNamedDuty(name),
+    _ => loc.sesoriToolCreatedDuty,
+  },
   "create_agent" || "create_agent_from_session" => loc.sesoriToolCreatedAgent,
-  "watch_pr" => loc.sesoriToolWatchingPr,
+  "watch_pr" => switch (detail) {
+    SesoriToolDetailWatchPr(:final pr) => loc.sesoriToolWatchingPrNumber("$pr"),
+    _ => loc.sesoriToolWatchingPr,
+  },
   "reply_on_pr" => loc.sesoriToolRepliedOnPr,
   "schedule_wakeup" => loc.sesoriToolScheduledWakeup,
   "get_brief" => loc.sesoriToolReadBrief,

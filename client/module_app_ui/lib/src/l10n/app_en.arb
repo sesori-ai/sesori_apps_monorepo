@@ -1285,10 +1285,37 @@
   "sesoriToolMessagedSesori": "Messaged Sesori",
   "sesoriToolSentPage": "Sent a page",
   "sesoriToolFiledQuestionPage": "Filed a question page",
+  "sesoriToolFiledNamedQuestionPage": "Filed page “{title}”",
+  "@sesoriToolFiledNamedQuestionPage": {
+    "description": "Transcript row for a call to Sesori's file_question_page tool, naming the question page it filed.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "sesoriToolFiledTodo": "Filed a To-do",
   "sesoriToolCreatedDuty": "Created a duty",
+  "sesoriToolCreatedNamedDuty": "Created duty “{name}”",
+  "@sesoriToolCreatedNamedDuty": {
+    "description": "Transcript row for a call to Sesori's create_duty tool, naming the recurring duty it created.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "sesoriToolCreatedAgent": "Created an agent",
   "sesoriToolWatchingPr": "Watching a PR",
+  "sesoriToolWatchingPrNumber": "Watching #{pr}",
+  "@sesoriToolWatchingPrNumber": {
+    "description": "Transcript row for a call to Sesori's watch_pr tool, naming the pull request number it watches, such as 'Watching #3160'.",
+    "placeholders": {
+      "pr": {
+        "type": "String"
+      }
+    }
+  },
   "sesoriToolRepliedOnPr": "Replied on a PR",
   "sesoriToolScheduledWakeup": "Scheduled a wake-up",
   "sesoriToolReadBrief": "Read its brief",

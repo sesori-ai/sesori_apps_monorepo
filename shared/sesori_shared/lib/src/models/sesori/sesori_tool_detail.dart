@@ -21,6 +21,15 @@ sealed class SesoriToolDetail with _$SesoriToolDetail {
   /// in its profile, which the user can undo.
   const factory shareSkill({required String skillId, required String name}) = SesoriToolDetailShareSkill;
 
+  /// A Sesori session watches pull request number [pr].
+  const factory watchPr({required int pr}) = SesoriToolDetailWatchPr;
+
+  /// Sesori filed the question page [title] for the user.
+  const factory filedQuestionPage({required String title}) = SesoriToolDetailFiledQuestionPage;
+
+  /// Sesori created the duty [name].
+  const factory createdDuty({required String name}) = SesoriToolDetailCreatedDuty;
+
   /// A kind this build does not know, shown as the tool call it was.
   const factory unknown() = SesoriToolDetailUnknown;
 
