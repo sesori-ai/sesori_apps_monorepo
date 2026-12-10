@@ -1904,6 +1904,10 @@ abstract class AcpPlugin({
   /// the one it already has, or a launch minted and bound now. Null when this
   /// harness takes no Sesori server or the user turned agent tools off.
   SesoriMcpLaunch? _sesoriMcpLaunchFor({required String sessionId}) {
+    if (!offersSesoriServer) {
+      _sesoriMcpLaunches.remove(sessionId);
+      return null;
+    }
     final SesoriMcpLaunch? launch;
     if (_sesoriReloads.containsKey(sessionId)) {
       // A retried reload hands the same launch over again.
@@ -1943,6 +1947,12 @@ abstract class AcpPlugin({
   /// which no server the user or a repository configured can share. Keep the
   /// token.
   SesoriMcpLaunch harnessSesoriLaunch({required SesoriMcpLaunch launch}) => launch;
+
+  /// Whether a session activated now may get Sesori's server, including the
+  /// launch it already holds; the base always may. A harness whose
+  /// eligibility can change while the bridge runs overrides this, so a session
+  /// loaded after it changed gets no server instead of its cached launch.
+  bool get offersSesoriServer => true;
 
   /// Queues a prompt turn on [sessionId]'s serialization chain. Accepted
   /// existing-session prompts stay in [getQueuedPrompts] until their ACP frame

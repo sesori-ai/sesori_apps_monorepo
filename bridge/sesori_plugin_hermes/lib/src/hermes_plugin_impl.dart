@@ -50,6 +50,9 @@ class HermesPlugin({
   bool get carriesSesoriTools => _sesoriToolsGate.open;
 
   @override
+  bool get offersSesoriServer => _sesoriToolsGate.open;
+
+  @override
   void captureSessionConfig(
     AcpNewSessionResult result, {
     required String? sessionId,

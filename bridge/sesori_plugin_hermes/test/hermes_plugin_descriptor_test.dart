@@ -723,6 +723,12 @@ class _RecordingSesoriMcp() implements SesoriMcpAccess {
       throw StateError("Only a session the user starts binds a token");
 
   @override
+  bool connected({required SesoriMcpLaunch launch}) => false;
+
+  @override
+  void resetConnection({required SesoriMcpLaunch launch}) {}
+
+  @override
   SesoriSkillBundle? get skillBundle => null;
 }
 

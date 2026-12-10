@@ -112,6 +112,45 @@ void main() {
       expect(count(extra: {"HERMES_HOME": customRoot}), 2);
     });
 
+    test("merges the managed overlay on top of the profile config, as Hermes does", () {
+      final managed = p.join(home, "managed");
+      Directory(managed).createSync();
+      final withManaged = {"HERMES_MANAGED_DIR": managed};
+      write("config.yaml", "mcp_servers:\n  mine:\n    command: x\n");
+
+      File(p.join(managed, "config.yaml"))
+          .writeAsStringSync("mcp_servers:\n  pinned:\n    url: https://example.invalid\n");
+      expect(count(extra: withManaged), 2);
+
+      File(p.join(managed, "config.yaml")).writeAsStringSync("mcp_servers:\n  mine:\n    enabled: false\n");
+      expect(count(extra: withManaged), 0, reason: "the overlay turned the user's one server off");
+
+      write("config.yaml", "model:\n  default: test-oai\n");
+      File(p.join(managed, "config.yaml")).writeAsStringSync("mcp_servers:\n  pinned:\n    command: x\n");
+      expect(count(extra: withManaged), 1, reason: "a server only the overlay supplies");
+    });
+
+    test("refuses to answer while project plugins are on, which each session's folder supplies", () {
+      final managed = p.join(home, "managed");
+      Directory(managed).createSync();
+      expect(
+        () => count(extra: {"HERMES_ENABLE_PROJECT_PLUGINS": "1"}),
+        throwsA(isA<HermesProjectPluginsEnabledException>()),
+      );
+      expect(count(extra: {"HERMES_ENABLE_PROJECT_PLUGINS": "0"}), 0);
+
+      write(".env", "# comment\nexport HERMES_ENABLE_PROJECT_PLUGINS='true'\n");
+      expect(count, throwsA(isA<HermesProjectPluginsEnabledException>()));
+
+      write(".env", "HERMES_ENABLE_PROJECT_PLUGINS=off\n");
+      expect(count(extra: {"HERMES_MANAGED_DIR": managed}), 0);
+      File(p.join(managed, ".env")).writeAsStringSync("HERMES_ENABLE_PROJECT_PLUGINS=yes\n");
+      expect(
+        () => count(extra: {"HERMES_MANAGED_DIR": managed}),
+        throwsA(isA<HermesProjectPluginsEnabledException>()),
+      );
+    });
+
     test("throws on a config it cannot parse", () {
       write("config.yaml", "mcp_servers: [unclosed\n");
       expect(count, throwsA(anything));
@@ -136,6 +175,15 @@ void main() {
 
       write("config.yaml", "mcp_servers: [unclosed\n");
       expect(withoutServers.open, isFalse, reason: "an unreadable profile counts as having servers");
+    });
+
+    test("stays closed while it cannot read the profile or project plugins are on", () {
+      write("config.yaml", "mcp_servers: [unclosed secret-token-123\n");
+      expect(gate(HermesSesoriToolsSupport.withoutOwnMcpServers).open, isFalse);
+
+      write("config.yaml", "");
+      write(".env", "HERMES_ENABLE_PROJECT_PLUGINS=1\n");
+      expect(gate(HermesSesoriToolsSupport.withoutOwnMcpServers).open, isFalse);
     });
 
     test("ignores the profile when the release allows nothing, or carries the fix", () {
@@ -165,6 +213,20 @@ void main() {
       expect(access.skillBundle, isNull);
       expect(inner.mints, 1);
     });
+
+    test("passes connection checks through whether or not the gate is open", () {
+      final inner = _FakeSesoriMcp();
+      final access = HermesSesoriMcpAccess(
+        access: inner,
+        gate: HermesSesoriToolsGate(
+          support: HermesSesoriToolsSupport.none,
+          profile: HermesProfileApi(environment: {"HOME": home}),
+        ),
+      );
+      access.resetConnection(launch: _FakeSesoriMcp.launch);
+      expect(access.connected(launch: _FakeSesoriMcp.launch), isTrue);
+      expect(inner.connectionCalls, ["reset", "connected"]);
+    });
   });
 }
 
@@ -185,8 +247,19 @@ class _FakeSesoriMcp() implements SesoriMcpAccess {
     return launch;
   }
 
+  final List<String> connectionCalls = [];
+
   @override
   void bind({required SesoriMcpLaunch launch, required String backendSessionId}) {}
+
+  @override
+  bool connected({required SesoriMcpLaunch launch}) {
+    connectionCalls.add("connected");
+    return true;
+  }
+
+  @override
+  void resetConnection({required SesoriMcpLaunch launch}) => connectionCalls.add("reset");
 
   @override
   SesoriSkillBundle? get skillBundle => skills;

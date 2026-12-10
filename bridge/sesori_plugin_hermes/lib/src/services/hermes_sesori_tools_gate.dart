@@ -104,5 +104,11 @@ class HermesSesoriMcpAccess({
       _access.bind(launch: launch, backendSessionId: backendSessionId);
 
   @override
+  bool connected({required SesoriMcpLaunch launch}) => _access.connected(launch: launch);
+
+  @override
+  void resetConnection({required SesoriMcpLaunch launch}) => _access.resetConnection(launch: launch);
+
+  @override
   SesoriSkillBundle? get skillBundle => _gate.open ? _access.skillBundle : null;
 }

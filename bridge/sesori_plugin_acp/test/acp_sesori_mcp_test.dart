@@ -11,7 +11,7 @@ void main() {
     late RecordingSesoriMcpAccess access;
     late AcpPlugin plugin;
 
-    AcpPlugin buildPlugin({
+    _SesoriMcpTestPlugin buildPlugin({
       required bool replaysOnLiveProcess,
       bool takesSesoriServer = true,
       String? launchServerName,
@@ -140,6 +140,26 @@ void main() {
       expect(params["mcpServers"], [httpServer("token-1")]);
       expect(access.minted, 1);
     });
+
+    test(
+      "a session loaded after the harness stopped offering Sesori's server gets none, not its cached launch",
+      () async {
+        final testPlugin = buildPlugin(replaysOnLiveProcess: true);
+        plugin = testPlugin;
+        await connect();
+        await create("s1");
+        access.connectedTokens.add("token-1");
+
+        testPlugin.offers = false;
+        final loading = plugin.getSessionMessages("s1");
+        final params = await respond(live, "session/load", {"sessionId": "s1"});
+        await loading;
+
+        expect(params["mcpServers"], isEmpty);
+        expect(plugin.holdsSesoriServer(sessionId: "s1"), isFalse);
+        expect(access.minted, 1);
+      },
+    );
 
     test("a session holds Sesori's server only once its harness connected with the launch", () async {
       plugin = buildPlugin(replaysOnLiveProcess: false);
@@ -823,6 +843,13 @@ class _SesoriMcpTestPlugin({
 
   /// Sessions whose load or resume result was captured, in order.
   final List<String?> captured = [];
+
+  /// What [offersSesoriServer] answers; a test flips it as a harness's
+  /// eligibility changes.
+  bool offers = true;
+
+  @override
+  bool get offersSesoriServer => offers;
 
   @override
   bool get replaysResidentHistoryOnLiveProcess => replaysOnLiveProcess;
