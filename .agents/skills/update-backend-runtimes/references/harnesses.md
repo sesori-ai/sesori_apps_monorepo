@@ -149,13 +149,19 @@ concrete problem can justify a documented temporary hold with a resolution path.
   OAuth with a project; Sesori allows only `oauth-personal`, and the parsed
   `telemetry.*` settings block is unused. Recheck both on each bump.
 - **Sesori tools:** sessions get Sesori's MCP server with no version gate, since
-  the bridge accepts only the exact pin. Verified live on 1.5.2, 2026-12-10
-  (`docs/HARNESS_CAPABILITIES.md`). Re-check on each bump that the runtime still
+  the bridge accepts only the exact pin. Verified live on 1.5.2, 2026-12-10, for
+  live sessions only: the server, the eager meta, Sesori tool calls and the
+  live tool title (`docs/HARNESS_CAPABILITIES.md`). The title on a replayed
+  session and the takeover reload are not checked live. Re-check on each bump that the runtime still
   takes a streamable HTTP `mcpServers` entry, still honors
   `_meta.antigravity.eagerMcpServers` (otherwise a lazy MCP config read adds a
   permission prompt; grep `eagerMcpServers` in the `strings` dump), still skips
   an eager name missing from `mcpServers`, and still titles MCP calls
-  `<server>_<tool>` (the Sesori-tool mark). A live run needs no Google sign-in:
+  `<server>_<tool>` (the Sesori-tool mark). That title has one underscore and
+  no server field, so a user or repository server named `sesori_bridge` or
+  starting with `sesori_bridge_` reads as Sesori's. The mark is for display
+  only; it grants no permission. If a bump adds a server field to `tool_call`,
+  mark by that field instead. A live run needs no Google sign-in:
   the par has no `AGY_LLM_GATEWAY_WIRE_PROTOCOL`, so it speaks only the genai
   wire, and `auth.type: "gateway"` in `$GEMINI_HOME/antigravity-acp/settings.json`
   plus `AGY_LLM_GATEWAY_URL/_API_KEY/_MODELS` select it. The plugin strips

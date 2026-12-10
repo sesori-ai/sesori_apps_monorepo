@@ -53,6 +53,10 @@ void main() {
       ("github_search", null),
       ("run_command", null),
       ("sesori_bridge_", null),
+      // Servers whose names only share the prefix's start.
+      ("sesori_bridgex_get_brief", null),
+      ("sesori_bridge2_list_agents", null),
+      ("my_sesori_bridge_get_brief", null),
       (null, null),
     ]) {
       expect(mapper.sesoriToolForToolUpdate(update: {"title": title}), expected, reason: "$title");

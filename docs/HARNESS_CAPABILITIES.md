@@ -266,8 +266,8 @@ Grok through tool search, as for pages.
 PR monitor: every harness that gets the server can use the `pr_monitor`
 tools with no harness-specific code; only the guide's delivery differs (below).
 A report uses the outcome notice's timing: Claude Code, Codex, Pi, Oh My Pi and
-OpenCode take it into a running turn, Grok and GitHub Copilot hear it once the
-turn ends, and a scheduled run's session always hears it after the turn. Idle
+OpenCode take it into a running turn, Grok, GitHub Copilot and Antigravity hear
+it once the turn ends, and a scheduled run's session always hears it after the turn. Idle
 reminders wait for the turn on every harness. GitHub Copilot asks its own
 permission before each PR monitor tool that is not read-only (`watch_pr`,
 `unwatch_pr`, `reply_on_pr`, `mark_pr_ready`, `unmark_pr_ready`,
@@ -288,7 +288,8 @@ on it: it read the feedback with `get_pr_feedback` and answered with
 their own report. A report due during a long Claude Code text turn joined that
 turn and was answered as soon as the text ended, without a new turn. On Grok
 it waited about 50 seconds for the turn to end. Hermes is not verified,
-because it does not get the server yet (above).
+because it does not get the server yet (above). Antigravity's `watch_pr` and
+report delivery are not verified live.
 
 Agent messages: the orchestrator and its agents talk through `message_agent`
 and `message_sesori`, with no harness-specific code. A message arrives as a
@@ -333,9 +334,12 @@ Each plugin reads its harness's own naming. Older bridges send no mark. The
 naming comes from the live runs recorded above (Claude Code 2.1.325, Codex
 0.169.0 and a 0.174 rollout, Pi 1.5.2, Grok 1.0.30, Oh My Pi 18.21.0 and
 19.1.1) or from harness source where marked; the marking itself is checked by
-mapper tests, not yet in a live run. Where a harness puts one underscore
-between server and tool (OpenCode, Oh My Pi, Antigravity), a user server whose name starts
-with `sesori_bridge_` would also read as Sesori's.
+mapper tests, and live only on Antigravity 1.5.2 (row below). Where a harness
+puts one underscore between server and tool (OpenCode, Oh My Pi, Antigravity),
+a user server whose name starts with `sesori_bridge_` would also read as
+Sesori's. On Antigravity, whose tool call names no server, a user or repository
+server named `sesori_bridge` would also read as Sesori's. The mark only changes
+how a client shows the call; it grants nothing, since approvals go by session.
 
 | Harness | Sesori availability |
 |---|---|

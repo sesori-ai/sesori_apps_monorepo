@@ -11,7 +11,9 @@ class AntigravityEventMapper({
   required final AntigravityProtocolMapper _protocolMapper,
 }) extends AcpEventMapper {
   /// Antigravity titles an MCP tool call `<server>_<tool>`, one underscore
-  /// between them, so a user server named `sesori_bridge_*` would also match.
+  /// between them, and names no server, so a user or repository server named
+  /// `sesori_bridge` or `sesori_bridge_*` would also match. The mark only
+  /// changes how a client shows the call: approvals go by session, never by it.
   static const String _sesoriToolPrefix = "${sesoriMcpServerName}_";
 
   @override
