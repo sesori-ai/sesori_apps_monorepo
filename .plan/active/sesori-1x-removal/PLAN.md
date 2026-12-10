@@ -39,10 +39,11 @@ with steps, PR boundaries and a verification matrix, when it starts.
    let this bridge read v1.16 apps' requests. Why: each costs upkeep on every bridge change, but
    removing one breaks v1.16 apps, so this waits for their share to drop.
 4. **Client fallbacks for bridges older than 2.0.** Response-side only: `COMPATIBILITY` defaults on models the app
-   decodes from an older bridge, the per-feature older-bridge results, notices and strings, `bridgeKind`'s default
-   and nullable `checkIns`. Why: the 2.0 app gates old bridges behind the update page, so these matter only to the
-   1.x session page that still opens from a notification and while pre-1.9.1 bridges need the update text; they go
-   when that page goes. Request-side defaults that let a newer bridge read requests from v1.16 apps are not part
+   decodes from an older bridge, the per-feature older-bridge results, notices and strings, and nullable
+   `checkIns`. Why: the 2.0 app gates old bridges behind the update page, so these matter only to the 1.x session
+   page that still opens from a notification; they go when that page goes. `bridgeKind`'s default is separate: the
+   update gate reads it for every outdated bridge, so it stays until pre-1.9.1 bridges no longer need update
+   instructions. Request-side defaults that let a newer bridge read requests from v1.16 apps are not part
    of this phase: they belong with phase 3 and wait on v1.16 app share, not bridge share.
 5. **1.x end of support.** The 1.x task runner and task adoption, the outside-session Sesori tool groups (`tasks`,
    `pages`/`send_page`, 1.x `wake_ups`, the toggle-based grant), the 1.x routes (70) and the reporting mapping for
