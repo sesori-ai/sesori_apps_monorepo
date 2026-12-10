@@ -6,6 +6,7 @@ import "package:sesori_shared/sesori_shared.dart" show SesoriInboxPriority;
 import "../api/database/daos/sesori_todo_dao.dart";
 import "../api/database/database.dart";
 import "../api/database/tables/sesori_todos_table.dart";
+import "models/inbox_settled_cursor.dart";
 import "models/todo.dart";
 import "random_hex_id.dart";
 
@@ -56,10 +57,24 @@ class TodoRepository({required final SesoriTodoDao _dao, required final Clock _c
     return [for (final row in await _dao.listOpen(profileId: profileId)) _fromRow(row: row)];
   }
 
-  /// [profileId]'s [limit] most recently settled To-dos, newest first.
-  Future<List<Todo>> settled({required String profileId, required int limit}) async {
-    return [for (final row in await _dao.listSettled(profileId: profileId, limit: limit)) _fromRow(row: row)];
+  /// [profileId]'s [limit] most recently settled To-dos older than [before],
+  /// or the newest when it is null, newest first.
+  Future<SettledSlice<Todo>> settled({
+    required String profileId,
+    required InboxSettledCursor? before,
+    required int limit,
+  }) async {
+    final rows = await _dao.listSettled(profileId: profileId, before: before?.key, limit: limit + 1);
+    return settledSlice(
+      rows: rows,
+      limit: limit,
+      item: (row) => _fromRow(row: row),
+      settledAt: (row) => row.settledAt,
+      id: (row) => row.id,
+    );
   }
+
+  Future<int> countSettled({required String profileId}) => _dao.countSettled(profileId: profileId);
 
   Future<int> countOpen({required String profileId}) => _dao.countOpen(profileId: profileId);
 

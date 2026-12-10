@@ -6,6 +6,7 @@ import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
+import "../../helpers/sesori_inbox_fixture.dart";
 import "../../helpers/test_helpers.dart";
 
 class _MockSesoriProfileService() extends Mock implements SesoriProfileService;
@@ -149,11 +150,14 @@ void main() {
     status = BehaviorSubject.seeded(_connected());
     countChanges = StreamController<InboxCounts>.broadcast();
     inboxes = {
-      "main": SesoriInbox(
+      "main": completeInbox(
         pages: [_normalOld, _answered, _urgentNew, _normalNew],
         todos: [_whenever, _settled, _high, _withdrawn],
       ),
-      "work": const SesoriInbox(pages: [], todos: []),
+      "work": completeInbox(
+        pages: [],
+        todos: [],
+      ),
     };
     when(() => profileService.computer).thenAnswer((_) => computer.stream);
     when(() => connectionService.status).thenAnswer((_) => status.stream);
@@ -233,10 +237,20 @@ void main() {
 
     countChanges.add(const InboxCounts(profileId: "main", questions: 0, todos: 0));
     await pumpEventQueue();
-    inboxes["main"] = const SesoriInbox(pages: [], todos: []);
+    inboxes["main"] = completeInbox(
+      pages: [],
+      todos: [],
+    );
     countChanges.add(const InboxCounts(profileId: "main", questions: 0, todos: 0));
     await pumpEventQueue();
-    slow.complete(ApiResponse.success(SesoriInbox(pages: [_normalOld], todos: const [])));
+    slow.complete(
+      ApiResponse.success(
+        completeInbox(
+          pages: [_normalOld],
+          todos: const [],
+        ),
+      ),
+    );
     await pumpEventQueue();
 
     expect((cubit.state as InboxLoaded).waitingPages, isEmpty);
@@ -250,7 +264,14 @@ void main() {
 
     computer.add(const SesoriComputerState.pending());
     await pumpEventQueue();
-    slow.complete(ApiResponse.success(SesoriInbox(pages: [_normalOld], todos: const [])));
+    slow.complete(
+      ApiResponse.success(
+        completeInbox(
+          pages: [_normalOld],
+          todos: const [],
+        ),
+      ),
+    );
     await pumpEventQueue();
 
     expect(cubit.state, const InboxState.loading());
@@ -266,7 +287,14 @@ void main() {
 
     when(
       () => inboxRepository.loadInbox(profileId: "main"),
-    ).thenAnswer((_) async => ApiResponse.success(const SesoriInbox(pages: [], todos: [])));
+    ).thenAnswer(
+      (_) async => ApiResponse.success(
+        completeInbox(
+          pages: [],
+          todos: [],
+        ),
+      ),
+    );
     final refresh = cubit.refresh();
     expect(cubit.state, const InboxState.loading());
     await refresh;
@@ -290,7 +318,10 @@ void main() {
       unawaited(cubit.quickAnswer(page: _normalOld, questionId: "q", optionId: "yes"));
       expect((cubit.state as InboxLoaded).quickAnswers, {"normal-old": const InboxSending(choice: "yes")});
 
-      inboxes["main"] = SesoriInbox(pages: [_urgentNew], todos: const []);
+      inboxes["main"] = completeInbox(
+        pages: [_urgentNew],
+        todos: const [],
+      );
       reply.complete(ApiResponse.success(const PageSubmitResult.accepted()));
       await pumpEventQueue();
 
@@ -355,7 +386,10 @@ void main() {
       await pumpEventQueue();
 
       final changed = _normalOld.copyWith(revision: 1);
-      inboxes["main"] = SesoriInbox(pages: [changed], todos: const []);
+      inboxes["main"] = completeInbox(
+        pages: [changed],
+        todos: const [],
+      );
       await cubit.quickAnswer(page: _normalOld, questionId: "q", optionId: "no");
       await pumpEventQueue();
 
@@ -399,7 +433,7 @@ void main() {
       await pumpEventQueue();
 
       final done = cubit.markDone(todoId: "high", note: "");
-      inboxes["main"] = SesoriInbox(
+      inboxes["main"] = completeInbox(
         pages: const [],
         todos: [
           _whenever,
@@ -480,7 +514,7 @@ void main() {
         ),
       ).thenAnswer((_) async {
         // Sesori withdrew it before the user's outcome reached the computer.
-        inboxes["main"] = SesoriInbox(
+        inboxes["main"] = completeInbox(
           pages: const [],
           todos: [
             _whenever,
@@ -571,7 +605,7 @@ void main() {
         reply: "The blue one",
         answeredAt: 4,
       );
-      inboxes["main"] = SesoriInbox(
+      inboxes["main"] = completeInbox(
         pages: const [],
         todos: [
           _whenever,
@@ -589,7 +623,7 @@ void main() {
 
     test("Refine again after Sesori answered the same request shows it waiting, not the old answer", () async {
       const earlier = SesoriInboxTodoQuestion.answered(question: "", askedAt: 1, reply: "Clearer now", answeredAt: 2);
-      final first = SesoriInbox(
+      final first = completeInbox(
         pages: const [],
         todos: [
           _whenever,

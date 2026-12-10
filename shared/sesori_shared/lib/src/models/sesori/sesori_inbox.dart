@@ -21,17 +21,57 @@ enum SesoriInboxPriority() {
   unknown,
 }
 
-/// `GET /inbox?profile=`: the question pages and To-dos Sesori filed for the
-/// user in one profile. Each list holds the waiting items, oldest first, then
-/// the most recently settled ones, newest first.
+/// `GET /inbox?profile=&settledLimit=`: the question pages and To-dos Sesori
+/// filed for the user in one profile. Each list holds the waiting items,
+/// oldest first, then the `settledLimit` (50 when omitted) most recently
+/// settled ones, newest first.
 @Freezed(fromJson: true, toJson: true)
 sealed class SesoriInbox with _$SesoriInbox {
   const factory({
     required List<SesoriInboxPage> pages,
     required List<SesoriInboxTodo> todos,
+
+    /// How many settled pages and To-dos the profile has in all, for the
+    /// "Answered" header.
+    required int settledPageCount,
+    required int settledTodoCount,
+
+    /// Opaque cursors for `GET /inbox/pages/settled` and
+    /// `GET /inbox/todos/settled`: where the older settled items continue.
+    /// Null when the lists already hold every settled item of that kind.
+    required String? olderPages,
+    required String? olderTodos,
   }) = _SesoriInbox;
 
   factory fromJson(Map<String, dynamic> json) => _$SesoriInboxFromJson(json);
+}
+
+/// `GET /inbox/pages/settled?profile=&before=&limit=`: the settled pages
+/// older than the `before` cursor, newest first.
+@Freezed(fromJson: true, toJson: true)
+sealed class SesoriInboxSettledPages with _$SesoriInboxSettledPages {
+  const factory({
+    required List<SesoriInboxPage> pages,
+
+    /// Where the next older settled pages start, or null after the oldest.
+    required String? older,
+  }) = _SesoriInboxSettledPages;
+
+  factory fromJson(Map<String, dynamic> json) => _$SesoriInboxSettledPagesFromJson(json);
+}
+
+/// `GET /inbox/todos/settled?profile=&before=&limit=`: the settled To-dos
+/// older than the `before` cursor, newest first.
+@Freezed(fromJson: true, toJson: true)
+sealed class SesoriInboxSettledTodos with _$SesoriInboxSettledTodos {
+  const factory({
+    required List<SesoriInboxTodo> todos,
+
+    /// Where the next older settled To-dos start, or null after the oldest.
+    required String? older,
+  }) = _SesoriInboxSettledTodos;
+
+  factory fromJson(Map<String, dynamic> json) => _$SesoriInboxSettledTodosFromJson(json);
 }
 
 /// The agent an item is for, as a display tag. Answers still go to Sesori.

@@ -8,6 +8,7 @@ import "package:sesori_bridge/src/api/database/daos/agent_pages_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_question_page_dao.dart";
 import "package:sesori_bridge/src/api/database/daos/sesori_todo_dao.dart";
 import "package:sesori_bridge/src/api/database/database.dart";
+import "package:sesori_bridge/src/repositories/models/inbox_settled_cursor.dart";
 import "package:sesori_bridge/src/repositories/models/question_page.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/todo.dart";
@@ -15,6 +16,7 @@ import "package:sesori_bridge/src/repositories/question_page_repository.dart";
 import "package:sesori_bridge/src/repositories/todo_repository.dart";
 import "package:sesori_bridge/src/routing/ask_todo_handler.dart";
 import "package:sesori_bridge/src/routing/get_inbox_handler.dart";
+import "package:sesori_bridge/src/routing/get_inbox_settled_handlers.dart";
 import "package:sesori_bridge/src/routing/open_inbox_page_handler.dart";
 import "package:sesori_bridge/src/routing/reject_inbox_page_handler.dart";
 import "package:sesori_bridge/src/routing/request_handler.dart";
@@ -243,11 +245,14 @@ void main() {
 
     // Agent pages mark their session as awaiting the user; inbox pages never do.
     expect(await AgentPagesDao(database: db).pendingRootSessionIds(), isEmpty);
-    final inbox = await service.inbox(profileId: seo.profileId);
+    final inbox = await service.inbox(profileId: seo.profileId, settledLimit: InboxService.maxSettledLimit);
     expect(inbox.pages.single.page.id, pageId);
     expect(inbox.pages.single.forAgent, SesoriInboxAgentTag(id: seo.id, name: "SEO"));
     expect(inbox.pages.single.state, const SesoriInboxPageState.pending());
-    expect((await service.inbox(profileId: otherAgent.profileId)).pages, isEmpty);
+    expect(
+      (await service.inbox(profileId: otherAgent.profileId, settledLimit: InboxService.maxSettledLimit)).pages,
+      isEmpty,
+    );
     await pumpEventQueue();
     expect(counts.last, isA<InboxCounts>().having((c) => c.questions, "questions", 1));
   });
@@ -275,11 +280,17 @@ void main() {
 
   test("a one-tap answer to a page Sesori added questions to since is refused as changed", () async {
     final pageId = await filePage(questions: [_question(id: "q1", isRequired: true)]);
-    final shown = (await service.inbox(profileId: seo.profileId)).pages.single;
+    final shown = (await service.inbox(
+      profileId: seo.profileId,
+      settledLimit: InboxService.maxSettledLimit,
+    )).pages.single;
     expect(shown.revision, 0);
 
     expect(await addQuestion(pageId: pageId, questionId: "q2"), isA<InboxPageWritten>());
-    final extended = (await service.inbox(profileId: seo.profileId)).pages.single;
+    final extended = (await service.inbox(
+      profileId: seo.profileId,
+      settledLimit: InboxService.maxSettledLimit,
+    )).pages.single;
     expect(extended.revision, 1);
     expect(extended.updatedAt, isNull, reason: "only an update marks the page updated");
 
@@ -314,7 +325,10 @@ void main() {
       addQuestion(pageId: pageId, questionId: "q2"),
       throwsA(isA<InboxRefusedException>().having((e) => e.reason, "reason", InboxRefusal.pageChanged)),
     );
-    final page = (await service.inbox(profileId: seo.profileId)).pages.single;
+    final page = (await service.inbox(
+      profileId: seo.profileId,
+      settledLimit: InboxService.maxSettledLimit,
+    )).pages.single;
     expect(
       [
         for (final section in page.page.sections)
@@ -406,7 +420,10 @@ void main() {
       throwsA(isA<InboxRefusedException>().having((e) => e.reason, "reason", InboxRefusal.pageSettled)),
     );
 
-    final page = (await service.inbox(profileId: seo.profileId)).pages.single;
+    final page = (await service.inbox(
+      profileId: seo.profileId,
+      settledLimit: InboxService.maxSettledLimit,
+    )).pages.single;
     expect(page.state, isA<SesoriInboxPageAnswered>().having((s) => s.note, "note", "later"));
     await pumpEventQueue();
     expect(counts.last, isA<InboxCounts>().having((c) => c.questions, "questions", 0));
@@ -415,7 +432,10 @@ void main() {
   test("Sesori updates a waiting page even once opened, until it settles", () async {
     final pageId = await filePage(questions: [_question(id: "q1", isRequired: true)]);
     await service.openPage(pageId: pageId);
-    final opened = (await service.inbox(profileId: seo.profileId)).pages.single;
+    final opened = (await service.inbox(
+      profileId: seo.profileId,
+      settledLimit: InboxService.maxSettledLimit,
+    )).pages.single;
     expect(opened.updatedAt, isNull);
 
     Future<InboxPageWriteResult> update({required List<String> questionIds, SesoriToolCaller caller = _orchestrator}) {
@@ -437,7 +457,10 @@ void main() {
     expect(await update(questionIds: ["q1", "q2"]), isA<InboxPageWritten>());
     await pumpEventQueue();
     expect(counts.length, greaterThan(countsBefore), reason: "the phone reloads the changed page");
-    final updated = (await service.inbox(profileId: seo.profileId)).pages.single;
+    final updated = (await service.inbox(
+      profileId: seo.profileId,
+      settledLimit: InboxService.maxSettledLimit,
+    )).pages.single;
     expect(updated.page.title, "Launch, revised");
     expect(updated.page.intro, "Plans changed.");
     expect([for (final question in updated.page.sections.single.questions) question.id], ["q1", "q2"]);
@@ -537,7 +560,10 @@ void main() {
     final withdrawn = await service.withdrawPage(caller: _orchestrator, pageId: pageId, reason: "Answered in chat");
     expect(withdrawn.state, isA<QuestionPageWithdrawn>().having((s) => s.reason, "reason", "Answered in chat"));
 
-    final page = (await service.inbox(profileId: seo.profileId)).pages.single;
+    final page = (await service.inbox(
+      profileId: seo.profileId,
+      settledLimit: InboxService.maxSettledLimit,
+    )).pages.single;
     expect(page.state, isA<SesoriInboxPageWithdrawn>().having((s) => s.reason, "reason", "Answered in chat"));
     expect(await service.pendingPages(caller: _orchestrator, query: null), isEmpty);
     expect(
@@ -590,7 +616,7 @@ void main() {
     );
     expect(await service.settleTodo(todoId: "todo-missing", outcome: const TodoOutcomeDone(note: null)), isNull);
 
-    final todos = (await service.inbox(profileId: seo.profileId)).todos;
+    final todos = (await service.inbox(profileId: seo.profileId, settledLimit: InboxService.maxSettledLimit)).todos;
     expect(todos.map((todo) => todo.state.runtimeType), [SesoriInboxTodoCantDo, SesoriInboxTodoDone]);
     await pumpEventQueue();
     expect(counts.last, isA<InboxCounts>().having((c) => c.todos, "todos", 0));
@@ -818,8 +844,10 @@ void main() {
     final group = InboxToolGroup(inbox: service);
     Future<SesoriToolResult> call(String tool, Map<String, Object?> arguments) =>
         group.call(tool: tool, caller: _orchestrator, arguments: arguments);
-    Future<SesoriInboxTodo> wire(String id) async =>
-        (await service.inbox(profileId: seo.profileId)).todos.singleWhere((todo) => todo.id == id);
+    Future<SesoriInboxTodo> wire(String id) async => (await service.inbox(
+      profileId: seo.profileId,
+      settledLimit: InboxService.maxSettledLimit,
+    )).todos.singleWhere((todo) => todo.id == id);
 
     expect((await call("list_todos", {})).text, "No To-do is waiting for the user.");
     final filed = await call("file_todo", {
@@ -927,12 +955,15 @@ void main() {
     // The note is optional: a blank one sends the To-do back with none.
     expect(resultOf(await post({"todoId": todo.id, "question": " \n"})), const TodoSettleAccepted());
     expect(
-      (await service.inbox(profileId: seo.profileId)).todos.single.question,
+      (await service.inbox(profileId: seo.profileId, settledLimit: InboxService.maxSettledLimit)).todos.single.question,
       isA<SesoriInboxTodoQuestionAsked>().having((q) => q.question, "question", ""),
     );
     final asked = await post({"todoId": todo.id, "question": "  Which pen?\n"});
     expect(resultOf(asked), const TodoSettleAccepted());
-    final wire = (await service.inbox(profileId: seo.profileId)).todos.single;
+    final wire = (await service.inbox(
+      profileId: seo.profileId,
+      settledLimit: InboxService.maxSettledLimit,
+    )).todos.single;
     expect(wire.state, const SesoriInboxTodoState.open());
     expect(wire.question, isA<SesoriInboxTodoQuestionAsked>().having((q) => q.question, "question", "Which pen?"));
 
@@ -970,7 +1001,10 @@ void main() {
       expect(status, 200, reason: "$type with ${note.length} characters");
     }
     final notes = [
-      for (final todo in (await service.inbox(profileId: seo.profileId)).todos)
+      for (final todo in (await service.inbox(
+        profileId: seo.profileId,
+        settledLimit: InboxService.maxSettledLimit,
+      )).todos)
         switch (todo.state) {
           SesoriInboxTodoDone(:final String note) || SesoriInboxTodoCantDo(:final String note) => note,
           _ => null,
@@ -1048,6 +1082,85 @@ void main() {
     expect(missing.status, 404);
   });
 
+  test("the inbox pages its settled items with older cursors and counts", () async {
+    final waiting = await filePage(questions: const []);
+    final pageIds = [
+      for (var i = 0; i < 3; i++) await filePage(questions: const []),
+    ];
+    for (final id in pageIds) {
+      await service.withdrawPage(caller: _orchestrator, pageId: id, reason: "Done");
+    }
+    final todoIds = <String>[];
+    for (var i = 0; i < 3; i++) {
+      final todo = await service.fileTodo(
+        caller: _orchestrator,
+        title: "Todo $i",
+        details: "",
+        summary: null,
+        priority: SesoriInboxPriority.normal,
+        forAgentId: null,
+      );
+      await service.settleTodo(todoId: todo.id, outcome: const TodoOutcomeDone(note: null));
+      todoIds.add(todo.id);
+    }
+    Future<RelayResponse> get(RequestHandlerBase handler, String path) =>
+        handler.routeForTest(makeRequest("GET", path));
+    Map<String, dynamic> json(RelayResponse response) => jsonDecode(response.body ?? "") as Map<String, dynamic>;
+
+    final getInbox = GetInboxHandler(inbox: service);
+    final profile = seo.profileId;
+    final whole = SesoriInbox.fromJson(json(await get(getInbox, "/inbox?profile=$profile")));
+    expect((whole.pages.length, whole.olderPages, whole.olderTodos), (4, null, null));
+    expect((await get(getInbox, "/inbox?profile=$profile&settledLimit=0")).status, 400);
+    expect((await get(getInbox, "/inbox?profile=$profile&settledLimit=51")).status, 400);
+
+    final first = SesoriInbox.fromJson(json(await get(getInbox, "/inbox?profile=$profile&settledLimit=2")));
+    expect([for (final page in first.pages) page.page.id], [waiting, pageIds[2], pageIds[1]]);
+    expect([for (final todo in first.todos) todo.id], [todoIds[2], todoIds[1]]);
+    expect((first.settledPageCount, first.settledTodoCount), (3, 3));
+
+    final olderPages = GetInboxSettledPagesHandler(inbox: service);
+    final pagesPath = "/inbox/pages/settled?profile=$profile&limit=2&before=${first.olderPages}";
+    final pages = SesoriInboxSettledPages.fromJson(json(await get(olderPages, pagesPath)));
+    expect([for (final page in pages.pages) page.page.id], [pageIds[0]]);
+    expect(pages.older, isNull);
+    expect((await get(olderPages, "/inbox/pages/settled?profile=$profile&before=nope")).status, 400);
+    expect((await get(olderPages, "/inbox/pages/settled?profile=$profile")).status, 400);
+
+    final olderTodos = GetInboxSettledTodosHandler(inbox: service);
+    final todosPath = "/inbox/todos/settled?profile=$profile&limit=2&before=${first.olderTodos}";
+    final todos = SesoriInboxSettledTodos.fromJson(json(await get(olderTodos, todosPath)));
+    expect([for (final todo in todos.todos) todo.id], [todoIds[0]]);
+    expect(todos.older, isNull);
+  });
+
+  test("items settled in the same millisecond page by id without skipping or repeating any", () async {
+    final todos = TodoRepository(
+      dao: SesoriTodoDao(database: db),
+      clock: Clock.fixed(DateTime.utc(2026, 12, 10)),
+    );
+    for (var i = 0; i < 5; i++) {
+      final todo = await todos.add(
+        profileId: seo.profileId,
+        title: "Todo $i",
+        details: "",
+        summary: null,
+        priority: SesoriInboxPriority.normal,
+        forAgentId: null,
+      );
+      await todos.settle(id: todo.id, outcome: const TodoOutcomeDone(note: null));
+    }
+    final seen = <String>[];
+    InboxSettledCursor? before;
+    do {
+      final slice = await todos.settled(profileId: seo.profileId, before: before, limit: 2);
+      seen.addAll([for (final todo in slice.items) todo.id]);
+      before = slice.older;
+    } while (before != null);
+    expect(seen, hasLength(5));
+    expect(seen.toSet(), hasLength(5));
+  });
+
   test("the reject route rejects a whole page once, trimming its note", () async {
     final pageId = await filePage(questions: [_question(id: "q1", isRequired: true)]);
     final reject = RejectInboxPageHandler(inbox: service);
@@ -1064,7 +1177,10 @@ void main() {
     expect(resultOf(rejected), const PageSubmitAccepted());
     expect(resultOf(await post({"pageId": pageId, "note": null})), const PageSubmitAlreadySettled());
 
-    final page = (await service.inbox(profileId: seo.profileId)).pages.single;
+    final page = (await service.inbox(
+      profileId: seo.profileId,
+      settledLimit: InboxService.maxSettledLimit,
+    )).pages.single;
     expect(page.state, isA<SesoriInboxPageRejected>().having((s) => s.note, "note", "Wrong project"));
   });
 
@@ -1194,7 +1310,7 @@ void main() {
         settled.map((notice) => notice.guidance).join("\n"),
         contains("To-do “Renew the domain” (id: $done): Done, the user finished it.\n"),
       );
-      final wire = (await service.inbox(profileId: seo.profileId)).todos;
+      final wire = (await service.inbox(profileId: seo.profileId, settledLimit: InboxService.maxSettledLimit)).todos;
       expect(
         wire.where((todo) => todo.id == rejected).single.state,
         isA<SesoriInboxTodoCantDo>().having((state) => state.note, "note", ""),
@@ -1235,7 +1351,11 @@ void main() {
       );
 
       final states = {
-        for (final page in (await service.inbox(profileId: seo.profileId)).pages) page.page.id: page.state,
+        for (final page in (await service.inbox(
+          profileId: seo.profileId,
+          settledLimit: InboxService.maxSettledLimit,
+        )).pages)
+          page.page.id: page.state,
       };
       expect(states[withNote], isA<SesoriInboxPageRejected>().having((s) => s.note, "note", "Wrong project"));
       expect(states[withoutNote], isA<SesoriInboxPageRejected>().having((s) => s.note, "note", isNull));
@@ -1325,7 +1445,10 @@ void main() {
         expect(stale.text, contains("not the one you named"));
       }
       expect(
-        (await service.inbox(profileId: seo.profileId)).todos.single.question,
+        (await service.inbox(
+          profileId: seo.profileId,
+          settledLimit: InboxService.maxSettledLimit,
+        )).todos.single.question,
         isA<SesoriInboxTodoQuestionAsked>(),
       );
       final answer = {"append_details": "Open the console at example.com", "question_revision": 2};
@@ -1333,9 +1456,15 @@ void main() {
       expect(answered, isA<SesoriToolSuccess>(), reason: answered.text);
       // A retry after a lost response does not append the steps twice.
       expect((await update(answer)).text, contains("this append was not repeated"));
-      final details = (await service.inbox(profileId: seo.profileId)).todos.single.details;
+      final details = (await service.inbox(
+        profileId: seo.profileId,
+        settledLimit: InboxService.maxSettledLimit,
+      )).todos.single.details;
       expect("Open the console".allMatches(details), hasLength(1));
-      var wire = (await service.inbox(profileId: seo.profileId)).todos.single;
+      var wire = (await service.inbox(
+        profileId: seo.profileId,
+        settledLimit: InboxService.maxSettledLimit,
+      )).todos.single;
       expect(
         wire.question,
         isA<SesoriInboxTodoQuestionAnswered>()
@@ -1349,7 +1478,7 @@ void main() {
       // any other while none is open is refused.
       final renamed = await update({"summary": "Console", "question_revision": 2});
       expect(renamed, isA<SesoriToolSuccess>(), reason: renamed.text);
-      wire = (await service.inbox(profileId: seo.profileId)).todos.single;
+      wire = (await service.inbox(profileId: seo.profileId, settledLimit: InboxService.maxSettledLimit)).todos.single;
       expect(wire.summary, "Console");
       expect(wire.question, isA<SesoriInboxTodoQuestionAnswered>().having((q) => q.reply, "reply", "Steps added"));
       expect(
@@ -1360,20 +1489,20 @@ void main() {
       // Asking again opens a new question, without the old reply.
       await service.askTodo(todoId: todo, question: "And the key?");
       await pumpEventQueue();
-      wire = (await service.inbox(profileId: seo.profileId)).todos.single;
+      wire = (await service.inbox(profileId: seo.profileId, settledLimit: InboxService.maxSettledLimit)).todos.single;
       expect(wire.question, isA<SesoriInboxTodoQuestionAsked>().having((q) => q.question, "question", "And the key?"));
       expect(notices.sent, hasLength(2));
       expect(notices.sent.last.notice.guidance, contains("question_revision 3"));
 
       // A reply Sesori wrote for the answered question leaves the new one open.
       expect((await update({"summary": "Old", "question_revision": 2})).text, contains("not the one you named"));
-      wire = (await service.inbox(profileId: seo.profileId)).todos.single;
+      wire = (await service.inbox(profileId: seo.profileId, settledLimit: InboxService.maxSettledLimit)).todos.single;
       expect(wire.question, isA<SesoriInboxTodoQuestionAsked>());
 
       // An update without a reply still answers it.
       final summarized = await update({"summary": "Key", "question_revision": 3});
       expect(summarized, isA<SesoriToolSuccess>(), reason: summarized.text);
-      wire = (await service.inbox(profileId: seo.profileId)).todos.single;
+      wire = (await service.inbox(profileId: seo.profileId, settledLimit: InboxService.maxSettledLimit)).todos.single;
       expect(wire.question, isA<SesoriInboxTodoQuestionAnswered>().having((q) => q.reply, "reply", isNull));
     });
 
@@ -1391,7 +1520,10 @@ void main() {
       ]);
       expect(results.whereType<SesoriToolSuccess>(), hasLength(1));
       expect(results.whereType<SesoriToolFailure>().single.text, contains("details is longer"));
-      final details = (await service.inbox(profileId: seo.profileId)).todos.single.details;
+      final details = (await service.inbox(
+        profileId: seo.profileId,
+        settledLimit: InboxService.maxSettledLimit,
+      )).todos.single.details;
       expect(details.length, lessThanOrEqualTo(InboxService.maxTodoDetailsLength));
     });
 

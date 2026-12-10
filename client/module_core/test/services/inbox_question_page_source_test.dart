@@ -3,6 +3,7 @@ import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
+import "../helpers/sesori_inbox_fixture.dart";
 import "../helpers/test_helpers.dart";
 
 class _MockInboxRepository() extends Mock implements InboxRepository;
@@ -73,9 +74,17 @@ void main() {
     ),
   );
 
-  void inboxHas({required List<SesoriInboxPage> pages}) => when(
-    () => repository.loadInbox(profileId: "main"),
-  ).thenAnswer((_) async => ApiResponse.success(SesoriInbox(pages: pages, todos: const [])));
+  void inboxHas({required List<SesoriInboxPage> pages}) =>
+      when(
+        () => repository.loadInbox(profileId: "main"),
+      ).thenAnswer(
+        (_) async => ApiResponse.success(
+          completeInbox(
+            pages: pages,
+            todos: const [],
+          ),
+        ),
+      );
 
   setUpAll(registerAllFallbackValues);
 
@@ -112,7 +121,7 @@ void main() {
       loads++;
       return loads == 1
           ? ApiResponse.success(
-              SesoriInbox(
+              completeInbox(
                 pages: [_entry(openedAt: null, state: const SesoriInboxPageState.pending())],
                 todos: const [],
               ),
@@ -155,7 +164,12 @@ void main() {
       ),
     ];
     when(() => repository.loadInbox(profileId: "main")).thenAnswer(
-      (_) async => ApiResponse.success(SesoriInbox(pages: [loads.removeAt(0)], todos: const [])),
+      (_) async => ApiResponse.success(
+        completeInbox(
+          pages: [loads.removeAt(0)],
+          todos: const [],
+        ),
+      ),
     );
     expect(await source.lookup(), const QuestionPageLookup.pending(page: frozen));
     // It counts the questions of the page the user sees.

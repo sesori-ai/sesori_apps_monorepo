@@ -353,8 +353,13 @@ active Hermes profile has no MCP servers of its own, because a session given one
   is a conditional write refused once the user opened the page (`openedAt`) or answered it, including when the open
   lands while the new images are copied. A To-do title is at most 200 characters and its details 16,000.
 - `GET /inbox?profile=<id>` lists one profile's waiting pages and open To-dos, oldest first, then the 50 most recently
-  settled of each, newest first; it answers 400 without a profile. Each item carries its priority, `for_agent` tag
-  (null once that agent is gone) and UTC-millisecond times. `POST /inbox/page/open` stamps the first open;
+  settled of each, newest first, or `settledLimit` (1 to 50) of each; it answers 400 without a profile or with a limit
+  out of range. It also carries the total settled pages and To-dos (`settledPageCount`, `settledTodoCount`) and
+  opaque `olderPages` and `olderTodos` cursors, null when nothing older is left. `GET /inbox/pages/settled` and
+  `GET /inbox/todos/settled` take `profile`, `before` (one of those cursors) and an optional `limit` (1 to 50, 50 when
+  omitted) and answer the next older settled items, newest first, with the next `older` cursor; a missing or
+  unreadable cursor answers 400. Items settled in the same millisecond page by id, so none is skipped or repeated.
+  Each item carries its priority, `for_agent` tag (null once that agent is gone) and UTC-millisecond times. `POST /inbox/page/open` stamps the first open;
   `POST /inbox/page/submit` takes `/page/submit`'s answers and note but allows unanswered required questions, refuses
   answers to unknown questions or options with `invalid`, and a second submit gets `alreadySettled`;
   `POST /todo/settle` takes `done` or `cantDo` (shown as Reject), each with an optional note of at most 4,000

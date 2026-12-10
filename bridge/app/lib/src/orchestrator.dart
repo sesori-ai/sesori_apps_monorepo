@@ -170,6 +170,7 @@ import "routing/get_child_sessions_handler.dart";
 import "routing/get_commands_handler.dart";
 import "routing/get_current_project_handler.dart";
 import "routing/get_inbox_handler.dart";
+import "routing/get_inbox_settled_handlers.dart";
 import "routing/get_mcp_authentication_handler.dart";
 import "routing/get_plugin_management_handler.dart";
 import "routing/get_plugins_handler.dart";
@@ -1377,6 +1378,8 @@ class Orchestrator({
         GetSkillsHandler(learning: learningService),
         UnshareSkillHandler(learning: learningService),
         GetInboxHandler(inbox: inboxService),
+        GetInboxSettledPagesHandler(inbox: inboxService),
+        GetInboxSettledTodosHandler(inbox: inboxService),
         OpenInboxPageHandler(inbox: inboxService),
         SubmitInboxPageHandler(inbox: inboxService),
         RejectInboxPageHandler(inbox: inboxService),
