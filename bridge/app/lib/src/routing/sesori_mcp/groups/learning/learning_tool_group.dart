@@ -33,7 +33,8 @@ class LearningToolGroup({required final LearningService _learning}) implements S
   String get instructions =>
       "Your brief (get_brief) lists the skills you load. Read one with read_skill before work it helps with. When "
       "you learn something that will help again, save it with save_skill rather than relying on your memory, which "
-      "compaction drops.";
+      "compaction drops. Skills hold only lasting how-to and facts: status and open items go in your work list "
+      "(the work tools), where they stay current and never hit the skill size limit.";
 
   @override
   List<SesoriToolDefinition> get tools => [for (final tool in LearningTool.values) tool.definition];
