@@ -9,6 +9,7 @@ final class const PullRequestConfigChange({
   required final PullRequestIdleReminderChange? idleReminder,
   required final List<String>? replyLogins,
   required final List<String>? requiredReviewers,
+  required final List<String>? ignoredChecks,
 }) {
   /// Everything but the auto-merge default, which may need the user's Allow.
   PullRequestMonitorConfig settingsAppliedTo({required PullRequestMonitorConfig config}) => config.copyWith(
@@ -21,6 +22,7 @@ final class const PullRequestConfigChange({
     },
     replyLogins: replyLogins ?? config.replyLogins,
     requiredReviewers: requiredReviewers ?? config.requiredReviewers,
+    ignoredChecks: ignoredChecks ?? config.ignoredChecks,
   );
 }
 

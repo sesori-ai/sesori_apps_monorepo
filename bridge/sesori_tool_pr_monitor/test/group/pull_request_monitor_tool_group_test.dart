@@ -76,7 +76,7 @@ void main() {
       "Auto-merge by default: off. Reports wait for 2 min of quiet, running CI holds them for up to 30 min, and an "
       "open PR that stays still for 25 min gets an idle reminder. Replies starting with [Sesori reply] count as "
       "answers from the local GitHub account, sesori-bot[bot]. Readiness waits for no reviewer's approval by "
-      "default.",
+      "default. Ignored checks: cla.",
     );
 
     expect(
@@ -331,6 +331,10 @@ void main() {
       {
         "reply_logins": [7],
       },
+      {"ignored_checks": "cla"},
+      {
+        "ignored_checks": [" "],
+      },
     ]) {
       await expectLater(configure(invalid), throwsA(isA<InvalidToolArguments>()), reason: "$invalid");
     }
@@ -343,20 +347,23 @@ void main() {
         "repository": "",
         "reply_logins": <Object?>[],
         "required_reviewers": <Object?>[],
+        "ignored_checks": <Object?>[],
       })).text,
       "Saved. Auto-merge by default: off. Reports wait for 2 min of quiet, running CI holds them for up to 30 min, "
       "and idle reminders are off. Replies starting with [Sesori reply] count as answers from the local GitHub "
-      "account, sesori-bot[bot]. Readiness waits for no reviewer's approval by default.",
-      reason: "empty reply_logins and required_reviewers leave the lists unchanged",
+      "account, sesori-bot[bot]. Readiness waits for no reviewer's approval by default. Ignored checks: cla.",
+      reason: "empty reply_logins, required_reviewers and ignored_checks leave the lists unchanged",
     );
     expect(
       (await configure({
         "reply_logins": [" Review-App[bot] ", "octocat", "octocat"],
         "required_reviewers": ["Octocat"],
+        "ignored_checks": [" CLA ", "codecov"],
       })).text,
       endsWith(
         "Replies starting with [Sesori reply] count as answers from the local GitHub account, review-app[bot], "
-        "octocat. Readiness waits by default for approval of the head commit from octocat.",
+        "octocat. Readiness waits by default for approval of the head commit from octocat. Ignored checks: cla, "
+        "codecov.",
       ),
     );
 

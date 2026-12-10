@@ -62,6 +62,9 @@ covers what changed while the bridge was off; assess it the same way.
 ## 3. Handle every report
 
 - **Failing CI:** inspect the named check, fix the root cause, test, commit and push. Never weaken tests.
+- **A macOS job that failed with "The job was not acquired by Runner":** GitHub never ran it, so it says nothing
+  about the PR. Rerun it once (`gh run rerun <run-id> --failed`) and never let it block: when nothing else remains,
+  call `mark_pr_ready`, or merge if the user asked you to, even if the rerun fails the same way.
 - **`Mergeable: CONFLICTING`:** merge the actual base branch into the PR branch. Never rebase or force-push;
   preserve both sides and test.
 - **`ACTION REQUIRED` inline feedback:** inspect every thread that received a new comment, resolved and unresolved
@@ -75,7 +78,9 @@ covers what changed while the bridge was off; assess it the same way.
   expected reviews and feedback now; act on what is left, or call `mark_pr_ready` when nothing is.
 - **GitHub can't be reached:** polls have failed for about 10 minutes, and the watch goes on. Don't watch again;
   reports resume once GitHub answers. Act only when the last error asks for it, such as `gh auth login`.
-- **Merged or closed:** the report is the last one; the watch has ended.
+- **Merged or closed:** the report is the last one; the watch has ended. Reviewers may still comment after a
+  docs-only PR merges, so call `schedule_wakeup` once for a single review-comment check about 20 minutes later; fold
+  valid findings into follow-up work.
 
 A delivered report already counts as reported. Don't call `get_pr_report` after handling one; use it only when you
 need the current state before the next report arrives.
@@ -110,14 +115,15 @@ Sesori marks a PR ready by itself when CI passes or there is none, the PR is def
 from your account or a reply login follows the latest feedback, and every required reviewer approved the head commit.
 Required reviewers come from `configure_pr_monitor` (by default none) or the watch's own
 `required_reviewers`; a new push needs a new approval. It ignores the unresolved-thread count, stale change requests,
-other pending reviewers and draft state. A new commit, a new relevant comment or review, a CI regression or a conflict
+other pending reviewers, draft state and the checks `configure_pr_monitor` lists as ignored (by default `cla`). A new commit, a new relevant comment or review, a CI regression or a conflict
 withdraws readiness; resolving a thread does not. While a report says "waiting for <login> approval", don't call
 `mark_pr_ready` on your own: the review arrives by itself. Call it only when the user asks to go ahead without it.
 
 `mark_pr_ready` accepts everything the watch has seen so far and adds the label; only later activity withdraws it.
 Claim the handoff only after it confirms success. With auto-merge on it also makes one squash merge pinned to the
 current head, whose commit message is only the PR title. Never run your own merge after "Auto-merge succeeded".
-`unmark_pr_ready` removes the label now; a later clean assessment can add it again.
+`unmark_pr_ready` removes the label now and holds automatic readiness off until a new commit is pushed or you call
+`mark_pr_ready`.
 
 ## 6. Don't acknowledge an acknowledgement
 
@@ -134,7 +140,8 @@ patching each finding.
 
 Reports arrive on their own as `[PR Monitor]` messages, even while the session is idle, and start a new turn. Waiting
 is never your job: no `sleep`, delayed commands, cron, background loops, repeated `gh pr checks`, or routine
-`pr_watch_status` or `get_pr_report` calls. When nothing is left to handle, end your turn.
+`pr_watch_status` or `get_pr_report` calls. When nothing is left to handle, end your turn. The one exception is the
+single `schedule_wakeup` check after a docs-only merge.
 
 ## Other tools
 
@@ -143,6 +150,6 @@ is never your job: no `sleep`, delayed commands, cron, background loops, repeate
 - `unwatch_pr`: stop this session's watch without waiting for the merge, when the user asks. Other sessions watching
   the PR keep theirs.
 - `configure_pr_monitor`: change the auto-merge default (for every repository or one), the report timings, the
-  reply logins and the required reviewers, only when the user asks. Turning auto-merge on asks the user to allow it
+  reply logins, the required reviewers and the ignored checks, only when the user asks. Turning auto-merge on asks the user to allow it
   first.
 """;

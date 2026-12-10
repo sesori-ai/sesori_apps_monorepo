@@ -132,6 +132,7 @@ class PullRequestWatchService({
             target: target,
             selfLogin: selfLogin,
             replyLogins: _config.replyLogins,
+            ignoredChecks: _config.ignoredChecks,
             requiredReviewers: _requiredReviewersOf(
               watchLists: [
                 for (final watch in runtime.watches.values) watch.stored.requiredReviewers,
@@ -293,6 +294,7 @@ class PullRequestWatchService({
                     idleReminderMinutes: shown.idleReminderMinutes,
                     replyLogins: shown.replyLogins,
                     requiredReviewers: shown.requiredReviewers,
+                    ignoredChecks: shown.ignoredChecks,
                   ) !=
                   shown;
               return outdated ? config : autoMerge.appliedTo(config: config);
@@ -359,6 +361,7 @@ class PullRequestWatchService({
             target: runtime.target,
             selfLogin: await _actions.selfLogin(),
             replyLogins: _config.replyLogins,
+            ignoredChecks: _config.ignoredChecks,
             requiredReviewers: _requiredReviewers(runtime: runtime),
           );
         } on Exception catch (error) {
@@ -681,6 +684,7 @@ class PullRequestWatchService({
       target: target,
       selfLogin: await _actions.selfLogin(),
       replyLogins: _config.replyLogins,
+      ignoredChecks: _config.ignoredChecks,
       requiredReviewers: _requiredReviewersOf(
         watchLists: [
           for (final watch in _runtimes[target.registryKey]?.watches.values ?? const <_Watch>[])
@@ -744,6 +748,7 @@ class PullRequestWatchService({
         target: runtime.target,
         selfLogin: await _actions.selfLogin(),
         replyLogins: _config.replyLogins,
+        ignoredChecks: _config.ignoredChecks,
         requiredReviewers: _requiredReviewers(runtime: runtime),
       );
     } on GhCliNotFoundException catch (error) {
@@ -786,6 +791,7 @@ class PullRequestWatchService({
           target: runtime.target,
           selfLogin: await _actions.selfLogin(),
           replyLogins: _config.replyLogins,
+          ignoredChecks: _config.ignoredChecks,
           requiredReviewers: _requiredReviewers(runtime: runtime),
         ),
       );

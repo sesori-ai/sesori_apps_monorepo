@@ -108,6 +108,7 @@ class PullRequestMergeService({
     // A label removed from outside, or a PR that just became eligible, is
     // labelled again by the next quiet report.
     if (!observedReady &&
+        !_isHeld(state: current, snapshot: next) &&
         (wasReady || (_readiness.assess(snapshot: next).eligible && !_readiness.assess(snapshot: previous).eligible))) {
       return _step(snapshot: next, state: current, need: PullRequestReportNeed.afterQuiet);
     }
@@ -178,6 +179,7 @@ class PullRequestMergeService({
     }
     if (state.restoreAfterReport ||
         state.resetPending ||
+        _isHeld(state: state, snapshot: snapshot) ||
         snapshot.state != PullRequestState.open ||
         _readiness.hasReadyLabel(snapshot: snapshot) ||
         !_readiness.assess(snapshot: snapshot).eligible) {
@@ -191,6 +193,7 @@ class PullRequestMergeService({
   PullRequestMergeStep afterReport({required PullRequestSnapshot snapshot, required PullRequestMergeState state}) {
     final restore =
         state.restoreAfterReport &&
+        !_isHeld(state: state, snapshot: snapshot) &&
         snapshot.state == PullRequestState.open &&
         !_readiness.hasReadyLabel(snapshot: snapshot) &&
         _readiness.assess(snapshot: snapshot).eligible;
@@ -208,7 +211,8 @@ class PullRequestMergeService({
 
   /// `mark_pr_ready` or `unmark_pr_ready` on a watched PR. It accepts the
   /// current state as it is, and with [autoMerge] a mark merges at the last
-  /// polled head. A failed label change throws.
+  /// polled head. An unmark holds readiness until a new head or the next
+  /// mark. A failed label change throws.
   Future<({PullRequestMergeStep step, PullRequestReadyChange change})> setReady({
     required PullRequestTarget target,
     required PullRequestSnapshot snapshot,
@@ -218,7 +222,12 @@ class PullRequestMergeService({
   }) async {
     final change = await setStandaloneReady(target: target, ready: ready);
     final changed = _withReadyLabel(snapshot: snapshot, ready: ready);
-    final next = _cleared(state: state).copyWith(mergeAttempt: null, resetPending: false, restoreAfterReport: false);
+    final next = _cleared(state: state).copyWith(
+      mergeAttempt: null,
+      resetPending: false,
+      restoreAfterReport: false,
+      heldAtHead: ready ? null : snapshot.headSha,
+    );
     if (ready) {
       final attempt = autoMerge ? await _merge(target: target, snapshot: changed) : null;
       return (
@@ -234,16 +243,7 @@ class PullRequestMergeService({
         change: PullRequestMarkedReady(mergeAttempt: attempt),
       );
     }
-    // Still eligible, so the next quiet report labels it again.
-    final eligible = _readiness.assess(snapshot: changed).eligible;
-    return (
-      step: _step(
-        snapshot: changed,
-        state: next,
-        need: eligible ? PullRequestReportNeed.afterQuiet : PullRequestReportNeed.none,
-      ),
-      change: change,
-    );
+    return (step: _step(snapshot: changed, state: next), change: change);
   }
 
   /// The label change alone, for a PR nobody watches. Throws on failure.
@@ -392,6 +392,10 @@ class PullRequestMergeService({
     }
     return PullRequestMergeAttempt(headSha: head, outcome: outcome);
   }
+
+  /// Whether `unmark_pr_ready` holds readiness off for [snapshot]'s head.
+  bool _isHeld({required PullRequestMergeState state, required PullRequestSnapshot snapshot}) =>
+      state.heldAtHead == snapshot.headSha;
 
   /// A label change starts over: its failures and its grant go.
   PullRequestMergeState _cleared({required PullRequestMergeState state}) =>

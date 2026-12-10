@@ -1161,16 +1161,28 @@ void main() {
       expect(h.snapshots.fetches, isEmpty);
     });
 
-    test("unmarking a PR that still qualifies labels it again after the next quiet report", () async {
+    test("unmarking a PR that still qualifies holds readiness until a new head", () async {
       await h.watch(sessionId: "s1");
       await h.service.setReady(sessionId: "s1", target: target, ready: true);
       await h.service.setReady(sessionId: "s1", target: target, ready: false);
       await h.poll();
+      await h.poll(after: const Duration(minutes: 2));
+      await h.poll(after: const Duration(minutes: 30));
       expect(h.actions.calls, ["add label", "remove label"]);
 
+      h.snapshots.enqueue(passing.copyWith(headSha: "head-2"));
+      await h.poll();
       await h.poll(after: const Duration(minutes: 2));
       expect(h.actions.calls, ["add label", "remove label", "add label"]);
-      expect(h.host.sent.single.guidance, contains("- Ready: YES"));
+      expect(h.host.sent.last.guidance, contains("- Ready: YES"));
+    });
+
+    test("mark_pr_ready ends the hold an unmark started", () async {
+      await h.watch(sessionId: "s1");
+      await h.service.setReady(sessionId: "s1", target: target, ready: false);
+      await h.service.setReady(sessionId: "s1", target: target, ready: true);
+      expect(h.actions.calls, ["remove label", "add label"]);
+      expect(h.service.statusOf(sessionId: "s1").watches.single.ready, isTrue);
     });
   });
 
@@ -1186,6 +1198,7 @@ void main() {
       PullRequestIdleReminderChange? idle,
       List<String>? replyLogins,
       List<String>? requiredReviewers,
+      List<String>? ignoredChecks,
     }) => h.service.configure(
       askingSessionId: askingSessionId ?? sessionId,
       sessionId: sessionId,
@@ -1196,6 +1209,7 @@ void main() {
         idleReminder: idle,
         replyLogins: replyLogins,
         requiredReviewers: requiredReviewers,
+        ignoredChecks: ignoredChecks,
       ),
     );
 
@@ -1232,6 +1246,15 @@ void main() {
       await configure(replyLogins: ["review-app[bot]"]);
       await h.poll();
       expect(h.snapshots.lastReplyLogins, ["review-app[bot]"]);
+    });
+
+    test("ignored checks default to cla and a new list applies from the next poll", () async {
+      await h.watch(sessionId: "s1");
+      expect(h.snapshots.lastIgnoredChecks, ["cla"]);
+
+      await configure(ignoredChecks: ["cla", "codecov"]);
+      await h.poll();
+      expect(h.snapshots.lastIgnoredChecks, ["cla", "codecov"]);
     });
 
     test("a watch's own required reviewers replace the default, which applies from the next poll", () async {

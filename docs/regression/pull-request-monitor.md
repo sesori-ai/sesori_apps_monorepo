@@ -96,8 +96,11 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
   label at once with an urgent report, which names the old and new base for a retarget;
   a resolution-only change or an approval does not. A failed label change reports at once, is retried each poll, and
   reports again once it works. A merged or closed PR is never labelled. `mark_pr_ready` and `unmark_pr_ready` on a PR
-  nobody watches change only the label; an unmarked PR that still qualifies is labelled again after its next quiet
-  report.
+  nobody watches change only the label. On a watched PR, `unmark_pr_ready` holds automatic readiness off: the PR is
+  not labelled again until a new head commit arrives or `mark_pr_ready` is called. The hold is kept in memory only, so
+  a bridge restart ends it.
+- Ignored checks: checks named in `configure_pr_monitor`'s `ignored_checks` (default `cla`, matched
+  case-insensitively) are dropped from each poll, so they never hold CI, readiness, withdrawal or reports.
 - Auto-merge is stored per watch and applies to the PR while any watcher has it on; one watcher turning it off never
   vetoes another. With it on, the ready label (added on a quiet report or by `mark_pr_ready`) is the merge approval:
   one squash merge pinned to the head
@@ -133,9 +136,9 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
 - `configure_pr_monitor` sets the bridge-wide settings, stored in the group's bridge record and kept across restarts:
   auto-merge by default (off unless changed, with per-repository `owner/repo` overrides a call can set or clear), the
   quiet window (1–60 min, default 2), the CI wait (5–240 min, default 30), the idle reminder (5–240 min, default
-  25, or 0 for off), the reply logins (default `sesori-bot[bot]`) and the required reviewers (default
-  none). An empty `reply_logins` or `required_reviewers` leaves that list unchanged, so a set requirement cannot be
-  turned off again. A change that turns auto-merge on by default
+  25, or 0 for off), the reply logins (default `sesori-bot[bot]`), the required reviewers (default
+  none) and the ignored checks (default `cla`). An empty `reply_logins`, `required_reviewers` or `ignored_checks`
+  leaves that list unchanged, so a set requirement cannot be turned off again. A change that turns auto-merge on by default
   anywhere, including clearing a repository's off override while the default is on, asks the calling session's user
   with an Allow card, unless that session approves everything. The call's timings and narrowing changes apply at once.
   Its root session hears the answer through a notice. If the auto-merge settings changed while the card was open, an

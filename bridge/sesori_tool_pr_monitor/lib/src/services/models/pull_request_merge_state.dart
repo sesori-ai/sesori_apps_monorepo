@@ -36,6 +36,11 @@ sealed class PullRequestMergeState with _$PullRequestMergeState {
     /// The ready label was just withdrawn: the report saying so goes first,
     /// and only a later quiet report may add it back.
     required bool restoreAfterReport,
+
+    /// The head commit at which `unmark_pr_ready` withdrew readiness. While
+    /// the PR stays on it, readiness is never added automatically; a new
+    /// head or `mark_pr_ready` ends the hold.
+    required String? heldAtHead,
   }) = _PullRequestMergeState;
 
   static const PullRequestMergeState initial = PullRequestMergeState(
@@ -46,6 +51,7 @@ sealed class PullRequestMergeState with _$PullRequestMergeState {
     grant: null,
     resetPending: false,
     restoreAfterReport: false,
+    heldAtHead: null,
   );
 }
 

@@ -338,6 +338,7 @@ class PullRequestMonitorToolGroup({
       },
       replyLogins: _logins(value: arguments["reply_logins"], field: "reply_logins"),
       requiredReviewers: _logins(value: arguments["required_reviewers"], field: "required_reviewers"),
+      ignoredChecks: _checkNames(value: arguments["ignored_checks"]),
     );
   }
 
@@ -397,6 +398,25 @@ class PullRequestMonitorToolGroup({
         },
     };
     return logins.toList();
+  }
+
+  /// Lowercased, deduplicated check names, or null when absent or empty, as
+  /// [_logins] treats its lists.
+  List<String>? _checkNames({required Object? value}) {
+    final entries = switch (value) {
+      null || "" => const <Object?>[],
+      final List<Object?> list => list,
+      _ => throw const InvalidToolArguments(reason: "ignored_checks must be a list of check names."),
+    };
+    if (entries.isEmpty) return null;
+    final names = <String>{
+      for (final entry in entries)
+        switch (entry) {
+          final String name when name.trim().isNotEmpty => name.trim().toLowerCase(),
+          _ => throw InvalidToolArguments(reason: "ignored_checks entries must be check names; got $entry."),
+        },
+    };
+    return names.toList();
   }
 
   String? _text({required Object? value, required String field}) => switch (value) {

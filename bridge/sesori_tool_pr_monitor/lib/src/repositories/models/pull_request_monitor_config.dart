@@ -8,6 +8,9 @@ part "pull_request_monitor_config.g.dart";
 /// The Sesori Bot GitHub App that agents reply as.
 const String sesoriBotLogin = "sesori-bot[bot]";
 
+/// The CLA check, which is never required and can sit queued for good.
+const String claCheckName = "cla";
+
 /// The PR monitor's settings on this computer, set with
 /// `configure_pr_monitor`.
 @freezed
@@ -43,6 +46,12 @@ sealed class const PullRequestMonitorConfig._() with _$PullRequestMonitorConfig 
     // COMPATIBILITY 2026-12-10 (v2.0.0): settings saved before this field lack it.
     // Remove the JSON default once every saved config has been rewritten with the field.
     @JsonKey(defaultValue: <String>[]) required List<String> requiredReviewers,
+
+    /// Check names, lowercased, that readiness and reports leave out, for
+    /// checks that are not required and may stay queued or failing forever.
+    // COMPATIBILITY 2026-12-10 (v2.0.0): settings saved before this field lack it.
+    // Remove the JSON default once every saved config has been rewritten with the field.
+    @JsonKey(defaultValue: <String>[claCheckName]) required List<String> ignoredChecks,
   }) = _PullRequestMonitorConfig;
 
   /// The plugin's timings, with auto-merge off everywhere.
@@ -54,6 +63,7 @@ sealed class const PullRequestMonitorConfig._() with _$PullRequestMonitorConfig 
     idleReminderMinutes: 25,
     replyLogins: [sesoriBotLogin],
     requiredReviewers: [],
+    ignoredChecks: [claCheckName],
   );
 
   factory fromJson(Map<String, dynamic> json) => _$PullRequestMonitorConfigFromJson(json);
