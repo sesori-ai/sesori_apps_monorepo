@@ -72,12 +72,18 @@ class HermesSesoriToolsGate({
   /// How many MCP servers [profile] runs of its own, or null when its files
   /// cannot be read; a caller treats null like servers being there, since
   /// Sesori's server must never be why the user's own tools stop working.
-  /// Logs counts only, never names.
+  /// Logs counts and error types only: a parse error can quote the config
+  /// line it failed on, which may hold a server URL or credential.
   static int? ownMcpServerCount({required HermesProfileApi profile}) {
     try {
       return profile.ownMcpServerCount();
-    } on Object catch (error, stackTrace) {
-      Log.w("[hermes] could not read the Hermes profile's MCP servers, so it gets no Sesori tools", error, stackTrace);
+    } on HermesProjectPluginsEnabledException {
+      Log.w("[hermes] Hermes project plugins are on, so its sessions get no Sesori tools");
+      return null;
+    } on Object catch (error) {
+      Log.w(
+        "[hermes] could not read the Hermes profile's MCP servers (${error.runtimeType}), so it gets no Sesori tools",
+      );
       return null;
     }
   }

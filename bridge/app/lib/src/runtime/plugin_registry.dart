@@ -13,21 +13,28 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Bridg
 
 /// Every plugin this bridge build knows how to run.
 ///
-/// Descriptors are const and side-effect free. Registration does not imply
-/// setup readiness, eligibility, or a running backend generation.
-final List<BridgePluginDescriptor> knownPlugins = List.unmodifiable([
-  OpenCodePluginDescriptor.production(),
-  AntigravityPluginDescriptor.production(),
-  CodexPluginDescriptor.production(),
-  CopilotPluginDescriptor.production(),
-  const CursorPluginDescriptor(),
-  const ClaudePluginDescriptor(),
-  const HermesPluginDescriptor(profileEnvironment: hermesProcessEnvironment),
-  PiPluginDescriptor.production(),
-  OmpPluginDescriptor.production(),
-  const DeepSeekPluginDescriptor(),
-  const GrokPluginDescriptor(),
-]);
+/// Descriptors are side-effect free, except that Hermes reads its profile
+/// files when asked whether it carries Sesori's tools. Registration does not
+/// imply setup readiness, eligibility, or a running backend generation.
+final List<BridgePluginDescriptor> knownPlugins = bridgePlugins(hermesEnvironment: hermesProcessEnvironment);
+
+/// [knownPlugins], with Hermes reading its profile from the HOME and
+/// `HERMES_HOME` in [hermesEnvironment], so tests need not depend on the
+/// machine's real Hermes profile.
+List<BridgePluginDescriptor> bridgePlugins({required Map<String, String> Function() hermesEnvironment}) =>
+    List.unmodifiable([
+      OpenCodePluginDescriptor.production(),
+      AntigravityPluginDescriptor.production(),
+      CodexPluginDescriptor.production(),
+      CopilotPluginDescriptor.production(),
+      const CursorPluginDescriptor(),
+      const ClaudePluginDescriptor(),
+      HermesPluginDescriptor(profileEnvironment: hermesEnvironment),
+      PiPluginDescriptor.production(),
+      OmpPluginDescriptor.production(),
+      const DeepSeekPluginDescriptor(),
+      const GrokPluginDescriptor(),
+    ]);
 
 /// Product-preferred default when OpenCode is selectable. Lifecycle policy
 /// falls back to the first selectable registration when it is not.
