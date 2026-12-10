@@ -3,8 +3,8 @@
 ## Capability
 
 Signing into a Sesori account from the app, restoring or ending that session, and
-the first-run guidance that reaches a working bridge: the empty home's
-onboarding and the bridge's standalone install/open-app prompt. No coding plugin
+the first-run guidance that reaches a working bridge: Sesori's home's
+connect-a-computer onboarding and the bridge's standalone install/open-app prompt. No coding plugin
 participates.
 
 ## Required Behavior
@@ -82,9 +82,9 @@ participates.
   Legal. Bridge opens with the current computer's entry (platform,
   name, presence), in a card of its own under the caption, as on desktop, above
   the computer-scoped card, which leads with Harnesses; Preferences holds Notifications and Default
-  input. The entry opens the same computer menu as the home, ending in "Manage
+  input. The entry opens the same computer menu as Sesori's home, ending in "Manage
   computers…" ([multi-computer](multi-computer.md)), and picking another
-  computer lands on its home; picking the current one only closes the
+  computer lands on Sesori's home there; picking the current one only closes the
   menu. The entry and its card appear only once the computer list names the
   current computer, and grow in without a jump (with reduced motion they appear
   at once); no empty card shows while it loads. The whole card, its edges
@@ -105,20 +105,20 @@ participates.
   same computer that lost its stored bridge id reuses that computer's existing
   entry instead of adding a duplicate. Without a readable identifier the bridge
   registers without a host key and logs the failure.
-- Signed-in launch opens the phone home (`/sessions`), the list of every project's sessions.
-- With no bridge, the phone home leads with Sesori Desktop in place of the list: the `sesori.com/desktop`
+- Signed-in launch opens Sesori's home (`/sesori`) on both apps (see
+  [Sesori home and first run](sesori-home-and-first-run.md)). With no computer ever registered it shows the
+  connect-a-computer onboarding instead, under the header's computer and Settings buttons, with pull to reconnect; a
+  registered computer that is offline shows its offline page.
+- With no bridge, the phone's home leads with Sesori Desktop: the `sesori.com/desktop`
   address above "Send link to my computer" (share sheet) and "Copy link", both handing off
   `https://sesori.com/desktop/`. The explainer and support links follow, and the install/start commands sit
-  behind a collapsed "Prefer the terminal?" disclosure; copy/share hand off the command unchanged. Desktop home
-  instead offers supervised local bridge
-  recovery. Connected with no projects shows the add-project call to action on either surface; on the phone,
-  adding that first project opens a new session in it.
-- With the target computer offline, the phone home names the computer in the
-  computer button's label (the top-bar button below 700 pt, the sidebar
-  footer's row from 700 pt) and in a
+  behind a collapsed "Prefer the terminal?" disclosure; copy/share hand off the command unchanged. The desktop's
+  home instead offers supervised local bridge recovery (`DesktopDisconnectedPane`).
+- With the target computer offline, the phone's home names the computer in the
+  header's computer button label and in a
   "<name> is offline" heading when the name is known
   ("Bridge offline" otherwise), with when it was last seen when that is known,
-  then the account's other online computers ([projects](projects-and-sessions.md)),
+  then the account's other online computers to switch to,
   and then how to start that computer's bridge above quiet explainer, install and help links. The
   instruction follows the bridge's registered kind: Sesori Desktop gets "Open Sesori Desktop on <name>." with
   no command box (it puts no `sesori-bridge` on PATH); the command-line bridge gets "Make sure the Bridge is
@@ -131,7 +131,7 @@ participates.
   screen's surface, not onboarding's.
 - Desktop first-run startup preferences and optional macOS file-access guidance follow the
   [cockpit contract](desktop-cockpit-shell.md) and [supervision contract](desktop-bridge-supervision.md).
-  Dismissing guidance does not grant permission or block ordinary project navigation.
+  Dismissing guidance does not grant permission or block reaching Sesori's home.
 - Copying install or start commands on onboarding or bridge-disconnected pages
   shows the informational "Command copied to clipboard" popup, not the success
   variant.
@@ -148,9 +148,9 @@ participates.
 
 | Level | Additional coverage |
 |---|---|
-| L1 Smoke | Signed-in launch restores the local session and reaches the home with no network work at splash; the macOS desktop restores a shared-store token using its classic-Keychain master; a bridge start reaches readiness. Client end to end plus headless bridge; no plugin. |
+| L1 Smoke | Signed-in launch restores the local session and reaches Sesori's home with no network work at splash; the macOS desktop restores a shared-store token using its classic-Keychain master; a bridge start reaches readiness. Client end to end plus headless bridge; no plugin. |
 | L2 Routine | One provider through sign-in and logout on the release-target client platform, including an in-flight restore/refresh race and definitive refresh rejection, plus the prompt decision for marker-present, already-registered, and absent accounts. Client end to end plus headless bridge; no plugin. Automated: browser sign-in cancel, reopen, failed launch, resume, declined and expired outcomes, and last-method recording through logout in the auth manager and login cubit; the shared email form and the phone's waiting line; the desktop's layouts, handoff card, countdown, notices, stale-failure switches and "Last used" marker; the gate bringing the window forward only after a sign-in from the login screen; the phone's no-bridge home leading with the Sesori Desktop card (its address above the buttons, the shared and copied `https://sesori.com/desktop/` link and their success-only analytics) over the collapsed terminal-commands disclosure; the bridge registration host key, hashed with its salt as lowercase hex, omitted from the request when no machine id is readable, and never carrying the raw machine id; and the phone offline screen's start instruction for a Sesori Desktop, CLI and unknown-kind computer (and no computer named) and its install disclosure per kind (the Sesori Desktop download card, the CLI installers, or the card above them, its link copy logged on the offline surface), with the bridge summary parsing a missing, null or unrecognised kind as unknown. |
-| L3 Release | Every sign-in option on the release-target client platform and on the macOS desktop, both empty-home states, and prompt ordering proved by a real client joining, completing key exchange, and issuing a request while the prompt shows. On the macOS desktop, also Cancel then another provider, Open again, Copy link finished in another browser, a declined page, expiry at five minutes, a browser that fails to open (launcher stubbed in a dev build), "Last used" after sign-out, the window coming forward, both layouts across 820 points and at 560×480, and dragging the window by its top band. Client end to end plus relay integration; no plugin. |
+| L3 Release | Every sign-in option on a headless iOS simulator and on the macOS desktop, the no-bridge and offline home states, and prompt ordering proved by a real client joining, completing key exchange, and issuing a request while the prompt shows. On the macOS desktop, also Cancel then another provider, Open again, Copy link finished in another browser, a declined page, expiry at five minutes, a browser that fails to open (launcher stubbed in a dev build), "Last used" after sign-out, the window coming forward, both layouts across 820 points and at 560×480, and dragging the window by its top band. Client end to end plus relay integration; no plugin. |
 | L4 Extended | Android native storage failure without an automatic data reset, background/resume mid sign-in, unreachable or rejecting auth server, expiry refresh, logout while connected, logout during restore/login persistence, refresh rejection followed by relaunch, withheld push registration, delayed status check, second mobile platform including the shared email form and one browser provider. Windows and Linux desktops: Apple and one other provider through the browser, and Copy link; the folded layout on Windows, and Copy link without a working browser opener on Linux. Client end to end where the app observes it, headless where the bridge owns it. |
 | L5 Full | Store builds: native Apple sign-in on a real device, email flow, legal and analytics-preference surfaces, marker rewrite after a fresh install, and the status-endpoint-unavailable path against an older auth deployment. Packaged or external; no plugin. |
 
@@ -226,7 +226,7 @@ and how the wait goes: reopened, copied, confirmed, cancelled, declined or expir
 ## Sources
 
 - Client auth, login, splash, registered-bridge, and home onboarding code
-  (`client/app/lib/features/home/onboarding/`) and tests.
+  (`client/app/lib/features/sesori/onboarding/`) and tests.
 - Desktop sign-in: `client/desktop/lib/features/login/`, `AuthGateCubit`,
   `LastSignInStorage`, and `client/desktop/test/features/login/login_view_test.dart`.
 - Bridge app-client onboarding service and runtime runner, plus their owning tests.

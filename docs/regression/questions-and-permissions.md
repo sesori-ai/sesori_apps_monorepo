@@ -358,7 +358,7 @@ for a sub-agent's page.
 
 - The session needs the user as it does for a harness question. The needs-you
   card grows in with the generic wording, "1 request · <title> · Review",
-  project summaries mark the session as awaiting input, and push says "Question
+  the session's activity reads as awaiting input, and push says "Question
   requires input" with the title as its body. The page never opens by itself,
   either on arrival or after another request is answered. Only a tap on the
   card or its Review button opens it.

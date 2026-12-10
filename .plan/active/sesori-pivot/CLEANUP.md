@@ -220,10 +220,14 @@ Each entry: what it is, where it lives, and why it is still needed.
   transcript view (deferred) and the bridge's merges still need them: the
   handoff marker and card in transcripts (`transcript_handoffs.dart`,
   `HandoffMarkerRow`, `HandoffCard`, the "Handoff summary" sheet,
-  `handoff_session_link.dart`), and the session row's "Merging into …" state
-  from the bridge's `sending` (`SessionSending`, `SseEventTracker`'s
-  `ActiveSessionSending` mapping, `AllSessionsRow.sending`, `sessionListSending`).
-  Those go with the 1.x session screens unless the transcript view reuses
+  `handoff_session_link.dart`), and the bridge's `sending` data path
+  (`SessionSending`, `SessionActivityInfo.sending`, `SseEventTracker`'s
+  `ActiveSessionSending` mapping). The session row's "Merging into …" itself
+  (`AllSessionsRow.sending`, `sessionListSending`) went with the list in step 25,
+  so nothing in this app reads the `sending` data path any more; it is kept only
+  in case the deferred transcript view shows a merge in progress, and the bridge
+  still sends it for v1.16 apps. The handoff pieces are still read by transcripts.
+  All of them go with the 1.x session screens unless the transcript view reuses
   them. (`SessionSearchCubit`'s merge-only `excludedSessionId`, `RunningTarget`
   and plugin listing went with the cubit in step 29.) The saved `send_session_archive_after_v1` preference stays on
   disk unread. The auth server keeps accepting `session_sent_to_session` from
@@ -306,7 +310,8 @@ Each entry: what it is, where it lives, and why it is still needed.
   palette's agents, profiles and panel tabs come with feature 48. Nothing
   1.x-only is left in the palette. Since step 30 removed the pull request list
   and its session rows, a 1.x session's page is reached only from its
-  notification, on desktop and phone (accepted 2026-12-09: 1.x sessions go away
+  notification or a link inside a transcript (handoffs, sub-agents), on
+  desktop and phone (accepted 2026-12-09: 1.x sessions go away
   with the pivot); the cleanup plan must not count on any other way back to one.
 - Step 30 removed the computer-wide Pull requests list (audit 13: the phone
   home button and sheet, desktop's sidebar row, `/pull-requests` page and
@@ -327,3 +332,21 @@ Each entry: what it is, where it lives, and why it is still needed.
   session screens. The old Singular claim marker `first_session_run_v1` stays
   in app-support storage on upgraded installs, unread; drop the
   `first_session_run` mapping in reporting once 1.x support ends.
+- Found by step 32's regression-doc sweep, not listed above:
+  - `PluginRepository.startCatalogImport` and `PluginApi.startCatalogImport`,
+    whose only caller is the uncalled `CatalogRescanService.startAll`; the
+    service's `_recoverInFlight` still reads `/plugin/import` statuses on every
+    connect only to reload an inventory nothing lists. They go with the
+    inventory (see the lean computer-status entry).
+  - New session's launch hand-off in the session page:
+    `LaunchSessionComposerSource` and its branch in
+    `SessionDetailComposerControls`, `session_launch_submission_view.dart`, and
+    the `newSessionCreationDuplicateWarning`, `newSessionFailedAfterLeaving*`
+    and `newSessionLoadingMessage1-3` strings. They go with
+    `SessionLaunchService`, whose `launch` has no caller since step 26; with it
+    go its `session_created_with_message`/`session_creation_failed` emitters.
+  - Unread-session display with no source left: `DesktopSessionSignals.isUnseen`
+    (always false) and the 1.x-named `sessionListAwaitingInput`,
+    `projectListRunning` and `projectListNewActivity` strings it still uses.
+  - The `autoMerged` flag on a pull request watch: still on the wire, read by
+    no 2.0 screen since the Pull requests list went (v1.16 apps show it).

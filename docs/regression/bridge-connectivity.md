@@ -105,7 +105,7 @@ account and per-bridge ownership, and the connection states the app presents.
   detaches the previous computer's socket before announcing the new target, and
   reconnects; the single room key either resumes or is cleared by
   `rekey_required` and replaced through a fresh key exchange. Bridge-scoped
-  caches (project list, session windows, live activity) reset from their
+  caches (the project inventory and live activity) reset from their
   connection-status subscription when the target moves from one known computer
   to another (learning the first target is not a change), and a late answer from the
   previous computer never repopulates them. The bar names the target by id from
@@ -118,10 +118,12 @@ account and per-bridge ownership, and the connection states the app presents.
   same reconnect cycle unless the relay closed it with a terminal code. The desktop shell
   roots the same `ConnectionService` beside the supervised control channel, shows
   its relay-client state separately from helper relay status, and overlays a connection pill on the main pane
-  without moving its contents. The bridge section of the sidebar's computer menu describes only the supervised local helper.
+  without moving its contents. The bridge section of the title-line computer button's menu describes only the
+  supervised local helper.
   When project loading reports either no
   registered bridge or a registered-but-offline bridge while the desktop views
-  this computer, desktop recovery asks the supervisor to Start and establishes an
+  this computer, desktop recovery (Sesori's disconnected pane and the docked recovery card) asks the supervisor to
+  Start and establishes an
   authenticated relay client; it never falls through to mobile CLI installation
   or relay-only reconnect guidance. Another computer that is offline gets the
   offline body without Start.
@@ -259,12 +261,12 @@ an id.
   notice triggered has landed.
 - A reconnect landing on a different computer than the one in use, a stored
   target surviving logout, a desktop launch with no stored target connecting to
-  another computer while its own bridge is registered, or projects, recent
-  sessions or activity from the previous computer showing after a switch.
+  another computer while its own bridge is registered, or Sesori's home, computer status
+  or activity from the previous computer showing after a switch.
 - A bridge registering a network-derived numeric hostname as its machine name.
 - A clean shutdown producing reconnects, a cancelled handshake later sending auth, or an
   app stuck reconnecting after the bridge returns. A desktop disconnected
-  project surface for this computer offers mobile CLI setup/reconnect instead of supervised Start,
+  pane on Sesori's home for this computer offers mobile CLI setup/reconnect instead of supervised Start,
   Start applies toggle semantics and turns a desired-On bridge Off, or helper
   startup never establishes the desktop relay client.
 - A dead network path leaving the app claiming connected for minutes, or the

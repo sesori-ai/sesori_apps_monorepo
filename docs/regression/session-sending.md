@@ -10,9 +10,9 @@ source's turn folds into a one-line marker; the target shows the handoff as a
 card.
 
 v1.16 apps start a merge from their session menu; the planned `merge_agent`
-and `move_agent` tools will use the same backend. This app shows what a merge
-leaves behind: the source marker, the target card and the source row while the
-bridge reports a send.
+and `move_agent` tools will use the same backend. This app starts no merge; it
+shows what a merge leaves behind in transcripts: the source marker and the
+target card.
 
 Clients send through `POST /session/send-to-session`. It is one long request
 that answers once the target has accepted the handoff prompt, or with a
@@ -110,26 +110,13 @@ what the v1.16 app shows.
   request before the send marks it, or an update held behind the stop, still
   never shows it as a bubble.
 
-### Source row in the list
+### Sending state in the projects summary
 
-- While a send is in flight, the source's row in the session list shows a
-  merge-arrow glyph in place of the running sparkle, drifting up and fading on a
-  1.2 s loop. Under reduce motion the glyph stands still, with no loop. Its
-  meta line cross-fades to "Merging into “<target>”…" ("Session" for an untitled
-  target, as in the alerts) and back when the send ends. Waiting for input
-  still wins over sending.
-- The row shows it on every device, whichever device started the send, while
-  the source is active, from the bridge's projects summary: each active session carries `sending` (the target's title) while
-  the bridge runs a send from it, and the bridge sends a fresh summary when a
-  send starts and ends. A bridge that predates the field omits it, and the row
-  then shows as running only.
-- The row keeps its height and the title its place; only the mark and the
-  meta line's words cross-fade.
-- When the row goes quiet, the merge arrow or sparkle fades out where it stands
-  (200 ms), then its room after the title closes over the next 200 ms, so the
-  title and, under a pointer, the time ease into the space instead of snapping.
-  A mark arriving opens its room first, then fades in. A quiet row reserves no
-  room. Under reduce motion the mark comes and goes at once.
+- For v1.16 apps' session lists, each active session in the bridge's projects
+  summary carries `sending` (the target's title) while the bridge runs a send
+  from it, whichever device started the send, and the bridge sends a fresh
+  summary when a send starts and ends. A bridge that predates the field omits
+  it. This app shows no session list, so it shows nothing from the field.
 
 ### Target card
 
@@ -172,8 +159,8 @@ what the v1.16 app shows.
 | Level | Additional coverage |
 |---|---|
 | L1 Smoke | Not included. |
-| L2 Routine | Automated bridge tests: `session_send_service_test` (the source listed as sending until the send ends, also while a second send is refused, and marked in the projects summary; refusals before anything is sent, readiness, the summary split and earlier summary exchanges left out, stop, error, timeout and shutdown failures, the not-sent stamp before and after the echo, the request's marker held until its stored message replaces it, stale source and target options, a target archived during the summary, the transcript removed after a target refusal, a failed transcript write, no text in the log), `session_prompt_service_test` (the stale-option correction), `omp_session_options_service_test` and `omp_plugin_test` (OMP refusing a stale model, mode or thinking level before accepting the send), `cursor_plugin_test` (Cursor refusing the same before accepting the send, and failing the turn when it rejects an option it still lists), `hermes_session_options_service_test` (Hermes refusing a stale model before accepting the send), `deepseek_session_options_test` (DeepSeek refusing a stale model or reasoning level, or a stale model against the session's own list), `send_to_session_handler_test`, `session_transcript_markdown_builder_test`, `prompt_stamp_tracker_test`, `session_repository_test` (the held request listed until released), `orchestrator_emit_bridge_event_test` (a request marked while its update waits goes out stamped), `chat_history_capture_test` (the marked request announced with its text) and `message_handoff_test`. `sesori_sse_event_test` (`sending` on an active session, and its absence from an older bridge). Automated client tests: `sse_event_tracker_test` and `all_sessions_cubit_test` (the bridge's send reaching the row), `session_tile_states_test` (the sending row swapping its mark and words in place), `transcript_handoffs_test` and `handoff_rows_test` (marker height and Open, folding, an earlier request no longer written once a newer one is queued, card Show all opening the summary sheet or dialog without moving the card, its From link and selectable path, Esc and drag closing), `session_detail_bridge_queue_test` (a bridge-owned request never restored to the composer). |
-| L3 Release | On a headless iOS simulator against a local bridge, send through `POST /session/send-to-session` into a session of another harness; check the source row while the summary is written, the source marker without a jump when the turn ends, the summary sheet, and the target card with Show all opening the summary sheet. |
+| L2 Routine | Automated bridge tests: `session_send_service_test` (the source listed as sending until the send ends, also while a second send is refused, and marked in the projects summary; refusals before anything is sent, readiness, the summary split and earlier summary exchanges left out, stop, error, timeout and shutdown failures, the not-sent stamp before and after the echo, the request's marker held until its stored message replaces it, stale source and target options, a target archived during the summary, the transcript removed after a target refusal, a failed transcript write, no text in the log), `session_prompt_service_test` (the stale-option correction), `omp_session_options_service_test` and `omp_plugin_test` (OMP refusing a stale model, mode or thinking level before accepting the send), `cursor_plugin_test` (Cursor refusing the same before accepting the send, and failing the turn when it rejects an option it still lists), `hermes_session_options_service_test` (Hermes refusing a stale model before accepting the send), `deepseek_session_options_test` (DeepSeek refusing a stale model or reasoning level, or a stale model against the session's own list), `send_to_session_handler_test`, `session_transcript_markdown_builder_test`, `prompt_stamp_tracker_test`, `session_repository_test` (the held request listed until released), `orchestrator_emit_bridge_event_test` (a request marked while its update waits goes out stamped), `chat_history_capture_test` (the marked request announced with its text) and `message_handoff_test`. `sesori_sse_event_test` (`sending` on an active session, and its absence from an older bridge). Automated client tests: `sse_event_tracker_test` (the bridge's `sending` mapped into the client's session activity), `transcript_handoffs_test` and `handoff_rows_test` (marker height and Open, folding, an earlier request no longer written once a newer one is queued, card Show all opening the summary sheet or dialog without moving the card, its From link and selectable path, Esc and drag closing), `session_detail_bridge_queue_test` (a bridge-owned request never restored to the composer). |
+| L3 Release | On a headless iOS simulator against a local bridge, send through `POST /session/send-to-session` into a session of another harness, with the source's page open from its notification; check the source marker while the summary is written, the marker without a jump when the turn ends, the summary sheet, and the target card with Show all opening the summary sheet. |
 | L4 Extended | Every installed harness as a target, through `POST /session/send-to-session`: ask the target for a detail only the transcript file holds, in Ask mode, and record whether it reads the file and whether it asks (see `docs/HARNESS_CAPABILITIES.md`). A busy source; Stop during the summary; a running steer target and a running stopTurn target. |
 | L5 Full | No additional coverage. |
 
@@ -200,8 +187,7 @@ a send is in flight.
 - A transcript file outlives a deleted target, or is gone while an archived
   target still names it.
 - Show all moves or resizes the card, or the collapsed card shows clipped glyphs between its fade and Show all.
-- The source's row keeps its sparkle while the source writes its summary,
-  keeps "Merging into …" after the send ends, or changes height as it swaps.
+- The projects summary keeps a session's `sending` after the send ends.
 
 ## Known Limitations
 
@@ -224,8 +210,6 @@ a send is in flight.
 - `client/module_app_ui/lib/src/features/session_detail/widgets/handoff_card.dart`
 - `client/module_app_ui/lib/src/features/session_detail/widgets/handoff_session_link.dart`
 - `client/module_core/lib/src/cubits/session_detail/transcript_handoffs.dart`
-- `client/module_core/lib/src/cubits/all_sessions/all_sessions_cubit.dart`
-- `client/module_app_ui/lib/src/features/session_list/session_tile.dart`
 - `bridge/app/lib/src/routing/send_to_session_handler.dart`
 - `bridge/app/lib/src/services/session_send_service.dart`
 - `bridge/app/lib/src/services/session_prompt_service.dart`

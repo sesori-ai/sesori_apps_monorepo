@@ -1,13 +1,5 @@
 # Pull Request Monitor
 
-> Sesori pivot step 30 removed the app's computer-wide Pull requests list: the phone home button and sheet, the
-> desktop sidebar row, page and palette command, and the session header's pull-request button. PRs watched by the
-> open Sesori profile's sessions now show on Sesori's PRs tab, where a tap opens a card with Open on GitHub, the
-> Auto-merge switch and Stop watching, and on an agent's Work tab, whose rows open GitHub. PRs watched only by 1.x
-> sessions outside a profile no longer show anywhere in the app; v1.16 apps can still manage them. The bridge's watching, reports and routes are unchanged, and v1.16 apps
-> still call them. Step 32 rewrites this document; until then, treat the removed app behaviour described here as 1.x
-> only.
-
 ## Capability
 
 An agent in a Sesori session can hand a GitHub pull request to the bridge to watch. The bridge's `pr_monitor` tool
@@ -15,8 +7,9 @@ group on the [Sesori MCP](sesori-mcp.md) polls each watched PR through the user'
 however many sessions watch it, and messages every watching session a `[PR Monitor]` report, shown as a Sesori row,
 when CI, reviews, comments, mergeability or the PR's state change. Watches are stored per session and resume after a
 bridge restart. When a PR is ready the bridge adds the `agent-ready` label, handing it to a human, and with
-auto-merge on it makes one squash merge pinned to the head. The app shows the watched PRs on session rows, in the
-session header, and in a Pull requests list: a home button and sheet on the phone, a sidebar row and page on desktop.
+auto-merge on it makes one squash merge pinned to the head. The app shows the PRs watched by the open Sesori
+profile's orchestrator and agents on Sesori's PRs tab, where a row opens a card with Open on GitHub, an Auto-merge
+switch and Stop watching, and an agent's own PRs on its Work tab.
 
 `gh` is an optional dependency: the group's tools are listed without it, and a call that needs GitHub answers with
 what to do ("Install it from https://cli.github.com, then run `gh auth login`", or "Run `gh auth login`, or check
@@ -76,17 +69,17 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
   dropped. A sent report advances that watcher's baseline. A delivery the bridge drops is sent again at the next
   poll, and one to an archived or deleted session ends that watch. `get_pr_report` advances only the caller's
   baseline and changes nothing on GitHub: labelling and merging wait for the next due report.
-- A watch ends on `unwatch_pr` or the app's Stop (no notice), when its session is archived or deleted (at the next
-  poll), and, with a stop notice, when GitHub says the PR is not found or not visible to the account. Any other poll
-  failure (network, GitHub 5xx, rate limit, timeout, `gh` signed out or missing) keeps the watch and its schedule:
+- A watch ends on `unwatch_pr` or the app's Stop watching (no notice), when its session is archived or deleted (at the
+  next poll), and, with a stop notice, when GitHub says the PR is not found or not visible to the account. Any other
+  poll failure (network, GitHub 5xx, rate limit, timeout, `gh` signed out or missing) keeps the watch and its schedule:
   after 10 failed polls in a row (about 10 minutes) each watcher gets one "GitHub can't be reached; still watching"
-  notice with the last error's first line, and no other during that streak. The first successful poll ends the
-  streak, and the next report covers what changed meanwhile. The streak lives in memory, so a restart starts it
-  again. The log records a streak's first error, its notice and its end, not every failed poll. A closed
-  PR's report is its last, and its record is deleted. A merged PR's stored status turns `merged` with its time at
-  the poll that sees the merge, even while its report still waits for the agent's turn; a restart in that wait
-  resumes the watch and still sends the report. Once the report is sent the record stays as `merged`, unpolled and
-  across restarts, as long as its session. Deleting a session deletes its records.
+  notice with the last error's first line, and no other during that streak. The first successful poll ends the streak,
+  and the next report covers what changed meanwhile. The streak lives in memory, so a restart starts it again. The log
+  records a streak's first error, its notice and its end, not every failed poll. A closed PR's report is its last, and
+  its record is deleted. A merged PR's stored status turns `merged` with its time at the poll that sees the merge, even
+  while its report still waits for the agent's turn; a restart in that wait resumes the watch and still sends the
+  report. Once the report is sent the record stays as `merged`, unpolled and across restarts, as long as its session.
+  Deleting a session deletes its records.
 - At start the bridge loads every stored watch. Each PR's first poll compares each watcher's stored baseline with
   GitHub: a difference counts as activity at that moment, so a merge, close, conflict or new CI failure while the
   bridge was off reports at once and anything else after the quiet window, in a report that opens "Resumed after the
@@ -110,8 +103,9 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
   unchanged PR; the result goes to every watcher once. Until a merge succeeds the PR is listed as To merge, not
   Merges automatically. Activity that keeps the label (an approval, finished checks) retries the merge in the report
   that follows; a push or new feedback first withdraws the label, and the quiet report that labels it again makes a
-  fresh attempt. A pending label change holds the retry back. Failure signal: a PR whose auto-merge failed stays under Merges automatically, or is merged again
-  without any change. A merge stays a success when the merged label cannot be added.
+  fresh attempt. A pending label change holds the retry back. Failure signal: a PR whose auto-merge failed shows as
+  Merges automatically, or is merged again without any change. A merge stays a success when the merged label cannot
+  be added.
   An agent turning auto-merge on removes a ready label the PR already carries, so it merges only after a fresh
   judgment. The bridge keeps a readiness grant for each label it adds (on a quiet report or by `mark_pr_ready`): the
   head and base the label was given at, and whether its merge failed. The grant is stored with each watch, so it
@@ -123,14 +117,15 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
   without one (added by hand or by anyone else, or left from an earlier watch), or one on a PR whose last poll shows a
   failed check or a conflict, is removed instead, as for an agent,
   and waits for a fresh judgment. When that merge fails, auto-merge stays off and the route answers 409 with the
-  reason (refused with GitHub's explanation, new commits, or no clear answer). Failure signal: the app's toggle on a
-  To merge PR the bridge labelled removes the label or lists it as Agent on it or Waiting, before or after a restart;
+  reason (refused with GitHub's explanation, new commits, or no clear answer). Failure signal: the card's Auto-merge
+  switch on a To merge PR the bridge labelled removes the label or shows it as Agent on it or Waiting, before or after
+  a restart;
   or a label the bridge did not add, or one given for an older head or base, merges at once.
 - An agent turning auto-merge on for one PR (`watch_pr` with `auto_merge: true`, or `set_pr_auto_merge` turning it
   on) asks the calling session's user with an Allow card while the repository's default is off, unless that session
   approves everything. `watch_pr` starts the watch at once without auto-merge. The root session hears the answer
   through a notice; an Allow for a watch that ended or was replaced meanwhile applies nothing and says so. Turning
-  auto-merge off never asks, and neither does the app's own toggle.
+  auto-merge off never asks, and neither does the app's Auto-merge switch.
 - `configure_pr_monitor` sets the bridge-wide settings, stored in the group's bridge record and kept across restarts:
   auto-merge by default (off unless changed, with per-repository `owner/repo` overrides a call can set or clear), the
   quiet window (1–60 min, default 2), the CI wait (5–240 min, default 30), the idle reminder (5–240 min, default
@@ -151,9 +146,10 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
   auto-merges it), otherwise `ready` when labelled ready, otherwise `waiting`, or `merged` with its time and
   `autoMerged` when the bridge's own squash merge made it; older bridges omit `autoMerged`, which reads as false.
   The bridge stores the status after every poll, watch, unwatch and auto-merge change, and republishes each session
-  whose watches changed plus a `pullRequestWatches.changed` event. `GET /pull-request-watches` lists every watch on
-  the bridge with its session's id, title and project (with `?profile=<id>`, only the watches of that Sesori
-  profile's orchestrator and agents; an empty value answers 400), skipping deleted sessions.
+  whose watches changed plus a `pullRequestWatches.changed` event. `GET /pull-request-watches?profile=<id>` lists
+  the watches of that Sesori profile's orchestrator and agents with each session's id, title and project, merged ones
+  included and deleted sessions skipped; an empty value answers 400. Without `?profile` it lists every watch on the
+  bridge, kept for v1.16 apps.
   `POST /session/pull-request-watch/stop` and `/session/pull-request-watch/auto-merge` end
   a watch or set its auto-merge without an Allow card or a notice to the agent, answer with the updated session (also
   when the watch was already gone), and refuse a repository that is not `owner/repo` with 400. Older bridges omit
@@ -162,134 +158,111 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
 
 ### App
 
-- Only the current computer's PRs show, and only while the bridge sends them (the group and `agent-tools` on).
+- The app lists only the open Sesori profile's PRs: `GET /pull-request-watches?profile=<id>` joined with the
+  profile's agents, so each PR is tagged with the agent whose session watches it, else Sesori. Watches are per
+  session, so when several sessions of one owner watch the same PR it lists once, carrying each of them; it shows the
+  watch of a session with auto-merge on, since the bridge merges while any watcher has it. Sesori's own sessions keep
+  the group whatever the toggles say, so their watches show even with the PR monitor off. Nothing shows before Sesori
+  is set up on the computer, and PRs watched only by 1.x sessions outside a profile show nowhere in the app (v1.16
+  apps still list them). The list loads when a profile opens, again on every reconnect and on each
+  `pullRequestWatches.changed` event; a profile switch clears it until the new profile's loads.
 - The app reads each watch's status as one of five stages, with no wire change. **To merge** (green, merge glyph) is
   a PR ready while no watch auto-merges it, and is the only stage that needs the user. **Agent on it** (the accent,
   with the reasons in words: CI failing, a merge conflict, review comments the agent hasn't answered) wins over To
   merge for CI and conflicts. Unanswered comments count only without the ready label: marking ready accepts the
   comments seen so far, so a labelled PR whose last comment is an unanswered bot summary stays To merge, and only
-  later feedback withdraws the label. **Waiting** (grey, "Waiting for checks or review", unknown statuses too), **Merges automatically** (a quiet
-  green, labelled ready, with no failed merge still waiting for a successful retry) and **Merged** (GitHub's merged
-  purple, merge glyph) need nothing. Nothing in the PR UI is red.
-- A session row with watched PRs and no timed wake-up shows one soft pill: a pull-request glyph (a merge glyph for To
-  merge and Merged), the lead PR's `#number` and a quiet `+N` for the others, tinted green for To merge, purple
-  for Merged and grey otherwise. The
-  lead is the first by stage order (To merge, Agent on it, Waiting, Merges automatically, Merged), ties to the
-  lower number. A timed arming wins over it, and it wins over the plain task mark. A status change cross-fades the
-  mark in place without changing the row's height.
-- While a session watches PRs, its header has a pull-request button with their count between Prompts and the menu
-  (on desktop, a small button), spoken and in its tooltip as "N pull requests". It fades in and out as
-  watches come and go mid-session, and its room grows and folds so the title gives way gradually instead of in one
-  frame. It opens the Pull requests list filtered to that session. The composer's alarm chip is for wake-ups only.
-- The phone home bar has a pull-request button left of the computer and Settings buttons (on a tablet, in the sidebar
-  footer). It fades and grows in while the computer has watched PRs and out when none are left, in its own reserved
-  slot so the other buttons never move, and carries a muted grey count of the PRs to merge while there are any; the
-  count rolls when it changes.
-- The button opens the Pull requests sheet (a dialog under a pointer), which reloads on open and lists the watches
-  lazily under To merge (its heading in green with the merge glyph), Agent on it, Waiting, Merges automatically and
-  Merged: open ones by repository and number, merged ones newest first. Merged is one group however the PR merged; a
-  session's list keeps every merged PR of that session, and the list of all sessions only those merged since local
-  midnight. Each row shows the stage glyph in its colour, the PR title, `owner/repo#N` with the stage and any reasons
-  in full, an Auto-merge mark on To merge and Agent on it rows when on (Waiting says "then merges
-  automatically" instead), an Auto-merged mark on Merged rows only when the bridge merged them (not one merged by
-  hand with auto-merge on), and the session title. When a row's stage
-  changes while the list is shown, including through the reload the list makes as it opens, only its content changes
-  at first; once nothing has touched or scrolled anything for about 2 seconds it slides to its new group, an emptied
-  group's heading closes and a new group's heading opens. Rows never move under a finger or a scroll. A new watch
-  joins the end of its group and an ended one leaves. Failure signal: a heading over a row whose own stage says
-  another group, left there after the list has been left alone.
-- Tapping a row opens its detail card over the list (a dialog under a pointer): the PR title, the stage and
-  `owner/repo#N`, and each of the agent's reasons with a line on what it means. Its actions: Open on GitHub (the
-  watch's URL in the browser), Go to session (closes the card and list and opens it; absent inside that session), an
-  Auto-merge switch (absent once merged), and Stop watching in red. The card follows the list while open, so a status
-  or auto-merge change shows in place. Auto-merge moves at once and a failed change goes back and says so. On a To
-  merge PR it merges the PR, which moves to Merged; a failed merge puts the switch back and shows "Could not
-  merge the pull request" with GitHub's explanation for a refusal, or the new-commits or no-clear-answer reason, and
-  the row keeps the stage the fresh poll gives it; Stop
-  watching closes the card and shows a spinner on the row, and a failed stop keeps the row and says so. A computer switch clears the list until the new
-  computer's loads. A bridge without the list route shows an update note instead.
-- On desktop the sidebar has an always-shown "Pull requests" row under Scheduled, with the same muted To merge count
-  at its end (spoken and in its tooltip as "N to merge"); the command palette has a Pull requests command for a
-  window too narrow to show the sidebar. Both open the same list as a page over the main pane, with a close button
-  and pull-to-refresh; a row opens the same detail card, whose Go to session opens the session over the page, so back
-  returns to the list. The page reports the
-  `sessions` screen ([analytics](analytics.md)); the list adds no product event.
+  later feedback withdraws the label. **Waiting** (grey, "Waiting for checks or review", unknown statuses too),
+  **Merges automatically** (a quiet green, labelled ready, with no failed merge still waiting for a successful retry)
+  and **Merged** (GitHub's merged purple, merge glyph) need nothing. Nothing in the PR UI is red.
+- **PRs tab.** On the phone it is the last tab of Sesori's home tab bar (Chat, Questions, To-dos, PRs); on desktop it
+  is the last tab, "PRs", of the side panel beside Sesori's chat (see
+  [desktop cockpit shell](desktop-cockpit-shell.md)). It shows only once the profile has a watched PR, merged ones
+  included, so people who don't use Sesori for code never see it. While it is selected it stays when the last PR
+  ends, saying "No watched pull requests."; it goes once the user leaves it, or when another profile without PRs
+  opens, giving way to Chat on the phone and Questions on desktop. A failed load keeps the tab only where it already
+  showed.
+- The tab, titled "Pull requests", groups the PRs under **Needs you** (To merge), **In review** (Agent on it and
+  Waiting), **Ready** (Merges automatically) and **Merged · N**, folded at first behind Show and Hide. Open
+  ones are ordered by repository and number, merged ones newest first; every merged PR the bridge still keeps for the
+  profile's sessions is listed. Each row shows the stage glyph in its colour, the PR title, `owner/repo#N` with the
+  stage words and any reasons, and who watches it (Sesori with a sparkle, or the agent's name). Under a non-empty list
+  a footer reads "Agents watch these and fix what comes up. Open one to turn on auto-merge or stop watching it."
+  Pull to refresh reloads; a failed refresh while a list shows says "Couldn't refresh the pull requests", and a failed
+  first load shows "Couldn't load the pull requests." with Retry.
+- While the tab stays open a PR whose stage changes keeps its group and place and only its content changes; once
+  nothing has touched or scrolled the tab for a moment it slides to its new group. Rows never move under a finger or
+  a scroll. A new watch joins the end of its group and an ended one leaves. Failure signal: a heading over a row whose
+  own stage says another group, left there after the tab has been left alone.
+- **The card.** Tapping a row opens its detail card (a modal titled with the PR title): the stage and
+  `owner/repo#N`, and each agent reason with a line on what it means, all selectable; Waiting with auto-merge on reads
+  "Waiting for checks or review, then merges automatically". Its actions are Open on GitHub (the watch's URL in the
+  browser), an Auto-merge switch ("Merge once checks and reviews pass"; absent once merged) and Stop watching in red.
+  The card follows the list while open, so a status or auto-merge change shows in place, and it closes when another
+  profile opens. If the watch ends meanwhile the card says "This pull request is no longer watched." and drops Stop
+  watching; while the list is loading or failed to load, the switch and Stop watching are disabled and a tap says
+  why.
+- **Auto-merge** moves at once. The change goes to each of the owner's sessions that watch the PR, one after another,
+  and stops at the first that refuses; earlier sessions keep the change. Changes of one PR go one after another, and a
+  newer change stops an older one from sending further. When some sessions took an "on" the switch shows on, since
+  the bridge merges while any has it, and a change that stopped partway reloads the list to show where each stands.
+  On a To merge PR turning it on merges the PR, which moves to Merged; a refused merge puts the switch back and shows
+  "Could not merge the pull request" with GitHub's explanation, or the new-commits or no-clear-answer reason. A
+  failed request shows "Could not change auto-merge. Reconnect and try again.", and an answer from a session that no
+  longer watches the PR says it is no longer watched.
+- **Stop watching** closes the card and stops every owner session's watch at once; the row leaves at once. If the
+  bridge refuses any of them the row comes back with "Could not stop watching the pull request. Reconnect and try
+  again." and the list reloads. A session that started watching the PR after the stop was sent keeps it listed.
+- **Agent's Work tab.** An agent's page lists the PRs that agent watches on its Work tab, open ones under "Pull
+  requests" and merged ones under a folded "Merged · N", without the owner line. A row opens the same detail card as
+  on the PRs tab, with the same actions (see [Sesori agents and calendar](sesori-agents-and-calendar.md)). A card
+  opened while the profile's list failed to load reloads it, and waits for it before allowing a change.
 
 ## Regression Levels
 
 | Level | Additional coverage |
 |---|---|
 | L1 Smoke | Not included. |
-| L2 Routine | Automated, in `bridge/sesori_tool_pr_monitor/test/`: `gh_cli_api_test.dart` (the poll query and its 60 s limit, page queries, not found, a GraphQL `errors` array, a missing `gh`, a timeout, unauthenticated), `pull_request_snapshot_repository_test.dart` (normalization and pagination on synthetic fixtures; reply logins' prefixed replies versus their unprefixed comments, other accounts and same-named users, and readiness across polls after a reply login's reply), `pull_request_activity_calculator_test.dart`, `pull_request_readiness_calculator_test.dart`, `pull_request_report_builder_test.dart` and `pull_request_feedback_builder_test.dart` (the ported plugin cases), `pull_request_action_repository_test.dart` (the pinned title-only squash, 409, reconciliation, the merged label, the ready label's preflight, the reply prefix and thread replies), `pull_request_watch_service_test.dart` (one poll for two sessions, per-watcher baselines, the quiet window, the CI hold, urgent reports, a merge stored at once while its report waits and that report sent after a restart, a reported merged watch kept unpolled across restarts and days, a bridge merge from a poll or `mark_pr_ready` stored as auto-merged and a merge by hand not, claim lost and dropped deliveries, restart resume, archived and deleted sessions, an outage notice once per failure streak with the watch kept and reports resuming after it, not found ending the watch, idle reminders, the group toggle; readiness and auto-merge across watchers; the readiness grant across a restart (a push or retarget while off withdrawing the label, a failed merge kept To merge, the user's switch merging only on a grant for the current head and base); `configure`), `pull_request_monitor_tool_group_test.dart` (argument checks, the agent's per-PR auto-merge cards) and `pull_request_config_description_builder_test.dart`. Bridge app: `pull_request_watch_handlers_test.dart` (stop, auto-merge, a bad repository, the list route), `session_view_service_test.dart` (watches on sessions, left out while the group or agent tools are off) and `goldens/tools_list.json`. Wire: `pull_request_watch_test.dart` in `sesori_shared` (older bridges, including a merged status without `autoMerged`, unknown status and reason). App: `pull_request_watch_stage_test.dart` (each status's stage, agent reasons winning over To merge), `session_scheduled_mark_calculator_test.dart` (the lead by stage, the count, a timed arming winning), `session_tile_states_test.dart` (the pill's tint and glyph, its spoken label, the row height kept), `pull_request_watch_list_cubit_test.dart` (the To merge count, a reload on the changed event, a failed load retried, an older bridge, a computer switch, auto-merge applied or reverted, stop applied or kept), `pull_request_watch_sections_test.dart` (the five groups and their order, rows held in place while open and flagged misgrouped, a merged row regrouping under Merged, the session filter, earlier days' merges kept in a session's list and left out of the list of all sessions), `pull_request_watches_test.dart` (the Auto-merged mark only on bridge-merged rows, the home button and its To merge count, the groups and row wording, rows changing in place, a stale cached list regrouping once left alone after the open's reload, a held finger blocking the regroup and the row sliding once released, the detail card's reasons, GitHub link, live auto-merge switch and Go to session, which is absent inside the session, a failed stop), `session_detail_body_test.dart` in the app (the header button coming and going with the watches, its room growing) and `desktop_cockpit_shell_test.dart` (the sidebar row under Scheduled, opening the page, its spoken count). |
-| L3 Release | Headless bridge with GitHub, on a private scratch repository with no real code and `gh` signed in: a report about 2 minutes after a comment, and at once after a failing check and after a merge; `reply_on_pr` makes its thread count as answered and the label lands with the next quiet report; `mark_pr_ready` with auto-merge squash-merges at the head with the title only and adds `automatically-merged`; a push after the mark cancels a stale merge; a restart mid-watch resumes it, and a merge during the downtime reports at once; two sessions on one PR cause one poll a minute and both get reports; the group off stops polling and listing; archiving a session ends its watch. `configure_pr_monitor`: widening shows the card and applies on Allow, applies with no card under Approve everything, and narrowing applies at once. Live plugin, on every harness that gets the Sesori MCP, through the local test proxy: the tools list only while the group is on, `watch_pr` works, a report arrives and the agent acts on it, the skill loads where its seam is wired and `get_guide` works everywhere, and a mid-turn report steers on Claude Code and waits on Grok; on OpenCode two sessions in one folder each get their own reports. Client on a headless iOS simulator: the session header's pull-request button appearing and leaving mid-session without the title jumping, opening the session's list; the row mark against a timed arming; the home button appearing and leaving without moving the other buttons, the muted count only for To merge and its roll; the row pill's tint; the sheet's five groups and the agent reasons in words, the detail card from a tap with Open on GitHub, Go to session, the Auto-merge switch and Stop watching, a row changing in place while open and sliding to its new group about 2 seconds after the list is left alone, a PR that merges sliding into Merged, marked Auto-merged only when the bridge merged it; dark mode; an older-bridge fixture with no header button and no home button. Desktop shell: the sidebar row opens the page. |
-| L4 Extended | No additional coverage. |
+| L2 Routine | Automated, in `bridge/sesori_tool_pr_monitor/test/`: `api/gh_cli_api_test.dart` (the poll query and its 60 s limit, page queries, not found, a GraphQL `errors` array, a missing `gh`, a timeout, unauthenticated), `repositories/pull_request_snapshot_repository_test.dart` (normalization and pagination on synthetic fixtures; reply logins' prefixed replies versus their unprefixed comments, other accounts and same-named users, and readiness across polls after a reply login's reply), `services/pull_request_activity_calculator_test.dart`, `services/pull_request_readiness_calculator_test.dart`, `services/pull_request_report_builder_test.dart` and `services/pull_request_feedback_builder_test.dart` (the ported plugin cases), `repositories/pull_request_action_repository_test.dart` (the pinned title-only squash, 409, reconciliation, the merged label, the ready label's preflight, the reply prefix and thread replies), `services/pull_request_watch_service_test.dart` (one poll for two sessions, per-watcher baselines, the quiet window, the CI hold, urgent reports, a merge stored at once while its report waits and that report sent after a restart, a reported merged watch kept unpolled across restarts and days, a bridge merge stored as auto-merged and a merge by hand not, claim lost and dropped deliveries, restart resume, archived and deleted sessions, an outage notice once per failure streak, not found ending the watch, idle reminders, the group toggle; readiness and auto-merge across watchers; the readiness grant across a restart and the user's switch merging only on a grant for the current head and base; `configure`), `repositories/pull_request_monitor_config_test.dart`, `models/pull_request_target_test.dart`, `group/pull_request_monitor_tool_group_test.dart` (argument checks, the agent's per-PR auto-merge cards) and `services/pull_request_config_description_builder_test.dart`. Bridge app: `pull_request_watch_handlers_test.dart` (stop, auto-merge, a bad repository, the list route scoped to a profile and an empty profile refused), `session_view_service_test.dart` (watches on sessions, left out while the group or agent tools are off) and `goldens/tools_list.json`. Wire: `pull_request_watch_test.dart` in `sesori_shared` (older bridges, a merged status without `autoMerged`, unknown status and reason). App: `pull_request_watch_stage_test.dart` (each status's stage, agent reasons winning over To merge); `sesori_pull_requests_cubit_test.dart` (owner tagging and one row per owner, reloads on the changed event, a failed first load and Retry, a profile switch keeping the tab until the list loads, held groups and regrouping, merged newest first; auto-merge moving at once, serialized per PR with a newer change stopping an older one, applied to each owner session and stopping at the first refusal, shown on while any session has it, a failed merge reverted with its reason; stop leaving at once, coming back when refused, and a session that started watching meanwhile kept); `sesori_pull_requests_view_test.dart` (the groups, owner tags, folded Merged and the card from a row; an ended watch on the card; the card closing on a profile switch; Stop watching; the footer only under a non-empty list; failure alerts; a row sliding to its group once the tab is left alone; an agent's Work tab rows opening the same card; a failed refresh); `sesori_home_screen_test.dart` (the phone PRs tab staying while selected and giving way to Chat) and `desktop_sesori_screen_test.dart` (the side panel's tab showing once the profile has PRs). |
+| L3 Release | Headless bridge with GitHub, on a private scratch repository with no real code and `gh` signed in: a report about 2 minutes after a comment, and at once after a failing check and after a merge; `reply_on_pr` makes its thread count as answered and the label lands with the next quiet report; `mark_pr_ready` with auto-merge squash-merges at the head with the title only and adds `automatically-merged`; a push after the mark cancels a stale merge; a restart mid-watch resumes it, and a merge during the downtime reports at once; two sessions on one PR cause one poll a minute and both get reports; the group off stops polling and listing for sessions Sesori does not run; archiving a session ends its watch. `configure_pr_monitor`: widening shows the card and applies on Allow, applies with no card under Approve everything, and narrowing applies at once. Live plugin, on every harness that gets the Sesori MCP, through the local test proxy: the tools list only while the group is on, `watch_pr` works, a report arrives and the agent acts on it, the skill loads where its seam is wired and `get_guide` works everywhere, and a mid-turn report steers on Claude Code and waits on Grok. Client on a headless iOS simulator, with Sesori set up and an agent watching scratch PRs: the PRs tab appearing with the first watch, its four groups, owner tags and footer, in light and dark mode; a row's card with Open on GitHub, the Auto-merge switch (a To merge PR merging and moving to Merged) and Stop watching (the row leaving); a stage change sliding the row once the tab is left alone; the same card from the agent's Work tab. |
+| L4 Extended | A PR watched by both Sesori and an agent, and by two sessions of one owner: auto-merge and stop reach each session, and a refusal partway shows where each stands after the reload. |
 | L5 Full | No additional coverage. |
 
-### L3 run, 2026-11-26
+### L3 run, 2026-11-26 (bridge, before Sesori's PRs tab)
 
 This run used a headless bridge, an isolated home, the local test proxy and a private scratch repository with no
-real code. Per-harness delivery timing is recorded in [harness capabilities](../HARNESS_CAPABILITIES.md).
+real code. Per-harness delivery timing is recorded in [harness capabilities](../HARNESS_CAPABILITIES.md). Its client
+checks were run before the PRs tab existed, so they are not repeated here.
 
-- **Passed, bridge:**
-  - **Report timing:** a comment reported after 2.5 to 3 minutes, the quiet window plus the next poll. A failing
-    check reported at the next poll. A merge reported at the next poll, or 4 seconds after a restart when it
-    happened while the bridge was stopped.
-  - **Restart:** a restart mid-watch resumed the watch. A check that failed during the downtime reported at once to
-    both watchers.
-  - **One poll per PR:** two sessions, and later seven, on one PR caused one GraphQL poll a minute, and each
-    session got each report once.
-  - **Replies and readiness:** `reply_on_pr` posted with the `[Sesori reply]` prefix once and answered the comment.
-    `agent-ready` landed with the next quiet report.
-  - **Auto-merge:**
-    - An agent's per-PR auto-merge showed the Allow card. Allow turned auto-merge on and removed the existing
-      `agent-ready`.
-    - `mark_pr_ready` then squash-merged at the head, with one parent, the title as the whole message, and
-      `automatically-merged` added.
-    - A push 2 seconds after a poll, followed by a mark before the next poll, got GitHub's 409, and the merge was
-      cancelled. The next report removed the label. The agent judged the new head and marked it again, and it merged.
-  - **Group toggle:** with the group off, there were no polls, the list route was empty, and a new session's tools
-    had no PR monitor tools. Turning it back on polled at once and restored the watches.
-  - **Archive:** archiving a session ended its watch at the next tick, and polling of that PR stopped.
-  - **`configure_pr_monitor`:** widening the auto-merge default showed the card and applied on Allow. Under Approve
-    everything it applied with no card. Narrowing and `clear_repository` applied at once.
-  - **Idle reminder:** a reminder arrived after a long idle stretch.
-- **Passed, privacy:**
-  - **Tokens:** the `gh` token was absent from the bridge log, from a log of every `gh` argv, and from harness argv.
-  - **Reply bodies:** `gh`'s errors for a rejected reply, a body that is too long or an unknown thread, carry only
-    stderr, without the body, and the bridge logs only that message.
-- **Passed, harnesses:**
-  - Claude Code, Codex, Pi, Oh My Pi, Grok, GitHub Copilot and OpenCode each watched, got a report and acted on it.
-  - The skill loaded where its seam is wired, and Codex called `get_guide` before `watch_pr`.
-  - A mid-turn report steered on Claude Code and waited on Grok.
-  - Two OpenCode sessions in one folder each got their own report.
-- **Passed, client** (iOS simulator, `sesori-dev-1`, an integration test against this bridge):
-  - **Home button:** it faded and grew in and out within about 250 ms when the group was toggled. The other home
-    buttons kept exactly the same frames.
-  - **Count:** the red count showed only needs-you PRs. It went from 2 to 3 when a watched PR got a comment, then
-    back to 2 when the agent replied, rolling both times.
-  - **Sheet:** it showed Needs you, Waiting and Merged today, in light and in dark mode.
-- **Not run:**
-  - **Hermes:** it does not get the Sesori MCP yet. The fix is upstream in hermes-agent#154438.
-  - **Remaining client checks:** the composer chip, the row mark against a timed arming, tap to session, swipe
-    actions, regrouping and the older-bridge fixture. These are covered by the L2 widget tests
-    above.
-  - **Desktop sidebar row:** agents may not launch a desktop debug build, because it raises keychain prompts on
-    the owner's screen. It is covered by `desktop_cockpit_shell_test.dart`.
+- **Passed, bridge:** a comment reported after 2.5 to 3 minutes (the quiet window plus the next poll); a failing
+  check and a merge at the next poll, or 4 seconds after a restart for a merge while the bridge was stopped. A
+  restart resumed the watch. Two, and later seven, sessions on one PR caused one GraphQL poll a minute, each
+  report reaching each session once. `reply_on_pr` posted with the prefix once and `agent-ready` landed with the
+  next quiet report. An agent's per-PR auto-merge showed the Allow card and removed the existing label; a mark then
+  squash-merged at the head with the title as the whole message and `automatically-merged` added; a push between a
+  poll and a mark got GitHub's 409, the merge was cancelled and the label removed. The group toggle, archiving,
+  `configure_pr_monitor` and the idle reminder behaved as specified.
+- **Passed, privacy:** the `gh` token was absent from the bridge log, every `gh` argv and harness argv; `gh`'s
+  errors for a rejected reply carried only stderr, without the body.
+- **Passed, harnesses:** Claude Code, Codex, Pi, Oh My Pi, Grok, GitHub Copilot and OpenCode each watched, got a
+  report and acted on it; the skill loaded where its seam is wired; a mid-turn report steered on Claude Code and
+  waited on Grok; two OpenCode sessions in one folder each got their own report.
+- **Not run:** Hermes, which did not get the Sesori MCP then.
 
 ## Exploration Guidance
 
-Vary who watches (one session, two sessions on one PR, a sub-agent and its root), when activity lands (during the
-quiet window, while CI runs, mid-turn, while the bridge is stopped), and the ending (merge, close, a deleted
-repository, `gh` signed out). Toggle the group and the master switch while watches stand and while the sheet is open.
-Use only scratch repositories and fixture text.
+Vary who watches (Sesori, an agent, both, a sub-agent and its root), when activity lands (during the quiet window,
+while CI runs, mid-turn, while the bridge is stopped), and the ending (merge, close, a deleted repository, `gh`
+signed out). On the app, flip the Auto-merge switch quickly several times, stop a PR while a reload lands, switch
+profiles with a card open, reconnect with the PRs tab open, and toggle the group and the master switch while watches
+stand. Use only scratch repositories and fixture text.
 
-## Material Failure Signals
+## Failure Signals
 
 - A report is duplicated, delivered to the wrong session, lost on an ordinary restart, or delayed by the quiet window
   when it should be urgent; running-CI progress produces reports.
 - A PR is polled twice a minute; with the group disabled, a PR no session Sesori runs watches still polls, or a
-  session Sesori does not run lists the tools or shows watches in the app; or a session Sesori runs offers `watch_pr`
-  while its watches never poll.
+  session Sesori does not run lists the tools; or a session Sesori runs offers `watch_pr` while its watches never
+  poll.
 - A failed delivery advances the baseline, or a prefixed reply shows as new feedback.
 - A prefixed comment from an account that is neither the local one nor a reply login, including a user named like a
   reply login's app, counts as an answer; or an unprefixed comment from a reply login does not count as feedback.
@@ -302,14 +275,17 @@ Use only scratch repositories and fixture text.
   auto-merge.
 - A failed label change hands off the PR, a resolution-only change withdraws readiness, or an idle reminder fires
   while a report waits, soon after a report, for a ready PR without auto-merge, or with reminders off.
-- An open watch outlives its archived or deleted session, a merged one leaves its session's list, the list of all
-  sessions keeps merges from before local midnight, or a merged PR stays under Merges automatically while its report
+- An open watch outlives its archived or deleted session, or a merged PR stays Merges automatically while its report
   waits.
 - A network outage or other passing poll failure ends a watch, the outage notice repeats within one streak, or the
   log gains a line for every failed poll.
 - A GitHub token or the Sesori MCP token reaches logs or argv.
-- The home button or the session header button moves other controls or jumps the title as it appears, a sheet row jumps groups while the sheet is open, or
-  the count includes PRs that are not To merge, or any PR UI shows red.
+- The PRs tab shows another profile's PRs or a 1.x session's, shows before the profile has any, or vanishes while
+  selected; a PR is listed twice for one owner.
+- The Auto-merge switch settles off while a session still has it on, an older change lands after a newer one, a
+  refused merge leaves the switch on, or a refusal gives no reason.
+- A stopped row stays, or a refused stop leaves the row gone without an alert.
+- A row jumps groups while touched or scrolled, or any PR UI shows red.
 
 ## Known Limitations
 
@@ -320,9 +296,10 @@ Use only scratch repositories and fixture text.
   off) or that now has a failed check or a conflict. A failed auto-merge stays To merge until new activity retries it,
   but when the PR changed at all while the bridge was off, its label is withdrawn for a fresh judgment instead, so no
   retry merges past a change the bridge did not see. New feedback that arrived while it was off is otherwise not
-  weighed: a label without a failed merge keeps its grant, and the user's switch can still merge. At most one extra idle reminder goes out.
+  weighed: a label without a failed merge keeps its grant, and the user's switch can still merge. At most one extra
+  idle reminder goes out.
 - Whether the bridge made a merge is also held in memory: a restart between its merge and the poll that stores it
-  stores the merge without the Auto-merged mark.
+  stores the merge without the `autoMerged` flag.
 - Readiness compares the base with the last poll, while GitHub merges into the PR's current base: a retarget after
   that poll and before the merge request can still merge into the new base.
 - An Allow card for an agent's per-PR auto-merge still applies when that watch's auto-merge went on and back off while
@@ -337,7 +314,11 @@ Use only scratch repositories and fixture text.
 - `gh` must be on the bridge's PATH; a supervised desktop bridge gets the user's login-shell environment.
 - The labels and the `[Sesori reply]` prefix are fixed, and the plugin's config files are not read. Only agents change
   the settings, through `configure_pr_monitor`.
-- The list shows only the current computer's PRs, and has no "checked N ago": the wire carries no poll time.
+- The app shows only the open profile on the current computer, and no "checked N ago": the wire carries no poll time.
+- PRs watched by a 1.x session outside a Sesori profile, or watched before Sesori was set up, show nowhere in the new
+  app, so their auto-merge can't be changed or their watch stopped there (accepted 2026-12-09).
+- Changing auto-merge across several sessions of one owner is best effort: a refusal partway leaves earlier sessions
+  changed.
 - GitHub Copilot asks its own permission before each tool that is not read-only. OpenCode gets no MCP `instructions`
   and has no skill seam, so `get_guide` is its only guide path.
 - With the separate `pr-monitor` harness plugin also installed, a session has two monitors; the guide tells the agent
@@ -349,17 +330,39 @@ The group is harness-neutral (`bridge/sesori_tool_pr_monitor`), so it covers eve
 harness that gets the Sesori MCP (Claude Code, Codex, Pi, Oh My Pi, Grok, GitHub Copilot and OpenCode 2.2.0 and
 newer). Delivery timing and skill seams differ per harness; see [harness capabilities](../HARNESS_CAPABILITIES.md).
 
-## Related Coverage and Sources
+## Sources
 
-- [Sesori MCP](sesori-mcp.md) (tool groups, gating, guides, notices), [scheduled tasks](scheduled-tasks.md) (the row
-  mark it shares), [projects and sessions](projects-and-sessions.md) and
-  [desktop cockpit shell](desktop-cockpit-shell.md).
+- [Sesori MCP](sesori-mcp.md) (tool groups, gating, guides, notices),
+  [Sesori home and first run](sesori-home-and-first-run.md) (the phone tabs),
+  [Sesori agents and calendar](sesori-agents-and-calendar.md) (an agent's Work tab) and
+  [desktop cockpit shell](desktop-cockpit-shell.md) (the side panel).
 - Bridge: `GhCliApi`, `PullRequestSnapshotRepository`, `PullRequestActionRepository`, `PullRequestWatchRepository`,
   `PullRequestWatchService`, `PullRequestMergeService`, `PullRequestPollListener`, `PullRequestMonitorToolGroup` and
-  `pullRequestMonitorGuide` in `bridge/sesori_tool_pr_monitor`; `SessionViewService` and the pull-request watch
-  handlers in `bridge/app`; the wire in `sesori_shared` (`pull_request_watch.dart`).
-- App: `SessionScheduledMarkCalculator`, `PullRequestWatchListCubit` and `arrangePullRequestWatches` in `module_core`;
-  `pullRequestWatchLook`, the session header in `session_detail_body.dart` and `features/pull_request_watches/` in
-  `module_app_ui`; the desktop session header, sidebar and cockpit shell.
+  `pullRequestMonitorGuide` in `bridge/sesori_tool_pr_monitor`;
+  [`SessionViewService`](../../bridge/app/lib/src/services/session_view_service.dart) and the handlers
+  [`get_pull_request_watches_handler.dart`](../../bridge/app/lib/src/routing/get_pull_request_watches_handler.dart),
+  [`stop_pull_request_watch_handler.dart`](../../bridge/app/lib/src/routing/stop_pull_request_watch_handler.dart) and
+  [`set_pull_request_watch_auto_merge_handler.dart`](../../bridge/app/lib/src/routing/set_pull_request_watch_auto_merge_handler.dart);
+  the wire in [`pull_request_watch.dart`](../../shared/sesori_shared/lib/src/models/sesori/pull_request_watch.dart).
+- App:
+  [`SesoriPullRequestsCubit`](../../client/module_core/lib/src/cubits/sesori_pull_requests/sesori_pull_requests_cubit.dart),
+  `SesoriAgentsService.loadPullRequests`,
+  [`sesori_pull_request.dart`](../../client/module_core/lib/src/services/models/sesori_pull_request.dart) (groups and
+  order),
+  [`pull_request_watch_stage.dart`](../../client/module_core/lib/src/services/models/pull_request_watch_stage.dart),
+  [`PullRequestWatchApi`](../../client/module_core/lib/src/api/pull_request_watch_api.dart) and the stop and auto-merge
+  calls in `SessionRepository`;
+  [`sesori_pull_requests_view.dart`](../../client/module_app_ui/lib/src/features/sesori/sesori_pull_requests_view.dart),
+  [`sesori_pull_request_detail.dart`](../../client/module_app_ui/lib/src/features/sesori/sesori_pull_request_detail.dart)
+  and [`pull_request_watch_look.dart`](../../client/module_app_ui/lib/src/widgets/pull_request_watch_look.dart); the
+  tab hosts in `client/app/lib/features/sesori/sesori_home_screen.dart` and
+  `client/desktop/lib/features/sesori/desktop_sesori_side_panel.dart`.
+- Tests:
+  [`sesori_pull_requests_cubit_test.dart`](../../client/module_core/test/cubits/sesori_pull_requests/sesori_pull_requests_cubit_test.dart),
+  [`sesori_pull_requests_view_test.dart`](../../client/module_app_ui/test/features/sesori/sesori_pull_requests_view_test.dart),
+  [`pull_request_watch_handlers_test.dart`](../../bridge/app/test/bridge/routing/pull_request_watch_handlers_test.dart) and
+  [`pull_request_watch_service_test.dart`](../../bridge/sesori_tool_pr_monitor/test/services/pull_request_watch_service_test.dart).
 - Plan: [.plan/completed/bridge-pr-monitor/PLAN.md](../../.plan/completed/bridge-pr-monitor/PLAN.md), with the plugin
-  behaviour it ports in `PR_MONITOR_SPEC.md`.
+  behaviour it ports in `PR_MONITOR_SPEC.md`; Sesori pivot
+  [TRACKER.md](../../.plan/active/sesori-pivot/TRACKER.md) row 30 and
+  [CLEANUP.md](../../.plan/active/sesori-pivot/CLEANUP.md) (the profile-less list route kept for v1.16 apps).
