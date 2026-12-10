@@ -45,15 +45,13 @@ enum PermissionRetryOutcome() {
   /// Every retry failed.
   gaveUp,
 
-  /// The request was shown before (asked again, e.g. after a plugin restart):
-  /// show it again, without telling Sesori a second time.
+  /// The request was given up on before and is asked again, e.g. after a
+  /// plugin restart: show it again. Sesori hears about it only if it has not
+  /// yet, as when the restart kept it from being shown the first time.
   alreadyShown;
 
   /// Whether the request still waits and must be shown to the clients.
   bool get surfaces => this == userToAnswer || this == gaveUp || this == alreadyShown;
-
-  /// Whether Sesori should hear that one of its agents waits on the request.
-  bool get tellsSesori => this == userToAnswer || this == gaveUp;
 }
 
 /// Retries a failed YOLO approval a few times, so a request YOLO cannot
@@ -86,6 +84,7 @@ class PermissionApprovalRetryService({
     }
     final requestId = permission.requestId;
     for (final delay in _retryDelays) {
+      if (_stopped) return PermissionRetryOutcome.dropped;
       await _delay(delay);
       if (_stopped || !_retrying.contains(key)) return PermissionRetryOutcome.dropped;
       try {
@@ -128,7 +127,7 @@ class PermissionApprovalRetryService({
   /// Tells Sesori, once per request and without waiting, that one of its
   /// agents waits on [permission]. Call it after showing the request.
   void tellSesori({required UnapprovedPermission permission, required PermissionRetryOutcome outcome}) {
-    if (_stopped || !outcome.tellsSesori || !_noticed.add(permission.key)) return;
+    if (_stopped || !outcome.surfaces || !_noticed.add(permission.key)) return;
     unawaited(
       _tellSesori(permission: permission, yoloOff: outcome == PermissionRetryOutcome.userToAnswer).catchError((
         Object error,

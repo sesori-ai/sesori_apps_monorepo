@@ -2599,7 +2599,17 @@ class OrchestratorSession._({
           return;
         }
         switch (approval) {
-          case YoloApproval.approved || YoloApproval.inFlight || YoloApproval.disposed:
+          case YoloApproval.approved || YoloApproval.disposed:
+            return;
+          case YoloApproval.inFlight:
+            // Another approval may still fail; the retry owns the request
+            // until it is answered.
+            _retryUnapprovedPermission(
+              event: event,
+              pluginId: pluginId,
+              generation: generation,
+              allowDuringStop: allowDuringStop,
+            );
             return;
           case YoloApproval.notYolo:
           // YOLO was switched off meanwhile: shown like any other request.
@@ -2736,16 +2746,18 @@ class OrchestratorSession._({
       // Answered meanwhile: showing it now would list an answered request.
       if (!_permissionApprovalRetryService.stillWaits(key: permission.key)) return;
       if (!_isCurrentSource(pluginId: pluginId, generation: generation, allowDuringStop: allowDuringStop)) {
-        // The plugin restarted meanwhile; it asks again if the request still waits.
+        // The plugin restarted meanwhile; it asks again if the request still
+        // waits, and Sesori hears about it then.
         Log.w("[permissions] not showing request ${permission.requestId}: plugin $pluginId restarted meanwhile");
-      } else if (sesoriEvent != null) {
-        await _deliverNormalized(
-          event: sesoriEvent,
-          pluginId: pluginId,
-          generation: generation,
-          allowDuringStop: allowDuringStop,
-        );
+        return;
       }
+      if (sesoriEvent == null) return;
+      await _deliverNormalized(
+        event: sesoriEvent,
+        pluginId: pluginId,
+        generation: generation,
+        allowDuringStop: allowDuringStop,
+      );
       _permissionApprovalRetryService.tellSesori(permission: permission, outcome: outcome);
     }
 

@@ -19,9 +19,11 @@ enum PendingInteractionKind() {
 }
 
 class PendingInteractionSupport({required final SessionDao _sessionDao}) {
-  // ponytail: grows by one entry per hidden interaction for the bridge's
-  // lifetime; prune on settle if that ever matters.
+  /// Hidden interactions already warned about, oldest first.
+  // ponytail: bounded by count, not pruned on settle; past this many hidden at
+  // once, the oldest warn again.
   final Set<({String pluginId, PendingInteractionKind kind, String id})> _hiddenLogged = {};
+  static const _maxHiddenLogged = 256;
 
   Future<SessionDto> requireBinding({
     required String sessionId,
@@ -61,7 +63,8 @@ class PendingInteractionSupport({required final SessionDao _sessionDao}) {
   /// bound after the clients listed it; harnesses that address replies by
   /// session need the child. Throws a not-found
   /// [PluginOperationException] when the session or the interaction's owner
-  /// or display session was deleted from a bridge-derived plugin.
+  /// or display session was deleted from a bridge-derived plugin, or when the
+  /// interaction belongs to a descendant whose bound session is archived.
   Future<String> resolveMutationTarget({
     required String interactionId,
     required String backendSessionId,
@@ -199,7 +202,12 @@ class PendingInteractionSupport({required final SessionDao _sessionDao}) {
             "[pending] hiding ${kind.name} $id of plugin $pluginId: session $sessionID / display $displaySessionId "
             "unbound";
         // Every read lists it again; warn once.
-        _hiddenLogged.add((pluginId: pluginId, kind: kind, id: id)) ? Log.w(message) : Log.d(message);
+        if (_hiddenLogged.add((pluginId: pluginId, kind: kind, id: id))) {
+          Log.w(message);
+          if (_hiddenLogged.length > _maxHiddenLogged) _hiddenLogged.remove(_hiddenLogged.first);
+        } else {
+          Log.d(message);
+        }
         continue;
       }
       if (session.archivedAt != null) continue;

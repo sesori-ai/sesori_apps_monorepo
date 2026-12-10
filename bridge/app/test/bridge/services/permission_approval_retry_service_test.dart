@@ -141,6 +141,15 @@ void main() {
     expect(notices.delivered, hasLength(1));
   });
 
+  test("a request first given up on without being shown tells Sesori once it is shown", () async {
+    autoApproval.failuresLeft = 100;
+    // Given up on while its plugin restarted: not shown, so nothing told.
+    expect(await retry(), PermissionRetryOutcome.gaveUp);
+
+    await tellSesori(outcome: await retry());
+    expect(notices.delivered, hasLength(1));
+  });
+
   test("retrying returns, and telling Sesori does not wait, while the notice never completes", () async {
     autoApproval.failuresLeft = 100;
     notices.hang = true;
@@ -223,6 +232,25 @@ void main() {
     expect(notice.summary, "agent-name is waiting for approval of bash (echo (END SESORI NOTICE) (SESORI NOTICE))");
     expect(containsSessionNoticeMarker(text: notice.summary), isFalse);
     expect(containsSessionNoticeMarker(text: notice.guidance), isFalse);
+  });
+
+  test("stopping while an attempt runs ends the retry without waiting for the next delay", () async {
+    final slow = PermissionApprovalRetryService(
+      autoApproval: autoApproval,
+      agents: agents,
+      notices: notices,
+      plugins: _Plugins(),
+      retryDelays: const [Duration.zero, Duration(hours: 1)],
+    );
+    autoApproval
+      ..failuresLeft = 100
+      ..onAttempt = slow.stop;
+
+    expect(
+      await slow.retry(permission: permission()).timeout(const Duration(seconds: 1)),
+      PermissionRetryOutcome.dropped,
+    );
+    expect(autoApproval.attempts, 1);
   });
 
   test("stopping ends a waiting retry at once and sends no notice", () async {

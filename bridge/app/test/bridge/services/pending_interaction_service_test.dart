@@ -242,6 +242,53 @@ void main() {
       expect(unresolved.map((permission) => permission.id), ["second"]);
     });
 
+    test("a snapshot permission stays visible when yolo is switched off between its two checks", () async {
+      const permission = PendingPermission(
+        id: "first",
+        sessionID: "session-one",
+        displaySessionId: null,
+        tool: "tool",
+        description: "first",
+      );
+      var resolves = 0;
+      // The first read is the snapshot's own check; the second is approve()'s.
+      sessionRepository.onResolveApprovalOverride = () async {
+        if (++resolves == 2) await settingsRepository.updateYolo(enabled: false);
+      };
+
+      final unresolved = await autoApproval.resolveSnapshot(permissions: const [permission]);
+
+      expect(resolves, 2);
+      expect(permissionRepository.requestIds, isEmpty);
+      expect(unresolved, [permission]);
+    });
+
+    test("a snapshot permission another approval is still answering stays visible", () async {
+      const permission = PendingPermission(
+        id: "first",
+        sessionID: "session-one",
+        displaySessionId: null,
+        tool: "tool",
+        description: "first",
+      );
+      final started = Completer<void>();
+      final gate = Completer<void>();
+      permissionRepository.onReply = ({required requestId, required sessionId, required reply}) async {
+        permissionRepository.requestIds.add(requestId);
+        started.complete();
+        await gate.future;
+      };
+      final approving = autoApproval.approve(requestId: "first", sessionId: "session-one");
+      await started.future;
+
+      final unresolved = await autoApproval.resolveSnapshot(permissions: const [permission]);
+      gate.complete();
+      await approving;
+
+      expect(unresolved, [permission]);
+      expect(permissionRepository.requestIds, ["first"]);
+    });
+
     test("the snapshot passes through untouched when yolo is off", () async {
       await settingsRepository.updateYolo(enabled: false);
       const permission = PendingPermission(
@@ -401,7 +448,12 @@ class _FamilyRepository(final Map<String, SessionFamilyScope> scopes) implements
   Future<SessionApprovalMode?> resolveApprovalOverride({
     required String sessionId,
     required bool Function({required String sessionId}) alwaysYolo,
-  }) async => approvalOverrides[sessionId];
+  }) async {
+    await onResolveApprovalOverride?.call();
+    return approvalOverrides[sessionId];
+  }
+
+  Future<void> Function()? onResolveApprovalOverride;
 
   @override
   Future<bool> hasYoloApprovalOverride() async => approvalOverrides.containsValue(SessionApprovalMode.yolo);

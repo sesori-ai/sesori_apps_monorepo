@@ -99,7 +99,11 @@ class PermissionAutoApprovalService({
         continue;
       }
       try {
-        await approve(requestId: permission.id, sessionId: permission.sessionID);
+        // Kept unless this call answered it: YOLO may have been switched off
+        // since the check above, or another approval may still fail.
+        if (await approve(requestId: permission.id, sessionId: permission.sessionID) != YoloApproval.approved) {
+          unresolved.add(permission);
+        }
       } on Object catch (error, stackTrace) {
         Log.w(
           "[permissions] failed to auto-approve snapshot request ${permission.id}; leaving it visible",

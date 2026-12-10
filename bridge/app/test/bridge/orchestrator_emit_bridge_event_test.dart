@@ -1120,6 +1120,50 @@ void main() {
       await runFuture.timeout(const Duration(seconds: 5));
     });
 
+    test("asked while another approval is in flight, it is retried and shown when that approval fails", () async {
+      final (:harness, :events, :runFuture) = await start(
+        retryDelays: const [Duration(milliseconds: 300), Duration(milliseconds: 300)],
+      );
+      final plugin = harness.plugins.single;
+      plugin
+        ..permissionReplyFailures = 100
+        ..pendingPermissionsResult = [
+          const PluginPendingPermission(
+            id: "ask",
+            sessionID: "backend-session",
+            displaySessionId: null,
+            tool: "bash",
+            description: "make build",
+            allowAlways: true,
+          ),
+        ]
+        ..permissionReplyStarted = Completer<void>()
+        ..permissionReplyGate = Completer<void>();
+      final snapshotApproving = plugin.permissionReplyStarted?.future;
+      final gate = plugin.permissionReplyGate;
+
+      // A client's pending read approves it first; its failure is not retried.
+      final snapshot = _dispatch(
+        dispatcher: harness.composition.routedRequestDispatcher,
+        request: makeRequest(
+          "POST",
+          "/session/permissions",
+          body: jsonEncode(const SessionIdRequest(sessionId: "stable-session").toJson()),
+        ),
+      );
+      await snapshotApproving;
+      plugin.emitEvent(ask);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      gate?.complete();
+      expect((await snapshot).status, 200);
+
+      await _waitFor(() => events.whereType<SesoriPermissionAsked>().isNotEmpty, reason: "the shown request");
+      expect(plugin.permissionReplies, 3);
+
+      await harness.composition.session.cancel();
+      await runFuture.timeout(const Duration(seconds: 5));
+    });
+
     test("answered during the retries, it is never shown", () async {
       final (:harness, :events, :runFuture) = await start(
         retryDelays: const [Duration(milliseconds: 200), Duration(milliseconds: 200)],
@@ -2283,6 +2327,8 @@ class _SourcedPlugin(final String pluginId) extends FakeBridgePlugin {
   final List<String> sentPromptIds = [];
   int permissionReplyFailures = 0;
   int permissionReplies = 0;
+  Completer<void>? permissionReplyStarted;
+  Completer<void>? permissionReplyGate;
 
   @override
   String get id => pluginId;
@@ -2294,6 +2340,11 @@ class _SourcedPlugin(final String pluginId) extends FakeBridgePlugin {
     required PluginPermissionReply reply,
   }) async {
     permissionReplies++;
+    permissionReplyStarted?.complete();
+    permissionReplyStarted = null;
+    final gate = permissionReplyGate;
+    permissionReplyGate = null;
+    if (gate != null) await gate.future;
     if (permissionReplyFailures > 0) {
       permissionReplyFailures--;
       throw StateError("backend unreachable");
