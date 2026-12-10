@@ -73,7 +73,9 @@ Questions use `InboxQuestionPageSource`, where session pages use `AgentQuestionP
   bucket) on a page's first open, and `inbox_question_page_finished` (answered or rejected, `one_tap` or `page`,
   question count bucket) when the bridge accepts an answer or rejection. `question_page_finished` stays for agent
   session pages. To-dos report `inbox_todo_finished` (`done` or `dismissed`) when the bridge accepts the outcome and
-  `inbox_todo_refine_requested` when a refine request is sent. See [analytics](analytics.md).
+  `inbox_todo_refine_requested` when the bridge accepts a refine request; a failed or already-settled request
+  reports nothing. Each is reported even if the user has left the screen by the time the bridge answers. See
+  [analytics](analytics.md).
 
 ### To-dos tab
 

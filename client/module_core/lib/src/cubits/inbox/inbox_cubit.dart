@@ -85,16 +85,19 @@ class InboxCubit({
       answers: answers,
       note: null,
     );
+    // Reported before the disposal check: an accepted answer counts even when the user left the screen.
+    if (response case SuccessResponse(data: PageSubmitAccepted())) {
+      _report(
+        event: ProductAnalyticsEvent.inboxQuestionPageFinished(
+          outcome: AnalyticsQuestionPageOutcome.answered,
+          surface: AnalyticsInboxPageSurface.oneTap,
+          questionCount: AnalyticsQuestionCountBucket.ofPage(page: page.page),
+        ),
+      );
+    }
     if (isClosed) return;
     switch (response) {
       case SuccessResponse(data: PageSubmitAccepted()):
-        _report(
-          event: ProductAnalyticsEvent.inboxQuestionPageFinished(
-            outcome: AnalyticsQuestionPageOutcome.answered,
-            surface: AnalyticsInboxPageSurface.oneTap,
-            questionCount: AnalyticsQuestionCountBucket.ofPage(page: page.page),
-          ),
-        );
         _update(
           change: (loaded) => loaded.copyWith(
             waitingPages: [
@@ -180,10 +183,13 @@ class InboxCubit({
       ),
     );
     final response = await _inboxRepository.settleTodo(todoId: todoId, outcome: outcome);
+    // Reported before the disposal check: an accepted outcome counts even when the user left the screen.
+    if (response case SuccessResponse(data: TodoSettleAccepted())) {
+      _report(event: ProductAnalyticsEvent.inboxTodoFinished(outcome: analyticsOutcome));
+    }
     if (isClosed) return TodoOutcomeResult.failed;
     switch (response) {
       case SuccessResponse(data: TodoSettleAccepted()):
-        _report(event: ProductAnalyticsEvent.inboxTodoFinished(outcome: analyticsOutcome));
         final settledAt = DateTime.now().millisecondsSinceEpoch;
         _update(
           change: (loaded) {
@@ -266,6 +272,10 @@ class InboxCubit({
     // The request it replaces, so an answer to that one never passes for one to this.
     final previous = current.todoById(id: todoId)?.question;
     final response = await _inboxRepository.askTodo(todoId: todoId, question: question);
+    // Reported before the disposal check: an accepted request counts even when the user left the screen.
+    if (response case SuccessResponse(data: TodoSettleAccepted())) {
+      _report(event: const ProductAnalyticsEvent.inboxTodoRefineRequested());
+    }
     if (isClosed) return TodoRefineResult.failed;
     final result = switch (response) {
       SuccessResponse(data: TodoSettleAccepted()) => TodoRefineResult.sent,
@@ -286,7 +296,6 @@ class InboxCubit({
     );
     switch (result) {
       case TodoRefineResult.sent:
-        _report(event: const ProductAnalyticsEvent.inboxTodoRefineRequested());
         final askedAt = DateTime.now().millisecondsSinceEpoch;
         _update(
           change: (loaded) => loaded.copyWith(

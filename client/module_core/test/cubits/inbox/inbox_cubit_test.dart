@@ -440,6 +440,22 @@ void main() {
       expectNothingReported();
     });
 
+    test("a Done the bridge accepts after the user left the screen is still reported", () async {
+      final settle = Completer<ApiResponse<TodoSettleResult>>();
+      when(
+        () => inboxRepository.settleTodo(todoId: "high", outcome: const SesoriTodoOutcome.done(note: null)),
+      ).thenAnswer((_) => settle.future);
+      final cubit = createCubit();
+      await pumpEventQueue();
+
+      final done = cubit.markDone(todoId: "high", note: "");
+      await cubit.close();
+      settle.complete(ApiResponse.success(const TodoSettleResult.accepted()));
+      await done;
+
+      expect(reported(), [const ProductAnalyticsEvent.inboxTodoFinished(outcome: AnalyticsInboxTodoOutcome.done)]);
+    });
+
     test("an accepted Reject reports the To-do dismissed", () async {
       when(
         () => inboxRepository.settleTodo(
