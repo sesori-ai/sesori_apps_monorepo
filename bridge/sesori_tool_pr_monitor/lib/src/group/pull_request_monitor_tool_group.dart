@@ -66,6 +66,16 @@ class PullRequestMonitorToolGroup({
         arguments: arguments,
         run: (target) async {
           final requested = _flag(value: arguments["auto_merge"], field: "auto_merge");
+          // An explicit choice on an existing watch applies before any GitHub call, so turning
+          // auto-merge off still works while GitHub or its sign-in is unavailable.
+          if (requested != null && _watches.statusOfWatch(sessionId: sessionId, target: target) != null) {
+            return await _changeExistingAutoMerge(
+              askingSessionId: caller.sessionId,
+              sessionId: sessionId,
+              target: target,
+              enabled: requested,
+            );
+          }
           final result = await _watches.watch(sessionId: sessionId, target: target, requested: requested);
           switch ((requested, result)) {
             case (true, PullRequestWatchStarted()):

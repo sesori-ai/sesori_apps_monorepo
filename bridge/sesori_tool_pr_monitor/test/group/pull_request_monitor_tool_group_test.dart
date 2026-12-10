@@ -140,6 +140,18 @@ void main() {
     expect(unchanged.text, contains("auto-merge: on (source: set by an agent"));
   });
 
+  test("watch_pr turns an existing watch's auto-merge off while GitHub's sign-in is unavailable", () async {
+    host.approvesEverything = true;
+    snapshots.enqueue(emptySnapshot);
+    await call(tool: "watch_pr", session: "root", pr: "sesori/example#42", extra: {"auto_merge": true});
+    actions.selfLoginFailure = const GhCliUnauthenticatedException(detail: "signed out");
+
+    final off = await call(tool: "watch_pr", session: "root", pr: "sesori/example#42", extra: {"auto_merge": false});
+
+    expect(off.text, contains("Auto-merge disabled for sesori/example#42"));
+    expect((await call(tool: "pr_watch_status", session: "root")).text, contains("auto-merge: off ("));
+  });
+
   test("an agent's auto-merge waits for the calling session's Allow, and the root hears the answer", () async {
     snapshots.enqueue(emptySnapshot);
     final started = await call(

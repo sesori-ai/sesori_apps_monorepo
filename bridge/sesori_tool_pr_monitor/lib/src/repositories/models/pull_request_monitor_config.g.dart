@@ -6,21 +6,16 @@ part of 'pull_request_monitor_config.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-_PullRequestMonitorConfig _$PullRequestMonitorConfigFromJson(Map json) =>
-    _PullRequestMonitorConfig(
-      autoMerge: json['autoMerge'] as bool,
-      repositoryAutoMerge: Map<String, bool>.from(
-        json['repositoryAutoMerge'] as Map,
-      ),
-      quietMinutes: (json['quietMinutes'] as num).toInt(),
-      ciWaitMinutes: (json['ciWaitMinutes'] as num).toInt(),
-      idleReminderMinutes: (json['idleReminderMinutes'] as num?)?.toInt(),
-      replyLogins:
-          (json['replyLogins'] as List<dynamic>?)
-              ?.map((e) => e as String)
-              .toList() ??
-          ['sesori-bot[bot]'],
-    );
+_PullRequestMonitorConfig _$PullRequestMonitorConfigFromJson(Map json) => _PullRequestMonitorConfig(
+  autoMerge: json['autoMerge'] as bool,
+  repositoryAutoMerge: Map<String, bool>.from(
+    json['repositoryAutoMerge'] as Map,
+  ),
+  quietMinutes: (json['quietMinutes'] as num).toInt(),
+  ciWaitMinutes: (json['ciWaitMinutes'] as num).toInt(),
+  idleReminderMinutes: (json['idleReminderMinutes'] as num?)?.toInt(),
+  replyLogins: (json['replyLogins'] as List<dynamic>?)?.map((e) => e as String).toList() ?? ['sesori-bot[bot]'],
+);
 
 Map<String, dynamic> _$PullRequestMonitorConfigToJson(
   _PullRequestMonitorConfig instance,
