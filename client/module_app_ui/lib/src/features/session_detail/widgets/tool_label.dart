@@ -10,7 +10,7 @@ String toolLabel({required AppLocalizations loc, required MessagePartTool part})
   if (sesoriTool != null) {
     return part.state.status == ToolStatus.completed
         ? _sesoriToolLabel(loc: loc, tool: sesoriTool, detail: part.sesoriDetail)
-        : "Sesori › ${_inWords(name: sesoriTool)}";
+        : loc.sesoriToolCalling(_inWords(name: sesoriTool));
   }
   if (part.tool.isEmpty) return loc.sessionDetailToolUnknown;
   final mcp = parseMcpToolName(name: part.tool);

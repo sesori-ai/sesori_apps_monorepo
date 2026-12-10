@@ -2998,6 +2998,12 @@ abstract class AppLocalizations {
   /// **'Read its brief'**
   String get sesoriToolReadBrief;
 
+  /// Transcript row for a call to one of Sesori's own tools that has not completed (pending, running, failed or cancelled), beside its status; tool is the tool's name in words, such as 'send page'.
+  ///
+  /// In en, this message translates to:
+  /// **'Sesori › {tool}'**
+  String sesoriToolCalling(String tool);
+
   /// Transcript row for a call to one of Sesori's own tools without a specific label; tool is the tool's name in words, such as 'list work'.
   ///
   /// In en, this message translates to:

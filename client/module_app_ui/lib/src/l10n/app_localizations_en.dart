@@ -1717,6 +1717,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriToolReadBrief => 'Read its brief';
 
   @override
+  String sesoriToolCalling(String tool) {
+    return 'Sesori › $tool';
+  }
+
+  @override
   String sesoriToolUsed(String tool) {
     return 'Used Sesori: $tool';
   }

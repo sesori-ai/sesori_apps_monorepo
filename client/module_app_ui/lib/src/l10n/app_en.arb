@@ -1292,6 +1292,15 @@
   "sesoriToolRepliedOnPr": "Replied on a PR",
   "sesoriToolScheduledWakeup": "Scheduled a wake-up",
   "sesoriToolReadBrief": "Read its brief",
+  "sesoriToolCalling": "Sesori › {tool}",
+  "@sesoriToolCalling": {
+    "description": "Transcript row for a call to one of Sesori's own tools that has not completed (pending, running, failed or cancelled), beside its status; tool is the tool's name in words, such as 'send page'.",
+    "placeholders": {
+      "tool": {
+        "type": "String"
+      }
+    }
+  },
   "sesoriToolUsed": "Used Sesori: {tool}",
   "@sesoriToolUsed": {
     "description": "Transcript row for a call to one of Sesori's own tools without a specific label; tool is the tool's name in words, such as 'list work'.",
