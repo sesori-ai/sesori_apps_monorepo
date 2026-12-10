@@ -552,8 +552,8 @@ concrete problem can justify a documented temporary hold with a resolution path.
   automatic start/end pair.
 - **Retry notices:** 19.4.10 adds `_omp/retry/start` (`attempt`,
   `maxAttempts`, `delayMs`, `errorMessage`) and `_omp/retry/end` (`attempt`,
-  `success`, `finalError`), sent from `acp-agent.ts` around a provider retry.
-  The plugin ignores them through the shared unknown-extension path. Re-check
+  `success`, `finalError`), sent from `acp-agent.ts` around a provider retry
+  (from the source, not probed). The plugin ignores them through the shared unknown-extension path. Re-check
   both payloads on each bump.
 - **Tool titles:** ACP tool titles prefer the model's intent field. From 19.0.0
   intent tracing is off by default outside the interactive TUI, so titles fall
