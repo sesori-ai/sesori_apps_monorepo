@@ -46,9 +46,28 @@ enum InboxTool({
     wireName: "list_question_pages",
     readOnly: true,
     description:
-        "List the question pages waiting for the user in your profile, oldest first, with whether the user has "
-        "opened each. Sesori only.",
-    inputSchema: {"type": "object", "properties": <String, Object?>{}, "additionalProperties": false},
+        "List the question pages in your profile. By default the ones waiting for the user, oldest first, with "
+        "whether the user has opened each. With status settled or all, also the pages the user answered or "
+        "rejected or you withdrew, most recently settled first, up to 20, with each page's answers: the chosen "
+        "options, text answers and notes. Before asking the user something, search their earlier answers with "
+        "status all and a query so you don't ask a decision they already made. Sesori only.",
+    inputSchema: {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": ["waiting", "settled", "all"],
+          "description": "waiting by default. settled is answered, rejected or withdrawn pages; all is both.",
+        },
+        "query": {
+          "type": "string",
+          "description":
+              "Lists only pages whose title, questions, chosen options, text answers, notes or withdraw reason "
+              "contain this text, ignoring case. Leave it out to list them all.",
+        },
+      },
+      "additionalProperties": false,
+    },
   ),
   addToQuestionPage(
     wireName: "add_to_question_page",

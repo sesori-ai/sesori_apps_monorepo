@@ -30,15 +30,14 @@ class SesoriQuestionPageDao({required AppDatabase database})
         .get();
   }
 
-  /// [profileId]'s newest [limit] settled pages, most recently settled first.
-  Future<List<SesoriQuestionPageDto>> listSettled({required String profileId, required int limit}) {
-    return (select(sesoriQuestionPagesTable)
-          ..where(
-            (row) => row.profileId.equals(profileId) & row.status.equalsValue(SesoriQuestionPageStatus.pending).not(),
-          )
-          ..orderBy([(row) => OrderingTerm.desc(row.settledAt), (row) => OrderingTerm.desc(row.id)])
-          ..limit(limit))
-        .get();
+  /// [profileId]'s newest [limit] settled pages, or all of them when [limit]
+  /// is null, most recently settled first.
+  Future<List<SesoriQuestionPageDto>> listSettled({required String profileId, required int? limit}) {
+    final query = select(sesoriQuestionPagesTable)
+      ..where((row) => row.profileId.equals(profileId) & row.status.equalsValue(SesoriQuestionPageStatus.pending).not())
+      ..orderBy([(row) => OrderingTerm.desc(row.settledAt), (row) => OrderingTerm.desc(row.id)]);
+    if (limit != null) query.limit(limit);
+    return query.get();
   }
 
   /// [profileId]'s settled pages whose orchestrator has not been told,
@@ -63,6 +62,19 @@ class SesoriQuestionPageDao({required AppDatabase database})
   Future<void> markNotified({required List<String> ids, required int notifiedAt}) async {
     final statement = update(sesoriQuestionPagesTable)..where((row) => row.id.isIn(ids) & row.notifiedAt.isNull());
     await statement.write(SesoriQuestionPagesTableCompanion(notifiedAt: Value(notifiedAt)));
+  }
+
+  Future<int> countSettled({required String profileId}) async {
+    final count = sesoriQuestionPagesTable.id.count();
+    final query = selectOnly(sesoriQuestionPagesTable)
+      ..addColumns([count])
+      ..where(
+        sesoriQuestionPagesTable.profileId.equals(profileId) &
+            sesoriQuestionPagesTable.status.equalsValue(SesoriQuestionPageStatus.pending).not(),
+      );
+    final row = await query.getSingle();
+    final value = row.read(count);
+    return value ?? 0;
   }
 
   Future<int> countPending({required String profileId}) async {
