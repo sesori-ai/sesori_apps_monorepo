@@ -294,7 +294,6 @@ class HermesEventMapper({
       call = HermesToolCallInputDto.fromJson(input);
     } on Object catch (error, stackTrace) {
       // A cast error names types only, never the call's arguments.
-      // ponytail: a batch sent as a JSON string, which Hermes tolerates, goes unmarked.
       Log.w("[hermes] read a tool_call input without its tool name", error, stackTrace);
       return null;
     }

@@ -981,7 +981,7 @@ as Map<String, dynamic>?,
 /// @nodoc
 mixin _$HermesToolCallInputDto {
 
- String? get name; Object? get arguments; List<HermesToolCallEntryDto>? get calls;
+ String? get name; Object? get arguments;@JsonKey(fromJson: _callsFromJson) List<HermesToolCallEntryDto>? get calls;
 /// Create a copy of HermesToolCallInputDto
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1019,7 +1019,7 @@ abstract mixin class $HermesToolCallInputDtoCopyWith<$Res>  {
   factory $HermesToolCallInputDtoCopyWith(HermesToolCallInputDto value, $Res Function(HermesToolCallInputDto) _then) = _$HermesToolCallInputDtoCopyWithImpl;
 @useResult
 $Res call({
- String? name, Object? arguments, List<HermesToolCallEntryDto>? calls
+ String? name, Object? arguments,@JsonKey(fromJson: _callsFromJson) List<HermesToolCallEntryDto>? calls
 });
 
 
@@ -1052,13 +1052,13 @@ as List<HermesToolCallEntryDto>?,
 @JsonSerializable()
 
 class _HermesToolCallInputDto implements HermesToolCallInputDto {
-  const _HermesToolCallInputDto({required this.name, required this.arguments, required  List<HermesToolCallEntryDto>? calls}): _calls = calls;
+  const _HermesToolCallInputDto({required this.name, required this.arguments, @JsonKey(fromJson: _callsFromJson) required  List<HermesToolCallEntryDto>? calls}): _calls = calls;
   factory _HermesToolCallInputDto.fromJson(Map<String, dynamic> json) => _$HermesToolCallInputDtoFromJson(json);
 
 @override final  String? name;
 @override final  Object? arguments;
  final  List<HermesToolCallEntryDto>? _calls;
-@override List<HermesToolCallEntryDto>? get calls {
+@override@JsonKey(fromJson: _callsFromJson) List<HermesToolCallEntryDto>? get calls {
   final value = _calls;
   if (value == null) return null;
   if (_calls is EqualUnmodifiableListView) return _calls;
@@ -1102,7 +1102,7 @@ abstract mixin class _$HermesToolCallInputDtoCopyWith<$Res> implements $HermesTo
   factory _$HermesToolCallInputDtoCopyWith(_HermesToolCallInputDto value, $Res Function(_HermesToolCallInputDto) _then) = __$HermesToolCallInputDtoCopyWithImpl;
 @override @useResult
 $Res call({
- String? name, Object? arguments, List<HermesToolCallEntryDto>? calls
+ String? name, Object? arguments,@JsonKey(fromJson: _callsFromJson) List<HermesToolCallEntryDto>? calls
 });
 
 

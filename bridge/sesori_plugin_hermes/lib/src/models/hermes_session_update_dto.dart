@@ -62,8 +62,9 @@ sealed class HermesToolUpdateDto with _$HermesToolUpdateDto {
 }
 
 /// The input of Hermes's `tool_call` bridge, which calls a tool found through
-/// `tool_search`: a batch `{"calls": [{name, arguments}]}`, or the single
-/// `{name, arguments}` (`tools/deferral.py::normalize_tool_call_entries`).
+/// `tool_search`: a batch `{"calls": [{name, arguments}]}`, a batch of one
+/// as `{"calls": {name, arguments}}`, or the single `{name, arguments}`
+/// (`tools/deferral.py::normalize_tool_call_entries`).
 /// `arguments` stays untyped: Hermes takes an object, a JSON string of one,
 /// or nothing.
 @freezed
@@ -71,7 +72,7 @@ sealed class HermesToolCallInputDto with _$HermesToolCallInputDto {
   const factory({
     required String? name,
     required Object? arguments,
-    required List<HermesToolCallEntryDto>? calls,
+    @JsonKey(fromJson: _callsFromJson) required List<HermesToolCallEntryDto>? calls,
   }) = _HermesToolCallInputDto;
 
   factory fromJson(Map<String, dynamic> json) => _$HermesToolCallInputDtoFromJson(json);
@@ -83,3 +84,16 @@ sealed class HermesToolCallEntryDto with _$HermesToolCallEntryDto {
 
   factory fromJson(Map<String, dynamic> json) => _$HermesToolCallEntryDtoFromJson(json);
 }
+
+/// Reads `calls` as Hermes does: one object counts as a batch of one.
+/// ponytail: a batch sent as a JSON string, which Hermes also takes, is
+/// rejected here, so that call goes unmarked.
+List<HermesToolCallEntryDto>? _callsFromJson(Object? json) => switch (json) {
+  null => null,
+  final Map<dynamic, dynamic> call => [HermesToolCallEntryDto.fromJson(Map<String, dynamic>.from(call))],
+  final List<dynamic> calls => [
+    for (final call in calls) HermesToolCallEntryDto.fromJson(Map<String, dynamic>.from(call as Map)),
+  ],
+  // Names the type only: the value is the model's own input.
+  _ => throw FormatException("tool_call calls is a ${json.runtimeType}, not a list or an object"),
+};

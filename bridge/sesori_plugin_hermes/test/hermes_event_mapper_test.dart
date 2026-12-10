@@ -416,6 +416,10 @@ void main() {
             ],
           },
           {"name": sesoriBrief, "arguments": <String, dynamic>{}},
+          // Hermes reads one object under `calls` as a batch of one.
+          {
+            "calls": {"name": sesoriBrief, "arguments": <String, dynamic>{}},
+          },
           // Hermes also takes no arguments, a blank string, or a JSON object string.
           {"name": sesoriBrief},
           {"name": sesoriBrief, "arguments": " "},

@@ -87,13 +87,7 @@ Map<String, dynamic> _$HermesToolUpdateDtoToJson(
 _HermesToolCallInputDto _$HermesToolCallInputDtoFromJson(Map json) => _HermesToolCallInputDto(
   name: json['name'] as String?,
   arguments: json['arguments'],
-  calls: (json['calls'] as List<dynamic>?)
-      ?.map(
-        (e) => HermesToolCallEntryDto.fromJson(
-          Map<String, dynamic>.from(e as Map),
-        ),
-      )
-      .toList(),
+  calls: _callsFromJson(json['calls']),
 );
 
 Map<String, dynamic> _$HermesToolCallInputDtoToJson(
