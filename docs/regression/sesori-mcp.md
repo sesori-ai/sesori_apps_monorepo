@@ -774,5 +774,5 @@ The endpoint and tools are harness-neutral and live in `bridge/app`. Injected: C
   profile filtering, edit rights, attach, share and Undo, the caps, the notice, the index and all three routes) and
   `learning_repository_test.dart` (round trip, a hand-written and a broken file, no path traversal, the 8 KB cap).
 - Plan: [.plan/completed/sesori-mcp/PLAN.md](../../.plan/completed/sesori-mcp/PLAN.md); agents in
-  [.plan/active/sesori-pivot/PLAN.md](../../.plan/active/sesori-pivot/PLAN.md).
+  [.plan/completed/sesori-pivot/PLAN.md](../../.plan/completed/sesori-pivot/PLAN.md).
 

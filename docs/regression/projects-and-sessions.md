@@ -327,5 +327,5 @@ Delete disposable sessions and projects and restore hidden-state changes afterwa
   `client/app/test/core/routing/return_to_session_route_test.dart`,
   `client/desktop/test/core/routing/desktop_router_test.dart`,
   `client/desktop/test/features/sessions/desktop_session_detail_screen_test.dart`
-- Plans: `.plan/active/sesori-pivot/TRACKER.md` (rows 25, 26, 29, 30 and 31; Notes, "V1 audit real call 1"),
-  `.plan/active/sesori-pivot/CLEANUP.md`
+- Plans: `.plan/completed/sesori-pivot/TRACKER.md` (rows 25, 26, 29, 30 and 31; Notes, "V1 audit real call 1"),
+  `.plan/active/sesori-1x-removal/CLEANUP.md`

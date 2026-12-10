@@ -164,4 +164,4 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
   `client/module_app_ui/test/features/settings/sesori_settings_views_test.dart`,
   `shared/sesori_shared/test/models/sesori_calendar_test.dart`,
   `bridge/app/test/bridge/services/duty_service_test.dart`, `sesori_setup_service_test.dart`
-- `.plan/active/sesori-pivot/TRACKER.md` rows 22 and 24
+- `.plan/completed/sesori-pivot/TRACKER.md` rows 22 and 24

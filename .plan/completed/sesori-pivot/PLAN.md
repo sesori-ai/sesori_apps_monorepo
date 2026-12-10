@@ -167,7 +167,7 @@ Side chats (`side_chat`) are **kept**.
 - **Instructions and skills.**
   - Each agent and each orchestrator has one instructions file, and only the owner edits it. Sesori asks an agent for changes with `message_agent`.
   - `get_brief` delivers the instructions. Everything else is a skill.
-- **Cleanup ledger.** `.plan/active/sesori-pivot/CLEANUP.md` lists what only 1.x needs. Every step appends to it. Removal is a separate later plan.
+- **Cleanup ledger.** `.plan/active/sesori-1x-removal/CLEANUP.md` (moved there at step 33) lists what only 1.x needs. Every step appends to it. Removal is a separate later plan.
 
 ## Phase 1
 

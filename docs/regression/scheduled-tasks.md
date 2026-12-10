@@ -148,4 +148,4 @@ projects and prompts only.
 - Shared: `scheduled_task.dart`, `scheduled_task_requests.dart` and `task_run_fold_calculator.dart` in
   `shared/sesori_shared`.
 - Plans: [.plan/completed/scheduled-tasks/PLAN.md](../../.plan/completed/scheduled-tasks/PLAN.md); sesori-pivot
-  step 27 in [TRACKER.md](../../.plan/active/sesori-pivot/TRACKER.md).
+  step 27 in [TRACKER.md](../../.plan/completed/sesori-pivot/TRACKER.md).

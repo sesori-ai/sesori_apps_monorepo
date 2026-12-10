@@ -325,4 +325,4 @@ catalog differs, malformed optional entries, refresh failure with a last-good ca
 - Client tests: `agent_model_buttons_test`, `client/module_app_ui/test/features/session_detail/widgets/model_effort/`,
   `model_orbits_calculator_test`, `fast_mode_toggle_calculator_test`, `default_model_selector_test`,
   `session_detail_body_test`, `desktop_session_detail_screen_test`, `session_detail_resolvers_test`.
-- Plans: `.plan/active/sesori-pivot/TRACKER.md` rows 25 and 26, `.plan/active/sesori-pivot/CLEANUP.md`.
+- Plans: `.plan/completed/sesori-pivot/TRACKER.md` rows 25 and 26, `.plan/active/sesori-1x-removal/CLEANUP.md`.
