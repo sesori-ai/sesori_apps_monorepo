@@ -99,6 +99,26 @@ void main() {
     expect(plugin.replies, isEmpty);
   });
 
+  // #879: a sub-agent whose child session was never bound must not have its
+  // form hidden; it shows under the root and is answered on the child.
+  test("an unbound child's form shows under its root and is answered on the child", () async {
+    plugin.forms
+      ..clear()
+      ..add(_form(sessionID: "unbound-native"));
+
+    final form = (await service.getPendingForms(sessionId: "root")).single;
+    expect(form.sessionID, "root");
+    expect(form.displaySessionId, "root");
+
+    expect(
+      await service.replyToForm(
+        request: const ReplyToFormRequest(requestId: "request", sessionId: "root", values: {}),
+      ),
+      isA<FormReplyAccepted>(),
+    );
+    expect(plugin.replies.single.sessionId, "unbound-native");
+  });
+
   test("real JSON submission preserves every answer type, empty/zero/false and omission", () async {
     final result = await ReplyToFormHandler(service: service).routeInternal(
       request: makeRequest("POST", "/form/reply", body: jsonEncode(reply.toJson())),
@@ -296,7 +316,7 @@ void main() {
 
 class _FormPlugin() extends FakeDerivedBridgePlugin implements FormInteractionPluginApi {
   this : super(id: "fixture", launchDirectory: "/fixture", allSessions: const []);
-  final forms = <PluginPendingForm>[_form()];
+  final forms = <PluginPendingForm>[_form(sessionID: "child-native")];
   final replies = <({String requestId, String sessionId, Map<String, PluginFormValue> values})>[];
   final dismissals = <({String sessionId, PluginFormDismissalChoice choice})>[];
   final replyStarted = Completer<void>();
@@ -336,9 +356,9 @@ class _FormPlugin() extends FakeDerivedBridgePlugin implements FormInteractionPl
   }
 }
 
-PluginPendingForm _form() => PluginPendingForm(
+PluginPendingForm _form({required String sessionID}) => PluginPendingForm(
   id: "request",
-  sessionID: "child-native",
+  sessionID: sessionID,
   displaySessionId: "root-native",
   title: "Fixture server",
   message: "Complete fixture",

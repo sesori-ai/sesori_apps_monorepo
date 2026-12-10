@@ -40,31 +40,15 @@ class PendingInteractionSupport({required final SessionDao _sessionDao}) {
     required Set<String> tombstones,
   }) => !tombstones.contains(sessionId) && (displaySessionId == null || !tombstones.contains(displaySessionId));
 
-  Future<void> throwIfMutationTargetTombstoned({
-    required String interactionId,
-    required String backendSessionId,
-    required SessionOperation operation,
-    required BridgePluginApi plugin,
-    required Future<List<({String id, String sessionID, String? displaySessionId})>> Function() readPending,
-  }) async {
-    if (plugin is! BridgeDerivedProjectsPluginApi) return;
-    await resolveMutationTarget(
-      interactionId: interactionId,
-      backendSessionId: backendSessionId,
-      operation: operation,
-      plugin: plugin,
-      readPending: readPending,
-    );
-  }
-
-  /// The backend session to answer interaction [interactionId] on: the session
-  /// that asked it, read from [backendSessionId]'s pending list (which holds
-  /// its descendants' too), or [backendSessionId] when the list lacks it.
+  /// The backend session to answer interaction [interactionId] on: the
+  /// unbound session that asked it, read from [backendSessionId]'s pending
+  /// list (which holds its descendants' too), or [backendSessionId] itself.
   ///
   /// A sub-agent whose child session was never bound has its requests shown
   /// under its root, so the reply arrives naming the root; harnesses that
-  /// address replies by session need the child. Throws like
-  /// [throwIfMutationTargetTombstoned].
+  /// address replies by session need the child. Throws a not-found
+  /// [PluginOperationException] when the session or the interaction's owner
+  /// or display session was deleted from a bridge-derived plugin.
   Future<String> resolveMutationTarget({
     required String interactionId,
     required String backendSessionId,
@@ -105,7 +89,14 @@ class PendingInteractionSupport({required final SessionDao _sessionDao}) {
           message: "display session $displaySessionId was deleted",
         );
       }
-      return pending.sessionID;
+      if (pending.sessionID == backendSessionId) return backendSessionId;
+      // Only an owner that was never bound shows under the root; a bound
+      // owner shows on its own session, which is the one to name.
+      final bound = await _sessionDao.getSessionsByBackendIds(
+        pluginId: plugin.id,
+        backendSessionIds: [pending.sessionID],
+      );
+      return bound.isEmpty ? pending.sessionID : backendSessionId;
     }
     return backendSessionId;
   }
@@ -113,81 +104,81 @@ class PendingInteractionSupport({required final SessionDao _sessionDao}) {
   Future<List<PendingQuestion>> mapQuestions({
     required String pluginId,
     required List<PluginPendingQuestion> questions,
-  }) async {
-    final bindings = await _bindings(
-      pluginId: pluginId,
-      interactions: [
-        for (final question in questions) (sessionID: question.sessionID, displaySessionId: question.displaySessionId),
-      ],
-    );
-    return [
-      for (final question in questions)
-        if (_sessionBinding(
-              bindings: bindings,
-              sessionID: question.sessionID,
-              displaySessionId: question.displaySessionId,
-            )
-            case final session? when session.archivedAt == null)
-          if (_displayBinding(bindings: bindings, displaySessionId: question.displaySessionId) case final display?)
-            question.toSharedPendingQuestion(sessionId: session.sessionId, displaySessionId: display.sessionId),
-    ];
-  }
+  }) => _mapShown(
+    pluginId: pluginId,
+    kind: "question",
+    interactions: questions,
+    sessionsOf: (question) =>
+        (id: question.id, sessionID: question.sessionID, displaySessionId: question.displaySessionId),
+    toShared: (question, {required sessionId, required displaySessionId}) =>
+        question.toSharedPendingQuestion(sessionId: sessionId, displaySessionId: displaySessionId),
+  );
 
   Future<List<PendingExternalAction>> mapExternalActions({
     required String pluginId,
     required List<PluginPendingExternalAction> actions,
-  }) async {
-    final bindings = await _bindings(
-      pluginId: pluginId,
-      interactions: [
-        for (final action in actions) (sessionID: action.sessionID, displaySessionId: action.displaySessionId),
-      ],
-    );
-    return [
-      for (final action in actions)
-        if (bindings[action.sessionID] case final session? when session.archivedAt == null)
-          if (_displayBinding(bindings: bindings, displaySessionId: action.displaySessionId) case final display?)
-            action.toShared(sessionId: session.sessionId, displaySessionId: display.sessionId),
-    ];
-  }
+  }) => _mapShown(
+    pluginId: pluginId,
+    kind: "external action",
+    interactions: actions,
+    sessionsOf: (action) => (id: action.id, sessionID: action.sessionID, displaySessionId: action.displaySessionId),
+    toShared: (action, {required sessionId, required displaySessionId}) =>
+        action.toShared(sessionId: sessionId, displaySessionId: displaySessionId),
+  );
 
-  Future<List<PendingForm>> mapForms({required String pluginId, required List<PluginPendingForm> forms}) async {
-    final bindings = await _bindings(
-      pluginId: pluginId,
-      interactions: [
-        for (final form in forms) (sessionID: form.sessionID, displaySessionId: form.displaySessionId),
-      ],
-    );
-    return [
-      for (final form in forms)
-        if (bindings[form.sessionID] case final session? when session.archivedAt == null)
-          if (_displayBinding(bindings: bindings, displaySessionId: form.displaySessionId) case final display?)
-            form.toShared(sessionId: session.sessionId, displaySessionId: display.sessionId),
-    ];
-  }
+  Future<List<PendingForm>> mapForms({required String pluginId, required List<PluginPendingForm> forms}) => _mapShown(
+    pluginId: pluginId,
+    kind: "form",
+    interactions: forms,
+    sessionsOf: (form) => (id: form.id, sessionID: form.sessionID, displaySessionId: form.displaySessionId),
+    toShared: (form, {required sessionId, required displaySessionId}) =>
+        form.toShared(sessionId: sessionId, displaySessionId: displaySessionId),
+  );
 
   Future<List<PendingPermission>> mapPermissions({
     required String pluginId,
     required List<PluginPendingPermission> permissions,
+  }) => _mapShown(
+    pluginId: pluginId,
+    kind: "permission",
+    interactions: permissions,
+    sessionsOf: (permission) =>
+        (id: permission.id, sessionID: permission.sessionID, displaySessionId: permission.displaySessionId),
+    toShared: (permission, {required sessionId, required displaySessionId}) =>
+        permission.toSharedPendingPermission(sessionId: sessionId, displaySessionId: displaySessionId),
+  );
+
+  /// Maps the [interactions] a plugin holds to the ones to show, with bridge
+  /// session IDs. An interaction of an archived session is hidden. One whose
+  /// own session was never bound shows under its bound display root, since it
+  /// still blocks a turn; one with neither bound is hidden and logged.
+  Future<List<R>> _mapShown<T, R>({
+    required String pluginId,
+    required String kind,
+    required List<T> interactions,
+    required ({String id, String sessionID, String? displaySessionId}) Function(T interaction) sessionsOf,
+    required R Function(T interaction, {required String sessionId, required String? displaySessionId}) toShared,
   }) async {
+    final sessions = [for (final interaction in interactions) sessionsOf(interaction)];
     final bindings = await _bindings(
       pluginId: pluginId,
       interactions: [
-        for (final permission in permissions)
-          (sessionID: permission.sessionID, displaySessionId: permission.displaySessionId),
+        for (final session in sessions) (sessionID: session.sessionID, displaySessionId: session.displaySessionId),
       ],
     );
-    return [
-      for (final permission in permissions)
-        if (_sessionBinding(
-              bindings: bindings,
-              sessionID: permission.sessionID,
-              displaySessionId: permission.displaySessionId,
-            )
-            case final session? when session.archivedAt == null)
-          if (_displayBinding(bindings: bindings, displaySessionId: permission.displaySessionId) case final display?)
-            permission.toSharedPendingPermission(sessionId: session.sessionId, displaySessionId: display.sessionId),
-    ];
+    final shown = <R>[];
+    for (final (index, interaction) in interactions.indexed) {
+      final (:id, :sessionID, :displaySessionId) = sessions[index];
+      final session = _sessionBinding(bindings: bindings, sessionID: sessionID, displaySessionId: displaySessionId);
+      final display = _displayBinding(bindings: bindings, displaySessionId: displaySessionId);
+      if (session == null || display == null) {
+        Log.w("[pending] hiding $kind $id of plugin $pluginId: session $sessionID / display $displaySessionId unbound");
+        continue;
+      }
+      if (session.archivedAt != null) continue;
+      shown.add(toShared(interaction, sessionId: session.sessionId, displaySessionId: display.sessionId));
+    }
+    return shown;
   }
 
   Future<Map<String, SessionDto>> _bindings({
@@ -206,9 +197,8 @@ class PendingInteractionSupport({required final SessionDao _sessionDao}) {
     );
   }
 
-  /// The session a permission or question is shown under: its own, or its
-  /// display root's when a sub-agent's child session was never bound. The
-  /// request still blocks the turn, so it must stay visible and answerable.
+  /// The session an interaction is shown under: its own, or its display
+  /// root's when a sub-agent's child session was never bound.
   SessionDto? _sessionBinding({
     required Map<String, SessionDto> bindings,
     required String sessionID,

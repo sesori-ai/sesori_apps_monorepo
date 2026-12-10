@@ -169,7 +169,7 @@ void main() {
 
   // #879: an agent blocked on a request no one granted must not read as
   // working forever.
-  testWidgets("an agent waiting on a request reads as waiting for approval in the list and on its page", (
+  testWidgets("an agent waiting on a request reads as waiting for you in the list and on its page", (
     tester,
   ) async {
     final listCubit = _MockAgentsCubit();
@@ -189,7 +189,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.textContaining("waiting for approval"), findsOneWidget);
+    expect(find.textContaining("waiting for you"), findsOneWidget);
     expect(find.textContaining("working"), findsNothing);
 
     final page = switch (_page) {
@@ -209,7 +209,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.textContaining("waiting for approval"), findsOneWidget);
+    expect(find.textContaining("waiting for you"), findsOneWidget);
   });
 
   testWidgets("an agent's page opens on its Messages tab, which shows the exchange and asks Sesori", (tester) async {
