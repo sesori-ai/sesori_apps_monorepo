@@ -38,12 +38,19 @@ class PermissionAutoApprovalService({
   // ponytail: an entry whose request never gets a reply stays until dispose.
   final Set<({String requestId, String sessionId})> _served = {};
 
+  /// One set per snapshot being built, collecting the requests that settle
+  /// meanwhile: a snapshot must not list a request whose reply already passed.
+  final List<Set<({String requestId, String sessionId})>> _settledDuringSnapshots = [];
+
   bool _disposed = false;
 
   /// Whether to hide this reply from clients: it is the bridge's own approval,
   /// and no client listed the request while it waited.
   bool consumeReply({required String requestId, required String sessionId}) {
     final key = (requestId: requestId, sessionId: sessionId);
+    for (final settled in _settledDuringSnapshots) {
+      settled.add(key);
+    }
     final served = _served.remove(key);
     return _approvedPermissions.remove(key) && !served;
   }
@@ -97,11 +104,23 @@ class PermissionAutoApprovalService({
   /// enabled while no phone listened, or one whose reply failed — surfaces for
   /// manual action instead of staying invisible behind an "awaiting input"
   /// badge forever.
+  /// A request whose reply arrives while the snapshot is being built is left
+  /// out: it is no longer pending, and its reply may already have been hidden.
   Future<List<PendingPermission>> resolveSnapshot({required List<PendingPermission> permissions}) async {
     if (_disposed || permissions.isEmpty) return permissions;
-    final served = await _unresolved(permissions: permissions);
-    _served.addAll([for (final permission in served) (requestId: permission.id, sessionId: permission.sessionID)]);
-    return served;
+    final settled = <({String requestId, String sessionId})>{};
+    _settledDuringSnapshots.add(settled);
+    try {
+      final unresolved = await _unresolved(permissions: permissions);
+      final served = [
+        for (final permission in unresolved)
+          if (!settled.contains((requestId: permission.id, sessionId: permission.sessionID))) permission,
+      ];
+      _served.addAll([for (final permission in served) (requestId: permission.id, sessionId: permission.sessionID)]);
+      return served;
+    } finally {
+      _settledDuringSnapshots.remove(settled);
+    }
   }
 
   Future<List<PendingPermission>> _unresolved({required List<PendingPermission> permissions}) async {
@@ -211,5 +230,6 @@ class PermissionAutoApprovalService({
     _disposed = true;
     _approvedPermissions.clear();
     _served.clear();
+    _settledDuringSnapshots.clear();
   }
 }

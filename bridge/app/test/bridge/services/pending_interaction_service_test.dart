@@ -323,6 +323,52 @@ void main() {
       expect(autoApproval.consumeReply(requestId: "first", sessionId: "session-one"), isFalse);
     });
 
+    test("a snapshot permission that settles while another one is approved is left out", () async {
+      const first = PendingPermission(
+        id: "first",
+        sessionID: "session-one",
+        displaySessionId: null,
+        tool: "tool",
+        description: "first",
+      );
+      const second = PendingPermission(
+        id: "second",
+        // Another family, so its reply is not queued behind "first".
+        sessionID: "session-two",
+        displaySessionId: null,
+        tool: "tool",
+        description: "second",
+      );
+      final started = {"first": Completer<void>(), "second": Completer<void>()};
+      final gates = {"first": Completer<void>(), "second": Completer<void>()};
+      permissionRepository.onReply = ({required requestId, required sessionId, required reply}) async {
+        permissionRepository.requestIds.add(requestId);
+        final start = started[requestId];
+        if (start != null && !start.isCompleted) start.complete();
+        await gates[requestId]?.future;
+      };
+      final approvingFirst = autoApproval.approve(requestId: "first", sessionId: "session-one");
+      await started["first"]?.future;
+
+      // The snapshot keeps "first" (in flight) and then waits on "second".
+      final snapshot = autoApproval.resolveSnapshot(permissions: const [first, second]);
+      await started["second"]?.future;
+
+      // "first" settles while the snapshot is still being built. No client
+      // listed it yet, so its reply stays hidden.
+      gates["first"]?.complete();
+      expect(await approvingFirst, YoloApproval.approved);
+      expect(autoApproval.consumeReply(requestId: "first", sessionId: "session-one"), isTrue);
+
+      gates["second"]?.complete();
+      expect(await snapshot, isEmpty);
+      expect(autoApproval.consumeReply(requestId: "second", sessionId: "session-two"), isTrue);
+
+      // "first" was not recorded as listed: a later approval's reply is hidden.
+      expect(await autoApproval.approve(requestId: "first", sessionId: "session-one"), YoloApproval.approved);
+      expect(autoApproval.consumeReply(requestId: "first", sessionId: "session-one"), isTrue);
+    });
+
     test("the snapshot passes through untouched when yolo is off", () async {
       await settingsRepository.updateYolo(enabled: false);
       const permission = PendingPermission(
