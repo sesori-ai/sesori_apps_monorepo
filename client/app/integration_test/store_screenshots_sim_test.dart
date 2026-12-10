@@ -135,7 +135,7 @@ const _set = String.fromEnvironment("SESORI_SHOTS_SET");
 /// needs the bridge stopped first, so the home shows its offline state.
 const _shotTaps = {
   "1": "sesori-tab-chat",
-  "2": "sesori-tab-questions,prefix:sesori-question-",
+  "2": "sesori-tab-questions,text:Choose the App Store subtitle",
   "3": "sesori-tab-todos,prefix:sesori-todo-",
   "4": "sesori-header-agents,text:Growth,text:Work",
   "5": "sesori-header-calendar",
@@ -143,33 +143,48 @@ const _shotTaps = {
   "7": "text:Why is this needed?",
 };
 
-/// Text to scroll into view before each capture: `SESORI_SHOTS_ALIGN` places
-/// it in its list (0 to 1) and `SESORI_SHOTS_NUDGE` then moves the list by that
-/// many logical pixels.
+/// The prompt to scroll to before each capture: the transcript stops where that
+/// prompt's bubble sits at the top in its own place, just before it pins, so
+/// no other message shows behind a pinned bubble.
 const _scrollTo = String.fromEnvironment("SESORI_SHOTS_SCROLL_TO");
-final _align = double.parse(const String.fromEnvironment("SESORI_SHOTS_ALIGN", defaultValue: "1"));
-final _nudge = double.parse(const String.fromEnvironment("SESORI_SHOTS_NUDGE", defaultValue: "0"));
 
 Future<void> _scrollToText(WidgetTester tester) async {
   final target = find.textContaining(_scrollTo, findRichText: true);
-  // The transcript builds rows lazily: page back through the longest list until the row exists.
+  // In place: no pinned copy shows (a copy sits outside the list), or the
+  // bubble in the list has reached the copy's spot.
+  bool inPlace() {
+    final matches = target.evaluate().toList();
+    double top(Element element) => tester.getRect(find.byElementPredicate((candidate) => candidate == element)).top;
+    final rows = matches.where((element) => Scrollable.maybeOf(element) != null).map(top);
+    final pins = matches.where((element) => Scrollable.maybeOf(element) == null).map(top);
+    if (rows.isEmpty) return false;
+    if (pins.isEmpty) return true;
+    return rows.any((row) => pins.every((pin) => row >= pin - 0.5));
+  }
+
   final lists = tester.stateList<ScrollableState>(find.byType(Scrollable)).map((state) => state.position).toList();
   lists.sort((a, b) => b.maxScrollExtent.compareTo(a.maxScrollExtent));
   final transcript = lists.first;
+  // The list is reversed: more pixels move older messages down into view. Page
+  // back until the prompt's turn reaches the top, then step until the bubble
+  // stops being pinned.
+  transcript.jumpTo(0);
+  await tester.pump(const Duration(milliseconds: 200));
   while (!_shows(target) && transcript.pixels < transcript.maxScrollExtent) {
-    transcript.jumpTo(transcript.pixels + 300);
-    await tester.pump(const Duration(milliseconds: 200));
+    transcript.jumpTo(transcript.pixels + 200);
+    await tester.pump(const Duration(milliseconds: 100));
   }
-  await _pumpUntil(tester, () => _shows(target), _scrollTo);
-  // The transcript's row, not a pinned copy of it: the row is the one in a list.
-  final element = target.evaluate().firstWhere((element) => Scrollable.maybeOf(element) != null);
-  await Scrollable.ensureVisible(element, alignment: _align);
-  await tester.pump(const Duration(milliseconds: 300));
-  final position = Scrollable.of(element).position;
-  if (_nudge != 0) position.jumpTo(position.pixels + _nudge);
+  // A page may overshoot past the pin: step back until it pins again.
+  while (inPlace() && transcript.pixels > 0) {
+    transcript.jumpTo(transcript.pixels - 2);
+    await tester.pump();
+  }
+  while (!inPlace() && transcript.pixels < transcript.maxScrollExtent) {
+    transcript.jumpTo(transcript.pixels + 2);
+    await tester.pump();
+  }
+  if (!inPlace()) fail("the bubble with '$_scrollTo' never shows in place");
   await _settle(tester, seconds: 2);
-  final rect = tester.getRect(find.byElementPredicate((candidate) => candidate == element));
-  debugPrint("SESORI_ANCHOR ${rect.top}");
 }
 
 /// Renders the current screen at every store device size.
