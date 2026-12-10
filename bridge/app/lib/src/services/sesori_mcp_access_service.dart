@@ -40,6 +40,10 @@ class SesoriMcpAccessService({
     }
   }
 
+  /// Records that a harness opened an MCP session with [token]: Sesori's
+  /// server answered its `initialize`.
+  void recordConnected({required String token}) => _grants.markConnected(token: token);
+
   /// The Sesori session [token] was bound to, or null while the launch is not
   /// bound yet or its backend session has no Sesori session.
   Future<SesoriToolCaller?> resolve({required String token}) async {

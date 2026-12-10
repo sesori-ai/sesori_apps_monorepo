@@ -60,6 +60,7 @@ void main() {
         "pi",
         "omp",
         "grok",
+        "cursor",
       ]),
     );
   });

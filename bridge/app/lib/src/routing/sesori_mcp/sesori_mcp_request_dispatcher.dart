@@ -108,6 +108,7 @@ class SesoriMcpRequestDispatcher({
     final id = request.id;
     switch (request.method) {
       case "initialize":
+        _access.recordConnected(token: token);
         return _result(
           id: id,
           result: _initialize(params: request.params, groups: groups, guides: guides),

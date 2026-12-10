@@ -17,8 +17,14 @@ void main() {
       );
     });
 
-    test("does not default a missing tool name", () {
-      expect(() => CursorTaskInputDto.fromJson(const {}), throwsArgumentError);
+    test("reads a missing tool name as no Task, not as unknown", () {
+      // Cursor's first update for every tool has an empty input, and MCP calls
+      // carry `{providerIdentifier, toolName, args}` instead.
+      expect(CursorTaskInputDto.fromJson(const {}).toolName, isNull);
+      expect(
+        CursorTaskInputDto.fromJson(const {"providerIdentifier": "sesori_bridge", "toolName": "list_tasks"}).toolName,
+        isNull,
+      );
     });
   });
 

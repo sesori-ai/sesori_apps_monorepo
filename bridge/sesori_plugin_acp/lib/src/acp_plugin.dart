@@ -237,9 +237,20 @@ abstract class AcpPlugin({
     return _lastTurnSessionId;
   }
 
-  /// Whether [sessionId] was given Sesori's MCP server, so a `sesori_bridge`
-  /// tool in it is Sesori's own rather than a user server of that name.
-  bool holdsSesoriServer({required String sessionId}) => _sesoriMcpLaunches.containsKey(sessionId);
+  /// Whether [sessionId] was given Sesori's MCP server and the harness
+  /// connected to it with the session's current launch, so a `sesori_bridge`
+  /// tool in it is Sesori's own. Sending the server is not enough: a harness
+  /// that fails to load it keeps a user server of that name.
+  bool holdsSesoriServer({required String sessionId}) => connectedSesoriServerName(sessionId: sessionId) != null;
+
+  /// The server name [sessionId]'s current launch carries, once its harness
+  /// connected with it (see [holdsSesoriServer]); null otherwise.
+  String? connectedSesoriServerName({required String sessionId}) {
+    final launch = _sesoriMcpLaunches[sessionId];
+    final sesoriMcp = _sesoriMcp;
+    if (launch == null || sesoriMcp == null || !sesoriMcp.connected(launch: launch)) return null;
+    return launch.serverName;
+  }
 
   /// Sessions resident in the live agent process (created via `session/new` or
   /// resumed via `session/load` this run). ACP agents hold sessions in memory
@@ -1107,7 +1118,7 @@ abstract class AcpPlugin({
     // under the project the user opened.
     final canonicalDirectory = normalizeProjectDirectory(directory: directory);
     final sesoriMcp = _sesoriMcp;
-    final launch = sesoriMcp?.mint();
+    final launch = _harnessLaunch(minted: sesoriMcp?.mint());
     final session = await AcpAgentApi(client: client).newSession(
       cwd: directory,
       sesoriMcp: launch,
@@ -1895,8 +1906,13 @@ abstract class AcpPlugin({
   SesoriMcpLaunch? _sesoriMcpLaunchFor({required String sessionId}) {
     final SesoriMcpLaunch? launch;
     if (_sesoriReloads.containsKey(sessionId)) {
+      // A retried reload hands the same launch over again.
       launch = _sesoriReloads[sessionId];
+      if (launch != null) _sesoriMcp?.resetConnection(launch: launch);
     } else if (_sesoriMcpLaunches[sessionId] case final existing?) {
+      // The harness loads the server anew, and may fail to: wait for it to
+      // connect again before trusting its tools.
+      _sesoriMcp?.resetConnection(launch: existing);
       return existing;
     } else {
       launch = _mintLaunch(sessionId: sessionId);
@@ -1912,11 +1928,21 @@ abstract class AcpPlugin({
   /// takes no Sesori server or the user turned agent tools off.
   SesoriMcpLaunch? _mintLaunch({required String sessionId}) {
     final sesoriMcp = _sesoriMcp;
-    final launch = sesoriMcp?.mint();
+    final launch = _harnessLaunch(minted: sesoriMcp?.mint());
     if (sesoriMcp == null || launch == null) return null;
     sesoriMcp.bind(launch: launch, backendSessionId: sessionId);
     return launch;
   }
+
+  SesoriMcpLaunch? _harnessLaunch({required SesoriMcpLaunch? minted}) =>
+      minted == null ? null : harnessSesoriLaunch(launch: minted);
+
+  /// The launch handed to the harness for a freshly minted [launch]; the base
+  /// hands it over as is. A harness whose permission request names the server
+  /// only in text overrides this to give each launch a server name of its own,
+  /// which no server the user or a repository configured can share. Keep the
+  /// token.
+  SesoriMcpLaunch harnessSesoriLaunch({required SesoriMcpLaunch launch}) => launch;
 
   /// Queues a prompt turn on [sessionId]'s serialization chain. Accepted
   /// existing-session prompts stay in [getQueuedPrompts] until their ACP frame

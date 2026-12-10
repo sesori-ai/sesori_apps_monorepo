@@ -13,12 +13,11 @@ The server is streamable HTTP on `127.0.0.1` with an ephemeral port, JSON respon
 that names the calling session. The `agent-tools` master switch (default on, "Sesori tools" in the app) decides
 whether launches get a token at all.
 
-Claude Code sessions, Codex threads and Pi, Oh My Pi, Grok, GitHub Copilot, Antigravity and OpenCode (2.2.0 and newer)
+Claude Code sessions, Codex threads and Pi, Oh My Pi, Grok, GitHub Copilot, Antigravity, Cursor (2026.09.23 and newer) and OpenCode (2.2.0 and newer)
 sessions get the server. On Antigravity, a user session's `session/new`, `session/load` and `session/resume` also name
 it under `_meta.antigravity.eagerMcpServers`, so no lazy MCP config read asks an extra permission. The hidden
 catalog-discovery session gets neither the server nor the meta. The short-lived history process gets the meta with
-no server, and 1.5.2 skips an eager name it was not given. Cursor stays off until a live
-check passes, Hermes stays off until a Hermes release
+no server, and 1.5.2 skips an eager name it was not given. Hermes stays off until a Hermes release
 fixes the user's own MCP servers in sessions that get one ([hermes-agent#143502](https://github.com/NousResearch/hermes-agent/issues/143502)), and DeepSeek has no
 seam for it; their checks run headlessly against the endpoint. Per-harness status is in [harness capabilities](../HARNESS_CAPABILITIES.md).
 
@@ -169,7 +168,7 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
 - Right before the takeover notice is sent, on the session's lane, the bridge asks the plugin to release the session's
   idle process (`BridgePlugin.releaseSession`, answering `released`, `notHeld` or `kept`). Claude Code and Pi end the
   resident process and Codex unsubscribes the thread, so the notice's turn starts a fresh one that lists the agent
-  tools. The ACP harnesses (Oh My Pi, Grok, GitHub Copilot, Antigravity) keep their one shared agent process and the session stays
+  tools. The ACP harnesses (Oh My Pi, Grok, GitHub Copilot, Antigravity, Cursor) keep their one shared agent process and the session stays
   resident in it, so history reads, Stop and delete still reach it there: the release `session/load`s the session
   again on the same process with a freshly minted token before it answers, so the agent reconnects the session's
   servers and lists the tools anew, and the notice's turn runs on them. The new token is what triggers it: on a
@@ -190,7 +189,7 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   nothing to release. The close fallback drops the session's residency before it closes, and handles an "already
   loaded" refusal whether or not the session still counts as resident, so a
   close that fails leaves the next try to load it again, closing it once more if the agent still holds it. A session with a turn running or queued, an autonomous turn, a question waiting for an answer, or a
-  sub-agent still working answers `kept`; a harness that takes no Sesori server (Cursor, DeepSeek,
+  sub-agent still working answers `kept`; a harness that takes no Sesori server (DeepSeek,
   Hermes), an agent that can neither load nor resume a session, and a session the process never activated answer
   `notHeld`.
   OpenCode v2 lists Sesori's tools per folder on an unbound grant, which carries the agent tools when Sesori already
@@ -565,11 +564,11 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
 - A scheduled run's text prompt opens with a bridge-owned note naming the task and asking the agent to propose
   improvements through `update_task`, at most one per run. The note is added only while `agent-tools` and the `tasks` tool group are on and the
   task's harness declares that it injects the server (`BridgePluginDescriptor.injectsSesoriTools`); every plugin
-  declares false until its injection step (Claude Code, Codex, Pi, Oh My Pi, Grok, GitHub Copilot and Antigravity
-  declare true). A command task gets no note. The note goes to the harness only: the run's
+  declares false until its injection step (Claude Code, Codex, Pi, Oh My Pi, Grok, GitHub Copilot, Antigravity
+  and Cursor declare true). A command task gets no note. The note goes to the harness only: the run's
   user message shows the task's prompt, live and after reload, and a first prompt that also carries the worktree note
   hides both.
-- ACP harnesses (Oh My Pi, Grok, GitHub Copilot, Antigravity): `session/new`, `session/load` and `session/resume` carry the server
+- ACP harnesses (Oh My Pi, Grok, GitHub Copilot, Antigravity, Cursor): `session/new`, `session/load` and `session/resume` carry the server
   in `mcpServers` as a streamable-HTTP entry with the token in an `Authorization` header. Neither argv, a URL nor the
   agent's environment holds the token, so `env` in the agent's shell shows none. Each session mints one token, bound
   to its ACP session id once the agent names it, and keeps it for the bridge's lifetime unless a takeover's
@@ -577,8 +576,18 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   session's servers on each load. Catalog probes and the short-lived history process send an empty list. One agent
   process serves many sessions, and each call resolves to its own session.
 - Grok: the plugin answers Grok's own permission request allow-once for a `use_tool` call named
-  `sesori_bridge__<tool>` in a session it gave the server; every other tool, and the same name in a session without
-  Sesori's server, still asks the user.
+  `sesori_bridge__<tool>` in a session whose harness connected to Sesori's server; every other tool, and the same name
+  in any other session, still asks the user.
+- Cursor: Cursor asks its own permission before every MCP tool and names the tool only in the request title
+  `<server>-<tool>: <tool>`. The plugin gives Sesori's server a random name per launch, `sesori_bridge_<12 hex>`, and
+  answers allow-once only for a title with the session's own name, once its harness connected. A user or project
+  `mcp.json` server, whatever its name, cannot carry that title, so it always asks; so does every other tool.
+- Both harnesses: "connected" means Sesori's endpoint answered `initialize` for the session's current launch, since
+  it was minted or last re-sent on a load or resume. Sending the server is not enough: when Sesori's fails to load
+  (endpoint down, timeout, a team policy blocking it), the harness keeps a same-named configured server, so the
+  plugin asks and the user sees the prompt twice. Cursor's tool parts are marked as Sesori's from
+  `rawInput.providerIdentifier` (`sesori_bridge` or any launch name) and `toolName`, so a configured server of that
+  shape would be marked too; that mark is cosmetic and grants nothing.
 - Pi: the startup extension that every session process loads registers each listed tool with `pi.registerTool` as
   `mcp__sesori_bridge__<tool>` and forwards calls to the endpoint. Only the resident session process gets the URL and a
   fresh token, bound at once to its session id, through its environment; history, rename and catalog processes get
@@ -671,8 +680,8 @@ task to its start and compare it with the app's view of the session. Use fixture
 
 ## Known Limitations
 
-- Only Claude Code, Codex, Pi, Oh My Pi, Grok, GitHub Copilot, Antigravity and OpenCode inject the server, as
-  recorded in [harness capabilities](../HARNESS_CAPABILITIES.md). Cursor stays off until a live check passes;
+- Only Claude Code, Codex, Pi, Oh My Pi, Grok, GitHub Copilot, Antigravity, Cursor and OpenCode inject the server, as
+  recorded in [harness capabilities](../HARNESS_CAPABILITIES.md).
   Hermes stays off because a session given Sesori's server loses the user's own `config.yaml` MCP servers on 0.23.4
   and older ([hermes-agent#143502](https://github.com/NousResearch/hermes-agent/issues/143502)); DeepSeek's adapter rejects MCP servers.
 - Sesori tool marks are checked only by mapper tests. OpenCode's names and code-mode `execute` record and Oh My Pi's
@@ -694,7 +703,7 @@ task to its start and compare it with the app's view of the session. Use fixture
   resumed process gets a new one. Claude keeps a per-server MCP log folder (`mcp-logs-sesori-bridge`) in its cache.
 - On Pi, the token stays in the process's initial environment block, which only the same OS user can read.
 - Copilot asks its own permission before each proposing tool, so an unattended Copilot run that proposes a change
-  waits for the user twice. Grok's own prompt for a Sesori tool is answered by the plugin.
+  waits for the user twice. Grok's and Cursor's own prompts for a Sesori tool are answered by the plugin.
 - Tokens are not revoked when a harness process exits; they live until the bridge stops.
 - A toggle reaches a running harness only at its next launch or resume. A skill loaded per process stays until the
   process restarts (Oh My Pi, GitHub Copilot) or the app-server's next thread start, resume or fork (Codex); its text
@@ -734,7 +743,7 @@ task to its start and compare it with the app's view of the session. Use fixture
 ## Harness Scope
 
 The endpoint and tools are harness-neutral and live in `bridge/app`. Injected: Claude Code (`bridge/sesori_plugin_claude`, `ClaudeLaunchSpec`), Pi (`bridge/sesori_plugin_pi`,
-`piRpcStartupExtensionSource`, `PiSessionProcessRepository`), Codex (below), and Oh My Pi, Grok and GitHub Copilot through the shared ACP seam
+`piRpcStartupExtensionSource`, `PiSessionProcessRepository`), Codex (below), and Oh My Pi, Grok, GitHub Copilot and Cursor through the shared ACP seam
 (`bridge/sesori_plugin_acp`, `AcpAgentApi` and `AcpPlugin`).
 
 - Codex: per-thread `config` on `thread/start`, `thread/resume` and `thread/fork` (`CodexSessionService`,

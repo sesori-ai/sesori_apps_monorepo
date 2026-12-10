@@ -115,6 +115,22 @@ void main() {
       await fake.close();
     });
 
+    test("gives each Sesori launch a server name of its own, keeping its token", () {
+      const minted = SesoriMcpLaunch(
+        serverName: sesoriMcpServerName,
+        url: "http://127.0.0.1:4100/mcp",
+        token: "token-1",
+        carriesAgentTools: true,
+      );
+
+      final first = plugin.harnessSesoriLaunch(launch: minted);
+      final second = plugin.harnessSesoriLaunch(launch: minted);
+
+      expect(first.serverName, matches(RegExp(r"^sesori_bridge_[0-9a-f]{12}$")));
+      expect(second.serverName, isNot(first.serverName));
+      expect((first.url, first.token, first.carriesAgentTools), (minted.url, "token-1", true));
+    });
+
     Future<void> pump() => Future<void>.delayed(Duration.zero);
     Future<Map<String, dynamic>> waitForFrame(String method) async {
       for (var i = 0; i < 50; i++) {

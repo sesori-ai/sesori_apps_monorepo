@@ -45,5 +45,11 @@ class BridgeSesoriMcpAccessImpl({
   }
 
   @override
+  bool connected({required SesoriMcpLaunch launch}) => _grants.isConnected(token: launch.token);
+
+  @override
+  void resetConnection({required SesoriMcpLaunch launch}) => _grants.resetConnection(token: launch.token);
+
+  @override
   SesoriSkillBundle? get skillBundle => _skillBundles.current;
 }

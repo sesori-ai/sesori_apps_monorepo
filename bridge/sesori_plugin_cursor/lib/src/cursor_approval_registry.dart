@@ -1,6 +1,8 @@
 import "package:acp_plugin/acp_plugin.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
+import "api/models/cursor_mcp_tool_dto.dart";
+
 /// Adds Cursor's question extensions on top of the standard ACP permission
 /// handling: `cursor/ask_question` (multiple-choice) and `cursor/create_plan`
 /// (accept/reject), both blocking requests that the bridge surfaces as
@@ -14,12 +16,26 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 /// NOTE: Cursor's exact reply payload shapes are not formally documented; the
 /// builders below are best-effort and should be confirmed against a real
 /// `cursor-agent acp` trace during end-to-end verification.
+///
+/// Cursor asks its own permission before every MCP tool. For Sesori's tools the
+/// bridge already asks before any change, so this registry allows those calls
+/// once without asking again.
+///
+/// Cursor's request carries no structured server field: the match is on its
+/// generated title `<server>-<tool>: <tool>`, re-checked on each runtime bump.
+/// The plugin gives Sesori's server a random name per launch
+/// (`CursorMcpProtocol.launchServerName`), so only a call to the session's
+/// own server can carry it; a `sesori_bridge` server from a user or project
+/// `mcp.json` never matches. The harness must also have connected with that
+/// launch (`AcpPlugin.connectedSesoriServerName`); otherwise the user is
+/// asked.
 class CursorApprovalRegistry({
   required AcpStdioClient client,
   required super.emit,
   required final void Function(AcpNotification notification) _onFireAndForgetNotification,
   required super.idGenerator,
   required super.activeSessionResolver,
+  required final String? Function({required String sessionId}) _sesoriServerNameOf,
 }) extends AcpApprovalRegistry {
   this
     : super(
@@ -27,6 +43,21 @@ class CursorApprovalRegistry({
         respondError: (id, code, message) =>
             client.respondToServerRequestWithError(id: id, code: code, message: message),
       );
+
+  @override
+  bool preAllowsPermission({required String sessionId, required Map<String, dynamic> params}) {
+    final String? title;
+    try {
+      title = CursorPermissionRequestDto.fromJson(params).toolCall?.title;
+    } on Object catch (error, stackTrace) {
+      Log.w("[cursor] permission request could not be parsed; asking the user", error, stackTrace);
+      return false;
+    }
+    final serverName = _sesoriServerNameOf(sessionId: sessionId);
+    return title != null &&
+        serverName != null &&
+        CursorMcpProtocol.sesoriToolOfPermissionTitle(title: title, serverName: serverName) != null;
+  }
 
   @override
   bool handleExtensionRequest(AcpServerRequest request) {

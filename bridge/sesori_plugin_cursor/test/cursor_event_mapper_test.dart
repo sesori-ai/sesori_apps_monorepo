@@ -71,6 +71,57 @@ void main() {
       expect(events.whereType<BridgeSseMessagePartDelta>().single.delta, "hi");
     });
 
+    group("Sesori MCP tools", () {
+      // The two updates Cursor 2026.09.23 and 2026.12.04 send for an MCP call, captured live.
+      List<BridgeSseEvent> mapUpdate(Map<String, dynamic> update) => mapper.map(
+        AcpNotification(method: "session/update", params: {"sessionId": "s1", "update": update}),
+      );
+
+      test("an MCP call to a Sesori tool is marked once Cursor names its server", () {
+        mapper.beginTurn(sessionId: "s1", messageId: null);
+        final pending = mapUpdate({
+          "sessionUpdate": "tool_call",
+          "toolCallId": "call-1",
+          "title": "MCP: tool",
+          "kind": "other",
+          "status": "pending",
+          "rawInput": <String, dynamic>{},
+        });
+        expect(
+          (pending.whereType<BridgeSseMessagePartUpdated>().single.part as PluginMessagePartTool).sesoriTool,
+          isNull,
+        );
+
+        final resolved = mapUpdate({
+          "sessionUpdate": "tool_call_update",
+          "toolCallId": "call-1",
+          "title": "sesori_bridge: send_page",
+          "rawInput": {"providerIdentifier": "sesori_bridge", "toolName": "send_page", "args": <String, dynamic>{}},
+        });
+        final part = resolved.whereType<BridgeSseMessagePartUpdated>().single.part as PluginMessagePartTool;
+        expect(part.sesoriTool, "send_page");
+      });
+
+      test("only a call naming Sesori's server and a Sesori tool name is Sesori's", () {
+        for (final (rawInput, expected) in <(Object?, String?)>[
+          ({"providerIdentifier": "sesori_bridge", "toolName": "message_agent"}, "message_agent"),
+          ({"providerIdentifier": "github", "toolName": "list_tasks"}, null),
+          ({"providerIdentifier": "sesori_bridge_0a1b2c3d4e5f", "toolName": "list_tasks"}, "list_tasks"),
+          ({"providerIdentifier": "sesori_bridge_xyz", "toolName": "list_tasks"}, null),
+          ({"providerIdentifier": "sesori_bridge_0a1b2c3d4e5f0", "toolName": "list_tasks"}, null),
+          ({"providerIdentifier": "sesori_bridge", "toolName": "x__y"}, null),
+          ({"providerIdentifier": "sesori_bridge"}, null),
+          ({"toolName": "list_tasks"}, null),
+          ({"providerIdentifier": "sesori_bridge", "toolName": 42}, null),
+          (<String, dynamic>{}, null),
+          ("sesori_bridge", null),
+        ]) {
+          final update = {"sessionUpdate": "tool_call_update", "toolCallId": "call", "rawInput": rawInput};
+          expect(mapper.sesoriToolForToolUpdate(update: update), expected, reason: "$rawInput");
+        }
+      });
+    });
+
     group("native sub-agents", () {
       late AcpChildSessionTracker childSessions;
       late AcpSessionConfigurationTracker configurationTracker;

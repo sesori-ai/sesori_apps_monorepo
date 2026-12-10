@@ -138,6 +138,11 @@ class const CursorPluginDescriptor({
   @override
   bool get namesCommandInvocations => true;
 
+  /// Cursor takes Sesori's server from the ACP `mcpServers` list (verified
+  /// live on `2026.12.04-3564be9` and the `2026.09.23-86fc751` floor).
+  @override
+  bool get injectsSesoriTools => true;
+
   @override
   List<PluginOption> get options => cliOptions;
 

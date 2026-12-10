@@ -2,6 +2,7 @@ import "package:acp_plugin/acp_plugin.dart";
 import "package:path/path.dart" as p;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
+import "api/models/cursor_mcp_tool_dto.dart";
 import "api/models/cursor_subagent_update_dto.dart";
 import "api/models/cursor_task_dto.dart";
 import "repositories/cursor_generated_image_reader.dart";
@@ -50,6 +51,20 @@ class CursorEventMapper({
     }
     // Other extension notifications have no sesori analog.
     return super.mapExtension(notification);
+  }
+
+  /// Cursor names an MCP call's server and tool in the `rawInput` of the
+  /// update that resolves it; the first update carries an empty input.
+  @override
+  String? sesoriToolForToolUpdate({required Map<String, dynamic> update}) {
+    final json = _map(update["rawInput"]);
+    if (json == null) return null;
+    try {
+      return CursorMcpProtocol.sesoriToolOfInput(input: CursorMcpToolInputDto.fromJson(json));
+    } on Object catch (error, stack) {
+      Log.w("[cursor] malformed MCP tool input; not marking it as Sesori's", error, stack);
+      return null;
+    }
   }
 
   @override

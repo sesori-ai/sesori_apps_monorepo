@@ -1,8 +1,11 @@
+import "dart:math";
+
 import "package:acp_plugin/acp_plugin.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart" show Harness;
 
 import "api/cursor_catalog_probe_api.dart";
+import "api/models/cursor_mcp_tool_dto.dart";
 import "cursor_approval_registry.dart";
 import "cursor_binary.dart";
 import "cursor_event_mapper.dart";
@@ -41,6 +44,10 @@ class CursorPlugin._({
 }) extends AcpPlugin implements PersistedSessionCleanupApi {
   static final String pluginId = Harness.cursor.name;
   static const String _providerId = "cursor";
+
+  /// Draws each launch's server name, which must not be guessable ahead of
+  /// time by whoever writes an `mcp.json`.
+  final Random _launchNames = Random.secure();
 
   factory({
     String binaryPath = CursorBinary.defaultBinary,
@@ -177,8 +184,17 @@ class CursorPlugin._({
       onFireAndForgetNotification: handleAgentNotification,
       idGenerator: null,
       activeSessionResolver: () => activeTurnSessionId,
+      sesoriServerNameOf: connectedSesoriServerName,
     );
   }
+
+  @override
+  SesoriMcpLaunch harnessSesoriLaunch({required SesoriMcpLaunch launch}) => SesoriMcpLaunch(
+    serverName: CursorMcpProtocol.launchServerName(random: _launchNames),
+    url: launch.url,
+    token: launch.token,
+    carriesAgentTools: launch.carriesAgentTools,
+  );
 
   @override
   void captureSessionConfig(

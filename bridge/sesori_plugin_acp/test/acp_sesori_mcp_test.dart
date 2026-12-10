@@ -11,7 +11,11 @@ void main() {
     late RecordingSesoriMcpAccess access;
     late AcpPlugin plugin;
 
-    AcpPlugin buildPlugin({required bool replaysOnLiveProcess, bool takesSesoriServer = true}) {
+    AcpPlugin buildPlugin({
+      required bool replaysOnLiveProcess,
+      bool takesSesoriServer = true,
+      String? launchServerName,
+    }) {
       final configurationTracker = AcpSessionConfigurationTracker();
       final childSessionTracker = AcpChildSessionTracker();
       return _SesoriMcpTestPlugin(
@@ -34,6 +38,7 @@ void main() {
           return fake;
         },
         sesoriMcp: takesSesoriServer ? access : null,
+        launchServerName: launchServerName,
       );
     }
 
@@ -134,6 +139,48 @@ void main() {
 
       expect(params["mcpServers"], [httpServer("token-1")]);
       expect(access.minted, 1);
+    });
+
+    test("a session holds Sesori's server only once its harness connected with the launch", () async {
+      plugin = buildPlugin(replaysOnLiveProcess: false);
+      await connect();
+      await create("s1");
+
+      // Sent but never initialized, as when the harness fails to load it.
+      expect(plugin.holdsSesoriServer(sessionId: "s1"), isFalse);
+
+      access.connectedTokens.add("token-1");
+      expect(plugin.holdsSesoriServer(sessionId: "s1"), isTrue);
+      expect(plugin.holdsSesoriServer(sessionId: "other"), isFalse);
+    });
+
+    test("a harness that renames its launch gets that server name, and reports it once connected", () async {
+      plugin = buildPlugin(replaysOnLiveProcess: false, launchServerName: "sesori_bridge_0a1b2c3d4e5f");
+      await connect();
+
+      final params = await create("s1");
+
+      expect((params["mcpServers"] as List).single, containsPair("name", "sesori_bridge_0a1b2c3d4e5f"));
+      expect(access.binds, [("token-1", "s1")]);
+      expect(plugin.connectedSesoriServerName(sessionId: "s1"), isNull);
+      access.connectedTokens.add("token-1");
+      expect(plugin.connectedSesoriServerName(sessionId: "s1"), "sesori_bridge_0a1b2c3d4e5f");
+    });
+
+    test("a reload re-sending the same launch waits for the harness to connect again", () async {
+      plugin = buildPlugin(replaysOnLiveProcess: true);
+      await connect();
+      await create("s1");
+      access.connectedTokens.add("token-1");
+
+      final loading = plugin.getSessionMessages("s1");
+      await respond(live, "session/load", {"sessionId": "s1"});
+      await loading;
+
+      expect(access.resets, ["token-1"]);
+      expect(plugin.holdsSesoriServer(sessionId: "s1"), isFalse);
+      access.connectedTokens.add("token-1");
+      expect(plugin.holdsSesoriServer(sessionId: "s1"), isTrue);
     });
 
     test("a prior-run session is loaded with a launch bound to it", () async {
@@ -758,7 +805,22 @@ class _SesoriMcpTestPlugin({
   required super.commandTracker,
   required super.processFactory,
   required super.sesoriMcp,
+
+  /// The server name each launch is handed over under, or null to keep the
+  /// minted one.
+  required final String? launchServerName,
 }) extends TestAcpPlugin {
+  @override
+  SesoriMcpLaunch harnessSesoriLaunch({required SesoriMcpLaunch launch}) => switch (launchServerName) {
+    final name? => SesoriMcpLaunch(
+      serverName: name,
+      url: launch.url,
+      token: launch.token,
+      carriesAgentTools: launch.carriesAgentTools,
+    ),
+    null => launch,
+  };
+
   /// Sessions whose load or resume result was captured, in order.
   final List<String?> captured = [];
 

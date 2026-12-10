@@ -342,6 +342,24 @@ concrete problem can justify a documented temporary hold with a resolution path.
   for added or removed ACP methods. Before diffing modules, rename short minified
   identifiers to placeholders: the minifier renames them between builds, which
   showed about 1,170 false changes on 2026-12-07.
+- **Sesori tools:** Cursor gets Sesori's MCP server from the ACP `mcpServers` list
+  (verified on `2026.12.04-3564be9` and `2026.09.23-86fc751`, 2026-12-10). On each
+  bump, check that Cursor's own MCP permission request is still titled
+  `<server>-<tool>: <tool>` with the server name Sesori sent (the plugin names
+  each launch `sesori_bridge_<12 hex>` and pre-allows only that title, once the
+  harness connected), and that MCP tool updates still carry
+  `rawInput.providerIdentifier` and `toolName` (the transcript mark). A changed
+  title makes every Sesori call ask twice; a changed `rawInput` drops the mark.
+  Live, call `list_tasks` in a new session and again after the session is
+  loaded or resumed (the re-sent launch must connect again): both run without
+  Cursor's prompt. Failed loads and unconnected launches asking are covered by
+  the plugin tests, not live.
+  Live recipe: Cursor needs a signed-in account and has no custom endpoint.
+  Under `env -i` with an isolated HOME, pass the access token
+  as `CURSOR_AUTH_TOKEN` with `AGENT_CLI_CREDENTIAL_STORE=memory`, never copy the
+  refresh token (newer builds rotate it), and delete the HOME afterwards. That
+  token reaches the agent's shell environment, so keep test prompts away from
+  `env` and shell output.
 
 ## Claude Code
 

@@ -38,11 +38,13 @@ enum CursorTaskReplayStatus() {
 @Freezed(fromJson: true, toJson: false)
 sealed class CursorTaskInputDto with _$CursorTaskInputDto {
   const factory({
+    /// Null for any other tool call: Cursor sends an empty `rawInput` first,
+    /// and MCP calls carry no `_toolName`.
     @JsonKey(
       name: "_toolName",
       unknownEnumValue: CursorTaskTool.unknown,
     )
-    required CursorTaskTool toolName,
+    required CursorTaskTool? toolName,
     required String? prompt,
     required String? description,
   }) = _CursorTaskInputDto;

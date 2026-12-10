@@ -31,8 +31,9 @@ class GrokApprovalRegistry({
     }
     if (toolCall?.meta?.tool?.name != GrokSessionProtocol.useToolName) return false;
     final toolName = toolCall?.rawInput?.toolName;
-    // A session given Sesori's server has no user server of that name,
-    // because the session's one wins.
+    // Only once the harness connected to Sesori's server: the session's
+    // server wins a name clash, but a failed load leaves a user server of
+    // that name in place.
     return toolName != null &&
         GrokSessionProtocol.sesoriToolOfUseTool(toolName: toolName) != null &&
         _holdsSesoriServer(sessionId: sessionId);

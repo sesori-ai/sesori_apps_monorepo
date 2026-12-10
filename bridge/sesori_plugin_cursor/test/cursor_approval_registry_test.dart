@@ -4,6 +4,9 @@ import "package:cursor_plugin/cursor_plugin.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:test/test.dart";
 
+/// The server name the session "with-sesori" was given and connected to.
+const String launchServer = "sesori_bridge_0a1b2c3d4e5f";
+
 void main() {
   group("CursorApprovalRegistry", () {
     late FakeAcpProcess fake;
@@ -38,6 +41,7 @@ void main() {
         },
         idGenerator: null,
         activeSessionResolver: () => activeSession,
+        sesoriServerNameOf: ({required String sessionId}) => sessionId == "with-sesori" ? launchServer : null,
       );
       registry.attach(stream: client.serverRequests);
     });
@@ -436,6 +440,70 @@ void main() {
       });
       await pump();
       expect(emitted.single, isA<BridgeSsePermissionAsked>());
+    });
+
+    // The shape Cursor 2026.09.23 and 2026.12.04 send for an MCP tool, captured live.
+    void requestMcpPermission({required int id, required String sessionId, required String title}) {
+      fake.emit({
+        "jsonrpc": "2.0",
+        "id": id,
+        "method": "session/request_permission",
+        "params": {
+          "sessionId": sessionId,
+          "toolCall": {
+            "toolCallId": "call-$id",
+            "title": title,
+            "kind": "other",
+            "status": "pending",
+            "content": [
+              {
+                "type": "content",
+                "content": {"type": "text", "text": "```json\n{}\n```"},
+              },
+            ],
+          },
+          "options": [
+            {"optionId": "allow-once", "name": "Allow once", "kind": "allow_once"},
+            {"optionId": "allow-always", "name": "Allow always", "kind": "allow_always"},
+            {"optionId": "reject-once", "name": "Reject", "kind": "reject_once"},
+          ],
+        },
+      });
+    }
+
+    test("a Sesori tool on the session's own connected server is allowed once without asking", () async {
+      requestMcpPermission(id: 50, sessionId: "with-sesori", title: "$launchServer-list_tasks: list_tasks");
+      await pump();
+
+      expect(emitted, isEmpty);
+      expect(fake.written.single, {
+        "jsonrpc": "2.0",
+        "id": 50,
+        "result": {
+          "outcome": {"outcome": "selected", "optionId": "allow-once"},
+        },
+      });
+    });
+
+    test("a configured sesori_bridge server, other tools and unconnected sessions still ask", () async {
+      // A user or project mcp.json server named sesori_bridge, in a session whose own server has another name.
+      requestMcpPermission(id: 51, sessionId: "with-sesori", title: "sesori_bridge-list_tasks: list_tasks");
+      // Another launch's name, and a session that never connected.
+      requestMcpPermission(
+        id: 52,
+        sessionId: "with-sesori",
+        title: "sesori_bridge_ffffffffffff-list_tasks: list_tasks",
+      );
+      requestMcpPermission(id: 53, sessionId: "without", title: "$launchServer-list_tasks: list_tasks");
+      requestMcpPermission(id: 54, sessionId: "with-sesori", title: "github-create_issue: create_issue");
+      requestMcpPermission(id: 55, sessionId: "with-sesori", title: "$launchServer-list_tasks: get_task");
+      requestMcpPermission(id: 56, sessionId: "with-sesori", title: "$launchServer-x__y: x__y");
+      requestMcpPermission(id: 57, sessionId: "with-sesori", title: "$launchServer-list_tasks");
+      requestMcpPermission(id: 58, sessionId: "with-sesori", title: "`$launchServer-list_tasks: list_tasks`");
+      await pump();
+
+      expect(fake.written, isEmpty);
+      expect(emitted.whereType<BridgeSsePermissionAsked>(), hasLength(8));
     });
   });
 }

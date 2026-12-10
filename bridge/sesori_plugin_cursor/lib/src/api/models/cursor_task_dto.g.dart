@@ -8,7 +8,7 @@ part of 'cursor_task_dto.dart';
 
 _CursorTaskInputDto _$CursorTaskInputDtoFromJson(Map json) =>
     _CursorTaskInputDto(
-      toolName: $enumDecode(
+      toolName: $enumDecodeNullable(
         _$CursorTaskToolEnumMap,
         json['_toolName'],
         unknownValue: CursorTaskTool.unknown,
