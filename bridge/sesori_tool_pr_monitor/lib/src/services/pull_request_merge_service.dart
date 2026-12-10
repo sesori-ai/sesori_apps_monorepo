@@ -6,6 +6,7 @@ import "../repositories/models/pull_request_readiness_grant.dart";
 import "../repositories/models/pull_request_snapshot.dart";
 import "../repositories/pull_request_action_repository.dart";
 import "models/pull_request_merge_state.dart";
+import "models/pull_request_readiness_hold.dart";
 import "models/pull_request_watch_results.dart";
 import "pull_request_readiness_calculator.dart";
 
@@ -40,7 +41,9 @@ class PullRequestMergeService({
     );
     // A new head ends an unmark's hold for good, even if the branch later
     // returns to the held commit.
-    if (current.heldAtHead case final held? when held != next.headSha) current = current.copyWith(heldAtHead: null);
+    if (current.hold case PullRequestReadinessHoldAtHead(:final sha) when sha != next.headSha) {
+      current = current.copyWith(hold: null);
+    }
     if (next.state != PullRequestState.open) {
       return _step(
         snapshot: next,
@@ -233,7 +236,7 @@ class PullRequestMergeService({
       step: _step(
         snapshot: changed,
         state: next.copyWith(
-          heldAtHead: null,
+          hold: null,
           grant: _grantFor(
             snapshot: changed,
             failedMerge: attempt == null ? null : _failed(attempt: attempt),
@@ -244,14 +247,13 @@ class PullRequestMergeService({
     );
   }
 
-  /// `unmark_pr_ready` on a watched PR: removes the label and holds readiness
-  /// at [headSha] until a new head or the next mark. [snapshot] is null when
+  /// `unmark_pr_ready` on a watched PR: removes the label and starts [hold]. [snapshot] is null when
   /// nothing was polled yet; the next poll fills it in. A failed label change
   /// throws.
   Future<({PullRequestSnapshot? snapshot, PullRequestMergeState state, PullRequestReadyChange change})> unmarkReady({
     required PullRequestTarget target,
     required PullRequestSnapshot? snapshot,
-    required String headSha,
+    required PullRequestReadinessHold hold,
     required PullRequestMergeState state,
   }) async {
     final change = await setStandaloneReady(target: target, ready: false);
@@ -259,7 +261,7 @@ class PullRequestMergeService({
       snapshot: snapshot == null ? null : _withReadyLabel(snapshot: snapshot, ready: false),
       state: _cleared(
         state: state,
-      ).copyWith(mergeAttempt: null, resetPending: false, restoreAfterReport: false, heldAtHead: headSha),
+      ).copyWith(mergeAttempt: null, resetPending: false, restoreAfterReport: false, hold: hold),
       change: change,
     );
   }
@@ -412,11 +414,16 @@ class PullRequestMergeService({
   }
 
   /// Whether `unmark_pr_ready` holds readiness off for [snapshot]'s head.
-  bool _isHeld({required PullRequestMergeState state, required PullRequestSnapshot snapshot}) =>
-      state.heldAtHead == snapshot.headSha || state.heldAtHead == unboundHold;
+  bool _isHeld({required PullRequestMergeState state, required PullRequestSnapshot snapshot}) => switch (state.hold) {
+    PullRequestReadinessHoldUnbound() => true,
+    PullRequestReadinessHoldAtHead(:final sha) => sha == snapshot.headSha,
+    null => false,
+  };
 
   PullRequestMergeState _bindHold({required PullRequestMergeState state, required PullRequestSnapshot snapshot}) =>
-      state.heldAtHead == unboundHold ? state.copyWith(heldAtHead: snapshot.headSha) : state;
+      state.hold is PullRequestReadinessHoldUnbound
+      ? state.copyWith(hold: PullRequestReadinessHold.atHead(sha: snapshot.headSha))
+      : state;
 
   /// A label change starts over: its failures and its grant go.
   PullRequestMergeState _cleared({required PullRequestMergeState state}) =>

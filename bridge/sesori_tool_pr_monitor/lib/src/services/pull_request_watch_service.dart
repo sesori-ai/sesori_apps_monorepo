@@ -20,6 +20,7 @@ import "models/pull_request_approval_answer.dart";
 import "models/pull_request_config_change.dart";
 import "models/pull_request_effective_auto_merge.dart";
 import "models/pull_request_merge_state.dart";
+import "models/pull_request_readiness_hold.dart";
 import "models/pull_request_watch_results.dart";
 import "pull_request_activity_calculator.dart";
 import "pull_request_config_description_builder.dart";
@@ -88,7 +89,7 @@ class PullRequestWatchService({
       );
       runtime.watches.putIfAbsent(sessionId, () => _Watch(sessionId: sessionId, stored: watch, resumed: true));
       if (watch.readinessGrant case final grant?) runtime.merge = runtime.merge.copyWith(grant: grant);
-      if (watch.readinessHeldAtHead case final head?) runtime.merge = runtime.merge.copyWith(heldAtHead: head);
+      runtime.merge = runtime.merge.copyWith(hold: _storedHold(stored: watch));
     }
   }
 
@@ -158,22 +159,26 @@ class PullRequestWatchService({
             return PullRequestReadyResetFailed(error: error);
           }
         }
-        final stored = StoredPullRequestWatch(
-          owner: target.owner,
-          repo: target.repo,
-          number: target.number,
-          title: snapshot.title,
-          autoMerge: autoMerge,
-          autoMergeSource: autoMergeSource,
-          requiredReviewers: requiredReviewers,
-          baseline: _activity.baselineOf(snapshot: snapshot),
-          lastReportAt: _clock.now(),
-          status: _readiness.watchStatus(
-            snapshot: snapshot,
-            autoMerge: autoMerge || _autoMerge(runtime: runtime),
+        final stored = _withHold(
+          stored: StoredPullRequestWatch(
+            owner: target.owner,
+            repo: target.repo,
+            number: target.number,
+            title: snapshot.title,
+            autoMerge: autoMerge,
+            autoMergeSource: autoMergeSource,
+            requiredReviewers: requiredReviewers,
+            baseline: _activity.baselineOf(snapshot: snapshot),
+            lastReportAt: _clock.now(),
+            status: _readiness.watchStatus(
+              snapshot: snapshot,
+              autoMerge: autoMerge || _autoMerge(runtime: runtime),
+            ),
+            readinessGrant: runtime.merge.grant,
+            readinessHeldAtHead: null,
+            readinessHoldUnbound: false,
           ),
-          readinessGrant: runtime.merge.grant,
-          readinessHeldAtHead: runtime.merge.heldAtHead,
+          hold: runtime.merge.hold,
         );
         await _watches.save(sessionId: sessionId, watch: stored);
         final started = _Watch(sessionId: sessionId, stored: stored, resumed: false);
@@ -441,7 +446,7 @@ class PullRequestWatchService({
     final result = await _merges.unmarkReady(
       target: runtime.target,
       snapshot: runtime.snapshot,
-      headSha: await _liveHeadSha(runtime: runtime),
+      hold: await _liveHold(runtime: runtime),
       state: runtime.merge,
     );
     runtime
@@ -449,7 +454,7 @@ class PullRequestWatchService({
       ..snapshot = result.snapshot;
     // Saved here, not by the status sync, which waits for a polled snapshot.
     for (final watch in [...runtime.watches.values]) {
-      final stored = watch.stored.copyWith(readinessGrant: null, readinessHeldAtHead: result.state.heldAtHead);
+      final stored = _withHold(stored: watch.stored.copyWith(readinessGrant: null), hold: result.state.hold);
       await _saveIfCurrent(
         runtime: runtime,
         watch: watch,
@@ -463,16 +468,16 @@ class PullRequestWatchService({
 
   /// A failed read leaves the hold unbound: a head pushed meanwhile must not
   /// end it at the next poll.
-  Future<String> _liveHeadSha({required _PullRequestRuntime runtime}) async {
+  Future<PullRequestReadinessHold> _liveHold({required _PullRequestRuntime runtime}) async {
     try {
-      return await _actions.headSha(target: runtime.target);
+      return PullRequestReadinessHold.atHead(sha: await _actions.headSha(target: runtime.target));
     } on Exception catch (error, stackTrace) {
       Log.w(
         "PR monitor: reading ${runtime.target.displayKey}'s head failed; holding at the next polled head",
         error,
         stackTrace,
       );
-      return unboundHold;
+      return const PullRequestReadinessHold.unbound();
     }
   }
 
@@ -1277,20 +1282,19 @@ class PullRequestWatchService({
       PullRequestState.closed => null,
     };
     if (status == null) return;
-    final PullRequestMergeState(:grant, :heldAtHead) = runtime.merge;
+    final PullRequestMergeState(:grant, :hold) = runtime.merge;
     final changed = <String>{};
     for (final watch in [...runtime.watches.values]) {
       final statusChanged = watch.stored.status != status && watch.stored.status is! PullRequestWatchStatusMerged;
-      if (!statusChanged && watch.stored.readinessGrant == grant && watch.stored.readinessHeldAtHead == heldAtHead) {
+      if (!statusChanged && watch.stored.readinessGrant == grant && _storedHold(stored: watch.stored) == hold) {
         continue;
       }
       final saved = await _saveIfCurrent(
         runtime: runtime,
         watch: watch,
-        stored: watch.stored.copyWith(
-          status: statusChanged ? status : watch.stored.status,
-          readinessGrant: grant,
-          readinessHeldAtHead: heldAtHead,
+        stored: _withHold(
+          stored: watch.stored.copyWith(status: statusChanged ? status : watch.stored.status, readinessGrant: grant),
+          hold: hold,
         ),
       );
       if (saved && statusChanged) changed.add(watch.sessionId);
@@ -1357,6 +1361,22 @@ class PullRequestWatchService({
     baseline: stored.baseline.copyWith(ready: _readiness.hasReadyLabel(snapshot: snapshot)),
     lastReportAt: _clock.now(),
   );
+
+  PullRequestReadinessHold? _storedHold({required StoredPullRequestWatch stored}) => stored.readinessHoldUnbound
+      ? const PullRequestReadinessHold.unbound()
+      : switch (stored.readinessHeldAtHead) {
+          final sha? => PullRequestReadinessHold.atHead(sha: sha),
+          null => null,
+        };
+
+  StoredPullRequestWatch _withHold({required StoredPullRequestWatch stored, required PullRequestReadinessHold? hold}) =>
+      stored.copyWith(
+        readinessHeldAtHead: switch (hold) {
+          PullRequestReadinessHoldAtHead(:final sha) => sha,
+          PullRequestReadinessHoldUnbound() || null => null,
+        },
+        readinessHoldUnbound: hold is PullRequestReadinessHoldUnbound,
+      );
 
   PullRequestWatchStatus _mergedStatus({required _PullRequestRuntime runtime}) =>
       PullRequestWatchStatus.merged(mergedAt: _clock.now().millisecondsSinceEpoch, autoMerged: runtime.autoMerged);

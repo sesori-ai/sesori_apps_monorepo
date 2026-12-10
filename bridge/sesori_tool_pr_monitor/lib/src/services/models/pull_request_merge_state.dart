@@ -3,15 +3,12 @@ import "package:freezed_annotation/freezed_annotation.dart";
 import "../../repositories/models/pull_request_merge_outcome.dart";
 import "../../repositories/models/pull_request_readiness_grant.dart";
 import "../../repositories/models/pull_request_snapshot.dart";
+import "pull_request_readiness_hold.dart";
 
 part "pull_request_merge_state.freezed.dart";
 
-/// [PullRequestMergeState.heldAtHead] for an unmark whose head read failed: it
-/// holds at any head, and the next poll binds it to the head it sees.
-const String unboundHold = "";
-
 /// A watched PR's readiness bookkeeping between polls (spec §6–§7). Only
-/// [grant] and [heldAtHead] are stored, with each watch; the rest starts
+/// [grant] and [hold] are stored, with each watch; the rest starts
 /// again from [initial] after a restart.
 @freezed
 sealed class PullRequestMergeState with _$PullRequestMergeState {
@@ -41,11 +38,8 @@ sealed class PullRequestMergeState with _$PullRequestMergeState {
     /// and only a later quiet report may add it back.
     required bool restoreAfterReport,
 
-    /// The head commit at which `unmark_pr_ready` withdrew readiness. While
-    /// the PR stays on it, readiness is never added automatically; a new
-    /// head or `mark_pr_ready` ends the hold. [unboundHold] holds at any
-    /// head until a poll binds it.
-    required String? heldAtHead,
+    /// While set, readiness is never added automatically.
+    required PullRequestReadinessHold? hold,
   }) = _PullRequestMergeState;
 
   static const PullRequestMergeState initial = PullRequestMergeState(
@@ -56,7 +50,7 @@ sealed class PullRequestMergeState with _$PullRequestMergeState {
     grant: null,
     resetPending: false,
     restoreAfterReport: false,
-    heldAtHead: null,
+    hold: null,
   );
 }
 

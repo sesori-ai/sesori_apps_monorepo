@@ -47,6 +47,11 @@ sealed class StoredPullRequestWatch with _$StoredPullRequestWatch {
     /// of its last poll; every watch of the PR holds the same one. Watches
     /// saved before the field have no hold.
     required String? readinessHeldAtHead,
+
+    /// An unmark holds readiness off at whatever head the next poll sees,
+    /// because reading the head at unmark failed; [readinessHeldAtHead] is
+    /// null meanwhile.
+    @JsonKey(defaultValue: false) required bool readinessHoldUnbound,
   }) = _StoredPullRequestWatch;
 
   factory fromJson(Map<String, dynamic> json) => _$StoredPullRequestWatchFromJson(json);

@@ -1196,7 +1196,8 @@ void main() {
       await h.service.setReady(sessionId: "s1", target: target, ready: false);
       expect(h.snapshots.fetches.length, fetchesBefore, reason: "no full fetch before the label comes off");
       expect(h.actions.calls, ["remove label"]);
-      expect(h.store.sessionRecords["s1"]?.values.single["readinessHeldAtHead"], unboundHold);
+      expect(h.store.sessionRecords["s1"]?.values.single["readinessHeldAtHead"], isNull);
+      expect(h.store.sessionRecords["s1"]?.values.single["readinessHoldUnbound"], isTrue);
 
       // head-2 was pushed before the unmark; the recovery poll binds the hold to it.
       h.snapshots.enqueue(passing.copyWith(headSha: "head-2"));
@@ -1205,6 +1206,7 @@ void main() {
       await h.poll(after: const Duration(minutes: 30));
       expect(h.actions.calls, ["remove label"]);
       expect(h.store.sessionRecords["s1"]?.values.single["readinessHeldAtHead"], "head-2");
+      expect(h.store.sessionRecords["s1"]?.values.single["readinessHoldUnbound"], isFalse);
 
       h.snapshots.enqueue(passing.copyWith(headSha: "head-3"));
       await h.poll();
