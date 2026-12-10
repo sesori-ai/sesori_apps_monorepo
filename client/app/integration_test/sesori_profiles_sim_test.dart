@@ -79,6 +79,13 @@ void main() {
       await tester.tap(header);
       await _pumpUntil(tester, () => _shows(find.byKey(const ValueKey("sesori-profile-new"))), "the profile sheet");
       await _step("sheet-with-two");
+
+      // Leave the app on the profile it started on, so later walks find it there.
+      final firstRow = find.ancestor(of: find.text(firstProfile), matching: find.byType(PregoGroupedRow));
+      await tester.tap(firstRow.first);
+      await _pumpUntil(tester, () => _shows(find.text(loc.sesoriHomeTitle(firstProfile))), "$firstProfile's chat");
+      await _awaitComposer(tester);
+      await _step("restored-first");
     },
     skip: !sesoriTestMode || _email.isEmpty || _password.isEmpty,
   );
