@@ -40,40 +40,37 @@ class const SesoriHomeHeader({
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final prego = context.prego;
     final loc = context.loc;
-    return ColoredBox(
-      color: prego.colors.bgSurface1,
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, PregoSpacing.sm, PregoSpacing.lg, PregoSpacing.sm),
-          child: Row(
-            spacing: PregoSpacing.sm,
-            children: [
-              Expanded(
-                child: _ProfileTitle(profileName: profileName, othersWaiting: othersWaiting, onPressed: onProfiles),
-              ),
-              PregoButtonsIconGlass(
-                key: const Key("sesori-header-agents"),
-                icon: TablerRegular.users,
-                semanticLabel: loc.sesoriAgents,
-                onPressed: onAgents,
-              ),
-              PregoButtonsIconGlass(
-                key: const Key("sesori-header-calendar"),
-                icon: TablerRegular.calendar,
-                semanticLabel: loc.sesoriCalendar,
-                onPressed: onCalendar,
-              ),
-              HomeComputerButton(onSwitchComputer: onSwitchComputer, onManageComputers: onManageComputers),
-              SettingsGearButton(
-                key: const Key("sesori-header-settings"),
-                size: PregoButtonsIconGlassSize.lg,
-                onPressed: onSettings,
-              ),
-            ],
-          ),
+    // Transparent: the page's scroll-edge fade shows behind it.
+    return SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, PregoSpacing.sm, PregoSpacing.lg, PregoSpacing.sm),
+        child: Row(
+          spacing: PregoSpacing.sm,
+          children: [
+            Expanded(
+              child: _ProfileTitle(profileName: profileName, othersWaiting: othersWaiting, onPressed: onProfiles),
+            ),
+            PregoButtonsIconGlass(
+              key: const Key("sesori-header-agents"),
+              icon: TablerRegular.users,
+              semanticLabel: loc.sesoriAgents,
+              onPressed: onAgents,
+            ),
+            PregoButtonsIconGlass(
+              key: const Key("sesori-header-calendar"),
+              icon: TablerRegular.calendar,
+              semanticLabel: loc.sesoriCalendar,
+              onPressed: onCalendar,
+            ),
+            HomeComputerButton(onSwitchComputer: onSwitchComputer, onManageComputers: onManageComputers),
+            SettingsGearButton(
+              key: const Key("sesori-header-settings"),
+              size: PregoButtonsIconGlassSize.lg,
+              onPressed: onSettings,
+            ),
+          ],
         ),
       ),
     );

@@ -396,40 +396,24 @@ class _PregoGlassScaffoldState() extends State<PregoGlassScaffold> {
     final bodyOverlays = <Widget>[
       // Only fade when the body actually scrolls behind the bar; with
       // [extendBehind] off, GlassScaffold insets the body below the bar so
-      // there is nothing behind it to fade. Wrapped in [IgnorePointer] so the
-      // decorative gradient never swallows taps or scroll drags starting in the
-      // top region — content beneath it stays fully interactive. The fade spans
-      // the whole top area, banner included, so content dissolves before it
-      // slides under the (opaque) banner exactly as it does under the bar.
+      // there is nothing behind it to fade. The fade spans the whole top area,
+      // banner included, so content dissolves before it slides under the
+      // (opaque) banner exactly as it does under the bar.
       if (extendBehind)
         Positioned(
           top: 0,
           left: 0,
           right: 0,
-          child: IgnorePointer(
-            child: ListenableBuilder(
-              // A title resting in the bar row would sit under the fade, so the
-              // fade follows the title's collapse instead.
-              listenable: titleInBar ? Listenable.merge([_bannerHeight, _scrollController]) : _bannerHeight,
-              builder: (context, _) {
-                // Faded through the colours rather than an Opacity layer.
-                final fade = titleInBar ? PregoTopNavigation.collapseProgressOf(_scrollController) : 1.0;
-                return Container(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        backgroundColor.withMultipliedOpacity(0.98 * fade),
-                        backgroundColor.withMultipliedOpacity(0.88 * fade),
-                        backgroundColor.withMultipliedOpacity(0),
-                      ],
-                      stops: const [0, 0.8, 1.0],
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                    ),
-                  ),
-                  height: topPad + topNav.preferredSize.height + _bannerHeight.value,
-                );
-              },
+          child: ListenableBuilder(
+            // A title resting in the bar row would sit under the fade, so the
+            // fade follows the title's collapse instead.
+            listenable: titleInBar ? Listenable.merge([_bannerHeight, _scrollController]) : _bannerHeight,
+            builder: (context, _) => PregoTopBarFade(
+              // Faded through the colour rather than an Opacity layer.
+              color: titleInBar
+                  ? backgroundColor.withMultipliedOpacity(PregoTopNavigation.collapseProgressOf(_scrollController))
+                  : backgroundColor,
+              height: topPad + topNav.preferredSize.height + _bannerHeight.value,
             ),
           ),
         ),

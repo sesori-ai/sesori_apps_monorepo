@@ -42,85 +42,85 @@ class const SesoriPullRequestsView({super.key, required final ExternalLinkOpener
     final cubit = context.read<SesoriPullRequestsCubit>();
     final state = context.watch<SesoriPullRequestsCubit>().state;
     final secondary = prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
+    // The list and its heading start below the host's top safe area and scroll
+    // behind it.
+    final top = MediaQuery.paddingOf(context).top;
+    return CustomScrollView(
+      physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+      slivers: [
+        PregoSliverRefreshControl(
+          onRefresh: () => _refresh(context: context),
+          // Opens at the scroll origin, so its indicator is moved below
+          // the safe area to show.
+          decorate: (context, indicator) => Transform.translate(offset: Offset(0, top), child: indicator),
+          onPulledExtentChanged: null,
+        ),
+        SliverToBoxAdapter(child: SizedBox(height: top)),
+        SliverPadding(
           padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, PregoSpacing.lg, PregoSpacing.xl, PregoSpacing.md),
-          child: Text(
-            loc.sesoriPullRequests,
-            style: prego.textTheme.textXl.bold.copyWith(color: prego.colors.textPrimary),
+          sliver: SliverToBoxAdapter(
+            child: Text(
+              loc.sesoriPullRequests,
+              style: prego.textTheme.textXl.bold.copyWith(color: prego.colors.textPrimary),
+            ),
           ),
         ),
-        Divider(height: 1, thickness: 1, color: prego.colors.borderSecondary),
-        Expanded(
-          child: CustomScrollView(
-            physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-            slivers: [
-              PregoSliverRefreshControl(
-                onRefresh: () => _refresh(context: context),
-                decorate: null,
-                onPulledExtentChanged: null,
+        ...switch (state) {
+          SesoriPullRequestsLoading() => const [
+            SliverFillRemaining(hasScrollBody: false, child: Center(child: PregoActivityIndicator(color: null))),
+          ],
+          SesoriPullRequestsLoadFailed() => [
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: SesoriStatusView(
+                leading: null,
+                title: loc.sesoriPullRequestsLoadFailed,
+                body: null,
+                actions: [
+                  PregoButtonsSolid(
+                    label: loc.sesoriRetry,
+                    hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
+                    size: PregoButtonsSolidSize.md,
+                    onPressed: () => unawaited(cubit.refresh()),
+                  ),
+                ],
               ),
-              ...switch (state) {
-                SesoriPullRequestsLoading() => const [
-                  SliverFillRemaining(hasScrollBody: false, child: Center(child: PregoActivityIndicator(color: null))),
-                ],
-                SesoriPullRequestsLoadFailed() => [
-                  SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: SesoriStatusView(
-                      leading: null,
-                      title: loc.sesoriPullRequestsLoadFailed,
-                      body: null,
-                      actions: [
-                        PregoButtonsSolid(
-                          label: loc.sesoriRetry,
-                          hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
-                          size: PregoButtonsSolidSize.md,
-                          onPressed: () => unawaited(cubit.refresh()),
+            ),
+          ],
+          SesoriPullRequestsLoaded(:final pullRequests) => [
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(
+                PregoSpacing.xl,
+                0,
+                PregoSpacing.xl,
+                PregoSpacing.xl + MediaQuery.paddingOf(context).bottom,
+              ),
+              sliver: SliverMainAxisGroup(
+                slivers: [
+                  if (pullRequests.isEmpty)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: PregoSpacing.x3l),
+                        child: Text(loc.sesoriPullRequestsEmpty, textAlign: TextAlign.center, style: secondary),
+                      ),
+                    ),
+                  _PullRequestGroupsSliver(pullRequests: pullRequests, openExternalLink: openExternalLink),
+                  // It speaks of rows to open, which an empty list has none of.
+                  if (pullRequests.isNotEmpty)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: PregoSpacing.md,
+                          vertical: PregoSpacing.lg,
                         ),
-                      ],
+                        child: Text(loc.sesoriPullRequestsFooter, style: secondary),
+                      ),
                     ),
-                  ),
                 ],
-                SesoriPullRequestsLoaded(:final pullRequests) => [
-                  SliverPadding(
-                    padding: EdgeInsets.fromLTRB(
-                      PregoSpacing.xl,
-                      0,
-                      PregoSpacing.xl,
-                      PregoSpacing.xl + MediaQuery.paddingOf(context).bottom,
-                    ),
-                    sliver: SliverMainAxisGroup(
-                      slivers: [
-                        if (pullRequests.isEmpty)
-                          SliverToBoxAdapter(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: PregoSpacing.x3l),
-                              child: Text(loc.sesoriPullRequestsEmpty, textAlign: TextAlign.center, style: secondary),
-                            ),
-                          ),
-                        _PullRequestGroupsSliver(pullRequests: pullRequests, openExternalLink: openExternalLink),
-                        // It speaks of rows to open, which an empty list has none of.
-                        if (pullRequests.isNotEmpty)
-                          SliverToBoxAdapter(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: PregoSpacing.md,
-                                vertical: PregoSpacing.lg,
-                              ),
-                              child: Text(loc.sesoriPullRequestsFooter, style: secondary),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-              },
-            ],
-          ),
-        ),
+              ),
+            ),
+          ],
+        },
       ],
     );
   }

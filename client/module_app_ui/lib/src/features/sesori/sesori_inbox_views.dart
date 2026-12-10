@@ -42,7 +42,8 @@ class const SesoriQuestionsView({
           InboxLoading() || InboxLoadFailed() => null,
         },
         state: state,
-        loaded: (loaded) => _QuestionList(loaded: loaded, onOpenPage: onOpenPage),
+        loaded: ({required loaded, required heading}) =>
+            _QuestionList(loaded: loaded, heading: heading, onOpenPage: onOpenPage),
       ),
     );
   }
@@ -67,18 +68,20 @@ class const SesoriTodosView({
         InboxLoading() || InboxLoadFailed() => null,
       },
       state: state,
-      loaded: (loaded) => _TodoList(loaded: loaded, onOpenTodo: onOpenTodo),
+      loaded: ({required loaded, required heading}) =>
+          _TodoList(loaded: loaded, heading: heading, onOpenTodo: onOpenTodo),
     );
   }
 }
 
 /// A tab's heading with its open count, when it has a [title], over its list.
-/// Loading, failing and the list cross-fade into each other.
+/// The list scrolls the heading away with it, behind whatever its host lays
+/// over its top. Loading, failing and the list cross-fade into each other.
 class const _InboxTab({
   required final String? title,
   required final int? openCount,
   required final InboxState state,
-  required final Widget Function(InboxLoaded loaded) loaded,
+  required final Widget Function({required InboxLoaded loaded, required Widget? heading}) loaded,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -87,11 +90,9 @@ class const _InboxTab({
     final title = this.title;
     final openCount = this.openCount;
     final duration = context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (title != null) ...[
-          Padding(
+    final heading = title == null
+        ? null
+        : Padding(
             padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, PregoSpacing.lg, PregoSpacing.xl, PregoSpacing.md),
             child: Row(
               children: [
@@ -105,33 +106,49 @@ class const _InboxTab({
                 ),
               ],
             ),
-          ),
-          Divider(height: 1, thickness: 1, color: prego.colors.borderSecondary),
+          );
+    // Loading and failing have nothing to scroll: the heading stays above them.
+    Widget unscrolled({required Key key, required Widget child}) => SafeArea(
+      key: key,
+      bottom: false,
+      left: false,
+      right: false,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ?heading,
+          Expanded(child: child),
         ],
-        Expanded(
-          child: AnimatedSwitcher(
-            duration: duration,
-            child: switch (state) {
-              InboxLoading() => const Center(key: ValueKey("loading"), child: PregoActivityIndicator(color: null)),
-              InboxLoadFailed() => SesoriStatusView(
-                key: const ValueKey("failed"),
-                leading: null,
-                title: loc.sesoriInboxLoadFailed,
-                body: null,
-                actions: [
-                  PregoButtonsSolid(
-                    label: loc.sesoriRetry,
-                    hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
-                    size: PregoButtonsSolidSize.md,
-                    onPressed: () => unawaited(context.read<InboxCubit>().refresh()),
-                  ),
-                ],
+      ),
+    );
+    return AnimatedSwitcher(
+      duration: duration,
+      child: switch (state) {
+        InboxLoading() => unscrolled(
+          key: const ValueKey("loading"),
+          child: const Center(child: PregoActivityIndicator(color: null)),
+        ),
+        InboxLoadFailed() => unscrolled(
+          key: const ValueKey("failed"),
+          child: SesoriStatusView(
+            leading: null,
+            title: loc.sesoriInboxLoadFailed,
+            body: null,
+            actions: [
+              PregoButtonsSolid(
+                label: loc.sesoriRetry,
+                hierarchy: PregoButtonsSolidHierarchy.primaryAlt,
+                size: PregoButtonsSolidSize.md,
+                onPressed: () => unawaited(context.read<InboxCubit>().refresh()),
               ),
-              final InboxLoaded state => KeyedSubtree(key: const ValueKey("loaded"), child: loaded(state)),
-            },
+            ],
           ),
         ),
-      ],
+        final InboxLoaded state => KeyedSubtree(
+          key: const ValueKey("loaded"),
+          child: loaded(loaded: state, heading: heading),
+        ),
+      },
     );
   }
 }
@@ -153,9 +170,12 @@ class const _Pill({required final String label}) extends StatelessWidget {
   }
 }
 
-/// A scrolling list of keyed rows that open and close as they come and go,
-/// with [empty] fading in once the last row has closed.
+/// A scrolling list of keyed rows under its [heading], when it has one, that
+/// open and close as they come and go, with [empty] fading in once the last
+/// row has closed. It starts below the host's top safe area and scrolls
+/// behind it.
 class const _InboxList<T>({
+  required final Widget? heading,
   required final List<T> entries,
   required final Key Function(T entry) entryKey,
   required final Widget Function(BuildContext context, int index, T entry) entryBuilder,
@@ -163,10 +183,13 @@ class const _InboxList<T>({
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    final heading = this.heading;
     return CustomScrollView(
       // Every tab stays built; none may take the route's primary controller.
       primary: false,
       slivers: [
+        SliverToBoxAdapter(child: SizedBox(height: MediaQuery.paddingOf(context).top)),
+        if (heading != null) SliverToBoxAdapter(child: heading),
         SliverPadding(
           padding: EdgeInsets.fromLTRB(
             PregoSpacing.xl,
@@ -228,6 +251,7 @@ final class const _AnsweredEntry({required final SesoriInboxPage page, required 
 
 class const _QuestionList({
   required final InboxLoaded loaded,
+  required final Widget? heading,
   required final void Function({required SesoriInboxPage page}) onOpenPage,
 }) extends StatelessWidget {
   @override
@@ -242,6 +266,7 @@ class const _QuestionList({
         if (_outcome(page: page, loc: loc) case final outcome?) _AnsweredEntry(page: page, outcome: outcome),
     ];
     return _InboxList<_QuestionEntry>(
+      heading: heading,
       entries: entries,
       empty: loc.sesoriQuestionsEmpty,
       // A page moving from waiting to answered is a new row there.
@@ -452,6 +477,7 @@ final class const _ClosedTodoEntry({required final SesoriInboxTodo todo}) extend
 
 class const _TodoList({
   required final InboxLoaded loaded,
+  required final Widget? heading,
   required final void Function({required SesoriInboxTodo todo}) onOpenTodo,
 }) extends StatelessWidget {
   @override
@@ -465,6 +491,7 @@ class const _TodoList({
       for (final todo in settledTodos) _ClosedTodoEntry(todo: todo),
     ];
     return _InboxList<_TodoEntry>(
+      heading: heading,
       entries: entries,
       empty: loc.sesoriTodosEmpty,
       // A To-do closing is a new row under Closed.

@@ -189,6 +189,7 @@ class DesktopSesoriSidePanelState() extends State<DesktopSesoriSidePanel> {
   @override
   Widget build(BuildContext context) {
     final selected = context.select((DesktopSidePanelCubit cubit) => cubit.state.tab);
+    final media = MediaQuery.of(context);
     _visited.add(selected);
     // The PRs tab shows once the profile has pull requests. While it is
     // selected it stays, saying so when the last one ends; it goes once the
@@ -214,17 +215,15 @@ class DesktopSesoriSidePanelState() extends State<DesktopSesoriSidePanel> {
           listener: (_, _) => _dropUnshownPullRequestsTab(),
         ),
       ],
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: Stack(
+        fit: StackFit.expand,
         children: [
-          _TabStrip(
-            selected: selected,
-            counts: widget.counts,
-            showsPullRequests: showsPullRequests,
-            onSelect: (tab) => unawaited(context.read<DesktopSidePanelCubit>().selectTab(tab: tab)),
-          ),
-          Divider(height: 1, thickness: 1, color: context.prego.colors.borderSecondary),
-          Expanded(
+          // The pages scroll behind the tab strip, so it is their top safe area.
+          MediaQuery(
+            data: media.copyWith(
+              padding: media.padding.copyWith(top: _TabStrip.height),
+              viewPadding: media.viewPadding.copyWith(top: _TabStrip.height),
+            ),
             child: Stack(
               fit: StackFit.expand,
               children: [
@@ -236,6 +235,35 @@ class DesktopSesoriSidePanelState() extends State<DesktopSesoriSidePanel> {
                       child: _page(tab: tab),
                     ),
               ],
+            ),
+          ),
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: PregoTopBarFade(
+              color: context.prego.colors.pointerPanelFill,
+              height: _TabStrip.height,
+            ),
+          ),
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            // Its own surface for the tabs' hover and press highlights, which
+            // the pages behind it would otherwise cover. A click between tabs
+            // does not reach the page behind.
+            child: Listener(
+              behavior: HitTestBehavior.opaque,
+              child: Material(
+                type: MaterialType.transparency,
+                child: _TabStrip(
+                  selected: selected,
+                  counts: widget.counts,
+                  showsPullRequests: showsPullRequests,
+                  onSelect: (tab) => unawaited(context.read<DesktopSidePanelCubit>().selectTab(tab: tab)),
+                ),
+              ),
             ),
           ),
         ],
