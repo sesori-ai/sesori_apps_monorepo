@@ -158,7 +158,11 @@ Future<void> _scrollToText(WidgetTester tester) async {
     final rows = matches.where((element) => Scrollable.maybeOf(element) != null).map(top);
     final pins = matches.where((element) => Scrollable.maybeOf(element) == null).map(top);
     if (rows.isEmpty) return false;
-    if (pins.isEmpty) return true;
+    // ponytail: without a pinned copy, "in place" means the bubble's top meets
+    // the header's bottom edge. The text box sits about 19 logical px below the
+    // header buttons then (measured on the phone sizes).
+    final header = tester.getRect(find.byKey(const Key("sesori-header-agents"))).bottom;
+    if (pins.isEmpty) return rows.any((row) => row >= header + 19);
     return rows.any((row) => pins.every((pin) => row >= pin - 0.5));
   }
 
@@ -184,7 +188,21 @@ Future<void> _scrollToText(WidgetTester tester) async {
     await tester.pump();
   }
   if (!inPlace()) fail("the bubble with '$_scrollTo' never shows in place");
+  // A scroll that ends away from the latest edge detaches the list and shows
+  // "Jump to latest". Return to the edge so the list follows again, then move
+  // the offset without a scroll notification, so the follow tracker never sees
+  // a scroll and the pill stays hidden for the capture.
+  final held = transcript.pixels;
+  transcript.jumpTo(0);
   await _settle(tester, seconds: 2);
+  // ignore: invalid_use_of_protected_member
+  transcript.forcePixels(held);
+  // A scroll update, with no start or end, lets the pinned-bubble overlay
+  // follow the new offset; the tracker reacts only to starts and ends.
+  transcript.didUpdateScrollPositionBy(held);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 500));
+  if (!inPlace()) fail("the bubble with '$_scrollTo' moved after the offset was restored");
 }
 
 /// Renders the current screen at every store device size.
