@@ -535,7 +535,7 @@ abstract class AppLocalizations {
   /// One-line explanation under the Get Sesori Desktop title: which systems it supports, and that signing in to the desktop app connects the phone.
   ///
   /// In en, this message translates to:
-  /// **'It runs on macOS and Linux. On Windows, use the terminal bridge below. Sign in there and this phone connects.'**
+  /// **'It runs on macOS and Linux: sign in there and this phone connects. On Windows, use the terminal bridge below.'**
   String get projectsOnboardingDesktopBody;
 
   /// Primary button on the Get Sesori Desktop card; opens the native share sheet (e.g. AirDrop) with the Sesori Desktop download link.
