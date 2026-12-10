@@ -23,7 +23,6 @@ void main() {
   late _AutoApproval autoApproval;
   late _Notices notices;
   late PermissionApprovalRetryService service;
-  late int surfaced;
 
   setUp(() async {
     db = createTestDatabase();
@@ -66,10 +65,9 @@ void main() {
       retryDelays: const [Duration.zero, Duration.zero, Duration.zero],
     );
     addTearDown(service.dispose);
-    surfaced = 0;
   });
 
-  void retry({String requestId = "request", String rootSessionId = "agent"}) => service.retry(
+  Future<PermissionRetryOutcome> retry({String requestId = "request", String rootSessionId = "agent"}) => service.retry(
     permission: UnapprovedPermission(
       requestId: requestId,
       sessionId: rootSessionId,
@@ -77,66 +75,57 @@ void main() {
       tool: "bash",
       description: "rm -rf build",
     ),
-    surface: () async => surfaced++,
   );
 
   test("a retry that approves the request shows nothing", () async {
     autoApproval.failuresLeft = 1;
-    retry();
-    await pumpEventQueue();
+    expect(await retry(), PermissionRetryOutcome.approved);
 
     expect(autoApproval.attempts, 2);
-    expect(surfaced, 0);
     expect(notices.delivered, isEmpty);
   });
 
   test("an agent's request no retry approves is shown once and Sesori hears about it once", () async {
     autoApproval.failuresLeft = 100;
-    retry();
-    await pumpEventQueue();
+    final outcome = await retry();
+    expect(outcome, PermissionRetryOutcome.gaveUp);
+    expect(outcome.surfaces, isTrue);
 
     expect(autoApproval.attempts, 3);
-    expect(surfaced, 1);
     final notice = notices.delivered.single;
     expect(notice.sessionId, "sesori");
     expect(notice.timing, SessionNoticeTiming.derived);
     expect(notice.notice.summary, "agent-name is waiting for approval of bash (rm -rf build)");
     expect(notice.notice.guidance, contains("on fake"));
 
-    retry();
-    await pumpEventQueue();
+    expect(await retry(), PermissionRetryOutcome.dropped);
     expect(autoApproval.attempts, 3);
-    expect(surfaced, 1);
     expect(notices.delivered, hasLength(1));
   });
 
   test("a request answered during the retries is dropped quietly", () async {
     autoApproval.failuresLeft = 100;
     autoApproval.onAttempt = () => service.settled(requestId: "request");
-    retry();
-    await pumpEventQueue();
+    expect(await retry(), PermissionRetryOutcome.dropped);
 
     expect(autoApproval.attempts, 1);
-    expect(surfaced, 0);
     expect(notices.delivered, isEmpty);
   });
 
   test("a request outside Sesori's agents is shown without telling Sesori", () async {
     autoApproval.failuresLeft = 100;
-    retry(rootSessionId: "plain-session");
-    await pumpEventQueue();
+    expect(await retry(rootSessionId: "plain-session"), PermissionRetryOutcome.gaveUp);
 
-    expect(surfaced, 1);
     expect(notices.delivered, isEmpty);
   });
 
   test("a request whose session left YOLO is shown without telling Sesori", () async {
     autoApproval.yolo = false;
-    retry();
-    await pumpEventQueue();
+    final outcome = await retry();
+    expect(outcome, PermissionRetryOutcome.userToAnswer);
+    expect(outcome.surfaces, isTrue);
 
     expect(autoApproval.attempts, 0);
-    expect(surfaced, 1);
     expect(notices.delivered, isEmpty);
   });
 }

@@ -2583,21 +2583,32 @@ class OrchestratorSession._({
             sessionId: event.sessionID,
           );
         } on Object catch (error, stackTrace) {
-          Log.w("[permissions] auto-approving request ${event.requestID} failed; retrying", error, stackTrace);
-          _permissionApprovalRetryService.retry(
-            permission: UnapprovedPermission(
-              requestId: event.requestID,
-              sessionId: event.sessionID,
-              rootSessionId: event.displaySessionId ?? event.sessionID,
-              tool: event.tool,
-              description: event.description,
-            ),
-            surface: () => _deliverPluginEvent(
-              event: event,
-              pluginId: pluginId,
-              generation: generation,
-              allowDuringStop: allowDuringStop,
-            ),
+          final requestId = event.requestID;
+          Log.w("[permissions] auto-approving request $requestId failed; retrying", error, stackTrace);
+          unawaited(
+            _permissionApprovalRetryService
+                .retry(
+                  permission: UnapprovedPermission(
+                    requestId: event.requestID,
+                    sessionId: event.sessionID,
+                    rootSessionId: event.displaySessionId ?? event.sessionID,
+                    tool: event.tool,
+                    description: event.description,
+                  ),
+                )
+                .then((outcome) async {
+                  if (!outcome.surfaces) return;
+                  // Shown like any request YOLO does not answer.
+                  await _deliverPluginEvent(
+                    event: event,
+                    pluginId: pluginId,
+                    generation: generation,
+                    allowDuringStop: allowDuringStop,
+                  );
+                })
+                .catchError((Object error, StackTrace stackTrace) {
+                  Log.e("[permissions] could not show unapproved request $requestId", error, stackTrace);
+                }),
           );
         }
         return;

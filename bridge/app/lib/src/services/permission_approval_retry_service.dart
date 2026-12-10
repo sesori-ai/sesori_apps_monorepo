@@ -1,5 +1,3 @@
-import "dart:async";
-
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 
 import "../repositories/models/sesori_agent.dart";
@@ -22,9 +20,28 @@ class const UnapprovedPermission({
   required final String description,
 });
 
-/// Retries a failed YOLO approval a few times, then surfaces the request so it
-/// never waits unseen: to the clients, and for one of Sesori's agents also to
-/// Sesori, once per request.
+/// How [PermissionApprovalRetryService.retry] ended.
+enum PermissionRetryOutcome() {
+  /// A retry approved the request.
+  approved,
+
+  /// The request was answered elsewhere, is already being retried or was
+  /// already shown, or the bridge is stopping: nothing more to do.
+  dropped,
+
+  /// YOLO was switched off meanwhile, so the request is the user's to answer.
+  userToAnswer,
+
+  /// Every retry failed; Sesori was told when one of its agents waits on it.
+  gaveUp;
+
+  /// Whether the request still waits and must be shown to the clients.
+  bool get surfaces => this == userToAnswer || this == gaveUp;
+}
+
+/// Retries a failed YOLO approval a few times, so a request YOLO cannot
+/// approve never waits unseen: its caller shows it to the clients, and Sesori
+/// hears once about one of its agents waiting on it.
 class PermissionApprovalRetryService({
   required final PermissionAutoApprovalService _autoApproval,
   required final SesoriAgentRepository _agents,
@@ -38,46 +55,41 @@ class PermissionApprovalRetryService({
   final Set<String> _surfaced = {};
   bool _disposed = false;
 
-  /// Retries approving [permission] in the background. When every retry
-  /// failed and the request is still waiting, runs [surface] to show it to
-  /// the clients and tells Sesori about an agent's request. A request already
-  /// retrying or surfaced is left alone.
-  void retry({required UnapprovedPermission permission, required Future<void> Function() surface}) {
-    if (_disposed || _surfaced.contains(permission.requestId) || !_retrying.add(permission.requestId)) return;
-    unawaited(_retry(permission: permission, surface: surface));
+  /// Retries approving [permission] with a bounded backoff. A request already
+  /// retrying or given up on is [PermissionRetryOutcome.dropped], so it is
+  /// shown and reported at most once.
+  Future<PermissionRetryOutcome> retry({required UnapprovedPermission permission}) async {
+    final requestId = permission.requestId;
+    if (_disposed || _surfaced.contains(requestId) || !_retrying.add(requestId)) return PermissionRetryOutcome.dropped;
+    for (final delay in _retryDelays) {
+      await Future<void>.delayed(delay);
+      if (_disposed || !_retrying.contains(requestId)) return PermissionRetryOutcome.dropped;
+      try {
+        if (!await _autoApproval.isYolo(sessionId: permission.sessionId)) {
+          return _giveUp(requestId: requestId, outcome: PermissionRetryOutcome.userToAnswer);
+        }
+        await _autoApproval.approve(requestId: requestId, sessionId: permission.sessionId);
+        _retrying.remove(requestId);
+        return PermissionRetryOutcome.approved;
+      } on Object catch (error, stackTrace) {
+        Log.w("[permissions] retrying the auto-approval of request $requestId failed", error, stackTrace);
+      }
+    }
+    final outcome = _giveUp(requestId: requestId, outcome: PermissionRetryOutcome.gaveUp);
+    if (outcome == PermissionRetryOutcome.gaveUp) {
+      Log.e("[permissions] could not auto-approve request $requestId; showing it for a manual answer");
+      await _tellSesori(permission: permission);
+    }
+    return outcome;
   }
 
   /// The request was answered, by the retry or anyone else: stop retrying it.
   void settled({required String requestId}) => _retrying.remove(requestId);
 
-  Future<void> _retry({required UnapprovedPermission permission, required Future<void> Function() surface}) async {
-    final requestId = permission.requestId;
-    var exhausted = true;
-    for (final delay in _retryDelays) {
-      await Future<void>.delayed(delay);
-      if (_disposed || !_retrying.contains(requestId)) return;
-      try {
-        // YOLO switched off meanwhile: the request is the user's to answer now.
-        if (!await _autoApproval.isYolo(sessionId: permission.sessionId)) {
-          exhausted = false;
-          break;
-        }
-        await _autoApproval.approve(requestId: requestId, sessionId: permission.sessionId);
-        _retrying.remove(requestId);
-        return;
-      } on Object catch (error, stackTrace) {
-        Log.w("[permissions] retrying the auto-approval of request $requestId failed", error, stackTrace);
-      }
-    }
-    if (_disposed || !_retrying.remove(requestId)) return;
+  PermissionRetryOutcome _giveUp({required String requestId, required PermissionRetryOutcome outcome}) {
+    if (_disposed || !_retrying.remove(requestId)) return PermissionRetryOutcome.dropped;
     _surfaced.add(requestId);
-    if (exhausted) Log.e("[permissions] could not auto-approve request $requestId; showing it for a manual answer");
-    try {
-      await surface();
-    } on Object catch (error, stackTrace) {
-      Log.e("[permissions] could not show unapproved request $requestId", error, stackTrace);
-    }
-    if (exhausted) await _tellSesori(permission: permission);
+    return outcome;
   }
 
   Future<void> _tellSesori({required UnapprovedPermission permission}) async {
