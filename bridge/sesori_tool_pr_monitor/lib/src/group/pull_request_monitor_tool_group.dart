@@ -66,8 +66,9 @@ class PullRequestMonitorToolGroup({
         arguments: arguments,
         run: (target) async {
           final requested = _flag(value: arguments["auto_merge"], field: "auto_merge");
-          // An explicit choice on an existing watch applies before any GitHub call, so turning
-          // auto-merge off still works while GitHub or its sign-in is unavailable.
+          // An explicit choice on an existing watch skips the identity lookup in watch(), so turning
+          // auto-merge off needs no GitHub call and works while GitHub or its sign-in is unavailable.
+          // Turning it on still goes through GitHub.
           if (requested != null && _watches.statusOfWatch(sessionId: sessionId, target: target) != null) {
             return await _changeExistingAutoMerge(
               askingSessionId: caller.sessionId,

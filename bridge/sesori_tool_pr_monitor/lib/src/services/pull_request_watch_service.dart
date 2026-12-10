@@ -1308,13 +1308,13 @@ class _PullRequestRuntime({required final PullRequestTarget target, required var
   int pendingOperations = 0;
 }
 
+/// The watch an Allow card was for, and its [_Watch.autoMergeChoices] then.
+typedef _ShownAutoMerge = ({_Watch watch, int choices});
+
 /// One session's watch of a [_PullRequestRuntime]'s PR.
 ///
 /// [resumed] is true until the first report after a restart, which says it
 /// covers the downtime.
-/// The watch an Allow card was for, and its [_Watch.autoMergeChoices] then.
-typedef _ShownAutoMerge = ({_Watch watch, int choices});
-
 class _Watch({
   required final String sessionId,
   required var StoredPullRequestWatch stored,
