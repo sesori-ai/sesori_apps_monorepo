@@ -7,8 +7,8 @@ import "../../repositories/models/pull_request_snapshot.dart";
 part "pull_request_merge_state.freezed.dart";
 
 /// A watched PR's readiness bookkeeping between polls (spec §6–§7). Only
-/// [grant] is stored, with each watch; the rest starts again from [initial]
-/// after a restart.
+/// [grant] and [heldAtHead] are stored, with each watch; the rest starts
+/// again from [initial] after a restart.
 @freezed
 sealed class PullRequestMergeState with _$PullRequestMergeState {
   const factory({

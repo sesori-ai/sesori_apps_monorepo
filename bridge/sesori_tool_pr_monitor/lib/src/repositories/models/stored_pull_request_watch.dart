@@ -42,6 +42,11 @@ sealed class StoredPullRequestWatch with _$StoredPullRequestWatch {
     /// The PR's readiness grant as of its last poll; every watch of the PR
     /// holds the same one.
     required PullRequestReadinessGrant? readinessGrant,
+
+    /// The head at which `unmark_pr_ready` holds the PR's readiness off, as
+    /// of its last poll; every watch of the PR holds the same one. Watches
+    /// saved before the field have no hold.
+    required String? readinessHeldAtHead,
   }) = _StoredPullRequestWatch;
 
   factory fromJson(Map<String, dynamic> json) => _$StoredPullRequestWatchFromJson(json);

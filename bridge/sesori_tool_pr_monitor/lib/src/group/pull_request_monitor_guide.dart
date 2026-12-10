@@ -123,8 +123,8 @@ does not. While a report says "waiting for <login> approval", don't call
 `mark_pr_ready` accepts everything the watch has seen so far and adds the label; only later activity withdraws it.
 Claim the handoff only after it confirms success. With auto-merge on it also makes one squash merge pinned to the
 current head, whose commit message is only the PR title. Never run your own merge after "Auto-merge succeeded".
-`unmark_pr_ready` removes the label now and holds automatic readiness off until a new commit is pushed, you call
-`mark_pr_ready`, or the bridge restarts.
+`unmark_pr_ready` removes the label now and holds automatic readiness off, across bridge restarts, until a new commit
+is pushed or you call `mark_pr_ready`.
 
 ## 6. Don't acknowledge an acknowledgement
 

@@ -1198,6 +1198,24 @@ void main() {
       expect(h.actions.calls, ["remove label", "add label"]);
     });
 
+    test("an unmark's hold survives a restart, so an auto-merge PR is neither labelled nor merged", () async {
+      await h.watch(sessionId: "s1", autoMerge: true);
+      await h.service.setReady(sessionId: "s1", target: target, ready: false);
+      expect(h.store.sessionRecords["s1"]?.values.single["readinessHeldAtHead"], "head-1");
+
+      h.service = h.build();
+      await h.service.resume();
+      await h.poll();
+      await h.poll(after: const Duration(minutes: 2));
+      await h.poll(after: const Duration(minutes: 30));
+      expect(h.actions.calls, ["remove label"]);
+
+      h.snapshots.enqueue(passing.copyWith(headSha: "head-2"));
+      await h.poll();
+      await h.poll(after: const Duration(minutes: 2));
+      expect(h.actions.calls, ["remove label", "add label", "merge head-2"]);
+    });
+
     test("mark_pr_ready ends the hold an unmark started", () async {
       await h.watch(sessionId: "s1");
       await h.service.setReady(sessionId: "s1", target: target, ready: false);

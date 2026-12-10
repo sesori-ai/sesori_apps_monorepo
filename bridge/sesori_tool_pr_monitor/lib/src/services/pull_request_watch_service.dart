@@ -88,6 +88,7 @@ class PullRequestWatchService({
       );
       runtime.watches.putIfAbsent(sessionId, () => _Watch(sessionId: sessionId, stored: watch, resumed: true));
       if (watch.readinessGrant case final grant?) runtime.merge = runtime.merge.copyWith(grant: grant);
+      if (watch.readinessHeldAtHead case final head?) runtime.merge = runtime.merge.copyWith(heldAtHead: head);
     }
   }
 
@@ -172,6 +173,7 @@ class PullRequestWatchService({
             autoMerge: autoMerge || _autoMerge(runtime: runtime),
           ),
           readinessGrant: runtime.merge.grant,
+          readinessHeldAtHead: runtime.merge.heldAtHead,
         );
         await _watches.save(sessionId: sessionId, watch: stored);
         final started = _Watch(sessionId: sessionId, stored: stored, resumed: false);
@@ -1233,17 +1235,20 @@ class PullRequestWatchService({
       PullRequestState.closed => null,
     };
     if (status == null) return;
-    final grant = runtime.merge.grant;
+    final PullRequestMergeState(:grant, :heldAtHead) = runtime.merge;
     final changed = <String>{};
     for (final watch in [...runtime.watches.values]) {
       final statusChanged = watch.stored.status != status && watch.stored.status is! PullRequestWatchStatusMerged;
-      if (!statusChanged && watch.stored.readinessGrant == grant) continue;
+      if (!statusChanged && watch.stored.readinessGrant == grant && watch.stored.readinessHeldAtHead == heldAtHead) {
+        continue;
+      }
       final saved = await _saveIfCurrent(
         runtime: runtime,
         watch: watch,
         stored: watch.stored.copyWith(
           status: statusChanged ? status : watch.stored.status,
           readinessGrant: grant,
+          readinessHeldAtHead: heldAtHead,
         ),
       );
       if (saved && statusChanged) changed.add(watch.sessionId);

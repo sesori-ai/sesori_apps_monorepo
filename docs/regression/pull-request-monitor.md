@@ -98,7 +98,8 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
   reports again once it works. A merged or closed PR is never labelled. `mark_pr_ready` and `unmark_pr_ready` on a PR
   nobody watches change only the label. On a watched PR, `unmark_pr_ready` holds automatic readiness off: the PR is
   not labelled again until a new head commit arrives or `mark_pr_ready` is called. The hold reads the PR fresh from
-  GitHub at the unmark, ends for good at the first new head, and is kept in memory only, so a bridge restart ends it.
+  GitHub at the unmark, ends for good at the first new head, and is stored with each watch, so it survives a bridge
+  restart.
 - Ignored checks: checks named in `configure_pr_monitor`'s `ignored_checks` (default `cla`, matched
   case-insensitively) are dropped from each poll, so they never hold CI, readiness, withdrawal or reports.
 - Auto-merge is stored per watch and applies to the PR while any watcher has it on; one watcher turning it off never
@@ -288,8 +289,8 @@ stand. Use only scratch repositories and fixture text.
   session Sesori does not run lists the tools; or a session Sesori runs offers `watch_pr` while its watches never
   poll.
 - A watched PR gets `agent-ready` again after `unmark_pr_ready` at the same head, with no new commit, no
-  `mark_pr_ready` and no bridge restart; or a check listed in `ignored_checks` still holds CI, readiness, withdrawal
-  or a report.
+  `mark_pr_ready`, including after a bridge restart; or a check listed in `ignored_checks` still holds CI,
+  readiness, withdrawal or a report.
 - A failed delivery advances the baseline, or a prefixed reply shows as new feedback.
 - A prefixed comment from an account that is neither the local one nor a reply login, including a user named like a
   reply login's app, counts as an answer; or an unprefixed comment from a reply login does not count as feedback.
