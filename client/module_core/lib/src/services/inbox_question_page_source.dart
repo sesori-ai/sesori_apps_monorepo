@@ -1,10 +1,16 @@
+import "dart:async";
+
 import "package:injectable/injectable.dart";
 import "package:sesori_auth/sesori_auth.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../foundation/models/page_draft.dart";
+import "../foundation/models/product_analytics/product_analytics_event.dart";
+import "../logging/logging.dart";
 import "../repositories/inbox_repository.dart";
+import "../repositories/models/analytics_delivery_result.dart";
 import "models/question_page_lookup.dart";
+import "product_analytics_service.dart";
 import "question_page_source.dart";
 
 /// Page [pageId] in profile [profileId]'s Questions. Opening it stops Sesori
@@ -15,6 +21,7 @@ import "question_page_source.dart";
 @injectable
 class InboxQuestionPageSource({
   required final InboxRepository _repository,
+  required final ProductAnalyticsService _productAnalyticsService,
   @factoryParam required final String profileId,
   @factoryParam @override required final String pageId,
 }) implements DismissibleQuestionPageSource {
@@ -33,11 +40,17 @@ class InboxQuestionPageSource({
   @override
   Future<QuestionPageLookup> lookup() async {
     final entry = await _entry();
-    if (entry case SesoriInboxPage(state: SesoriInboxPagePending(), openedAt: null)) {
+    if (entry case SesoriInboxPage(state: SesoriInboxPagePending(), openedAt: null, page: final unopened)) {
       if (await _repository.openPage(pageId: pageId) case ErrorResponse(:final error)) throw error;
       // Opening freezes the page, so load it again: an agent may have added
       // questions since the load above.
-      return _respond(entry: await _entry());
+      final opened = await _entry();
+      _report(
+        event: ProductAnalyticsEvent.inboxQuestionPageOpened(
+          questionCount: AnalyticsQuestionCountBucket.ofPage(page: opened?.page ?? unopened),
+        ),
+      );
+      return _respond(entry: opened);
     }
     return _respond(entry: entry);
   }
@@ -81,7 +94,7 @@ class InboxQuestionPageSource({
     // No lookup returned this version, so there is no revision the answers
     // could apply to; the caller looks the page up again.
     if (revision == null) return const PageSubmitChanged();
-    return switch (await _repository.submitPage(
+    final result = switch (await _repository.submitPage(
       pageId: pageId,
       revision: revision,
       answers: draft.answersIn(page: page),
@@ -90,6 +103,8 @@ class InboxQuestionPageSource({
       SuccessResponse(:final data) => data,
       ErrorResponse(:final error) => throw error,
     };
+    if (result is PageSubmitAccepted) _reportFinished(outcome: AnalyticsQuestionPageOutcome.answered, page: page);
+    return result;
   }
 
   @override
@@ -97,9 +112,35 @@ class InboxQuestionPageSource({
 
   @override
   Future<PageSubmitResult> dismiss({required PendingPage page, required String? note}) async {
-    return switch (await _repository.rejectPage(pageId: pageId, note: note)) {
+    final result = switch (await _repository.rejectPage(pageId: pageId, note: note)) {
       SuccessResponse(:final data) => data,
       ErrorResponse(:final error) => throw error,
     };
+    if (result is PageSubmitAccepted) _reportFinished(outcome: AnalyticsQuestionPageOutcome.dismissed, page: page);
+    return result;
+  }
+
+  void _reportFinished({required AnalyticsQuestionPageOutcome outcome, required PendingPage page}) => _report(
+    event: ProductAnalyticsEvent.inboxQuestionPageFinished(
+      outcome: outcome,
+      surface: AnalyticsInboxPageSurface.page,
+      questionCount: AnalyticsQuestionCountBucket.ofPage(page: page),
+    ),
+  );
+
+  /// Best effort: a failed report never changes the page's outcome.
+  void _report({required ProductAnalyticsEvent event}) {
+    unawaited(
+      _productAnalyticsService
+          .logEvent(event: event, occurredAtUtc: DateTime.now().toUtc())
+          .then<void>((delivery) {
+            if (delivery == AnalyticsDeliveryResult.failed && _productAnalyticsService.state.isActive) {
+              logw("Failed to deliver ${event.wireName} analytics event");
+            }
+          })
+          .catchError((Object error, StackTrace stackTrace) {
+            logw("Failed to report ${event.wireName} analytics event", error, stackTrace);
+          }),
+    );
   }
 }

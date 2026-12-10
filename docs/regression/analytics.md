@@ -67,8 +67,14 @@ Firebase Analytics support. Desktop does not use Singular; the bridge is exclude
   it.
 - The desktop sends `computer_switched`, `computer_managed`, `side_question_asked`,
   `harness_install_finished`, `transcript_prompts_opened`, `voice_transcription_completed`, `session_message_edited`
-  and `question_page_finished` to the auth server with the same pinned parameters as the phone. It never sends the
-  desktop-link, CEO-call or Desktop-restart events, which only the phone sends.
+  `question_page_finished`, the 2.0 funnel steps and the inbox events to the auth server with the same pinned
+  parameters as the phone. It never sends the desktop-link, CEO-call or Desktop-restart events, which only the phone
+  sends.
+- The auth server accepts only the closed event set in `sesori_auth_server`'s `src/types/product-analytics.ts` and
+  rejects any other event name, param or value. `auth_server_analytics_contract_test.dart` in `module_desktop_core`
+  checks every event the desktop sends, with every value of its params, against that file on the server's `master`
+  (or a local copy named by `SESORI_AUTH_SERVER_ANALYTICS_SCHEMA`), and fails until the server accepts it. A new or
+  changed event therefore needs its server PR merged, and deployed before the client release, first.
 - A side question reports `side_question_asked` once per ask, when the bridge's result arrives, even if the side chat
   has closed meanwhile. It carries the session's pinned `harness` and an `outcome`: `answered` when the bridge stored
   an answer, `no_answer` when the model gave no usable one or repeated its running reply, `unavailable` for any other
@@ -114,6 +120,16 @@ Firebase Analytics support. Desktop does not use Singular; the bridge is exclude
   the Sesori state loads, mainly on connect, so they can be stamped late. Sesori's first reply is activation:
   `analytics_activation_ready` carries `activation_schema_version` `2`, and reporting reads activation from
   `sesori_first_reply_received`. `session_message_sent` and `session_created_with_message` stay plain product events.
+- Sesori's inbox reports four events, each only once the bridge confirms the action. `inbox_question_page_opened` with
+  `question_count` (`0`, `1`, `2_5`, `6_plus`) when opening a waiting page the first time succeeds; reopening it, or a
+  failed open, reports nothing. `inbox_question_page_finished` with `outcome` (`answered`, `dismissed`), `surface`
+  (`one_tap` for the one-tap answer on a Questions card, `page` for the full page) and `question_count` when the bridge
+  accepts the answers or the rejection. `inbox_todo_finished` with `outcome` (`done`, `dismissed`) when the bridge
+  accepts Done or Reject. `inbox_todo_refine_requested`, with no parameters, when it accepts a request to refine an open
+  To-do. A changed, already settled, refused or failed send reports nothing, and none carries a question, answer, note,
+  To-do text, agent or profile name, or any id. Opening a To-do has no bridge seam and reports nothing. Reporting reads
+  them from the raw export: engagement is read as opened versus finished pages, the one-tap share, and To-dos done
+  versus dismissed or sent back.
 - v1.16 apps send `session_created_with_message` and `session_creation_failed` from their New session screen, with a
   pinned `workspace_kind` (`no_project`, `dedicated_worktree` or `project`), so the auth server keeps accepting them.
 - `session_message_sent` (and a v1.16 app's `session_created_with_message`) report a pinned `harness` for the
@@ -220,6 +236,9 @@ account against a real property.
 - `session_message_edited` fires for an edit the app never sent, or carries anything beyond `harness` and `outcome`.
 - `question_page_finished` fires for a Submit or dismiss the bridge didn't confirm, fires twice for one page on one
   surface, or carries anything beyond `outcome`, `question_count` and `has_images`.
+- An inbox event fires for a send the bridge didn't accept, `inbox_question_page_opened` fires on a reopen, or any of
+  them carries anything beyond its pinned parameters.
+- The desktop sends an event the auth server rejects with 400: a client event landed before its server schema change.
 - `prompt_files_sent` fires for a failed, locally queued or image-only prompt, fires twice for one accepted prompt, or
   carries anything beyond its two pinned parameters.
 - A delayed Remote Config response holds the native splash or first product frame; automatic screen reporting is

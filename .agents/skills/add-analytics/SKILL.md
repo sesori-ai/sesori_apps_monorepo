@@ -132,7 +132,11 @@ parameters require a new decision.
    constructor consumer in lockstep.
 4. Keep product behavior independent: analytics is best-effort, failure-isolated,
    and never changes product success.
-5. Generate source outputs; never hand-edit generated files.
+5. Generate source outputs; never hand-edit generated files. For an event the
+   desktop sends, add it to the auth server's closed schema
+   (`sesori_auth_server` `src/types/product-analytics.ts`) in a separate PR that
+   merges first: `auth_server_analytics_contract_test.dart` fails until it
+   does. Add every value of a new event to that test's catalogue.
 6. Test exact wire names/parameters, success-only emission, failure/no-op paths,
    deduplication, and absence of sensitive values.
 7. Add/update versioned BigQuery transforms and fixture `ASSERT`s. Account

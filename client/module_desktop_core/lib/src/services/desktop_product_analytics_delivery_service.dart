@@ -1,6 +1,7 @@
 import "dart:async";
 
 import "package:injectable/injectable.dart";
+import "package:meta/meta.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 
 import "../foundation/models/desktop_bundle_identity.dart";
@@ -43,7 +44,7 @@ class DesktopProductAnalyticsDeliveryService({
   }
 
   void _onEvent({required ProductAnalyticsEnvelope envelope, required DesktopBundleIdentity identity}) {
-    final params = _wireParams(event: envelope.event);
+    final params = wireParams(event: envelope.event);
     if (params == null) return;
     final authState = _authSession.currentState;
     if (authState is! AuthAuthenticated) {
@@ -112,8 +113,11 @@ class DesktopProductAnalyticsDeliveryService({
 
   /// The event's params on the wire, or null for an event the warehouse doesn't
   /// allow. Listing every event makes a new one fail to compile until someone
-  /// decides whether it reaches the warehouse.
-  Map<String, String>? _wireParams({required ProductAnalyticsEvent event}) => switch (event) {
+  /// decides whether it reaches the warehouse. Every event it sends must be one
+  /// the auth server accepts, which `auth_server_analytics_contract_test.dart`
+  /// checks against the server's published schema.
+  @visibleForTesting
+  static Map<String, String>? wireParams({required ProductAnalyticsEvent event}) => switch (event) {
     // Phone-only: the desktop download link is offered on the phone's
     // connect onboarding, never by the desktop app itself.
     DesktopLinkCopiedEvent() ||
@@ -153,6 +157,10 @@ class DesktopProductAnalyticsDeliveryService({
     VoiceTranscriptionCompletedEvent() ||
     SessionMessageEditedEvent() ||
     QuestionPageFinishedEvent() ||
-    SesoriFunnelStepEvent() => event.parameters,
+    SesoriFunnelStepEvent() ||
+    InboxQuestionPageOpenedEvent() ||
+    InboxQuestionPageFinishedEvent() ||
+    InboxTodoFinishedEvent() ||
+    InboxTodoRefineRequestedEvent() => event.parameters,
   };
 }

@@ -289,6 +289,28 @@ enum AnalyticsQuestionCountBucket({required final String wireValue}) {
     <= 5 => twoToFive,
     _ => sixPlus,
   };
+
+  /// The bucket of how many questions [page] asks across its sections.
+  static AnalyticsQuestionCountBucket ofPage({required PendingPage page}) =>
+      of(count: page.sections.fold(0, (count, section) => count + section.questions.length));
+}
+
+/// Where the user settled a question page in Sesori's inbox.
+enum AnalyticsInboxPageSurface({required final String wireValue}) {
+  /// The one-tap answer on the page's card in the Questions list.
+  oneTap(wireValue: "one_tap"),
+
+  /// The full page.
+  page(wireValue: "page"),
+}
+
+/// How the user closed a To-do in Sesori's inbox.
+enum AnalyticsInboxTodoOutcome({required final String wireValue}) {
+  /// The user marked it done.
+  done(wireValue: "done"),
+
+  /// The user rejected it; the bridge's wire calls this "can't do".
+  dismissed(wireValue: "dismissed"),
 }
 
 /// A first step through Sesori, each reported once per installation, so a
@@ -404,6 +426,16 @@ sealed class const ProductAnalyticsEvent() {
   }) = QuestionPageFinishedEvent;
   const factory desktopRestartRequested({required AnalyticsDesktopRestartTiming timing}) = DesktopRestartRequestedEvent;
   const factory sesoriFunnelStep({required SesoriFunnelMilestone milestone}) = SesoriFunnelStepEvent;
+  const factory inboxQuestionPageOpened({
+    required AnalyticsQuestionCountBucket questionCount,
+  }) = InboxQuestionPageOpenedEvent;
+  const factory inboxQuestionPageFinished({
+    required AnalyticsQuestionPageOutcome outcome,
+    required AnalyticsInboxPageSurface surface,
+    required AnalyticsQuestionCountBucket questionCount,
+  }) = InboxQuestionPageFinishedEvent;
+  const factory inboxTodoFinished({required AnalyticsInboxTodoOutcome outcome}) = InboxTodoFinishedEvent;
+  const factory inboxTodoRefineRequested() = InboxTodoRefineRequestedEvent;
 
   String get wireName;
   Map<String, String> get parameters;
@@ -873,6 +905,57 @@ final class const SesoriFunnelStepEvent({required final SesoriFunnelMilestone mi
     extends ProductAnalyticsEvent {
   @override
   String get wireName => milestone.wireName;
+
+  @override
+  Map<String, String> get parameters => const {};
+}
+
+/// The user opened a question page in Sesori's inbox for the first time, once
+/// the bridge confirmed it, which stops agents adding questions to it. The
+/// page's text, answers and ids stay off the wire.
+final class const InboxQuestionPageOpenedEvent({required final AnalyticsQuestionCountBucket questionCount})
+    extends ProductAnalyticsEvent {
+  @override
+  String get wireName => "inbox_question_page_opened";
+
+  @override
+  Map<String, String> get parameters => {"question_count": questionCount.wireValue};
+}
+
+/// The bridge accepted the user's answers to, or rejection of, a question page
+/// in Sesori's inbox. The page's text, answers, note and ids stay off the wire.
+final class const InboxQuestionPageFinishedEvent({
+  required final AnalyticsQuestionPageOutcome outcome,
+  required final AnalyticsInboxPageSurface surface,
+  required final AnalyticsQuestionCountBucket questionCount,
+}) extends ProductAnalyticsEvent {
+  @override
+  String get wireName => "inbox_question_page_finished";
+
+  @override
+  Map<String, String> get parameters => {
+    "outcome": outcome.wireValue,
+    "surface": surface.wireValue,
+    "question_count": questionCount.wireValue,
+  };
+}
+
+/// The bridge accepted the user's outcome for a To-do in Sesori's inbox. The
+/// To-do's title, text, note and id stay off the wire.
+final class const InboxTodoFinishedEvent({required final AnalyticsInboxTodoOutcome outcome})
+    extends ProductAnalyticsEvent {
+  @override
+  String get wireName => "inbox_todo_finished";
+
+  @override
+  Map<String, String> get parameters => {"outcome": outcome.wireValue};
+}
+
+/// The bridge accepted the user's request that Sesori refine an open To-do.
+/// The request's text and the To-do stay off the wire.
+final class const InboxTodoRefineRequestedEvent() extends ProductAnalyticsEvent {
+  @override
+  String get wireName => "inbox_todo_refine_requested";
 
   @override
   Map<String, String> get parameters => const {};

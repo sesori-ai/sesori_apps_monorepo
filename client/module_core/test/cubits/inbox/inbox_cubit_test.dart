@@ -3,9 +3,10 @@ import "dart:async";
 import "package:mocktail/mocktail.dart";
 import "package:rxdart/rxdart.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
-import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
+
+import "../../helpers/test_helpers.dart";
 
 class _MockSesoriProfileService() extends Mock implements SesoriProfileService;
 
@@ -107,20 +108,40 @@ void main() {
   late BehaviorSubject<ConnectionStatus> status;
   late StreamController<InboxCounts> countChanges;
   late Map<String, SesoriInbox> inboxes;
+  late MockProductAnalyticsService analytics;
 
   InboxCubit createCubit() {
     final cubit = InboxCubit(
       profileService: profileService,
       inboxRepository: inboxRepository,
       connectionService: connectionService,
+      productAnalyticsService: analytics,
     );
     addTearDown(cubit.close);
     return cubit;
   }
 
-  setUpAll(() => registerFallbackValue(const SesoriTodoOutcome.done(note: null)));
+  setUpAll(() {
+    registerAllFallbackValues();
+    registerFallbackValue(const SesoriTodoOutcome.done(note: null));
+  });
+
+  List<ProductAnalyticsEvent> reported() => verify(
+    () => analytics.logEvent(
+      event: captureAny(named: "event"),
+      occurredAtUtc: any(named: "occurredAtUtc"),
+    ),
+  ).captured.cast<ProductAnalyticsEvent>();
+
+  void expectNothingReported() => verifyNever(
+    () => analytics.logEvent(
+      event: any(named: "event"),
+      occurredAtUtc: any(named: "occurredAtUtc"),
+    ),
+  );
 
   setUp(() {
+    analytics = stubbedProductAnalyticsService();
     profileService = _MockSesoriProfileService();
     inboxRepository = _MockInboxRepository();
     connectionService = MockConnectionService();
@@ -291,6 +312,13 @@ void main() {
           note: null,
         ),
       ]);
+      expect(reported(), [
+        const ProductAnalyticsEvent.inboxQuestionPageFinished(
+          outcome: AnalyticsQuestionPageOutcome.answered,
+          surface: AnalyticsInboxPageSurface.oneTap,
+          questionCount: AnalyticsQuestionCountBucket.none,
+        ),
+      ]);
     });
 
     test("a refused or unsent answer marks the page failed and keeps it waiting", () async {
@@ -311,6 +339,7 @@ void main() {
       final loaded = cubit.state as InboxLoaded;
       expect(loaded.quickAnswers, {"normal-old": const InboxSendFailed(choice: "no")});
       expect(loaded.waitingPages, contains(_normalOld));
+      expectNothingReported();
     });
 
     test("an answer to a page Sesori changed meanwhile marks it changed, not failed, and shows the new one", () async {
@@ -333,6 +362,7 @@ void main() {
       final loaded = cubit.state as InboxLoaded;
       expect(loaded.quickAnswers, {"normal-old": const InboxSendChanged(choice: "no")});
       expect(loaded.waitingPages, [changed]);
+      expectNothingReported();
     });
   });
 
@@ -357,6 +387,7 @@ void main() {
       expect(loaded.openTodos, [_whenever]);
       expect(loaded.settledTodos.map((todo) => todo.id), ["high", "withdrawn", "settled"]);
       expect(loaded.settledTodos.first.state, isA<SesoriInboxTodoDone>());
+      expect(reported(), [const ProductAnalyticsEvent.inboxTodoFinished(outcome: AnalyticsInboxTodoOutcome.done)]);
     });
 
     test("a Done whose reload landed first shows the To-do once", () async {
@@ -406,6 +437,23 @@ void main() {
       final loaded = cubit.state as InboxLoaded;
       expect(loaded.openTodos, contains(_high));
       expect(loaded.todoOutcomes, {"high": const InboxSendFailed(choice: TodoOutcomeKind.reject)});
+      expectNothingReported();
+    });
+
+    test("an accepted Reject reports the To-do dismissed", () async {
+      when(
+        () => inboxRepository.settleTodo(
+          todoId: "high",
+          outcome: const SesoriTodoOutcome.cantDo(note: ""),
+        ),
+      ).thenAnswer((_) async => ApiResponse.success(const TodoSettleResult.accepted()));
+      final cubit = createCubit();
+      await pumpEventQueue();
+
+      expect(await cubit.reject(todoId: "high", note: ""), TodoOutcomeResult.sent);
+      expect(reported(), [
+        const ProductAnalyticsEvent.inboxTodoFinished(outcome: AnalyticsInboxTodoOutcome.dismissed),
+      ]);
     });
 
     test("an already settled To-do reports it, and shows how it closed once reloaded", () async {
@@ -437,6 +485,7 @@ void main() {
         const SesoriInboxTodoState.withdrawn(reason: "Fixed it", settledAt: 9),
       );
       expect(loaded.todoOutcomes, isEmpty);
+      expectNothingReported();
     });
 
     test("Done sends its note, trimmed", () async {
@@ -476,6 +525,7 @@ void main() {
 
       final high = (cubit.state as InboxLoaded).openTodos.firstWhere((todo) => todo.id == "high");
       expect(high.question, isA<SesoriInboxTodoQuestionAsked>().having((q) => q.question, "question", "Which card?"));
+      expect(reported(), [const ProductAnalyticsEvent.inboxTodoRefineRequested()]);
     });
 
     test("Refine sends an empty note when the user left none", () async {
@@ -569,6 +619,7 @@ void main() {
       final loaded = cubit.state as InboxLoaded;
       expect(loaded.openTodos.every((todo) => todo.question == null), isTrue);
       expect(loaded.todoOutcomes, {"whenever": const InboxSendFailed(choice: TodoOutcomeKind.refine)});
+      expectNothingReported();
     });
   });
 }

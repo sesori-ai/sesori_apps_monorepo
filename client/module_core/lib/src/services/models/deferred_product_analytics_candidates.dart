@@ -92,6 +92,10 @@ final class DeferredProductAnalyticsCandidates {
     SideQuestionAskedEvent() ||
     SessionMessageEditedEvent() ||
     QuestionPageFinishedEvent() ||
+    InboxQuestionPageOpenedEvent() ||
+    InboxQuestionPageFinishedEvent() ||
+    InboxTodoFinishedEvent() ||
+    InboxTodoRefineRequestedEvent() ||
     DesktopRestartRequestedEvent() => DeferredProductAnalyticsRetention(candidates: this, retained: false),
   };
 
