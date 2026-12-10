@@ -472,10 +472,14 @@ class ScheduledTaskRunService({
     required String? commandNote,
   }) async {
     final definition = task.definition;
-    await _yoloSettings.setSessionOverride(
-      sessionId: sessionId,
-      approvalOverride: _approvalOverride(mode: definition.approvalMode),
-    );
+    try {
+      await _yoloSettings.setSessionOverride(
+        sessionId: sessionId,
+        approvalOverride: _approvalOverride(mode: definition.approvalMode),
+      );
+    } on SesoriSessionApprovalLockedException {
+      // An orchestrator's or agent's session already runs in YOLO.
+    }
     final (:command, :commandSource, :parts) = _promptOf(definition: definition);
     await _operations.dispatch(
       sessionId: sessionId,

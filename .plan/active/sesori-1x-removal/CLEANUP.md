@@ -370,11 +370,15 @@ Each entry: what it is, where it lives, and why it is still needed.
   `SessionDetailCubit.setApprovalMode`) and the bridge's
   `/session/approval-override` route stay: the 1.x session page, which still
   opens from a notification, shows and changes the mode, and v1.16 apps call the
-  route. They go with that page and with phase 3.
+  route. They go with that page and with phase 3. The bridge treats Sesori's
+  and every agent's sessions as YOLO whatever override is stored
+  (`PermissionAutoApprovalService.isAlwaysYolo`) and refuses override changes
+  to them with a 409, so a v1.16 app cannot leave one asking.
 - Audit 56, the YOLO setting: stays until the change that lands its
   replacement (auto mode for Claude Code and equivalents, auto-approve for the
   other harnesses, refusals routed to the phone), as PLAN.md says. Sesori and
-  its agents run on the per-session YOLO override whatever the setting says.
+  its agents always run in YOLO whatever the setting says, and its description
+  now says it covers only sessions started outside Sesori.
 - Audit 57, the warm-harness toggle: done. The app's Bridge settings row, its
   cubit and repository paths and strings, the bridge's stored
   `warmUpPluginsOnSessionOpen` setting, `PluginWarmupSettingsService`,

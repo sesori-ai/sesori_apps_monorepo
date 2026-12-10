@@ -519,6 +519,16 @@ void main() {
       expect(mutations.armedSessionIds, ["ses_1", "ses_1"]);
     });
 
+    test("a later run still sends when its target is an orchestrator's or agent's session", () async {
+      await firstRun();
+      yolo.lockedSessionIds.add("ses_1");
+
+      await service.runDue();
+
+      expect(operations.calls, [("ses_1", SessionOperation.sendPrompt)]);
+      expect(yolo.overrides, isEmpty);
+    });
+
     test("later runs send on the target's lane with the task's current options and approval mode", () async {
       options.dynamicOutcome = _offering(models: ["opus"], stale: false);
       final task = await firstRun();
@@ -1360,12 +1370,14 @@ class _FakeOperations() implements SessionOperationDispatcher {
 
 class _FakeYoloSettings() implements YoloSettingsService {
   final List<(String, SessionApprovalMode?)> overrides = [];
+  final Set<String> lockedSessionIds = {};
 
   @override
   Future<Session> setSessionOverride({
     required String sessionId,
     required SessionApprovalMode? approvalOverride,
   }) async {
+    if (lockedSessionIds.contains(sessionId)) throw const SesoriSessionApprovalLockedException();
     overrides.add((sessionId, approvalOverride));
     return _session(id: sessionId, approvalOverride: approvalOverride);
   }

@@ -25,6 +25,9 @@ class const FakeSesoriAgents({final Map<String, SesoriAgentRole> roles = const {
   bool isPivotSession({required String sessionId}) => roles.containsKey(sessionId);
 
   @override
+  bool get hasPivotSessions => roles.isNotEmpty;
+
+  @override
   SesoriAgentRole? roleOfSession({required String sessionId}) => roles[sessionId];
 
   @override

@@ -57,6 +57,9 @@ class SesoriAgentRepository._({
   /// Whether [sessionId] is an orchestrator's or an agent's session.
   bool isPivotSession({required String sessionId}) => _rolesBySession.containsKey(sessionId);
 
+  /// Whether any orchestrator or agent has a session.
+  bool get hasPivotSessions => _rolesBySession.isNotEmpty;
+
   /// The role of the orchestrator or agent whose session is [sessionId]; null
   /// for any other session.
   SesoriAgentRole? roleOfSession({required String sessionId}) => _rolesBySession[sessionId];

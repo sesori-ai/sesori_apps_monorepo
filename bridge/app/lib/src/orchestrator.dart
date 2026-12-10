@@ -885,6 +885,7 @@ class Orchestrator({
       permissionRepository: permissionRepository,
       pendingInteractionService: pendingInteractionService,
       bridgeSettingsRepository: _bridgeSettingsRepository,
+      sesoriAgents: _sesoriAgents,
     );
     final yoloSettingsService = YoloSettingsService(
       bridgeSettingsRepository: _bridgeSettingsRepository,

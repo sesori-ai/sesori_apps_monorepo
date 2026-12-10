@@ -881,6 +881,8 @@ owned-process exit; and restart.
   Copilot access; entitlement and service availability are not install success.
 - Hermes model/provider configuration is intentionally unavailable through Sesori and must
   be completed with the Hermes CLI before setup can become ready.
+- A bridge older than v2.0.0 that has session-open warm-up stored off keeps it
+  off with a current app, which has no switch for it, until the bridge updates.
 - Idle windows are minutes-order, so observing a real elapse belongs at L4 or above.
 - Untested Hermes gap (remove this entry once verified): the targeted L4 idle
   respawn was never exercised for Hermes, because it needs a controlled

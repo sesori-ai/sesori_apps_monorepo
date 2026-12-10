@@ -87,12 +87,29 @@ void main() {
       expect(sessionMutationDispatcher.calls.single.approvalOverride, SessionApprovalMode.ask);
       expect(permissionAutoApprovalService.approvePendingCalls, 0);
     });
+
+    test("an orchestrator's or agent's session refuses any override change and stores nothing", () async {
+      permissionAutoApprovalService.alwaysYoloSessions.add("session-1");
+
+      for (final approvalOverride in [SessionApprovalMode.ask, SessionApprovalMode.yolo, null]) {
+        await expectLater(
+          service.setSessionOverride(sessionId: "session-1", approvalOverride: approvalOverride),
+          throwsA(isA<SesoriSessionApprovalLockedException>()),
+        );
+      }
+      expect(sessionMutationDispatcher.calls, isEmpty);
+      expect(permissionAutoApprovalService.approvePendingCalls, 0);
+    });
   });
 }
 
 class _FakePermissionAutoApprovalService() implements PermissionAutoApprovalService {
   int approvePendingCalls = 0;
   final Set<String> yoloSessions = {};
+  final Set<String> alwaysYoloSessions = {};
+
+  @override
+  bool isAlwaysYolo({required String sessionId}) => alwaysYoloSessions.contains(sessionId);
 
   @override
   Future<void> approvePending() async => approvePendingCalls++;
