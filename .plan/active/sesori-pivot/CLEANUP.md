@@ -224,8 +224,10 @@ Each entry: what it is, where it lives, and why it is still needed.
   (`SessionSending`, `SessionActivityInfo.sending`, `SseEventTracker`'s
   `ActiveSessionSending` mapping). The session row's "Merging into …" itself
   (`AllSessionsRow.sending`, `sessionListSending`) went with the list in step 25,
-  so nothing reads that data path any more.
-  Those go with the 1.x session screens unless the transcript view reuses
+  so nothing in this app reads the `sending` data path any more; it is kept only
+  in case the deferred transcript view shows a merge in progress, and the bridge
+  still sends it for v1.16 apps. The handoff pieces are still read by transcripts.
+  All of them go with the 1.x session screens unless the transcript view reuses
   them. (`SessionSearchCubit`'s merge-only `excludedSessionId`, `RunningTarget`
   and plugin listing went with the cubit in step 29.) The saved `send_session_archive_after_v1` preference stays on
   disk unread. The auth server keeps accepting `session_sent_to_session` from

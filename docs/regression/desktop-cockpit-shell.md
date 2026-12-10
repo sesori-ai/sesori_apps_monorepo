@@ -264,7 +264,8 @@ chat streams. Preserve any already-running bridge during UI-only checks.
 - The panel toggle has no command-palette entry; the palette lists only Settings, Go back and the other computers.
 - The computer's name shows only in the computer button's tooltip and screen-reader label, not on the title line.
 - Cmd/Ctrl+[ does not pop an agent page or To-do opened inside the panel.
-- A 1.x session page is reachable only from its notification; there is no list of sessions on desktop.
+- A 1.x session page is reachable only from its notification or a transcript link (handoffs, sub-agent rows); there is
+  no list of sessions on desktop.
 - For v1.16 apps only, the bridge keeps the 1.x session-list, rename, pin, archive, delete, seen and profile-less
   pull-request routes (CLEANUP.md); this app no longer calls them.
 
