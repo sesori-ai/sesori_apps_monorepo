@@ -30,6 +30,8 @@ void main() {
   late _MockSesoriPullRequestsCubit pullRequests;
   late _MockProjectListCubit projectList;
   late _MockFileAccessCubit fileAccess;
+  late _MockBridgeControlCubit bridgeControl;
+  late _MockComputerSwitcherCubit computers;
   late StreamController<SesoriHomeState> homeStates;
   late Map<String, bool> chatVisible;
 
@@ -122,6 +124,14 @@ void main() {
       const Stream<FileAccessState>.empty(),
       initialState: const FileAccessState(status: FileAccessStatus.unsupported, dismissed: false),
     );
+    bridgeControl = _MockBridgeControlCubit();
+    whenListen(bridgeControl, const Stream<BridgeControlState>.empty(), initialState: _bridgeControlState);
+    computers = _MockComputerSwitcherCubit();
+    whenListen(
+      computers,
+      const Stream<ComputerSwitcherState>.empty(),
+      initialState: const ComputerSwitcherState(computers: [], targetId: null, localId: null),
+    );
   });
 
   Future<void> pumpPage(
@@ -150,72 +160,84 @@ void main() {
             BlocProvider<SesoriPullRequestsCubit>.value(value: pullRequests),
             BlocProvider<ProjectListCubit>.value(value: projectList),
             BlocProvider<FileAccessCubit>.value(value: fileAccess),
+            BlocProvider<BridgeControlCubit>.value(value: bridgeControl),
+            BlocProvider<ComputerSwitcherCubit>.value(value: computers),
             ...extraProviders,
           ],
-          child: DesktopSesoriView(
-            chatBuilder: ({required projectId, required sessionId}) => Builder(
-              builder: (context) {
-                chatVisible[sessionId] = SessionDetailRouteVisibility.isVisibleOf(context: context);
-                // Stands in for a talk with SEO in the chat.
-                return SizedBox.expand(
-                  key: const Key("orchestrator-chat"),
-                  child: Align(
-                    alignment: Alignment.topLeft,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        TextButton(
-                          key: const Key("talk-with-seo"),
-                          onPressed: () => SesoriAgentLinks.maybeOf(
-                            context,
-                          )?.openAgentMessages(agentId: "seo", agentName: "SEO"),
-                          child: const Text("Talk with SEO"),
-                        ),
-                        // Stands in for a card about the user's question on a To-do.
-                        TextButton(
-                          key: const Key("asked-about-dns"),
-                          onPressed: () => SesoriChatActions.maybeOf(context)?.openTodo(todoId: "dns"),
-                          child: const Text("You asked about DNS"),
-                        ),
-                        // Stands in for a refine card whose To-do the lists no longer hold.
-                        TextButton(
-                          key: const Key("asked-about-gone"),
-                          onPressed: () => SesoriChatActions.maybeOf(context)?.openTodo(todoId: "gone"),
-                          child: const Text("You asked about a gone To-do"),
-                        ),
-                        // Stand in for answers cards that name only To-dos.
-                        for (final todoIds in [
-                          ["dns"],
-                          ["mx"],
-                          ["gone"],
-                          ["dns", "mx"],
-                        ])
-                          TextButton(
-                            key: Key("settled-${todoIds.join("-")}"),
-                            onPressed: () => SesoriChatActions.maybeOf(context)?.openSettledTodos(todoIds: todoIds),
-                            child: Text("You settled ${todoIds.join(", ")}"),
+          // As in the cockpit, which measures the title line for its pages and
+          // what they push on its navigator.
+          child: DesktopTitleLineScope(
+            child: Navigator(
+              onGenerateRoute: (_) => MaterialPageRoute<void>(
+                builder: (_) => DesktopSesoriView(
+                  chatBuilder: ({required projectId, required sessionId}) => Builder(
+                    builder: (context) {
+                      chatVisible[sessionId] = SessionDetailRouteVisibility.isVisibleOf(context: context);
+                      // Stands in for a talk with SEO in the chat.
+                      return SizedBox.expand(
+                        key: const Key("orchestrator-chat"),
+                        child: Align(
+                          alignment: Alignment.topLeft,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              TextButton(
+                                key: const Key("talk-with-seo"),
+                                onPressed: () => SesoriAgentLinks.maybeOf(
+                                  context,
+                                )?.openAgentMessages(agentId: "seo", agentName: "SEO"),
+                                child: const Text("Talk with SEO"),
+                              ),
+                              // Stands in for a card about the user's question on a To-do.
+                              TextButton(
+                                key: const Key("asked-about-dns"),
+                                onPressed: () => SesoriChatActions.maybeOf(context)?.openTodo(todoId: "dns"),
+                                child: const Text("You asked about DNS"),
+                              ),
+                              // Stands in for a refine card whose To-do the lists no longer hold.
+                              TextButton(
+                                key: const Key("asked-about-gone"),
+                                onPressed: () => SesoriChatActions.maybeOf(context)?.openTodo(todoId: "gone"),
+                                child: const Text("You asked about a gone To-do"),
+                              ),
+                              // Stand in for answers cards that name only To-dos.
+                              for (final todoIds in [
+                                ["dns"],
+                                ["mx"],
+                                ["gone"],
+                                ["dns", "mx"],
+                              ])
+                                TextButton(
+                                  key: Key("settled-${todoIds.join("-")}"),
+                                  onPressed: () =>
+                                      SesoriChatActions.maybeOf(context)?.openSettledTodos(todoIds: todoIds),
+                                  child: Text("You settled ${todoIds.join(", ")}"),
+                                ),
+                              // Stands in for an answers card whose page the Answered list no longer holds.
+                              TextButton(
+                                key: const Key("answered-gone"),
+                                onPressed: () =>
+                                    SesoriChatActions.maybeOf(context)?.openAnsweredPages(pageIds: ["gone"]),
+                                child: const Text("You answered a gone page"),
+                              ),
+                            ],
                           ),
-                        // Stands in for an answers card whose page the Answered list no longer holds.
-                        TextButton(
-                          key: const Key("answered-gone"),
-                          onPressed: () => SesoriChatActions.maybeOf(context)?.openAnsweredPages(pageIds: ["gone"]),
-                          child: const Text("You answered a gone page"),
                         ),
-                      ],
-                    ),
+                      );
+                    },
                   ),
-                );
-              },
-            ),
-            onOpenSettings: () {},
-            onOpenAccountSettings: () {},
-            onOpenHarnessSettings: () async {},
-            onNewProfile: () {},
-            createPendingPageCubit: ({required profileId, required pageId}) => throw UnimplementedError(),
-            panelContent: DesktopSesoriPanelContent(
-              createAgentsCubit: () => agents,
-              createAgentCubit: ({required agentId}) => agent,
-              createCalendarCubit: () => calendar,
+                  onOpenSettings: () {},
+                  onOpenAccountSettings: () {},
+                  onOpenHarnessSettings: () async {},
+                  onNewProfile: () {},
+                  createPendingPageCubit: ({required profileId, required pageId}) => throw UnimplementedError(),
+                  panelContent: DesktopSesoriPanelContent(
+                    createAgentsCubit: () => agents,
+                    createAgentCubit: ({required agentId}) => agent,
+                    createCalendarCubit: () => calendar,
+                  ),
+                ),
+              ),
             ),
           ),
         ),
@@ -254,8 +276,6 @@ void main() {
         const Stream<ProjectListState>.empty(),
         initialState: const ProjectListState.bridgeDisconnected(hasRegisteredBridges: false),
       );
-      final bridgeControl = _MockBridgeControlCubit();
-      whenListen(bridgeControl, const Stream<BridgeControlState>.empty(), initialState: _bridgeControlState);
       final startup = _MockLocalBridgeStartupCubit();
       whenListen(startup, const Stream<LocalBridgeStartupState>.empty(), initialState: LocalBridgeStartupState.settled);
       final identity = _MockBridgeIdentityCubit();
@@ -264,19 +284,11 @@ void main() {
         const Stream<BridgeIdentityState>.empty(),
         initialState: const BridgeIdentityState.unnamed(),
       );
-      final computers = _MockComputerSwitcherCubit();
-      whenListen(
-        computers,
-        const Stream<ComputerSwitcherState>.empty(),
-        initialState: const ComputerSwitcherState(computers: [], targetId: null, localId: null),
-      );
       await pumpPage(
         tester,
         extraProviders: [
-          BlocProvider<BridgeControlCubit>.value(value: bridgeControl),
           BlocProvider<LocalBridgeStartupCubit>.value(value: startup),
           BlocProvider<BridgeIdentityCubit>.value(value: identity),
-          BlocProvider<ComputerSwitcherCubit>.value(value: computers),
         ],
       );
 
@@ -746,7 +758,7 @@ void main() {
 
     // Its bar starts past the title line's controls, which stay over the page.
     final back = find.bySemanticsLabel("Back");
-    expect(tester.getRect(back).left, greaterThanOrEqualTo(DesktopTitleLineInset.clearance));
+    expect(tester.getRect(back).left, greaterThanOrEqualTo(DesktopTitleLineInset.clearanceOf(tester.element(back))));
     expect(tester.getRect(find.text("SEO")).left, greaterThan(tester.getRect(back).right));
 
     // Its Work tab's pull requests open their card there too.

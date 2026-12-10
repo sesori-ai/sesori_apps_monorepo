@@ -1,3 +1,5 @@
+import "dart:math" as math;
+
 import "package:flutter/foundation.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:material_ui/material_ui.dart";
@@ -25,8 +27,15 @@ class const DesktopTitleLineInset({super.key, required final Widget child}) exte
   /// Where the controls start: past the traffic lights on macOS.
   static double get controlsStart => defaultTargetPlatform == TargetPlatform.macOS ? 84 : 6;
 
-  /// What a page's top-start corner keeps clear: the controls and a gap after them.
-  static double get clearance => controlsStart + DesktopTitleLineControls.count * (buttonSize + _gap);
+  /// What a page's top-start corner keeps clear: the controls, as wide as the
+  /// computer's name makes them, and a gap after them. Needs the
+  /// [DesktopTitleLineScope] the cockpit puts above its pages.
+  static double clearanceOf(BuildContext context) =>
+      controlsStart +
+      _ComputerButton.width(nameWidth: _TitleLineExtent.of(context).nameWidth) +
+      _gap +
+      buttonSize +
+      _gap;
 
   /// Starts [child] past the traffic lights, for a route over the whole
   /// window, which the title line's controls never cover.
@@ -37,22 +46,87 @@ class const DesktopTitleLineInset({super.key, required final Widget child}) exte
 
   /// Starts the leading button of a [PregoTopNavigation] in [child] past the
   /// title line's controls, for a phone-style page pushed inside the cockpit.
-  static Widget clearPregoBar({required Widget child}) => PregoTopNavigationShellLeading(
-    // The bar already pads its leading by PregoSpacing.xl.
-    leading: SizedBox(width: clearance - PregoSpacing.xl),
-    child: child,
+  static Widget clearPregoBar({required Widget child}) => Builder(
+    builder: (context) => PregoTopNavigationShellLeading(
+      // The bar already pads its leading by PregoSpacing.xl.
+      leading: SizedBox(width: clearanceOf(context) - PregoSpacing.xl),
+      child: child,
+    ),
   );
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: EdgeInsetsDirectional.only(start: clearance),
+    padding: EdgeInsetsDirectional.only(start: clearanceOf(context)),
     child: child,
   );
 }
 
+/// The computer the title line shows, and how wide its name is drawn there,
+/// for the controls and for the pages that keep clear of them. The cockpit puts
+/// it above both.
+class const DesktopTitleLineScope({super.key, required final Widget child}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final computer = _titleLineComputer(context);
+    return _TitleLineExtent(
+      computer: computer,
+      nameWidth: _ComputerButton.nameWidth(context: context, name: computer.name),
+      child: child,
+    );
+  }
+}
+
+class const _TitleLineExtent({
+  required final _TitleLineComputer computer,
+
+  /// The name's drawn width, at most [_ComputerButton.maxNameWidth].
+  required final double nameWidth,
+  required super.child,
+}) extends InheritedWidget {
+  static _TitleLineExtent of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_TitleLineExtent>() ??
+      (throw FlutterError("The desktop title line needs a DesktopTitleLineScope above it."));
+
+  @override
+  bool updateShouldNotify(_TitleLineExtent oldWidget) =>
+      computer != oldWidget.computer || nameWidth != oldWidget.nameWidth;
+}
+
+/// The computer the app works on, as the title line shows it.
+typedef _TitleLineComputer = ({String name, IconData icon, Color dot, String statusLabel});
+
+_TitleLineComputer _titleLineComputer(BuildContext context) {
+  final colors = context.prego.colors;
+  final loc = context.loc;
+  final bridge = context.watch<BridgeControlCubit>().state;
+  final computers = context.watch<ComputerSwitcherCubit>().state;
+  final current = computers.computers.where((computer) => computer.id == computers.currentId).firstOrNull;
+  return switch ((computers.viewsAnotherComputer, current)) {
+    (false, _) => (
+      name: loc.desktopSettingsThisComputer,
+      icon: TablerLight.device_laptop,
+      dot: desktopBridgeStatusColor(colors: colors, state: bridge),
+      statusLabel: bridge.statusLabel,
+    ),
+    (true, final BridgeSummary current) => (
+      name: current.name,
+      icon: ComputerMenu.platformIcon(platform: current.platform),
+      dot: ComputerMenu.presenceStatus(computer: current).dotColor(colors: colors),
+      statusLabel: ComputerMenu.presenceLabel(context: context, computer: current),
+    ),
+    // Another computer, until the account's list names it.
+    (true, null) => (
+      name: loc.computersTitle,
+      icon: TablerLight.device_laptop,
+      dot: colors.textDisabled,
+      statusLabel: loc.computerMenuSwitchHint,
+    ),
+  };
+}
+
 /// The cockpit's controls on the title line, after the traffic lights on macOS:
 /// the computer the app works on, with its status, and Settings. They stay put
-/// on every page.
+/// on every page. Needs a [DesktopTitleLineScope] above it.
 class const DesktopTitleLineControls({
   super.key,
   required final ComputerSwitchCallback onSwitchComputer,
@@ -62,9 +136,6 @@ class const DesktopTitleLineControls({
   required final VoidCallback onOpenBridgeSettings,
   required final VoidCallback onOpenSettings,
 }) extends StatelessWidget {
-  /// How many controls sit on the line, which [DesktopTitleLineInset] keeps clear.
-  static const int count = 2;
-
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
@@ -76,8 +147,8 @@ class const DesktopTitleLineControls({
         mainAxisSize: MainAxisSize.min,
         spacing: DesktopTitleLineInset._gap,
         children: [
-          SizedBox.square(
-            dimension: size,
+          SizedBox(
+            height: size,
             child: _ComputerButton(
               onSwitchComputer: onSwitchComputer,
               onManageComputers: onManageComputers,
@@ -103,84 +174,116 @@ class const DesktopTitleLineControls({
   }
 }
 
-/// The computer the app works on, as its glyph with a status dot; its name and
-/// status are in the tooltip. It opens the menu to switch computers above this
-/// computer's own bridge controls. The menu lists no computers while this one
-/// is the account's only one.
+/// The computer the app works on, as its glyph with a status dot and its name,
+/// cut short with an ellipsis on a narrow window; the tooltip adds its status.
+/// It opens the menu to switch computers above this computer's own bridge
+/// controls. The menu lists no computers while this one is the account's only one.
 class const _ComputerButton({
   required final ComputerSwitchCallback onSwitchComputer,
   required final VoidCallback onManageComputers,
   required final VoidCallback onOpenBridgeSettings,
 }) extends StatelessWidget {
   static const Duration _statusFade = Duration(milliseconds: 220);
+  static const double _iconSize = 16;
+
+  /// Puts the glyph where a square title-line button would centre it.
+  static const double _startPadding = (DesktopTitleLineInset.buttonSize - _iconSize) / 2;
+  static const double _nameGap = PregoSpacing.sm;
+  static const double _endPadding = PregoSpacing.sm;
+
+  /// The button's width around a name drawn [nameWidth] wide.
+  static double width({required double nameWidth}) => _startPadding + _iconSize + _nameGap + nameWidth + _endPadding;
+
+  /// The widest the name gets in a window [windowWidth] wide: room for a short
+  /// name such as "This computer" at the narrowest window, more as it grows.
+  static double maxNameWidth({required double windowWidth}) => (windowWidth * 0.16).clamp(100, 200);
+
+  static TextStyle _nameStyle(BuildContext context) =>
+      context.prego.textTheme.textSm.medium.copyWith(color: context.prego.colors.textSecondary);
+
+  /// How wide [name] is drawn: its own width, capped by [maxNameWidth]. The
+  /// pages' clearance follows it before the button is laid out, so it is
+  /// measured here rather than read back from layout.
+  static double nameWidth({required BuildContext context, required String name}) {
+    final painter = TextPainter(
+      text: TextSpan(text: name, style: DefaultTextStyle.of(context).style.merge(_nameStyle(context))),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final width = painter.width.ceilToDouble();
+    painter.dispose();
+    return math.min(width, maxNameWidth(windowWidth: MediaQuery.sizeOf(context).width));
+  }
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.prego.colors;
-    final loc = context.loc;
-    final bridge = context.watch<BridgeControlCubit>().state;
+    final extent = _TitleLineExtent.of(context);
+    final (:name, :icon, :dot, :statusLabel) = extent.computer;
     final computers = context.watch<ComputerSwitcherCubit>().state;
     final remote = computers.viewsAnotherComputer;
-    final current = computers.computers.where((computer) => computer.id == computers.currentId).firstOrNull;
-    final (:name, :icon, :dot, :statusLabel) = switch ((remote, current)) {
-      (false, _) => (
-        name: loc.desktopSettingsThisComputer,
-        icon: TablerLight.device_laptop,
-        dot: desktopBridgeStatusColor(colors: colors, state: bridge),
-        statusLabel: bridge.statusLabel,
-      ),
-      (true, final BridgeSummary current) => (
-        name: current.name,
-        icon: ComputerMenu.platformIcon(platform: current.platform),
-        dot: ComputerMenu.presenceStatus(computer: current).dotColor(colors: colors),
-        statusLabel: ComputerMenu.presenceLabel(context: context, computer: current),
-      ),
-      // Another computer, until the account's list names it.
-      (true, null) => (
-        name: loc.computersTitle,
-        icon: TablerLight.device_laptop,
-        dot: colors.textDisabled,
-        statusLabel: loc.computerMenuSwitchHint,
-      ),
-    };
     final description = "$name, $statusLabel";
     return PregoAnchorMenu(
       flat: true,
       menuWidth: 264,
-      triggerBuilder: (context, toggle) => Tooltip(
-        message: description,
-        excludeFromSemantics: true,
-        child: Semantics(
-          button: true,
-          label: description,
-          onTap: toggle,
-          excludeSemantics: true,
-          child: IconButton(
-            key: const Key("desktop-title-computer"),
-            padding: EdgeInsets.zero,
-            onPressed: toggle,
-            icon: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Icon(icon, size: 16),
-                PositionedDirectional(
-                  end: -2,
-                  bottom: -2,
-                  // Keyed so a change of colour crossfades.
-                  child: AnimatedSwitcher(
-                    duration: context.isReducedMotion ? Duration.zero : _statusFade,
-                    child: DecoratedBox(
-                      key: ValueKey(dot),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: dot,
-                        border: Border.all(color: Theme.of(context).scaffoldBackgroundColor, width: 1.5),
-                      ),
-                      child: const SizedBox.square(dimension: 8),
+      triggerBuilder: (context, toggle) => SelectionContainer.disabled(
+        child: Tooltip(
+          message: description,
+          excludeFromSemantics: true,
+          child: Semantics(
+            button: true,
+            label: description,
+            onTap: toggle,
+            excludeSemantics: true,
+            child: InkWell(
+              key: const Key("desktop-title-computer"),
+              mouseCursor: WidgetStateMouseCursor.clickable,
+              onTap: toggle,
+              borderRadius: BorderRadius.circular(PregoRadius.sm),
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(start: _startPadding, end: _endPadding),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: _nameGap,
+                  children: [
+                    Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Icon(icon, size: _iconSize),
+                        PositionedDirectional(
+                          end: -2,
+                          bottom: -2,
+                          // Keyed so a change of colour crossfades.
+                          child: AnimatedSwitcher(
+                            duration: context.isReducedMotion ? Duration.zero : _statusFade,
+                            child: DecoratedBox(
+                              key: ValueKey(dot),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: dot,
+                                border: Border.all(color: Theme.of(context).scaffoldBackgroundColor, width: 1.5),
+                              ),
+                              child: const SizedBox.square(dimension: 8),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
+                    // Exactly as wide as the pages' clearance counts it.
+                    SizedBox(
+                      width: extent.nameWidth,
+                      child: Text(
+                        name,
+                        key: const Key("desktop-title-computer-name"),
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.ellipsis,
+                        style: _nameStyle(context),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),

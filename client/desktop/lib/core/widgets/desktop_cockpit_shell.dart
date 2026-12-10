@@ -131,35 +131,40 @@ class const DesktopCockpitShell({
             child: RepositoryProvider(
               create: (_) => DesktopTrailingPanelCover(),
               dispose: (cover) => cover.dispose(),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  child,
-                  const Positioned.fill(child: DesktopConnectionPillSlot()),
-                  // The title line's corner, which pages keep clear, zooms the window on a
-                  // double-click as a title bar does. Below the controls, so it only gets
-                  // the presses that miss them and never delays a button's tap.
-                  if (windowHost != null)
-                    PositionedDirectional(
-                      top: 0,
-                      start: 0,
-                      width: DesktopTitleLineInset.clearance,
-                      height: PregoTopNavigation.barHeight,
-                      child: DesktopWindowDragArea(
-                        key: const Key("desktop-title-zoom-strip"),
-                        windowHost: windowHost,
-                        height: PregoTopNavigation.barHeight,
-                        zoomOnDoubleClick: true,
-                        child: const SizedBox.expand(),
+              // Measures the title line's controls for the pages that keep clear of them.
+              child: DesktopTitleLineScope(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    child,
+                    const Positioned.fill(child: DesktopConnectionPillSlot()),
+                    // The title line's corner, which pages keep clear, zooms the window on a
+                    // double-click as a title bar does. Below the controls, so it only gets
+                    // the presses that miss them and never delays a button's tap.
+                    if (windowHost != null)
+                      Builder(
+                        builder: (context) => PositionedDirectional(
+                          top: 0,
+                          start: 0,
+                          width: DesktopTitleLineInset.clearanceOf(context),
+                          height: PregoTopNavigation.barHeight,
+                          child: DesktopWindowDragArea(
+                            key: const Key("desktop-title-zoom-strip"),
+                            windowHost: windowHost,
+                            height: PregoTopNavigation.barHeight,
+                            zoomOnDoubleClick: true,
+                            child: const SizedBox.expand(),
+                          ),
+                        ),
                       ),
+                    DesktopTitleLineControls(
+                      onSwitchComputer: switchComputer,
+                      onManageComputers: onManageComputers,
+                      onOpenBridgeSettings: onOpenBridgeSettings,
+                      onOpenSettings: onOpenSettings,
                     ),
-                  DesktopTitleLineControls(
-                    onSwitchComputer: switchComputer,
-                    onManageComputers: onManageComputers,
-                    onOpenBridgeSettings: onOpenBridgeSettings,
-                    onOpenSettings: onOpenSettings,
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
