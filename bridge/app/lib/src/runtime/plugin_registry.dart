@@ -5,7 +5,8 @@ import "package:copilot_plugin/copilot_plugin.dart" show CopilotPluginDescriptor
 import "package:cursor_plugin/cursor_plugin.dart" show CursorPluginDescriptor;
 import "package:deepseek_plugin/deepseek_plugin.dart" show DeepSeekPluginDescriptor;
 import "package:grok_plugin/grok_plugin.dart" show GrokPluginDescriptor;
-import "package:hermes_plugin/hermes_plugin.dart" show HermesPluginDescriptor, hermesProcessEnvironment;
+import "package:hermes_plugin/hermes_plugin.dart"
+    show HermesPluginDescriptor, HermesProbedVersion, hermesProcessEnvironment;
 import "package:omp_plugin/omp_plugin.dart" show OmpPluginDescriptor;
 import "package:opencode_plugin/opencode_plugin.dart" show OpenCodePluginDescriptor;
 import "package:pi_plugin/pi_plugin.dart" show PiPluginDescriptor;
@@ -29,7 +30,7 @@ List<BridgePluginDescriptor> bridgePlugins({required Map<String, String> Functio
       CopilotPluginDescriptor.production(),
       const CursorPluginDescriptor(),
       const ClaudePluginDescriptor(),
-      HermesPluginDescriptor(profileEnvironment: hermesEnvironment),
+      HermesPluginDescriptor(profileEnvironment: hermesEnvironment, probed: HermesProbedVersion()),
       PiPluginDescriptor.production(),
       OmpPluginDescriptor.production(),
       const DeepSeekPluginDescriptor(),

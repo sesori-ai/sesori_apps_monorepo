@@ -31,11 +31,15 @@ Map<String, String> hermesProcessEnvironment() => io.Platform.environment;
 /// configured model/provider, and on [start] spawns the agent through the
 /// [PluginHost] process seam and returns an [AcpBridgePlugin].
 ///
-// ignore: prefer_const_constructors_in_immutables, it keeps the last probed Hermes version for the dormant harness list
-class HermesPluginDescriptor({
+class const HermesPluginDescriptor({
   /// The environment `hermes acp` starts with, read while Hermes is not
   /// running to find its active profile.
   required final Map<String, String> Function() _profileEnvironment,
+
+  /// The Hermes version the last `acp --version` probe found. The bridge
+  /// probes every enabled plugin at startup, and again at each setup check
+  /// and start.
+  required final HermesProbedVersion _probed,
 }) extends BridgePluginDescriptor {
   static const Duration _connectBudget = Duration(seconds: 15);
   static const Duration _versionProbeTimeout = Duration(seconds: 10);
@@ -116,11 +120,6 @@ class HermesPluginDescriptor({
 
   @override
   bool get namesCommandInvocations => true;
-
-  /// The Hermes version the last `acp --version` probe found, or null when
-  /// none has found a usable one. The bridge probes every enabled plugin at
-  /// startup, and again at each setup check and start.
-  final _ProbedHermesVersion _probed = _ProbedHermesVersion();
 
   /// While Hermes is not running, the last probed version and the active
   /// profile decide, as [HermesSesoriToolsGate] does once it runs: an
@@ -567,13 +566,14 @@ class HermesPluginDescriptor({
 /// Outcome of the Hermes availability probe. Only [_HermesRuntimeReady]
 /// carries the selected runtime version, so a version can never accompany a
 /// rejected or unresolved runtime.
-sealed class const _HermesRuntimeProbe();
-
-/// Holds [HermesPluginDescriptor]'s last probed version: descriptors are
-/// immutable declarations, so the one thing it learns lives here.
-final class _ProbedHermesVersion() {
+/// Holds [HermesPluginDescriptor]'s last probed version, or null when no
+/// probe has found a usable one: descriptors are immutable declarations, so
+/// the one thing it learns lives here. Give each descriptor its own.
+final class HermesProbedVersion() {
   SemanticVersion? version;
 }
+
+sealed class const _HermesRuntimeProbe();
 
 final class const _HermesRuntimeReady({required final SemanticVersion version}) extends _HermesRuntimeProbe;
 

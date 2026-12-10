@@ -10,7 +10,7 @@ import "package:test/test.dart";
 /// No Hermes profile: the descriptor tests never read a real `~/.hermes`.
 Map<String, String> _noProfileEnvironment() => const {"HOME": "/nonexistent/hermes-descriptor-test-home"};
 
-final _descriptor = HermesPluginDescriptor(profileEnvironment: _noProfileEnvironment);
+final _descriptor = HermesPluginDescriptor(profileEnvironment: _noProfileEnvironment, probed: HermesProbedVersion());
 
 Map<String, String> _environmentWithHermesShim() {
   final pathDirectory = Directory.systemTemp.createTempSync("hermes-path-shim");
@@ -718,7 +718,7 @@ void main() {
 
       test("while Hermes is not running, only a probed release that supports them gets on the list", () async {
         final (home: _, :environment) = _emptyHomeAt();
-        final descriptor = HermesPluginDescriptor(profileEnvironment: () => environment);
+        final descriptor = HermesPluginDescriptor(profileEnvironment: () => environment, probed: HermesProbedVersion());
         expect(descriptor.injectsSesoriTools, isFalse, reason: "an unprobed install has no known version");
 
         await probe(descriptor: descriptor, version: "0.22.2");
@@ -730,7 +730,7 @@ void main() {
 
       test("while Hermes is not running, a profile with its own MCP servers keeps it off the list", () async {
         final (:home, :environment) = _emptyHomeAt();
-        final descriptor = HermesPluginDescriptor(profileEnvironment: () => environment);
+        final descriptor = HermesPluginDescriptor(profileEnvironment: () => environment, probed: HermesProbedVersion());
         await probe(descriptor: descriptor, version: "1.0.0");
         expect(descriptor.injectsSesoriTools, isTrue);
 
