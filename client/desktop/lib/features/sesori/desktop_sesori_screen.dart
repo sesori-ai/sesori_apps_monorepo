@@ -237,41 +237,45 @@ class const DesktopSesoriView({
             },
             child: Column(
               children: [
-                // The toolbar stays while the page under it changes; only what it
-                // shows fades.
-                _SesoriToolbar(
-                  title: switcher(
-                    child: switch (chatState) {
-                      SesoriHomeChat(:final profile) => _ProfileSwitcher(
-                        key: const ValueKey("profile"),
-                        profile: profile,
-                        onNewProfile: onNewProfile,
-                      ),
-                      null => const _PlainTitle(key: ValueKey("plain")),
-                    },
-                  ),
-                  trailing: switcher(
-                    child: switch (chatState) {
-                      SesoriHomeChat(:final counts) => _PanelToggle(
-                        key: const ValueKey("toggle"),
-                        autoHidden: autoHidden,
-                        waiting: switch (counts) {
-                          final counts? => counts.questions + counts.todos > 0,
-                          null => false,
-                        },
-                        onPressed: togglePanel,
-                      ),
-                      null => const SizedBox.shrink(),
-                    },
-                  ),
-                ),
                 Expanded(
-                  child: AnimatedSwitcher(
-                    duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 300),
-                    switchInCurve: Curves.easeOutCubic,
-                    switchOutCurve: Curves.easeInCubic,
-                    transitionBuilder: (child, animation) => FadeTransition(opacity: animation, child: child),
-                    child: body,
+                  // The page scrolls under the toolbar, which fades it out there.
+                  // The toolbar stays while the page under it changes; only what it
+                  // shows fades.
+                  child: PregoTopBarOverlay(
+                    fadeColor: Theme.of(context).scaffoldBackgroundColor,
+                    bar: _SesoriToolbar(
+                      title: switcher(
+                        child: switch (chatState) {
+                          SesoriHomeChat(:final profile) => _ProfileSwitcher(
+                            key: const ValueKey("profile"),
+                            profile: profile,
+                            onNewProfile: onNewProfile,
+                          ),
+                          null => const _PlainTitle(key: ValueKey("plain")),
+                        },
+                      ),
+                      trailing: switcher(
+                        child: switch (chatState) {
+                          SesoriHomeChat(:final counts) => _PanelToggle(
+                            key: const ValueKey("toggle"),
+                            autoHidden: autoHidden,
+                            waiting: switch (counts) {
+                              final counts? => counts.questions + counts.todos > 0,
+                              null => false,
+                            },
+                            onPressed: togglePanel,
+                          ),
+                          null => const SizedBox.shrink(),
+                        },
+                      ),
+                    ),
+                    child: AnimatedSwitcher(
+                      duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 300),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
+                      transitionBuilder: (child, animation) => FadeTransition(opacity: animation, child: child),
+                      child: body,
+                    ),
                   ),
                 ),
                 // Docked under the page rather than over it, so it never covers
@@ -650,26 +654,32 @@ class _PanelLayoutState() extends State<_PanelLayout> {
     const reach = _PanelLayout.handleReach;
     final extent = width + reach;
     final towardEnd = Directionality.of(context) == TextDirection.rtl ? -1.0 : 1.0;
-    final panel = SizedBox(
-      width: extent,
-      child: Stack(
-        children: [
-          PositionedDirectional(
-            end: 0,
-            top: 0,
-            bottom: 0,
-            width: width,
-            child: DecoratedBox(
-              key: const Key("desktop-sesori-panel"),
-              position: DecorationPosition.foreground,
-              decoration: BoxDecoration(
-                border: BorderDirectional(start: BorderSide(color: prego.colors.borderSecondary)),
+    // The chat scrolls under the window's toolbar; the panel starts below it.
+    final panel = SafeArea(
+      left: false,
+      right: false,
+      bottom: false,
+      child: SizedBox(
+        width: extent,
+        child: Stack(
+          children: [
+            PositionedDirectional(
+              end: 0,
+              top: 0,
+              bottom: 0,
+              width: width,
+              child: DecoratedBox(
+                key: const Key("desktop-sesori-panel"),
+                position: DecorationPosition.foreground,
+                decoration: BoxDecoration(
+                  border: BorderDirectional(start: BorderSide(color: prego.colors.borderSecondary)),
+                ),
+                child: Material(color: prego.colors.pointerPanelFill, child: widget.panel),
               ),
-              child: Material(color: prego.colors.pointerPanelFill, child: widget.panel),
             ),
-          ),
-          PositionedDirectional(start: 0.5, top: 0, bottom: 0, width: reach * 2, child: widget.resizeHandle),
-        ],
+            PositionedDirectional(start: 0.5, top: 0, bottom: 0, width: reach * 2, child: widget.resizeHandle),
+          ],
+        ),
       ),
     );
     return Stack(
@@ -903,36 +913,36 @@ class const DesktopSesoriNewProfileScreen({
     child: Builder(
       builder: (context) => Material(
         color: Theme.of(context).scaffoldBackgroundColor,
-        child: Column(
-          children: [
-            DesktopPageToolbar(
-              breadcrumb: (label: sesoriName, onPressed: onBack),
-              status: null,
-              title: context.loc.sesoriNewProfile,
-              titleDetail: null,
-              subtitle: null,
-              keptSuffix: null,
-              actions: const [],
-            ),
-            Expanded(
-              child: CustomScrollView(
-                slivers: [
-                  SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: SesoriNewProfileView(
-                      onOpenHarnessSettings: () async {
-                        final cubit = context.read<SesoriNewProfileCubit>();
-                        await onOpenHarnessSettings();
-                        // A harness set up there becomes one the profile can use.
-                        if (!cubit.isClosed) await cubit.refresh();
-                      },
-                      onAdded: onBack,
-                    ),
+        // The page scrolls under its toolbar, which fades it out there.
+        child: PregoTopBarOverlay(
+          fadeColor: Theme.of(context).scaffoldBackgroundColor,
+          bar: DesktopPageToolbar(
+            breadcrumb: (label: sesoriName, onPressed: onBack),
+            status: null,
+            title: context.loc.sesoriNewProfile,
+            titleDetail: null,
+            subtitle: null,
+            keptSuffix: null,
+            actions: const [],
+          ),
+          child: CustomScrollView(
+            slivers: [
+              SliverSafeArea(
+                sliver: SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: SesoriNewProfileView(
+                    onOpenHarnessSettings: () async {
+                      final cubit = context.read<SesoriNewProfileCubit>();
+                      await onOpenHarnessSettings();
+                      // A harness set up there becomes one the profile can use.
+                      if (!cubit.isClosed) await cubit.refresh();
+                    },
+                    onAdded: onBack,
                   ),
-                ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     ),
