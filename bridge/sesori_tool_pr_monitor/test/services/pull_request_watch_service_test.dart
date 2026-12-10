@@ -1216,6 +1216,19 @@ void main() {
       expect(h.actions.calls, ["remove label", "add label", "merge head-2"]);
     });
 
+    test("an unmark with a ready-label retry pending and auto-merge on neither labels nor merges", () async {
+      await h.watch(sessionId: "s1", autoMerge: true);
+      h.actions.labelFailure = const GhCliCommandFailedException(exitCode: 1, httpStatus: 403, detail: "forbidden");
+      await settle(snapshot: passing);
+      expect(h.actions.calls, ["add label"], reason: "the failed add is pending a retry");
+
+      h.actions.labelFailure = null;
+      await h.service.setReady(sessionId: "s1", target: target, ready: false);
+      await h.poll();
+      await h.poll(after: const Duration(minutes: 2));
+      expect(h.actions.calls, ["add label", "remove label"]);
+    });
+
     test("mark_pr_ready ends the hold an unmark started", () async {
       await h.watch(sessionId: "s1");
       await h.service.setReady(sessionId: "s1", target: target, ready: false);

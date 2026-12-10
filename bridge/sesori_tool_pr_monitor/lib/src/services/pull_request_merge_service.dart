@@ -214,11 +214,13 @@ class PullRequestMergeService({
 
   /// `mark_pr_ready` or `unmark_pr_ready` on a watched PR. It accepts the
   /// current state as it is, and with [autoMerge] a mark merges at the last
-  /// polled head. An unmark holds readiness until a new head or the next
-  /// mark. A failed label change throws.
+  /// polled head. An unmark holds readiness at [liveHeadSha], the head
+  /// GitHub shows now, until a new head or the next mark. A failed label
+  /// change throws.
   Future<({PullRequestMergeStep step, PullRequestReadyChange change})> setReady({
     required PullRequestTarget target,
     required PullRequestSnapshot snapshot,
+    required String liveHeadSha,
     required bool ready,
     required bool autoMerge,
     required PullRequestMergeState state,
@@ -229,7 +231,7 @@ class PullRequestMergeService({
       mergeAttempt: null,
       resetPending: false,
       restoreAfterReport: false,
-      heldAtHead: ready ? null : snapshot.headSha,
+      heldAtHead: ready ? null : liveHeadSha,
     );
     if (ready) {
       final attempt = autoMerge ? await _merge(target: target, snapshot: changed) : null;

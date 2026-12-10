@@ -408,11 +408,15 @@ class PullRequestWatchService({
       runtime: runtime,
       operation: () async {
         if (runtime.watches.isEmpty) return await _merges.setStandaloneReady(target: target, ready: ready);
+        final current = await _currentSnapshot(runtime: runtime);
         final result = await _merges.setReady(
           target: target,
+          snapshot: current,
           // An unmark holds readiness at the head GitHub shows now, not at a
-          // head pushed over since the last poll.
-          snapshot: ready ? await _currentSnapshot(runtime: runtime) : await _freshSnapshot(runtime: runtime),
+          // head pushed over since the last poll. Only the head is read: the
+          // next poll applies everything else, so no readiness automation
+          // runs before the label comes off.
+          liveHeadSha: ready ? current.headSha : (await _fetch(runtime: runtime)).headSha,
           ready: ready,
           autoMerge: _autoMerge(runtime: runtime),
           state: runtime.merge,
@@ -788,18 +792,19 @@ class PullRequestWatchService({
 
   /// The last poll, or a fresh one after a restart.
   Future<PullRequestSnapshot> _currentSnapshot({required _PullRequestRuntime runtime}) async =>
-      runtime.snapshot ?? await _freshSnapshot(runtime: runtime);
+      runtime.snapshot ??
+      await _applySnapshot(
+        runtime: runtime,
+        snapshot: await _fetch(runtime: runtime),
+      );
 
-  /// The PR as GitHub shows it now, applied like a poll.
-  Future<PullRequestSnapshot> _freshSnapshot({required _PullRequestRuntime runtime}) async => await _applySnapshot(
-    runtime: runtime,
-    snapshot: await _snapshots.fetchSnapshot(
-      target: runtime.target,
-      selfLogin: await _actions.selfLogin(),
-      replyLogins: _config.replyLogins,
-      ignoredChecks: _config.ignoredChecks,
-      requiredReviewers: _requiredReviewers(runtime: runtime),
-    ),
+  /// The PR as GitHub shows it now, not yet applied.
+  Future<PullRequestSnapshot> _fetch({required _PullRequestRuntime runtime}) async => await _snapshots.fetchSnapshot(
+    target: runtime.target,
+    selfLogin: await _actions.selfLogin(),
+    replyLogins: _config.replyLogins,
+    ignoredChecks: _config.ignoredChecks,
+    requiredReviewers: _requiredReviewers(runtime: runtime),
   );
 
   /// Updates the PR's activity clock and readiness from [snapshot] (spec
