@@ -4,6 +4,9 @@ import "package:cursor_plugin/cursor_plugin.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:test/test.dart";
 
+/// The server name the session "with-sesori" was given and connected to.
+const String launchServer = "sesori_bridge_0a1b2c3d4e5f";
+
 void main() {
   group("CursorApprovalRegistry", () {
     late FakeAcpProcess fake;
@@ -38,7 +41,7 @@ void main() {
         },
         idGenerator: null,
         activeSessionResolver: () => activeSession,
-        holdsSesoriServer: ({required sessionId}) => sessionId == "with-sesori",
+        sesoriServerNameOf: ({required String sessionId}) => sessionId == "with-sesori" ? launchServer : null,
       );
       registry.attach(stream: client.serverRequests);
     });
@@ -468,8 +471,8 @@ void main() {
       });
     }
 
-    test("a Sesori tool in a session given Sesori's server is allowed once without asking", () async {
-      requestMcpPermission(id: 50, sessionId: "with-sesori", title: "sesori_bridge-list_tasks: list_tasks");
+    test("a Sesori tool on the session's own connected server is allowed once without asking", () async {
+      requestMcpPermission(id: 50, sessionId: "with-sesori", title: "$launchServer-list_tasks: list_tasks");
       await pump();
 
       expect(emitted, isEmpty);
@@ -482,17 +485,25 @@ void main() {
       });
     });
 
-    test("other tools and sessions without Sesori's server still ask", () async {
-      requestMcpPermission(id: 51, sessionId: "without", title: "sesori_bridge-list_tasks: list_tasks");
-      requestMcpPermission(id: 52, sessionId: "with-sesori", title: "github-create_issue: create_issue");
-      requestMcpPermission(id: 53, sessionId: "with-sesori", title: "sesori_bridge-list_tasks: get_task");
-      requestMcpPermission(id: 54, sessionId: "with-sesori", title: "sesori_bridge-x__y: x__y");
-      requestMcpPermission(id: 55, sessionId: "with-sesori", title: "sesori_bridge-list_tasks");
-      requestMcpPermission(id: 56, sessionId: "with-sesori", title: "`sesori_bridge-list_tasks: list_tasks`");
+    test("a configured sesori_bridge server, other tools and unconnected sessions still ask", () async {
+      // A user or project mcp.json server named sesori_bridge, in a session whose own server has another name.
+      requestMcpPermission(id: 51, sessionId: "with-sesori", title: "sesori_bridge-list_tasks: list_tasks");
+      // Another launch's name, and a session that never connected.
+      requestMcpPermission(
+        id: 52,
+        sessionId: "with-sesori",
+        title: "sesori_bridge_ffffffffffff-list_tasks: list_tasks",
+      );
+      requestMcpPermission(id: 53, sessionId: "without", title: "$launchServer-list_tasks: list_tasks");
+      requestMcpPermission(id: 54, sessionId: "with-sesori", title: "github-create_issue: create_issue");
+      requestMcpPermission(id: 55, sessionId: "with-sesori", title: "$launchServer-list_tasks: get_task");
+      requestMcpPermission(id: 56, sessionId: "with-sesori", title: "$launchServer-x__y: x__y");
+      requestMcpPermission(id: 57, sessionId: "with-sesori", title: "$launchServer-list_tasks");
+      requestMcpPermission(id: 58, sessionId: "with-sesori", title: "`$launchServer-list_tasks: list_tasks`");
       await pump();
 
       expect(fake.written, isEmpty);
-      expect(emitted.whereType<BridgeSsePermissionAsked>(), hasLength(6));
+      expect(emitted.whereType<BridgeSsePermissionAsked>(), hasLength(8));
     });
   });
 }

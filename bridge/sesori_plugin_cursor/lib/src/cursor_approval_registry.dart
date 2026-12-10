@@ -21,20 +21,21 @@ import "api/models/cursor_mcp_tool_dto.dart";
 /// bridge already asks before any change, so this registry allows those calls
 /// once without asking again.
 ///
-/// Cursor's request carries no structured server field, so the match is on its
-/// generated title `sesori_bridge-<tool>: <tool>`, re-checked on each runtime
-/// bump. The title cannot tell Sesori's server from a user or project
-/// `mcp.json` server of the same name. Cursor overlays the session's server on
-/// such a one only when it loads, and a failed load keeps the configured one,
-/// so the call is allowed only once Sesori's server answered the session's
-/// current launch (`holdsSesoriServer`); otherwise the user is asked.
+/// Cursor's request carries no structured server field: the match is on its
+/// generated title `<server>-<tool>: <tool>`, re-checked on each runtime bump.
+/// The plugin gives Sesori's server a random name per launch
+/// (`CursorMcpProtocol.launchServerName`), so only a call to the session's
+/// own server can carry it; a `sesori_bridge` server from a user or project
+/// `mcp.json` never matches. The harness must also have connected with that
+/// launch (`AcpPlugin.connectedSesoriServerName`); otherwise the user is
+/// asked.
 class CursorApprovalRegistry({
   required AcpStdioClient client,
   required super.emit,
   required final void Function(AcpNotification notification) _onFireAndForgetNotification,
   required super.idGenerator,
   required super.activeSessionResolver,
-  required final bool Function({required String sessionId}) _holdsSesoriServer,
+  required final String? Function({required String sessionId}) _sesoriServerNameOf,
 }) extends AcpApprovalRegistry {
   this
     : super(
@@ -52,9 +53,10 @@ class CursorApprovalRegistry({
       Log.w("[cursor] permission request could not be parsed; asking the user", error, stackTrace);
       return false;
     }
+    final serverName = _sesoriServerNameOf(sessionId: sessionId);
     return title != null &&
-        CursorMcpProtocol.sesoriToolOfPermissionTitle(title: title) != null &&
-        _holdsSesoriServer(sessionId: sessionId);
+        serverName != null &&
+        CursorMcpProtocol.sesoriToolOfPermissionTitle(title: title, serverName: serverName) != null;
   }
 
   @override

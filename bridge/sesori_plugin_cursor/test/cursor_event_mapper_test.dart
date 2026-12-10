@@ -106,6 +106,9 @@ void main() {
         for (final (rawInput, expected) in <(Object?, String?)>[
           ({"providerIdentifier": "sesori_bridge", "toolName": "message_agent"}, "message_agent"),
           ({"providerIdentifier": "github", "toolName": "list_tasks"}, null),
+          ({"providerIdentifier": "sesori_bridge_0a1b2c3d4e5f", "toolName": "list_tasks"}, "list_tasks"),
+          ({"providerIdentifier": "sesori_bridge_xyz", "toolName": "list_tasks"}, null),
+          ({"providerIdentifier": "sesori_bridge_0a1b2c3d4e5f0", "toolName": "list_tasks"}, null),
           ({"providerIdentifier": "sesori_bridge", "toolName": "x__y"}, null),
           ({"providerIdentifier": "sesori_bridge"}, null),
           ({"toolName": "list_tasks"}, null),
