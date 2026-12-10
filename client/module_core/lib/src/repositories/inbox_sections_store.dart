@@ -11,20 +11,27 @@ import "../logging/logging.dart";
 class InboxSectionsStore({required final PersisterRepository _persister}) {
   /// The sections of [profileId]'s inbox on [bridgeId] the user left
   /// unfolded. A section never toggled, or one storage fails to read, is
-  /// folded.
+  /// folded; each is read on its own.
   Future<Set<InboxSettledSection>> readExpanded({required String bridgeId, required String profileId}) async {
+    return {
+      for (final section in InboxSettledSection.values)
+        if (await _isExpanded(bridgeId: bridgeId, profileId: profileId, section: section)) section,
+    };
+  }
+
+  Future<bool> _isExpanded({
+    required String bridgeId,
+    required String profileId,
+    required InboxSettledSection section,
+  }) async {
     try {
-      return {
-        for (final section in InboxSettledSection.values)
-          if (await _persister.readBoolOrDefault(
-            key: InboxSettledExpandedKey(bridgeId: bridgeId, profileId: profileId, section: section),
-            defaultValue: false,
-          ))
-            section,
-      };
+      return await _persister.readBoolOrDefault(
+        key: InboxSettledExpandedKey(bridgeId: bridgeId, profileId: profileId, section: section),
+        defaultValue: false,
+      );
     } on Object catch (error, stackTrace) {
-      logw("Failed to read the unfolded inbox sections", error, stackTrace);
-      return const {};
+      logw("Failed to read an unfolded inbox section", error, stackTrace);
+      return false;
     }
   }
 

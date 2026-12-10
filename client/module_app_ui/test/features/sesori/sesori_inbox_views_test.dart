@@ -1108,8 +1108,9 @@ void main() {
 
     open(inbox: loaded(), todoIds: ["dns"]);
     open(inbox: loaded(), todoIds: ["missing"]);
+    // A settled card's To-do is closed: lists not loaded yet show Closed with its spinner or Retry.
     open(inbox: const InboxState.loading(), todoIds: ["dns"]);
     open(inbox: loaded(), todoIds: ["dns", "missing"]);
-    expect(opened, ["dns", "gone", "list", "closed"]);
+    expect(opened, ["dns", "gone", "closed", "closed"]);
   });
 }

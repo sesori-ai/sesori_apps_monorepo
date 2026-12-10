@@ -39,6 +39,10 @@ class InboxCubit({
   /// Bumped by every load, so only the newest one lands.
   int _loads = 0;
 
+  /// Sections the user folded or unfolded while the shown profile's lists
+  /// still loaded, applied over the stored ones when they land.
+  final Map<InboxSettledSection, bool> _pendingSections = {};
+
   this : super(const InboxState.loading()) {
     _computerSubscription = _profileService.computer.listen(_onComputer);
     _countsSubscription = _inboxRepository.countChanges
@@ -58,10 +62,13 @@ class InboxCubit({
     await _load();
   }
 
-  /// Unfolds or folds [section], and remembers it for the profile shown.
+  /// Unfolds or folds [section], and remembers it for the profile shown. A
+  /// choice made while the lists still load wins over the stored one when
+  /// they land.
   void setExpanded({required InboxSettledSection section, required bool expanded}) {
     final profile = _profile;
     if (profile == null) return;
+    if (state is! InboxLoaded) _pendingSections[section] = expanded;
     _update(
       change: (loaded) => loaded.copyWith(
         expandedSections: {
@@ -83,9 +90,10 @@ class InboxCubit({
 
   /// Loads the next slice of [section]'s settled items, below the ones shown.
   Future<void> showOlder({required InboxSettledSection section}) async {
-    final profileId = _profile?.profileId;
+    final profile = _profile;
     final current = state;
-    if (profileId == null || current is! InboxLoaded) return;
+    if (profile == null || current is! InboxLoaded) return;
+    final profileId = profile.profileId;
     final cursor = switch (_olderOf(loaded: current, section: section)) {
       InboxOlderAvailable(:final cursor) || InboxOlderFailed(:final cursor) => cursor,
       InboxOlderNone() || InboxOlderLoading() => null,
@@ -130,7 +138,8 @@ class InboxCubit({
             logw("Could not load older settled To-dos of Sesori profile $profileId", error);
         }
     }
-    if (isClosed) return;
+    // A slice for a profile or computer no longer shown never lands.
+    if (isClosed || _profile != profile) return;
     _update(
       change: (loaded) {
         // A reload or a profile switch that landed meanwhile decided where
@@ -429,6 +438,7 @@ class InboxCubit({
     };
     if (profile == _profile) return;
     _profile = profile;
+    _pendingSections.clear();
     emit(const InboxState.loading());
     // Without an open profile there is nothing to list, and a load still on
     // its way belongs to the profile that closed.
@@ -448,10 +458,18 @@ class InboxCubit({
         ? null
         : _sectionsStore.readExpanded(bridgeId: profile.bridgeId, profileId: profile.profileId);
     final response = await _inboxRepository.loadInbox(profileId: profile.profileId);
-    final expandedSections = await storedSections;
+    final stored = await storedSections;
     if (isClosed || load != _loads) return;
     switch (response) {
       case SuccessResponse(:final data):
+        final expandedSections = switch (stored) {
+          null => null,
+          final stored => {
+            for (final section in InboxSettledSection.values)
+              if (_pendingSections[section] ?? stored.contains(section)) section,
+          },
+        };
+        _pendingSections.clear();
         emit(_loaded(inbox: data, previous: state, storedSections: expandedSections));
       case ErrorResponse(:final error):
         logw("Could not load the inbox of Sesori profile ${profile.profileId}", error);

@@ -98,11 +98,12 @@ void openSettledInboxTodos({
   required VoidCallback showGone,
 }) {
   if (todoIds case [final todoId]) {
+    // The card names a closed To-do, so lists still loading show Closed.
     return openInboxTodo(
       inbox: inbox,
       todoId: todoId,
       openTodo: openTodo,
-      showTodos: showTodos,
+      showTodos: showClosedTodos,
       showClosedTodos: showClosedTodos,
       showGone: showGone,
     );

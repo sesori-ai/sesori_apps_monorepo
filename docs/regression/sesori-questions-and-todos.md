@@ -59,7 +59,7 @@ to Sesori's chat. On desktop the side panel hosts the same views without their h
   switches. Waiting items are unaffected.
 - Settled rows carry no priority or agent tags and no summary, only the muted title and the outcome tag.
 - An unfolded section that has older items (`olderPages`/`olderTodos` set) ends with "Show older", which loads the
-  next 20 (`GET /inbox/pages/settled` or `GET /inbox/todos/settled` with `before=<cursor>&limit=20`) below the
+  next 20 (`GET /inbox/pages/settled` or `GET /inbox/todos/settled` with `?profile=<id>&before=<cursor>&limit=20`) below the
   shown rows; it spins while loading, reads "Couldn't load older ones. Try again" after a failure, and goes once the
   oldest item is shown.
 - A reload keeps the older rows already shown, with newly settled items on top, and keeps the cursor of the list

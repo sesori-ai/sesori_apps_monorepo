@@ -307,6 +307,19 @@ void main() {
     expect(cubit.state, const InboxState.loading());
   });
 
+  test("an unfold asked for while the lists load wins over the stored fold", () async {
+    final slow = Completer<ApiResponse<SesoriInbox>>();
+    when(() => inboxRepository.loadInbox(profileId: "main")).thenAnswer((_) => slow.future);
+    final cubit = createCubit();
+    await pumpEventQueue();
+
+    cubit.setExpanded(section: InboxSettledSection.answeredPages, expanded: true);
+    slow.complete(ApiResponse.success(completeInbox(pages: [_answered], todos: const [])));
+    await pumpEventQueue();
+
+    expect((cubit.state as InboxLoaded).expandedSections, {InboxSettledSection.answeredPages});
+  });
+
   test("a failed first load fails, and Try again loads again", () async {
     when(
       () => inboxRepository.loadInbox(profileId: "main"),
