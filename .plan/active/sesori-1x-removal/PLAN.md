@@ -20,22 +20,30 @@ with steps, PR boundaries and a verification matrix, when it starts.
 
 ## Phases
 
-1. **Dead client code with no wire impact.** Plumbing that no 2.0 screen calls any more: session-list and session
-   launch plumbing, the project inventory and catalog rescan, unread-session display, the leftover l10n strings,
-   assets and analytics enum values, desktop flags and routes the ledger lists. Why first: client-only, no version
-   gate, and it shrinks the code later phases have to reason about.
+1. **Dead client code with no wire impact.** Only what nothing in 2.0 reads: the session-list plumbing with no
+   production caller, unread-session display, the leftover l10n strings, assets and analytics enum values, desktop
+   flags and routes the ledger lists. Two ledger items look dead but are not, so they go only after their readers
+   move: the project inventory and catalog rescan still feed the computer status (Sesori's home, the desktop shell,
+   the onboarding analytics) until a lean computer-status source replaces them, and the session launch plumbing
+   still feeds `SessionDetailCubit` until the 1.x session page goes. Why first: client-only, no version gate, and it
+   shrinks the code later phases have to reason about.
 2. **Approved feature removals that had no pivot step.** The pivot's "Later phases" item 4 lists them by audit
    number: approval mode for Sesori sessions (30; its shield still showed in Sesori's composer in the step-33 run),
-   session question pages (32), PR tracking other than the PR monitor (46), the YOLO setting (56, which goes with
-   the auto-mode work), the warm-harness toggle (57) and 67. Check each against `main` first, since steps 25–31
+   session question pages (32), PR tracking other than the PR monitor (46), the YOLO setting (56, removed only in
+   the same verified change that lands its replacement: auto mode or auto-approve per harness, with refusals
+   routed to the phone), the warm-harness toggle (57) and 67. Check each against `main` first, since steps 25–31
    may have taken part of one. Why: the user already said yes, and some still show in 2.0 screens.
 3. **Bridge routes, fields and events kept for v1.16 apps.** Session, project, folder, fork, search, scheduled-task
    and profile-less PR-watch routes, the `session.unseen_changed` event, session metadata generation, push paths for
-   user-visible sessions and wire fields such as `autoMerged`. Why: each costs upkeep on every bridge change, but
+   user-visible sessions, wire fields such as `autoMerged`, and the request-side `COMPATIBILITY` defaults that
+   let this bridge read v1.16 apps' requests. Why: each costs upkeep on every bridge change, but
    removing one breaks v1.16 apps, so this waits for their share to drop.
-4. **Client fallbacks for bridges older than 2.0.** `COMPATIBILITY` defaults, the per-feature older-bridge results,
-   notices and strings, `bridgeKind`'s default and nullable `checkIns`. Why: the 2.0 app gates old bridges behind the
-   update page, so these fallbacks only matter while such bridges are common.
+4. **Client fallbacks for bridges older than 2.0.** Response-side only: `COMPATIBILITY` defaults on models the app
+   decodes from an older bridge, the per-feature older-bridge results, notices and strings, `bridgeKind`'s default
+   and nullable `checkIns`. Why: the 2.0 app gates old bridges behind the update page, so these matter only to the
+   1.x session page that still opens from a notification and while pre-1.9.1 bridges need the update text; they go
+   when that page goes. Request-side defaults that let a newer bridge read requests from v1.16 apps are not part
+   of this phase: they belong with phase 3 and wait on v1.16 app share, not bridge share.
 5. **1.x end of support.** The 1.x task runner and task adoption, the outside-session Sesori tool groups (`tasks`,
    `pages`/`send_page`, 1.x `wake_ups`, the toggle-based grant), the 1.x routes (70) and the reporting mapping for
    `first_session_run`. Why: these keep 1.x apps and computers without a profile working, so they go only when 1.x
