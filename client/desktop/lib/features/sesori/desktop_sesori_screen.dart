@@ -913,36 +913,36 @@ class const DesktopSesoriNewProfileScreen({
     child: Builder(
       builder: (context) => Material(
         color: Theme.of(context).scaffoldBackgroundColor,
-        child: Column(
-          children: [
-            DesktopPageToolbar(
-              breadcrumb: (label: sesoriName, onPressed: onBack),
-              status: null,
-              title: context.loc.sesoriNewProfile,
-              titleDetail: null,
-              subtitle: null,
-              keptSuffix: null,
-              actions: const [],
-            ),
-            Expanded(
-              child: CustomScrollView(
-                slivers: [
-                  SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: SesoriNewProfileView(
-                      onOpenHarnessSettings: () async {
-                        final cubit = context.read<SesoriNewProfileCubit>();
-                        await onOpenHarnessSettings();
-                        // A harness set up there becomes one the profile can use.
-                        if (!cubit.isClosed) await cubit.refresh();
-                      },
-                      onAdded: onBack,
-                    ),
+        // The page scrolls under its toolbar, which fades it out there.
+        child: PregoTopBarOverlay(
+          fadeColor: Theme.of(context).scaffoldBackgroundColor,
+          bar: DesktopPageToolbar(
+            breadcrumb: (label: sesoriName, onPressed: onBack),
+            status: null,
+            title: context.loc.sesoriNewProfile,
+            titleDetail: null,
+            subtitle: null,
+            keptSuffix: null,
+            actions: const [],
+          ),
+          child: CustomScrollView(
+            slivers: [
+              SliverSafeArea(
+                sliver: SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: SesoriNewProfileView(
+                    onOpenHarnessSettings: () async {
+                      final cubit = context.read<SesoriNewProfileCubit>();
+                      await onOpenHarnessSettings();
+                      // A harness set up there becomes one the profile can use.
+                      if (!cubit.isClosed) await cubit.refresh();
+                    },
+                    onAdded: onBack,
                   ),
-                ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     ),

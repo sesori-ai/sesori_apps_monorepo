@@ -310,9 +310,6 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
   /// carried over from another profile without any gives way to Chat.
   bool _pullRequestsShown = false;
 
-  /// The header's rendered height with the status bar and any banner, which
-  /// the tabs scroll behind.
-
   @override
   void initState() {
     super.initState();
