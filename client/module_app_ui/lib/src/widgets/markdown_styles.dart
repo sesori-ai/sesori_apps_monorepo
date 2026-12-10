@@ -21,7 +21,7 @@ MarkdownTapLinkCallback buildMarkdownLinkTapHandler({
   return (String text, String? href, String title) {
     final uri = Uri.tryParse(href ?? "");
     if (uri == null || !isAllowedExternalLinkUri(uri: uri)) {
-      showLinkCantOpen(context: context);
+      _showLinkCantOpen(context: context);
       return;
     }
     unawaited(openExternalLink(url: uri, mode: UrlLaunchMode.externalApp).then<void>((_) {}));
@@ -29,7 +29,7 @@ MarkdownTapLinkCallback buildMarkdownLinkTapHandler({
 }
 
 /// Answers a tap on a link the app won't open.
-void showLinkCantOpen({required BuildContext context}) => PregoPopupAlertPresenter.of(context).show(
+void _showLinkCantOpen({required BuildContext context}) => PregoPopupAlertPresenter.of(context).show(
   title: context.loc.sesoriLinkCantOpen,
   content: const PregoPopupAlertContent(),
   variant: PregoPopupAlertsNotificationsVariant.error,

@@ -15,11 +15,11 @@ import "session_detail_presentation_scope.dart";
 ///
 /// Web and mail links follow the outbound-link policy. Any other link that
 /// reads as a file reference opens in this computer's default app or in the
-/// in-app preview. A link with no address answers with an alert.
+/// in-app preview. Every other link answers with an alert.
 MarkdownTapLinkCallback buildSessionDetailMarkdownLinkTapHandler({required BuildContext context}) {
   // ignore: no_slop_linter/prefer_required_named_parameters, callback signature is defined by MarkdownBody.onTapLink
   return (String text, String? href, String title) {
-    if (href == null || _isWebOrMailLink(href: href)) {
+    if (href == null || _isWebOrMailLink(href: href) || !looksLikeFileReference(raw: href)) {
       buildMarkdownLinkTapHandler(
         context: context,
         openExternalLink: SessionDetailPresentationScope.read(context).openExternalLink,

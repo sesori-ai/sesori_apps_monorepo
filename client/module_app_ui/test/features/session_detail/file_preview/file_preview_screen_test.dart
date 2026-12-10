@@ -254,6 +254,26 @@ void main() {
     expect(find.byType(FilePreviewScreen), findsNothing);
   });
 
+  testWidgets("a tap on a link that is no file or web address says it can't open", (tester) async {
+    final sessionCubit = _MockSessionDetailCubit();
+    await tester.pumpWidget(
+      _app(
+        createFilePreviewCubit: ({required reference}) => throw StateError("No preview expected"),
+        openExternalLink: _ignoreLink,
+        child: BlocProvider<SessionDetailCubit>.value(
+          value: sessionCubit,
+          child: const TextPartWidget(text: "See [details](#details)"),
+        ),
+      ),
+    );
+    await tester.tap(find.byType(ChatLink));
+    await tester.pump();
+
+    expect(find.text("This link can't be opened"), findsOneWidget);
+    verifyNever(() => sessionCubit.openFileReference(raw: any(named: "raw")));
+    await tester.pumpAndSettle(PregoPopupAlertPresenter.defaultDuration);
+  });
+
   group("FilePreviewScreen", () {
     testWidgets("shows text with line numbers", (tester) async {
       await _pumpScreen(
