@@ -146,7 +146,7 @@ void main() {
                       child: const Text("You asked about a gone To-do"),
                     ),
                     // Stand in for answers cards that name only To-dos.
-                    for (final todoId in ["mx", "gone"])
+                    for (final todoId in ["dns", "mx", "gone"])
                       TextButton(
                         key: Key("settled-$todoId"),
                         onPressed: () => SesoriChatActions.maybeOf(context)?.openSettledTodos(todoIds: [todoId]),
@@ -379,6 +379,41 @@ void main() {
     expect(find.text("This To-do is no longer in your lists"), findsOneWidget);
     expect(find.byType(SesoriTodoDetail), findsNothing);
     await tester.pumpAndSettle(const Duration(seconds: 10));
+  });
+
+  testWidgets("an answers card's To-do the lists still hold open opens read-only", (tester) async {
+    whenListen(
+      inbox,
+      const Stream<InboxState>.empty(),
+      initialState: const InboxState.loaded(
+        waitingPages: [],
+        answeredPages: [],
+        openTodos: [
+          SesoriInboxTodo(
+            id: "dns",
+            title: "Add a DNS record",
+            details: "Open Cloudflare",
+            summary: null,
+            priority: SesoriInboxPriority.high,
+            forAgent: null,
+            createdAt: 1,
+            updatedAt: null,
+            question: null,
+            state: SesoriInboxTodoState.open(),
+          ),
+        ],
+        settledTodos: [],
+        quickAnswers: {},
+        todoOutcomes: {},
+      ),
+    );
+    await tester.pumpWidget(app);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key("settled-dns")));
+    await tester.pumpAndSettle();
+    expect(find.byType(SesoriTodoDetail), findsOneWidget);
+    expect(find.text("This To-do is closed."), findsOneWidget);
+    expect(find.byKey(const Key("sesori-todo-done-dns")), findsNothing);
   });
 
   testWidgets("a refine card whose To-do the lists no longer hold says so", (tester) async {

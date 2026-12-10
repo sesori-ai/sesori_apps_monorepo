@@ -109,17 +109,15 @@ class DesktopSesoriSidePanelState() extends State<DesktopSesoriSidePanel> {
     navigator.pushAndRemoveUntil(route, (route) => route.isFirst);
   }
 
-  Route<void> _todoRoute({required SesoriInboxTodo todo}) => MaterialPageRoute<void>(
-    builder: (_) => SesoriTodoPage(
-      todo: todo,
-      openExternalLink: openDesktopExternalLink,
-    ),
+  Route<void> _todoRoute({required SesoriInboxTodo todo, required bool knownClosed}) => MaterialPageRoute<void>(
+    builder: (_) => SesoriTodoPage(todo: todo, openExternalLink: openDesktopExternalLink, knownClosed: knownClosed),
   );
 
   /// Shows [todo] in the To-dos tab, as [openAgent] does an agent's page.
-  void openTodo({required SesoriInboxTodo todo}) {
+  /// [knownClosed] as [SesoriTodoDetail.knownClosed].
+  void openTodo({required SesoriInboxTodo todo, required bool knownClosed}) {
     unawaited(context.read<DesktopSidePanelCubit>().selectTab(tab: DesktopSidePanelTab.todos));
-    final route = _todoRoute(todo: todo);
+    final route = _todoRoute(todo: todo, knownClosed: knownClosed);
     final navigator = _todosNavigator.currentState;
     if (navigator == null) {
       _firstTodoRoute = route;
@@ -155,7 +153,8 @@ class DesktopSesoriSidePanelState() extends State<DesktopSesoriSidePanel> {
                 // As the To-do's page, so it covers the list as it slides in.
                 color: context.prego.colors.bgSurface1,
                 child: SesoriTodosView(
-                  onOpenTodo: ({required todo}) => _todosNavigator.currentState?.push(_todoRoute(todo: todo)),
+                  onOpenTodo: ({required todo}) =>
+                      _todosNavigator.currentState?.push(_todoRoute(todo: todo, knownClosed: false)),
                   showsHeading: false,
                 ),
               ),

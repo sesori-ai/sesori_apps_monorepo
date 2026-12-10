@@ -377,7 +377,7 @@ class _SesoriChatState() extends State<_SesoriChat> {
   void _openTodo({required String todoId}) => openInboxTodo(
     inbox: context.read<InboxCubit>().state,
     todoId: todoId,
-    openTodo: _showTodo,
+    openTodo: ({required todo}) => _showTodo(todo: todo, knownClosed: false),
     showTodos: _showTodos,
     showGone: () => showSesoriTodoGone(context: context),
   );
@@ -386,19 +386,22 @@ class _SesoriChatState() extends State<_SesoriChat> {
   void _openSettledTodos({required List<String> todoIds}) => openSettledInboxTodos(
     inbox: context.read<InboxCubit>().state,
     todoIds: todoIds,
-    openTodo: _showTodo,
+    // The card is about its outcome: closed even while the lists catch up.
+    openTodo: ({required todo}) => _showTodo(todo: todo, knownClosed: true),
     showTodos: _showTodos,
     showGone: () => showSesoriTodoGone(context: context),
   );
 
   /// Shows [todo] in the panel, beside the chat, or over it when the page is
-  /// too narrow for the panel.
-  void _showTodo({required SesoriInboxTodo todo}) {
+  /// too narrow for the panel; [knownClosed] as [SesoriTodoDetail.knownClosed].
+  void _showTodo({required SesoriInboxTodo todo, required bool knownClosed}) {
     if (!_panelAutoHidden) {
-      _panel.currentState?.openTodo(todo: todo);
+      _panel.currentState?.openTodo(todo: todo, knownClosed: knownClosed);
       return;
     }
-    unawaited(showSesoriTodo(context: context, todo: todo, openExternalLink: openDesktopExternalLink));
+    unawaited(
+      showSesoriTodo(context: context, todo: todo, openExternalLink: openDesktopExternalLink, knownClosed: knownClosed),
+    );
   }
 
   /// Shows the To-dos tab, or the list over the chat when the page is too
@@ -412,8 +415,9 @@ class _SesoriChatState() extends State<_SesoriChat> {
       showSesoriTodos(
         context: context,
         // Over the list, wherever the panel is by then: the list sits over the chat.
-        onOpenTodo: ({required todo}) =>
-            unawaited(showSesoriTodo(context: context, todo: todo, openExternalLink: openDesktopExternalLink)),
+        onOpenTodo: ({required todo}) => unawaited(
+          showSesoriTodo(context: context, todo: todo, openExternalLink: openDesktopExternalLink, knownClosed: false),
+        ),
       ),
     );
   }

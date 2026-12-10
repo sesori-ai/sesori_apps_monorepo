@@ -4594,13 +4594,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriTodoLoadFailed => 'Couldn\'t load your To-dos, so this one can\'t be changed yet.';
 
   @override
-  String get sesoriTodoGone => 'This To-do is no longer in your lists';
+  String get sesoriTodoGone => 'This To-do is no longer in this profile\'s To-dos.';
 
   @override
   String get sesoriTodoReloading => 'Your To-dos are loading. Try again in a moment.';
 
   @override
   String get sesoriLinkCantOpen => 'This link can\'t be opened';
+
+  @override
+  String get sesoriChatTodoGone => 'This To-do is no longer in your lists';
+
+  @override
+  String get sesoriTodoKnownClosed => 'This To-do is closed.';
 
   @override
   String get sesoriTodoRefiningTag => 'Refining';

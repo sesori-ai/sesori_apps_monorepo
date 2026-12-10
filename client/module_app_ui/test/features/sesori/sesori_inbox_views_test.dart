@@ -123,6 +123,7 @@ void main() {
     WidgetTester tester, {
     required SesoriInboxTodo todo,
     ExternalLinkOpener openExternalLink = _noLinks,
+    bool knownClosed = false,
   }) async {
     final navigator = GlobalKey<NavigatorState>();
     await tester.pumpWidget(
@@ -141,7 +142,7 @@ void main() {
       MaterialPageRoute<void>(
         builder: (_) => Scaffold(
           body: SingleChildScrollView(
-            child: SesoriTodoDetail(todo: todo, openExternalLink: openExternalLink),
+            child: SesoriTodoDetail(todo: todo, openExternalLink: openExternalLink, knownClosed: knownClosed),
           ),
         ),
       ),
@@ -544,6 +545,24 @@ void main() {
     expect(find.text("Withdrawn by Sesori · Replaced"), findsOneWidget);
     expect(find.byKey(const Key("sesori-todo-done-dns")), findsNothing);
     expect(find.byKey(const Key("sesori-todo-refine-dns")), findsNothing);
+  });
+
+  testWidgets("an open To-do the lists no longer hold says it left this profile's To-dos", (tester) async {
+    when(() => cubit.state).thenReturn(loaded(open: const [], settled: const []));
+    await pumpDetail(tester, todo: _dns);
+
+    expect(find.text("This To-do is no longer in this profile's To-dos."), findsOneWidget);
+    expect(find.byKey(const Key("sesori-todo-done-dns")), findsNothing);
+  });
+
+  testWidgets("a To-do known closed stays read-only while the lists still hold it open", (tester) async {
+    when(() => cubit.state).thenReturn(loaded(open: const [_dns], settled: const []));
+    await pumpDetail(tester, todo: _dns, knownClosed: true);
+
+    expect(find.text("This To-do is closed."), findsOneWidget);
+    expect(find.byKey(const Key("sesori-todo-done-dns")), findsNothing);
+    expect(find.byKey(const Key("sesori-todo-refine-dns")), findsNothing);
+    expect(find.byKey(const Key("sesori-todo-note")), findsNothing);
   });
 
   testWidgets("Done closes the To-do once the bridge takes it", (tester) async {

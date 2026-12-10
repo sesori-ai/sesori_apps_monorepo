@@ -7,8 +7,8 @@ import "../../extensions/build_context_x.dart";
 
 /// What Sesori's chat can do beyond the transcript, given by the shell that
 /// shows it. A chat without it, such as an ordinary session's, leaves its
-/// Sesori cards plain: answered pages and To-do questions do not open, and
-/// Undo is hidden.
+/// Sesori cards plain: answered pages, settled To-dos and To-do questions do
+/// not open, and Undo is hidden.
 class const SesoriChatActions({
   super.key,
 
@@ -18,8 +18,8 @@ class const SesoriChatActions({
   /// Shows the To-do [todoId], as a card about the user's question on it.
   required final void Function({required String todoId}) openTodo,
 
-  /// Shows the To-dos [todoIds] the user settled, from a card with no
-  /// question page.
+  /// Shows the To-dos [todoIds] the user settled, read-only, from an answers
+  /// card that names no question page.
   required final void Function({required List<String> todoIds}) openSettledTodos,
 
   /// Takes back Sesori sharing the skill [skillId] with everyone; what came
@@ -98,7 +98,7 @@ void openSettledInboxTodos({
 
 /// Tells the user the To-do a card names is no longer in the lists.
 void showSesoriTodoGone({required BuildContext context}) => PregoPopupAlertPresenter.of(context).show(
-  title: context.loc.sesoriTodoGone,
+  title: context.loc.sesoriChatTodoGone,
   content: const PregoPopupAlertContent(),
   variant: PregoPopupAlertsNotificationsVariant.info,
 );

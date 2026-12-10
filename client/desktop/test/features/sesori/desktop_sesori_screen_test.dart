@@ -185,6 +185,7 @@ void main() {
                         ),
                         // Stand in for answers cards that name only To-dos.
                         for (final todoIds in [
+                          ["dns"],
                           ["mx"],
                           ["gone"],
                           ["dns", "mx"],
@@ -671,6 +672,16 @@ void main() {
     expect(find.text("This To-do is no longer in your lists"), findsNothing);
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.descendant(of: panel, matching: find.byType(SesoriTodosView)).hitTestable(), findsOneWidget);
+  });
+
+  testWidgets("an answers card's To-do the lists still hold open opens read-only", (tester) async {
+    whenListen(inbox, const Stream<InboxState>.empty(), initialState: _withDns);
+    await pumpPage(tester);
+    await tester.tap(find.byKey(const Key("settled-dns")));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: panel, matching: find.byType(SesoriTodoPage)).hitTestable(), findsOneWidget);
+    expect(find.text("This To-do is closed."), findsOneWidget);
+    expect(find.byKey(const Key("sesori-todo-done-dns")), findsNothing);
   });
 
   testWidgets("a page too narrow for the panel shows a card's Questions over the chat", (tester) async {

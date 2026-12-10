@@ -7798,10 +7798,10 @@ abstract class AppLocalizations {
   /// **'Couldn\'t load your To-dos, so this one can\'t be changed yet.'**
   String get sesoriTodoLoadFailed;
 
-  /// Alert after tapping a card in Sesori's chat whose To-do the To-dos lists no longer hold, such as one closed long ago.
+  /// Under a To-do left open while its profile changed or Sesori removed it; its actions are hidden.
   ///
   /// In en, this message translates to:
-  /// **'This To-do is no longer in your lists'**
+  /// **'This To-do is no longer in this profile\'s To-dos.'**
   String get sesoriTodoGone;
 
   /// Under a To-do's disabled actions while the To-do lists load.
@@ -7815,6 +7815,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This link can\'t be opened'**
   String get sesoriLinkCantOpen;
+
+  /// Alert after tapping a card in Sesori's chat whose To-do the loaded To-dos lists no longer hold, such as one closed long ago.
+  ///
+  /// In en, this message translates to:
+  /// **'This To-do is no longer in your lists'**
+  String get sesoriChatTodoGone;
+
+  /// Under a To-do opened from a card in Sesori's chat about its outcome, while the To-dos lists still show it open; its actions are hidden.
+  ///
+  /// In en, this message translates to:
+  /// **'This To-do is closed.'**
+  String get sesoriTodoKnownClosed;
 
   /// Tag on an open To-do the user sent back to Sesori to refine, until Sesori updates it.
   ///
