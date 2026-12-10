@@ -68,6 +68,9 @@ void main() {
       await _pumpUntil(tester, () => _shows(answered) && !_shows(card), "the page under Answered");
       await _step("answered");
 
+      // Centre the row, clear of the floating tab bar, before tapping it.
+      await Scrollable.ensureVisible(tester.element(answered), alignment: 0.5);
+      await tester.pump(const Duration(milliseconds: 500));
       await tester.tap(answered);
       final close = find.byKey(const Key("question-page-close"));
       await _pumpUntil(
