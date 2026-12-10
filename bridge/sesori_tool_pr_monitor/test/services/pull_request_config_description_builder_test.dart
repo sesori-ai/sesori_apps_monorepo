@@ -29,16 +29,18 @@ void main() {
       builder.settingsText(config: withOverride.copyWith(autoMerge: true, idleReminderMinutes: null)),
       "Auto-merge by default: on (sesori/example: off). Reports wait for 2 min of quiet, running CI holds them for "
       "up to 30 min, and idle reminders are off. Replies starting with [Sesori reply] count as answers from the local "
-      "GitHub account, sesori-bot[bot]. Readiness waits by default for approval of the head commit from "
-      "sesori-bot[bot].",
+      "GitHub account, sesori-bot[bot]. Readiness waits for no reviewer's approval by default.",
     );
     expect(
       builder.settingsText(
-        config: PullRequestMonitorConfig.defaults.copyWith(replyLogins: ["a[bot]", "octocat"], requiredReviewers: []),
+        config: PullRequestMonitorConfig.defaults.copyWith(
+          replyLogins: ["a[bot]", "octocat"],
+          requiredReviewers: ["sesori-bot[bot]"],
+        ),
       ),
       endsWith(
         "Replies starting with [Sesori reply] count as answers from the local GitHub account, a[bot], octocat. "
-        "Readiness waits for no reviewer's approval by default.",
+        "Readiness waits by default for approval of the head commit from sesori-bot[bot].",
       ),
     );
   });

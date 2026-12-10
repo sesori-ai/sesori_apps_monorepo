@@ -309,6 +309,23 @@ void main() {
     );
   });
 
+  test("a required approval newly missing withdraws readiness; one still missing or arriving does not", () {
+    final ready = emptySnapshot.copyWith(labels: ["agent-ready"]);
+    bool withdraws({required List<String> before, required List<String> after}) => readiness.hasReadinessInvalidation(
+      previous: ready.copyWith(awaitingApprovalFrom: before),
+      next: ready.copyWith(awaitingApprovalFrom: after),
+      lastDefiniteMergeable: PullRequestMergeable.mergeable,
+    );
+
+    expect(
+      withdraws(before: [], after: ["sesori-bot[bot]"]),
+      isTrue,
+      reason: "the required reviewers grew",
+    );
+    expect(withdraws(before: ["sesori-bot[bot]"], after: ["sesori-bot[bot]"]), isFalse);
+    expect(withdraws(before: ["sesori-bot[bot]"], after: []), isFalse);
+  });
+
   test("resolution, transient UNKNOWN, merge and close do not withdraw readiness", () {
     final comments = [
       comment(id: "thread-1-comment-1", author: "reviewer", at: "2026-08-03T11:00:00Z"),

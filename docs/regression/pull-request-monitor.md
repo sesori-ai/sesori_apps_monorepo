@@ -89,7 +89,8 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
   from the local `gh` account or a reply login, and every required reviewer's latest review is an APPROVE whose commit
   is the PR's current head. A push therefore needs a new approval. Each missing one shows in the report's blockers as
   "waiting for <login> approval". The required reviewers are the union of each watch's own `required_reviewers`, or
-  the default from `configure_pr_monitor` for a watch without them; an empty default waits for none.
+  the default from `configure_pr_monitor` for a watch without them; an empty default, the built-in one, waits for
+  none. A required approval newly missing on an unchanged head, as when the list grows, withdraws a present label.
   An eligible PR gets `agent-ready` (created with its colour when the repository lacks it) only as a quiet report goes
   out. A push, a retarget to another base branch, a new conflict, a new failure or new feedback withdraws a present
   label at once with an urgent report, which names the old and new base for a retarget;
@@ -133,7 +134,8 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
   auto-merge by default (off unless changed, with per-repository `owner/repo` overrides a call can set or clear), the
   quiet window (1–60 min, default 2), the CI wait (5–240 min, default 30), the idle reminder (5–240 min, default
   25, or 0 for off), the reply logins (default `sesori-bot[bot]`) and the required reviewers (default
-  `sesori-bot[bot]`). An empty `reply_logins` or `required_reviewers` leaves that list unchanged. A change that turns auto-merge on by default
+  none). An empty `reply_logins` or `required_reviewers` leaves that list unchanged, so a set requirement cannot be
+  turned off again. A change that turns auto-merge on by default
   anywhere, including clearing a repository's off override while the default is on, asks the calling session's user
   with an Allow card, unless that session approves everything. The call's timings and narrowing changes apply at once.
   Its root session hears the answer through a notice. If the auto-merge settings changed while the card was open, an

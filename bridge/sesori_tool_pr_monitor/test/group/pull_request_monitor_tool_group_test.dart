@@ -69,14 +69,14 @@ void main() {
     final status = await call(tool: "pr_watch_status", session: "root");
     expect(
       status.text,
-      "sesori/example#42 — watching, quiet, last report 0m ago, ready: no, required approvals: sesori-bot[bot], "
+      "sesori/example#42 — watching, quiet, last report 0m ago, ready: no, required approvals: none, "
       "auto-merge: off (source: the PR monitor's "
       "default setting)\n"
       "This computer polls 1 watched PR once a minute.\n"
       "Auto-merge by default: off. Reports wait for 2 min of quiet, running CI holds them for up to 30 min, and an "
       "open PR that stays still for 25 min gets an idle reminder. Replies starting with [Sesori reply] count as "
-      "answers from the local GitHub account, sesori-bot[bot]. Readiness waits by default for approval of the head "
-      "commit from sesori-bot[bot].",
+      "answers from the local GitHub account, sesori-bot[bot]. Readiness waits for no reviewer's approval by "
+      "default.",
     );
 
     expect(
@@ -153,7 +153,7 @@ void main() {
       off.text,
       "Already watching Sesori/Example#42 in this session, so auto_merge: false applies to that watch:\n"
       "Auto-merge disabled for Sesori/Example#42: marking it ready hands it to a human reviewer.\n"
-      "sesori/example#42 — watching, quiet, last report 0m ago, ready: no, required approvals: sesori-bot[bot], "
+      "sesori/example#42 — watching, quiet, last report 0m ago, ready: no, required approvals: none, "
       "auto-merge: off (source: set by an agent "
       "with watch_pr or set_pr_auto_merge)",
     );
@@ -346,7 +346,7 @@ void main() {
       })).text,
       "Saved. Auto-merge by default: off. Reports wait for 2 min of quiet, running CI holds them for up to 30 min, "
       "and idle reminders are off. Replies starting with [Sesori reply] count as answers from the local GitHub "
-      "account, sesori-bot[bot]. Readiness waits by default for approval of the head commit from sesori-bot[bot].",
+      "account, sesori-bot[bot]. Readiness waits for no reviewer's approval by default.",
       reason: "empty reply_logins and required_reviewers leave the lists unchanged",
     );
     expect(

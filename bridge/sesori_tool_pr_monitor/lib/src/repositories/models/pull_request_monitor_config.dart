@@ -5,7 +5,7 @@ import "pull_request_auto_merge_source.dart";
 part "pull_request_monitor_config.freezed.dart";
 part "pull_request_monitor_config.g.dart";
 
-/// The Sesori Bot GitHub App that agents reply as and that reviews PRs.
+/// The Sesori Bot GitHub App that agents reply as.
 const String sesoriBotLogin = "sesori-bot[bot]";
 
 /// The PR monitor's settings on this computer, set with
@@ -42,7 +42,7 @@ sealed class const PullRequestMonitorConfig._() with _$PullRequestMonitorConfig 
     /// waits for none.
     // COMPATIBILITY 2026-12-10 (v2.0.0): settings saved before this field lack it.
     // Remove the JSON default once every saved config has been rewritten with the field.
-    @JsonKey(defaultValue: <String>[sesoriBotLogin]) required List<String> requiredReviewers,
+    @JsonKey(defaultValue: <String>[]) required List<String> requiredReviewers,
   }) = _PullRequestMonitorConfig;
 
   /// The plugin's timings, with auto-merge off everywhere.
@@ -53,7 +53,7 @@ sealed class const PullRequestMonitorConfig._() with _$PullRequestMonitorConfig 
     ciWaitMinutes: 30,
     idleReminderMinutes: 25,
     replyLogins: [sesoriBotLogin],
-    requiredReviewers: [sesoriBotLogin],
+    requiredReviewers: [],
   );
 
   factory fromJson(Map<String, dynamic> json) => _$PullRequestMonitorConfigFromJson(json);

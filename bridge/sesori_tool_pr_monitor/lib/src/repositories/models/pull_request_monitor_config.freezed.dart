@@ -29,7 +29,7 @@ mixin _$PullRequestMonitorConfig {
 @JsonKey(defaultValue: <String>[sesoriBotLogin]) List<String> get replyLogins;/// GitHub logins whose approval of the PR's head commit readiness waits
 /// for, unless a watch sets its own; lowercased in REST form. Empty
 /// waits for none.
-@JsonKey(defaultValue: <String>[sesoriBotLogin]) List<String> get requiredReviewers;
+@JsonKey(defaultValue: <String>[]) List<String> get requiredReviewers;
 /// Create a copy of PullRequestMonitorConfig
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -67,7 +67,7 @@ abstract mixin class $PullRequestMonitorConfigCopyWith<$Res>  {
   factory $PullRequestMonitorConfigCopyWith(PullRequestMonitorConfig value, $Res Function(PullRequestMonitorConfig) _then) = _$PullRequestMonitorConfigCopyWithImpl;
 @useResult
 $Res call({
- bool autoMerge, Map<String, bool> repositoryAutoMerge, int quietMinutes, int ciWaitMinutes, int? idleReminderMinutes,@JsonKey(defaultValue: <String>[sesoriBotLogin]) List<String> replyLogins,@JsonKey(defaultValue: <String>[sesoriBotLogin]) List<String> requiredReviewers
+ bool autoMerge, Map<String, bool> repositoryAutoMerge, int quietMinutes, int ciWaitMinutes, int? idleReminderMinutes,@JsonKey(defaultValue: <String>[sesoriBotLogin]) List<String> replyLogins,@JsonKey(defaultValue: <String>[]) List<String> requiredReviewers
 });
 
 
@@ -105,7 +105,7 @@ as List<String>,
 @JsonSerializable()
 
 class _PullRequestMonitorConfig extends PullRequestMonitorConfig {
-  const _PullRequestMonitorConfig({required this.autoMerge, required  Map<String, bool> repositoryAutoMerge, required this.quietMinutes, required this.ciWaitMinutes, required this.idleReminderMinutes, @JsonKey(defaultValue: <String>[sesoriBotLogin]) required  List<String> replyLogins, @JsonKey(defaultValue: <String>[sesoriBotLogin]) required  List<String> requiredReviewers}): _repositoryAutoMerge = repositoryAutoMerge,_replyLogins = replyLogins,_requiredReviewers = requiredReviewers,super._();
+  const _PullRequestMonitorConfig({required this.autoMerge, required  Map<String, bool> repositoryAutoMerge, required this.quietMinutes, required this.ciWaitMinutes, required this.idleReminderMinutes, @JsonKey(defaultValue: <String>[sesoriBotLogin]) required  List<String> replyLogins, @JsonKey(defaultValue: <String>[]) required  List<String> requiredReviewers}): _repositoryAutoMerge = repositoryAutoMerge,_replyLogins = replyLogins,_requiredReviewers = requiredReviewers,super._();
   factory _PullRequestMonitorConfig.fromJson(Map<String, dynamic> json) => _$PullRequestMonitorConfigFromJson(json);
 
 /// Whether a watch started without choosing auto-merge gets it.
@@ -147,7 +147,7 @@ class _PullRequestMonitorConfig extends PullRequestMonitorConfig {
 /// GitHub logins whose approval of the PR's head commit readiness waits
 /// for, unless a watch sets its own; lowercased in REST form. Empty
 /// waits for none.
-@override@JsonKey(defaultValue: <String>[sesoriBotLogin]) List<String> get requiredReviewers {
+@override@JsonKey(defaultValue: <String>[]) List<String> get requiredReviewers {
   if (_requiredReviewers is EqualUnmodifiableListView) return _requiredReviewers;
   // ignore: implicit_dynamic_type
   return EqualUnmodifiableListView(_requiredReviewers);
@@ -189,7 +189,7 @@ abstract mixin class _$PullRequestMonitorConfigCopyWith<$Res> implements $PullRe
   factory _$PullRequestMonitorConfigCopyWith(_PullRequestMonitorConfig value, $Res Function(_PullRequestMonitorConfig) _then) = __$PullRequestMonitorConfigCopyWithImpl;
 @override @useResult
 $Res call({
- bool autoMerge, Map<String, bool> repositoryAutoMerge, int quietMinutes, int ciWaitMinutes, int? idleReminderMinutes,@JsonKey(defaultValue: <String>[sesoriBotLogin]) List<String> replyLogins,@JsonKey(defaultValue: <String>[sesoriBotLogin]) List<String> requiredReviewers
+ bool autoMerge, Map<String, bool> repositoryAutoMerge, int quietMinutes, int ciWaitMinutes, int? idleReminderMinutes,@JsonKey(defaultValue: <String>[sesoriBotLogin]) List<String> replyLogins,@JsonKey(defaultValue: <String>[]) List<String> requiredReviewers
 });
 
 

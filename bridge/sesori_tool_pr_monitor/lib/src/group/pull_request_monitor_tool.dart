@@ -209,7 +209,7 @@ enum PullRequestMonitorTool({
           "description":
               "GitHub logins whose approval of the PR's head commit automatic readiness waits for, unless a watch "
               "set its own with watch_pr; a new push needs a new approval. A GitHub App is name[bot]. Replaces "
-              "the list; an empty list leaves it unchanged. Default: sesori-bot[bot].",
+              "the list; an empty list leaves it unchanged. Default: none.",
         },
       },
       "additionalProperties": false,

@@ -108,7 +108,7 @@ Every report says `Ready: YES` or `Ready: NO`.
 
 Sesori marks a PR ready by itself when CI passes or there is none, the PR is definitely mergeable, a prefixed reply
 from your account or a reply login follows the latest feedback, and every required reviewer approved the head commit.
-Required reviewers come from `configure_pr_monitor` (by default `sesori-bot[bot]`) or the watch's own
+Required reviewers come from `configure_pr_monitor` (by default none) or the watch's own
 `required_reviewers`; a new push needs a new approval. It ignores the unresolved-thread count, stale change requests,
 other pending reviewers and draft state. A new commit, a new relevant comment or review, a CI regression or a conflict
 withdraws readiness; resolving a thread does not. While a report says "waiting for <login> approval", don't call

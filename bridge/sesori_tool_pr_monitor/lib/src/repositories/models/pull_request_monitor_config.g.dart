@@ -15,8 +15,7 @@ _PullRequestMonitorConfig _$PullRequestMonitorConfigFromJson(Map json) => _PullR
   ciWaitMinutes: (json['ciWaitMinutes'] as num).toInt(),
   idleReminderMinutes: (json['idleReminderMinutes'] as num?)?.toInt(),
   replyLogins: (json['replyLogins'] as List<dynamic>?)?.map((e) => e as String).toList() ?? ['sesori-bot[bot]'],
-  requiredReviewers:
-      (json['requiredReviewers'] as List<dynamic>?)?.map((e) => e as String).toList() ?? ['sesori-bot[bot]'],
+  requiredReviewers: (json['requiredReviewers'] as List<dynamic>?)?.map((e) => e as String).toList() ?? [],
 );
 
 Map<String, dynamic> _$PullRequestMonitorConfigToJson(

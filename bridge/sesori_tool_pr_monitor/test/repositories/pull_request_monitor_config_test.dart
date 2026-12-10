@@ -8,10 +8,10 @@ void main() {
     expect(PullRequestMonitorConfig.fromJson(saved).replyLogins, ["sesori-bot[bot]"]);
   });
 
-  test("settings saved before required reviewers existed wait for the Sesori Bot's approval", () {
+  test("settings saved before required reviewers existed wait for no approval", () {
     final saved = PullRequestMonitorConfig.defaults.toJson()..remove("requiredReviewers");
 
-    expect(PullRequestMonitorConfig.fromJson(saved).requiredReviewers, ["sesori-bot[bot]"]);
+    expect(PullRequestMonitorConfig.fromJson(saved).requiredReviewers, isEmpty);
   });
 
   test("saved reply logins and required reviewers round-trip, an empty list included", () {

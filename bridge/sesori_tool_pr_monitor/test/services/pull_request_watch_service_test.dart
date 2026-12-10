@@ -1199,7 +1199,7 @@ void main() {
 
     test("a watch's own required reviewers replace the default, which applies from the next poll", () async {
       await h.watch(sessionId: "s1");
-      expect(h.snapshots.lastRequiredReviewers, ["sesori-bot[bot]"]);
+      expect(h.snapshots.lastRequiredReviewers, isEmpty);
 
       await configure(requiredReviewers: ["octocat"]);
       await h.poll();
