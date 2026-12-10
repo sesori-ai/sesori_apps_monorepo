@@ -19,7 +19,7 @@ it under `_meta.antigravity.eagerMcpServers`, so no lazy MCP config read asks an
 catalog-discovery session gets neither the server nor the meta. The short-lived history process gets the meta with
 no server, and 1.5.2 skips an eager name it was not given. Hermes (0.22.3 and newer) sessions get it only while the
 active Hermes profile has no MCP servers of its own, because a session given one breaks the profile's own servers
-([hermes-agent#143502](https://github.com/NousResearch/hermes-agent/issues/143502)), and DeepSeek has no seam for it; their checks run headlessly against the endpoint. Per-harness status is in [harness capabilities](../HARNESS_CAPABILITIES.md).
+([hermes-agent#143502](https://github.com/NousResearch/hermes-agent/issues/143502)), and DeepSeek sessions get it from adapter 0.3.0; their checks run headlessly against the endpoint. Per-harness status is in [harness capabilities](../HARNESS_CAPABILITIES.md).
 
 | Tool | Effect |
 |---|---|
@@ -189,7 +189,7 @@ active Hermes profile has no MCP servers of its own, because a session given one
   nothing to release. The close fallback drops the session's residency before it closes, and handles an "already
   loaded" refusal whether or not the session still counts as resident, so a
   close that fails leaves the next try to load it again, closing it once more if the agent still holds it. A session with a turn running or queued, an autonomous turn, a question waiting for an answer, or a
-  sub-agent still working answers `kept`; a harness that takes no Sesori server (DeepSeek,
+  sub-agent still working answers `kept`; a harness that takes no Sesori server (DeepSeek before adapter 0.3.0,
   Hermes), an agent that can neither load nor resume a session, and a session the process never activated answer
   `notHeld`.
   OpenCode v2 lists Sesori's tools per folder on an unbound grant, which carries the agent tools when Sesori already
@@ -680,9 +680,8 @@ task to its start and compare it with the app's view of the session. Use fixture
 
 ## Known Limitations
 
-- Only Claude Code, Codex, Pi, Oh My Pi, Grok, GitHub Copilot, Antigravity, Cursor, OpenCode and eligible Hermes inject the server, as
+- Only Claude Code, Codex, Pi, Oh My Pi, Grok, GitHub Copilot, Antigravity, Cursor, OpenCode, eligible Hermes and DeepSeek (adapter 0.3.0 and newer) inject the server, as
   recorded in [harness capabilities](../HARNESS_CAPABILITIES.md).
-  DeepSeek's adapter rejects MCP servers.
 - Hermes 1.0.0 and older lose the profile's own MCP servers in a session given Sesori's
   ([hermes-agent#143502](https://github.com/NousResearch/hermes-agent/issues/143502)), so Hermes is eligible only
   while its active profile (`HERMES_HOME`, `active_profile`) has no enabled `config.yaml` `mcp_servers` (with the
