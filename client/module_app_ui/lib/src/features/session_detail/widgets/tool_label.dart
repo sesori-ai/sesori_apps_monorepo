@@ -1,0 +1,63 @@
+import "package:sesori_shared/sesori_shared.dart";
+
+import "../../../l10n/app_localizations.dart";
+
+/// The label a tool row shows: what one of Sesori's own tools did, an MCP
+/// tool as `server › tool`, or any other tool's name as the harness gave it.
+String toolLabel({required AppLocalizations loc, required MessagePartTool part}) {
+  final sesoriTool = part.sesoriTool;
+  if (sesoriTool != null) return _sesoriToolLabel(loc: loc, tool: sesoriTool, detail: part.sesoriDetail);
+  if (part.tool.isEmpty) return loc.sessionDetailToolUnknown;
+  final mcp = parseMcpToolName(name: part.tool);
+  return switch (mcp) {
+    null => part.tool,
+    (server: null, :final tool) => _inWords(name: tool),
+    (:final String server, :final tool) => "${_inWords(name: server)} › ${_inWords(name: tool)}",
+  };
+}
+
+/// Splits a harness's name for an MCP tool into its server and tool, for
+/// display only: Claude, Codex, DeepSeek, Pi and Hermes write
+/// `mcp__server__tool`, Grok `server__tool`, code-mode calls `server.tool`,
+/// and Oh My Pi `mcp__server_tool`, whose server cannot be told apart from
+/// its tool. Null for a name in none of these forms. OpenCode and Antigravity
+/// write `server_tool`, which reads the same as a built-in tool's name, so
+/// those stay as the harness wrote them.
+({String? server, String tool})? parseMcpToolName({required String name}) {
+  final isMcp = name.startsWith(_mcpPrefix);
+  final rest = isMcp ? name.substring(_mcpPrefix.length) : name;
+  final split = rest.indexOf("__");
+  if (split > 0 && split + 2 < rest.length) return (server: rest.substring(0, split), tool: rest.substring(split + 2));
+  if (isMcp) return rest.isEmpty ? null : (server: null, tool: rest);
+  final dot = rest.indexOf(".");
+  if (dot > 0 && dot + 1 < rest.length) return (server: rest.substring(0, dot), tool: rest.substring(dot + 1));
+  return null;
+}
+
+const _mcpPrefix = "mcp__";
+
+String _inWords({required String name}) => name.replaceAll("_", " ");
+
+/// Specific labels for the Sesori tools a transcript shows most; the rest
+/// read as "Used Sesori: `tool in words`".
+String _sesoriToolLabel({
+  required AppLocalizations loc,
+  required String tool,
+  required SesoriToolDetail? detail,
+}) => switch (tool) {
+  "message_agent" => switch (detail) {
+    SesoriToolDetailMessageAgent(:final agentName) => loc.sesoriToolMessagedAgent(agentName),
+    _ => loc.sesoriToolMessagedAnAgent,
+  },
+  "message_sesori" => loc.sesoriToolMessagedSesori,
+  "send_page" => loc.sesoriToolSentPage,
+  "file_question_page" => loc.sesoriToolFiledQuestionPage,
+  "file_todo" => loc.sesoriToolFiledTodo,
+  "create_duty" => loc.sesoriToolCreatedDuty,
+  "create_agent" || "create_agent_from_session" => loc.sesoriToolCreatedAgent,
+  "watch_pr" => loc.sesoriToolWatchingPr,
+  "reply_on_pr" => loc.sesoriToolRepliedOnPr,
+  "schedule_wakeup" => loc.sesoriToolScheduledWakeup,
+  "get_brief" => loc.sesoriToolReadBrief,
+  _ => loc.sesoriToolUsed(_inWords(name: tool)),
+};

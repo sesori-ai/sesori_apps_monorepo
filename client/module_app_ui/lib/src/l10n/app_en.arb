@@ -1272,6 +1272,35 @@
   "sessionDetailWorking": "Working…",
   "sessionDetailThought": "Thought",
   "sessionDetailToolUnknown": "Tool",
+  "sesoriToolMessagedAgent": "Messaged {agentName}",
+  "@sesoriToolMessagedAgent": {
+    "description": "Transcript row for a call to Sesori's message_agent tool, naming the agent it messaged.",
+    "placeholders": {
+      "agentName": {
+        "type": "String"
+      }
+    }
+  },
+  "sesoriToolMessagedAnAgent": "Messaged an agent",
+  "sesoriToolMessagedSesori": "Messaged Sesori",
+  "sesoriToolSentPage": "Sent a page",
+  "sesoriToolFiledQuestionPage": "Filed a question page",
+  "sesoriToolFiledTodo": "Filed a To-do",
+  "sesoriToolCreatedDuty": "Created a duty",
+  "sesoriToolCreatedAgent": "Created an agent",
+  "sesoriToolWatchingPr": "Watching a PR",
+  "sesoriToolRepliedOnPr": "Replied on a PR",
+  "sesoriToolScheduledWakeup": "Scheduled a wake-up",
+  "sesoriToolReadBrief": "Read its brief",
+  "sesoriToolUsed": "Used Sesori: {tool}",
+  "@sesoriToolUsed": {
+    "description": "Transcript row for a call to one of Sesori's own tools without a specific label; tool is the tool's name in words, such as 'list work'.",
+    "placeholders": {
+      "tool": {
+        "type": "String"
+      }
+    }
+  },
   "filePreviewClose": "Close preview",
   "filePreviewShowSource": "Show source",
   "filePreviewShowFormatted": "Show formatted",

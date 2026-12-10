@@ -1679,6 +1679,49 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionDetailToolUnknown => 'Tool';
 
   @override
+  String sesoriToolMessagedAgent(String agentName) {
+    return 'Messaged $agentName';
+  }
+
+  @override
+  String get sesoriToolMessagedAnAgent => 'Messaged an agent';
+
+  @override
+  String get sesoriToolMessagedSesori => 'Messaged Sesori';
+
+  @override
+  String get sesoriToolSentPage => 'Sent a page';
+
+  @override
+  String get sesoriToolFiledQuestionPage => 'Filed a question page';
+
+  @override
+  String get sesoriToolFiledTodo => 'Filed a To-do';
+
+  @override
+  String get sesoriToolCreatedDuty => 'Created a duty';
+
+  @override
+  String get sesoriToolCreatedAgent => 'Created an agent';
+
+  @override
+  String get sesoriToolWatchingPr => 'Watching a PR';
+
+  @override
+  String get sesoriToolRepliedOnPr => 'Replied on a PR';
+
+  @override
+  String get sesoriToolScheduledWakeup => 'Scheduled a wake-up';
+
+  @override
+  String get sesoriToolReadBrief => 'Read its brief';
+
+  @override
+  String sesoriToolUsed(String tool) {
+    return 'Used Sesori: $tool';
+  }
+
+  @override
   String get filePreviewClose => 'Close preview';
 
   @override

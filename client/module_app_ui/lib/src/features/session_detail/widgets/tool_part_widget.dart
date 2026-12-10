@@ -11,6 +11,7 @@ import "../../../extensions/build_context_x.dart";
 import "../../../l10n/app_localizations.dart";
 import "../../../utils/copy_text_to_clipboard.dart";
 import "attachment_collection_widget.dart";
+import "tool_label.dart";
 import "transcript_disclosure.dart";
 import "transcript_live_row.dart";
 import "transcript_motion.dart";
@@ -88,7 +89,9 @@ class const ToolPartWidget({super.key, required final MessagePartTool part}) ext
 
   /// The tool's name as its row, panel and live label show it.
   static String toolName({required AppLocalizations loc, required MessagePartTool part}) =>
-      TranscriptStepRow.capitalize(label: part.tool.isEmpty ? loc.sessionDetailToolUnknown : part.tool);
+      TranscriptStepRow.capitalize(
+        label: toolLabel(loc: loc, part: part),
+      );
 }
 
 /// The tool's one line. A finished tool shows only what it did; a failure keeps

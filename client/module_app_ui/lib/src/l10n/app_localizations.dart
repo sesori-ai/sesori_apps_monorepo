@@ -2926,6 +2926,84 @@ abstract class AppLocalizations {
   /// **'Tool'**
   String get sessionDetailToolUnknown;
 
+  /// Transcript row for a call to Sesori's message_agent tool, naming the agent it messaged.
+  ///
+  /// In en, this message translates to:
+  /// **'Messaged {agentName}'**
+  String sesoriToolMessagedAgent(String agentName);
+
+  /// No description provided for @sesoriToolMessagedAnAgent.
+  ///
+  /// In en, this message translates to:
+  /// **'Messaged an agent'**
+  String get sesoriToolMessagedAnAgent;
+
+  /// No description provided for @sesoriToolMessagedSesori.
+  ///
+  /// In en, this message translates to:
+  /// **'Messaged Sesori'**
+  String get sesoriToolMessagedSesori;
+
+  /// No description provided for @sesoriToolSentPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent a page'**
+  String get sesoriToolSentPage;
+
+  /// No description provided for @sesoriToolFiledQuestionPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Filed a question page'**
+  String get sesoriToolFiledQuestionPage;
+
+  /// No description provided for @sesoriToolFiledTodo.
+  ///
+  /// In en, this message translates to:
+  /// **'Filed a To-do'**
+  String get sesoriToolFiledTodo;
+
+  /// No description provided for @sesoriToolCreatedDuty.
+  ///
+  /// In en, this message translates to:
+  /// **'Created a duty'**
+  String get sesoriToolCreatedDuty;
+
+  /// No description provided for @sesoriToolCreatedAgent.
+  ///
+  /// In en, this message translates to:
+  /// **'Created an agent'**
+  String get sesoriToolCreatedAgent;
+
+  /// No description provided for @sesoriToolWatchingPr.
+  ///
+  /// In en, this message translates to:
+  /// **'Watching a PR'**
+  String get sesoriToolWatchingPr;
+
+  /// No description provided for @sesoriToolRepliedOnPr.
+  ///
+  /// In en, this message translates to:
+  /// **'Replied on a PR'**
+  String get sesoriToolRepliedOnPr;
+
+  /// No description provided for @sesoriToolScheduledWakeup.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled a wake-up'**
+  String get sesoriToolScheduledWakeup;
+
+  /// No description provided for @sesoriToolReadBrief.
+  ///
+  /// In en, this message translates to:
+  /// **'Read its brief'**
+  String get sesoriToolReadBrief;
+
+  /// Transcript row for a call to one of Sesori's own tools without a specific label; tool is the tool's name in words, such as 'list work'.
+  ///
+  /// In en, this message translates to:
+  /// **'Used Sesori: {tool}'**
+  String sesoriToolUsed(String tool);
+
   /// No description provided for @filePreviewClose.
   ///
   /// In en, this message translates to:

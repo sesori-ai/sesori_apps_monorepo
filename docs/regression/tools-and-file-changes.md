@@ -78,7 +78,18 @@ sub-agent parts.
   motion makes every such change instant. Finished sub-agents show a neutral icon and
   failed ones a red one, without a status label; the grouping is computed by the
   shared `TranscriptBuilder`, so phone and desktop match.
-- The client never classifies a raw tool name or parses tool input.
+- The client never classifies a raw tool name or parses tool input. The one
+  display-only exception is the row label: a call to one of Sesori's own tools
+  (marked by the bridge's `sesoriTool`) reads as what it did, "Messaged VESPR"
+  (from its `sesoriDetail`), "Messaged an agent", "Messaged Sesori", "Sent a
+  page", "Filed a question page", "Filed a To-do", "Created a duty", "Created
+  an agent", "Watching a PR", "Replied on a PR", "Scheduled a wake-up" or "Read
+  its brief", and any other Sesori tool as "Used Sesori: list work". Another
+  server's MCP tool named `mcp__server__tool`, `server__tool` or `server.tool`
+  reads "Server › tool", and Oh My Pi's `mcp__server_tool` reads "Server tool",
+  underscores shown as spaces. OpenCode and Antigravity's `server_tool` reads
+  like a built-in name and stays as the harness wrote it. Tool arguments do not
+  reach the client, so no label names a PR, page or duty.
 - A finished context compaction renders as one quiet "Context compacted" row in
   the step style; like visible text it ends a group. While it runs, Pi, Codex,
   DeepSeek, Grok and Oh My Pi (automatic compaction only) show the live row
