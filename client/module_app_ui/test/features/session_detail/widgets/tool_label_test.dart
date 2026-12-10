@@ -63,6 +63,34 @@ void main() {
       expect(label(tool: "message_agent", sesoriTool: "message_agent", detail: null), "Messaged an agent");
     });
 
+    test("names the PR, question page and duty a call acted on", () {
+      expect(
+        label(tool: "watch_pr", sesoriTool: "watch_pr", detail: const SesoriToolDetail.watchPr(pr: 3160)),
+        "Watching #3160",
+      );
+      expect(
+        label(
+          tool: "file_question_page",
+          sesoriTool: "file_question_page",
+          detail: const SesoriToolDetail.filedQuestionPage(title: "Launch date"),
+        ),
+        "Filed page “Launch date”",
+      );
+      expect(
+        label(
+          tool: "create_duty",
+          sesoriTool: "create_duty",
+          detail: const SesoriToolDetail.createdDuty(name: "Weekly deps"),
+        ),
+        "Created duty “Weekly deps”",
+      );
+      // A kind a newer bridge sends keeps the tool's own label.
+      expect(
+        label(tool: "watch_pr", sesoriTool: "watch_pr", detail: const SesoriToolDetail.unknown()),
+        "Watching a PR",
+      );
+    });
+
     test("gives the common Sesori tools their own label, whatever the harness called them", () {
       expect(label(tool: "sesori_bridge_watch_pr", sesoriTool: "watch_pr", detail: null), "Watching a PR");
       expect(

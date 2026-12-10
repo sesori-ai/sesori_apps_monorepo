@@ -38,6 +38,37 @@ Map<String, dynamic> _$SesoriToolDetailShareSkillToJson(
   'kind': instance.$type,
 };
 
+SesoriToolDetailWatchPr _$SesoriToolDetailWatchPrFromJson(Map json) =>
+    SesoriToolDetailWatchPr(
+      pr: (json['pr'] as num).toInt(),
+      $type: json['kind'] as String?,
+    );
+
+Map<String, dynamic> _$SesoriToolDetailWatchPrToJson(
+  SesoriToolDetailWatchPr instance,
+) => <String, dynamic>{'pr': instance.pr, 'kind': instance.$type};
+
+SesoriToolDetailFiledQuestionPage _$SesoriToolDetailFiledQuestionPageFromJson(
+  Map json,
+) => SesoriToolDetailFiledQuestionPage(
+  title: json['title'] as String,
+  $type: json['kind'] as String?,
+);
+
+Map<String, dynamic> _$SesoriToolDetailFiledQuestionPageToJson(
+  SesoriToolDetailFiledQuestionPage instance,
+) => <String, dynamic>{'title': instance.title, 'kind': instance.$type};
+
+SesoriToolDetailCreatedDuty _$SesoriToolDetailCreatedDutyFromJson(Map json) =>
+    SesoriToolDetailCreatedDuty(
+      name: json['name'] as String,
+      $type: json['kind'] as String?,
+    );
+
+Map<String, dynamic> _$SesoriToolDetailCreatedDutyToJson(
+  SesoriToolDetailCreatedDuty instance,
+) => <String, dynamic>{'name': instance.name, 'kind': instance.$type};
+
 SesoriToolDetailUnknown _$SesoriToolDetailUnknownFromJson(Map json) =>
     SesoriToolDetailUnknown($type: json['kind'] as String?);
 

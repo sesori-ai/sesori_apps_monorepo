@@ -83,8 +83,8 @@ sub-agent parts.
   own tools (marked by the bridge's `sesoriTool`) reads as what it did,
   "Messaged VESPR" (only when the `message_agent` result carried a readable
   detail line, so the part has `sesoriDetail`; otherwise "Messaged an agent"),
-  "Messaged Sesori", "Sent a page", "Filed a question page", "Filed a To-do",
-  "Created a duty", "Created an agent", "Watching a PR", "Replied on a PR",
+  "Messaged Sesori", "Sent a page", "Filed page “Launch date”", "Filed a To-do",
+  "Created duty “Weekly deps”", "Created an agent", "Watching #3160", "Replied on a PR",
   "Scheduled a wake-up" or "Read its brief", and any other Sesori tool as "Used
   Sesori: list work". A pending, running, failed or cancelled Sesori call reads
   "Sesori › send page" beside its status, never claiming an outcome. Another
@@ -93,7 +93,10 @@ sub-agent parts.
   underscores shown as spaces. OpenCode and Antigravity's `server_tool` reads
   like a built-in name and stays as the harness wrote it, and a live Codex MCP
   item names only its tool, with `server/tool` as its detail. Tool arguments do
-  not reach the client, so no label names a PR, page or duty.
+  not reach the client: the PR, page and duty names come from the
+  `watch_pr`, `file_question_page` and `create_duty` detail line, and a part
+  without one (an older bridge, or a harness that changed the output) reads
+  "Watching a PR", "Filed a question page" or "Created a duty".
 - A finished context compaction renders as one quiet "Context compacted" row in
   the step style; like visible text it ends a group. While it runs, Pi, Codex,
   DeepSeek, Grok and Oh My Pi (automatic compaction only) show the live row

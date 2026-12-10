@@ -27,6 +27,7 @@ import "package:sesori_bridge/src/services/page_answer_text_builder.dart";
 import "package:sesori_bridge/src/services/page_draft_service.dart";
 import "package:sesori_bridge/src/services/page_submission_validator.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show parseSesoriToolDetail;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 import "package:test/test.dart";
@@ -647,6 +648,10 @@ void main() {
     });
     expect(filed, isA<SesoriToolSuccess>(), reason: filed.text);
     final pageId = (await service.pendingPages(caller: _orchestrator, query: null)).single.page.id;
+    // The app labels the call with the page's title.
+    final filedDetail = parseSesoriToolDetail(output: filed.text)?.detail;
+    expect(filedDetail?.kind, "filedQuestionPage");
+    expect(filedDetail?.payload, {"title": "Launch"});
     expect(
       (await call("list_question_pages", {})).text,
       contains("$pageId: “Launch”, urgent, 1 questions, not opened"),

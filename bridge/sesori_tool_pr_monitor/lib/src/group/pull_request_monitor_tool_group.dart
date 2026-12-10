@@ -1,3 +1,5 @@
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show withSesoriToolDetail;
+import "package:sesori_shared/sesori_shared.dart" show SesoriToolDetail;
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 
 import "../listeners/pull_request_poll_listener.dart";
@@ -64,59 +66,10 @@ class PullRequestMonitorToolGroup({
     return await switch (PullRequestMonitorTool.values.firstWhere((candidate) => candidate.wireName == tool)) {
       PullRequestMonitorTool.watchPr => _withTarget(
         arguments: arguments,
-        run: (target) async {
-          final requested = _flag(value: arguments["auto_merge"], field: "auto_merge");
-          final requiredReviewers = _logins(value: arguments["required_reviewers"], field: "required_reviewers");
-          // A list given for an existing watch replaces that watch's own.
-          if (requiredReviewers != null) {
-            await _watches.setRequiredReviewers(sessionId: sessionId, target: target, reviewers: requiredReviewers);
-          }
-          // An explicit choice on an existing watch skips the identity lookup in watch(), so turning
-          // auto-merge off needs no GitHub call and works while GitHub or its sign-in is unavailable.
-          // Turning it on still goes through GitHub.
-          if (requested != null && _watches.statusOfWatch(sessionId: sessionId, target: target) != null) {
-            return await _changeExistingAutoMerge(
-              askingSessionId: caller.sessionId,
-              sessionId: sessionId,
-              target: target,
-              enabled: requested,
-            );
-          }
-          // An existing watch answers from memory too, so a reviewer-only change needs no GitHub call.
-          if (_watches.statusOfWatch(sessionId: sessionId, target: target) case final status?) {
-            return _watchResult(
-              target: target,
-              result: PullRequestAlreadyWatched(status: status),
-            );
-          }
-          final result = await _watches.watch(
-            sessionId: sessionId,
-            target: target,
-            requested: requested,
-            requiredReviewers: requiredReviewers,
-          );
-          switch ((requested, result)) {
-            case (true, PullRequestWatchStarted()):
-              final request = await _requestAutoMerge(
-                askingSessionId: caller.sessionId,
-                sessionId: sessionId,
-                target: target,
-              );
-              return SesoriToolSuccess(
-                text: "${_watchResult(target: target, result: result).text}\n\n${request.text}",
-              );
-            case (final enabled?, PullRequestAlreadyWatched()):
-              // An explicit choice on an existing watch applies to it.
-              return await _changeExistingAutoMerge(
-                askingSessionId: caller.sessionId,
-                sessionId: sessionId,
-                target: target,
-                enabled: enabled,
-              );
-            case _:
-              return _watchResult(target: target, result: result);
-          }
-        },
+        run: (target) async => _leadWithWatch(
+          target: target,
+          result: await _watch(caller: caller, sessionId: sessionId, target: target, arguments: arguments),
+        ),
       ),
       PullRequestMonitorTool.unwatchPr => _withTarget(
         arguments: arguments,
@@ -450,6 +403,77 @@ class PullRequestMonitorToolGroup({
       'The "$agentReadyLabel" label it carried was removed: that handoff was made without auto-merge, so assess the '
       "PR again before marking it ready.";
 
+  Future<SesoriToolResult> _watch({
+    required SesoriToolCaller caller,
+    required String sessionId,
+    required PullRequestTarget target,
+    required Map<String, Object?> arguments,
+  }) async {
+    final requested = _flag(value: arguments["auto_merge"], field: "auto_merge");
+    final requiredReviewers = _logins(value: arguments["required_reviewers"], field: "required_reviewers");
+    // A list given for an existing watch replaces that watch's own.
+    if (requiredReviewers != null) {
+      await _watches.setRequiredReviewers(sessionId: sessionId, target: target, reviewers: requiredReviewers);
+    }
+    // An explicit choice on an existing watch skips the identity lookup in watch(), so turning
+    // auto-merge off needs no GitHub call and works while GitHub or its sign-in is unavailable.
+    // Turning it on still goes through GitHub.
+    if (requested != null && _watches.statusOfWatch(sessionId: sessionId, target: target) != null) {
+      return await _changeExistingAutoMerge(
+        askingSessionId: caller.sessionId,
+        sessionId: sessionId,
+        target: target,
+        enabled: requested,
+      );
+    }
+    // An existing watch answers from memory too, so a reviewer-only change needs no GitHub call.
+    if (_watches.statusOfWatch(sessionId: sessionId, target: target) case final status?) {
+      return _watchResult(
+        target: target,
+        result: PullRequestAlreadyWatched(status: status),
+      );
+    }
+    final result = await _watches.watch(
+      sessionId: sessionId,
+      target: target,
+      requested: requested,
+      requiredReviewers: requiredReviewers,
+    );
+    switch ((requested, result)) {
+      case (true, PullRequestWatchStarted()):
+        final request = await _requestAutoMerge(
+          askingSessionId: caller.sessionId,
+          sessionId: sessionId,
+          target: target,
+        );
+        return SesoriToolSuccess(
+          text: "${_watchResult(target: target, result: result).text}\n\n${request.text}",
+        );
+      case (final enabled?, PullRequestAlreadyWatched()):
+        // An explicit choice on an existing watch applies to it.
+        return await _changeExistingAutoMerge(
+          askingSessionId: caller.sessionId,
+          sessionId: sessionId,
+          target: target,
+          enabled: enabled,
+        );
+      case _:
+        return _watchResult(target: target, result: result);
+    }
+  }
+
+  /// A watch_pr [result] that worked, led by the detail apps show it by.
+  SesoriToolResult _leadWithWatch({required PullRequestTarget target, required SesoriToolResult result}) =>
+      switch (result) {
+        SesoriToolSuccess(:final text) => SesoriToolSuccess(
+          text: _leading(
+            detail: SesoriToolDetail.watchPr(pr: target.number),
+            text: text,
+          ),
+        ),
+        SesoriToolFailure() => result,
+      };
+
   /// Runs [run] on the `pr` argument, or answers why it is not a PR.
   Future<SesoriToolResult> _withTarget({
     required Map<String, Object?> arguments,
@@ -532,4 +556,15 @@ class PullRequestMonitorToolGroup({
     "required approvals: ${status.requiredReviewers.isEmpty ? "none" : status.requiredReviewers.join(", ")}",
     "auto-merge: ${_reports.autoMergeStateText(autoMerge: status.autoMerge)}",
   ].join(", ");
+}
+
+/// [text] led by [detail] on the line the bridge reads back into the tool
+/// part's Sesori detail, as `SesoriToolDetail.leading` in the bridge app
+/// writes it for the app's own tools.
+String _leading({required SesoriToolDetail detail, required String text}) {
+  final payload = detail.toJson();
+  return switch (payload.remove("kind")) {
+    final String kind => withSesoriToolDetail(text: text, detail: (kind: kind, payload: payload)),
+    final kind => throw StateError("A Sesori tool detail wrote its kind as $kind"),
+  };
 }

@@ -24,6 +24,7 @@ import "package:sesori_bridge/src/services/learning_service.dart";
 import "package:sesori_bridge/src/services/scheduled_task_occurrence_calculator.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
 import "package:sesori_bridge/src/services/work_list_service.dart";
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show parseSesoriToolDetail;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 import "package:test/test.dart";
@@ -769,6 +770,10 @@ void main() {
     );
     expect(created, isA<SesoriToolSuccess>());
     expect(created.text, contains("Next fire: 2026-12-08T07:00:00.000Z."));
+    // The app labels the call with the duty's name.
+    final createdDetail = parseSesoriToolDetail(output: created.text)?.detail;
+    expect(createdDetail?.kind, "createdDuty");
+    expect(createdDetail?.payload, {"name": "Daily audit"});
     final duty = (await duties.ofProfile(profileId: orchestrator.profileId)).single;
     expect(duty.ownerAgentId, seo.id);
     expect(

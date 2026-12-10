@@ -1,7 +1,9 @@
 import "dart:convert";
 
+import "package:sesori_shared/sesori_shared.dart" show SesoriToolDetail;
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 
+import "../../../../repositories/mappers/plugin_to_shared_mapping.dart";
 import "../../../../repositories/models/sesori_duty.dart";
 import "../../../../repositories/models/sesori_tool_group_ids.dart";
 import "../../../../services/duty_service.dart";
@@ -122,7 +124,9 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
             command: null,
           ),
         );
-        return "Created duty “${created.name}” (id: ${created.id}). ${_next(duty: created)}";
+        return SesoriToolDetail.createdDuty(name: created.name).leading(
+          text: "Created duty “${created.name}” (id: ${created.id}). ${_next(duty: created)}",
+        );
       case DutyTool.updateDuty:
         final args = _arguments.parse(json: arguments, fromJson: UpdateDutyArguments.fromJson);
         final updated = await _duties.updateDuty(

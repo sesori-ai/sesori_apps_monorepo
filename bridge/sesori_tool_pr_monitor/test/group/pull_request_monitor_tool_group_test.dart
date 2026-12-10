@@ -1,4 +1,6 @@
 import "package:clock/clock.dart";
+import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show parseSesoriToolDetail;
+import "package:sesori_shared/sesori_shared.dart" show SesoriToolDetail;
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 import "package:sesori_tool_pr_monitor/src/group/pull_request_monitor_tool_group.dart";
 import "package:sesori_tool_pr_monitor/src/listeners/pull_request_poll_listener.dart";
@@ -47,7 +49,7 @@ void main() {
     );
   });
 
-  Future<SesoriToolResult> call({
+  Future<SesoriToolResult> callWithDetail({
     required String tool,
     required String session,
     String? pr,
@@ -57,6 +59,33 @@ void main() {
     caller: SesoriToolCaller(sessionId: session),
     arguments: {"pr": ?pr, ...extra},
   );
+
+  /// The result without the detail line a successful watch_pr leads with.
+  Future<SesoriToolResult> call({
+    required String tool,
+    required String session,
+    String? pr,
+    Map<String, Object?> extra = const {},
+  }) async {
+    final result = await callWithDetail(tool: tool, session: session, pr: pr, extra: extra);
+    return switch ((result, parseSesoriToolDetail(output: result.text))) {
+      (SesoriToolSuccess(), (:final text, detail: _)?) => SesoriToolSuccess(text: text),
+      _ => result,
+    };
+  }
+
+  test("a successful watch_pr leads with the PR's number for the app's label; a failed one does not", () async {
+    snapshots.enqueue(emptySnapshot);
+    final started = await callWithDetail(tool: "watch_pr", session: "root", pr: "sesori/example#42");
+    final again = await callWithDetail(tool: "watch_pr", session: "root", pr: "sesori/example#42");
+    final failed = await callWithDetail(tool: "watch_pr", session: "root", pr: "example#42");
+
+    for (final result in [started, again]) {
+      final (:kind, :payload) = parseSesoriToolDetail(output: result.text)?.detail ?? (throw TestFailure("no detail"));
+      expect(SesoriToolDetail.fromJson({...payload, "kind": kind}), const SesoriToolDetail.watchPr(pr: 42));
+    }
+    expect(parseSesoriToolDetail(output: failed.text), isNull);
+  });
 
   test("a sub-agent's watch lands on its root and shows in the root's status", () async {
     snapshots.enqueue(emptySnapshot);

@@ -357,8 +357,9 @@ how a client shows the call; it grants nothing, since approvals go by session.
 | Antigravity | ✅ A tool call titled `sesori_bridge_<tool>` (one underscore before the tool), where `<tool>` is exactly one of Sesori's tool names; its completing update has no title and keeps the mark. Seen live on 1.5.2, 2026-12-10; the replayed title is unchecked. |
 | DeepSeek | ✅ `mcp__sesori_bridge__<tool>`, the title the adapter gives an MCP call. |
 
-A marked `message_agent` or `share_skill` part can also carry `sesoriDetail`
-(the agent and message, or the shared skill), read from the first line of the
+A marked `message_agent`, `share_skill`, `watch_pr`, `file_question_page` or
+`create_duty` part can also carry `sesoriDetail` (the agent and message, the
+shared skill, the PR number, the page title or the duty name), read from the first line of the
 tool's result as the plugin reports it. It carries one only when that output
 still starts with a valid detail line: an OpenCode `execute` wraps the result,
 and a harness that reports no output or changes it leaves the call without
