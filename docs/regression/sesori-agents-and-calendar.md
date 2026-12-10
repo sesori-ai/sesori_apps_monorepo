@@ -56,9 +56,12 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
   duty reads "Checks every N min". A pull request row opens the same detail card as Sesori's PRs tab (stage, reasons,
   Open on GitHub, auto-merge, Stop watching); rows do not regroup under the user's finger. Work items themselves open
   nothing. With nothing at all the tab says "No work yet."
-- Skills: Instructions first (collapsible Markdown), then "<name>'s own" skills, then "From everyone". An own skill's
-  subtitle says it is shared with other agents, or when the agent learned it, else its description. A skill row opens
-  its text in a bottom sheet. With none of these the tab says the agent has no skills yet.
+- Skills: Instructions first, then "<name>'s own" skills, then "From everyone". An own skill's subtitle says it is
+  shared with other agents, or when the agent learned it, else its description. A skill row opens its text in a bottom
+  sheet. With none of these the tab says the agent has no skills yet.
+- The instructions card and a skill's sheet show their Markdown collapsed: the first 3 lines and a faded half line,
+  with "Show all" to expand and "Show less" to collapse again, animated unless motion is reduced. Text up to 4 lines
+  tall shows whole, with no toggle.
 - An agent not in the open profile shows "This agent is gone." with no Retry.
 
 ### Ask Sesori about an agent
