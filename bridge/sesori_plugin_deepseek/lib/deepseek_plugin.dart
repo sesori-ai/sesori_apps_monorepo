@@ -5,4 +5,5 @@ export "src/deepseek_identity.dart";
 export "src/deepseek_message_time_parser.dart";
 export "src/deepseek_plugin_impl.dart";
 export "src/runtime/deepseek_plugin_descriptor.dart";
+export "src/runtime/deepseek_probed_version.dart";
 export "src/runtime/deepseek_runtime_manifest.dart";

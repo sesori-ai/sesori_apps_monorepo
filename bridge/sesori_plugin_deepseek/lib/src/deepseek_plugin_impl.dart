@@ -6,6 +6,7 @@ import "api/models/deepseek_protocol_dto.dart";
 import "deepseek_approval_registry.dart";
 import "deepseek_event_mapper.dart";
 import "repositories/deepseek_history_repository.dart";
+import "runtime/deepseek_probed_version.dart";
 import "services/deepseek_session_options_service.dart";
 import "services/deepseek_session_service.dart";
 
@@ -21,6 +22,7 @@ class DeepSeekPlugin({
   required super.commandTracker,
   required super.processFactory,
   required super.sesoriMcp,
+  required final DeepSeekProbedVersion probedVersion,
 }) extends AcpPlugin implements SesoriToolsPluginApi {
   this
     : super(
@@ -57,18 +59,27 @@ class DeepSeekPlugin({
   /// Adapters before 0.3.0 reject `mcpServers`, so only newer ones get Sesori's tools.
   @override
   bool get carriesSesoriTools => switch (initializeResult) {
-    final result? => deepSeekSessionService.carriesSesoriTools(result),
+    final result? => DeepSeekSessionService.carriesSesoriTools(
+      adapterVersion: deepSeekSessionService.adapterVersion(initializeResult: result),
+    ),
     null => false,
   };
 
+  /// Asked for every new session, load and release, so a replacement process
+  /// running an older adapter gets no server, not even a session's cached launch.
   @override
-  bool get acceptsSesoriMcp => carriesSesoriTools;
+  bool get offersSesoriServer => carriesSesoriTools;
 
   @override
   void captureLiveInitializeResult(AcpInitializeResult result) => mapper.resetLiveState();
 
+  /// Also records the running adapter's version, so the descriptor answers
+  /// for it while the plugin is stopped.
   @override
-  void validateInitializeResult(AcpInitializeResult result) => deepSeekSessionService.validateInitializeResult(result);
+  void validateInitializeResult(AcpInitializeResult result) {
+    probedVersion.version = deepSeekSessionService.adapterVersion(initializeResult: result);
+    deepSeekSessionService.validateInitializeResult(result);
+  }
 
   @override
   void captureSessionConfig(

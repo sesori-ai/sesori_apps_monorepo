@@ -719,7 +719,9 @@ concrete problem can justify a documented temporary hold with a resolution path.
 - **Sesori tools:** from adapter 0.3.0, sessions get Sesori's server through ACP
   `mcpServers`, mounted per session by the adapter (`@deepseek-ai/dsh-mcp-client`).
   The bridge sends it only when the live `initialize` reports 0.3.0 or newer
-  (`DeepSeekSessionService.sesoriToolsAdapterVersion`). On each bump, check that two
+  (`DeepSeekSessionService.sesoriToolsAdapterVersion`), and before startup the
+  descriptor offers Sesori only when the setup probe or the last running adapter
+  (`DeepSeekProbedVersion`) showed such a version. On each bump, check that two
   concurrent sessions each reach their own token, that a `session/load` with a new
   token reconnects, and that a sub-agent's tool call carries its parent's token.
 

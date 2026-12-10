@@ -60,6 +60,7 @@ void main() {
     );
     final plugin = DeepSeekPlugin(
       sesoriMcp: null,
+      probedVersion: DeepSeekProbedVersion(),
       launchSpec: const AcpLaunchSpec(includeParentEnvironment: true, command: "deepseek", args: []),
       launchDirectory: "/project",
       processFactory: (_) async => fake,

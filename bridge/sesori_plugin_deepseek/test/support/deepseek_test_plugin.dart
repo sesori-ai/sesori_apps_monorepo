@@ -23,6 +23,7 @@ DeepSeekPlugin buildDeepSeekTestPlugin({required FakeAcpProcess fake}) {
   );
   return DeepSeekPlugin(
     sesoriMcp: null,
+    probedVersion: DeepSeekProbedVersion(),
     launchSpec: const AcpLaunchSpec(
       includeParentEnvironment: true,
       command: "deepseek",

@@ -252,12 +252,10 @@ abstract class AcpPlugin({
     return launch.serverName;
   }
 
-  /// Whether the connected agent accepts Sesori's MCP server in its session
-  /// requests. A harness whose older releases reject `mcpServers` overrides
-  /// this to keep sending none to them.
-  bool get acceptsSesoriMcp => true;
-
-  SesoriMcpAccess? get _sesoriMcpAccess => acceptsSesoriMcp ? _sesoriMcp : null;
+  /// Sesori's MCP access while this harness offers the server now (see
+  /// [offersSesoriServer]): new sessions, reloads, releases and skill bundles
+  /// all go through it.
+  SesoriMcpAccess? get _sesoriMcpAccess => offersSesoriServer ? _sesoriMcp : null;
 
   /// Sessions resident in the live agent process (created via `session/new` or
   /// resumed via `session/load` this run). ACP agents hold sessions in memory
@@ -1957,8 +1955,10 @@ abstract class AcpPlugin({
 
   /// Whether a session activated now may get Sesori's server, including the
   /// launch it already holds; the base always may. A harness whose
-  /// eligibility can change while the bridge runs overrides this, so a session
-  /// loaded after it changed gets no server instead of its cached launch.
+  /// eligibility can change while the bridge runs, such as one whose older
+  /// releases reject `mcpServers` and whose process can be replaced by one,
+  /// overrides this: a session created or loaded after it changed gets no
+  /// server instead of its cached launch, and a release holds nothing.
   bool get offersSesoriServer => true;
 
   /// Queues a prompt turn on [sessionId]'s serialization chain. Accepted

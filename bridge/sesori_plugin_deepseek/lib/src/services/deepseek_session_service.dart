@@ -12,11 +12,14 @@ class const DeepSeekSessionService({
   /// The first adapter release that accepts per-session `mcpServers`.
   static const String sesoriToolsAdapterVersion = "0.3.0";
 
-  bool carriesSesoriTools(AcpInitializeResult initializeResult) {
-    final adapterVersion = repository.parseInitializeAdapterVersion(initializeResult);
-    return adapterVersion != null &&
-        adapterVersion.compareTo(SemanticVersion.parse(value: sesoriToolsAdapterVersion)) >= 0;
-  }
+  /// Whether an adapter of [adapterVersion] takes Sesori's server; an unknown
+  /// version does not.
+  static bool carriesSesoriTools({required SemanticVersion? adapterVersion}) =>
+      adapterVersion != null && adapterVersion.compareTo(SemanticVersion.parse(value: sesoriToolsAdapterVersion)) >= 0;
+
+  /// The adapter version [initializeResult] reports, or null when it reports none.
+  SemanticVersion? adapterVersion({required AcpInitializeResult initializeResult}) =>
+      repository.parseInitializeAdapterVersion(initializeResult);
 
   void validateInitializeResult(AcpInitializeResult initializeResult) {
     final adapterVersion = repository.parseInitializeAdapterVersion(initializeResult);

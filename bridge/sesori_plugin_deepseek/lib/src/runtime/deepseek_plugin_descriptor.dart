@@ -21,11 +21,12 @@ import "../repositories/trackers/deepseek_compaction_tracker.dart";
 import "../repositories/trackers/deepseek_delegation_tracker.dart";
 import "../services/deepseek_session_options_service.dart";
 import "../services/deepseek_session_service.dart";
+import "deepseek_probed_version.dart";
 import "deepseek_runtime_manifest.dart";
 
 const int _probeOutputLimit = 64 * 1024;
 
-class const DeepSeekPluginDescriptor() extends BridgePluginDescriptor {
+class const DeepSeekPluginDescriptor({required final DeepSeekProbedVersion _probed}) extends BridgePluginDescriptor {
   static const String minVersion = DeepSeekRuntimeManifest.minimumVersion;
   static const String targetVersion = DeepSeekRuntimeManifest.targetVersion;
   static const String binOption = "bin";
@@ -64,9 +65,11 @@ class const DeepSeekPluginDescriptor() extends BridgePluginDescriptor {
   @override
   bool get supportsPromptAttachments => true;
 
-  /// Gated per connection on the adapter version; see [DeepSeekPlugin.carriesSesoriTools].
+  /// Only for an adapter known to be 0.3.0 or newer: the one the last setup
+  /// probe selected, or the running one. While the plugin runs, its own
+  /// [DeepSeekPlugin.carriesSesoriTools] answers too.
   @override
-  bool get injectsSesoriTools => true;
+  bool get injectsSesoriTools => DeepSeekSessionService.carriesSesoriTools(adapterVersion: _probed.version);
 
   @override
   bool get namesCommandInvocations => true;
@@ -187,6 +190,10 @@ class const DeepSeekPluginDescriptor() extends BridgePluginDescriptor {
         );
     switch (selection) {
       case ManagedRuntimeSelected(:final binaryPath, :final version):
+        _probed.version = switch (version) {
+          SemanticRuntimeVersion(version: final semantic) => semantic,
+          _ => null,
+        };
         final ready = await _probeReadiness(
           binary: binaryPath,
           stateDirectory: stateDirectory,
@@ -200,6 +207,7 @@ class const DeepSeekPluginDescriptor() extends BridgePluginDescriptor {
                 runtimeVersion: version.raw,
               );
       case ManagedRuntimeExplicitNotSelected(:final primaryRejection):
+        _probed.version = null;
         return switch (primaryRejection) {
           ManagedRuntimeProbeRejected(outcome: RuntimeProbeMissing()) => const PluginSetupRuntimeMissing(
             actionHint: "Fix the configured DeepSeek adapter path, then restart the bridge.",
@@ -212,6 +220,7 @@ class const DeepSeekPluginDescriptor() extends BridgePluginDescriptor {
           ),
         };
       case ManagedRuntimePathNotSelected(:final primaryRejection):
+        _probed.version = null;
         return switch (primaryRejection) {
           ManagedRuntimeVersionRejected(:final version) => PluginSetupRuntimeOutdated(
             actionHint:
@@ -224,6 +233,7 @@ class const DeepSeekPluginDescriptor() extends BridgePluginDescriptor {
           ),
         };
       case ManagedRuntimeAutomaticNotSelected(:final primaryRejection, :final managedRejection):
+        _probed.version = null;
         if (_isUnknownRejection(primaryRejection) || _isUnknownRejection(managedRejection)) {
           return const PluginSetupUnknown(
             actionHint: "The DeepSeek adapter version could not be verified. Check the local installation.",
@@ -339,7 +349,8 @@ class const DeepSeekPluginDescriptor() extends BridgePluginDescriptor {
       deepSeekSessionOptionsService: deepSeekOptions,
       commandTracker: commandTracker,
       processFactory: processFactory,
-      sesoriMcp: injectsSesoriTools ? host.sesoriMcp : null,
+      sesoriMcp: host.sesoriMcp,
+      probedVersion: _probed,
     );
     return await AcpBridgePlugin.start(plugin: plugin, host: host, connectBudget: _connectBudget);
   }

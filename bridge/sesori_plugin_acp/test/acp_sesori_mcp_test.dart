@@ -15,13 +15,11 @@ void main() {
       required bool replaysOnLiveProcess,
       bool takesSesoriServer = true,
       String? launchServerName,
-      bool acceptsSesoriServer = true,
     }) {
       final configurationTracker = AcpSessionConfigurationTracker();
       final childSessionTracker = AcpChildSessionTracker();
       return _SesoriMcpTestPlugin(
         replaysOnLiveProcess: replaysOnLiveProcess,
-        acceptsSesoriServer: acceptsSesoriServer,
         id: "acp",
         agentDisplayName: "ACP",
         launchSpec: const AcpLaunchSpec(includeParentEnvironment: true, command: "agent", args: ["acp"]),
@@ -159,6 +157,9 @@ void main() {
 
         expect(params["mcpServers"], isEmpty);
         expect(plugin.holdsSesoriServer(sessionId: "s1"), isFalse);
+        expect(access.minted, 1);
+        // Nothing to reload it with, so a release holds nothing.
+        expect(await plugin.releaseSession(sessionId: "s1"), PluginSessionRelease.notHeld);
         expect(access.minted, 1);
       },
     );
@@ -814,8 +815,9 @@ void main() {
       expect(access.binds, isEmpty);
     });
 
-    test("an agent that does not accept the server gets none, and nothing is minted or held", () async {
-      plugin = buildPlugin(replaysOnLiveProcess: false, acceptsSesoriServer: false);
+    test("a harness that does not offer the server gets none, and nothing is minted or held", () async {
+      final testPlugin = buildPlugin(replaysOnLiveProcess: false)..offers = false;
+      plugin = testPlugin;
       await connect();
 
       final params = await create("s1");
@@ -831,7 +833,6 @@ void main() {
 
 class _SesoriMcpTestPlugin({
   required final bool replaysOnLiveProcess,
-  required final bool acceptsSesoriServer,
   required super.id,
   required super.agentDisplayName,
   required super.launchSpec,
@@ -869,9 +870,6 @@ class _SesoriMcpTestPlugin({
 
   @override
   bool get replaysResidentHistoryOnLiveProcess => replaysOnLiveProcess;
-
-  @override
-  bool get acceptsSesoriMcp => acceptsSesoriServer;
 
   @override
   void captureSessionConfig(AcpNewSessionResult result, {required String? sessionId, required bool fromNewSession}) {
