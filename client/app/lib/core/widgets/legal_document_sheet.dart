@@ -61,7 +61,7 @@ class const _LegalDocumentBody() extends StatelessWidget {
           padding: const EdgeInsetsDirectional.only(bottom: PregoSpacing.x3l),
           child: MarkdownBody(
             data: markdown,
-            onTapLink: buildMarkdownLinkTapHandler(openExternalLink: openExternalLink),
+            onTapLink: buildMarkdownLinkTapHandler(context: context, openExternalLink: openExternalLink),
             styleSheet: buildLegalMarkdownStyleSheet(prego: prego),
           ),
         ),

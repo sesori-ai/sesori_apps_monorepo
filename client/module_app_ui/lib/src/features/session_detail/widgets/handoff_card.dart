@@ -173,6 +173,7 @@ class const _SummaryMarkdown({required final String summary}) extends StatelessW
       blockSyntaxes: sessionMarkdownBlockSyntaxes,
       imageBuilder: (uri, title, alt) => MarkdownMessageImage(uri: uri, semanticLabel: alt),
       onTapLink: buildMarkdownLinkTapHandler(
+        context: context,
         openExternalLink: SessionDetailPresentationScope.read(context).openExternalLink,
       ),
       styleSheet: buildSessionMarkdownStyleSheet(

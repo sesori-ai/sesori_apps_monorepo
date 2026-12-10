@@ -173,7 +173,7 @@ class _ReasoningModalState() extends State<ReasoningModal> {
                   child: MarkdownBody(
                     data: data.text,
                     selectable: false,
-                    onTapLink: buildMarkdownLinkTapHandler(openExternalLink: widget.openExternalLink),
+                    onTapLink: buildMarkdownLinkTapHandler(context: context, openExternalLink: widget.openExternalLink),
                     styleSheet: buildSessionMarkdownStyleSheet(
                       prego: prego,
                       paragraphStyle: prego.textTheme.textSm.regular.copyWith(

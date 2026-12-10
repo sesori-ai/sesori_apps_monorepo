@@ -33,7 +33,7 @@ Future<void> showTranscriptMarkdownSheet({
               selectable: false,
               blockSyntaxes: sessionMarkdownBlockSyntaxes,
               imageBuilder: (uri, title, alt) => MarkdownMessageImage(uri: uri, semanticLabel: alt),
-              onTapLink: buildMarkdownLinkTapHandler(openExternalLink: scope.openExternalLink),
+              onTapLink: buildMarkdownLinkTapHandler(context: context, openExternalLink: scope.openExternalLink),
               styleSheet: buildSessionMarkdownStyleSheet(
                 prego: prego,
                 paragraphStyle: prego.textTheme.textSm.regular.copyWith(color: prego.colors.textSecondary),

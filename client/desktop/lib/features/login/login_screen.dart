@@ -164,7 +164,7 @@ class const _SignInPane({
                     constraints: const BoxConstraints(maxWidth: _columnMaxWidth),
                     child: MarkdownBody(
                       data: context.loc.loginAgreementText,
-                      onTapLink: buildMarkdownLinkTapHandler(openExternalLink: openExternalLink),
+                      onTapLink: buildMarkdownLinkTapHandler(context: context, openExternalLink: openExternalLink),
                       styleSheet: MarkdownStyleSheet(
                         p: legalStyle,
                         a: legalStyle.copyWith(

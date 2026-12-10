@@ -103,7 +103,7 @@ Future<void> showInboxQuestionPage({
   content: ({required close, required leave}) => BlocProvider(
     create: (_) => createCubit(),
     child: QuestionPageLinks(
-      onTapLink: buildMarkdownLinkTapHandler(openExternalLink: openExternalLink),
+      onTapLink: buildMarkdownLinkTapHandler(context: context, openExternalLink: openExternalLink),
       child: QuestionPageScreen(title: title, source: source, onClose: close, onSettledHere: leave),
     ),
   ),

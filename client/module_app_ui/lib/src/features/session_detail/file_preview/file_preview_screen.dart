@@ -335,7 +335,7 @@ class const _MarkdownPreview({required final String content}) extends StatelessW
   @override
   Widget build(BuildContext context) {
     final scope = SessionDetailPresentationScope.read(context);
-    final onTapLink = buildMarkdownLinkTapHandler(openExternalLink: scope.openExternalLink);
+    final onTapLink = buildMarkdownLinkTapHandler(context: context, openExternalLink: scope.openExternalLink);
     // Its own selection: an island under any area around it, though as an
     // overlay route it sits outside the desktop page's.
     return SelectionContainer.disabled(

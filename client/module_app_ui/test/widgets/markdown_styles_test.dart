@@ -1,5 +1,6 @@
 import "dart:convert";
 
+import "package:flutter_markdown_plus/flutter_markdown_plus.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:markdown/markdown.dart" as md;
 import "package:material_ui/material_ui.dart";
@@ -147,30 +148,52 @@ void main() {
     expect(html.textContent, contains("</html>"));
   });
 
-  test("Markdown links launch absolute web and email URLs", () async {
+  /// The link handler, built from a context inside an app with the alert's theme and strings.
+  Future<MarkdownTapLinkCallback> pumpLinkHandler(WidgetTester tester, {required _MockUrlLauncher launcher}) async {
+    late MarkdownTapLinkCallback handleLink;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(extensions: [PregoDesignSystem.light]),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Builder(
+          builder: (context) {
+            handleLink = buildMarkdownLinkTapHandler(
+              context: context,
+              openExternalLink: ({required url, required mode}) => launcher.launch(url, mode: mode),
+            );
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    return handleLink;
+  }
+
+  testWidgets("Markdown links launch absolute web and email URLs", (tester) async {
     final launcher = _MockUrlLauncher();
     when(() => launcher.launch(any(), mode: UrlLaunchMode.externalApp)).thenAnswer((_) async => true);
-    final handleLink = buildMarkdownLinkTapHandler(
-      openExternalLink: ({required url, required mode}) => launcher.launch(url, mode: mode),
-    );
+    final handleLink = await pumpLinkHandler(tester, launcher: launcher);
 
     handleLink("web", "https://example.com/docs", "");
     handleLink("email", "mailto:help@example.com", "");
-    await Future<void>.delayed(Duration.zero);
+    await tester.pump();
 
     verify(() => launcher.launch(Uri.parse("https://example.com/docs"), mode: UrlLaunchMode.externalApp)).called(1);
     verify(() => launcher.launch(Uri.parse("mailto:help@example.com"), mode: UrlLaunchMode.externalApp)).called(1);
+    expect(find.text("This link can't be opened"), findsNothing);
   });
 
-  test("Markdown links reject relative and custom-scheme URLs", () async {
+  testWidgets("Markdown links reject relative and custom-scheme URLs and say so", (tester) async {
     final launcher = _MockUrlLauncher();
-    final handleLink = buildMarkdownLinkTapHandler(
-      openExternalLink: ({required url, required mode}) => launcher.launch(url, mode: mode),
-    );
+    final handleLink = await pumpLinkHandler(tester, launcher: launcher);
 
-    handleLink("relative", "/session/local", "");
-    handleLink("custom", "sesori://session/secret", "");
-    await Future<void>.delayed(Duration.zero);
+    for (final href in ["/session/local", "sesori://session/secret", null]) {
+      handleLink("link", href, "");
+      await tester.pump();
+      expect(find.text("This link can't be opened"), findsOneWidget);
+      await tester.pumpAndSettle(PregoPopupAlertPresenter.defaultDuration);
+    }
 
     verifyNever(() => launcher.launch(any(), mode: any(named: "mode")));
   });
