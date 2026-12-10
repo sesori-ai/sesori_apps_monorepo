@@ -4204,6 +4204,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriAgentWorking => 'working';
 
   @override
+  String get sesoriAgentAwaitingInput => 'waiting for you';
+
+  @override
   String sesoriAgentSubTasks(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

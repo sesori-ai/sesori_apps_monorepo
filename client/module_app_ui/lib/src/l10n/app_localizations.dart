@@ -7204,6 +7204,12 @@ abstract class AppLocalizations {
   /// **'working'**
   String get sesoriAgentWorking;
 
+  /// State of an agent, or of Sesori, that waits on the user: a permission request, a page it sent, or an approval it asked for.
+  ///
+  /// In en, this message translates to:
+  /// **'waiting for you'**
+  String get sesoriAgentAwaitingInput;
+
   /// How many sub-tasks a working agent runs.
   ///
   /// In en, this message translates to:

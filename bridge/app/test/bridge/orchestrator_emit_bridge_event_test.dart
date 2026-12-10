@@ -25,6 +25,7 @@ import "package:sesori_bridge/src/runtime/bridge_runtime.dart";
 import "package:sesori_bridge/src/runtime/plugin_runtime.dart" as runtime show PluginRuntimeDegraded;
 import "package:sesori_bridge/src/services/bridge_startup_retry_service.dart";
 import "package:sesori_bridge/src/services/desktop_update_restart_service.dart";
+import "package:sesori_bridge/src/services/permission_approval_retry_service.dart";
 import "package:sesori_bridge/src/services/plugin_lifecycle_service.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -1047,6 +1048,201 @@ void main() {
     await runFuture.timeout(const Duration(seconds: 5));
   });
 
+  group("a permission YOLO fails to approve (#879)", () {
+    const ask = BridgeSsePermissionAsked(
+      requestID: "ask",
+      sessionID: "backend-session",
+      displaySessionId: "backend-session",
+      tool: "bash",
+      description: "make build",
+      allowAlways: true,
+    );
+    const replied = BridgeSsePermissionReplied(
+      requestID: "ask",
+      sessionID: "backend-session",
+      displaySessionId: "backend-session",
+      reply: "once",
+    );
+
+    Future<({_OrchestratorHarness harness, List<SesoriSseEvent> events, Future<void> runFuture})> start({
+      required List<Duration> retryDelays,
+    }) async {
+      final relayServer = await TestRelayServer.start();
+      final harness = await _OrchestratorHarness.create(
+        pluginIds: const ["one"],
+        relayUrl: "ws://127.0.0.1:${relayServer.port}",
+        permissionRetryDelays: retryDelays,
+      );
+      addTearDown(() async {
+        await harness.close();
+        await relayServer.close();
+      });
+      final running = await startTestOrchestratorSession(session: harness.composition.session);
+      await relayServer.nextClient();
+      await harness.activatePlugins();
+      await _insertEventSession(database: harness.database, pluginId: "one");
+      final yolo = await _dispatch(
+        dispatcher: harness.composition.routedRequestDispatcher,
+        request: makeRequest(
+          "PATCH",
+          "/settings",
+          body: jsonEncode(const BridgeSettingUpdate.yolo(enabled: true).toJson()),
+        ),
+      );
+      expect(yolo.status, 200);
+      final events = <SesoriSseEvent>[];
+      final subscription = harness.composition.session.localWireEvents.listen(events.add);
+      addTearDown(subscription.cancel);
+      return (harness: harness, events: events, runFuture: running.stopped);
+    }
+
+    test("is retried, then shown, and its reply still reaches the clients", () async {
+      final (:harness, :events, :runFuture) = await start(retryDelays: const [Duration.zero, Duration.zero]);
+      final plugin = harness.plugins.single;
+      plugin.permissionReplyFailures = 100;
+
+      plugin.emitEvent(ask);
+      await _waitFor(() => events.whereType<SesoriPermissionAsked>().isNotEmpty, reason: "the shown request");
+      expect(plugin.permissionReplies, 3);
+      final shown = events.whereType<SesoriPermissionAsked>().single;
+      expect(shown.requestID, "ask");
+      expect(shown.sessionID, "stable-session");
+
+      // Asked again, YOLO now approves it; the clients that listed it still
+      // need its reply.
+      plugin.permissionReplyFailures = 0;
+      plugin.emitEvent(ask);
+      await _waitFor(() => plugin.permissionReplies == 4, reason: "the second approval");
+      plugin.emitEvent(replied);
+      await _waitFor(() => events.whereType<SesoriPermissionReplied>().isNotEmpty, reason: "the reply");
+
+      await harness.composition.session.cancel();
+      await runFuture.timeout(const Duration(seconds: 5));
+    });
+
+    test("asked while another approval is in flight, it is retried and shown when that approval fails", () async {
+      final (:harness, :events, :runFuture) = await start(
+        retryDelays: const [Duration(milliseconds: 300), Duration(milliseconds: 300)],
+      );
+      final plugin = harness.plugins.single;
+      plugin
+        ..permissionReplyFailures = 100
+        ..pendingPermissionsResult = [
+          const PluginPendingPermission(
+            id: "ask",
+            sessionID: "backend-session",
+            displaySessionId: null,
+            tool: "bash",
+            description: "make build",
+            allowAlways: true,
+          ),
+        ]
+        ..permissionReplyStarted = Completer<void>()
+        ..permissionReplyGate = Completer<void>();
+      final snapshotApproving = plugin.permissionReplyStarted?.future;
+      final gate = plugin.permissionReplyGate;
+
+      // A client's pending read approves it first; its failure is not retried.
+      final snapshot = _dispatch(
+        dispatcher: harness.composition.routedRequestDispatcher,
+        request: makeRequest(
+          "POST",
+          "/session/permissions",
+          body: jsonEncode(const SessionIdRequest(sessionId: "stable-session").toJson()),
+        ),
+      );
+      await snapshotApproving;
+      plugin.emitEvent(ask);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      gate?.complete();
+      expect((await snapshot).status, 200);
+
+      await _waitFor(() => events.whereType<SesoriPermissionAsked>().isNotEmpty, reason: "the shown request");
+      expect(plugin.permissionReplies, 3);
+
+      await harness.composition.session.cancel();
+      await runFuture.timeout(const Duration(seconds: 5));
+    });
+
+    test("listed to a client while YOLO is approving it, its reply reaches the client", () async {
+      final (:harness, :events, :runFuture) = await start(retryDelays: const [Duration.zero]);
+      final plugin = harness.plugins.single;
+      plugin
+        ..pendingPermissionsResult = [
+          const PluginPendingPermission(
+            id: "ask",
+            sessionID: "backend-session",
+            displaySessionId: null,
+            tool: "bash",
+            description: "make build",
+            allowAlways: true,
+          ),
+        ]
+        ..permissionReplyStarted = Completer<void>()
+        ..permissionReplyGate = Completer<void>();
+      final approving = plugin.permissionReplyStarted?.future;
+      final gate = plugin.permissionReplyGate;
+
+      plugin.emitEvent(ask);
+      await approving;
+      final snapshot = await _dispatch(
+        dispatcher: harness.composition.routedRequestDispatcher,
+        request: makeRequest(
+          "POST",
+          "/session/permissions",
+          body: jsonEncode(const SessionIdRequest(sessionId: "stable-session").toJson()),
+        ),
+      );
+      expect(snapshot.body, contains("ask"));
+      gate?.complete();
+      await _waitFor(() => plugin.lastReplyToPermissionRequestId == "ask", reason: "the approval");
+      plugin.emitEvent(replied);
+
+      await _waitFor(() => events.whereType<SesoriPermissionReplied>().isNotEmpty, reason: "the settlement");
+      expect(plugin.permissionReplies, 1);
+
+      await harness.composition.session.cancel();
+      await runFuture.timeout(const Duration(seconds: 5));
+    });
+
+    test("answered during the retries, it is never shown", () async {
+      final (:harness, :events, :runFuture) = await start(
+        retryDelays: const [Duration(milliseconds: 200), Duration(milliseconds: 200)],
+      );
+      final plugin = harness.plugins.single;
+      plugin.permissionReplyFailures = 100;
+
+      plugin.emitEvent(ask);
+      await _waitFor(() => plugin.permissionReplies == 1, reason: "the first approval");
+      plugin.emitEvent(replied);
+      await _waitFor(() => events.whereType<SesoriPermissionReplied>().isNotEmpty, reason: "the reply");
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+
+      expect(plugin.permissionReplies, 1);
+      expect(events.whereType<SesoriPermissionAsked>(), isEmpty);
+
+      await harness.composition.session.cancel();
+      await runFuture.timeout(const Duration(seconds: 5));
+    });
+
+    test("shutting down during the retries stops them", () async {
+      final (:harness, :events, :runFuture) = await start(
+        retryDelays: const [Duration(milliseconds: 200), Duration(milliseconds: 200)],
+      );
+      final plugin = harness.plugins.single;
+      plugin.permissionReplyFailures = 100;
+
+      plugin.emitEvent(ask);
+      await _waitFor(() => plugin.permissionReplies == 1, reason: "the first approval");
+      await harness.composition.session.cancel();
+      await runFuture.timeout(const Duration(seconds: 5));
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+
+      expect(plugin.permissionReplies, 1);
+      expect(events.whereType<SesoriPermissionAsked>(), isEmpty);
+    });
+  });
+
   test("an agent approval keeps a finished run awaiting input across a reconnect, and YOLO never answers it", () async {
     final relayServer = await TestRelayServer.start();
     final mcpServer = await SesoriMcpServer.bindLoopback();
@@ -2041,6 +2237,7 @@ class const _OrchestratorHarness({
     Stream<SesoriMcpInboundRequest> sesoriMcpRequests = const Stream.empty(),
     SesoriMcpGrantRepository? sesoriMcpGrants,
     DesktopUpdateRestartService? desktopUpdateRestartService,
+    List<Duration> permissionRetryDelays = PermissionApprovalRetryService.defaultRetryDelays,
   }) => createWithDatabase(
     pluginIds: pluginIds,
     relayUrl: relayUrl,
@@ -2048,6 +2245,7 @@ class const _OrchestratorHarness({
     sesoriMcpRequests: sesoriMcpRequests,
     sesoriMcpGrants: sesoriMcpGrants,
     desktopUpdateRestartService: desktopUpdateRestartService,
+    permissionRetryDelays: permissionRetryDelays,
   );
 
   static Future<_OrchestratorHarness> createWithDatabase({
@@ -2057,6 +2255,7 @@ class const _OrchestratorHarness({
     Stream<SesoriMcpInboundRequest> sesoriMcpRequests = const Stream.empty(),
     SesoriMcpGrantRepository? sesoriMcpGrants,
     DesktopUpdateRestartService? desktopUpdateRestartService,
+    List<Duration> permissionRetryDelays = PermissionApprovalRetryService.defaultRetryDelays,
   }) async {
     final plugins = [for (final id in pluginIds) _SourcedPlugin(id)];
     final lifecycleService = await createPluginLifecycleService(plugins: plugins);
@@ -2107,6 +2306,7 @@ class const _OrchestratorHarness({
       sesoriProfiles: await loadTestSesoriProfiles(database: database),
       sesoriAgents: await loadTestSesoriAgents(database: database),
       reconnectBackoff: ReconnectBackoffPolicy.standard,
+      permissionRetryDelays: permissionRetryDelays,
     ).create();
     final runtime = BridgeRuntime(
       database: database,
@@ -2166,9 +2366,32 @@ class _SourcedPlugin(final String pluginId) extends FakeBridgePlugin {
   List<PluginProjectActivitySummary> activitySummaries = const [];
   PluginSessionReadiness quotaReadiness = PluginSessionReadiness.unavailable;
   final List<String> sentPromptIds = [];
+  int permissionReplyFailures = 0;
+  int permissionReplies = 0;
+  Completer<void>? permissionReplyStarted;
+  Completer<void>? permissionReplyGate;
 
   @override
   String get id => pluginId;
+
+  @override
+  Future<void> replyToPermission({
+    required String requestId,
+    required String sessionId,
+    required PluginPermissionReply reply,
+  }) async {
+    permissionReplies++;
+    permissionReplyStarted?.complete();
+    permissionReplyStarted = null;
+    final gate = permissionReplyGate;
+    permissionReplyGate = null;
+    if (gate != null) await gate.future;
+    if (permissionReplyFailures > 0) {
+      permissionReplyFailures--;
+      throw StateError("backend unreachable");
+    }
+    await super.replyToPermission(requestId: requestId, sessionId: sessionId, reply: reply);
+  }
 
   @override
   Future<PluginSessionReadiness> getSessionReadiness({required String sessionId}) async => quotaReadiness;

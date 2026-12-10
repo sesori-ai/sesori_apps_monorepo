@@ -216,6 +216,37 @@ void main() {
       expect(permissionRepository.requestIds, ["working"]);
     });
 
+    test("a snapshot permission whose approval failed gets its reply when a later retry approves it", () async {
+      const permission = PendingPermission(
+        id: "first",
+        sessionID: "session-one",
+        displaySessionId: null,
+        tool: "tool",
+        description: "first",
+      );
+      var failures = 1;
+      permissionRepository.onReply = ({required requestId, required sessionId, required reply}) async {
+        if (failures-- > 0) throw StateError("backend rejected the reply");
+        permissionRepository.requestIds.add(requestId);
+      };
+
+      expect(await autoApproval.resolveSnapshot(permissions: const [permission]), [permission]);
+      expect(await autoApproval.approve(requestId: "first", sessionId: "session-one"), YoloApproval.approved);
+
+      expect(permissionRepository.requestIds, ["first"]);
+      expect(autoApproval.consumeReply(requestId: "first", sessionId: "session-one"), isFalse);
+    });
+
+    test("a reply to the bridge's own approval of a request no client listed stays hidden", () async {
+      permissionRepository.onReply = ({required requestId, required sessionId, required reply}) async {
+        permissionRepository.requestIds.add(requestId);
+      };
+
+      expect(await autoApproval.approve(requestId: "first", sessionId: "session-one"), YoloApproval.approved);
+
+      expect(autoApproval.consumeReply(requestId: "first", sessionId: "session-one"), isTrue);
+    });
+
     test("disabling yolo mid-snapshot keeps the remaining permissions visible", () async {
       const first = PendingPermission(
         id: "first",
@@ -240,6 +271,102 @@ void main() {
 
       expect(permissionRepository.requestIds, ["first"]);
       expect(unresolved.map((permission) => permission.id), ["second"]);
+    });
+
+    test("a snapshot permission stays visible when yolo is switched off between its two checks", () async {
+      const permission = PendingPermission(
+        id: "first",
+        sessionID: "session-one",
+        displaySessionId: null,
+        tool: "tool",
+        description: "first",
+      );
+      var resolves = 0;
+      // The first read is the snapshot's own check; the second is approve()'s.
+      sessionRepository.onResolveApprovalOverride = () async {
+        if (++resolves == 2) await settingsRepository.updateYolo(enabled: false);
+      };
+
+      final unresolved = await autoApproval.resolveSnapshot(permissions: const [permission]);
+
+      expect(resolves, 2);
+      expect(permissionRepository.requestIds, isEmpty);
+      expect(unresolved, [permission]);
+    });
+
+    test("a snapshot permission another approval is still answering stays visible", () async {
+      const permission = PendingPermission(
+        id: "first",
+        sessionID: "session-one",
+        displaySessionId: null,
+        tool: "tool",
+        description: "first",
+      );
+      final started = Completer<void>();
+      final gate = Completer<void>();
+      permissionRepository.onReply = ({required requestId, required sessionId, required reply}) async {
+        permissionRepository.requestIds.add(requestId);
+        started.complete();
+        await gate.future;
+      };
+      final approving = autoApproval.approve(requestId: "first", sessionId: "session-one");
+      await started.future;
+
+      final unresolved = await autoApproval.resolveSnapshot(permissions: const [permission]);
+      gate.complete();
+      await approving;
+
+      expect(unresolved, [permission]);
+      expect(permissionRepository.requestIds, ["first"]);
+      // The approval succeeded, but the client lists the request: its reply
+      // must reach the client.
+      expect(autoApproval.consumeReply(requestId: "first", sessionId: "session-one"), isFalse);
+    });
+
+    test("a snapshot permission that settles while another one is approved is left out", () async {
+      const first = PendingPermission(
+        id: "first",
+        sessionID: "session-one",
+        displaySessionId: null,
+        tool: "tool",
+        description: "first",
+      );
+      const second = PendingPermission(
+        id: "second",
+        // Another family, so its reply is not queued behind "first".
+        sessionID: "session-two",
+        displaySessionId: null,
+        tool: "tool",
+        description: "second",
+      );
+      final started = {"first": Completer<void>(), "second": Completer<void>()};
+      final gates = {"first": Completer<void>(), "second": Completer<void>()};
+      permissionRepository.onReply = ({required requestId, required sessionId, required reply}) async {
+        permissionRepository.requestIds.add(requestId);
+        final start = started[requestId];
+        if (start != null && !start.isCompleted) start.complete();
+        await gates[requestId]?.future;
+      };
+      final approvingFirst = autoApproval.approve(requestId: "first", sessionId: "session-one");
+      await started["first"]?.future;
+
+      // The snapshot keeps "first" (in flight) and then waits on "second".
+      final snapshot = autoApproval.resolveSnapshot(permissions: const [first, second]);
+      await started["second"]?.future;
+
+      // "first" settles while the snapshot is still being built. No client
+      // listed it yet, so its reply stays hidden.
+      gates["first"]?.complete();
+      expect(await approvingFirst, YoloApproval.approved);
+      expect(autoApproval.consumeReply(requestId: "first", sessionId: "session-one"), isTrue);
+
+      gates["second"]?.complete();
+      expect(await snapshot, isEmpty);
+      expect(autoApproval.consumeReply(requestId: "second", sessionId: "session-two"), isTrue);
+
+      // "first" was not recorded as listed: a later approval's reply is hidden.
+      expect(await autoApproval.approve(requestId: "first", sessionId: "session-one"), YoloApproval.approved);
+      expect(autoApproval.consumeReply(requestId: "first", sessionId: "session-one"), isTrue);
     });
 
     test("the snapshot passes through untouched when yolo is off", () async {
@@ -401,7 +528,12 @@ class _FamilyRepository(final Map<String, SessionFamilyScope> scopes) implements
   Future<SessionApprovalMode?> resolveApprovalOverride({
     required String sessionId,
     required bool Function({required String sessionId}) alwaysYolo,
-  }) async => approvalOverrides[sessionId];
+  }) async {
+    await onResolveApprovalOverride?.call();
+    return approvalOverrides[sessionId];
+  }
+
+  Future<void> Function()? onResolveApprovalOverride;
 
   @override
   Future<bool> hasYoloApprovalOverride() async => approvalOverrides.containsValue(SessionApprovalMode.yolo);

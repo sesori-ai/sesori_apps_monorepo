@@ -1389,6 +1389,13 @@ class SessionRepository({
     return updated ? await getCatalogSession(sessionId: sessionId) : null;
   }
 
+  /// Whether backend session [backendSessionId] of [pluginId] was deleted,
+  /// bound or not.
+  Future<bool> isBackendSessionTombstoned({required String pluginId, required String backendSessionId}) async {
+    await _ensureTombstonesLoaded(pluginId: pluginId);
+    return _tombstonesFor(pluginId).contains(backendSessionId);
+  }
+
   Future<bool> isSessionTombstoned({required String sessionId}) async {
     if (_deletedSessionIds.contains(sessionId)) return true;
     final binding = await _sessionDao.getSession(sessionId: sessionId);

@@ -69,7 +69,7 @@ class QuestionRepository({
       pluginId: binding.pluginId,
       operation: SessionOperation.replyToQuestion,
       body: (plugin) async {
-        await _pendingSupport.throwIfMutationTargetTombstoned(
+        final targetSessionId = await _pendingSupport.resolveMutationTarget(
           interactionId: questionId,
           backendSessionId: binding.backendSessionId,
           operation: SessionOperation.replyToQuestion,
@@ -81,7 +81,7 @@ class QuestionRepository({
         );
         return await plugin.replyToQuestion(
           questionId: questionId,
-          sessionId: binding.backendSessionId,
+          sessionId: targetSessionId,
           answers: answers.map((answer) => answer.values).toList(),
         );
       },
@@ -100,7 +100,7 @@ class QuestionRepository({
       pluginId: binding.pluginId,
       operation: SessionOperation.rejectQuestion,
       body: (plugin) async {
-        await _pendingSupport.throwIfMutationTargetTombstoned(
+        final targetSessionId = await _pendingSupport.resolveMutationTarget(
           interactionId: questionId,
           backendSessionId: binding.backendSessionId,
           operation: SessionOperation.rejectQuestion,
@@ -112,7 +112,7 @@ class QuestionRepository({
         );
         return await plugin.rejectQuestion(
           questionId: questionId,
-          sessionId: binding.backendSessionId,
+          sessionId: targetSessionId,
         );
       },
     );

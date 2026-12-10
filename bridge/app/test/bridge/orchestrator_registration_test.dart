@@ -15,6 +15,7 @@ import "package:sesori_bridge/src/models/bridge_config.dart";
 import "package:sesori_bridge/src/orchestrator.dart";
 import "package:sesori_bridge/src/repositories/sesori_mcp_grant_repository.dart";
 import "package:sesori_bridge/src/services/bridge_startup_retry_service.dart";
+import "package:sesori_bridge/src/services/permission_approval_retry_service.dart";
 import "package:sesori_bridge/src/services/plugin_lifecycle_service.dart";
 import "package:sesori_plugin_interface/plugin_interface_testing.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log, LogLevel, ServerClock;
@@ -580,6 +581,7 @@ class _RegistrationHarness._({
       sesoriProfiles: await loadTestSesoriProfiles(database: database),
       sesoriAgents: await loadTestSesoriAgents(database: database),
       reconnectBackoff: backoffPolicy,
+      permissionRetryDelays: PermissionApprovalRetryService.defaultRetryDelays,
     );
 
     final composition = orchestrator.create();

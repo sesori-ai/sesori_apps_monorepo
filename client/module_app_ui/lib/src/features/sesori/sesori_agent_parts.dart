@@ -19,6 +19,7 @@ String sesoriActivityText({required AppLocalizations loc, required SesoriAgentAc
   SesoriAgentWorking(backgroundTasks: 0) => loc.sesoriAgentWorking,
   SesoriAgentWorking(:final backgroundTasks) =>
     "${loc.sesoriAgentWorking} · ${loc.sesoriAgentSubTasks(backgroundTasks)}",
+  SesoriAgentAwaitingInput() => loc.sesoriAgentAwaitingInput,
 };
 
 /// An agent's state: paused with its reason, or what it is doing.

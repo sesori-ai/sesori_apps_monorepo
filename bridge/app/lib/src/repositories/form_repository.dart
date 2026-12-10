@@ -109,7 +109,9 @@ class FormRepository({
           body: (plugin, _) async {
             if (plugin case final FormInteractionPluginApi api) {
               final forms = await api.getPendingForms(sessionId: binding.backendSessionId);
-              await _pendingSupport.throwIfMutationTargetTombstoned(
+              // A form of a sub-agent whose session was never bound shows
+              // under its root, so it is answered on the session that asked.
+              final targetSessionId = await _pendingSupport.resolveMutationTarget(
                 interactionId: requestId,
                 backendSessionId: binding.backendSessionId,
                 operation: operation,
@@ -119,10 +121,10 @@ class FormRepository({
                     (id: form.id, sessionID: form.sessionID, displaySessionId: form.displaySessionId),
                 ],
               );
-              if (!forms.any((form) => form.id == requestId && form.sessionID == binding.backendSessionId)) {
+              if (!forms.any((form) => form.id == requestId && form.sessionID == targetSessionId)) {
                 return const FormAlreadySettled();
               }
-              return await body(api: api, backendSessionId: binding.backendSessionId);
+              return await body(api: api, backendSessionId: targetSessionId);
             }
             return const FormUnsupportedChoice();
           },

@@ -457,6 +457,22 @@ class SessionEventService({
     return output;
   }
 
+  /// The sessions a permission or question event names, or null for any
+  /// other event.
+  static ({String sessionID, String? displaySessionId})? _interactionSessions({required BridgeSseEvent event}) =>
+      switch (event) {
+        BridgeSseTerminalHandoff(:final event) => _interactionSessions(event: event),
+        BridgeSsePermissionAsked(:final sessionID, :final displaySessionId) ||
+        BridgeSsePermissionReplied(:final sessionID, :final displaySessionId) ||
+        BridgeSseQuestionAsked(:final sessionID, :final displaySessionId) ||
+        BridgeSseQuestionReplied(:final sessionID, :final displaySessionId) ||
+        BridgeSseQuestionRejected(:final sessionID, :final displaySessionId) => (
+          sessionID: sessionID,
+          displaySessionId: displaySessionId,
+        ),
+        _ => null,
+      };
+
   void _warnIfEvicted({required PendingTrackedEvent? evicted}) {
     if (evicted == null) return;
     Log.w(
@@ -485,6 +501,7 @@ class SessionEventService({
     )) {
       return null;
     }
+    var resolvedBindings = bindings;
     final missingBackendSessionIds = backendSessionIds.where((id) => !bindings.containsKey(id)).toList();
     if (missingBackendSessionIds.isNotEmpty) {
       if (missingBackendSessionIds.every(
@@ -505,10 +522,44 @@ class SessionEventService({
             ),
           ),
         );
+        return null;
       }
-      return null;
+      final interaction = _interactionSessions(event: source.event);
+      switch (interaction) {
+        // A sub-agent's permission or question names a child session the
+        // bridge never bound. It still blocks the turn, so deliver it under
+        // its bound display root: YOLO then applies through the root, clients
+        // see it there, and the reply reaches the request by its ID.
+        case (:final sessionID, displaySessionId: final displayId?)
+            when missingBackendSessionIds.length == 1 && missingBackendSessionIds.single == sessionID:
+          if (await _sessionRepository.isBackendSessionTombstoned(
+            pluginId: source.pluginId,
+            backendSessionId: sessionID,
+          )) {
+            Log.w("[sse] dropping ${source.event.runtimeType}: its session $sessionID was deleted");
+            return null;
+          }
+          if (bindings[displayId] case final displaySessionId?) {
+            Log.w(
+              "[sse] ${source.event.runtimeType} names unbound session $sessionID; "
+              "delivering it under its display root $displayId",
+            );
+            resolvedBindings = {...bindings, sessionID: displaySessionId};
+          }
+        case _:
+          break;
+      }
+      if (identical(resolvedBindings, bindings)) {
+        if (interaction != null) {
+          Log.w(
+            "[sse] dropping ${source.event.runtimeType} of plugin ${source.pluginId}: "
+            "sessions $missingBackendSessionIds are not bound",
+          );
+        }
+        return null;
+      }
     }
-    final translated = _eventMapper.map(event: source.event, sessionIdsByBackendId: bindings);
+    final translated = _eventMapper.map(event: source.event, sessionIdsByBackendId: resolvedBindings);
     if (!isCurrentEvent(
       pluginId: source.pluginId,
       generation: source.generation,

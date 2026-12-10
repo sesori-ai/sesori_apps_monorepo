@@ -167,6 +167,51 @@ void main() {
     expect(openedSesori, 1);
   });
 
+  // #879: an agent blocked on a request no one granted must not read as
+  // working forever.
+  testWidgets("an agent waiting on a request reads as waiting for you in the list and on its page", (
+    tester,
+  ) async {
+    final listCubit = _MockAgentsCubit();
+    when(() => listCubit.state).thenReturn(
+      const AgentsState.loaded(
+        sesori: SesoriAgentActivity.idle(),
+        agents: [AgentsRow(agent: _seo, activity: SesoriAgentActivity.awaitingInput(), nextDueAt: null)],
+      ),
+    );
+    await tester.pumpWidget(
+      _app(
+        child: SesoriAgentsView(
+          createCubit: () => listCubit,
+          onOpenAgent: ({required agent}) {},
+          onOpenSesori: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining("waiting for you"), findsOneWidget);
+    expect(find.textContaining("working"), findsNothing);
+
+    final page = switch (_page) {
+      final AgentDetailLoaded loaded => loaded,
+      _ => fail("the agent page fixture is loaded"),
+    };
+    final pageCubit = _MockAgentDetailCubit();
+    when(() => pageCubit.state).thenReturn(page.copyWith(activity: const SesoriAgentActivity.awaitingInput()));
+    await tester.pumpWidget(
+      _app(
+        child: SesoriAgentView(
+          createCubit: () => pageCubit,
+          name: "SEO",
+          onAskedSesori: () {},
+          openExternalLink: _noLink,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining("waiting for you"), findsOneWidget);
+  });
+
   testWidgets("an agent's page opens on its Messages tab, which shows the exchange and asks Sesori", (tester) async {
     final cubit = _MockAgentDetailCubit();
     when(() => cubit.state).thenReturn(_page);

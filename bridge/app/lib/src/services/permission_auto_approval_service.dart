@@ -7,6 +7,21 @@ import "../repositories/sesori_agent_repository.dart";
 import "../repositories/session_repository.dart";
 import "pending_interaction_service.dart";
 
+/// What [PermissionAutoApprovalService.approve] did.
+enum YoloApproval() {
+  /// The approval reached the backend.
+  approved,
+
+  /// The session is not in YOLO, so the request is the user's to answer.
+  notYolo,
+
+  /// An approval of the same request is already on its way or was sent.
+  inFlight,
+
+  /// The service is shutting down.
+  disposed,
+}
+
 /// Owns YOLO approval: which sessions are in YOLO, and approving their
 /// permission requests once.
 class PermissionAutoApprovalService({
@@ -18,10 +33,26 @@ class PermissionAutoApprovalService({
 }) {
   final Set<({String requestId, String sessionId})> _approvedPermissions = {};
 
+  /// Requests a snapshot served to a client: the client lists them, so it
+  /// needs their reply even when a later approval of the bridge's answers them.
+  // ponytail: an entry whose request never gets a reply stays until dispose.
+  final Set<({String requestId, String sessionId})> _served = {};
+
+  /// One set per snapshot being built, collecting the requests that settle
+  /// meanwhile: a snapshot must not list a request whose reply already passed.
+  final List<Set<({String requestId, String sessionId})>> _settledDuringSnapshots = [];
+
   bool _disposed = false;
 
+  /// Whether to hide this reply from clients: it is the bridge's own approval,
+  /// and no client listed the request while it waited.
   bool consumeReply({required String requestId, required String sessionId}) {
-    return _approvedPermissions.remove((requestId: requestId, sessionId: sessionId));
+    final key = (requestId: requestId, sessionId: sessionId);
+    for (final settled in _settledDuringSnapshots) {
+      settled.add(key);
+    }
+    final served = _served.remove(key);
+    return _approvedPermissions.remove(key) && !served;
   }
 
   /// Whether [sessionId] is an orchestrator's or an agent's session. Those
@@ -42,11 +73,14 @@ class PermissionAutoApprovalService({
     };
   }
 
-  /// Approves the request once when its session is in YOLO; a no-op otherwise.
-  Future<void> approve({required String requestId, required String sessionId}) async {
-    if (_disposed || !await isYolo(sessionId: sessionId)) return;
+  /// Approves the request once when its session is in YOLO, and says whether
+  /// it did. Throws when the reply fails.
+  Future<YoloApproval> approve({required String requestId, required String sessionId}) async {
+    if (_disposed) return YoloApproval.disposed;
+    if (!await isYolo(sessionId: sessionId)) return YoloApproval.notYolo;
+    if (_disposed) return YoloApproval.disposed;
     final key = (requestId: requestId, sessionId: sessionId);
-    if (!_approvedPermissions.add(key)) return;
+    if (!_approvedPermissions.add(key)) return YoloApproval.inFlight;
 
     Log.i("[permissions] auto-approving request $requestId");
     try {
@@ -55,6 +89,7 @@ class PermissionAutoApprovalService({
         sessionId: sessionId,
         reply: PermissionReply.once,
       );
+      return YoloApproval.approved;
     } on Object {
       _approvedPermissions.remove(key);
       rethrow;
@@ -69,8 +104,27 @@ class PermissionAutoApprovalService({
   /// enabled while no phone listened, or one whose reply failed — surfaces for
   /// manual action instead of staying invisible behind an "awaiting input"
   /// badge forever.
+  /// A request whose reply arrives while the snapshot is being built is left
+  /// out: it is no longer pending, and its reply may already have been hidden.
   Future<List<PendingPermission>> resolveSnapshot({required List<PendingPermission> permissions}) async {
-    if (_disposed || permissions.isEmpty || !await _anySessionMayBeYolo()) return permissions;
+    if (_disposed || permissions.isEmpty) return permissions;
+    final settled = <({String requestId, String sessionId})>{};
+    _settledDuringSnapshots.add(settled);
+    try {
+      final unresolved = await _unresolved(permissions: permissions);
+      final served = [
+        for (final permission in unresolved)
+          if (!settled.contains((requestId: permission.id, sessionId: permission.sessionID))) permission,
+      ];
+      _served.addAll([for (final permission in served) (requestId: permission.id, sessionId: permission.sessionID)]);
+      return served;
+    } finally {
+      _settledDuringSnapshots.remove(settled);
+    }
+  }
+
+  Future<List<PendingPermission>> _unresolved({required List<PendingPermission> permissions}) async {
+    if (!await _anySessionMayBeYolo()) return permissions;
     final unresolved = <PendingPermission>[];
     for (final permission in permissions) {
       // Check per item: switching YOLO off mid-snapshot makes approve() a
@@ -80,7 +134,14 @@ class PermissionAutoApprovalService({
         continue;
       }
       try {
-        await approve(requestId: permission.id, sessionId: permission.sessionID);
+        // Kept unless this call answered it: YOLO may have been switched off
+        // since the check above, or another approval may still fail.
+        switch (await approve(requestId: permission.id, sessionId: permission.sessionID)) {
+          case YoloApproval.approved:
+            break;
+          case YoloApproval.inFlight || YoloApproval.notYolo || YoloApproval.disposed:
+            unresolved.add(permission);
+        }
       } on Object catch (error, stackTrace) {
         Log.w(
           "[permissions] failed to auto-approve snapshot request ${permission.id}; leaving it visible",
@@ -168,5 +229,7 @@ class PermissionAutoApprovalService({
   void dispose() {
     _disposed = true;
     _approvedPermissions.clear();
+    _served.clear();
+    _settledDuringSnapshots.clear();
   }
 }

@@ -49,7 +49,11 @@ void main() {
       );
     }
     plugin.actions = [
-      _action(url: "https://fixture.example/authorize?state=private", choices: PluginExternalActionChoice.values),
+      _action(
+        url: "https://fixture.example/authorize?state=private",
+        choices: PluginExternalActionChoice.values,
+        sessionID: "child-native",
+      ),
     ];
     repository = ExternalActionRepository(
       runtime: runtime,
@@ -90,6 +94,34 @@ void main() {
     expect(plugin.replies, hasLength(1));
   });
 
+  // #879: a sub-agent whose child session was never bound must not have its
+  // request hidden; it shows under the root and is answered on the child.
+  test("an unbound child's action shows under its root and is answered on the child", () async {
+    plugin.actions = [
+      _action(
+        url: "https://fixture.example/authorize",
+        choices: PluginExternalActionChoice.values,
+        sessionID: "unbound-native",
+      ),
+    ];
+
+    final action = (await service.getPendingExternalActions(sessionId: "root")).single;
+    expect(action.sessionID, "root");
+    expect(action.displaySessionId, "root");
+
+    expect(
+      await service.replyToExternalAction(
+        request: const ReplyToExternalActionRequest(
+          requestId: "request",
+          sessionId: "root",
+          choice: ExternalActionChoice.accept,
+        ),
+      ),
+      isA<ExternalActionReplyAccepted>(),
+    );
+    expect(plugin.replies.single.sessionId, "unbound-native");
+  });
+
   for (final url in [
     "http://fixture.example/authorize",
     "/relative",
@@ -101,7 +133,7 @@ void main() {
     "https:///missing-host",
   ]) {
     test("invalid destination $url cannot be read or accepted; cancellation remains possible", () async {
-      plugin.actions = [_action(url: url, choices: PluginExternalActionChoice.values)];
+      plugin.actions = [_action(url: url, choices: PluginExternalActionChoice.values, sessionID: "child-native")];
       final failure = throwsA(isA<PluginOperationException>().having((error) => error.statusCode, "status", 422));
       await expectLater(service.getPendingExternalActions(sessionId: "child"), failure);
       await expectLater(service.replyToExternalAction(request: accept), failure);
@@ -113,7 +145,11 @@ void main() {
 
   test("unknown or undeclared choices never reach the native reply", () async {
     plugin.actions = [
-      _action(url: "https://fixture.example", choices: const [PluginExternalActionChoice.cancel]),
+      _action(
+        url: "https://fixture.example",
+        choices: const [PluginExternalActionChoice.cancel],
+        sessionID: "child-native",
+      ),
     ];
     expect(await repository.reply(request: accept), isA<ExternalActionUnsupportedChoice>());
     expect(
@@ -175,17 +211,20 @@ void main() {
   });
 }
 
-PluginPendingExternalAction _action({required String url, required List<PluginExternalActionChoice> choices}) =>
-    PluginPendingExternalAction(
-      id: "request",
-      sessionID: "child-native",
-      displaySessionId: "root-native",
-      title: "Fixture server",
-      message: "Continue with the fixture",
-      authorizationUrl: url,
-      purpose: PluginExternalActionPurpose.authorization,
-      choices: choices,
-    );
+PluginPendingExternalAction _action({
+  required String url,
+  required List<PluginExternalActionChoice> choices,
+  required String sessionID,
+}) => PluginPendingExternalAction(
+  id: "request",
+  sessionID: sessionID,
+  displaySessionId: "root-native",
+  title: "Fixture server",
+  message: "Continue with the fixture",
+  authorizationUrl: url,
+  purpose: PluginExternalActionPurpose.authorization,
+  choices: choices,
+);
 
 class _ExternalPlugin() extends FakeDerivedBridgePlugin implements SessionExternalActionsPluginApi {
   this : super(id: "fixture", launchDirectory: "/fixture", allSessions: const []);

@@ -64,7 +64,7 @@ class ExternalActionRepository({
               return const ExternalActionUnsupportedChoice();
             }
             final actions = await api.getPendingExternalActions(sessionId: binding.backendSessionId);
-            await _pendingSupport.throwIfMutationTargetTombstoned(
+            final targetSessionId = await _pendingSupport.resolveMutationTarget(
               interactionId: request.requestId,
               backendSessionId: binding.backendSessionId,
               operation: SessionOperation.replyToExternalAction,
@@ -81,7 +81,7 @@ class ExternalActionRepository({
             }
             return switch (await api.replyToExternalAction(
               requestId: request.requestId,
-              sessionId: binding.backendSessionId,
+              sessionId: targetSessionId,
               choice: choice,
             )) {
               PluginExternalActionReply.accepted => const ExternalActionReplyAccepted(),
@@ -89,7 +89,7 @@ class ExternalActionRepository({
               PluginExternalActionReply.unsupportedChoice => const ExternalActionUnsupportedChoice(),
               PluginExternalActionReply.unavailable => _replyUnavailable(
                 requestId: request.requestId,
-                sessionId: binding.backendSessionId,
+                sessionId: targetSessionId,
               ),
             };
           },
