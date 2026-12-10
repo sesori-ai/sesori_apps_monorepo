@@ -14,7 +14,8 @@ import "../../services/sesori_profile_service.dart";
 import "calendar_state.dart";
 
 /// The open profile's calendar: when its duties fire over the next two weeks,
-/// grouped by local day, optionally only those with one label. It loads again
+/// grouped by local day, optionally only those of one category or project, or
+/// both. It loads again
 /// on every connect and when another profile opens.
 class CalendarCubit({
   required final SesoriProfileService _profileService,
@@ -33,9 +34,11 @@ class CalendarCubit({
   /// The newest load, whose outcome a load it replaced reports instead.
   Future<bool>? _latest;
 
-  /// The calendar and owner names last loaded, which a label change filters.
+  /// The calendar and owner names last loaded, which the chosen category and
+  /// project filter.
   SesoriProfileCalendar? _loaded;
-  String? _label;
+  String? _category;
+  String? _project;
 
   this : super(const CalendarState.loading()) {
     _computerSubscription = _profileService.computer.listen(_onComputer);
@@ -54,9 +57,23 @@ class CalendarCubit({
     return _load();
   }
 
-  /// Shows only the duties with [label], or every duty when null.
-  void selectLabel({required String? label}) {
-    _label = label;
+  /// Shows only the duties of [category], or of every category when null.
+  void selectCategory({required String? category}) {
+    _category = category;
+    _emitLoaded();
+  }
+
+  /// Shows only the duties that target [project], or of every project when
+  /// null.
+  void selectProject({required String? project}) {
+    _project = project;
+    _emitLoaded();
+  }
+
+  /// Shows every duty again.
+  void showAll() {
+    _category = null;
+    _project = null;
     _emitLoaded();
   }
 
@@ -68,7 +85,8 @@ class CalendarCubit({
     if (profileId == _profileId) return;
     _profileId = profileId;
     _loaded = null;
-    _label = null;
+    _category = null;
+    _project = null;
     emit(const CalendarState.loading());
     // A load still on its way belongs to the profile that closed.
     if (profileId == null) {
@@ -107,15 +125,22 @@ class CalendarCubit({
     final loaded = _loaded;
     if (isClosed || loaded == null) return;
     final duties = loaded.calendar.duties;
-    final labels = <String>[];
+    final categories = <String>[];
+    final projects = <String>[];
     for (final duty in duties) {
-      if (duty.category case final label? when !labels.contains(label)) labels.add(label);
+      if (duty.category case final category? when !categories.contains(category)) categories.add(category);
+      for (final project in duty.projects) {
+        if (!projects.contains(project)) projects.add(project);
+      }
     }
-    // A label that went away shows everything again, and stays cleared if it
+    // A filter that went away shows everything again, and stays cleared if it
     // comes back.
-    if (!labels.contains(_label)) _label = null;
-    final label = _label;
-    bool shown(SesoriCalendarDuty duty) => label == null || duty.category == label;
+    if (!categories.contains(_category)) _category = null;
+    if (!projects.contains(_project)) _project = null;
+    final category = _category;
+    final project = _project;
+    bool shown(SesoriCalendarDuty duty) =>
+        (category == null || duty.category == category) && (project == null || duty.projects.contains(project));
     final dutiesById = {for (final duty in duties) duty.id: duty};
     final days = <CalendarDay>[];
     for (final occurrence in loaded.calendar.occurrences) {
@@ -138,8 +163,10 @@ class CalendarCubit({
             if (duty.enabled && duty.cadence is SesoriDutyCadenceScript && shown(duty)) duty,
         ],
         agentNames: loaded.agentNames,
-        labels: labels,
-        label: label,
+        categories: categories,
+        category: category,
+        projects: projects,
+        project: project,
       ),
     );
   }

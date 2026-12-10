@@ -111,14 +111,14 @@ String toString() {
 
 
 class CalendarLoaded implements CalendarState {
-  const CalendarLoaded({required  List<CalendarDay> days, required  List<SesoriCalendarDuty> checks, required  Map<String, String> agentNames, required  List<String> labels, required this.label}): _days = days,_checks = checks,_agentNames = agentNames,_labels = labels;
+  const CalendarLoaded({required  List<CalendarDay> days, required  List<SesoriCalendarDuty> checks, required  Map<String, String> agentNames, required  List<String> categories, required this.category, required  List<String> projects, required this.project}): _days = days,_checks = checks,_agentNames = agentNames,_categories = categories,_projects = projects;
   
 
 /// The days with fires from now on, soonest first, each listing only the
-/// duties with [label] when one is chosen.
+/// duties that match [category] and [project] when they are chosen.
  final  List<CalendarDay> _days;
 /// The days with fires from now on, soonest first, each listing only the
-/// duties with [label] when one is chosen.
+/// duties that match [category] and [project] when they are chosen.
  List<CalendarDay> get days {
   if (_days is EqualUnmodifiableListView) return _days;
   // ignore: implicit_dynamic_type
@@ -147,19 +147,32 @@ class CalendarLoaded implements CalendarState {
   return EqualUnmodifiableMapView(_agentNames);
 }
 
-/// Every label the profile's duties carry, in the order they first
+/// Every category the profile's duties carry, in the order they first
 /// appear.
- final  List<String> _labels;
-/// Every label the profile's duties carry, in the order they first
+ final  List<String> _categories;
+/// Every category the profile's duties carry, in the order they first
 /// appear.
- List<String> get labels {
-  if (_labels is EqualUnmodifiableListView) return _labels;
+ List<String> get categories {
+  if (_categories is EqualUnmodifiableListView) return _categories;
   // ignore: implicit_dynamic_type
-  return EqualUnmodifiableListView(_labels);
+  return EqualUnmodifiableListView(_categories);
 }
 
-/// The label shown; null shows every duty.
- final  String? label;
+/// The category shown; null shows every category.
+ final  String? category;
+/// Every project folder the profile's duties target, in the order they
+/// first appear.
+ final  List<String> _projects;
+/// Every project folder the profile's duties target, in the order they
+/// first appear.
+ List<String> get projects {
+  if (_projects is EqualUnmodifiableListView) return _projects;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_projects);
+}
+
+/// The project shown; null shows every project.
+ final  String? project;
 
 /// Create a copy of CalendarState
 /// with the given fields replaced by the non-null parameter values.
@@ -171,18 +184,18 @@ $CalendarLoadedCopyWith<CalendarLoaded> get copyWith => _$CalendarLoadedCopyWith
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is CalendarLoaded&&const DeepCollectionEquality().equals(other.days, _days)&&const DeepCollectionEquality().equals(other.checks, _checks)&&const DeepCollectionEquality().equals(other.agentNames, _agentNames)&&const DeepCollectionEquality().equals(other.labels, _labels)&&(identical(other.label, label) || other.label == label));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is CalendarLoaded&&const DeepCollectionEquality().equals(other.days, _days)&&const DeepCollectionEquality().equals(other.checks, _checks)&&const DeepCollectionEquality().equals(other.agentNames, _agentNames)&&const DeepCollectionEquality().equals(other.categories, _categories)&&(identical(other.category, category) || other.category == category)&&const DeepCollectionEquality().equals(other.projects, _projects)&&(identical(other.project, project) || other.project == project));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_days),const DeepCollectionEquality().hash(_checks),const DeepCollectionEquality().hash(_agentNames),const DeepCollectionEquality().hash(_labels),label);
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_days),const DeepCollectionEquality().hash(_checks),const DeepCollectionEquality().hash(_agentNames),const DeepCollectionEquality().hash(_categories),category,const DeepCollectionEquality().hash(_projects),project);
 }
 
 @override
 String toString() {
-    return 'CalendarState.loaded(days: $days, checks: $checks, agentNames: $agentNames, labels: $labels, label: $label)';
+    return 'CalendarState.loaded(days: $days, checks: $checks, agentNames: $agentNames, categories: $categories, category: $category, projects: $projects, project: $project)';
 }
 
 
@@ -193,7 +206,7 @@ abstract mixin class $CalendarLoadedCopyWith<$Res> implements $CalendarStateCopy
   factory $CalendarLoadedCopyWith(CalendarLoaded value, $Res Function(CalendarLoaded) _then) = _$CalendarLoadedCopyWithImpl;
 @useResult
 $Res call({
- List<CalendarDay> days, List<SesoriCalendarDuty> checks, Map<String, String> agentNames, List<String> labels, String? label
+ List<CalendarDay> days, List<SesoriCalendarDuty> checks, Map<String, String> agentNames, List<String> categories, String? category, List<String> projects, String? project
 });
 
 
@@ -210,13 +223,15 @@ class _$CalendarLoadedCopyWithImpl<$Res>
 
 /// Create a copy of CalendarState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? days = null,Object? checks = null,Object? agentNames = null,Object? labels = null,Object? label = freezed,}) {
+@pragma('vm:prefer-inline') $Res call({Object? days = null,Object? checks = null,Object? agentNames = null,Object? categories = null,Object? category = freezed,Object? projects = null,Object? project = freezed,}) {
   return _then(CalendarLoaded(
 days: null == days ? _self._days : days // ignore: cast_nullable_to_non_nullable
 as List<CalendarDay>,checks: null == checks ? _self._checks : checks // ignore: cast_nullable_to_non_nullable
 as List<SesoriCalendarDuty>,agentNames: null == agentNames ? _self._agentNames : agentNames // ignore: cast_nullable_to_non_nullable
-as Map<String, String>,labels: null == labels ? _self._labels : labels // ignore: cast_nullable_to_non_nullable
-as List<String>,label: freezed == label ? _self.label : label // ignore: cast_nullable_to_non_nullable
+as Map<String, String>,categories: null == categories ? _self._categories : categories // ignore: cast_nullable_to_non_nullable
+as List<String>,category: freezed == category ? _self.category : category // ignore: cast_nullable_to_non_nullable
+as String?,projects: null == projects ? _self._projects : projects // ignore: cast_nullable_to_non_nullable
+as List<String>,project: freezed == project ? _self.project : project // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }

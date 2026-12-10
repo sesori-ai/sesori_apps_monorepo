@@ -9,8 +9,8 @@ import "package:sesori_mobile/main.dart" as app;
 /// running 2.0 bridge signed in to the same account whose open profile has
 /// the agent `SESORI_TEST_AGENT` (named `SESORI_TEST_AGENT_NAME`) with
 /// messages, the open work item `SESORI_TEST_WORK`, the skill
-/// `SESORI_TEST_SKILL`, the script duty `SESORI_TEST_CHECK` and a duty
-/// labelled `SESORI_TEST_LABEL`.
+/// `SESORI_TEST_SKILL`, the script duty `SESORI_TEST_CHECK` and a duty of
+/// the category `SESORI_TEST_CATEGORY`.
 const _email = String.fromEnvironment("SESORI_TEST_EMAIL");
 const _password = String.fromEnvironment("SESORI_TEST_PASSWORD");
 const _agent = String.fromEnvironment("SESORI_TEST_AGENT", defaultValue: "agent-fixture-seo");
@@ -18,7 +18,7 @@ const _agentName = String.fromEnvironment("SESORI_TEST_AGENT_NAME", defaultValue
 const _work = String.fromEnvironment("SESORI_TEST_WORK", defaultValue: "w-compare");
 const _skill = String.fromEnvironment("SESORI_TEST_SKILL", defaultValue: "blog-titles");
 const _check = String.fromEnvironment("SESORI_TEST_CHECK", defaultValue: "d-uptime");
-const _label = String.fromEnvironment("SESORI_TEST_LABEL", defaultValue: "Shop");
+const _category = String.fromEnvironment("SESORI_TEST_CATEGORY", defaultValue: "Shop");
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized().framePolicy =
@@ -82,12 +82,12 @@ void main() {
 
       await tester.tap(find.byKey(const Key("sesori-header-calendar")));
       final check = find.byKey(const Key("sesori-calendar-check-$_check"));
-      final label = find.byKey(const Key("sesori-calendar-label-$_label"));
-      await _pumpUntil(tester, () => _shows(label), "the calendar");
+      final category = find.byKey(const Key("sesori-calendar-category-$_category"));
+      await _pumpUntil(tester, () => _shows(category), "the calendar");
       await _step("calendar");
-      await tester.tap(label);
-      await _pumpUntil(tester, () => !_shows(check), "the calendar of one label");
-      await _step("calendar-label");
+      await tester.tap(category);
+      await _pumpUntil(tester, () => !_shows(check), "the calendar of one category");
+      await _step("calendar-category");
     },
     skip: !sesoriTestMode || _email.isEmpty || _password.isEmpty,
   );

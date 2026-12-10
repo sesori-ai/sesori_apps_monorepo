@@ -4359,6 +4359,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriCalendarAll => 'All';
 
   @override
+  String sesoriCalendarCategoryFilter(String name) {
+    return 'Category: $name';
+  }
+
+  @override
+  String sesoriCalendarProjectFilter(String name) {
+    return 'Project: $name';
+  }
+
+  @override
   String sesoriCalendarToday(String day) {
     return 'Today · $day';
   }
@@ -4375,7 +4385,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriCalendarChecks => 'Checks';
 
   @override
-  String get sesoriCalendarFooter => 'Agents create, move and label these. Ask Sesori in the chat to change them.';
+  String get sesoriCalendarFooter => 'Agents create, move and tag these. Ask Sesori in the chat to change them.';
 
   @override
   String get sesoriCalendarLoadFailed => 'Couldn\'t load the calendar.';

@@ -38,9 +38,14 @@ class const PregoTag({
               Icon(icon, size: PregoIconSize.sm, color: prego.colors.textTertiary),
               const SizedBox(width: PregoSpacing.xs),
             ],
-            Text(
-              label,
-              style: prego.textTheme.textXs.regular.copyWith(color: prego.colors.textTertiary),
+            // A label wider than the space it gets ends in an ellipsis.
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: prego.textTheme.textXs.regular.copyWith(color: prego.colors.textTertiary),
+              ),
             ),
           ],
         ),

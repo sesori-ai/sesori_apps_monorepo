@@ -52,6 +52,7 @@ SesoriCalendarDuty calendarDuty({
   required String? owner,
   required int? nextDueAt,
   required String? label,
+  List<String> projects = const [],
   bool enabled = true,
   SesoriDutyCadence cadence = const SesoriDutyCadence.scheduled(
     schedule: TaskSchedule.daily(time: TaskTimeOfDay(hour: 9, minute: 0)),
@@ -61,7 +62,7 @@ SesoriCalendarDuty calendarDuty({
   id: id,
   name: id,
   category: label,
-  projects: const [],
+  projects: projects,
   ownerAgentId: owner,
   cadence: cadence,
   itemName: id,

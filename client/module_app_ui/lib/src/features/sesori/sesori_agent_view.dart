@@ -302,8 +302,8 @@ class _WorkTabState() extends State<_WorkTab> with RegroupHold<_WorkTab> {
                   key: Key("sesori-agent-duty-${duty.id}"),
                   icon: TablerRegular.repeat,
                   title: Text(duty.name),
-                  subtitle: Text(
-                    [
+                  subtitle: SesoriDutySubtitle(
+                    text: [
                       sesoriDutyCadenceText(loc: loc, duty: duty),
                       if (!duty.enabled)
                         loc.sesoriDutyOff
@@ -313,6 +313,7 @@ class _WorkTabState() extends State<_WorkTab> with RegroupHold<_WorkTab> {
                       ))
                         loc.sesoriDutyNext(sesoriWhenText(context: context, ms: next)),
                     ].join(" · "),
+                    duty: duty,
                   ),
                 ),
             ],

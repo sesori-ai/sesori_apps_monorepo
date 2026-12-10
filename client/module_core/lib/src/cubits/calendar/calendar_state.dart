@@ -14,7 +14,7 @@ sealed class CalendarState with _$CalendarState {
 
   const factory loaded({
     /// The days with fires from now on, soonest first, each listing only the
-    /// duties with [label] when one is chosen.
+    /// duties that match [category] and [project] when they are chosen.
     required List<CalendarDay> days,
 
     /// The script duties that are on: they fire whenever their script
@@ -25,12 +25,19 @@ sealed class CalendarState with _$CalendarState {
     /// no agent is Sesori's.
     required Map<String, String> agentNames,
 
-    /// Every label the profile's duties carry, in the order they first
+    /// Every category the profile's duties carry, in the order they first
     /// appear.
-    required List<String> labels,
+    required List<String> categories,
 
-    /// The label shown; null shows every duty.
-    required String? label,
+    /// The category shown; null shows every category.
+    required String? category,
+
+    /// Every project folder the profile's duties target, in the order they
+    /// first appear.
+    required List<String> projects,
+
+    /// The project shown; null shows every project.
+    required String? project,
   }) = CalendarLoaded;
 }
 
