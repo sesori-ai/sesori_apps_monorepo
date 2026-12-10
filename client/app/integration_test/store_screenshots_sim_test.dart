@@ -82,7 +82,7 @@ void main() {
         final card = _keyed(prefix: "sesori-question-");
         await _pumpUntil(tester, () => _shows(card), "Sesori's setup page", seconds: 300);
         await tester.tap(card.first);
-        final fresh = find.byKey(const Key("question-page-option-fresh"));
+        final fresh = find.text("Start fresh");
         await _pumpUntil(tester, () => _shows(fresh), "the setup options");
         await tester.tap(fresh);
         await tester.pump(const Duration(milliseconds: 300));
@@ -143,6 +143,35 @@ const _shotTaps = {
   "7": "text:Why is this needed?",
 };
 
+/// Text to scroll into view before each capture: `SESORI_SHOTS_ALIGN` places
+/// it in its list (0 to 1) and `SESORI_SHOTS_NUDGE` then moves the list by that
+/// many logical pixels.
+const _scrollTo = String.fromEnvironment("SESORI_SHOTS_SCROLL_TO");
+final _align = double.parse(const String.fromEnvironment("SESORI_SHOTS_ALIGN", defaultValue: "1"));
+final _nudge = double.parse(const String.fromEnvironment("SESORI_SHOTS_NUDGE", defaultValue: "0"));
+
+Future<void> _scrollToText(WidgetTester tester) async {
+  final target = find.textContaining(_scrollTo, findRichText: true);
+  // The transcript builds rows lazily: page back through the longest list until the row exists.
+  final lists = tester.stateList<ScrollableState>(find.byType(Scrollable)).map((state) => state.position).toList();
+  lists.sort((a, b) => b.maxScrollExtent.compareTo(a.maxScrollExtent));
+  final transcript = lists.first;
+  while (!_shows(target) && transcript.pixels < transcript.maxScrollExtent) {
+    transcript.jumpTo(transcript.pixels + 300);
+    await tester.pump(const Duration(milliseconds: 200));
+  }
+  await _pumpUntil(tester, () => _shows(target), _scrollTo);
+  // The transcript's row, not a pinned copy of it: the row is the one in a list.
+  final element = target.evaluate().firstWhere((element) => Scrollable.maybeOf(element) != null);
+  await Scrollable.ensureVisible(element, alignment: _align);
+  await tester.pump(const Duration(milliseconds: 300));
+  final position = Scrollable.of(element).position;
+  if (_nudge != 0) position.jumpTo(position.pixels + _nudge);
+  await _settle(tester, seconds: 2);
+  final rect = tester.getRect(find.byElementPredicate((candidate) => candidate == element));
+  debugPrint("SESORI_ANCHOR ${rect.top}");
+}
+
 /// Renders the current screen at every store device size.
 Future<void> _captureAll(
   WidgetTester tester, {
@@ -153,6 +182,7 @@ Future<void> _captureAll(
     if (_only.isNotEmpty && !_only.split(",").contains(device.name)) continue;
     await _useDevice(tester, device: device);
     await _settle(tester, seconds: 3);
+    if (_scrollTo.isNotEmpty) await _scrollToText(tester);
     await _capture(tester, binding: binding, device: device, name: "${shot}_${device.name}");
   }
 }
