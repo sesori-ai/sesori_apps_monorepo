@@ -121,7 +121,7 @@ class const _FilterChips({required final CalendarLoaded loaded, required final C
             _FilterChip(
               key: Key("sesori-calendar-project-$each"),
               icon: TablerRegular.folder,
-              text: sesoriProjectName(project: each),
+              text: hostPathBasename(path: each),
               isSelected: project == each,
               onTap: () => cubit.selectProject(project: project == each ? null : each),
             ),
