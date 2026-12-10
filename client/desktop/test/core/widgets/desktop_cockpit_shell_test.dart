@@ -2,6 +2,7 @@ import "dart:async";
 
 import "package:bloc_test/bloc_test.dart";
 import "package:flutter/foundation.dart";
+import "package:flutter/rendering.dart";
 import "package:flutter/services.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
@@ -140,6 +141,27 @@ void main() {
   final page = find.byKey(const Key("cockpit-content"));
   final computerButton = find.byKey(const Key("desktop-title-computer"));
   final settingsButton = find.byKey(const Key("desktop-title-settings"));
+  final computerName = find.byKey(const Key("desktop-title-computer-name"));
+  // The name's full drawn width, as the label lays it out.
+  double nameFullWidth(WidgetTester tester) =>
+      tester.renderObject<RenderParagraph>(computerName).getMaxIntrinsicWidth(double.infinity).ceilToDouble();
+  // As in the router, a page's top bar clears the title line's controls.
+  const toolbarPage = TopBarLeadingClearance(
+    wrap: DesktopTitleLineInset.new,
+    child: Align(
+      alignment: Alignment.topCenter,
+      child: DesktopPageToolbar(
+        breadcrumb: null,
+        status: null,
+        title: "Fixture page",
+        titleDetail: null,
+        subtitle: null,
+        keptSuffix: null,
+        actions: [],
+      ),
+    ),
+  );
+  final toolbarTitle = find.text("Fixture page");
   final popover = find.byKey(const Key("desktop-bridge-popover"));
   final recoveryCard = find.byKey(const Key("desktop-bridge-recovery"));
   String computerTooltip(WidgetTester tester) =>
@@ -182,10 +204,195 @@ void main() {
 
       expect(computerTooltip(tester), "Studio Mac, Online");
       expect(find.bySemanticsLabel("Studio Mac, Online"), findsOneWidget);
-      // Icon-only: the name is not drawn on the title line.
-      expect(find.text("Studio Mac"), findsNothing);
+      // The title line shows the name beside the glyph, in full on a wide window.
+      expect(find.descendant(of: computerButton, matching: find.text("Studio Mac")), findsOneWidget);
+      expect(tester.renderObject<RenderParagraph>(computerName).didExceedMaxLines, isFalse);
       expect(find.textContaining("This computer"), findsNothing);
+      // A click target like the toolbar's.
+      expect(tester.widget<InkWell>(computerButton).mouseCursor, WidgetStateMouseCursor.clickable);
       semantics.dispose();
+    });
+
+    testWidgets("its name follows a switch and a rename, and the page keeps clear of it", (tester) async {
+      final states = StreamController<ComputerSwitcherState>();
+      addTearDown(states.close);
+      whenListen(
+        computerSwitcher,
+        states.stream,
+        initialState: ComputerSwitcherState(computers: [local, studio], targetId: local.id, localId: local.id),
+      );
+      await tester.pumpWidget(
+        app(
+          state: running,
+          child: shell(child: toolbarPage),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(computerName).data, "This computer");
+
+      states.add(ComputerSwitcherState(computers: [local, studio], targetId: studio.id, localId: local.id));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(computerName).data, "Studio Mac");
+      final shortClearance = DesktopTitleLineInset.clearanceOf(tester.element(toolbarTitle));
+
+      final renamed = _computer(id: "studio", name: "Studio Mac 2", status: BridgeRegistrationStatus.active);
+      states.add(ComputerSwitcherState(computers: [local, renamed], targetId: studio.id, localId: local.id));
+      // The rebuild starts the slide, and its first frame is still at the start.
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(DesktopTitleLineScope.resize ~/ 2);
+      expect(tester.widget<Text>(computerName).data, "Studio Mac 2");
+      expect(computerTooltip(tester), "Studio Mac 2, Online");
+      // Mid-slide, the controls and the page's toolbar move together: it stays past them.
+      final midClearance = DesktopTitleLineInset.clearanceOf(tester.element(toolbarTitle));
+      expect(midClearance, greaterThan(shortClearance));
+      expect(tester.getRect(settingsButton).right, lessThanOrEqualTo(midClearance));
+      expect(tester.getTopLeft(toolbarTitle).dx, greaterThanOrEqualTo(midClearance));
+
+      await tester.pumpAndSettle();
+      // The longer name settles on its drawn width, and the page's toolbar past the controls.
+      final clearance = DesktopTitleLineInset.clearanceOf(tester.element(toolbarTitle));
+      expect(clearance, greaterThan(midClearance));
+      expect(tester.getRect(computerName).width, nameFullWidth(tester));
+      expect(tester.getTopLeft(toolbarTitle).dx, greaterThanOrEqualTo(clearance));
+      expect(tester.getTopLeft(toolbarTitle).dx, greaterThan(tester.getRect(settingsButton).right));
+    });
+
+    testWidgets("a window resize across the name's cap resizes the controls and the page at once", (tester) async {
+      final long = _computer(
+        id: "long",
+        name: "Alexandru's MacBook Pro in the upstairs studio",
+        status: BridgeRegistrationStatus.active,
+      );
+      seedComputers(computers: [local, long], targetId: long.id, localId: local.id);
+      await tester.pumpWidget(
+        app(
+          state: running,
+          child: shell(child: toolbarPage),
+        ),
+      );
+      await tester.pumpAndSettle();
+      // Capped at 16% of the 1200-point window.
+      expect(tester.getRect(computerName).width, 192);
+
+      // A live drag-resize: the controls keep up with the window's edge, frame by frame.
+      tester.view.physicalSize = const Size(700, 600) * tester.view.devicePixelRatio;
+      await tester.pump();
+      expect(tester.getRect(computerName).width, 112);
+      final clearance = DesktopTitleLineInset.clearanceOf(tester.element(toolbarTitle));
+      expect(tester.getRect(settingsButton).right, lessThanOrEqualTo(clearance));
+      expect(tester.getTopLeft(toolbarTitle).dx, greaterThanOrEqualTo(clearance));
+      await tester.pumpAndSettle();
+      expect(DesktopTitleLineInset.clearanceOf(tester.element(toolbarTitle)), clearance);
+    });
+
+    testWidgets("with reduced motion, a rename resizes the controls and the page at once", (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(reduceMotion: true);
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      final states = StreamController<ComputerSwitcherState>();
+      addTearDown(states.close);
+      whenListen(
+        computerSwitcher,
+        states.stream,
+        initialState: ComputerSwitcherState(computers: [local, studio], targetId: studio.id, localId: local.id),
+      );
+      await tester.pumpWidget(
+        app(
+          state: running,
+          child: shell(child: toolbarPage),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final before = DesktopTitleLineInset.clearanceOf(tester.element(toolbarTitle));
+
+      final renamed = _computer(id: "studio", name: "Studio Mac 2", status: BridgeRegistrationStatus.active);
+      states.add(ComputerSwitcherState(computers: [local, renamed], targetId: studio.id, localId: local.id));
+      await tester.pump();
+      await tester.pump();
+      final after = DesktopTitleLineInset.clearanceOf(tester.element(toolbarTitle));
+      expect(after, greaterThan(before));
+      expect(tester.getRect(computerName).width, nameFullWidth(tester));
+      await tester.pumpAndSettle();
+      expect(DesktopTitleLineInset.clearanceOf(tester.element(toolbarTitle)), after);
+    });
+
+    testWidgets("its name is measured as drawn, with bold text on", (tester) async {
+      seedComputers(computers: [local, studio], targetId: studio.id, localId: local.id);
+      await tester.pumpWidget(
+        app(
+          state: running,
+          child: Builder(
+            builder: (context) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(boldText: true),
+              child: shell(child: toolbarPage),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      // Fits in full: the clearance counted the bold name the label draws.
+      expect(tester.renderObject<RenderParagraph>(computerName).didExceedMaxLines, isFalse);
+      expect(tester.getRect(computerName).width, nameFullWidth(tester));
+    });
+
+    testWidgets("a large text scale stops at the app's largest text size, so the name never clips", (tester) async {
+      seedComputers(computers: [local, studio], targetId: studio.id, localId: local.id);
+      await tester.pumpWidget(
+        app(
+          state: running,
+          child: Builder(
+            builder: (context) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(3)),
+              child: shell(child: toolbarPage),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final paragraph = tester.renderObject<RenderParagraph>(computerName);
+      expect(paragraph.textScaler, TextScaler.linear(DesktopTextSize.larger.scale));
+      // The whole line fits the title line's button, which stays on the lights' line.
+      expect(paragraph.size.height, lessThanOrEqualTo(DesktopTitleLineInset.buttonSize));
+      expect(paragraph.didExceedMaxLines, isFalse);
+      expect(tester.getRect(computerButton).height, DesktopTitleLineInset.buttonSize);
+      expect(tester.getTopLeft(toolbarTitle).dx, greaterThan(tester.getRect(settingsButton).right));
+    });
+
+    testWidgets("a narrow window cuts a long name short with an ellipsis, clear of the other controls", (tester) async {
+      tester.view.physicalSize = const Size(560, 600) * tester.view.devicePixelRatio;
+      final long = _computer(
+        id: "long",
+        name: "Alexandru's MacBook Pro in the upstairs studio",
+        status: BridgeRegistrationStatus.active,
+      );
+      seedComputers(computers: [local, long], targetId: long.id, localId: local.id);
+      await tester.pumpWidget(
+        app(
+          state: running,
+          child: shell(child: toolbarPage),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final name = tester.widget<Text>(computerName);
+      expect(name.data, long.name);
+      expect(name.overflow, TextOverflow.ellipsis);
+      expect(tester.renderObject<RenderParagraph>(computerName).didExceedMaxLines, isTrue);
+      // The full name stays in the tooltip.
+      expect(computerTooltip(tester), startsWith("${long.name}, "));
+      // Its width is capped at the narrowest window's 100, and the button holds it.
+      final nameRect = tester.getRect(computerName);
+      expect(nameRect.width, 100);
+      final computer = tester.getRect(computerButton);
+      expect(nameRect.right, lessThanOrEqualTo(computer.right));
+      // Settings keeps its place after the button, and the page's toolbar starts past both.
+      final settings = tester.getRect(settingsButton);
+      expect(settings.left, greaterThan(computer.right));
+      final clearance = DesktopTitleLineInset.clearanceOf(tester.element(toolbarTitle));
+      expect(settings.right, lessThanOrEqualTo(clearance));
+      expect(tester.getTopLeft(toolbarTitle).dx, greaterThanOrEqualTo(clearance));
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets("says This computer on this computer, with its own bridge's status", (tester) async {
@@ -194,6 +401,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(computerTooltip(tester), "This computer, Bridge status");
+      expect(tester.widget<Text>(computerName).data, "This computer");
       expect(find.textContaining("this-mac"), findsNothing);
     });
 
@@ -381,7 +589,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       final strip = find.byKey(const Key("desktop-title-zoom-strip"));
-      expect(tester.getRect(strip).width, DesktopTitleLineInset.clearance);
+      expect(tester.getRect(strip).width, DesktopTitleLineInset.clearanceOf(tester.element(strip)));
 
       // Under the traffic lights, where nothing else takes a click.
       final corner = tester.getTopLeft(strip) + const Offset(40, 46);
@@ -406,24 +614,7 @@ void main() {
       await tester.pumpWidget(
         app(
           state: running,
-          child: shell(
-            // As in the router, a page's top bar clears the title line's controls.
-            child: const TopBarLeadingClearance(
-              wrap: DesktopTitleLineInset.new,
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: DesktopPageToolbar(
-                  breadcrumb: null,
-                  status: null,
-                  title: "Fixture page",
-                  titleDetail: null,
-                  subtitle: null,
-                  keptSuffix: null,
-                  actions: [],
-                ),
-              ),
-            ),
-          ),
+          child: shell(child: toolbarPage),
         ),
       );
       await tester.pumpAndSettle();
@@ -431,20 +622,21 @@ void main() {
       // The controls start past the lights and share their line.
       expect(DesktopTitleLineInset.controlsStart, 84);
       final computer = tester.getRect(computerButton);
+      expect(computer.left, DesktopTitleLineInset.controlsStart);
+      expect(computer.center.dy, DesktopTitleLineInset.titleLineCentre);
+      expect(computer.height, size);
+      // Its glyph sits where a square button would centre it.
+      final glyph = find.descendant(of: computerButton, matching: find.byType(Icon));
       expect(
-        computer,
-        Rect.fromCenter(
-          center: Offset(DesktopTitleLineInset.controlsStart + size / 2, DesktopTitleLineInset.titleLineCentre),
-          width: size,
-          height: size,
-        ),
+        tester.getCenter(glyph),
+        Offset(DesktopTitleLineInset.controlsStart + size / 2, DesktopTitleLineInset.titleLineCentre),
       );
       final settings = tester.getRect(settingsButton);
       expect(settings.center.dy, DesktopTitleLineInset.titleLineCentre);
       expect(settings.left, greaterThan(computer.right));
       // The toolbar's title starts past the controls, so they never cover it.
-      final title = tester.getTopLeft(find.text("Fixture page")).dx;
-      expect(title, greaterThanOrEqualTo(DesktopTitleLineInset.clearance));
+      final title = tester.getTopLeft(toolbarTitle).dx;
+      expect(title, greaterThanOrEqualTo(DesktopTitleLineInset.clearanceOf(tester.element(toolbarTitle))));
       expect(title, greaterThan(settings.right));
     },
   );

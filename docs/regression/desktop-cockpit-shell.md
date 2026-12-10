@@ -23,13 +23,19 @@ home's states and first run in
   native minimum window is 560 × 480.
 - The title line's controls sit after the traffic lights on macOS (near the window's start edge elsewhere), centred
   on the lights' line, and stay put on every page: the computer button, then Settings. Pages keep that corner clear
-  (`DesktopTitleLineInset`); a top bar drawn by a shared route, such as a file preview or a question page, clears it
+  (`DesktopTitleLineInset`), as wide as the computer's drawn name makes the controls (`DesktopTitleLineScope` measures
+  it above the pages, so a page's toolbar moves with a switch or rename and never sits under the controls); a top bar drawn by a shared route, such as a file preview or a question page, clears it
   through `TopBarLeadingClearance`, and a route over the whole window, such as the image viewer, clears the traffic
   lights. The side panel's pages sit away from the corner and get no clearance.
-- The computer button is the computer's glyph with a status dot: this computer's supervised bridge status, or
-  another viewed computer's presence. Its name and status are in its tooltip and screen-reader label ("This computer"
-  for the local one; "Computers" until the account's list names another viewed computer, never "This computer"). The
-  dot's colour crossfades over 220 ms in place on a switch, at once under reduced motion.
+- The computer button is the computer's glyph with a status dot (this computer's supervised bridge status, or
+  another viewed computer's presence) and its name ("This computer" for the local one; "Computers" until the account's
+  list names another viewed computer, never "This computer"), with a hand cursor. The name follows a switch and a
+  rename, and is cut short with an ellipsis past a cap that grows with the window (100 points at the narrowest, 200 at
+  most); the tooltip and screen-reader label give the full name and status. A new name (arriving, renamed, switched)
+  slides the controls and the page's clearance together over 220 ms, at once under reduced motion; changes to the
+  window's width cap or the text scale apply at once, so a live resize never trails the window's edge. The name is measured as drawn (bold text,
+  spacing overrides) and its text scale stops at the app's Larger size, so it never clips the fixed title line. The dot's colour crossfades over 220 ms in
+  place on a switch, at once under reduced motion.
 - The computer button opens a flat menu: the account's computers ("This computer" among them) and Manage computers,
   which opens Settings' Computers page, switching through the shared switch flow (source `menu`), above this
   computer's bridge controls ([desktop bridge supervision](desktop-bridge-supervision.md)). An account whose only
@@ -183,8 +189,10 @@ home's states and first run in
 
 L2 automated coverage:
 
-- Title line (`desktop_cockpit_shell_test`): the computer button naming the viewed computer, This computer with its
-  bridge status, no claim before the list names another, the dot crossfading (at once under reduced motion), the menu
+- Title line (`desktop_cockpit_shell_test`): the computer button naming the viewed computer on the line and in its
+  tooltip, This computer with its bridge status, the name following a switch and a rename with the page's toolbar
+  moving past it on a shared slide (at once under reduced motion), a window resize across the cap applying at once, bold text measured as drawn, a large text scale
+  stopping at Larger with no clipping, a long name cut short with an ellipsis in the narrowest window clear of Settings and the page, no claim before the list names another, the dot crossfading (at once under reduced motion), the menu
   switching computers above the bridge controls and naming this computer, the lone computer's bridge controls alone,
   Bridge and Settings opening without replacing the page, Settings naming its shortcut, the macOS corner's
   double-click zoom with undelayed button taps, the controls clearing the traffic lights and a page toolbar clearing
@@ -226,8 +234,9 @@ L3 live macOS checks, against a live bridge:
   Sesori's reply streams with nothing in the chat jumping; narrow the window below 640 points and back; switch
   profiles from the toolbar; open an agent in the Agents tab and use Ask Sesori; open a To-do from a chat card; see the
   PRs tab appear after an agent watches its first pull request; relaunch and find the panel's layout kept.
-- The title line in light and dark: the lights and both buttons on one line, the computer menu's bridge controls and
-  a switch to another computer and back, double-click zoom on the corner, dragging by the toolbar band and the login
+- The title line in light and dark: the lights and both buttons on one line, the computer's name beside its glyph
+  (cut short with an ellipsis in the minimum window), the computer menu's bridge controls and a switch to another
+  computer and back, double-click zoom on the corner, dragging by the toolbar band and the login
   screen's top, full screen in and out with no bar over the content, and the chrome following a system appearance
   switch.
 - Stop this computer's bridge from the computer menu: Sesori's page explains it with no card under it; open a 1.x
@@ -242,7 +251,7 @@ L3 live macOS checks, against a live bridge:
 
 Vary window width around 640 points and the minimum window, panel width at both bounds, light and dark, reduced
 motion, text size, profile names of different lengths and Unicode, the number of computers on the account, and which
-tab is selected when a profile switches or the app relaunches. Toggle the panel by click and by keyboard while the
+tab is selected when a profile switches or the app relaunches, and computer names from short to very long. Toggle the panel by click and by keyboard while the
 chat streams. Preserve any already-running bridge during UI-only checks.
 
 ## Failure Signals
@@ -253,6 +262,8 @@ chat streams. Preserve any already-running bridge during UI-only checks.
 - The PRs tab appears for a profile with no pull requests, vanishes while selected, or moves another tab.
 - The title line's controls move between pages, overlap a page's toolbar content, or sit under the traffic lights.
 - The computer button says This computer while another computer is viewed, or its tooltip names the wrong status.
+- The computer's name keeps an old computer's name after a switch or rename, wraps, overflows without an ellipsis,
+  or pushes Settings or the page's toolbar under the controls.
 - The recovery card covers the composer, or shows on Sesori's page while the pane already explains the lost bridge.
 - The palette lists sessions or stale commands, or a pick runs before the palette closes.
 - Ask Sesori leaves the composer without the keyboard, or the caret is not at the end of the drafted text.
@@ -262,7 +273,6 @@ chat streams. Preserve any already-running bridge during UI-only checks.
 ## Known Limitations
 
 - The panel toggle has no command-palette entry; the palette lists only Settings, Go back and the other computers.
-- The computer's name shows only in the computer button's tooltip and screen-reader label, not on the title line.
 - Cmd/Ctrl+[ does not pop an agent page or To-do opened inside the panel.
 - A 1.x session page is reachable only from its notification or a transcript link (handoffs, sub-agent rows); there is
   no list of sessions on desktop.
