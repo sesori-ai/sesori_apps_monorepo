@@ -1910,6 +1910,7 @@ void main() {
     }) => SesoriChatActions(
       openAnsweredPages: ({required pageIds}) => opened?.add(pageIds),
       openTodo: ({required todoId}) => openedTodos?.add(todoId),
+      openSettledTodos: ({required todoIds}) {},
       undoSkillShare: undo ?? ({required skillId}) async => SkillShareUndo.undone,
       composerTakesKeyboard: false,
       child: child,
@@ -2240,6 +2241,52 @@ void main() {
       await tester.tap(find.text("You sent “Add DNS” back to refine"));
       expect(openedTodos, ["t1"]);
       expect(find.textContaining("Which zone?", findRichText: true), findsOneWidget);
+    });
+
+    testWidgets("an answers card with only To-do outcomes opens them; one with pages opens the pages", (tester) async {
+      final opened = <List<String>>[];
+      final openedSettled = <List<String>>[];
+      await tester.pumpWidget(
+        SesoriChatActions(
+          openAnsweredPages: ({required pageIds}) => opened.add(pageIds),
+          openTodo: ({required todoId}) {},
+          openSettledTodos: ({required todoIds}) => openedSettled.add(todoIds),
+          undoSkillShare: ({required skillId}) async => SkillShareUndo.undone,
+          composerTakesKeyboard: false,
+          child: _SessionDetailMessageListHarness(
+            initialMessages: [
+              sesoriRow(
+                "done",
+                notice: const SesoriNotice.pagesAnswered(pageIds: [], todoIds: ["dns"]),
+                parts: [text("done", "You marked “Add DNS” done.")],
+              ),
+              sesoriRow(
+                "both",
+                notice: const SesoriNotice.pagesAnswered(pageIds: ["p1"], todoIds: ["mx"]),
+                parts: [text("both", "You answered “Tax ID” and marked “Add MX” done.")],
+              ),
+            ],
+            initialStreamingText: const {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      Finder card(String about) => find.ancestor(
+        of: find.textContaining(about, findRichText: true),
+        matching: find.byType(SesoriNoticeCard),
+      );
+      await tester.tap(card("Add DNS"));
+      expect(openedSettled, [
+        ["dns"],
+      ]);
+      expect(opened, isEmpty);
+
+      await tester.tap(card("Add MX"));
+      expect(opened, [
+        ["p1"],
+      ]);
+      expect(openedSettled, hasLength(1));
     });
 
     testWidgets("a shared skill offers Undo only where the shell can take it back", (tester) async {

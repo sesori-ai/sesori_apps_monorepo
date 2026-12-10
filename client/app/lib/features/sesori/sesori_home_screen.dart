@@ -392,6 +392,14 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
     showTodos: () => _select(tab: SesoriTab.todos),
   );
 
+  void _openSettledTodos({required List<String> todoIds}) => openSettledInboxTodos(
+    inbox: context.read<InboxCubit>().state,
+    todoIds: todoIds,
+    openTodo: _openTodo,
+    showTodos: () => _select(tab: SesoriTab.todos),
+    showGone: () => showSesoriTodoGone(context: context),
+  );
+
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
@@ -494,6 +502,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
                                       child: SesoriChatActions(
                                         openAnsweredPages: _openAnswered,
                                         openTodo: _openTodoById,
+                                        openSettledTodos: _openSettledTodos,
                                         undoSkillShare: context.read<SesoriHomeCubit>().undoSkillShare,
                                         // Focusing would raise the keyboard over the chat.
                                         composerTakesKeyboard: false,

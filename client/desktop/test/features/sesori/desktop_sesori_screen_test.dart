@@ -177,6 +177,13 @@ void main() {
                           onPressed: () => SesoriChatActions.maybeOf(context)?.openTodo(todoId: "dns"),
                           child: const Text("You asked about DNS"),
                         ),
+                        // Stand in for answers cards that name only To-dos.
+                        for (final todoId in ["mx", "gone"])
+                          TextButton(
+                            key: Key("settled-$todoId"),
+                            onPressed: () => SesoriChatActions.maybeOf(context)?.openSettledTodos(todoIds: [todoId]),
+                            child: Text("You settled $todoId"),
+                          ),
                       ],
                     ),
                   ),
@@ -555,6 +562,26 @@ void main() {
     expect(find.byType(SesoriTodosView, skipOffstage: false), findsOneWidget, reason: "the list waits behind it");
   });
 
+  testWidgets("an answers card naming one settled To-do opens it read-only in the To-dos tab", (tester) async {
+    whenListen(inbox, const Stream<InboxState>.empty(), initialState: _withDns);
+    await pumpPage(tester);
+    await tester.tap(find.byKey(const Key("settled-mx")));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: panel, matching: find.byType(SesoriTodoPage)).hitTestable(), findsOneWidget);
+    expect(find.text("Add an MX record").hitTestable(), findsOneWidget);
+    expect(find.byKey(const Key("sesori-todo-refine-mx")), findsNothing, reason: "a closed To-do takes no action");
+  });
+
+  testWidgets("an answers card naming a To-do the lists no longer hold says so", (tester) async {
+    whenListen(inbox, const Stream<InboxState>.empty(), initialState: _withDns);
+    await pumpPage(tester);
+    await tester.tap(find.byKey(const Key("settled-gone")));
+    await tester.pump();
+    expect(find.text("This To-do is no longer in your lists"), findsOneWidget);
+    expect(find.byType(SesoriTodoPage, skipOffstage: false), findsNothing);
+    await tester.pumpAndSettle(const Duration(seconds: 10));
+  });
+
   testWidgets("a profile switch takes the To-dos tab back to its list", (tester) async {
     final inboxStates = StreamController<InboxState>();
     addTearDown(inboxStates.close);
@@ -665,11 +692,24 @@ const _dns = SesoriInboxTodo(
   state: SesoriInboxTodoState.open(),
 );
 
+const _doneMx = SesoriInboxTodo(
+  id: "mx",
+  title: "Add an MX record",
+  details: "Open Cloudflare",
+  summary: null,
+  priority: SesoriInboxPriority.normal,
+  forAgent: null,
+  createdAt: 1,
+  updatedAt: null,
+  question: null,
+  state: SesoriInboxTodoState.done(note: null, settledAt: 3),
+);
+
 const _withDns = InboxState.loaded(
   waitingPages: [],
   answeredPages: [],
   openTodos: [_dns],
-  settledTodos: [],
+  settledTodos: [_doneMx],
   quickAnswers: {},
   todoOutcomes: {},
 );

@@ -1,6 +1,9 @@
 import "package:material_ui/material_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart" show SesoriInboxPage, SesoriInboxTodo;
+import "package:theme_prego/module_prego.dart";
+
+import "../../extensions/build_context_x.dart";
 
 /// What Sesori's chat can do beyond the transcript, given by the shell that
 /// shows it. A chat without it, such as an ordinary session's, leaves its
@@ -14,6 +17,10 @@ class const SesoriChatActions({
 
   /// Shows the To-do [todoId], as a card about the user's question on it.
   required final void Function({required String todoId}) openTodo,
+
+  /// Shows the To-dos [todoIds] the user settled, from a card with no
+  /// question page.
+  required final void Function({required List<String> todoIds}) openSettledTodos,
 
   /// Takes back Sesori sharing the skill [skillId] with everyone; what came
   /// of it.
@@ -67,3 +74,32 @@ void openInboxTodo({
   if (todo != null) return openTodo(todo: todo);
   showTodos();
 }
+
+/// Opens the To-do a settled-To-dos card names, from [inbox]'s lists, where a
+/// closed one opens read-only. Several show the To-dos tab through
+/// [showTodos], as several answered pages show the Questions tab. One the
+/// lists no longer hold says so through [showGone], so the tap still answers.
+void openSettledInboxTodos({
+  required InboxState inbox,
+  required List<String> todoIds,
+  required void Function({required SesoriInboxTodo todo}) openTodo,
+  required VoidCallback showTodos,
+  required VoidCallback showGone,
+}) {
+  if (todoIds case [final todoId]) {
+    final todo = switch (inbox) {
+      final InboxLoaded loaded => loaded.todoById(id: todoId),
+      InboxLoading() || InboxLoadFailed() => null,
+    };
+    if (todo != null) return openTodo(todo: todo);
+    return showGone();
+  }
+  showTodos();
+}
+
+/// Tells the user the To-do a card names is no longer in the lists.
+void showSesoriTodoGone({required BuildContext context}) => PregoPopupAlertPresenter.of(context).show(
+  title: context.loc.sesoriTodoGone,
+  content: const PregoPopupAlertContent(),
+  variant: PregoPopupAlertsNotificationsVariant.info,
+);

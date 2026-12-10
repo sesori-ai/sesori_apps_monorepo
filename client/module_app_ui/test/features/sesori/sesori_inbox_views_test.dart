@@ -942,4 +942,21 @@ void main() {
     open(inbox: const InboxState.loading(), todoId: "dns");
     expect(opened, ["dns", "list", "list"]);
   });
+
+  test("an answers card's one To-do opens, a gone one says so, and several show the To-dos list", () {
+    final opened = <String>[];
+    void open({required InboxState inbox, required List<String> todoIds}) => openSettledInboxTodos(
+      inbox: inbox,
+      todoIds: todoIds,
+      openTodo: ({required todo}) => opened.add(todo.id),
+      showTodos: () => opened.add("list"),
+      showGone: () => opened.add("gone"),
+    );
+
+    open(inbox: loaded(), todoIds: ["dns"]);
+    open(inbox: loaded(), todoIds: ["missing"]);
+    open(inbox: const InboxState.loading(), todoIds: ["dns"]);
+    open(inbox: loaded(), todoIds: ["dns", "missing"]);
+    expect(opened, ["dns", "gone", "gone", "list"]);
+  });
 }

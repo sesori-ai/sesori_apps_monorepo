@@ -8,7 +8,7 @@ import "package:material_ui/material_ui.dart";
 import "package:sesori_app_ui/sesori_app_ui.dart";
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_desktop_core/sesori_desktop_core.dart";
-import "package:sesori_shared/sesori_shared.dart" show SesoriInboxPage, SesoriProfileSummary;
+import "package:sesori_shared/sesori_shared.dart" show SesoriInboxPage, SesoriInboxTodo, SesoriProfileSummary;
 import "package:theme_prego/components/buttons/prego_buttons_solid.dart";
 import "package:theme_prego/module_prego.dart";
 
@@ -367,15 +367,30 @@ class _SesoriChatState() extends State<_SesoriChat> {
   void _openTodo({required String todoId}) => openInboxTodo(
     inbox: context.read<InboxCubit>().state,
     todoId: todoId,
-    openTodo: ({required todo}) {
-      if (!_panelAutoHidden) {
-        _panel.currentState?.openTodo(todo: todo);
-        return;
-      }
-      unawaited(showSesoriTodo(context: context, todo: todo, openExternalLink: openDesktopExternalLink));
-    },
-    showTodos: () => unawaited(context.read<DesktopSidePanelCubit>().selectTab(tab: DesktopSidePanelTab.todos)),
+    openTodo: _showTodo,
+    showTodos: _showTodos,
   );
+
+  /// Opens the To-dos [todoIds] the user settled, from a card in the chat.
+  void _openSettledTodos({required List<String> todoIds}) => openSettledInboxTodos(
+    inbox: context.read<InboxCubit>().state,
+    todoIds: todoIds,
+    openTodo: _showTodo,
+    showTodos: _showTodos,
+    showGone: () => showSesoriTodoGone(context: context),
+  );
+
+  /// Shows [todo] in the panel, beside the chat, or over it when the page is
+  /// too narrow for the panel.
+  void _showTodo({required SesoriInboxTodo todo}) {
+    if (!_panelAutoHidden) {
+      _panel.currentState?.openTodo(todo: todo);
+      return;
+    }
+    unawaited(showSesoriTodo(context: context, todo: todo, openExternalLink: openDesktopExternalLink));
+  }
+
+  void _showTodos() => unawaited(context.read<DesktopSidePanelCubit>().selectTab(tab: DesktopSidePanelTab.todos));
 
   /// Opens an agent's page on its Messages tab from a talk in the chat: in the
   /// panel, beside the chat, or over the chat when the page is too narrow for
@@ -460,6 +475,7 @@ class _SesoriChatState() extends State<_SesoriChat> {
                   child: SesoriChatActions(
                     openAnsweredPages: _openAnswered,
                     openTodo: _openTodo,
+                    openSettledTodos: _openSettledTodos,
                     undoSkillShare: context.read<SesoriHomeCubit>().undoSkillShare,
                     // The user types next: Ask Sesori leaves the caret in the composer.
                     composerTakesKeyboard: true,
