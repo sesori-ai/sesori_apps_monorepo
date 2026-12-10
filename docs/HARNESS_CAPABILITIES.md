@@ -211,7 +211,7 @@ send an empty list.
 | Antigravity | ✅ Every runtime the bridge accepts is the pinned 1.5.2, which takes the `mcpServers` entry, so there is no version gate. `session/new`, `session/load` and `session/resume` also send `_meta.antigravity.eagerMcpServers: ["sesori_bridge"]`, so Antigravity connects the server with the session instead of first reading an MCP config file, which would ask one more permission; a name missing from `mcpServers` (agent tools off) is skipped. Antigravity asks its own permission before every MCP tool and the bridge answers it for Sesori's tools, so the user sees no prompt for them. Verified live on 1.5.2, 2026-12-10, with no Google sign-in: the runtime reached a test model through its `gateway` auth (`auth.type: gateway` plus `AGY_LLM_GATEWAY_*`, set only by the test wrapper; the plugin itself still signs in with Google). Sesori setup on Antigravity started the orchestrator, which called `get_brief`, `list_harnesses` (listing Antigravity as startable) and `create_agent` on Antigravity; the new agent's own Antigravity session called `get_brief` and `pause_self`. All 11 tool permissions were answered by the bridge. |
 | Hermes | ⚠️ From 0.22.3, and only when the active Hermes profile has no MCP servers of its own. On 1.0.0 and older a session that gets any `mcpServers` entry breaks the profile's own servers: their tools stay listed, but calls fail ([hermes-agent#143502](https://github.com/NousResearch/hermes-agent/issues/143502), fix in the open [#166305](https://github.com/NousResearch/hermes-agent/pull/166305)). Verified live on 1.0.0, 2026-12-10, for `config.yaml` `mcp_servers` and for an enabled Agent Plugin's `mcp.json` server. Forwarding the user's servers in `mcpServers` does not help (0.23.4): Hermes adds a working copy under an `editor_` name and the original stays broken. So the plugin reads the active profile read-only (`HERMES_HOME`, `active_profile`, `profiles/<name>`) and counts its enabled `config.yaml` `mcp_servers`, with the managed overlay (`HERMES_MANAGED_DIR` or `/etc/hermes`) merged on top as Hermes does (`enabled: false` or `disabled: true` do not count), plus the `mcp.json` servers of Agent Plugins listed in `plugins.enabled` and not in `plugins.disabled`. With any such server, a config it cannot read, or project plugins turned on (`HERMES_ENABLE_PROJECT_PLUGINS` in the bridge's environment or the profile's or managed `.env`, since those plugins come from each session's folder), Hermes is not offered for Sesori setup, `list_harnesses` or `create_agent`, its sessions get no Sesori server, an existing Sesori profile on Hermes does not start, and its scheduled runs get no tool note. It logs counts and error types only. The check runs again at each setup, listing, agent creation and new session, so a server added later takes Hermes out from the next one on; a session already running keeps Sesori's server until it is loaded again, and that load sends no Sesori server. Since 0.22.1 each ACP session's MCP servers are scoped to it, and since 0.22.3 a load with a changed entry rebinds it; on 0.23.4 two concurrent sessions each reached Sesori with their own token, a reload after a bridge restart used the new token, and neither token nor URL was stored under the Hermes home. Verified live on 1.0.0 through a real bridge, 2026-12-10: with no servers of its own, Sesori set up on Hermes called `get_brief`, `list_harnesses` and `create_agent`, and the Hermes agent it created called `get_brief`, `add_work_item` and `message_sesori`; after a `config.yaml` server was added, Hermes left the eligible list, setup answered "this harness cannot run Sesori", `create_agent` refused it, and a new Hermes session got no Sesori server, while the running orchestrator kept its own. When a release contains the fix, set `HermesPluginDescriptor.sessionMcpKeepsProfileServersVersion` so that version and newer skip the check. |
 | Cursor | ✅ Verified live on 2026-12-10 on `2026.12.04-3564be9` and on the `2026.09.23-86fc751` floor, signed in through an isolated HOME (Cursor needs its own account; it has no custom OpenAI-compatible endpoint). Sesori set up on Cursor, created a Cursor agent and the two exchanged messages; a normal session called `list_tasks`. Cursor asks its own permission before every MCP tool and names the tool only in the title `<server>-<tool>: <tool>`. The plugin names Sesori's server per launch (`sesori_bridge_<12 random hex>`) and answers allow-once only for a title with the session's own name, once Sesori's endpoint answered `initialize` for that launch, so only the bridge asks (a proposing `create_task` showed just Sesori's approval). A user or project `mcp.json` server can't carry that name, so its calls always ask. The transcript mark accepts `sesori_bridge` and any launch name, so a configured server of that shape would be marked too; that is cosmetic and grants nothing. The token is not in the agent shell's environment. |
-| DeepSeek | 🚫 The adapter rejects any MCP server ("MCP servers are not supported"). Checked on 0.2.3. |
+| DeepSeek | ✅ From adapter 0.3.0 (older adapters get neither the tools nor a scheduled run's tool note), as a streamable-HTTP `mcpServers` entry on `session/new` and every load. The adapter mounts it per session, and each sub-agent gets its own connection that closes when the sub-agent ends. The token travels only in that request's `Authorization` header; the adapter keeps it in memory, and DeepSeek's stored transcript and the bridge's cache hold neither token nor URL. Calls appear as `mcp__sesori_bridge__<tool>` and are marked as Sesori tools. Verified live on adapter 0.3.0 with a test model, 2026-12-10: `list_wakeups` ran and the agent answered from its result. |
 | Other harnesses | ⬜ Not injected yet. |
 
 Once the user answers a request, the bridge sends the session a notice with the
@@ -230,8 +230,8 @@ rather than none.
 Question pages: every harness that gets the server can call `send_page`, with
 no harness-specific code; the answer arrives with the same notice timing, so a
 steering harness hears it in its running turn and the others after the turn.
-Hermes gets the server only without MCP servers of its own, DeepSeek is unsupported, and
-OpenCode and Antigravity are unverified. Verified live on 2026-11-18
+Hermes gets the server only without MCP servers of its own, and OpenCode,
+Antigravity and DeepSeek are unverified. Verified live on 2026-11-18
 through a test model: Claude Code 2.1.325, Codex 0.169.0, Pi 1.5.2, Oh My Pi
 18.21.0, Grok 1.0.30 and GitHub Copilot 1.0.113 all accepted a large nested page,
 including options whose empty image fields the model filled in, and each heard
@@ -304,9 +304,8 @@ too.
 | Harness | Message reaches a busy recipient |
 |---|---|
 | Claude Code, Codex, OpenCode, Pi, Oh My Pi | ✅ Steered into the running turn. |
-| Grok, GitHub Copilot, Antigravity, Cursor | ⬜ After the turn ends, because a prompt there would stop the turn. |
+| Grok, GitHub Copilot, Antigravity, Cursor, DeepSeek | ⬜ After the turn ends, because a prompt there would stop the turn. |
 | Hermes | ⬜ After the turn ends, as for Grok. Not verified live. |
-| DeepSeek | Not applicable: it gets no Sesori server. |
 
 Tool-group guides: a group with a long how-to (today the PR monitor) gives
 agents two ways to read it. Every harness that gets the server can call
@@ -326,7 +325,7 @@ directory while the group is on.
 | Hermes | ⬜ No skill seam is wired, so `get_guide` is its only guide path when it gets the server (above). |
 | Antigravity | ⬜ No skill seam is wired, so `get_guide` is its only guide path. Not checked live. |
 | Cursor | ⬜ No skill seam is wired; `get_guide` is its only guide path. |
-| DeepSeek | Not applicable: it gets no Sesori server. |
+| DeepSeek | 🚫 No skill seam: the adapter takes no plugin or skill directory, so `get_guide` is the only guide path. |
 
 Sesori tool calls in transcripts: the bridge marks a tool part that calls one
 of Sesori's own tools with the tool's bare name (`sesoriTool`, such as
@@ -356,7 +355,7 @@ how a client shows the call; it grants nothing, since approvals go by session.
 | GitHub Copilot | ⬜ Copilot's ACP tool calls name only the bare tool, with no server, so another server's tool of the same name cannot be told apart. Needs a live capture of what its tool calls carry. |
 | Hermes | ✅ A tool call titled `mcp__editor_sesori_bridge_<8 hex>__<tool>` (alone or before `: <preview>`), the per-session name Hermes gives the session's editor MCP server, where `<tool>` is exactly one of Sesori's tool names; or a `tool_call` (Hermes's bridge to tools found through `tool_search`) whose `rawInput` calls exactly one such tool, as `{"name": "<registry name>", "arguments": {...}}` or `{"calls": [{"name": "<registry name>", "arguments": {...}}]}`, with `arguments` that Hermes accepts (an object, a JSON string of one, a blank string, or none). A batch of several calls stays unmarked, as do `tool_search` and `tool_describe`, which call nothing. The completing update has no title and keeps the mark. Naming seen live on 1.0.0; the `tool_call` input is read from the source; the marking itself is checked by mapper tests. |
 | Antigravity | ✅ A tool call titled `sesori_bridge_<tool>` (one underscore before the tool), where `<tool>` is exactly one of Sesori's tool names; its completing update has no title and keeps the mark. Seen live on 1.5.2, 2026-12-10; the replayed title is unchecked. |
-| DeepSeek | Not applicable: it gets no Sesori server. |
+| DeepSeek | ✅ `mcp__sesori_bridge__<tool>`, the title the adapter gives an MCP call. |
 
 A marked `message_agent` or `share_skill` part can also carry `sesoriDetail`
 (the agent and message, or the shared skill), read from the first line of the
@@ -1918,7 +1917,7 @@ generic `tool_call` with no ids or lifecycle notifications; those exist only in
 `--mode rpc`, which Sesori does not drive. `session/cancel` aborts the whole
 turn.
 
-⁹ DeepSeek's published adapter 0.2.5 over dsh 0.2.2-rc.5 is the managed target;
+⁹ DeepSeek's published adapter 0.3.0 over dsh 0.2.2-rc.5 is the managed target;
 adapter 0.1.5 remains the minimum accepted runtime. From dsh 0.2.0 a sub-agent
 may delegate only one level by default (previously three), with at most eight
 active; users raise `subagent.config.maxDepth` in their DeepSeek profile. Provider

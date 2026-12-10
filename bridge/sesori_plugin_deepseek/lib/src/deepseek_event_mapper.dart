@@ -23,6 +23,16 @@ class DeepSeekEventMapper({
   PluginMessageTime? messageTimeForNotification({required AcpNotification notification}) =>
       messageTimeParser.parse(notification.params);
 
+  /// DeepSeek Harness names an MCP tool `mcp__<server>__<tool>`; the adapter
+  /// sends that name as an MCP call's title.
+  static const String _sesoriToolPrefix = "mcp__${sesoriMcpServerName}__";
+
+  @override
+  String? sesoriToolForToolUpdate({required Map<String, dynamic> update}) => switch (update["title"]) {
+    final String title => sesoriToolNameAfter(prefix: _sesoriToolPrefix, qualifiedName: title),
+    _ => null,
+  };
+
   /// Message-id prefix the adapter (0.2.4+) gives a turn's content-refusal
   /// explanation, live and on history replay.
   static const String _refusalMessageIdPrefix = "deepseek-refusal-";

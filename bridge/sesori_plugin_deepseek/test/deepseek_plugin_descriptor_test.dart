@@ -3,6 +3,7 @@ import "dart:convert";
 import "dart:io";
 
 import "package:acp_plugin/acp_plugin.dart";
+import "package:acp_plugin/acp_testing.dart";
 import "package:deepseek_plugin/deepseek_plugin.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:test/test.dart";
@@ -27,7 +28,7 @@ void main() {
       installedVersion(const DeepSeekRuntimeManifest().bundledVersion.raw);
 
       expect(
-        await const DeepSeekPluginDescriptor().needsManagedRuntimeUpgrade(
+        await DeepSeekPluginDescriptor(probed: DeepSeekProbedVersion()).needsManagedRuntimeUpgrade(
           config: const PluginConfig(values: {DeepSeekPluginDescriptor.binOption: DeepSeekBinary.defaultBinary}),
           processes: _ProcessService(spawnError: const ProcessException("deepseek", ["--version"], "missing", 2)),
           environment: const {"PATH": "/definitely/missing"},
@@ -41,7 +42,7 @@ void main() {
       installedVersion("0.1.5");
 
       expect(
-        await const DeepSeekPluginDescriptor().needsManagedRuntimeUpgrade(
+        await DeepSeekPluginDescriptor(probed: DeepSeekProbedVersion()).needsManagedRuntimeUpgrade(
           config: const PluginConfig(values: {DeepSeekPluginDescriptor.binOption: DeepSeekBinary.defaultBinary}),
           processes: _ProcessService(spawnError: const ProcessException("deepseek", ["--version"], "missing", 2)),
           environment: const {"PATH": "/definitely/missing"},
@@ -55,7 +56,7 @@ void main() {
       installedVersion("0.1.5");
 
       expect(
-        await const DeepSeekPluginDescriptor().needsManagedRuntimeUpgrade(
+        await DeepSeekPluginDescriptor(probed: DeepSeekProbedVersion()).needsManagedRuntimeUpgrade(
           config: const PluginConfig(values: {DeepSeekPluginDescriptor.binOption: "/custom/deepseek"}),
           processes: _ProcessService(spawnError: const ProcessException("deepseek", ["--version"], "missing", 2)),
           environment: const {"PATH": "/definitely/missing"},
@@ -69,7 +70,7 @@ void main() {
   const config = PluginConfig(values: {DeepSeekPluginDescriptor.binOption: DeepSeekBinary.defaultBinary});
 
   test("descriptor declares managed installation when no explicit path is configured", () {
-    const descriptor = DeepSeekPluginDescriptor();
+    final descriptor = DeepSeekPluginDescriptor(probed: DeepSeekProbedVersion());
     expect([descriptor.id, descriptor.displayName], ["deepseek", "DeepSeek"]);
     expect(descriptor.projectOwnership, PluginProjectOwnership.bridgeDerived);
     expect(descriptor.sessionOptionsScope, PluginSessionOptionsScope.plugin);
@@ -81,7 +82,7 @@ void main() {
   test("ensureRuntime accepts a supported explicit adapter", () async {
     const explicitConfig = PluginConfig(values: {DeepSeekPluginDescriptor.binOption: "/custom/deepseek"});
     expect(
-      const DeepSeekPluginDescriptor().managementCapabilities(config: explicitConfig),
+      DeepSeekPluginDescriptor(probed: DeepSeekProbedVersion()).managementCapabilities(config: explicitConfig),
       isNot(contains(PluginControlCapability.install)),
     );
     final processes = _ProcessService(
@@ -96,7 +97,7 @@ void main() {
         ),
       ],
     );
-    final events = await const DeepSeekPluginDescriptor()
+    final events = await DeepSeekPluginDescriptor(probed: DeepSeekProbedVersion())
         .ensureRuntime(
           host: _PluginHost(
             processes: processes,
@@ -126,7 +127,7 @@ void main() {
       ],
     );
 
-    final events = await const DeepSeekPluginDescriptor()
+    final events = await DeepSeekPluginDescriptor(probed: DeepSeekProbedVersion())
         .ensureRuntime(
           host: _PluginHost(processes: processes, config: config, provisionedRuntimePath: null),
         )
@@ -161,7 +162,7 @@ void main() {
       ],
     );
 
-    final result = await const DeepSeekPluginDescriptor().inspectSetup(
+    final result = await DeepSeekPluginDescriptor(probed: DeepSeekProbedVersion()).inspectSetup(
       config: config,
       processes: processes,
       environment: const {"TOKEN": "secret"},
@@ -178,7 +179,7 @@ void main() {
   test("setup distinguishes missing, outdated, and unknown adapters", () async {
     final missing = _ProcessService(spawnError: const ProcessException("deepseek", [], "not found", 2));
     expect(
-      await const DeepSeekPluginDescriptor().inspectSetup(
+      await DeepSeekPluginDescriptor(probed: DeepSeekProbedVersion()).inspectSetup(
         config: config,
         processes: missing,
         environment: const {},
@@ -197,7 +198,7 @@ void main() {
         ),
       ],
     );
-    final pathStatus = await const DeepSeekPluginDescriptor().inspectSetup(
+    final pathStatus = await DeepSeekPluginDescriptor(probed: DeepSeekProbedVersion()).inspectSetup(
       config: config,
       processes: pathOutdated,
       environment: const {},
@@ -218,7 +219,7 @@ void main() {
       ],
     );
     expect(
-      await const DeepSeekPluginDescriptor().inspectSetup(
+      await DeepSeekPluginDescriptor(probed: DeepSeekProbedVersion()).inspectSetup(
         config: const PluginConfig(values: {DeepSeekPluginDescriptor.binOption: "/custom/deepseek"}),
         processes: outdated,
         environment: const {},
@@ -238,7 +239,7 @@ void main() {
       ],
     );
     expect(
-      await const DeepSeekPluginDescriptor().inspectSetup(
+      await DeepSeekPluginDescriptor(probed: DeepSeekProbedVersion()).inspectSetup(
         config: const PluginConfig(values: {DeepSeekPluginDescriptor.binOption: "/custom/deepseek"}),
         processes: unknown,
         environment: const {},
@@ -260,7 +261,7 @@ void main() {
       ],
     );
 
-    final events = await const DeepSeekPluginDescriptor()
+    final events = await DeepSeekPluginDescriptor(probed: DeepSeekProbedVersion())
         .ensureRuntime(
           host: _PluginHost(processes: processes, config: config, provisionedRuntimePath: null),
         )
@@ -272,7 +273,7 @@ void main() {
 
   test("production composition exposes options and rename then recovers after a crash", () async {
     final processes = _ProcessService(serveAcp: true);
-    final plugin = await const DeepSeekPluginDescriptor().start(
+    final plugin = await DeepSeekPluginDescriptor(probed: DeepSeekProbedVersion()).start(
       _PluginHost(processes: processes, config: config, provisionedRuntimePath: "/resolved/deepseek"),
     );
 
@@ -309,9 +310,86 @@ void main() {
     );
   });
 
+  test("before startup, the descriptor declares Sesori tools only for a probed adapter of 0.3.0 or newer", () async {
+    expect(DeepSeekPluginDescriptor(probed: DeepSeekProbedVersion()).injectsSesoriTools, isFalse);
+
+    Future<DeepSeekPluginDescriptor> probed(String version) async {
+      final descriptor = DeepSeekPluginDescriptor(probed: DeepSeekProbedVersion());
+      final processes = _ProcessService(
+        probes: [
+          _ProbeProcess(
+            pid: 1,
+            stdoutBytes: utf8.encode("sesori-deepseek-acp/$version deepseek-harness/0.1.1-rc.2 acp/1\n"),
+            stderrBytes: const [],
+            exitCodeValue: 0,
+          ),
+          _ProbeProcess(pid: 2, stdoutBytes: utf8.encode('{"status":"ok"}\n'), stderrBytes: const [], exitCodeValue: 0),
+        ],
+      );
+      await descriptor.inspectSetup(
+        config: config,
+        processes: processes,
+        environment: const {},
+        stateDirectory: "/state",
+      );
+      return descriptor;
+    }
+
+    expect((await probed("0.2.5")).injectsSesoriTools, isFalse);
+    expect((await probed("0.3.0")).injectsSesoriTools, isTrue);
+
+    // A probe that finds no usable adapter forgets the version it saw before.
+    final descriptor = await probed("0.3.0");
+    final missing = _ProcessService(spawnError: const ProcessException("deepseek", [], "not found", 2));
+    await descriptor.inspectSetup(config: config, processes: missing, environment: const {}, stateDirectory: "/state");
+    expect(descriptor.injectsSesoriTools, isFalse);
+  });
+
+  for (final (adapterVersion, carries) in [("0.2.5", false), ("0.3.0", true), ("0.3.1", true)]) {
+    test("adapter $adapterVersion ${carries ? "carries" : "does not carry"} Sesori tools", () async {
+      final processes = _ProcessService(serveAcp: true, adapterVersion: adapterVersion);
+      final descriptor = DeepSeekPluginDescriptor(probed: DeepSeekProbedVersion());
+      final plugin = await descriptor.start(
+        _PluginHost(processes: processes, config: config, provisionedRuntimePath: "/resolved/deepseek"),
+      );
+      final api = plugin.api;
+      if (api is! DeepSeekPlugin) fail("expected the DeepSeek plugin api");
+
+      expect(plugin.currentStatus, isA<PluginReady>());
+      expect(api.carriesSesoriTools, carries);
+      expect(api.offersSesoriServer, carries);
+      expect(descriptor.injectsSesoriTools, carries);
+      await plugin.shutdown(budget: null);
+    });
+  }
+
+  test("a replacement process running an older adapter stops offering Sesori's server", () async {
+    final processes = _ProcessService(serveAcp: true, adapterVersion: "0.3.0");
+    final descriptor = DeepSeekPluginDescriptor(probed: DeepSeekProbedVersion());
+    final plugin = await descriptor.start(
+      _PluginHost(processes: processes, config: config, provisionedRuntimePath: "/resolved/deepseek"),
+    );
+    final api = plugin.api;
+    if (api is! DeepSeekPlugin) fail("expected the DeepSeek plugin api");
+    expect(api.offersSesoriServer, isTrue);
+
+    processes.adapterVersion = "0.2.5";
+    processes.acpProcesses.single.exit(1);
+    await _waitFor(() => plugin.currentStatus is PluginDegraded);
+    expect(await api.ensureConnected(), isTrue);
+    await _waitFor(() => plugin.currentStatus is PluginReady);
+
+    expect(processes.acpProcesses, hasLength(2));
+    expect(api.carriesSesoriTools, isFalse);
+    expect(api.offersSesoriServer, isFalse);
+    expect(descriptor.injectsSesoriTools, isFalse);
+    expect(await api.releaseSession(sessionId: "session-1"), PluginSessionRelease.notHeld);
+    await plugin.shutdown(budget: null);
+  });
+
   test("missing extension metadata leaves production composition degraded", () async {
     final processes = _ProcessService(serveAcp: true, omitInitializeMetadata: true);
-    final plugin = await const DeepSeekPluginDescriptor().start(
+    final plugin = await DeepSeekPluginDescriptor(probed: DeepSeekProbedVersion()).start(
       _PluginHost(processes: processes, config: config, provisionedRuntimePath: "/resolved/deepseek"),
     );
 
@@ -346,6 +424,9 @@ class _PluginHost({
   StartAbortSignal get startAborted => StartAbortSignal.never;
 
   @override
+  SesoriMcpAccess get sesoriMcp => RecordingSesoriMcpAccess(enabled: true);
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
@@ -359,6 +440,9 @@ class _ProcessService({
   final Object? spawnError,
   final bool serveAcp = false,
   final bool omitInitializeMetadata = false,
+
+  /// The version the next spawned adapter reports; a test changes it to model a replaced install.
+  var String adapterVersion = DeepSeekPluginDescriptor.targetVersion,
 }) implements HostProcessService {
   int _nextProbe = 0;
   int _nextAcpPid = 100;
@@ -381,7 +465,11 @@ class _ProcessService({
     spawnedArguments.add(List.of(arguments));
     if (spawnError case final error?) throw error;
     if (serveAcp && arguments.isNotEmpty && arguments.first == "serve") {
-      final process = _AcpProcess(pid: _nextAcpPid++, omitInitializeMetadata: omitInitializeMetadata);
+      final process = _AcpProcess(
+        pid: _nextAcpPid++,
+        omitInitializeMetadata: omitInitializeMetadata,
+        adapterVersion: adapterVersion,
+      );
       acpProcesses.add(process);
       return process;
     }
@@ -440,8 +528,11 @@ class _ProbeProcess({
   ProcessIdentity get identity => throw UnimplementedError();
 }
 
-class _AcpProcess({@override required final int pid, required final bool omitInitializeMetadata})
-    implements SpawnedProcess {
+class _AcpProcess({
+  @override required final int pid,
+  required final bool omitInitializeMetadata,
+  required final String adapterVersion,
+}) implements SpawnedProcess {
   this {
     stdin = IOSink(_InputSink(onLine: _handleLine));
   }
@@ -468,7 +559,7 @@ class _AcpProcess({@override required final int pid, required final bool omitIni
           "_meta": {
             "sesori.ai/deepseek": {
               "extensionProtocolVersion": 2,
-              "adapterVersion": DeepSeekPluginDescriptor.targetVersion,
+              "adapterVersion": adapterVersion,
               "harnessVersion": "0.1.5-rc.2",
               "persistenceOwner": "sesori",
             },

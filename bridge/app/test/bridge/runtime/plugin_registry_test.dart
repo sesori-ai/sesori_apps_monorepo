@@ -49,7 +49,7 @@ void main() {
 
   group("Sesori and its agents can run on every harness that gives its sessions Sesori's tools", () {
     // list_harnesses, Sesori setup and create_agent accept exactly these.
-    const carryingWithoutHermes = [
+    const carryingBeforeProbes = [
       "opencode",
       AntigravityIdentity.pluginId,
       "codex",
@@ -70,10 +70,11 @@ void main() {
     ).where((plugin) => plugin.injectsSesoriTools).map((plugin) => plugin.id);
 
     // Hermes joins only once a probe finds a release that supports them, and
-    // then only while its profile has no MCP servers of its own; its
+    // then only while its profile has no MCP servers of its own; DeepSeek only
+    // once a probe or its running adapter shows 0.3.0 or newer. Their
     // descriptor tests cover both.
-    test("excluding Hermes before its version is probed", () {
-      expect(carrying(), unorderedEquals(carryingWithoutHermes));
+    test("excluding Hermes and DeepSeek before their versions are probed", () {
+      expect(carrying(), unorderedEquals(carryingBeforeProbes));
     });
   });
 

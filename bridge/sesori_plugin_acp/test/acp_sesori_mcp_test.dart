@@ -158,6 +158,9 @@ void main() {
         expect(params["mcpServers"], isEmpty);
         expect(plugin.holdsSesoriServer(sessionId: "s1"), isFalse);
         expect(access.minted, 1);
+        // Nothing to reload it with, so a release holds nothing.
+        expect(await plugin.releaseSession(sessionId: "s1"), PluginSessionRelease.notHeld);
+        expect(access.minted, 1);
       },
     );
 
@@ -810,6 +813,20 @@ void main() {
       expect(params["mcpServers"], isEmpty);
       expect(params, isNot(contains("_meta")));
       expect(access.binds, isEmpty);
+    });
+
+    test("a harness that does not offer the server gets none, and nothing is minted or held", () async {
+      final testPlugin = buildPlugin(replaysOnLiveProcess: false)..offers = false;
+      plugin = testPlugin;
+      await connect();
+
+      final params = await create("s1");
+
+      expect(params["mcpServers"], isEmpty);
+      expect(params, isNot(contains("_meta")));
+      expect(access.minted, 0);
+      expect(plugin.holdsSesoriServer(sessionId: "s1"), isFalse);
+      expect(await plugin.releaseSession(sessionId: "s1"), PluginSessionRelease.notHeld);
     });
   });
 }

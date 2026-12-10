@@ -11,61 +11,61 @@ class const DeepSeekRuntimeManifest() extends RuntimeManifest {
   static final SemanticRuntimeVersion _minPathVersion = SemanticRuntimeVersion.parse(value: minimumVersion);
 
   /// The latest stable adapter release targeted by this plugin.
-  static const String targetVersion = "0.2.5";
+  static const String targetVersion = "0.3.0";
 
   static final SemanticRuntimeVersion _bundledVersion = SemanticRuntimeVersion.parse(value: targetVersion);
 
   static const Map<PlatformOs, Map<PlatformArch, RuntimeAsset>> _assets = {
     PlatformOs.macos: {
       PlatformArch.arm64: ArchiveRuntimeAsset(
-        assetName: "sesori-deepseek-acp-v0.2.5-darwin-arm64.tar.gz",
+        assetName: "sesori-deepseek-acp-v0.3.0-darwin-arm64.tar.gz",
         format: ArchiveFormat.tarGz,
         archiveCommandTimeout: Duration(minutes: 2),
-        sha256: "199569c89f77ad955cc4c22535fae9348ff9817ef72a75d4810ac2e8e45f5787",
+        sha256: "68bf2d5ead548f77c9d90099b7ae1e041b15bb49e9cfaf3aa9fd2d71752d2592",
         archiveBinaryName: "sesori-deepseek-acp",
         layout: RuntimeArchiveLayout.packageDirectory,
       ),
       PlatformArch.x64: ArchiveRuntimeAsset(
-        assetName: "sesori-deepseek-acp-v0.2.5-darwin-x64.tar.gz",
+        assetName: "sesori-deepseek-acp-v0.3.0-darwin-x64.tar.gz",
         format: ArchiveFormat.tarGz,
         archiveCommandTimeout: Duration(minutes: 2),
-        sha256: "aa87abff46dd13f8f8a1b79d138b97f7a8baab208c5eb0bdfa0a0213985df1bd",
+        sha256: "6140681f20c1fa66ec5cb5ed23368ec6f269b017f3645ec0138c5af9c7043d48",
         archiveBinaryName: "sesori-deepseek-acp",
         layout: RuntimeArchiveLayout.packageDirectory,
       ),
     },
     PlatformOs.linux: {
       PlatformArch.arm64: ArchiveRuntimeAsset(
-        assetName: "sesori-deepseek-acp-v0.2.5-linux-arm64.tar.gz",
+        assetName: "sesori-deepseek-acp-v0.3.0-linux-arm64.tar.gz",
         format: ArchiveFormat.tarGz,
         archiveCommandTimeout: Duration(minutes: 2),
-        sha256: "2d9d3a9b7aae9f3fea9e82d036240018b1e92a28b81bedd5a62a33ac7c180776",
+        sha256: "cc47a11c414911de6a7a0581dd16b82d710432205762d6619990922b75e00487",
         archiveBinaryName: "sesori-deepseek-acp",
         layout: RuntimeArchiveLayout.packageDirectory,
       ),
       PlatformArch.x64: ArchiveRuntimeAsset(
-        assetName: "sesori-deepseek-acp-v0.2.5-linux-x64.tar.gz",
+        assetName: "sesori-deepseek-acp-v0.3.0-linux-x64.tar.gz",
         format: ArchiveFormat.tarGz,
         archiveCommandTimeout: Duration(minutes: 2),
-        sha256: "f3b8348a2b3060ba2f5173dee053b313af9ff097643fe8c191c2864bb831e4f9",
+        sha256: "8ddeae956b7557c0af40af73f5731fc0a04a076c83efb4ce0e2a2a157a9dd09e",
         archiveBinaryName: "sesori-deepseek-acp",
         layout: RuntimeArchiveLayout.packageDirectory,
       ),
     },
     PlatformOs.windows: {
       PlatformArch.arm64: ArchiveRuntimeAsset(
-        assetName: "sesori-deepseek-acp-v0.2.5-windows-arm64.zip",
+        assetName: "sesori-deepseek-acp-v0.3.0-windows-arm64.zip",
         format: ArchiveFormat.zip,
         archiveCommandTimeout: Duration(minutes: 2),
-        sha256: "f97075c7ad3d6ce69158c5339ffd3476d674a67f891d48a8945b8256336ff465",
+        sha256: "7d9dd1d4dffe25e3ed87bee28440bf82c1f231e8a9d9c8476b4e932aab4f4959",
         archiveBinaryName: "sesori-deepseek-acp.cmd",
         layout: RuntimeArchiveLayout.packageDirectory,
       ),
       PlatformArch.x64: ArchiveRuntimeAsset(
-        assetName: "sesori-deepseek-acp-v0.2.5-windows-x64.zip",
+        assetName: "sesori-deepseek-acp-v0.3.0-windows-x64.zip",
         format: ArchiveFormat.zip,
         archiveCommandTimeout: Duration(minutes: 2),
-        sha256: "79d18242405872258f17ae87a0aab8a3fb6e890ee2696c104d04bd72e61432a5",
+        sha256: "5914c7bdd94e5ca9ef7f1b110734d5663e959b849596e28282f358fa76db001b",
         archiveBinaryName: "sesori-deepseek-acp.cmd",
         layout: RuntimeArchiveLayout.packageDirectory,
       ),

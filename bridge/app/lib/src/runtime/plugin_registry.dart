@@ -3,7 +3,7 @@ import "package:claude_plugin/claude_plugin.dart" show ClaudePluginDescriptor;
 import "package:codex_plugin/codex_plugin.dart" show CodexPluginDescriptor;
 import "package:copilot_plugin/copilot_plugin.dart" show CopilotPluginDescriptor;
 import "package:cursor_plugin/cursor_plugin.dart" show CursorPluginDescriptor;
-import "package:deepseek_plugin/deepseek_plugin.dart" show DeepSeekPluginDescriptor;
+import "package:deepseek_plugin/deepseek_plugin.dart" show DeepSeekPluginDescriptor, DeepSeekProbedVersion;
 import "package:grok_plugin/grok_plugin.dart" show GrokPluginDescriptor;
 import "package:hermes_plugin/hermes_plugin.dart"
     show HermesPluginDescriptor, HermesProbedVersion, hermesProcessEnvironment;
@@ -33,7 +33,7 @@ List<BridgePluginDescriptor> bridgePlugins({required Map<String, String> Functio
       HermesPluginDescriptor(profileEnvironment: hermesEnvironment, probed: HermesProbedVersion()),
       PiPluginDescriptor.production(),
       OmpPluginDescriptor.production(),
-      const DeepSeekPluginDescriptor(),
+      DeepSeekPluginDescriptor(probed: DeepSeekProbedVersion()),
       const GrokPluginDescriptor(),
     ]);
 

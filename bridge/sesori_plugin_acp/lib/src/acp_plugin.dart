@@ -252,6 +252,11 @@ abstract class AcpPlugin({
     return launch.serverName;
   }
 
+  /// Sesori's MCP access while this harness offers the server now (see
+  /// [offersSesoriServer]): new sessions, reloads, releases and skill bundles
+  /// all go through it.
+  SesoriMcpAccess? get _sesoriMcpAccess => offersSesoriServer ? _sesoriMcp : null;
+
   /// Sessions resident in the live agent process (created via `session/new` or
   /// resumed via `session/load` this run). ACP agents hold sessions in memory
   /// per process, so a session from a prior bridge run must be re-loaded before
@@ -1117,7 +1122,7 @@ abstract class AcpPlugin({
     // derives from it; the bridge's stored row folds a worktree session back
     // under the project the user opened.
     final canonicalDirectory = normalizeProjectDirectory(directory: directory);
-    final sesoriMcp = _sesoriMcp;
+    final sesoriMcp = _sesoriMcpAccess;
     final launch = _harnessLaunch(minted: sesoriMcp?.mint());
     final session = await AcpAgentApi(client: client).newSession(
       cwd: directory,
@@ -1459,7 +1464,7 @@ abstract class AcpPlugin({
   /// resume, or refuses to load.
   @override
   Future<PluginSessionRelease> releaseSession({required String sessionId}) async {
-    if (_sesoriMcp == null) return PluginSessionRelease.notHeld;
+    if (_sesoriMcpAccess == null) return PluginSessionRelease.notHeld;
     if (_isSessionWorking(sessionId: sessionId) || childSessionTracker.hasActiveWorkForRoot(sessionId: sessionId)) {
       return PluginSessionRelease.kept;
     }
@@ -1801,7 +1806,7 @@ abstract class AcpPlugin({
       sessionId: sessionId,
       cwd: directoryForSession(sessionId: sessionId),
       sesoriMcp: launch,
-      meta: sessionActivationMeta(skills: _sesoriMcp?.skillBundle),
+      meta: sessionActivationMeta(skills: _sesoriMcpAccess?.skillBundle),
       timeout: const Duration(minutes: 2),
     );
     final canClose = _initResult?.agentCapabilities.closeSession ?? false;
@@ -1847,7 +1852,7 @@ abstract class AcpPlugin({
         sessionId: sessionId,
         cwd: directoryForSession(sessionId: sessionId),
         sesoriMcp: _sesoriMcpLaunchFor(sessionId: sessionId),
-        meta: sessionActivationMeta(skills: _sesoriMcp?.skillBundle),
+        meta: sessionActivationMeta(skills: _sesoriMcpAccess?.skillBundle),
         timeout: const Duration(minutes: 2),
       );
       // The resume result carries the modes/configOptions catalog (and this
@@ -1931,7 +1936,7 @@ abstract class AcpPlugin({
   /// A launch minted and bound to [sessionId] now, or null when this harness
   /// takes no Sesori server or the user turned agent tools off.
   SesoriMcpLaunch? _mintLaunch({required String sessionId}) {
-    final sesoriMcp = _sesoriMcp;
+    final sesoriMcp = _sesoriMcpAccess;
     final launch = _harnessLaunch(minted: sesoriMcp?.mint());
     if (sesoriMcp == null || launch == null) return null;
     sesoriMcp.bind(launch: launch, backendSessionId: sessionId);
@@ -1950,8 +1955,10 @@ abstract class AcpPlugin({
 
   /// Whether a session activated now may get Sesori's server, including the
   /// launch it already holds; the base always may. A harness whose
-  /// eligibility can change while the bridge runs overrides this, so a session
-  /// loaded after it changed gets no server instead of its cached launch.
+  /// eligibility can change while the bridge runs, such as one whose older
+  /// releases reject `mcpServers` and whose process can be replaced by one,
+  /// overrides this: a session created or loaded after it changed gets no
+  /// server instead of its cached launch, and a release holds nothing.
   bool get offersSesoriServer => true;
 
   /// Queues a prompt turn on [sessionId]'s serialization chain. Accepted
@@ -3015,7 +3022,7 @@ abstract class AcpPlugin({
           sessionId: sessionId,
           cwd: directoryForSession(sessionId: sessionId),
           sesoriMcp: null,
-          meta: sessionActivationMeta(skills: _sesoriMcp?.skillBundle),
+          meta: sessionActivationMeta(skills: _sesoriMcpAccess?.skillBundle),
           timeout: const Duration(minutes: 2),
         );
       } on AcpRpcException catch (error, stackTrace) {
@@ -3126,7 +3133,7 @@ abstract class AcpPlugin({
         sessionId: sessionId,
         cwd: directoryForSession(sessionId: sessionId),
         sesoriMcp: _sesoriMcpLaunchFor(sessionId: sessionId),
-        meta: sessionActivationMeta(skills: _sesoriMcp?.skillBundle),
+        meta: sessionActivationMeta(skills: _sesoriMcpAccess?.skillBundle),
         timeout: const Duration(minutes: 2),
       );
       captureSessionConfig(result, sessionId: sessionId, fromNewSession: false);
