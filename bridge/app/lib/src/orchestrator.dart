@@ -1095,11 +1095,17 @@ class Orchestrator({
       files: const FilesystemApi(),
       directoryOf: sesoriProfileLearningDirectory,
     );
+    final learningService = LearningService(
+      agents: _sesoriAgents,
+      learning: learningRepository,
+      notices: sessionNoticeService,
+      clock: clock,
+    );
     final workListRepository = WorkListRepository(dao: sesoriToolRecordDao);
     final sesoriSetupService = SesoriSetupService(
       profiles: _sesoriProfiles,
       agents: _sesoriAgents,
-      learning: learningRepository,
+      learning: learningService,
       pages: questionPageRepository,
       todos: todoRepository,
       sessions: sessionRepository,
@@ -1117,12 +1123,6 @@ class Orchestrator({
     final workListService = WorkListService(
       agents: _sesoriAgents,
       work: workListRepository,
-      notices: sessionNoticeService,
-      clock: clock,
-    );
-    final learningService = LearningService(
-      agents: _sesoriAgents,
-      learning: learningRepository,
       notices: sessionNoticeService,
       clock: clock,
     );

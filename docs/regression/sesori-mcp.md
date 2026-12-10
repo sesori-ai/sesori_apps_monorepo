@@ -135,6 +135,11 @@ active Hermes profile has no MCP servers of its own, because a session given one
   skill: `get_brief` and each fired duty's notice list the skills the member loads by name, id and description, and
   the orchestrator's list adds its agents' skill names only. An agent changes only its own agent skills; the
   orchestrator its own and the shared ones.
+- Skills come from `save_skill` (and `attach_skill`/`share_skill` changing who loads one), from the first-run scan's
+  `work-index`, and from one bundled skill: every profile gets the `everyone` skill "PR format" (`pr-format`: PR
+  title emoji, series titles, body sections, screenshots) once, at setup or add for a new profile and at bridge start
+  for an older one. The profile's `learning/pr-format-skill-seeded` file records that it ran, so a skill the user edits
+  or deletes is never written again; deleting that file seeds it again at the next start.
 - An agent's new skill sends its orchestrator an after-turn `skillLearned` notice with the skill's id and name and the
   agent's id and name.
 - On the wire a skill's `audience` is a union under `kind`: `everyone` (with the agents an Undo gives it back to),

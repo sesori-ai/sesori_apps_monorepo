@@ -10,6 +10,7 @@ import "../repositories/learning_repository.dart";
 import "../repositories/models/sesori_agent.dart";
 import "../repositories/models/session_notice.dart";
 import "../repositories/sesori_agent_repository.dart";
+import "pr_format_skill.dart";
 import "session_notice_service.dart";
 
 /// Why [LearningService] refused a call.
@@ -93,6 +94,36 @@ class LearningService({
   /// Gives a new [member] its first instructions.
   Future<void> seedInstructions({required SesoriAgent member, required String text}) =>
       _learning.writeInstructions(member: member, text: text);
+
+  /// How many skills [profileId] has.
+  int countSkills({required String profileId}) => _learning.countSkills(profileId: profileId);
+
+  /// Gives [profileId] the bundled PR format skill, shared with everyone,
+  /// unless it was given it before: the profile keeps a record that it was,
+  /// so a skill the user edits or deletes is never written again. A failure
+  /// is logged, and tried again at the next call.
+  Future<void> seedPrFormatSkill({required String profileId}) => _lock.use(
+    operation: () async {
+      try {
+        if (_learning.prFormatSkillSeeded(profileId: profileId)) return;
+        await _learning.writeSkill(
+          profileId: profileId,
+          skill: SesoriSkill(
+            id: _learning.newSkillId(profileId: profileId, name: prFormatSkillName),
+            name: prFormatSkillName,
+            description: prFormatSkillDescription,
+            audience: const SesoriSkillAudience.everyone(returnToAgentIds: []),
+            learnedByAgentId: null,
+            createdAt: _clock.now().millisecondsSinceEpoch,
+            text: prFormatSkillText,
+          ),
+        );
+        await _learning.markPrFormatSkillSeeded(profileId: profileId);
+      } on Object catch (error, stackTrace) {
+        Log.w("Could not give Sesori profile $profileId the PR format skill", error, stackTrace);
+      }
+    },
+  );
 
   /// Replaces the caller's own instructions with [text].
   Future<void> updateInstructions({required SesoriToolCaller caller, required String text}) async {

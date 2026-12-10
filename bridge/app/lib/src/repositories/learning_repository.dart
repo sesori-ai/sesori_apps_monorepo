@@ -1,5 +1,5 @@
 import "dart:convert";
-import "dart:io" show PathNotFoundException;
+import "dart:io" show FileSystemEntityType, PathNotFoundException;
 
 import "package:path/path.dart" as p;
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
@@ -24,7 +24,9 @@ import "models/skill_frontmatter.dart";
 ///   profile's orchestrator, so they outlive the session it runs in, and
 ///   `instructions/<agentId>.md` for an agent;
 /// - the profile's skills, each in `skills/<skillId>/SKILL.md`: YAML
-///   frontmatter ([SkillFrontmatter]), then the skill in Markdown.
+///   frontmatter ([SkillFrontmatter]), then the skill in Markdown;
+/// - `pr-format-skill-seeded`, once the profile was given the PR format
+///   skill.
 class LearningRepository({
   required final FilesystemApi _files,
 
@@ -43,6 +45,7 @@ class LearningRepository({
 
   static const String _skillFileName = "SKILL.md";
   static const String _frontmatterFence = "---";
+  static const String _prFormatSeededFileName = "pr-format-skill-seeded";
   static const int _maxSkillIdLength = 48;
 
   /// Skill ids and profile ids alike: names a folder, never a path.
@@ -180,6 +183,17 @@ class LearningRepository({
     );
   }
 
+  /// Whether [profileId] was given the PR format skill, which it keeps even
+  /// once the skill is edited or deleted.
+  bool prFormatSkillSeeded({required String profileId}) =>
+      _files.entityType(path: _prFormatSeededPath(profileId: profileId)) != FileSystemEntityType.notFound;
+
+  /// Records that [profileId] was given the PR format skill.
+  Future<void> markPrFormatSkillSeeded({required String profileId}) => _replaceFile(
+    path: _prFormatSeededPath(profileId: profileId),
+    bytes: const [],
+  );
+
   /// An id for a new skill of [profileId] named [name], unused in it: [name]
   /// in lowercase words joined by hyphens, numbered when taken.
   String newSkillId({required String profileId, required String name}) {
@@ -260,6 +274,9 @@ class LearningRepository({
     };
     return p.join(_directoryOf(profileId: member.profileId), "instructions", "$fileName.md");
   }
+
+  String _prFormatSeededPath({required String profileId}) =>
+      p.join(_directoryOf(profileId: profileId), _prFormatSeededFileName);
 
   String _skillsDirectory({required String profileId}) {
     if (!_folderNamePattern.hasMatch(profileId)) throw ArgumentError.value(profileId, "profileId", "Not a profile id");

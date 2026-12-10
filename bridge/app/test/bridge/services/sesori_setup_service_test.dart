@@ -24,7 +24,9 @@ import "package:sesori_bridge/src/routing/post_sesori_profile_handler.dart";
 import "package:sesori_bridge/src/routing/post_sesori_setup_handler.dart";
 import "package:sesori_bridge/src/runtime/plugin_runtime.dart";
 import "package:sesori_bridge/src/services/check_in_service.dart";
+import "package:sesori_bridge/src/services/learning_service.dart";
 import "package:sesori_bridge/src/services/legacy_task_adoption_service.dart";
+import "package:sesori_bridge/src/services/pr_format_skill.dart";
 import "package:sesori_bridge/src/services/sesori_setup_service.dart";
 import "package:sesori_bridge/src/services/session_creation_service.dart";
 import "package:sesori_bridge/src/services/session_notice_service.dart";
@@ -47,6 +49,7 @@ void main() {
   late QuestionPageRepository pages;
   late TodoRepository todos;
   late LearningRepository learning;
+  late Directory learningRoot;
   late WorkListRepository work;
   late _SessionCreation creation;
   late _Notices notices;
@@ -83,7 +86,7 @@ void main() {
       dao: SesoriTodoDao(database: db),
       clock: clock,
     );
-    final learningRoot = Directory.systemTemp.createTempSync("sesori_setup_service_test_");
+    learningRoot = Directory.systemTemp.createTempSync("sesori_setup_service_test_");
     addTearDown(() => learningRoot.deleteSync(recursive: true));
     learning = LearningRepository(
       files: const FilesystemApi(),
@@ -96,7 +99,7 @@ void main() {
     service = SesoriSetupService(
       profiles: profiles,
       agents: agents,
-      learning: learning,
+      learning: LearningService(agents: agents, learning: learning, notices: notices, clock: clock),
       pages: pages,
       todos: todos,
       sessions: sessions,
@@ -301,6 +304,58 @@ void main() {
   Future<SesoriProfileSummary> listed(String name) async =>
       (await service.state()).profiles.singleWhere((profile) => profile.name == name);
 
+  group("PR format skill", () {
+    Future<List<SesoriSkill>> skillsOf(String profileId) => learning.skillsOfProfile(profileId: profileId);
+
+    test("a new profile gets the PR format skill, shared with everyone", () async {
+      await service.setUp(profileName: "Work", pluginId: "fake");
+
+      final [skill] = await skillsOf((await listed("Work")).id);
+      expect(skill.id, "pr-format");
+      expect(skill.name, prFormatSkillName);
+      expect(skill.description, prFormatSkillDescription);
+      expect(skill.audience, const SesoriSkillAudience.everyone(returnToAgentIds: []));
+      expect(skill.learnedByAgentId, isNull);
+      expect(skill.text, prFormatSkillText);
+    });
+
+    test("a profile from before it shipped gets it once at start", () async {
+      final profile = await profiles.createProfile(name: "Work", orchestratorPluginId: "fake");
+      expect(await skillsOf(profile.id), isEmpty);
+
+      await service.ensureOrchestrators();
+      await service.ensureOrchestrators();
+
+      expect([for (final skill in await skillsOf(profile.id)) skill.id], ["pr-format"]);
+    });
+
+    test("a deleted or edited skill is never brought back or overwritten", () async {
+      await service.setUp(profileName: "Work", pluginId: "fake");
+      final home = await service.addProfile(profileName: "Home", pluginId: "fake");
+      final work = await listed("Work");
+      final [seeded] = await skillsOf(work.id);
+      await learning.writeSkill(
+        profileId: work.id,
+        skill: seeded.copyWith(text: "My own rules."),
+      );
+      Directory(p.join(learningRoot.path, home.id, "skills", "pr-format")).deleteSync(recursive: true);
+
+      await service.ensureOrchestrators();
+
+      expect([for (final skill in await skillsOf(work.id)) skill.text], ["My own rules."]);
+      expect(await skillsOf(home.id), isEmpty);
+    });
+
+    test("each profile gets its own copy", () async {
+      await service.setUp(profileName: "Work", pluginId: "fake");
+      final home = await service.addProfile(profileName: "Home", pluginId: "fake");
+      final work = await listed("Work");
+
+      expect([for (final skill in await skillsOf(work.id)) skill.id], ["pr-format"]);
+      expect([for (final skill in await skillsOf(home.id)) skill.id], ["pr-format"]);
+    });
+  });
+
   group("More than one profile", () {
     Future<SesoriSetupRefusal?> addRefusal({required String profileName, required String pluginId}) async {
       try {
@@ -490,7 +545,8 @@ void main() {
           for (final profile in (await service.state()).profiles)
             profile.name: (profile.agentCount, profile.skillCount),
         },
-        {"Work": (1, 2), home.name: (0, 0)},
+        // Each profile also has its PR format skill.
+        {"Work": (1, 3), home.name: (0, 1)},
       );
     });
 
