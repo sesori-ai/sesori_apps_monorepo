@@ -204,11 +204,11 @@ void main() {
       InboxState.loaded(
         waitingPages: [_urgentNew, _normalOld, _normalNew],
         answeredPages: [_answered],
-        settledPageCount: 0,
+        settledPageCount: 1,
         olderPages: const InboxOlder.none(),
         openTodos: [_high, _whenever],
         settledTodos: [_withdrawn, _settled],
-        settledTodoCount: 0,
+        settledTodoCount: 2,
         olderTodos: const InboxOlder.none(),
         expandedSections: const {},
         quickAnswers: const {},
