@@ -22,8 +22,8 @@ final class const PullRequestOwnAutoMerge({
   int get hashCode => Object.hash(enabled, source);
 }
 
-/// The watcher's own choice is off, but another session's watch of the PR
-/// turns auto-merge on, from [source].
+/// This watch does not enable auto-merge, but another session's watch of the
+/// PR does, from [source].
 final class const PullRequestOtherWatchAutoMerge({required final PullRequestAutoMergeSource source})
     extends PullRequestEffectiveAutoMerge {
   @override

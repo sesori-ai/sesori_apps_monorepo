@@ -258,8 +258,24 @@ void main() {
     expect(text.split("\n").first, endsWith(" — MERGED"));
     expect(text, contains('- Ready: YES — label "agent-ready" is present.'));
     expect(text, contains("- Monitor stopped: PR merged"));
+    expect(text, contains("- Auto-merge: OFF (source: the PR monitor's default setting).\n"));
+    expect(text, isNot(contains("hands the PR to a human")));
     expect(text, isNot(contains("Required next step")));
     expect(text, isNot(contains("Automatic readiness blocked by")));
+  });
+
+  test("a stop notice without a successful poll still names the auto-merge and its source", () {
+    expect(
+      reports.buildStopNotice(
+        target: target,
+        snapshot: null,
+        reason: "Monitor stopped: PR not found",
+        autoMerge: autoMergeOn,
+        readinessFailure: null,
+      ),
+      "[PR Monitor] [sesori/example#42](${target.url}) — Monitor stopped: PR not found\n"
+      "- Auto-merge: ENABLED (source: set by an agent with watch_pr or set_pr_auto_merge).",
+    );
   });
 
   test("an open ready PR lists no readiness blockers for feedback the label accepted", () {

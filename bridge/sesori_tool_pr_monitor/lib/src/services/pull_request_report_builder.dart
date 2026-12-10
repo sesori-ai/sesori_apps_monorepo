@@ -142,7 +142,9 @@ class const PullRequestReportBuilder({
         readinessFailure: readinessFailure,
         mergeAttempt: null,
         retargetedFrom: null,
-      ),
+      )
+    else
+      _autoMergeLine(autoMerge: autoMerge, open: false),
   ].join("\n");
 
   String buildOutageSummary({required PullRequestTarget target}) =>
@@ -229,8 +231,11 @@ class const PullRequestReportBuilder({
   String autoMergeStateText({required PullRequestEffectiveAutoMerge autoMerge}) =>
       "${autoMerge.enabled ? "on" : "off"} (source: ${_autoMergeSourceText(autoMerge: autoMerge)})";
 
-  String _autoMergeLine({required PullRequestEffectiveAutoMerge autoMerge}) {
+  /// The effective auto-merge and its source; for an [open] PR also what
+  /// readiness then does, which a merged or closed PR no longer has.
+  String _autoMergeLine({required PullRequestEffectiveAutoMerge autoMerge, required bool open}) {
     final source = "(source: ${_autoMergeSourceText(autoMerge: autoMerge)})";
+    if (!open) return "- Auto-merge: ${autoMerge.enabled ? "ENABLED" : "OFF"} $source.";
     return autoMerge.enabled
         ? "- Auto-merge: ENABLED $source — readiness (automatic or mark_pr_ready) makes one squash-merge attempt, as "
               "the user wants; never hold mark_pr_ready back to wait for a human."
@@ -298,7 +303,7 @@ class const PullRequestReportBuilder({
         '- Ready: YES — label "$agentReadyLabel" is present.'
       else
         '- Ready: NO — label "$agentReadyLabel" is absent.',
-      _autoMergeLine(autoMerge: autoMerge),
+      _autoMergeLine(autoMerge: autoMerge, open: snapshot.state == PullRequestState.open),
       if (readinessFailure != null) "- Readiness automation failed: ${readinessFailureText(retry: readinessFailure)}",
       if (mergeAttempt != null) "- ${mergeAttemptText(target: target, attempt: mergeAttempt)}",
       if (retargetedFrom != null)

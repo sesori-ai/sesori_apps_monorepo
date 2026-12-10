@@ -139,12 +139,14 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
   already running keep their choice, while new timings and reply logins apply to them from their next poll.
 - `watch_pr` with `auto_merge` on a PR the session already watches changes that watch as `set_pr_auto_merge` does
   (turning it on may ask for an Allow), and answers with the outcome and the watch's status line. Without
-  `auto_merge` it only says the PR is already watched.
+  `auto_merge` it leaves the watch unchanged and returns its current status line.
 - Each watch stores where its auto-merge came from: an agent's choice (`watch_pr` with `auto_merge` or
   `set_pr_auto_merge`), the repository's setting, the default setting, or the user's app switch. Every report, idle
-  reminder and stop notice has an `Auto-merge: ENABLED (source: …)` or `Auto-merge: OFF (source: …)` line, and
-  `pr_watch_status` and the `watch_pr` result show `auto-merge: on|off (source: …)`. When this session's watch is off
-  but another session's watch of the PR turns it on, the source names that other watch. Watches saved before sources
+  reminder and stop notice has an `Auto-merge: ENABLED (source: …)` or `Auto-merge: OFF (source: …)` line, including
+  a stop notice with no successful poll; for an open PR the line also says what readiness then does, and for a
+  merged or closed PR it only names the value and its source. `pr_watch_status` and the `watch_pr` result show
+  `auto-merge: on|off (source: …)`. When this session's watch does not enable auto-merge but another session's watch
+  of the PR does, the source names that other watch. Watches saved before sources
   were recorded show "not recorded for this watch".
 - `reply_on_pr` adds the `[Sesori reply]` prefix once, and a thread reply goes to that thread. A prefixed reply makes
   its thread or comment count as answered when it comes from the local `gh` account or a reply login; matching
