@@ -396,6 +396,7 @@ class Orchestrator({
   // Supervised mode only: Desktop's ready update and the restart routes.
   required final DesktopUpdateRestartService? _desktopUpdateRestartService,
   required final ReconnectBackoffPolicy _reconnectBackoff,
+  required final List<Duration> _permissionRetryDelays,
   required final BridgeStartupRetryService _startupRetryService,
   required final Stream<SesoriMcpInboundRequest> _sesoriMcpRequests,
   required final SesoriMcpGrantRepository _sesoriMcpGrants,
@@ -977,7 +978,7 @@ class Orchestrator({
       agents: _sesoriAgents,
       notices: sessionNoticeService,
       plugins: _pluginLifecycleService,
-      retryDelays: PermissionApprovalRetryService.defaultRetryDelays,
+      retryDelays: _permissionRetryDelays,
     );
     final sideChatMergeService = SideChatMergeService(
       archivedSessionValidator: archivedSessionValidator,
@@ -2378,6 +2379,7 @@ class OrchestratorSession._({
     _sessionCreationService.beginShutdown();
     _sessionSendService.beginShutdown();
     _projectGlossaryPopulationService.beginShutdown();
+    _permissionApprovalRetryService.stop();
     if (_cancelRequestedAt == null) {
       _cancelRequestedAt = clock.now();
       Log.d(
@@ -2566,52 +2568,42 @@ class OrchestratorSession._({
         );
       }
       if (event is BridgeSsePermissionReplied) {
-        _permissionApprovalRetryService.settled(requestId: event.requestID);
+        final wasShown = _permissionApprovalRetryService.settled(
+          key: (pluginId: pluginId, sessionId: event.sessionID, requestId: event.requestID),
+        );
         final wasAutoApproved = _permissionAutoApprovalService.consumeReply(
           requestId: event.requestID,
           sessionId: event.sessionID,
         );
-        if (wasAutoApproved) return;
+        // A request the clients were shown needs its reply, or it stays listed.
+        if (wasAutoApproved && !wasShown) return;
       }
 
       if (event is BridgeSsePermissionAsked &&
           await _permissionAutoApprovalService.isYolo(sessionId: event.sessionID)) {
         if (_cancelled) return;
+        final YoloApproval approval;
         try {
-          await _permissionAutoApprovalService.approve(
+          approval = await _permissionAutoApprovalService.approve(
             requestId: event.requestID,
             sessionId: event.sessionID,
           );
         } on Object catch (error, stackTrace) {
-          final requestId = event.requestID;
-          Log.w("[permissions] auto-approving request $requestId failed; retrying", error, stackTrace);
-          unawaited(
-            _permissionApprovalRetryService
-                .retry(
-                  permission: UnapprovedPermission(
-                    requestId: event.requestID,
-                    sessionId: event.sessionID,
-                    rootSessionId: event.displaySessionId ?? event.sessionID,
-                    tool: event.tool,
-                    description: event.description,
-                  ),
-                )
-                .then((outcome) async {
-                  if (!outcome.surfaces) return;
-                  // Shown like any request YOLO does not answer.
-                  await _deliverPluginEvent(
-                    event: event,
-                    pluginId: pluginId,
-                    generation: generation,
-                    allowDuringStop: allowDuringStop,
-                  );
-                })
-                .catchError((Object error, StackTrace stackTrace) {
-                  Log.e("[permissions] could not show unapproved request $requestId", error, stackTrace);
-                }),
+          Log.w("[permissions] auto-approving request ${event.requestID} failed; retrying", error, stackTrace);
+          _retryUnapprovedPermission(
+            event: event,
+            pluginId: pluginId,
+            generation: generation,
+            allowDuringStop: allowDuringStop,
           );
+          return;
         }
-        return;
+        switch (approval) {
+          case YoloApproval.approved || YoloApproval.inFlight || YoloApproval.disposed:
+            return;
+          case YoloApproval.notYolo:
+          // YOLO was switched off meanwhile: shown like any other request.
+        }
       }
 
       if (event is BridgeSseServerConnected) {
@@ -2721,20 +2713,46 @@ class OrchestratorSession._({
     }
   }
 
-  /// Maps a plugin event and delivers it, after the current-source check.
-  Future<void> _deliverPluginEvent({
-    required BridgeSseEvent event,
+  /// Retries a permission YOLO failed to approve; when the retries stop
+  /// without an answer, shows it to the clients, then tells Sesori.
+  void _retryUnapprovedPermission({
+    required BridgeSsePermissionAsked event,
     required String pluginId,
     required int? generation,
     required bool allowDuringStop,
-  }) async {
-    final sesoriEvent = _mapper.map(event: event, pluginId: pluginId);
-    if (sesoriEvent == null) return;
-    await _deliverNormalized(
-      event: sesoriEvent,
+  }) {
+    final permission = UnapprovedPermission(
       pluginId: pluginId,
-      generation: generation,
-      allowDuringStop: allowDuringStop,
+      requestId: event.requestID,
+      sessionId: event.sessionID,
+      rootSessionId: event.displaySessionId ?? event.sessionID,
+      tool: event.tool,
+      description: event.description,
+    );
+    Future<void> showUnapproved() async {
+      final outcome = await _permissionApprovalRetryService.retry(permission: permission);
+      if (!outcome.surfaces || _cancelled) return;
+      final sesoriEvent = _mapper.map(event: event, pluginId: pluginId);
+      // Answered meanwhile: showing it now would list an answered request.
+      if (!_permissionApprovalRetryService.stillWaits(key: permission.key)) return;
+      if (!_isCurrentSource(pluginId: pluginId, generation: generation, allowDuringStop: allowDuringStop)) {
+        // The plugin restarted meanwhile; it asks again if the request still waits.
+        Log.w("[permissions] not showing request ${permission.requestId}: plugin $pluginId restarted meanwhile");
+      } else if (sesoriEvent != null) {
+        await _deliverNormalized(
+          event: sesoriEvent,
+          pluginId: pluginId,
+          generation: generation,
+          allowDuringStop: allowDuringStop,
+        );
+      }
+      _permissionApprovalRetryService.tellSesori(permission: permission, outcome: outcome);
+    }
+
+    unawaited(
+      showUnapproved().catchError((Object error, StackTrace stackTrace) {
+        Log.e("[permissions] could not show unapproved request ${permission.requestId}", error, stackTrace);
+      }),
     );
   }
 

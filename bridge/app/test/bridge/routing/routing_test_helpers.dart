@@ -482,6 +482,9 @@ class FakeSessionRepository({
   Future<bool> isSessionTombstoned({required String sessionId}) async => false;
 
   @override
+  Future<bool> isBackendSessionTombstoned({required String pluginId, required String backendSessionId}) async => false;
+
+  @override
   Future<List<String>> get persistedSessionCleanupPluginIds async => const [];
 
   @override

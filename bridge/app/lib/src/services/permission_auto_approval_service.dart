@@ -7,6 +7,21 @@ import "../repositories/sesori_agent_repository.dart";
 import "../repositories/session_repository.dart";
 import "pending_interaction_service.dart";
 
+/// What [PermissionAutoApprovalService.approve] did.
+enum YoloApproval() {
+  /// The approval reached the backend.
+  approved,
+
+  /// The session is not in YOLO, so the request is the user's to answer.
+  notYolo,
+
+  /// An approval of the same request is already on its way or was sent.
+  inFlight,
+
+  /// The service is shutting down.
+  disposed,
+}
+
 /// Owns YOLO approval: which sessions are in YOLO, and approving their
 /// permission requests once.
 class PermissionAutoApprovalService({
@@ -42,11 +57,14 @@ class PermissionAutoApprovalService({
     };
   }
 
-  /// Approves the request once when its session is in YOLO; a no-op otherwise.
-  Future<void> approve({required String requestId, required String sessionId}) async {
-    if (_disposed || !await isYolo(sessionId: sessionId)) return;
+  /// Approves the request once when its session is in YOLO, and says whether
+  /// it did. Throws when the reply fails.
+  Future<YoloApproval> approve({required String requestId, required String sessionId}) async {
+    if (_disposed) return YoloApproval.disposed;
+    if (!await isYolo(sessionId: sessionId)) return YoloApproval.notYolo;
+    if (_disposed) return YoloApproval.disposed;
     final key = (requestId: requestId, sessionId: sessionId);
-    if (!_approvedPermissions.add(key)) return;
+    if (!_approvedPermissions.add(key)) return YoloApproval.inFlight;
 
     Log.i("[permissions] auto-approving request $requestId");
     try {
@@ -55,6 +73,7 @@ class PermissionAutoApprovalService({
         sessionId: sessionId,
         reply: PermissionReply.once,
       );
+      return YoloApproval.approved;
     } on Object {
       _approvedPermissions.remove(key);
       rethrow;

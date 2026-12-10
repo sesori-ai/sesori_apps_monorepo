@@ -532,6 +532,13 @@ class SessionEventService({
         // see it there, and the reply reaches the request by its ID.
         case (:final sessionID, displaySessionId: final displayId?)
             when missingBackendSessionIds.length == 1 && missingBackendSessionIds.single == sessionID:
+          if (await _sessionRepository.isBackendSessionTombstoned(
+            pluginId: source.pluginId,
+            backendSessionId: sessionID,
+          )) {
+            Log.w("[sse] dropping ${source.event.runtimeType}: its session $sessionID was deleted");
+            return null;
+          }
           if (bindings[displayId] case final displaySessionId?) {
             Log.w(
               "[sse] ${source.event.runtimeType} names unbound session $sessionID; "

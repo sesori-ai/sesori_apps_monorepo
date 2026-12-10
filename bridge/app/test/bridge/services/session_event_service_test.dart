@@ -942,6 +942,39 @@ void main() {
       expect(permission.displaySessionId, "stable-root");
     });
 
+    test("drops a permission of a deleted child instead of delivering it under its root (#879)", () async {
+      await _insertRoot(
+        database: database,
+        pluginId: plugin.id,
+        sessionId: "stable-root",
+        backendSessionId: "backend-root",
+      );
+      await database.sessionDao.insertSessionTombstone(
+        backendSessionId: "backend-deleted-child",
+        pluginId: plugin.id,
+        deletedAt: 1,
+      );
+
+      final output = await service.normalize(
+        allowDuringStop: false,
+        source: (
+          pluginId: plugin.id,
+          generation: 1,
+          projectionUpdatedAt: 7,
+          event: const BridgeSsePermissionAsked(
+            requestID: "permission",
+            sessionID: "backend-deleted-child",
+            displaySessionId: "backend-root",
+            tool: "bash",
+            description: "run",
+            allowAlways: true,
+          ),
+        ),
+      );
+
+      expect(output, isEmpty);
+    });
+
     test("delivers a child question whose child is unbound under its bound display root (#879)", () async {
       await _insertRoot(
         database: database,

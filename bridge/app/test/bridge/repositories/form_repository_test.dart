@@ -90,13 +90,15 @@ void main() {
     expect((form.fields[4].schema as FormChoiceSchema).defaultOptionId, "option-b");
     expect((form.fields[5].schema as FormChoicesSchema).maxItems, 2);
     expect(form.toString(), isNot(contains("private-fixture-default")));
+    // #879: a reply naming the root, as a client does that listed the form
+    // there before the child was bound, is answered on the child.
     expect(
       await service.replyToForm(
         request: const ReplyToFormRequest(requestId: "request", sessionId: "root", values: {}),
       ),
-      isA<FormAlreadySettled>(),
+      isA<FormReplyAccepted>(),
     );
-    expect(plugin.replies, isEmpty);
+    expect(plugin.replies.single.sessionId, "child-native");
   });
 
   // #879: a sub-agent whose child session was never bound must not have its

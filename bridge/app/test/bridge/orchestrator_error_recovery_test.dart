@@ -11,6 +11,7 @@ import "package:sesori_bridge/src/orchestrator.dart";
 import "package:sesori_bridge/src/repositories/plugin_lifecycle_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_mcp_grant_repository.dart";
 import "package:sesori_bridge/src/services/bridge_startup_retry_service.dart";
+import "package:sesori_bridge/src/services/permission_approval_retry_service.dart";
 import "package:sesori_bridge/src/services/plugin_lifecycle_service.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:sesori_shared/sesori_shared.dart";
@@ -109,6 +110,7 @@ void main() {
       sesoriProfiles: await loadTestSesoriProfiles(database: database),
       sesoriAgents: await loadTestSesoriAgents(database: database),
       reconnectBackoff: ReconnectBackoffPolicy.standard,
+      permissionRetryDelays: PermissionApprovalRetryService.defaultRetryDelays,
     ).create();
     final running = await startTestOrchestratorSession(session: composition.session);
     final runFuture = running.stopped;
@@ -201,6 +203,7 @@ void main() {
       sesoriProfiles: await loadTestSesoriProfiles(database: database),
       sesoriAgents: await loadTestSesoriAgents(database: database),
       reconnectBackoff: ReconnectBackoffPolicy.standard,
+      permissionRetryDelays: PermissionApprovalRetryService.defaultRetryDelays,
     ).create().session;
 
     final startFuture = session.start();
@@ -272,6 +275,7 @@ void main() {
         sesoriProfiles: await loadTestSesoriProfiles(database: database),
         sesoriAgents: await loadTestSesoriAgents(database: database),
         reconnectBackoff: ReconnectBackoffPolicy.standard,
+        permissionRetryDelays: PermissionApprovalRetryService.defaultRetryDelays,
       );
 
       final session = orchestrator.create().session;
@@ -408,6 +412,7 @@ class _TestHarness._({
       sesoriProfiles: await loadTestSesoriProfiles(database: database),
       sesoriAgents: await loadTestSesoriAgents(database: database),
       reconnectBackoff: ReconnectBackoffPolicy.standard,
+      permissionRetryDelays: PermissionApprovalRetryService.defaultRetryDelays,
     );
 
     final session = orchestrator.create().session;

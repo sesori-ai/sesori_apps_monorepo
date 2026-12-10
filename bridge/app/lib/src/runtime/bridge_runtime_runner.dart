@@ -103,6 +103,7 @@ import "../services/control_channel_token_service.dart";
 import "../services/control_prompt_service.dart";
 import "../services/control_unregister_service.dart";
 import "../services/desktop_update_restart_service.dart";
+import "../services/permission_approval_retry_service.dart";
 import "../services/plugin_lifecycle_service.dart";
 import "../services/sleep_prevention_service.dart";
 import "../sse/sse_manager.dart";
@@ -882,6 +883,7 @@ class const BridgeRuntimeRunner._() {
         statusNotifier: controlStatusNotifier,
         desktopUpdateRestartService: desktopUpdateRestartService,
         reconnectBackoff: ReconnectBackoffPolicy.standard,
+        permissionRetryDelays: PermissionApprovalRetryService.defaultRetryDelays,
         startupRetryService: startupRetryService,
         sesoriMcpRequests: sesoriMcpServer.requests,
         sesoriMcpGrants: sesoriMcpGrants,
