@@ -1,3 +1,5 @@
+import "dart:convert";
+
 import "package:acp_plugin/acp_plugin.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
@@ -268,8 +270,9 @@ class HermesEventMapper({
     final HermesToolUpdateDto tool;
     try {
       tool = HermesToolUpdateDto.fromJson(update);
-    } on Object catch (error) {
-      Log.d("[hermes] read a tool update without its tool name (${error.runtimeType})");
+    } on Object catch (error, stackTrace) {
+      // A cast error names types only, never the update's values.
+      Log.w("[hermes] read a tool update without its tool name", error, stackTrace);
       return null;
     }
     final toolName = tool.title?.split(": ").first;
@@ -289,16 +292,39 @@ class HermesEventMapper({
     final HermesToolCallInputDto call;
     try {
       call = HermesToolCallInputDto.fromJson(input);
-    } on Object catch (error) {
+    } on Object catch (error, stackTrace) {
+      // A cast error names types only, never the call's arguments.
       // ponytail: a batch sent as a JSON string, which Hermes tolerates, goes unmarked.
-      Log.d("[hermes] read a tool_call input without its tool name (${error.runtimeType})");
+      Log.w("[hermes] read a tool_call input without its tool name", error, stackTrace);
       return null;
     }
-    return switch (call) {
-      HermesToolCallInputDto(calls: [final entry]) => entry.name,
-      HermesToolCallInputDto(calls: null, :final name) => name,
-      _ => null,
+    final (name, arguments) = switch (call) {
+      HermesToolCallInputDto(calls: [final entry]) => (entry.name, entry.arguments),
+      HermesToolCallInputDto(calls: null, :final name, :final arguments) => (name, arguments),
+      _ => (null, null),
     };
+    return _argumentsAccepted(arguments: arguments) ? name?.trim() : null;
+  }
+
+  /// Whether Hermes would take [arguments] for a `tool_call` entry: nothing,
+  /// a blank string, an object, or a JSON string of one
+  /// (`tools/deferral.py::normalize_tool_call_entries`).
+  static bool _argumentsAccepted({required Object? arguments}) {
+    switch (arguments) {
+      case null || Map():
+        return true;
+      case final String text when text.trim().isEmpty:
+        return true;
+      case final String text:
+        try {
+          return jsonDecode(text) is Map;
+        } on FormatException {
+          Log.d("[hermes] a tool_call entry's arguments are not JSON, so Hermes rejects it");
+          return false;
+        }
+      default:
+        return false;
+    }
   }
 
   @override

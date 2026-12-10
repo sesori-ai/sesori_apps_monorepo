@@ -981,7 +981,7 @@ as Map<String, dynamic>?,
 /// @nodoc
 mixin _$HermesToolCallInputDto {
 
- String? get name; List<HermesToolCallEntryDto>? get calls;
+ String? get name; Object? get arguments; List<HermesToolCallEntryDto>? get calls;
 /// Create a copy of HermesToolCallInputDto
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -995,20 +995,20 @@ $HermesToolCallInputDtoCopyWith<HermesToolCallInputDto> get copyWith => _$Hermes
 @override
 bool operator ==(Object other) {
   final _this = this as HermesToolCallInputDto;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is HermesToolCallInputDto&&(identical(other.name, _this.name) || other.name == _this.name)&&const DeepCollectionEquality().equals(other.calls, _this.calls));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is HermesToolCallInputDto&&(identical(other.name, _this.name) || other.name == _this.name)&&const DeepCollectionEquality().equals(other.arguments, _this.arguments)&&const DeepCollectionEquality().equals(other.calls, _this.calls));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as HermesToolCallInputDto;
-  return Object.hash(runtimeType,_this.name,const DeepCollectionEquality().hash(_this.calls));
+  return Object.hash(runtimeType,_this.name,const DeepCollectionEquality().hash(_this.arguments),const DeepCollectionEquality().hash(_this.calls));
 }
 
 @override
 String toString() {
   final _this = this as HermesToolCallInputDto;
-  return 'HermesToolCallInputDto(name: ${_this.name}, calls: ${_this.calls})';
+  return 'HermesToolCallInputDto(name: ${_this.name}, arguments: ${_this.arguments}, calls: ${_this.calls})';
 }
 
 
@@ -1019,7 +1019,7 @@ abstract mixin class $HermesToolCallInputDtoCopyWith<$Res>  {
   factory $HermesToolCallInputDtoCopyWith(HermesToolCallInputDto value, $Res Function(HermesToolCallInputDto) _then) = _$HermesToolCallInputDtoCopyWithImpl;
 @useResult
 $Res call({
- String? name, List<HermesToolCallEntryDto>? calls
+ String? name, Object? arguments, List<HermesToolCallEntryDto>? calls
 });
 
 
@@ -1036,10 +1036,10 @@ class _$HermesToolCallInputDtoCopyWithImpl<$Res>
 
 /// Create a copy of HermesToolCallInputDto
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? name = freezed,Object? calls = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? name = freezed,Object? arguments = freezed,Object? calls = freezed,}) {
   return _then(HermesToolCallInputDto(
 name: freezed == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
-as String?,calls: freezed == calls ? _self.calls : calls // ignore: cast_nullable_to_non_nullable
+as String?,arguments: freezed == arguments ? _self.arguments : arguments ,calls: freezed == calls ? _self.calls : calls // ignore: cast_nullable_to_non_nullable
 as List<HermesToolCallEntryDto>?,
   ));
 }
@@ -1052,10 +1052,11 @@ as List<HermesToolCallEntryDto>?,
 @JsonSerializable()
 
 class _HermesToolCallInputDto implements HermesToolCallInputDto {
-  const _HermesToolCallInputDto({required this.name, required  List<HermesToolCallEntryDto>? calls}): _calls = calls;
+  const _HermesToolCallInputDto({required this.name, required this.arguments, required  List<HermesToolCallEntryDto>? calls}): _calls = calls;
   factory _HermesToolCallInputDto.fromJson(Map<String, dynamic> json) => _$HermesToolCallInputDtoFromJson(json);
 
 @override final  String? name;
+@override final  Object? arguments;
  final  List<HermesToolCallEntryDto>? _calls;
 @override List<HermesToolCallEntryDto>? get calls {
   final value = _calls;
@@ -1079,18 +1080,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _HermesToolCallInputDto&&(identical(other.name, name) || other.name == name)&&const DeepCollectionEquality().equals(other.calls, _calls));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _HermesToolCallInputDto&&(identical(other.name, name) || other.name == name)&&const DeepCollectionEquality().equals(other.arguments, arguments)&&const DeepCollectionEquality().equals(other.calls, _calls));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,name,const DeepCollectionEquality().hash(_calls));
+    return Object.hash(runtimeType,name,const DeepCollectionEquality().hash(arguments),const DeepCollectionEquality().hash(_calls));
 }
 
 @override
 String toString() {
-    return 'HermesToolCallInputDto(name: $name, calls: $calls)';
+    return 'HermesToolCallInputDto(name: $name, arguments: $arguments, calls: $calls)';
 }
 
 
@@ -1101,7 +1102,7 @@ abstract mixin class _$HermesToolCallInputDtoCopyWith<$Res> implements $HermesTo
   factory _$HermesToolCallInputDtoCopyWith(_HermesToolCallInputDto value, $Res Function(_HermesToolCallInputDto) _then) = __$HermesToolCallInputDtoCopyWithImpl;
 @override @useResult
 $Res call({
- String? name, List<HermesToolCallEntryDto>? calls
+ String? name, Object? arguments, List<HermesToolCallEntryDto>? calls
 });
 
 
@@ -1118,10 +1119,10 @@ class __$HermesToolCallInputDtoCopyWithImpl<$Res>
 
 /// Create a copy of HermesToolCallInputDto
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? name = freezed,Object? calls = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? name = freezed,Object? arguments = freezed,Object? calls = freezed,}) {
   return _then(_HermesToolCallInputDto(
 name: freezed == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
-as String?,calls: freezed == calls ? _self._calls : calls // ignore: cast_nullable_to_non_nullable
+as String?,arguments: freezed == arguments ? _self.arguments : arguments ,calls: freezed == calls ? _self._calls : calls // ignore: cast_nullable_to_non_nullable
 as List<HermesToolCallEntryDto>?,
   ));
 }
@@ -1133,7 +1134,7 @@ as List<HermesToolCallEntryDto>?,
 /// @nodoc
 mixin _$HermesToolCallEntryDto {
 
- String? get name;
+ String? get name; Object? get arguments;
 /// Create a copy of HermesToolCallEntryDto
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1147,20 +1148,20 @@ $HermesToolCallEntryDtoCopyWith<HermesToolCallEntryDto> get copyWith => _$Hermes
 @override
 bool operator ==(Object other) {
   final _this = this as HermesToolCallEntryDto;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is HermesToolCallEntryDto&&(identical(other.name, _this.name) || other.name == _this.name));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is HermesToolCallEntryDto&&(identical(other.name, _this.name) || other.name == _this.name)&&const DeepCollectionEquality().equals(other.arguments, _this.arguments));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as HermesToolCallEntryDto;
-  return Object.hash(runtimeType,_this.name);
+  return Object.hash(runtimeType,_this.name,const DeepCollectionEquality().hash(_this.arguments));
 }
 
 @override
 String toString() {
   final _this = this as HermesToolCallEntryDto;
-  return 'HermesToolCallEntryDto(name: ${_this.name})';
+  return 'HermesToolCallEntryDto(name: ${_this.name}, arguments: ${_this.arguments})';
 }
 
 
@@ -1171,7 +1172,7 @@ abstract mixin class $HermesToolCallEntryDtoCopyWith<$Res>  {
   factory $HermesToolCallEntryDtoCopyWith(HermesToolCallEntryDto value, $Res Function(HermesToolCallEntryDto) _then) = _$HermesToolCallEntryDtoCopyWithImpl;
 @useResult
 $Res call({
- String? name
+ String? name, Object? arguments
 });
 
 
@@ -1188,10 +1189,10 @@ class _$HermesToolCallEntryDtoCopyWithImpl<$Res>
 
 /// Create a copy of HermesToolCallEntryDto
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? name = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? name = freezed,Object? arguments = freezed,}) {
   return _then(HermesToolCallEntryDto(
 name: freezed == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
-as String?,
+as String?,arguments: freezed == arguments ? _self.arguments : arguments ,
   ));
 }
 
@@ -1203,10 +1204,11 @@ as String?,
 @JsonSerializable()
 
 class _HermesToolCallEntryDto implements HermesToolCallEntryDto {
-  const _HermesToolCallEntryDto({required this.name});
+  const _HermesToolCallEntryDto({required this.name, required this.arguments});
   factory _HermesToolCallEntryDto.fromJson(Map<String, dynamic> json) => _$HermesToolCallEntryDtoFromJson(json);
 
 @override final  String? name;
+@override final  Object? arguments;
 
 /// Create a copy of HermesToolCallEntryDto
 /// with the given fields replaced by the non-null parameter values.
@@ -1221,18 +1223,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _HermesToolCallEntryDto&&(identical(other.name, name) || other.name == name));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _HermesToolCallEntryDto&&(identical(other.name, name) || other.name == name)&&const DeepCollectionEquality().equals(other.arguments, arguments));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,name);
+    return Object.hash(runtimeType,name,const DeepCollectionEquality().hash(arguments));
 }
 
 @override
 String toString() {
-    return 'HermesToolCallEntryDto(name: $name)';
+    return 'HermesToolCallEntryDto(name: $name, arguments: $arguments)';
 }
 
 
@@ -1243,7 +1245,7 @@ abstract mixin class _$HermesToolCallEntryDtoCopyWith<$Res> implements $HermesTo
   factory _$HermesToolCallEntryDtoCopyWith(_HermesToolCallEntryDto value, $Res Function(_HermesToolCallEntryDto) _then) = __$HermesToolCallEntryDtoCopyWithImpl;
 @override @useResult
 $Res call({
- String? name
+ String? name, Object? arguments
 });
 
 
@@ -1260,10 +1262,10 @@ class __$HermesToolCallEntryDtoCopyWithImpl<$Res>
 
 /// Create a copy of HermesToolCallEntryDto
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? name = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? name = freezed,Object? arguments = freezed,}) {
   return _then(_HermesToolCallEntryDto(
 name: freezed == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
-as String?,
+as String?,arguments: freezed == arguments ? _self.arguments : arguments ,
   ));
 }
 

@@ -64,16 +64,22 @@ sealed class HermesToolUpdateDto with _$HermesToolUpdateDto {
 /// The input of Hermes's `tool_call` bridge, which calls a tool found through
 /// `tool_search`: a batch `{"calls": [{name, arguments}]}`, or the single
 /// `{name, arguments}` (`tools/deferral.py::normalize_tool_call_entries`).
+/// `arguments` stays untyped: Hermes takes an object, a JSON string of one,
+/// or nothing.
 @freezed
 sealed class HermesToolCallInputDto with _$HermesToolCallInputDto {
-  const factory({required String? name, required List<HermesToolCallEntryDto>? calls}) = _HermesToolCallInputDto;
+  const factory({
+    required String? name,
+    required Object? arguments,
+    required List<HermesToolCallEntryDto>? calls,
+  }) = _HermesToolCallInputDto;
 
   factory fromJson(Map<String, dynamic> json) => _$HermesToolCallInputDtoFromJson(json);
 }
 
 @freezed
 sealed class HermesToolCallEntryDto with _$HermesToolCallEntryDto {
-  const factory({required String? name}) = _HermesToolCallEntryDto;
+  const factory({required String? name, required Object? arguments}) = _HermesToolCallEntryDto;
 
   factory fromJson(Map<String, dynamic> json) => _$HermesToolCallEntryDtoFromJson(json);
 }

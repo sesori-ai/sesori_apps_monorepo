@@ -416,6 +416,10 @@ void main() {
             ],
           },
           {"name": sesoriBrief, "arguments": <String, dynamic>{}},
+          // Hermes also takes no arguments, a blank string, or a JSON object string.
+          {"name": sesoriBrief},
+          {"name": sesoriBrief, "arguments": " "},
+          {"name": sesoriBrief, "arguments": '{"profile": "main"}'},
         ]) {
           expect(
             mapper.sesoriToolForToolUpdate(update: {"title": title, "rawInput": rawInput}),
@@ -459,6 +463,31 @@ void main() {
               "rawInput": {"calls": "[]"},
             },
             "a batch sent as a string",
+          ),
+          (
+            {
+              "title": "tool_call",
+              "rawInput": {
+                "calls": [
+                  {"name": sesoriBrief, "arguments": 3},
+                ],
+              },
+            },
+            "arguments Hermes rejects: not an object",
+          ),
+          (
+            {
+              "title": "tool_call",
+              "rawInput": {"name": sesoriBrief, "arguments": "[1]"},
+            },
+            "arguments Hermes rejects: JSON that is not an object",
+          ),
+          (
+            {
+              "title": "tool_call",
+              "rawInput": {"name": sesoriBrief, "arguments": "{not json"},
+            },
+            "arguments Hermes rejects: not JSON",
           ),
           ({"title": 7}, "a malformed title"),
           (<String, dynamic>{}, "no title"),
