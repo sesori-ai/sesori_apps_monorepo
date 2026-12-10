@@ -201,7 +201,9 @@ void main() {
 
       expect(find.text("Get Sesori Desktop"), findsOneWidget);
       expect(
-        find.text("It runs on macOS, Windows and Linux. Sign in there and this phone connects."),
+        find.text(
+          "It runs on macOS and Linux: sign in there and this phone connects. On Windows, use the terminal bridge below.",
+        ),
         findsOneWidget,
       );
       final linkTop = tester.getTopLeft(find.text("sesori.com/desktop")).dy;
