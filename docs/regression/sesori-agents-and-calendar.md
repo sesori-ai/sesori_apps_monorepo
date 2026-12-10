@@ -21,7 +21,7 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
   `GET /agents/:id/skills` and `GET /calendar?profile=<id>`; their bridge contract is in
   [Sesori MCP for agents](sesori-mcp.md). An agent page also reads the profile's watched pull requests.
 - Each screen follows the open profile: another profile opening clears it to loading and loads that profile's data
-  (the Calendar also clears its label). With no open profile nothing loads, and a load still in flight for the old
+  (the Calendar also clears its category and project filters). With no open profile nothing loads, and a load still in flight for the old
   profile never lands. An agent page left open when its profile closes shows "This agent is gone."
 - Each screen loads again on every reconnect (changes made while the app was away are not replayed) and on pull to
   refresh. A failed first load shows a status page with Retry; a later failed refresh keeps the last data and shows an
@@ -74,8 +74,10 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
 
 ### Calendar
 
-- Label chips ("All" plus each label in use) filter both the agenda and Checks. A selected label that disappears
-  falls back to All.
+- Filter chips ("All", each category in use, then each project in use with a folder icon and its folder name) filter
+  both the agenda and Checks. A category and a project can be chosen together, and a duty must match both; tapping a
+  chosen chip clears it and "All" clears both. A chosen category or project that disappears clears that filter.
+- Every duty row, here and in an agent's Recurring section, tags its category and each of its projects by folder name.
 - Days with fires get a heading ("Today · <day>", "Tomorrow · <day>", else the date); each fire shows the duty's name,
   owner (agent name, or Sesori) and local time, with a short cadence tag (once, daily, weekdays, weekly, hourly or
   every N h). The span is the next 14 days from the bridge's now. Past fires are not listed; an overdue duty shows once

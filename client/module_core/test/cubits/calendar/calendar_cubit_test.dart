@@ -7,14 +7,27 @@ import "package:test/test.dart";
 
 import "../agents/sesori_agents_fixtures.dart";
 
-final _seoCheck = calendarDuty(id: "seo-check", owner: "seo", nextDueAt: null, label: "Website");
-final _payments = calendarDuty(id: "payments", owner: "billing", nextDueAt: null, label: "Shop");
+final _seoCheck = calendarDuty(
+  id: "seo-check",
+  owner: "seo",
+  nextDueAt: null,
+  label: "Website",
+  projects: const ["/work/sesori"],
+);
+final _payments = calendarDuty(
+  id: "payments",
+  owner: "billing",
+  nextDueAt: null,
+  label: "Shop",
+  projects: const ["/work/shop"],
+);
 final _deps = calendarDuty(id: "deps", owner: null, nextDueAt: null, label: null);
 final _watch = calendarDuty(
   id: "watch",
   owner: "seo",
   nextDueAt: null,
   label: "Website",
+  projects: const ["/work/shop", "/work/vespr"],
   cadence: const SesoriDutyCadence.script(everyMinutes: 5),
 );
 final _watchOff = calendarDuty(
@@ -121,21 +134,23 @@ void main() {
         ],
         checks: [_watch],
         agentNames: const {"seo": "SEO", "billing": "BILLING"},
-        labels: const ["Website", "Shop"],
-        label: null,
+        categories: const ["Website", "Shop"],
+        category: null,
+        projects: const ["/work/sesori", "/work/shop", "/work/vespr"],
+        project: null,
       ),
     );
   });
 
   test(
-    "shows only the chosen label's duties, and everything again once that label is gone, even if it returns",
+    "shows only the chosen category's duties, and everything again once that category is gone, even if it returns",
     () async {
       final cubit = createCubit();
       await pumpEventQueue();
 
-      cubit.selectLabel(label: "Website");
+      cubit.selectCategory(category: "Website");
       final filtered = cubit.state as CalendarLoaded;
-      expect(filtered.label, "Website");
+      expect(filtered.category, "Website");
       expect(filtered.days, [
         CalendarDay(
           date: DateTime(2026, 12, 7),
@@ -149,18 +164,57 @@ void main() {
       );
       status.add(connectedStatus());
       await pumpEventQueue();
-      expect((cubit.state as CalendarLoaded).label, isNull);
+      expect((cubit.state as CalendarLoaded).category, isNull);
 
-      // The label coming back does not choose it again.
+      // The category coming back does not choose it again.
       when(() => calendarRepository.loadCalendar(profileId: any(named: "profileId"))).thenAnswer(
         (_) async =>
             ApiResponse.success(SesoriCalendar(from: 0, until: 100, duties: [_seoCheck], occurrences: const [])),
       );
       status.add(connectedStatus());
       await pumpEventQueue();
-      expect((cubit.state as CalendarLoaded).label, isNull);
+      expect((cubit.state as CalendarLoaded).category, isNull);
     },
   );
+
+  test("shows only the duties that target the chosen project, and narrows a chosen category too", () async {
+    final cubit = createCubit();
+    await pumpEventQueue();
+
+    cubit.selectProject(project: "/work/shop");
+    final byProject = cubit.state as CalendarLoaded;
+    expect(byProject.project, "/work/shop");
+    expect(byProject.days, [
+      CalendarDay(
+        date: DateTime(2026, 12, 7),
+        fires: [CalendarFire(duty: _payments, at: _mon14)],
+      ),
+      CalendarDay(
+        date: DateTime(2026, 12, 8),
+        fires: [CalendarFire(duty: _payments, at: _tue14)],
+      ),
+    ]);
+    expect(byProject.checks, [_watch]);
+
+    cubit.selectCategory(category: "Website");
+    final both = cubit.state as CalendarLoaded;
+    expect(both.days, isEmpty);
+    expect(both.checks, [_watch]);
+
+    cubit.showAll();
+    final all = cubit.state as CalendarLoaded;
+    expect((all.category, all.project), (null, null));
+    expect(all.days, hasLength(3));
+
+    // A project that went away clears its filter.
+    cubit.selectProject(project: "/work/vespr");
+    when(() => calendarRepository.loadCalendar(profileId: any(named: "profileId"))).thenAnswer(
+      (_) async => ApiResponse.success(SesoriCalendar(from: 0, until: 100, duties: [_seoCheck], occurrences: const [])),
+    );
+    status.add(connectedStatus());
+    await pumpEventQueue();
+    expect((cubit.state as CalendarLoaded).project, isNull);
+  });
 
   test("shows a failed first load until a refresh succeeds", () async {
     when(
@@ -184,10 +238,11 @@ void main() {
     expect(cubit.state, isA<CalendarLoaded>());
   });
 
-  test("starts over with every label when another profile opens", () async {
+  test("starts over with every duty when another profile opens", () async {
     final cubit = createCubit();
     await pumpEventQueue();
-    cubit.selectLabel(label: "Shop");
+    cubit.selectCategory(category: "Shop");
+    cubit.selectProject(project: "/work/shop");
 
     final states = <CalendarState>[];
     final subscription = cubit.stream.listen(states.add);
@@ -196,7 +251,8 @@ void main() {
     await pumpEventQueue();
 
     expect(states.first, const CalendarState.loading());
-    expect((cubit.state as CalendarLoaded).label, isNull);
+    final loaded = cubit.state as CalendarLoaded;
+    expect((loaded.category, loaded.project), (null, null));
     verify(() => calendarRepository.loadCalendar(profileId: "work")).called(1);
   });
 }

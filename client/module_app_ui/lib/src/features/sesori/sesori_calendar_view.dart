@@ -66,17 +66,13 @@ class const _CalendarPage() extends StatelessWidget {
           ),
         ],
         final CalendarLoaded state => [
-          if (state.labels.isNotEmpty)
+          if (state.categories.isNotEmpty || state.projects.isNotEmpty)
             SliverToBoxAdapter(
-              child: _LabelChips(
-                labels: state.labels,
-                selected: state.label,
-                onSelect: cubit.selectLabel,
-              ),
+              child: _FilterChips(loaded: state, cubit: cubit),
             ),
-          // A label change fades the agenda in again rather than reflowing it.
+          // A filter change fades the agenda in again rather than reflowing it.
           SesoriSliverFadeIn(
-            key: ValueKey(state.label),
+            key: ValueKey((state.category, state.project)),
             sliver: SliverPadding(
               padding: EdgeInsets.fromLTRB(
                 PregoSpacing.xl,
@@ -93,31 +89,41 @@ class const _CalendarPage() extends StatelessWidget {
   }
 }
 
-class const _LabelChips({
-  required final List<String> labels,
-  required final String? selected,
-  required final void Function({required String? label}) onSelect,
-}) extends StatelessWidget {
+/// "All", then a chip per category and per project. A category and a project
+/// can both be chosen; tapping a chosen chip clears it.
+class const _FilterChips({required final CalendarLoaded loaded, required final CalendarCubit cubit})
+    extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    final CalendarLoaded(:categories, :category, :projects, :project) = loaded;
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.fromLTRB(PregoSpacing.xl, PregoSpacing.md, PregoSpacing.xl, 0),
       child: Row(
         spacing: PregoSpacing.md,
         children: [
-          _LabelChip(
-            key: const Key("sesori-calendar-label-all"),
+          _FilterChip(
+            key: const Key("sesori-calendar-filter-all"),
+            icon: null,
             text: context.loc.sesoriCalendarAll,
-            isSelected: selected == null,
-            onTap: () => onSelect(label: null),
+            isSelected: category == null && project == null,
+            onTap: cubit.showAll,
           ),
-          for (final label in labels)
-            _LabelChip(
-              key: Key("sesori-calendar-label-$label"),
-              text: label,
-              isSelected: selected == label,
-              onTap: () => onSelect(label: label),
+          for (final each in categories)
+            _FilterChip(
+              key: Key("sesori-calendar-category-$each"),
+              icon: null,
+              text: each,
+              isSelected: category == each,
+              onTap: () => cubit.selectCategory(category: category == each ? null : each),
+            ),
+          for (final each in projects)
+            _FilterChip(
+              key: Key("sesori-calendar-project-$each"),
+              icon: TablerRegular.folder,
+              text: sesoriProjectName(project: each),
+              isSelected: project == each,
+              onTap: () => cubit.selectProject(project: project == each ? null : each),
             ),
         ],
       ),
@@ -125,8 +131,9 @@ class const _LabelChips({
   }
 }
 
-class const _LabelChip({
+class const _FilterChip({
   super.key,
+  required final IconData? icon,
   required final String text,
   required final bool isSelected,
   required final VoidCallback onTap,
@@ -135,6 +142,7 @@ class const _LabelChip({
   Widget build(BuildContext context) {
     final prego = context.prego;
     final duration = context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 200);
+    final foreground = isSelected ? prego.colors.textWhite : prego.colors.textPrimary;
     // A chip is a control: a drag over the page selects around its label.
     return SelectionContainer.disabled(
       child: Semantics(
@@ -156,10 +164,15 @@ class const _LabelChip({
               ),
               child: AnimatedDefaultTextStyle(
                 duration: duration,
-                style: prego.textTheme.textSm.medium.copyWith(
-                  color: isSelected ? prego.colors.textWhite : prego.colors.textPrimary,
+                style: prego.textTheme.textSm.medium.copyWith(color: foreground),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: PregoSpacing.xs,
+                  children: [
+                    if (icon case final icon?) Icon(icon, size: PregoIconSize.sm, color: foreground),
+                    Text(text),
+                  ],
                 ),
-                child: Text(text),
               ),
             ),
           ),
@@ -198,8 +211,9 @@ class const _Agenda({required final CalendarLoaded loaded}) extends StatelessWid
                 PregoGroupedRow(
                   key: Key("sesori-calendar-fire-${duty.id}-${at.millisecondsSinceEpoch}"),
                   title: Text(duty.name, maxLines: 2, overflow: TextOverflow.ellipsis),
-                  subtitle: Text(
-                    "${ownerOf(duty)} · ${context.formatTimeOfDay(at.millisecondsSinceEpoch)}",
+                  subtitle: SesoriDutySubtitle(
+                    text: "${ownerOf(duty)} · ${context.formatTimeOfDay(at.millisecondsSinceEpoch)}",
+                    duty: duty,
                   ),
                   trailing: switch (sesoriDutyCadenceShort(loc: loc, cadence: duty.cadence)) {
                     final cadence? => Text(cadence, style: secondary),
@@ -218,8 +232,9 @@ class const _Agenda({required final CalendarLoaded loaded}) extends StatelessWid
                   key: Key("sesori-calendar-check-${duty.id}"),
                   icon: TablerRegular.repeat,
                   title: Text(duty.name, maxLines: 2, overflow: TextOverflow.ellipsis),
-                  subtitle: Text(
-                    "${ownerOf(duty)} · ${sesoriDutyCadenceText(loc: loc, duty: duty)}",
+                  subtitle: SesoriDutySubtitle(
+                    text: "${ownerOf(duty)} · ${sesoriDutyCadenceText(loc: loc, duty: duty)}",
+                    duty: duty,
                   ),
                 ),
             ],

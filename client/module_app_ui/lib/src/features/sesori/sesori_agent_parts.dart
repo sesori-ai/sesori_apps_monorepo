@@ -1,5 +1,6 @@
 import "package:flutter_markdown_plus/flutter_markdown_plus.dart";
 import "package:material_ui/material_ui.dart";
+import "package:path/path.dart" as p;
 import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:theme_prego/module_prego.dart";
@@ -59,6 +60,42 @@ String? sesoriDutyCadenceShort({required AppLocalizations loc, required SesoriDu
       SesoriDutyCadenceScript(:final everyMinutes) => loc.sesoriDutyChecksEvery(everyMinutes),
       SesoriDutyCadenceUnknown() => null,
     };
+
+/// The last folder of a duty's [project] path, its name wherever it shows.
+String sesoriProjectName({required String project}) => (project.contains(r"\") ? p.windows : p.posix).basename(project);
+
+/// A duty row's subtitle: [text], then the duty's category and projects as
+/// tags when it has any.
+class const SesoriDutySubtitle({super.key, required final String text, required final SesoriCalendarDuty duty})
+    extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final category = duty.category;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(text),
+        if (category != null || duty.projects.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: PregoSpacing.xs),
+            child: Wrap(
+              spacing: PregoSpacing.xs,
+              runSpacing: PregoSpacing.xs,
+              children: [
+                if (category != null) PregoTag(label: category),
+                for (final project in duty.projects)
+                  PregoTag(
+                    icon: TablerRegular.folder,
+                    label: sesoriProjectName(project: project),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
 
 /// When something happens, short: the time alone today, else the weekday and
 /// time within a week, else the date and time.
