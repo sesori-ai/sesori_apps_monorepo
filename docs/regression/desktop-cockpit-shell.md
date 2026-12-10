@@ -32,8 +32,8 @@ home's states and first run in
   list names another viewed computer, never "This computer"), with a hand cursor. The name follows a switch and a
   rename, and is cut short with an ellipsis past a cap that grows with the window (100 points at the narrowest, 200 at
   most); the tooltip and screen-reader label give the full name and status. A new name (arriving, renamed, switched)
-  slides the controls and the page's clearance together over 220 ms, at once under reduced motion; a width the
-  window's cap or the text scale changes applies at once, so a live resize never trails the window's edge. The name is measured as drawn (bold text,
+  slides the controls and the page's clearance together over 220 ms, at once under reduced motion; changes to the
+  window's width cap or the text scale apply at once, so a live resize never trails the window's edge. The name is measured as drawn (bold text,
   spacing overrides) and its text scale stops at the app's Larger size, so it never clips the fixed title line. The dot's colour crossfades over 220 ms in
   place on a switch, at once under reduced motion.
 - The computer button opens a flat menu: the account's computers ("This computer" among them) and Manage computers,
