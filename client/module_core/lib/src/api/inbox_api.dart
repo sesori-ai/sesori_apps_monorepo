@@ -7,8 +7,34 @@ import "client/relay_http_client.dart";
 /// The question pages and To-dos Sesori files for the user, per profile.
 @lazySingleton
 class InboxApi({required final RelayHttpApiClient _client}) {
-  Future<ApiResponse<SesoriInbox>> getInbox({required String profileId}) =>
-      _client.get("/inbox", fromJson: SesoriInbox.fromJson, queryParameters: {"profile": profileId});
+  /// The waiting items and the [settledLimit] newest settled ones of each kind.
+  Future<ApiResponse<SesoriInbox>> getInbox({required String profileId, required int settledLimit}) => _client.get(
+    "/inbox",
+    fromJson: SesoriInbox.fromJson,
+    queryParameters: {"profile": profileId, "settledLimit": "$settledLimit"},
+  );
+
+  /// Up to [limit] settled pages older than the cursor [before], newest first.
+  Future<ApiResponse<SesoriInboxSettledPages>> getSettledPages({
+    required String profileId,
+    required String before,
+    required int limit,
+  }) => _client.get(
+    "/inbox/pages/settled",
+    fromJson: SesoriInboxSettledPages.fromJson,
+    queryParameters: {"profile": profileId, "before": before, "limit": "$limit"},
+  );
+
+  /// Up to [limit] settled To-dos older than the cursor [before], newest first.
+  Future<ApiResponse<SesoriInboxSettledTodos>> getSettledTodos({
+    required String profileId,
+    required String before,
+    required int limit,
+  }) => _client.get(
+    "/inbox/todos/settled",
+    fromJson: SesoriInboxSettledTodos.fromJson,
+    queryParameters: {"profile": profileId, "before": before, "limit": "$limit"},
+  );
 
   Future<ApiResponse<SuccessEmptyResponse>> openPage({required OpenInboxPageRequest request}) =>
       _client.post("/inbox/page/open", fromJson: SuccessEmptyResponse.fromJson, body: request);

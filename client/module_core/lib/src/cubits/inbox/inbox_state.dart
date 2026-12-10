@@ -1,6 +1,8 @@
 import "package:freezed_annotation/freezed_annotation.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
+import "../../foundation/models/inbox_settled_section.dart";
+
 part "inbox_state.freezed.dart";
 
 /// The open profile's Questions and To-dos.
@@ -15,15 +17,31 @@ sealed class InboxState with _$InboxState {
     /// The pages that wait for an answer, most urgent first, then oldest first.
     required List<SesoriInboxPage> waitingPages,
 
-    /// The recently settled pages, newest first: answered, rejected by the
-    /// user, or withdrawn by Sesori.
+    /// The settled pages loaded so far, newest first: answered, rejected by
+    /// the user, or withdrawn by Sesori.
     required List<SesoriInboxPage> answeredPages,
+
+    /// How many settled pages the profile has in all, loaded or not.
+    required int settledPageCount,
+
+    /// Whether settled pages older than [answeredPages] are left to load.
+    required InboxOlder olderPages,
 
     /// The To-dos that wait, most urgent first, then oldest first.
     required List<SesoriInboxTodo> openTodos,
 
-    /// The recently settled To-dos, newest first.
+    /// The settled To-dos loaded so far, newest first.
     required List<SesoriInboxTodo> settledTodos,
+
+    /// How many settled To-dos the profile has in all, loaded or not.
+    required int settledTodoCount,
+
+    /// Whether settled To-dos older than [settledTodos] are left to load.
+    required InboxOlder olderTodos,
+
+    /// The settled lists the user unfolded; the others show only their
+    /// heading.
+    required Set<InboxSettledSection> expandedSections,
 
     /// One-tap answers sent from the list, by page id, until the bridge takes
     /// them.
@@ -39,6 +57,28 @@ extension InboxLoadedTodos on InboxLoaded {
   /// The To-do [id], open or recently settled, or null when neither list has it.
   SesoriInboxTodo? todoById({required String id}) =>
       [...openTodos, ...settledTodos].where((todo) => todo.id == id).firstOrNull;
+}
+
+/// Where a settled list continues past what is loaded.
+@Freezed()
+sealed class InboxOlder with _$InboxOlder {
+  /// Every settled item of the kind is loaded.
+  const factory none() = InboxOlderNone;
+
+  /// Older items continue at [cursor], ready to load.
+  const factory available({required String cursor}) = InboxOlderAvailable;
+
+  /// The slice at [cursor] is on its way.
+  const factory loading({required String cursor}) = InboxOlderLoading;
+
+  /// The last try to load the slice at [cursor] failed; it may be tried again.
+  const factory failed({required String cursor}) = InboxOlderFailed;
+
+  /// Older items continue at [cursor], or none are left when it is null.
+  static InboxOlder of({required String? cursor}) => switch (cursor) {
+    final cursor? => InboxOlder.available(cursor: cursor),
+    null => const InboxOlder.none(),
+  };
 }
 
 /// The user's choice on one item: an option id for a one-tap answer, or a

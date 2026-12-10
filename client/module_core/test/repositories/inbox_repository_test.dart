@@ -58,7 +58,7 @@ void main() {
   tearDown(() => events.close());
 
   test("counts the pages and To-dos that still wait", () async {
-    when(() => api.getInbox(profileId: "main")).thenAnswer(
+    when(() => api.getInbox(profileId: "main", settledLimit: 20)).thenAnswer(
       (_) async => ApiResponse.success(
         completeInbox(
           pages: [
@@ -88,9 +88,23 @@ void main() {
 
   test("passes a failed load on", () async {
     final failure = ApiResponse<SesoriInbox>.error(ApiError.generic());
-    when(() => api.getInbox(profileId: "main")).thenAnswer((_) async => failure);
+    when(() => api.getInbox(profileId: "main", settledLimit: 20)).thenAnswer((_) async => failure);
 
     expect(await repository.loadCounts(profileId: "main"), isA<ErrorResponse<InboxCounts>>());
+  });
+
+  test("loads the settled items in slices of 20", () async {
+    const pages = SesoriInboxSettledPages(pages: [], older: null);
+    const todos = SesoriInboxSettledTodos(todos: [], older: "next");
+    when(
+      () => api.getSettledPages(profileId: "main", before: "p-cursor", limit: 20),
+    ).thenAnswer((_) async => ApiResponse.success(pages));
+    when(
+      () => api.getSettledTodos(profileId: "main", before: "t-cursor", limit: 20),
+    ).thenAnswer((_) async => ApiResponse.success(todos));
+
+    expect(await repository.loadOlderPages(profileId: "main", before: "p-cursor"), ApiResponse.success(pages));
+    expect(await repository.loadOlderTodos(profileId: "main", before: "t-cursor"), ApiResponse.success(todos));
   });
 
   test("turns the bridge's count events into counts and ignores other events", () async {

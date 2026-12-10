@@ -4590,6 +4590,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriQuestionsAnswered => 'Answered';
 
   @override
+  String sesoriQuestionsAnsweredHeading(int count) {
+    return 'Answered · $count';
+  }
+
+  @override
+  String get sesoriShowOlder => 'Show older';
+
+  @override
+  String get sesoriShowOlderFailed => 'Couldn\'t load older ones. Try again';
+
+  @override
   String sesoriAnswerCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -4634,7 +4645,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriTodoTitle => 'To-do';
 
   @override
-  String get sesoriTodosHistory => 'Closed';
+  String sesoriTodosHistory(int count) {
+    return 'Closed · $count';
+  }
 
   @override
   String get sesoriTodoAlreadyClosed => 'This To-do is already closed.';
@@ -4681,22 +4694,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriTodoOutcomeDone => 'Done';
 
   @override
-  String sesoriTodoOutcomeDoneNote(String note) {
-    return 'Done · $note';
-  }
-
-  @override
   String get sesoriTodoOutcomeRejected => 'Rejected';
-
-  @override
-  String sesoriTodoOutcomeRejectedNote(String note) {
-    return 'Rejected · $note';
-  }
-
-  @override
-  String sesoriTodoOutcomeWithdrawn(String reason) {
-    return 'Withdrawn by Sesori · $reason';
-  }
 
   @override
   String get sesoriConnecting => 'Waiting for your computer…';

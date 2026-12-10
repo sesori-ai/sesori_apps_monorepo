@@ -14,13 +14,13 @@ to Sesori's chat. On desktop the side panel hosts the same views without their h
 
 ### Lists and counts
 
-- `InboxCubit` loads `GET /inbox?profile=<id>` for the open profile: on open, on a profile switch (showing loading,
+- `InboxCubit` loads `GET /inbox?profile=<id>&settledLimit=20` for the open profile: on open, on a profile switch (showing loading,
   and dropping a load still on its way for the old profile), on every reconnect after the first, on each
   `sesori.inbox.counts` event for that profile, after every send, and when a question page closes. Only the newest
   load lands. A failed first load shows "Couldn't load them from your computer." with Retry; a failed reload keeps
   the shown lists.
 - Waiting pages and open To-dos sort by priority (Urgent, High, Normal, Whenever; an unknown one last), then oldest
-  first. The settled items the bridge returns (its 50 newest of each) show below.
+  first. The settled items show below, newest first, in a section that folds them (see Settled sections).
 - The tab bar's Questions and To-dos badges come from the bridge's counts (`SesoriHomeCubit`); each tab's heading
   shows "<n> open" from its loaded list and hides the pill while loading or failed. The desktop panel leaves the
   heading out, because its tab strip names and counts the tabs.
@@ -45,9 +45,28 @@ to Sesori's chat. On desktop the side panel hosts the same views without their h
   leaves the waiting list.
 - Answer, "Reply…" and a tap on the card open the shared question page, titled with the page title and "From
   <agent>" when it has one. The lists load again when the page closes.
-- Answered rows show the title and how the page settled: the one answer's text or option labels, or "<n> answers"
-  ("No answers" for an empty submit); "Rejected" with the user's note; or "Withdrawn by Sesori · <reason>". A row
-  opens the page read-only with the answers filled in.
+- Answered rows show the muted title, then an outcome tag with its detail: "Answered" with the one answer's text or
+  option labels, or "<n> answers" ("No answers" for an empty submit); "Rejected" with the user's note, if any; or
+  "Withdrawn by Sesori" with Sesori's reason. A row opens the page read-only with the answers filled in, also a page
+  older than the inbox's newest 20, which the page source finds by walking the older slices.
+
+### Settled sections
+
+- Questions' "Answered · <n>" and To-dos' "Closed · <n>" headings count every settled item of the profile
+  (`settledPageCount`/`settledTodoCount`, or the loaded rows when a just-settled item is not counted yet) and fold
+  their rows. Both start folded. Show and Hide at the heading's end unfold and fold the rows, which open and close
+  in place; the choice is stored per computer and profile (`InboxSectionsStore`) and survives restarts and profile
+  switches. Waiting items are unaffected.
+- Settled rows carry no priority or agent tags and no summary, only the muted title and the outcome tag.
+- An unfolded section that has older items (`olderPages`/`olderTodos` set) ends with "Show older", which loads the
+  next 20 (`GET /inbox/pages/settled` or `GET /inbox/todos/settled` with `before=<cursor>&limit=20`) below the
+  shown rows; it spins while loading, reads "Couldn't load older ones. Try again" after a failure, and goes once the
+  oldest item is shown.
+- A reload keeps the older rows already shown, with newly settled items on top, and keeps the cursor of the list
+  that reaches further back. A slice that lands after a reload moved the cursor, or after a profile switch, is
+  dropped. A profile switch starts from the newest 20 again.
+- In Sesori's chat, an answers card naming several pages, or one no longer loaded, unfolds Answered before showing
+  the Questions tab.
 
 ### The question page from Questions
 
@@ -124,8 +143,8 @@ Questions use `InboxQuestionPageSource`, where session pages use `AgentQuestionP
 | Level | Boundary | Plugins | Platforms | Added coverage |
 |---|---|---|---|---|
 | L1 Smoke | Client end to end | Representative | Headless iOS simulator | Sesori files a page and a To-do; both appear in their tabs with counts; answering the page in one tap moves it to Answered. |
-| L2 Routine | Automated | None | Not included | `inbox_cubit_test`, `inbox_question_page_source_test`, `inbox_repository_test`, `pending_page_cubit_test`, `sesori_inbox_views_test`, `question_page_screen_test`, `sesori_home_screen_test`, `desktop_sesori_screen_test`, `session_detail_message_list_test`, and the bridge's `inbox_service_test` and `sesori_inbox_migration_test`: ordering, reload triggers, one-tap eligibility and refusals, open-then-reload, revisions and changed pages, partial submit, To-do actions, note limit, stale and gone details, and the chat cards' fallbacks, including a To-do-only answers card opening its To-do or saying it is gone, a refine card's gone To-do, and the lists shown over the chat on a narrow desktop window. |
-| L3 Release | Client end to end | Representative | Headless iOS simulator | A multi-question page opened from Answer, submitted partially with the unanswered prompt; a page rejected with a note; a settled page reopened read-only from Answered and from the chat card; Done, Reject with a note, and Refine answered by Sesori's `update_todo`; urgent ordering. |
+| L2 Routine | Automated | None | Not included | `inbox_cubit_test`, `inbox_question_page_source_test`, `inbox_repository_test`, `pending_page_cubit_test`, `sesori_inbox_views_test`, `question_page_screen_test`, `sesori_home_screen_test`, `desktop_sesori_screen_test`, `session_detail_message_list_test`, and the bridge's `inbox_service_test` and `sesori_inbox_migration_test`: ordering, reload triggers, one-tap eligibility and refusals, open-then-reload, revisions and changed pages, partial submit, To-do actions, note limit, stale and gone details, and the chat cards' fallbacks, including a To-do-only answers card opening its To-do or saying it is gone, a refine card's gone To-do, the lists shown over the chat on a narrow desktop window, folded and unfolded settled sections with stored per-profile state, Show older slices and their failure, and reloads keeping older rows. |
+| L3 Release | Client end to end | Representative | Headless iOS simulator | A multi-question page opened from Answer, submitted partially with the unanswered prompt; a page rejected with a note; a settled page reopened read-only from Answered and from the chat card; Done, Reject with a note, and Refine answered by Sesori's `update_todo`; urgent ordering; Answered folded by default, unfolded (kept across a restart), and Show older past the newest 20. |
 | L4 Extended | Client end to end | Representative | Headless iOS simulator | Sesori updates a page while it is open (changed reload with kept answers) and while its card is shown (one-tap refused as changed); Sesori withdraws an open page and an open To-do; the same item settled on a second client first; bridge offline during a one-tap answer and a To-do send; profile switch with a To-do open; reconnect reloads. |
 | L5 Full | No additional coverage | Not included | Not included | No additional coverage. |
 
@@ -147,6 +166,8 @@ Questions use `InboxQuestionPageSource`, where session pages use `AgentQuestionP
 - A To-do detail closing a different route, or closing after a refused or failed send.
 - Lists or counts that stay stale after an answer, a reconnect or a profile switch, or another profile's items
   showing.
+- Older settled rows vanishing or repeating after a reload or Show older, or a fold state leaking to another
+  profile.
 - A chat card opening the wrong page or To-do, or doing nothing when the item is no longer listed.
 - An answer or outcome never reaching Sesori, or reaching it twice without a crash in between.
 
@@ -154,7 +175,6 @@ Questions use `InboxQuestionPageSource`, where session pages use `AgentQuestionP
 
 - An open inbox page has no live settled-elsewhere or updated signal; it learns on a refused send or its next
   lookup.
-- Answered and Closed are not collapsed or paged; they show the bridge's 50 newest settled items of each kind.
 - Opening a To-do reports no analytics event; only finishing or refining one does.
 
 ## Sources
@@ -169,6 +189,7 @@ Questions use `InboxQuestionPageSource`, where session pages use `AgentQuestionP
 - `client/module_core/lib/src/services/inbox_question_page_source.dart`
 - `client/module_core/lib/src/services/agent_question_page_source.dart`
 - `client/module_core/lib/src/repositories/inbox_repository.dart`
+- `client/module_core/lib/src/repositories/inbox_sections_store.dart`
 - `client/app/lib/features/sesori/sesori_home_screen.dart`
 - `client/desktop/lib/features/sesori/desktop_sesori_side_panel.dart`
 - `bridge/app/lib/src/services/inbox_service.dart`
@@ -181,4 +202,4 @@ Questions use `InboxQuestionPageSource`, where session pages use `AgentQuestionP
   `client/module_app_ui/test/features/session_detail/question_page/question_page_screen_test.dart`,
   `bridge/app/test/bridge/services/inbox_service_test.dart`
 - Plans: `.plan/completed/sesori-pivot/TRACKER.md` row 21 (21a #3059, 21b #3060);
-  `.plan/active/sesori-pivot-feedback/TRACKER.md` rows 7, 8, 8.e and 8.f
+  `.plan/active/sesori-pivot-feedback/TRACKER.md` rows 7, 8, 8.c, 8.d, 8.e and 8.f

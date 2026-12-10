@@ -41,14 +41,14 @@ class const SesoriChatActions({
 
 /// Opens the page an answered-pages card names, from [inbox]'s Answered list.
 /// Several pages, or one the list no longer holds, show the Questions tab
-/// through [showQuestions], where Answered lists them.
+/// through [showQuestions], with Answered unfolded to list them.
 void openAnsweredInboxPages({
-  required InboxState inbox,
+  required InboxCubit inbox,
   required List<String> pageIds,
   required void Function({required SesoriInboxPage page}) openPage,
   required VoidCallback showQuestions,
 }) {
-  final answered = switch (inbox) {
+  final answered = switch (inbox.state) {
     InboxLoaded(:final answeredPages) => answeredPages,
     InboxLoading() || InboxLoadFailed() => const <SesoriInboxPage>[],
   };
@@ -56,6 +56,7 @@ void openAnsweredInboxPages({
     final page = answered.where((page) => page.page.id == pageId).firstOrNull;
     if (page != null) return openPage(page: page);
   }
+  inbox.setExpanded(section: InboxSettledSection.answeredPages, expanded: true);
   showQuestions();
 }
 

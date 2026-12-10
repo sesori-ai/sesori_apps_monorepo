@@ -70,6 +70,7 @@ class const DesktopSesoriScreen({
           inboxRepository: getIt<InboxRepository>(),
           connectionService: getIt<ConnectionService>(),
           productAnalyticsService: getIt<ProductAnalyticsService>(),
+          sectionsStore: getIt<InboxSectionsStore>(),
         ),
       ),
       // The panel's Pull requests tab, and whether the profile has any for it
@@ -361,7 +362,7 @@ class _SesoriChatState() extends State<_SesoriChat> {
   }
 
   void _openAnswered({required List<String> pageIds}) => openAnsweredInboxPages(
-    inbox: context.read<InboxCubit>().state,
+    inbox: context.read<InboxCubit>(),
     pageIds: pageIds,
     openPage: _openPage,
     showQuestions: _showQuestions,

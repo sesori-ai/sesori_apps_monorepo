@@ -6,6 +6,10 @@ import "../api/inbox_api.dart";
 import "../capabilities/server_connection/connection_service.dart";
 import "models/inbox_counts.dart";
 
+/// How many settled items of a kind each load brings: the newest slice with
+/// the inbox, then one more per "Show older".
+const _settledSlice = 20;
+
 /// The question pages and To-dos Sesori filed for the user on the connected
 /// computer, and how many of them wait, per profile.
 @lazySingleton
@@ -22,8 +26,18 @@ class InboxRepository({required final InboxApi _api, required final ConnectionSe
     },
   );
 
-  /// [profileId]'s question pages and To-dos.
-  Future<ApiResponse<SesoriInbox>> loadInbox({required String profileId}) => _api.getInbox(profileId: profileId);
+  /// [profileId]'s waiting question pages and To-dos, and the newest slice of
+  /// its settled ones.
+  Future<ApiResponse<SesoriInbox>> loadInbox({required String profileId}) =>
+      _api.getInbox(profileId: profileId, settledLimit: _settledSlice);
+
+  /// The next slice of [profileId]'s settled pages, older than [before].
+  Future<ApiResponse<SesoriInboxSettledPages>> loadOlderPages({required String profileId, required String before}) =>
+      _api.getSettledPages(profileId: profileId, before: before, limit: _settledSlice);
+
+  /// The next slice of [profileId]'s settled To-dos, older than [before].
+  Future<ApiResponse<SesoriInboxSettledTodos>> loadOlderTodos({required String profileId, required String before}) =>
+      _api.getSettledTodos(profileId: profileId, before: before, limit: _settledSlice);
 
   /// Stops Sesori adding questions to page [pageId], which the user opened.
   Future<ApiResponse<SuccessEmptyResponse>> openPage({required String pageId}) =>

@@ -54,6 +54,7 @@ class const SesoriHomeScreen({
             inboxRepository: getIt<InboxRepository>(),
             connectionService: getIt<ConnectionService>(),
             productAnalyticsService: getIt<ProductAnalyticsService>(),
+            sectionsStore: getIt<InboxSectionsStore>(),
           ),
         ),
         // The Pull requests tab, and whether the profile has any for it to
@@ -377,7 +378,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
   }
 
   void _openAnswered({required List<String> pageIds}) => openAnsweredInboxPages(
-    inbox: context.read<InboxCubit>().state,
+    inbox: context.read<InboxCubit>(),
     pageIds: pageIds,
     openPage: _openPage,
     showQuestions: () => _select(tab: SesoriTab.questions),

@@ -7780,11 +7780,29 @@ abstract class AppLocalizations {
   /// **'No questions wait for you.'**
   String get sesoriQuestionsEmpty;
 
-  /// No description provided for @sesoriQuestionsAnswered.
+  /// Tag on a settled question page the user answered.
   ///
   /// In en, this message translates to:
   /// **'Answered'**
   String get sesoriQuestionsAnswered;
+
+  /// Heading over the settled question pages, which folds them: how many there are in all.
+  ///
+  /// In en, this message translates to:
+  /// **'Answered · {count}'**
+  String sesoriQuestionsAnsweredHeading(int count);
+
+  /// Button below a settled list of question pages or To-dos that loads the next older ones.
+  ///
+  /// In en, this message translates to:
+  /// **'Show older'**
+  String get sesoriShowOlder;
+
+  /// The Show older button after loading older settled items failed; tapping it tries again.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load older ones. Try again'**
+  String get sesoriShowOlderFailed;
 
   /// Summary of an answered question page with several answers or none.
   ///
@@ -7852,11 +7870,11 @@ abstract class AppLocalizations {
   /// **'To-do'**
   String get sesoriTodoTitle;
 
-  /// Heading over the To-dos the user or Sesori closed lately.
+  /// Heading over the To-dos the user or Sesori closed, which folds them: how many there are in all.
   ///
   /// In en, this message translates to:
-  /// **'Closed'**
-  String get sesoriTodosHistory;
+  /// **'Closed · {count}'**
+  String sesoriTodosHistory(int count);
 
   /// No description provided for @sesoriTodoAlreadyClosed.
   ///
@@ -7942,29 +7960,11 @@ abstract class AppLocalizations {
   /// **'Done'**
   String get sesoriTodoOutcomeDone;
 
-  /// No description provided for @sesoriTodoOutcomeDoneNote.
-  ///
-  /// In en, this message translates to:
-  /// **'Done · {note}'**
-  String sesoriTodoOutcomeDoneNote(String note);
-
   /// A To-do the user rejected without a note.
   ///
   /// In en, this message translates to:
   /// **'Rejected'**
   String get sesoriTodoOutcomeRejected;
-
-  /// A To-do the user rejected, with their note.
-  ///
-  /// In en, this message translates to:
-  /// **'Rejected · {note}'**
-  String sesoriTodoOutcomeRejectedNote(String note);
-
-  /// A To-do Sesori took back, with its reason.
-  ///
-  /// In en, this message translates to:
-  /// **'Withdrawn by Sesori · {reason}'**
-  String sesoriTodoOutcomeWithdrawn(String reason);
 
   /// No description provided for @sesoriConnecting.
   ///

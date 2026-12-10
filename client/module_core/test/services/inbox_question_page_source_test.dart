@@ -237,6 +237,30 @@ void main() {
     expect(await source.lookup(), const QuestionPageLookup.missing());
   });
 
+  test("finds a settled page older than the inbox's newest slice in the older slices", () async {
+    final rejected = _entry(openedAt: 2, state: const SesoriInboxPageState.rejected(note: "No", settledAt: 3));
+    when(() => repository.loadInbox(profileId: "main")).thenAnswer(
+      (_) async => ApiResponse.success(
+        const SesoriInbox(
+          pages: [],
+          todos: [],
+          settledPageCount: 1,
+          settledTodoCount: 0,
+          olderPages: "cursor-1",
+          olderTodos: null,
+        ),
+      ),
+    );
+    when(() => repository.loadOlderPages(profileId: "main", before: "cursor-1")).thenAnswer(
+      (_) async => ApiResponse.success(const SesoriInboxSettledPages(pages: [], older: "cursor-2")),
+    );
+    when(() => repository.loadOlderPages(profileId: "main", before: "cursor-2")).thenAnswer(
+      (_) async => ApiResponse.success(SesoriInboxSettledPages(pages: [rejected], older: null)),
+    );
+
+    expect(await source.lookup(), const QuestionPageLookup.rejected(page: _page, note: "No"));
+  });
+
   test("a failed load throws, so the page can offer Try again", () async {
     when(() => repository.loadInbox(profileId: "main")).thenAnswer((_) async => ApiResponse.error(ApiError.generic()));
     await expectLater(source.lookup(), throwsA(isA<ApiError>()));

@@ -153,6 +153,11 @@ void main() {
 
   InboxLoaded loaded({List<SesoriInboxTodo> open = const [_dns], List<SesoriInboxTodo> settled = const []}) =>
       InboxLoaded(
+        settledPageCount: 0,
+        olderPages: const InboxOlder.none(),
+        settledTodoCount: 0,
+        olderTodos: const InboxOlder.none(),
+        expandedSections: const {InboxSettledSection.answeredPages, InboxSettledSection.closedTodos},
         waitingPages: const [],
         answeredPages: const [],
         openTodos: open,
@@ -170,6 +175,11 @@ void main() {
       () => cubit.state,
     ).thenReturn(
       InboxState.loaded(
+        settledPageCount: 0,
+        olderPages: const InboxOlder.none(),
+        settledTodoCount: 0,
+        olderTodos: const InboxOlder.none(),
+        expandedSections: const {InboxSettledSection.answeredPages, InboxSettledSection.closedTodos},
         waitingPages: [_refund, _compare],
         answeredPages: [_logo],
         openTodos: const [_dns],
@@ -234,6 +244,11 @@ void main() {
     );
     when(() => cubit.state).thenReturn(
       InboxState.loaded(
+        settledPageCount: 0,
+        olderPages: const InboxOlder.none(),
+        settledTodoCount: 0,
+        olderTodos: const InboxOlder.none(),
+        expandedSections: const {InboxSettledSection.answeredPages, InboxSettledSection.closedTodos},
         waitingPages: [linked],
         answeredPages: const [],
         openTodos: const [],
@@ -320,6 +335,11 @@ void main() {
     );
     when(() => cubit.state).thenReturn(
       InboxState.loaded(
+        settledPageCount: 0,
+        olderPages: const InboxOlder.none(),
+        settledTodoCount: 0,
+        olderTodos: const InboxOlder.none(),
+        expandedSections: const {InboxSettledSection.answeredPages, InboxSettledSection.closedTodos},
         waitingPages: [described, recommended],
         answeredPages: const [],
         openTodos: const [],
@@ -346,6 +366,11 @@ void main() {
   testWidgets("a failed one-tap answer says so on its card", (tester) async {
     when(() => cubit.state).thenReturn(
       InboxState.loaded(
+        settledPageCount: 0,
+        olderPages: const InboxOlder.none(),
+        settledTodoCount: 0,
+        olderTodos: const InboxOlder.none(),
+        expandedSections: const {InboxSettledSection.answeredPages, InboxSettledSection.closedTodos},
         waitingPages: [_refund],
         answeredPages: const [],
         openTodos: const [],
@@ -365,6 +390,11 @@ void main() {
   testWidgets("a one-tap answer to a page Sesori changed says why it was not sent", (tester) async {
     when(() => cubit.state).thenReturn(
       InboxState.loaded(
+        settledPageCount: 0,
+        olderPages: const InboxOlder.none(),
+        settledTodoCount: 0,
+        olderTodos: const InboxOlder.none(),
+        expandedSections: const {InboxSettledSection.answeredPages, InboxSettledSection.closedTodos},
         waitingPages: [_refund],
         answeredPages: const [],
         openTodos: const [],
@@ -404,6 +434,11 @@ void main() {
     );
     when(() => cubit.state).thenReturn(
       InboxState.loaded(
+        settledPageCount: 0,
+        olderPages: const InboxOlder.none(),
+        settledTodoCount: 0,
+        olderTodos: const InboxOlder.none(),
+        expandedSections: const {InboxSettledSection.answeredPages, InboxSettledSection.closedTodos},
         waitingPages: [updated, _compare],
         answeredPages: [rejected, quiet, withdrawn],
         openTodos: const [],
@@ -418,9 +453,74 @@ void main() {
     );
 
     expect(find.textContaining("Updated"), findsOneWidget);
-    expect(find.text("Rejected · Not now"), findsOneWidget);
-    expect(find.text("Rejected"), findsOneWidget);
-    expect(find.text("Withdrawn by Sesori · Answered in chat"), findsOneWidget);
+    expect(find.text("Answered · 3"), findsOneWidget, reason: "the rows loaded count when the total lags behind");
+    expect(find.text("Rejected"), findsNWidgets(2));
+    expect(find.text("Not now"), findsOneWidget);
+    expect(find.text("Withdrawn by Sesori"), findsOneWidget);
+    expect(find.text("Answered in chat"), findsOneWidget);
+  });
+
+  testWidgets("Answered folds its rows under its count, and Show unfolds it", (tester) async {
+    when(() => cubit.state).thenReturn(
+      InboxState.loaded(
+        waitingPages: [_refund],
+        answeredPages: [_logo],
+        settledPageCount: 12,
+        olderPages: const InboxOlder.available(cursor: "older"),
+        openTodos: const [],
+        settledTodos: const [],
+        settledTodoCount: 0,
+        olderTodos: const InboxOlder.none(),
+        expandedSections: const {},
+        quickAnswers: const {},
+        todoOutcomes: const {},
+      ),
+    );
+    await pump(
+      tester,
+      child: SesoriQuestionsView(onOpenPage: ({required page}) {}, openExternalLink: _noLinks, showsHeading: true),
+    );
+
+    expect(find.text("Answered · 12"), findsOneWidget);
+    expect(find.byKey(const Key("sesori-answered-logo")), findsNothing);
+    expect(find.byKey(const Key("sesori-show-older-answeredPages")), findsNothing);
+
+    await tester.tap(find.text("Show"));
+    verify(() => cubit.setExpanded(section: InboxSettledSection.answeredPages, expanded: true)).called(1);
+  });
+
+  testWidgets("an unfolded list that continues offers Show older, and Try again after a failure", (tester) async {
+    InboxState withOlder({required InboxOlder older}) => InboxState.loaded(
+      waitingPages: const [],
+      answeredPages: [_logo],
+      settledPageCount: 12,
+      olderPages: older,
+      openTodos: const [],
+      settledTodos: const [],
+      settledTodoCount: 0,
+      olderTodos: const InboxOlder.none(),
+      expandedSections: const {InboxSettledSection.answeredPages},
+      quickAnswers: const {},
+      todoOutcomes: const {},
+    );
+    Widget view() =>
+        SesoriQuestionsView(onOpenPage: ({required page}) {}, openExternalLink: _noLinks, showsHeading: true);
+    when(() => cubit.showOlder(section: InboxSettledSection.answeredPages)).thenAnswer((_) async {});
+    when(() => cubit.state).thenReturn(withOlder(older: const InboxOlder.available(cursor: "older")));
+    await pump(tester, child: view());
+
+    expect(find.byKey(const Key("sesori-answered-logo")), findsOneWidget);
+    expect(find.text("Hide"), findsOneWidget);
+    await tester.tap(find.text("Show older"));
+    verify(() => cubit.showOlder(section: InboxSettledSection.answeredPages)).called(1);
+
+    when(() => cubit.state).thenReturn(withOlder(older: const InboxOlder.failed(cursor: "older")));
+    await pump(tester, child: view());
+    expect(find.text("Couldn't load older ones. Try again"), findsOneWidget);
+
+    when(() => cubit.state).thenReturn(withOlder(older: const InboxOlder.none()));
+    await pump(tester, child: view());
+    expect(find.byKey(const Key("sesori-show-older-answeredPages")), findsNothing);
   });
 
   testWidgets("a host whose tab strip names the tab leaves the heading out", (tester) async {
@@ -448,6 +548,11 @@ void main() {
     );
     when(() => cubit.state).thenReturn(
       InboxState.loaded(
+        settledPageCount: 0,
+        olderPages: const InboxOlder.none(),
+        settledTodoCount: 0,
+        olderTodos: const InboxOlder.none(),
+        expandedSections: const {InboxSettledSection.answeredPages, InboxSettledSection.closedTodos},
         waitingPages: const [],
         answeredPages: const [],
         openTodos: [_dns, asked, unsummarised],
@@ -473,7 +578,11 @@ void main() {
 
     expect(find.text("3 open"), findsOneWidget);
     expect(find.text("Add a DNS record: blog CNAME"), findsNWidgets(5));
-    expect(find.text("Open Cloudflare"), findsNWidgets(3), reason: "the details' first line stands in for a summary");
+    expect(
+      find.text("Open Cloudflare"),
+      findsOneWidget,
+      reason: "the details' first line stands in for a summary, and closed rows leave it out",
+    );
     expect(find.text("Turn on billing"), findsOneWidget);
     expect(find.text("Open the registrar for blog CNAME"), findsOneWidget, reason: "as plain text");
     expect(find.text("Open the console"), findsNothing, reason: "the list leaves the details out");
@@ -481,9 +590,11 @@ void main() {
     expect(find.text("Updated"), findsNothing, reason: "a To-do back with Sesori shows only Refining");
     expect(find.text("for SEO"), findsNWidgets(3));
     expect(find.byKey(const Key("sesori-todo-done-dns")), findsNothing, reason: "the list has no actions");
-    expect(find.text("Closed"), findsOneWidget);
-    expect(find.text("Withdrawn by Sesori · Not needed"), findsOneWidget);
-    expect(find.text("Rejected · No card"), findsOneWidget);
+    expect(find.text("Closed · 2"), findsOneWidget);
+    expect(find.text("Withdrawn by Sesori"), findsOneWidget);
+    expect(find.text("Not needed"), findsOneWidget);
+    expect(find.text("Rejected"), findsOneWidget);
+    expect(find.text("No card"), findsOneWidget);
 
     await tester.tap(find.byKey(const Key("sesori-todo-asked")));
     await tester.tap(find.byKey(const Key("sesori-todo-gone")));
@@ -503,6 +614,11 @@ void main() {
     );
     when(() => cubit.state).thenReturn(
       InboxState.loaded(
+        settledPageCount: 0,
+        olderPages: const InboxOlder.none(),
+        settledTodoCount: 0,
+        olderTodos: const InboxOlder.none(),
+        expandedSections: const {InboxSettledSection.answeredPages, InboxSettledSection.closedTodos},
         waitingPages: const [],
         answeredPages: const [],
         openTodos: [answered],
@@ -532,6 +648,11 @@ void main() {
     final withdrawn = _dns.copyWith(state: const SesoriInboxTodoState.withdrawn(reason: "Replaced", settledAt: 5));
     when(() => cubit.state).thenReturn(
       InboxState.loaded(
+        settledPageCount: 0,
+        olderPages: const InboxOlder.none(),
+        settledTodoCount: 0,
+        olderTodos: const InboxOlder.none(),
+        expandedSections: const {InboxSettledSection.answeredPages, InboxSettledSection.closedTodos},
         waitingPages: const [],
         answeredPages: const [],
         openTodos: const [],
