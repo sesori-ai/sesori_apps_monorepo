@@ -1,6 +1,7 @@
 import "package:sesori_shared/sesori_shared.dart";
 
 import "../services/inbox_service.dart";
+import "inbox_settled_limit.dart";
 import "request_handler.dart";
 
 /// Handles `GET /inbox?profile=<id>&settledLimit=<n>`: the question pages and
@@ -25,16 +26,4 @@ class GetInboxHandler({required final InboxService _inbox}) extends RequestHandl
       body: await _inbox.inbox(profileId: profileId, settledLimit: settledLimit),
     );
   }
-}
-
-const String inboxLimitError = "Bad Request: limit must be between 1 and ${InboxService.maxSettledLimit}";
-
-/// A settled-item limit from a query parameter: [InboxService.maxSettledLimit]
-/// when it is omitted, null when it is not a number from 1 to that maximum.
-int? parseInboxSettledLimit({required String? raw}) {
-  if (raw == null) return InboxService.maxSettledLimit;
-  return switch (int.tryParse(raw)) {
-    final limit? when limit >= 1 && limit <= InboxService.maxSettledLimit => limit,
-    _ => null,
-  };
 }

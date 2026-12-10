@@ -2,7 +2,7 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../repositories/models/inbox_settled_cursor.dart";
 import "../services/inbox_service.dart";
-import "get_inbox_handler.dart";
+import "inbox_settled_limit.dart";
 import "request_handler.dart";
 
 /// A `GET ...?profile=<id>&before=<cursor>&limit=<n>` route for one kind of
