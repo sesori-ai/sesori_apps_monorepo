@@ -3,7 +3,17 @@ import "dart:math";
 
 import "package:clock/clock.dart";
 import "package:sesori_shared/sesori_shared.dart"
-    show PageAnswer, PageSection, PendingPage, SesoriInboxPriority, jsonDecodeMap;
+    show
+        PageAnswer,
+        PageChoiceAnswer,
+        PageChoicesAnswer,
+        PageMultipleChoice,
+        PageSection,
+        PageSingleChoice,
+        PageTextAnswer,
+        PendingPage,
+        SesoriInboxPriority,
+        jsonDecodeMap;
 
 import "../api/database/daos/sesori_question_page_dao.dart";
 import "../api/database/database.dart";
@@ -59,15 +69,79 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
     return row == null ? null : _fromRow(row: row);
   }
 
-  /// [profileId]'s waiting pages, oldest first.
-  Future<List<QuestionPage>> pending({required String profileId}) async {
-    return [for (final row in await _dao.listPending(profileId: profileId)) _fromRow(row: row)];
+  /// [profileId]'s waiting pages that mention [query] (see [_mentions]), or
+  /// all of them when it is null, oldest first.
+  Future<List<QuestionPage>> pending({required String profileId, required String? query}) async {
+    final needle = query?.toLowerCase();
+    return [
+      for (final row in await _dao.listPending(profileId: profileId))
+        if (_fromRow(row: row) case final page when needle == null || _mentions(page: page, needle: needle)) page,
+    ];
   }
 
-  /// [profileId]'s [limit] most recently settled pages, or all of them when
-  /// [limit] is null, newest first.
-  Future<List<QuestionPage>> settled({required String profileId, required int? limit}) async {
+  /// [profileId]'s [limit] most recently settled pages, newest first.
+  Future<List<QuestionPage>> settled({required String profileId, required int limit}) async {
     return [for (final row in await _dao.listSettled(profileId: profileId, limit: limit)) _fromRow(row: row)];
+  }
+
+  /// [profileId]'s [limit] most recently settled pages that mention [query]
+  /// (see [_mentions]), or of all its settled pages when it is null, newest
+  /// first, with how many there are in all.
+  Future<QuestionPageMatches> settledMatching({
+    required String profileId,
+    required String? query,
+    required int limit,
+  }) async {
+    if (query == null) {
+      final (pages, total) = await (
+        settled(profileId: profileId, limit: limit),
+        _dao.countSettled(profileId: profileId),
+      ).wait;
+      return (pages: pages, total: total);
+    }
+    final needle = query.toLowerCase();
+    final matches = [
+      for (final row in await _dao.listSettled(profileId: profileId, limit: null))
+        if (_fromRow(row: row) case final page when _mentions(page: page, needle: needle)) page,
+    ];
+    return (pages: matches.take(limit).toList(), total: matches.length);
+  }
+
+  /// Whether [page]'s title, question titles, chosen option labels, text
+  /// answers, notes or withdraw reason contain [needle], which is lower case.
+  static bool _mentions({required QuestionPage page, required String needle}) {
+    final questions = [
+      for (final section in page.page.sections) ...section.questions,
+    ];
+    final outcome = switch (page.state) {
+      QuestionPageAnswered(:final answers) => [
+        for (final answer in answers.answers) ...[
+          ?answer.note,
+          for (final question in questions.where((question) => question.id == answer.questionId))
+            ...switch ((question.kind, answer.value)) {
+              (PageSingleChoice(:final options), PageChoiceAnswer(:final optionId)) => [
+                for (final option in options)
+                  if (option.id == optionId) option.label,
+              ],
+              (PageMultipleChoice(:final options), PageChoicesAnswer(:final optionIds)) => [
+                for (final option in options)
+                  if (optionIds.contains(option.id)) option.label,
+              ],
+              (_, PageTextAnswer(:final text)) => [text],
+              _ => const <String>[],
+            },
+        ],
+        ?answers.note,
+      ],
+      QuestionPageRejected(:final note) => [?note],
+      QuestionPageWithdrawn(:final reason) => [reason],
+      QuestionPagePending() => const <String>[],
+    };
+    return [
+      page.page.title,
+      for (final question in questions) question.title,
+      ...outcome,
+    ].any((text) => text.toLowerCase().contains(needle));
   }
 
   Future<int> countPending({required String profileId}) => _dao.countPending(profileId: profileId);

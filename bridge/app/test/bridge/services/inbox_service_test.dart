@@ -538,7 +538,7 @@ void main() {
 
     final page = (await service.inbox(profileId: seo.profileId)).pages.single;
     expect(page.state, isA<SesoriInboxPageWithdrawn>().having((s) => s.reason, "reason", "Answered in chat"));
-    expect(await service.pendingPages(caller: _orchestrator), isEmpty);
+    expect(await service.pendingPages(caller: _orchestrator, query: null), isEmpty);
     expect(
       await service.submitPage(pageId: pageId, revision: 0, answers: const [], note: null),
       const PageSubmitResult.alreadySettled(),
@@ -646,7 +646,7 @@ void main() {
       "for_agent": seo.id,
     });
     expect(filed, isA<SesoriToolSuccess>(), reason: filed.text);
-    final pageId = (await service.pendingPages(caller: _orchestrator)).single.page.id;
+    final pageId = (await service.pendingPages(caller: _orchestrator, query: null)).single.page.id;
     expect(
       (await call("list_question_pages", {})).text,
       contains("$pageId: “Launch”, urgent, 1 questions, not opened"),
@@ -755,10 +755,42 @@ void main() {
     expect(await list({"status": "settled", "query": "wrong PROJECT"}), contains(rejected));
     expect(await list({"query": "question q1"}), startsWith("- $waiting:"));
     expect(await list({"status": "settled", "query": "mysql"}), "No settled question page matching “mysql”.");
+    // The status words, dates and ids the result adds are not searched.
+    expect(await list({"status": "settled", "query": "rejected"}), "No settled question page matching “rejected”.");
+    expect(await list({"status": "settled", "query": "2026-12"}), "No settled question page matching “2026-12”.");
     await expectLater(
       group.call(tool: "list_question_pages", caller: _orchestrator, arguments: {"status": "answered"}),
       throwsA(isA<InvalidToolArguments>()),
     );
+
+    PageOptionDraft option(String id, String label) =>
+        PageOptionDraft(id: id, label: label, description: null, image: null, recommended: false);
+    final chosen = await filePage(
+      questions: [
+        PageQuestionDraft(
+          id: "db",
+          title: "Database",
+          body: null,
+          images: const [],
+          kind: PageSingleChoiceDraft(options: [option("pg", "Postgres"), option("my", "MySQL")]),
+          isRequired: false,
+        ),
+      ],
+    );
+    await service.submitPage(
+      pageId: chosen,
+      revision: 0,
+      answers: const [
+        PageAnswer(
+          questionId: "db",
+          value: PageAnswerValue.choice(optionId: "my"),
+          note: null,
+        ),
+      ],
+      note: null,
+    );
+    expect(await list({"status": "settled", "query": "mysql"}), contains("  - db “Database”: my “MySQL”"));
+    expect(await list({"status": "settled", "query": "postgres"}), isNot(contains(chosen)));
 
     for (var i = 0; i < InboxToolGroup.maxListedSettledPages; i++) {
       await service.rejectPage(
@@ -767,7 +799,7 @@ void main() {
       );
     }
     final capped = await list({"status": "settled"});
-    expect(capped, contains("(the newest 20 of 23; search with query to find older ones)"));
+    expect(capped, contains("(the newest 20 of 24; search with query to find older ones)"));
     expect(capped, isNot(contains(answered)));
     expect(capped.split("\n").where((line) => line.startsWith("- ")), hasLength(20));
     expect(await list({"status": "settled", "query": "Postgres"}), contains(answered));

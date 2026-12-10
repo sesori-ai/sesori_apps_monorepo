@@ -86,4 +86,8 @@ enum QuestionPageExtension() {
 
 /// What replacing a page's content did: the [page] now, and the [replaced]
 /// sections it showed before, whose images nothing shows any more.
+/// The newest settled [pages] that matched a search, and how many matched
+/// in all.
+typedef QuestionPageMatches = ({List<QuestionPage> pages, int total});
+
 typedef QuestionPageReplacement = ({QuestionPage page, List<PageSection> replaced});

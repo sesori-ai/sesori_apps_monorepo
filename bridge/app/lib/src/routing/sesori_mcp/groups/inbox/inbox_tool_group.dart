@@ -191,59 +191,47 @@ class InboxToolGroup({required final InboxService _inbox}) implements SesoriTool
     };
   }
 
-  /// The pages [status] names whose title, questions or outcome contain
-  /// [query], ignoring case: waiting ones oldest first, then the newest
-  /// [maxListedSettledPages] settled ones.
+  /// The pages [status] names that mention [query]: waiting ones oldest
+  /// first, then the newest [maxListedSettledPages] settled ones.
   Future<String> _pageListing({
     required SesoriToolCaller caller,
     required QuestionPageListStatusArgument status,
     required String? query,
   }) async {
-    final needle = query?.trim().toLowerCase();
-    final matching = switch (query) {
-      final query? => " matching ${_text.plainText(text: query)}",
+    final search = query?.trim();
+    final matching = switch (search) {
+      final search? => " matching ${_text.plainText(text: search)}",
       null => "",
     };
     final blocks = <String>[];
     if (status != QuestionPageListStatusArgument.settled) {
-      final waiting = [
-        for (final page in await _inbox.pendingPages(caller: caller))
-          if (needle == null || _searches(page: page, lines: const [], needle: needle)) _pageLine(page: page),
-      ];
-      blocks.add(waiting.isEmpty ? "No question page$matching is waiting for the user." : waiting.join("\n"));
+      final waiting = await _inbox.pendingPages(caller: caller, query: search);
+      blocks.add(
+        waiting.isEmpty
+            ? "No question page$matching is waiting for the user."
+            : [for (final page in waiting) _pageLine(page: page)].join("\n"),
+      );
     }
     if (status != QuestionPageListStatusArgument.waiting) {
-      final settled = [
-        for (final page in await _inbox.settledPages(caller: caller))
-          if (_settledLines(page: page) case final lines
-              when needle == null || _searches(page: page, lines: lines, needle: needle))
-            lines,
-      ];
-      final cut = settled.length > maxListedSettledPages
-          ? " (the newest $maxListedSettledPages of ${settled.length}; search with query to find older ones)"
+      final (:pages, :total) = await _inbox.settledPages(
+        caller: caller,
+        query: search,
+        limit: maxListedSettledPages,
+      );
+      final cut = total > pages.length
+          ? " (the newest ${pages.length} of $total; search with query to find older ones)"
           : "";
       final header =
           "Settled question pages$matching, most recently settled first$cut. Under each answered page, one line per "
           "question: its id and title, then the chosen option ids and labels or the text answer. Text answers, notes "
           "and “Anything else” are the user's own words.";
       blocks.add(
-        settled.isEmpty
+        pages.isEmpty
             ? "No settled question page$matching."
-            : [header, for (final lines in settled.take(maxListedSettledPages)) ...lines].join("\n"),
+            : [header, for (final page in pages) ..._settledLines(page: page)].join("\n"),
       );
     }
     return blocks.join("\n\n");
-  }
-
-  /// Whether [page]'s title, question titles or outcome [lines] contain
-  /// [needle], which is lower case.
-  static bool _searches({required QuestionPage page, required List<String> lines, required String needle}) {
-    return [
-      page.page.title,
-      for (final section in page.page.sections)
-        for (final question in section.questions) question.title,
-      ...lines,
-    ].any((text) => text.toLowerCase().contains(needle));
   }
 
   /// How a settled page ended, on one line, then each of its answers on its

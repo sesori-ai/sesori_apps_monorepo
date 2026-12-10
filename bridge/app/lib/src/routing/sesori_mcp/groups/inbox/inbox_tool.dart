@@ -50,7 +50,7 @@ enum InboxTool({
         "whether the user has opened each. With status settled or all, also the pages the user answered or "
         "rejected or you withdrew, most recently settled first, up to 20, with each page's answers: the chosen "
         "options, text answers and notes. Before asking the user something, search their earlier answers with "
-        "query so you don't ask a decision they already made. Sesori only.",
+        "status all and a query so you don't ask a decision they already made. Sesori only.",
     inputSchema: {
       "type": "object",
       "properties": {
@@ -62,8 +62,8 @@ enum InboxTool({
         "query": {
           "type": "string",
           "description":
-              "Lists only pages whose title, questions or answers contain this text, ignoring case. Leave it out "
-              "to list them all.",
+              "Lists only pages whose title, questions, chosen options, text answers, notes or withdraw reason "
+              "contain this text, ignoring case. Leave it out to list them all.",
         },
       },
       "additionalProperties": false,

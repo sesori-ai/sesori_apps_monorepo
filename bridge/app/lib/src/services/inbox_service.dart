@@ -178,17 +178,23 @@ class InboxService({
     return InboxPageWritten(page: page);
   }
 
-  /// The calling orchestrator's waiting pages, oldest first.
-  Future<List<QuestionPage>> pendingPages({required SesoriToolCaller caller}) async {
+  /// The calling orchestrator's waiting pages that mention [query], or all of
+  /// them when it is null, oldest first.
+  Future<List<QuestionPage>> pendingPages({required SesoriToolCaller caller, required String? query}) async {
     final orchestrator = await _orchestrator(caller: caller);
-    return await _pages.pending(profileId: orchestrator.profileId);
+    return await _pages.pending(profileId: orchestrator.profileId, query: query);
   }
 
-  /// All the calling orchestrator's settled pages, most recently settled
-  /// first.
-  Future<List<QuestionPage>> settledPages({required SesoriToolCaller caller}) async {
+  /// The calling orchestrator's [limit] most recently settled pages that
+  /// mention [query], or of all of them when it is null, with how many there
+  /// are in all.
+  Future<QuestionPageMatches> settledPages({
+    required SesoriToolCaller caller,
+    required String? query,
+    required int limit,
+  }) async {
     final orchestrator = await _orchestrator(caller: caller);
-    return await _pages.settled(profileId: orchestrator.profileId, limit: null);
+    return await _pages.settledMatching(profileId: orchestrator.profileId, query: query, limit: limit);
   }
 
   /// Adds [sections] to the calling orchestrator's page [pageId], refused
@@ -401,7 +407,7 @@ class InboxService({
   /// ones.
   Future<SesoriInbox> inbox({required String profileId}) async {
     final (pending, answered, open, settled, members) = await (
-      _pages.pending(profileId: profileId),
+      _pages.pending(profileId: profileId, query: null),
       _pages.settled(profileId: profileId, limit: settledLimit),
       _todos.open(profileId: profileId),
       _todos.settled(profileId: profileId, limit: settledLimit),

@@ -64,6 +64,19 @@ class SesoriQuestionPageDao({required AppDatabase database})
     await statement.write(SesoriQuestionPagesTableCompanion(notifiedAt: Value(notifiedAt)));
   }
 
+  Future<int> countSettled({required String profileId}) async {
+    final count = sesoriQuestionPagesTable.id.count();
+    final query = selectOnly(sesoriQuestionPagesTable)
+      ..addColumns([count])
+      ..where(
+        sesoriQuestionPagesTable.profileId.equals(profileId) &
+            sesoriQuestionPagesTable.status.equalsValue(SesoriQuestionPageStatus.pending).not(),
+      );
+    final row = await query.getSingle();
+    final value = row.read(count);
+    return value ?? 0;
+  }
+
   Future<int> countPending({required String profileId}) async {
     final count = sesoriQuestionPagesTable.id.count();
     final query = selectOnly(sesoriQuestionPagesTable)
