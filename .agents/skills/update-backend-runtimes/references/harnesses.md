@@ -545,14 +545,16 @@ concrete problem can justify a documented temporary hold with a resolution path.
   `tokensBefore`): `willRetry` means OMP re-sends the overflowed turn after a
   successful compaction, so it is ignored, and a failed method's fallback is a new
   start/end pair. If OMP starts signalling manual `/compact` or carries a summary,
-  freed count or attempt id, extend the mapping and the capability row.
-  19.4.10 adds `_omp/retry/start` (`attempt`, `maxAttempts`, `delayMs`,
-  `errorMessage`) and `_omp/retry/end` (`attempt`, `success`, `finalError`);
-  the plugin ignores them through the shared unknown-extension path. From
+  freed count or attempt id, extend the mapping and the capability row. From
   19.0.0 `/handoff` is `/compact handoff` (still inline over ACP, which sets no
   `runCommandInBackground`), and the cache warmer's default `auto` strategy can
   commit a bridge compaction mid-turn during a long tool call, through the same
   automatic start/end pair.
+- **Retry notices:** 19.4.10 adds `_omp/retry/start` (`attempt`,
+  `maxAttempts`, `delayMs`, `errorMessage`) and `_omp/retry/end` (`attempt`,
+  `success`, `finalError`), sent from `acp-agent.ts` around a provider retry.
+  The plugin ignores them through the shared unknown-extension path. Re-check
+  both payloads on each bump.
 - **Tool titles:** ACP tool titles prefer the model's intent field. From 19.0.0
   intent tracing is off by default outside the interactive TUI, so titles fall
   back to `<tool>: <subject>`. `OmpBinary.launchSpec` sets `PI_INTENT_TRACING=1`,
