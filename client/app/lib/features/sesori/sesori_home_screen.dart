@@ -445,9 +445,12 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
         children: [
           Positioned.fill(
             // The header is measured after its first frame; until then the tabs
-            // stay hidden rather than show under it and jump down.
-            child: Opacity(
-              opacity: _headerHeight > 0 ? 1 : 0,
+            // stay hidden and inert rather than show under it and jump down.
+            child: Visibility(
+              visible: _headerHeight > 0,
+              maintainState: true,
+              maintainAnimation: true,
+              maintainSize: true,
               child: MediaQuery(
                 data: tabsMedia,
                 child: Stack(
