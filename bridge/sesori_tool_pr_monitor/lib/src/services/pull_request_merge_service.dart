@@ -35,6 +35,9 @@ class PullRequestMergeService({
     required PullRequestMergeState state,
   }) async {
     var current = activity ? _afterActivity(state: state) : state;
+    // A new head ends an unmark's hold for good, even if the branch later
+    // returns to the held commit.
+    if (current.heldAtHead case final held? when held != next.headSha) current = current.copyWith(heldAtHead: null);
     if (next.state != PullRequestState.open) {
       return _step(
         snapshot: next,

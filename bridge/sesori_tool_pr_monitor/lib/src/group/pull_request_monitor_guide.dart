@@ -115,15 +115,16 @@ Sesori marks a PR ready by itself when CI passes or there is none, the PR is def
 from your account or a reply login follows the latest feedback, and every required reviewer approved the head commit.
 Required reviewers come from `configure_pr_monitor` (by default none) or the watch's own
 `required_reviewers`; a new push needs a new approval. It ignores the unresolved-thread count, stale change requests,
-other pending reviewers, draft state and the checks `configure_pr_monitor` lists as ignored (by default `cla`). A new commit, a new relevant comment or review, a CI regression or a conflict
-withdraws readiness; resolving a thread does not. While a report says "waiting for <login> approval", don't call
+other pending reviewers, draft state and the checks `configure_pr_monitor` lists as ignored (by default `cla`). A
+new commit, a new relevant comment or review, a CI regression or a conflict withdraws readiness; resolving a thread
+does not. While a report says "waiting for <login> approval", don't call
 `mark_pr_ready` on your own: the review arrives by itself. Call it only when the user asks to go ahead without it.
 
 `mark_pr_ready` accepts everything the watch has seen so far and adds the label; only later activity withdraws it.
 Claim the handoff only after it confirms success. With auto-merge on it also makes one squash merge pinned to the
 current head, whose commit message is only the PR title. Never run your own merge after "Auto-merge succeeded".
-`unmark_pr_ready` removes the label now and holds automatic readiness off until a new commit is pushed or you call
-`mark_pr_ready`.
+`unmark_pr_ready` removes the label now and holds automatic readiness off until a new commit is pushed, you call
+`mark_pr_ready`, or the bridge restarts.
 
 ## 6. Don't acknowledge an acknowledgement
 

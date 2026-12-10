@@ -1177,6 +1177,27 @@ void main() {
       expect(h.host.sent.last.guidance, contains("- Ready: YES"));
     });
 
+    test("an unmark holds the head GitHub shows now, even one pushed since the last poll", () async {
+      await h.watch(sessionId: "s1");
+      h.snapshots.enqueue(passing.copyWith(headSha: "head-2"));
+      await h.service.setReady(sessionId: "s1", target: target, ready: false);
+      await h.poll();
+      await h.poll(after: const Duration(minutes: 2));
+      expect(h.actions.calls, ["remove label"]);
+    });
+
+    test("a hold ends at the first new head, even when the branch returns to the held commit", () async {
+      await h.watch(sessionId: "s1");
+      await h.service.setReady(sessionId: "s1", target: target, ready: false);
+      h.snapshots
+        ..enqueue(passing.copyWith(headSha: "head-2"))
+        ..enqueue(passing);
+      await h.poll();
+      await h.poll();
+      await h.poll(after: const Duration(minutes: 2));
+      expect(h.actions.calls, ["remove label", "add label"]);
+    });
+
     test("mark_pr_ready ends the hold an unmark started", () async {
       await h.watch(sessionId: "s1");
       await h.service.setReady(sessionId: "s1", target: target, ready: false);
