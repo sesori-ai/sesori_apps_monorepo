@@ -1117,7 +1117,7 @@ abstract class AppLocalizations {
   /// Plain statement of what YOLO mode does, under its Settings toggle and in the session page's YOLO explanation.
   ///
   /// In en, this message translates to:
-  /// **'Approves tool permissions in sessions started outside Sesori, unless a session is set to ask. Sesori and its agents never wait for permission.'**
+  /// **'Approves tool permissions in sessions started outside Sesori, unless a session is set to ask. Sesori and its agents automatically approve tool permissions regardless of this setting.'**
   String get settingsYoloDescription;
 
   /// No description provided for @settingsYoloUnsupported.

@@ -29,9 +29,10 @@ class PermissionAutoApprovalService({
   bool isAlwaysYolo({required String sessionId}) => _sesoriAgents.isPivotSession(sessionId: sessionId);
 
   /// Whether [sessionId]'s permission requests are approved automatically:
-  /// always for an orchestrator or agent; otherwise the session's own
-  /// override, or its nearest ancestor's, when one is set; otherwise the
-  /// bridge-wide YOLO setting.
+  /// always for an orchestrator or agent, and for a child of one with no
+  /// override of its own, which inherits YOLO through the ancestor walk;
+  /// otherwise the session's own override, or its nearest ancestor's, when
+  /// one is set; otherwise the bridge-wide YOLO setting.
   Future<bool> isYolo({required String sessionId}) async {
     if (isAlwaysYolo(sessionId: sessionId)) return true;
     return switch (await _sessionRepository.resolveApprovalOverride(sessionId: sessionId, alwaysYolo: isAlwaysYolo)) {

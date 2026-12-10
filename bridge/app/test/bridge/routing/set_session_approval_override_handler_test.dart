@@ -76,7 +76,7 @@ void main() {
       );
 
       expect(response.status, 409);
-      expect(response.body, contains("Sesori and its agents always run without asking"));
+      expect(response.body, contains("Sesori and its agents automatically approve tool permissions"));
     });
   });
 }
