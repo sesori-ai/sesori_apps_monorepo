@@ -13,6 +13,7 @@ import "../repositories/models/skill_share_undo.dart";
 import "../repositories/open_sesori_profile_store.dart";
 import "../repositories/sesori_repository.dart";
 import "models/sesori_computer_state.dart";
+import "models/sesori_profile_add.dart";
 
 /// Owns Sesori on the computer the app works on: whether its bridge is new
 /// enough, its profiles, and which profile is open there.
@@ -33,15 +34,16 @@ class SesoriProfileService({
   final BehaviorSubject<SesoriProfileSelection?> _selection = BehaviorSubject.seeded(null);
   late final StreamSubscription<ConnectionStatus> _statusSubscription;
 
-  final StreamController<SesoriProfileSummary> _keptAdds = StreamController.broadcast();
+  final StreamController<SesoriKeptProfileAdd> _keptAdds = StreamController.broadcast();
 
   /// The profile chosen on each computer in this run, by bridge id.
   final Map<String, String> _chosenProfileIds = {};
 
-  /// The latest add whose answer has not shown the new profile yet: the
-  /// connection may drop after the bridge stored it, and only a later load
+  /// The latest add, until it succeeds, a load after its failure does not
+  /// list it, a newer add replaces it, or its screen closes. The connection
+  /// may drop after the bridge stored the profile, and only a later load
   /// lists it.
-  _PendingProfileAdd? _pendingAdd;
+  _ProfileAdd? _add;
 
   /// Bumped by every connection change and setup answer, so an answer that a
   /// newer one superseded, on the same computer or another, is dropped.
@@ -61,8 +63,8 @@ class SesoriProfileService({
 
   /// Each profile an add left on the bridge without answering with it, such
   /// as when the connection dropped first, once a later load lists it and
-  /// opens it.
-  Stream<SesoriProfileSummary> get keptProfileAdds => _keptAdds.stream;
+  /// opens it, with the attempt it belongs to.
+  Stream<SesoriKeptProfileAdd> get keptProfileAdds => _keptAdds.stream;
 
   /// Loads Sesori again from the connected computer, e.g. to retry a failed
   /// load. Does nothing while no Sesori-capable computer is connected.
@@ -105,44 +107,69 @@ class SesoriProfileService({
   Future<SkillShareUndo> unshareSkill({required String profileId, required String skillId}) =>
       _repository.unshareSkill(profileId: profileId, skillId: skillId);
 
-  /// Adds the empty profile [profileName] to the current computer, with its
-  /// own orchestrator on the harness [pluginId]. The new profile opens on
+  /// Adds the empty profile of [attempt] to the current computer, with its
+  /// own orchestrator on the harness it names. The new profile opens on
   /// success, and also after a failure that left it stored on the bridge; any
   /// other refusal or failure is returned for the caller to show.
   ///
-  /// A failed add stays pending: when a later load, such as the one after a
-  /// reconnect, lists the profile the bridge kept, that profile opens and
-  /// [keptProfileAdds] reports it. Adding the same name on the same harness
-  /// again first reloads, and answers with the kept profile instead of adding
-  /// a second one.
-  Future<ApiResponse<SesoriProfileSummary>> addProfile({required String profileName, required String pluginId}) async {
+  /// A failed add stays pending until a load that starts after the failure
+  /// answers it: when that load, such as the one after a reconnect, lists the
+  /// profile the bridge kept, the profile opens and [keptProfileAdds] reports
+  /// it; when it does not, the add is forgotten. Adding the same name on the
+  /// same harness again meanwhile, or once it is kept, first reloads and
+  /// answers with the kept profile instead of adding a second one.
+  Future<ApiResponse<SesoriProfileSummary>> addProfile({required SesoriProfileAddAttempt attempt}) async {
     final bridgeId = _connectionService.currentStatus.targetBridgeId;
-    final name = profileName.trim();
-    final retried = _pendingAdd;
-    final _PendingProfileAdd pending;
-    if (retried != null && retried.isFor(bridgeId: bridgeId, name: name, pluginId: pluginId)) {
-      await refresh();
-      if (retried.kept case final kept?) return ApiResponse.success(kept);
-      pending = retried;
-    } else {
-      final before = _computer.value;
-      pending = _PendingProfileAdd(
-        bridgeId: bridgeId,
-        name: name,
-        pluginId: pluginId,
-        knownIds: switch (before) {
-          SesoriComputerReady(:final sesori) when before.bridgeId == bridgeId => {
-            for (final profile in sesori.profiles) profile.id,
-          },
-          _ => const {},
-        },
-      );
-      _pendingAdd = pending;
+    final name = attempt.profileName.trim();
+    final pluginId = attempt.pluginId;
+    final earlier = _add;
+    if (earlier != null && earlier.isFor(bridgeId: bridgeId, name: name, pluginId: pluginId)) {
+      // The earlier add's profile now belongs to this newer pick.
+      earlier.attempt = attempt;
+      if (earlier.kept == null) await refresh();
+      if (earlier.kept case final kept?) {
+        await select(profileId: kept.id);
+        return ApiResponse.success(kept);
+      }
+      // Only a load of this computer that succeeds after the failure, and
+      // does not list the profile, forgets the add. Until then the bridge
+      // may hold it, so adding it again could make a second one.
+      if (identical(_add, earlier)) {
+        logw("Not adding profile on $pluginId again: whether the bridge kept the earlier add is not known yet");
+        return ApiResponse.error(ApiError.generic());
+      }
+      // The reload may have run while the app switched computers; the add
+      // was meant for the one it started on.
+      if (_connectionService.currentStatus.targetBridgeId != bridgeId) {
+        logw("Not adding profile on $pluginId: the app switched computers during the retry");
+        return ApiResponse.error(ApiError.generic());
+      }
     }
-    final response = await _repository.addProfile(profileName: profileName, pluginId: pluginId);
-    if (response is SuccessResponse<SesoriProfileSummary> && identical(_pendingAdd, pending)) _pendingAdd = null;
+    final before = _computer.value;
+    final add = _ProfileAdd(
+      attempt: attempt,
+      bridgeId: bridgeId,
+      name: name,
+      pluginId: pluginId,
+      knownIds: switch (before) {
+        SesoriComputerReady(:final sesori) when before.bridgeId == bridgeId => {
+          for (final profile in sesori.profiles) profile.id,
+        },
+        _ => const {},
+      },
+    );
+    _add = add;
+    final response = await _repository.addProfile(profileName: attempt.profileName, pluginId: pluginId);
     final current = _computer.value;
     final stillThere = current is SesoriComputerReady && current.bridgeId == bridgeId;
+    switch (response) {
+      case SuccessResponse():
+        if (identical(_add, add)) _add = null;
+      case ErrorResponse():
+        // Only a load that starts from here on can tell whether the bridge
+        // kept the profile.
+        add.failedAt = _generation;
+    }
     switch (response) {
       case SuccessResponse(:final data) when stillThere:
         // A load still in flight predates the new profile, so it is dropped.
@@ -157,20 +184,31 @@ class SesoriProfileService({
           ),
         );
         await _openProfileStore.write(bridgeId: current.bridgeId, profileId: data.id);
-      case SuccessResponse():
-        break;
+      case SuccessResponse(:final data):
+        // The app switched computers meanwhile; the new profile opens once
+        // the app is back on the one that added it.
+        if (bridgeId != null) {
+          _chosenProfileIds[bridgeId] = data.id;
+          await _openProfileStore.write(bridgeId: bridgeId, profileId: data.id);
+        }
       case ErrorResponse(:final error):
         // The bridge keeps a profile it stored before a later step failed, or
         // before the connection dropped. A reload lists it, as Sesori
         // restarting, and opens it, which keeps a retry from creating a
         // second one. While disconnected, the load after the reconnect does.
         await refresh();
-        if (pending.kept case final kept?) {
+        if (add.kept case final kept?) {
           logw("Adding profile on $pluginId failed after the bridge stored it; opening it", error);
           return ApiResponse.success(kept);
         }
     }
     return response;
+  }
+
+  /// Forgets the add of [attempt] once its screen closes, so a profile that
+  /// shows up later is not opened in its name.
+  void forgetAdd({required SesoriProfileAddAttempt attempt}) {
+    if (identical(_add?.attempt, attempt)) _add = null;
   }
 
   Future<void> _onStatus({required ConnectionStatus status}) async {
@@ -216,30 +254,51 @@ class SesoriProfileService({
   /// answer has superseded [generation] meanwhile.
   Future<void> _apply({required String bridgeId, required SesoriState sesori, required int generation}) async {
     final profiles = sesori.profiles;
-    // Any load that lists the profile a pending add kept chooses it, even one
-    // a newer load supersedes: that newer load then opens it.
-    final kept = _pendingAdd?.keptIn(bridgeId: bridgeId, profiles: profiles);
-    if (kept != null) {
-      _pendingAdd = null;
-      _chosenProfileIds[bridgeId] = kept.id;
-    }
     final storedId = _chosenProfileIds.containsKey(bridgeId) ? null : await _openProfileStore.read(bridgeId: bridgeId);
-    if (generation == _generation) {
-      // A choice made in this run wins over the stored one, whose write may
-      // still be in flight.
-      final openId = _chosenProfileIds[bridgeId] ?? storedId;
-      final openProfile = profiles.where((profile) => profile.id == openId).firstOrNull ?? profiles.firstOrNull;
-      _publish(
-        state: switch (openProfile) {
-          null => SesoriComputerState.notSetUp(bridgeId: bridgeId, eligibleHarnesses: sesori.eligibleHarnesses),
-          final profile => SesoriComputerState.ready(bridgeId: bridgeId, sesori: sesori, openProfile: profile),
-        },
-      );
-    }
-    if (kept != null) {
+    if (generation != _generation) return;
+    final add = _add;
+    final kept = add == null ? null : _settle(add: add, bridgeId: bridgeId, profiles: profiles, generation: generation);
+    // A choice made in this run wins over the stored one, whose write may
+    // still be in flight.
+    final openId = _chosenProfileIds[bridgeId] ?? storedId;
+    final openProfile = profiles.where((profile) => profile.id == openId).firstOrNull ?? profiles.firstOrNull;
+    _publish(
+      state: switch (openProfile) {
+        null => SesoriComputerState.notSetUp(bridgeId: bridgeId, eligibleHarnesses: sesori.eligibleHarnesses),
+        final profile => SesoriComputerState.ready(bridgeId: bridgeId, sesori: sesori, openProfile: profile),
+      },
+    );
+    if (add != null && kept != null) {
+      if (!_keptAdds.isClosed) _keptAdds.add((attempt: add.attempt, profile: kept));
       await _openProfileStore.write(bridgeId: bridgeId, profileId: kept.id);
-      if (!_keptAdds.isClosed) _keptAdds.add(kept);
     }
+  }
+
+  /// Answers [add] from the current load of [bridgeId], which listed
+  /// [profiles]. A load that lists the profile the bridge kept chooses it,
+  /// and the add keeps it, so a retry answers with it. A load that starts
+  /// after the add failed and does not list it means the bridge stored
+  /// nothing, so the add is forgotten.
+  SesoriProfileSummary? _settle({
+    required _ProfileAdd add,
+    required String bridgeId,
+    required List<SesoriProfileSummary> profiles,
+    required int generation,
+  }) {
+    if (add.bridgeId != bridgeId || add.kept != null) return null;
+    final found = profiles
+        .where(
+          (profile) =>
+              profile.name == add.name && profile.pluginId == add.pluginId && !add.knownIds.contains(profile.id),
+        )
+        .firstOrNull;
+    if (found != null) {
+      add.kept = found;
+      _chosenProfileIds[bridgeId] = found.id;
+      return found;
+    }
+    if (add.failedAt case final failedAt? when generation > failedAt && identical(_add, add)) _add = null;
+    return null;
   }
 
   void _publish({required SesoriComputerState state}) {
@@ -267,36 +326,6 @@ class SesoriProfileService({
   }
 }
 
-/// An add of the profile [name] on the harness [pluginId] to the computer
-/// [bridgeId], which listed [knownIds] before it.
-///
-/// The bridge's answer to `GET /sesori` has no creation time or request id,
-/// so the profile it kept is the one with this name and harness that the
-/// computer did not list before.
-class _PendingProfileAdd({
-  required final String? bridgeId,
-  required final String name,
-  required final String pluginId,
-  required final Set<String> knownIds,
-}) {
-  /// The profile a load found for this add, once one has.
-  SesoriProfileSummary? kept;
-
-  bool isFor({required String? bridgeId, required String name, required String pluginId}) =>
-      bridgeId == this.bridgeId && name == this.name && pluginId == this.pluginId;
-
-  /// Records and returns the profile among [profiles], loaded from
-  /// [bridgeId], that this add left there, if any.
-  SesoriProfileSummary? keptIn({required String bridgeId, required List<SesoriProfileSummary> profiles}) {
-    if (bridgeId != this.bridgeId) return null;
-    final found = profiles
-        .where((profile) => profile.name == name && profile.pluginId == pluginId && !knownIds.contains(profile.id))
-        .firstOrNull;
-    if (found != null) kept = found;
-    return found;
-  }
-}
-
 /// Sesori needs a 2.0.0 bridge or newer, so only the major version counts. An
 /// internal build reports `2.0.0-internal.<build>`, which runs Sesori like
 /// `2.0.0` even though semver orders it before.
@@ -309,4 +338,29 @@ final _majorVersionPattern = RegExp(r"^(\d+)\.");
 bool _runsSesori({required String bridgeVersion}) {
   final major = _majorVersionPattern.firstMatch(bridgeVersion)?.group(1);
   return major != null && int.parse(major) >= _sesoriMinimumBridgeMajor;
+}
+
+/// The add of the profile [name] on the harness [pluginId] to the computer
+/// [bridgeId], which listed [knownIds] before it, on behalf of [attempt]: the
+/// newest pick it belongs to, since a retry of the same profile takes it over.
+///
+/// The bridge's answer to `GET /sesori` has no creation time or request id,
+/// so the profile it kept is the one with this name and harness that the
+/// computer did not list before.
+class _ProfileAdd({
+  required var SesoriProfileAddAttempt attempt,
+  required final String? bridgeId,
+  required final String name,
+  required final String pluginId,
+  required final Set<String> knownIds,
+}) {
+  /// The generation when the add's failure came back, so only a load that
+  /// starts after it can forget the add.
+  int? failedAt;
+
+  /// The profile a load found for this add, once one has.
+  SesoriProfileSummary? kept;
+
+  bool isFor({required String? bridgeId, required String name, required String pluginId}) =>
+      bridgeId == this.bridgeId && name == this.name && pluginId == this.pluginId;
 }

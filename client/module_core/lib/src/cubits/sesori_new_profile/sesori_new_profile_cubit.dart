@@ -6,6 +6,7 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../../logging/logging.dart";
 import "../../services/models/sesori_computer_state.dart";
+import "../../services/models/sesori_profile_add.dart";
 import "../../services/sesori_profile_service.dart";
 import "../sesori_home/sesori_home_state.dart";
 import "sesori_new_profile_state.dart";
@@ -16,24 +17,24 @@ import "sesori_new_profile_state.dart";
 class SesoriNewProfileCubit({required final SesoriProfileService _profileService})
     extends Cubit<SesoriNewProfileState> {
   late final StreamSubscription<SesoriComputerState> _computerSubscription;
-  late final StreamSubscription<SesoriProfileSummary> _keptSubscription;
+  late final StreamSubscription<SesoriKeptProfileAdd> _keptSubscription;
+
+  /// This screen's latest pick, which the service may still answer after a
+  /// reconnect.
+  SesoriProfileAddAttempt? _attempt;
 
   this : super(_toState(computer: _profileService.computer.value, previous: null)) {
     _computerSubscription = _profileService.computer.skip(1).listen((computer) {
       emit(_toState(computer: computer, previous: state));
     });
     // An add whose answer the connection lost opens its profile once the
-    // bridge lists it after the reconnect.
-    _keptSubscription = _profileService.keptProfileAdds.listen((profile) {
-      final now = state;
-      if (now is! SesoriNewProfilePicking) return;
-      switch (now.setup) {
-        case SesoriFirstRunSettingUp(:final pluginId) || SesoriFirstRunFailed(:final pluginId)
-            when pluginId == profile.pluginId:
-          emit(SesoriNewProfileState.added(eligibleHarnesses: now.eligibleHarnesses, pluginId: pluginId));
-        case _:
-          break;
+    // bridge lists it after the reconnect, whatever the picker shows by then.
+    _keptSubscription = _profileService.keptProfileAdds.listen((kept) {
+      if (!identical(kept.attempt, _attempt)) {
+        logw("Ignoring kept profile ${kept.profile.id}: it belongs to another screen's add");
+        return;
       }
+      _emitAdded(pluginId: kept.profile.pluginId);
     });
   }
 
@@ -47,31 +48,39 @@ class SesoriNewProfileCubit({required final SesoriProfileService _profileService
   Future<void> create({required String profileName, required String pluginId}) async {
     final current = state;
     if (current is! SesoriNewProfilePicking || current.setup is SesoriFirstRunSettingUp) return;
-    final attempt = SesoriFirstRunSetup.settingUp(pluginId: pluginId);
-    emit(current.copyWith(setup: attempt));
-    final response = await _profileService.addProfile(profileName: profileName.trim(), pluginId: pluginId);
+    final setup = SesoriFirstRunSetup.settingUp(pluginId: pluginId);
+    emit(current.copyWith(setup: setup));
+    final attempt = SesoriProfileAddAttempt(profileName: profileName.trim(), pluginId: pluginId);
+    _attempt = attempt;
+    final response = await _profileService.addProfile(attempt: attempt);
     if (isClosed) return;
-    final now = state;
     switch (response) {
       case SuccessResponse():
-        final harnesses = switch (now) {
-          SesoriNewProfilePicking(:final eligibleHarnesses) ||
-          SesoriNewProfileAdded(:final eligibleHarnesses) => eligibleHarnesses,
-          SesoriNewProfileUnavailable() => const <SesoriEligibleHarness>[],
-        };
-        emit(SesoriNewProfileState.added(eligibleHarnesses: harnesses, pluginId: pluginId));
+        _emitAdded(pluginId: pluginId);
       case ErrorResponse(:final error):
         logw("Could not add a Sesori profile on $pluginId", error);
-        // Only the attempt still shown fails; a computer switch may have
-        // reset the picker since.
-        if (now is SesoriNewProfilePicking && now.setup == attempt) {
+        // Only the pick still shown fails; a computer switch may have reset
+        // the picker since.
+        final now = state;
+        if (now is SesoriNewProfilePicking && now.setup == setup) {
           emit(now.copyWith(setup: SesoriFirstRunSetup.failed(pluginId: pluginId)));
         }
     }
   }
 
+  void _emitAdded({required String pluginId}) {
+    final harnesses = switch (state) {
+      SesoriNewProfilePicking(:final eligibleHarnesses) ||
+      SesoriNewProfileAdded(:final eligibleHarnesses) => eligibleHarnesses,
+      SesoriNewProfileUnavailable() => const <SesoriEligibleHarness>[],
+    };
+    emit(SesoriNewProfileState.added(eligibleHarnesses: harnesses, pluginId: pluginId));
+  }
+
   @override
   Future<void> close() async {
+    // A profile that shows up after the screen closed is not opened for it.
+    if (_attempt case final attempt?) _profileService.forgetAdd(attempt: attempt);
     await _computerSubscription.cancel();
     await _keptSubscription.cancel();
     await super.close();
