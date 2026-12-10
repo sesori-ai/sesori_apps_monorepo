@@ -80,6 +80,11 @@ const Map<String, String> _turnFailureTemplates = {
       "your data, and '{model}' on {label} can't promise that. Switch models with /model, run /compress to "
       "summarize the result away, or start fresh with /new. If you are on the free tier, no free model can take "
       "this content: upgrade, or use /compress or /new.\n\nProvider said: {summary}",
+  // 1.0.0 (read on 2026-12-10): the reworded `data_policy_denied`.
+  "data_policy_denied_no_training":
+      "This chat holds a result from a connected app, and Hermes only sends that to models that do not train on your "
+      "data. '{model}' on {label} may train on it, so nothing was sent. Switch to a no-training model with /model, or "
+      "start a new chat with /new; retrying here is refused the same way.\n\nProvider said: {summary}",
   "nonretryable_default":
       "{label} rejected the request and retrying won't help. Pick another model with /model, or check the details in "
       "`{home}/logs/agent.log`.\n\nProvider said: {summary}",
@@ -174,6 +179,11 @@ const Map<String, String> _turnFailureTemplates = {
   "rate_limited":
       "You've used up the allowance for chatting without signing in. It refreshes in {wait}. Sign in for a bigger "
       "allowance, it's free.{signin}",
+  // 1.0.0 (read on 2026-12-10): the reworded `rate_limited` (`FREE_TIER_RATE_LIMIT_CARD`, then an optional
+  // provider hint and the sign-in hint).
+  "rate_limited_no_account":
+      "You've used up the free allowance for chatting without an account. Sign in or sign up for Nous Portal to keep "
+      "going, or connect a different provider.{hints}",
   "welcome_refusal_default": "Hermes couldn't send that without signing in. Signing in is free.{signin}",
   "anon_on_paid_host":
       "This install is set to use a different Nous server (NOUS_INFERENCE_BASE_URL). Unset it to use the free model, "

@@ -85,12 +85,20 @@ const Map<String, String> failureNotices = {
       "on your data, and 'gpt-5' on OpenRouter can't promise that. Switch models with /model, run /compress to "
       "summarize the result away, or start fresh with /new. If you are on the free tier, no free model can take "
       "this content: upgrade, or use /compress or /new.\n\nProvider said: HTTP 403",
+  "data policy (1.0.0)":
+      "This chat holds a result from a connected app, and Hermes only sends that to models that do not train on "
+      "your data. 'gpt-5' on OpenRouter may train on it, so nothing was sent. Switch to a no-training model with "
+      "/model, or start a new chat with /new; retrying here is refused the same way.\n\nProvider said: HTTP 403",
   "billing": "Billing or credits exhausted: HTTP 402: insufficient credits",
   "free-tier outage":
       "The free model is having trouble responding right now. Try sending your message again in a minute.",
   "free-tier refusal":
       "You've used up the allowance for chatting without signing in. It refreshes in 3 hours. "
       "Sign in for a bigger allowance, it's free. To sign in: /login.",
+  "free-tier refusal (1.0.0)":
+      "You've used up the free allowance for chatting without an account. Sign in or sign up for Nous Portal to "
+      "keep going, or connect a different provider. To use a different provider: run `hermes model`. To sign in: "
+      "/login.",
   "loop error":
       "Hermes hit repeated errors and stopped this turn so it wouldn't keep retrying. Your message is saved. "
       "Send `continue` to try again, or start a new session with /new. If it happens again, run "
