@@ -7,10 +7,10 @@ a question, requested permission, finished a turn, or that a bridge update exist
 per-category preferences, renders foreground messages, and opens the right session on tap. Desktop never registers for
 push: while the window is hidden or unfocused, it derives question and permission attention locally from its
 authenticated relay stream and presents it through the desktop OS. Mobile provider delivery through Apple and Google is
-external. A mobile push's title and body (a question's text, a permission request's description, a To-do title)
-travel in plaintext through Sesori's push service (the auth server) and Apple or Google, outside the end-to-end
-encrypted channel. The in-app explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payload
-carries must keep them accurate.
+external. Every mobile push's title and body travel in plaintext (for example a question's text, a permission request's
+description, a To-do title, a finished turn's preview, a scheduled task's name or an urgent item's title) through
+Sesori's push service (the auth server) and Apple or Google, outside the end-to-end encrypted channel. The in-app
+explainer, `docs/SECURITY.md` and the store copy say so; a change to what a payload carries must keep them accurate.
 
 ## Required Behavior
 
