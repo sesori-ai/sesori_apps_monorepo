@@ -33,18 +33,18 @@ class PermissionAutoApprovalService({
 }) {
   final Set<({String requestId, String sessionId})> _approvedPermissions = {};
 
-  /// Requests a snapshot served to a client while their approval was still
-  /// in flight: the client lists them, so it needs their reply.
+  /// Requests a snapshot served to a client: the client lists them, so it
+  /// needs their reply even when a later approval of the bridge's answers them.
   // ponytail: an entry whose request never gets a reply stays until dispose.
-  final Set<({String requestId, String sessionId})> _servedWhileApproving = {};
+  final Set<({String requestId, String sessionId})> _served = {};
 
   bool _disposed = false;
 
-  /// Whether the reply to the request is the bridge's own approval, which no
-  /// client needs to see.
+  /// Whether to hide this reply from clients: it is the bridge's own approval,
+  /// and no client listed the request while it waited.
   bool consumeReply({required String requestId, required String sessionId}) {
     final key = (requestId: requestId, sessionId: sessionId);
-    final served = _servedWhileApproving.remove(key);
+    final served = _served.remove(key);
     return _approvedPermissions.remove(key) && !served;
   }
 
@@ -98,7 +98,14 @@ class PermissionAutoApprovalService({
   /// manual action instead of staying invisible behind an "awaiting input"
   /// badge forever.
   Future<List<PendingPermission>> resolveSnapshot({required List<PendingPermission> permissions}) async {
-    if (_disposed || permissions.isEmpty || !await _anySessionMayBeYolo()) return permissions;
+    if (_disposed || permissions.isEmpty) return permissions;
+    final served = await _unresolved(permissions: permissions);
+    _served.addAll([for (final permission in served) (requestId: permission.id, sessionId: permission.sessionID)]);
+    return served;
+  }
+
+  Future<List<PendingPermission>> _unresolved({required List<PendingPermission> permissions}) async {
+    if (!await _anySessionMayBeYolo()) return permissions;
     final unresolved = <PendingPermission>[];
     for (final permission in permissions) {
       // Check per item: switching YOLO off mid-snapshot makes approve() a
@@ -113,10 +120,7 @@ class PermissionAutoApprovalService({
         switch (await approve(requestId: permission.id, sessionId: permission.sessionID)) {
           case YoloApproval.approved:
             break;
-          case YoloApproval.inFlight:
-            _servedWhileApproving.add((requestId: permission.id, sessionId: permission.sessionID));
-            unresolved.add(permission);
-          case YoloApproval.notYolo || YoloApproval.disposed:
+          case YoloApproval.inFlight || YoloApproval.notYolo || YoloApproval.disposed:
             unresolved.add(permission);
         }
       } on Object catch (error, stackTrace) {
@@ -206,6 +210,6 @@ class PermissionAutoApprovalService({
   void dispose() {
     _disposed = true;
     _approvedPermissions.clear();
-    _servedWhileApproving.clear();
+    _served.clear();
   }
 }

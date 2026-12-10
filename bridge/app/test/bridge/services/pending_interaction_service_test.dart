@@ -216,6 +216,37 @@ void main() {
       expect(permissionRepository.requestIds, ["working"]);
     });
 
+    test("a snapshot permission whose approval failed gets its reply when a later retry approves it", () async {
+      const permission = PendingPermission(
+        id: "first",
+        sessionID: "session-one",
+        displaySessionId: null,
+        tool: "tool",
+        description: "first",
+      );
+      var failures = 1;
+      permissionRepository.onReply = ({required requestId, required sessionId, required reply}) async {
+        if (failures-- > 0) throw StateError("backend rejected the reply");
+        permissionRepository.requestIds.add(requestId);
+      };
+
+      expect(await autoApproval.resolveSnapshot(permissions: const [permission]), [permission]);
+      expect(await autoApproval.approve(requestId: "first", sessionId: "session-one"), YoloApproval.approved);
+
+      expect(permissionRepository.requestIds, ["first"]);
+      expect(autoApproval.consumeReply(requestId: "first", sessionId: "session-one"), isFalse);
+    });
+
+    test("a reply to the bridge's own approval of a request no client listed stays hidden", () async {
+      permissionRepository.onReply = ({required requestId, required sessionId, required reply}) async {
+        permissionRepository.requestIds.add(requestId);
+      };
+
+      expect(await autoApproval.approve(requestId: "first", sessionId: "session-one"), YoloApproval.approved);
+
+      expect(autoApproval.consumeReply(requestId: "first", sessionId: "session-one"), isTrue);
+    });
+
     test("disabling yolo mid-snapshot keeps the remaining permissions visible", () async {
       const first = PendingPermission(
         id: "first",
