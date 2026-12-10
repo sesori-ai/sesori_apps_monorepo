@@ -683,7 +683,7 @@ void main() {
     await tester.pump();
     expect(find.text("This To-do is no longer in your lists"), findsNothing);
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.descendant(of: panel, matching: find.byType(SesoriTodosView)).hitTestable(), findsOneWidget);
+    expect(_loadingTodos(panel: panel).hitTestable(), findsOneWidget);
   });
 
   testWidgets("an answers card's To-do the lists still hold open opens read-only", (tester) async {
@@ -717,7 +717,7 @@ void main() {
     inboxStates.add(const InboxState.loading());
     await tester.pumpAndSettle();
     expect(find.byType(SesoriTodoPage, skipOffstage: false), findsNothing);
-    expect(find.descendant(of: panel, matching: find.byType(SesoriTodosView)).hitTestable(), findsOneWidget);
+    expect(_loadingTodos(panel: panel).hitTestable(), findsOneWidget);
   });
 
   testWidgets("a page too narrow for the panel opens a card's To-do over the chat", (tester) async {
@@ -890,4 +890,11 @@ const BridgeControlState _bridgeControlState = BridgeControlState(
   launchAtLoginEnabled: false,
   controlStatus: BridgeControlStatus.offline,
   updateState: DesktopUpdateManagedBySystem(),
+);
+
+/// The To-dos list in [panel] while it loads: its indicator, centred below
+/// the tab strip.
+Finder _loadingTodos({required Finder panel}) => find.descendant(
+  of: find.descendant(of: panel, matching: find.byType(SesoriTodosView)),
+  matching: find.byType(PregoActivityIndicator),
 );

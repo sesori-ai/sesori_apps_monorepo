@@ -874,15 +874,15 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
                 onShowPrompts: openPrompts,
               ),
               ?banner,
-              // The header sits above the transcript, so nothing scrolls behind a
-              // bar and the transcript needs no top inset for one. Clipped, so a
-              // pinned prompt pushed out over the top edge, and its halo, slide
-              // under the header as they slide under the phone's glass bar,
-              // instead of painting over it.
+              // The header sits above the transcript, so the transcript insets
+              // itself only for what its host lays over its top, such as Sesori's
+              // header on a phone. Clipped, so a pinned prompt pushed out over the
+              // top edge, and its halo, slide under the header as they slide
+              // under the phone's glass bar, instead of painting over it.
               Expanded(
                 child: ClipRect(
                   child: PregoTopBarInsetScope(
-                    baseInset: 0,
+                    baseInset: MediaQuery.paddingOf(context).top,
                     bannerHeight: const AlwaysStoppedAnimation<double>(0),
                     child: content,
                   ),
