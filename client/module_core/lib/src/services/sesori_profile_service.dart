@@ -278,7 +278,9 @@ class SesoriProfileService({
   /// [profiles]. A load that lists the profile the bridge kept chooses it,
   /// and the add keeps it, so a retry answers with it. A load that starts
   /// after the add failed and does not list it means the bridge stored
-  /// nothing, so the add is forgotten.
+  /// nothing, so the add is forgotten. The bridge answers `GET /sesori` only
+  /// once every add it received has stored its profile or refused, so a
+  /// harness still starting for the add cannot make the load miss it.
   SesoriProfileSummary? _settle({
     required _ProfileAdd add,
     required String bridgeId,

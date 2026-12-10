@@ -343,6 +343,46 @@ void main() {
       expect(added, contains('whose project folder fits "Home" by their folder alone, without opening the others'));
     });
 
+    test("a state read during an add waits until it stored the profile, but not for its orchestrator", () async {
+      await service.setUp(profileName: "Work", pluginId: "fake");
+      // The harness is still starting, so nothing is stored yet.
+      final harnessStart = Completer<void>();
+      runtime.useGate = harnessStart.future;
+      final orchestratorStart = Completer<void>();
+      creation.gate = orchestratorStart.future;
+      final adding = service.addProfile(profileName: "Home", pluginId: "fake");
+      await pumpEventQueue();
+
+      SesoriState? answer;
+      unawaited(service.state().then((state) => answer = state));
+      await pumpEventQueue();
+      expect(answer, isNull);
+
+      harnessStart.complete();
+      await pumpEventQueue();
+      expect(answer?.profiles.map((profile) => profile.name), unorderedEquals(["Work", "Home"]));
+
+      orchestratorStart.complete();
+      await adding;
+    });
+
+    test("a state read during an add answers once the add is refused", () async {
+      await service.setUp(profileName: "Work", pluginId: "fake");
+      final harnessStart = Completer<void>();
+      runtime.useGate = harnessStart.future;
+      final adding = expectLater(
+        service.addProfile(profileName: "Home", pluginId: "fake"),
+        throwsA(isA<SesoriSetupRefusedException>()),
+      );
+      await pumpEventQueue();
+      final reading = service.state();
+      runtime.sesoriToolsPluginIds.clear();
+      harnessStart.complete();
+
+      expect((await reading).profiles.map((profile) => profile.name), ["Work"]);
+      await adding;
+    });
+
     test("with no session history on this computer, the first run skips the question and starts fresh", () async {
       runtime.historyStores = [];
       await service.setUp(profileName: "Work", pluginId: "fake");
@@ -604,6 +644,9 @@ class _SessionCreation({required final AppDatabase db, required final SesoriProf
     implements SessionCreationService {
   Object? failure;
   bool? sawProfileFirst;
+
+  /// When set, the orchestrator's session is made only once it completes.
+  Future<void>? gate;
   int _created = 0;
 
   @override
@@ -614,6 +657,7 @@ class _SessionCreation({required final AppDatabase db, required final SesoriProf
     required Future<void> Function({required String sessionId}) register,
   }) async {
     sawProfileFirst = profiles.hasProfiles;
+    await gate;
     if (failure case final failure?) throw failure;
     // "orchestrator", then "orchestrator-2" and on for further profiles.
     final sessionId = ++_created == 1 ? "orchestrator" : "orchestrator-$_created";
