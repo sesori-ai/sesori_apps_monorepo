@@ -345,6 +345,12 @@ class WorkListService({
     }
   }
 
+  /// The open items of [member]'s own list, in list order.
+  Future<List<WorkItem>> openItemsOf({required SesoriAgent member}) async => [
+    for (final item in _ordered(items: await _work.itemsOf(sessionId: member.sessionId)))
+      if (item.completion == null) item,
+  ];
+
   /// The work list of the orchestrator or agent [agentId], or null when
   /// there is no such member.
   Future<SesoriWorkList?> workOfAgent({required String agentId}) async {

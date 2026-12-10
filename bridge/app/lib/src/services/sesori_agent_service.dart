@@ -11,6 +11,7 @@ import "../repositories/mappers/sesori_agent_mapper.dart";
 import "../repositories/models/sesori_agent.dart";
 import "../repositories/models/session_notice.dart";
 import "../repositories/models/session_operation.dart";
+import "../repositories/models/work_item.dart";
 import "../repositories/project_catalog_identity_calculator.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "../repositories/session_repository.dart";
@@ -80,6 +81,10 @@ final class const SesoriBrief({
   /// The skills it loads, and for an orchestrator its agents' skill names;
   /// null while there are none.
   required final String? skillIndex,
+
+  /// The open items of its own work list, live rather than stored, so the
+  /// instructions need not track progress.
+  required final List<WorkItem> openWork,
 });
 
 /// The roster of each profile as its orchestrator and agents manage it: the
@@ -454,13 +459,15 @@ class SesoriAgentService({
     return pause;
   }
 
-  /// Who the caller is, with its instructions and the skills it loads.
+  /// Who the caller is, with its instructions, the skills it loads and its
+  /// open work.
   Future<SesoriBrief> brief({required SesoriToolCaller caller}) async {
     final member = await _member(caller: caller);
     return SesoriBrief(
       member: member,
       instructions: await _learning.instructionsOf(member: member),
       skillIndex: await _learning.skillIndex(member: member),
+      openWork: await _work.openItemsOf(member: member),
     );
   }
 
