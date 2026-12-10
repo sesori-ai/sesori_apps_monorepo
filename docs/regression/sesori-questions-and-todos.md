@@ -48,7 +48,7 @@ to Sesori's chat. On desktop the side panel hosts the same views without their h
 - Answered rows show the muted title, then an outcome tag with its detail: "Answered" with the one answer's text or
   option labels, or "<n> answers" ("No answers" for an empty submit); "Rejected" with the user's note, if any; or
   "Withdrawn by Sesori" with Sesori's reason. A row opens the page read-only with the answers filled in, also a page
-  older than the inbox's newest 20, which the page source finds by walking the older slices.
+  older than the inbox's newest 20, which the inbox repository finds by walking the older slices.
 
 ### Settled sections
 

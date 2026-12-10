@@ -107,6 +107,37 @@ void main() {
     expect(await repository.loadOlderTodos(profileId: "main", before: "t-cursor"), ApiResponse.success(todos));
   });
 
+  test("finds a settled page older than the newest slice in the older slices, and none past the last", () async {
+    final rejected = _page(
+      id: "old",
+      state: const SesoriInboxPageState.rejected(note: "No", settledAt: 3),
+    );
+    when(() => api.getInbox(profileId: "main", settledLimit: 20)).thenAnswer(
+      (_) async => ApiResponse.success(
+        const SesoriInbox(
+          pages: [],
+          todos: [],
+          settledPageCount: 1,
+          settledTodoCount: 0,
+          olderPages: "cursor-1",
+          olderTodos: null,
+        ),
+      ),
+    );
+    when(() => api.getSettledPages(profileId: "main", before: "cursor-1", limit: 20)).thenAnswer(
+      (_) async => ApiResponse.success(const SesoriInboxSettledPages(pages: [], older: "cursor-2")),
+    );
+    when(() => api.getSettledPages(profileId: "main", before: "cursor-2", limit: 20)).thenAnswer(
+      (_) async => ApiResponse.success(SesoriInboxSettledPages(pages: [rejected], older: null)),
+    );
+
+    expect(
+      await repository.findPage(profileId: "main", pageId: "old"),
+      ApiResponse<SesoriInboxPage?>.success(rejected),
+    );
+    expect(await repository.findPage(profileId: "main", pageId: "gone"), ApiResponse<SesoriInboxPage?>.success(null));
+  });
+
   test("turns the bridge's count events into counts and ignores other events", () async {
     final counts = <InboxCounts>[];
     final subscription = repository.countChanges.listen(counts.add);

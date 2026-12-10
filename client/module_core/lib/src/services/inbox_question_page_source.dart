@@ -58,27 +58,13 @@ class InboxQuestionPageSource({
     return _respond(entry: entry);
   }
 
-  /// The page from the inbox, or for a settled page older than the inbox's
-  /// newest slice, from the older slices, as "Show older" listed it.
-  Future<SesoriInboxPage?> _entry() async {
-    final inbox = switch (await _repository.loadInbox(profileId: profileId)) {
-      SuccessResponse(:final data) => data,
-      ErrorResponse(:final error) => throw error,
-    };
-    var pages = inbox.pages;
-    var older = inbox.olderPages;
-    while (true) {
-      final entry = pages.where((page) => page.page.id == pageId).firstOrNull;
-      if (entry != null) return entry;
-      if (older == null) return null;
-      final slice = switch (await _repository.loadOlderPages(profileId: profileId, before: older)) {
-        SuccessResponse(:final data) => data,
-        ErrorResponse(:final error) => throw error,
-      };
-      pages = slice.pages;
-      older = slice.older;
-    }
-  }
+  Future<SesoriInboxPage?> _entry() async => switch (await _repository.findPage(
+    profileId: profileId,
+    pageId: pageId,
+  )) {
+    SuccessResponse(:final data) => data,
+    ErrorResponse(:final error) => throw error,
+  };
 
   QuestionPageLookup _respond({required SesoriInboxPage? entry}) {
     if (entry != null) _revisions[entry.page] = entry.revision;

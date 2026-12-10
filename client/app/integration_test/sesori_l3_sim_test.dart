@@ -82,6 +82,14 @@ void main() {
       expect(urgency, contains(true), reason: "the fixture needs an urgent waiting page");
       expect(urgency, contains(false), reason: "the fixture needs a non-urgent waiting page");
       expect(urgency.skipWhile((isUrgent) => isUrgent), everyElement(isFalse), reason: "urgent pages list first");
+      // Answered starts folded, and stays as the user last left it.
+      final answeredHeading = find.byKey(const Key("sesori-settled-heading-answeredPages"));
+      final unfold = find.descendant(of: answeredHeading, matching: find.text(loc.sesoriWorkShowDone));
+      await tester.scrollUntilVisible(answeredHeading, 200, scrollable: find.byType(Scrollable).last);
+      await tester.drag(find.byType(Scrollable).last, const Offset(0, -200), warnIfMissed: false);
+      await tester.pump(const Duration(milliseconds: 500));
+      if (_shows(unfold)) await tester.tap(unfold);
+      await _pumpUntil(tester, () => _shows(answered), "the pages under Answered");
       await tester.scrollUntilVisible(answered, 200, scrollable: find.byType(Scrollable).last);
       await tester.drag(find.byType(Scrollable).last, const Offset(0, -400));
       await tester.pump(const Duration(milliseconds: 500));
