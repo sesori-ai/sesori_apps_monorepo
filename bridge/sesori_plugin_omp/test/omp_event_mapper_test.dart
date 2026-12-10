@@ -20,6 +20,7 @@ void main() {
       childSessions: AcpChildSessionTracker(),
       compactionTracker: OmpCompactionTracker(clock: clock),
       hasPendingTurn: ({required sessionId}) => pendingTurns.contains(sessionId),
+      clock: clock,
     );
   });
 
@@ -289,8 +290,88 @@ void main() {
     });
   });
 
-  test("compaction notifications wait behind an accepted prompt write", () {
-    for (final method in [OmpEventMapper.compactionStartMethod, OmpEventMapper.compactionEndMethod]) {
+  group("provider retries", () {
+    List<BridgeSseEvent> retryStart() => mapper.map(
+      const AcpNotification(
+        method: OmpEventMapper.retryStartMethod,
+        params: {
+          "sessionId": "session-1",
+          "attempt": 2,
+          "maxAttempts": 3,
+          "delayMs": 4000,
+          "errorMessage": "429 Too Many Requests",
+        },
+      ),
+    );
+
+    List<BridgeSseEvent> retryEnd(Map<String, dynamic> fields) => mapper.map(
+      AcpNotification(
+        method: OmpEventMapper.retryEndMethod,
+        params: {"sessionId": "session-1", "attempt": 2, ...fields},
+      ),
+    );
+
+    test("a retry inside a turn shows the retry status, then busy again", () {
+      pendingTurns.add("session-1");
+
+      expect(retryStart(), [
+        isA<BridgeSseSessionStatus>()
+            .having((event) => event.sessionID, "sessionID", "session-1")
+            .having(
+              (event) => event.status,
+              "status",
+              const PluginSessionStatus.retry(attempt: 2, message: "429 Too Many Requests", next: 9000),
+            ),
+      ]);
+      expect(retryEnd({"success": true}), [
+        isA<BridgeSseSessionStatus>().having((event) => event.status, "status", const PluginSessionStatus.busy()),
+      ]);
+    });
+
+    test("a failed retry returns to busy and leaves the turn's end to the prompt error", () {
+      pendingTurns.add("session-1");
+
+      expect(retryEnd({"success": false, "finalError": "429 Too Many Requests"}), [
+        isA<BridgeSseSessionStatus>().having((event) => event.status, "status", const PluginSessionStatus.busy()),
+      ]);
+    });
+
+    test("a retry without an error message falls back to a generic one", () {
+      pendingTurns.add("session-1");
+
+      final events = mapper.map(
+        const AcpNotification(
+          method: OmpEventMapper.retryStartMethod,
+          params: {"sessionId": "session-1", "attempt": 1, "maxAttempts": 3, "delayMs": 0},
+        ),
+      );
+
+      expect(events, [
+        isA<BridgeSseSessionStatus>().having(
+          (event) => event.status,
+          "status",
+          const PluginSessionStatus.retry(
+            attempt: 1,
+            message: "Oh My Pi is retrying the provider request.",
+            next: 5000,
+          ),
+        ),
+      ]);
+    });
+
+    test("a retry outside a turn sends no live status", () {
+      expect(retryStart(), isEmpty);
+      expect(retryEnd({"success": true}), isEmpty);
+    });
+  });
+
+  test("compaction and retry notifications wait behind an accepted prompt write", () {
+    for (final method in [
+      OmpEventMapper.compactionStartMethod,
+      OmpEventMapper.compactionEndMethod,
+      OmpEventMapper.retryStartMethod,
+      OmpEventMapper.retryEndMethod,
+    ]) {
       expect(
         mapper.shouldBufferDuringPromptWrite(
           notification: AcpNotification(method: method, params: const {"sessionId": "session-1"}),

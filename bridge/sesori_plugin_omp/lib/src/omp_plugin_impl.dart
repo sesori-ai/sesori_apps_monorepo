@@ -105,6 +105,7 @@ class OmpPlugin._({
       childSessions: childSessionTracker,
       compactionTracker: OmpCompactionTracker(clock: clock),
       hasPendingTurn: ({required sessionId}) => plugin.hasPendingTurn(sessionId: sessionId),
+      clock: clock,
     );
     return plugin = OmpPlugin._(
       launchSpec: launchSpec,
