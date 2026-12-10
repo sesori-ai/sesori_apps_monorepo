@@ -282,7 +282,8 @@ Future<String> _resolvePreviousStableTag({
   );
 }
 
-final RegExp _squashPrPattern = RegExp(r'\(#(\d+)\)');
+// GitHub appends the PR number at the end of a squash subject; an earlier (#N) is a reference, often an issue.
+final RegExp _squashPrPattern = RegExp(r'\(#(\d+)\)$');
 final RegExp _mergePrPattern = RegExp(r'^Merge pull request #(\d+)');
 
 Future<List<int>> _listMergedPrNumbers({
