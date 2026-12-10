@@ -90,7 +90,7 @@ class _FakeBridgeSettingsRepository({
       intervalSeconds: settings.pullRequestRefreshIntervalSeconds,
     ),
     yolo: YoloSettingsResponse(enabled: settings.yolo),
-    warmUpPluginsOnSessionOpen: settings.warmUpPluginsOnSessionOpen,
+    warmUpPluginsOnSessionOpen: true,
     agentToolsEnabled: settings.agentTools,
     releaseTrack: null,
     preventSleep: null,
@@ -140,11 +140,6 @@ class _FakeBridgeSettingsRepository({
     return settings = settings.copyWith(
       agentToolGroups: settings.agentToolGroups.withGroupEnabled(id: id, enabled: enabled),
     );
-  }
-
-  @override
-  Future<BridgeSettings> updateWarmUpPluginsOnSessionOpen({required bool enabled}) async {
-    return settings = settings.copyWith(warmUpPluginsOnSessionOpen: enabled);
   }
 
   @override

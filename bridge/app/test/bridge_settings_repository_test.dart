@@ -18,7 +18,6 @@ void main() {
 
       expect(settings.plugins.disabledPluginIds, isEmpty);
       expect(settings.pullRequestRefreshIntervalSeconds, defaultPullRequestRefreshIntervalSeconds);
-      expect(settings.warmUpPluginsOnSessionOpen, isTrue);
       expect(repository.currentSettings, same(settings));
       expect(api.lastWrittenConfig, _defaultJson);
     });
@@ -48,18 +47,18 @@ void main() {
       expect((jsonDecode(api.writtenConfig) as Map<String, dynamic>)['pullRequestRefreshIntervalSeconds'], 30);
     });
 
-    test('repairs a missing or malformed session-open warm-up setting', () async {
-      for (final config in [
-        '{"pullRequestRefreshIntervalSeconds":30}',
-        '{"pullRequestRefreshIntervalSeconds":30,"warmUpPluginsOnSessionOpen":"true"}',
-      ]) {
-        final api = FakeBridgeSettingsApi(readResult: config);
+    test('a stored warm-up switch neither rewrites the config nor turns warm-up off for v1.16 apps', () async {
+      for (final rawValue in <Object?>[false, 'true']) {
+        final api = FakeBridgeSettingsApi(
+          readResult: jsonEncode({'pullRequestRefreshIntervalSeconds': 30, 'warmUpPluginsOnSessionOpen': rawValue}),
+        );
         final repository = BridgeSettingsRepository(defaultEditorApi: null, api: api);
 
-        final settings = await repository.loadSettings();
+        await repository.loadSettings();
 
-        expect(settings.warmUpPluginsOnSessionOpen, isTrue);
-        expect((jsonDecode(api.writtenConfig) as Map<String, dynamic>)['warmUpPluginsOnSessionOpen'], isTrue);
+        expect(api.writeCount, 0, reason: '$rawValue');
+        expect((await repository.readCommittedResponse()).warmUpPluginsOnSessionOpen, isTrue, reason: '$rawValue');
+        await repository.dispose();
       }
     });
 
@@ -81,7 +80,6 @@ void main() {
       final api = FakeBridgeSettingsApi(
         readResult: jsonEncode({
           'pullRequestRefreshIntervalSeconds': 30,
-          'warmUpPluginsOnSessionOpen': true,
           'checkIns': {'cadenceMinutes': 60, 'dailyCheckInCap': 0},
         }),
       );
@@ -107,7 +105,6 @@ void main() {
         final api = FakeBridgeSettingsApi(
           readResult: jsonEncode({
             'pullRequestRefreshIntervalSeconds': 30,
-            'warmUpPluginsOnSessionOpen': true,
             'checkIns': rawValue,
           }),
         );
@@ -253,7 +250,7 @@ void main() {
 
     test('rejects an invalid interval mutation before commit and keeps the tail usable', () async {
       final api = FakeBridgeSettingsApi(
-        readResult: '{"pullRequestRefreshIntervalSeconds":30,"warmUpPluginsOnSessionOpen":true}',
+        readResult: '{"pullRequestRefreshIntervalSeconds":30}',
       );
       final repository = BridgeSettingsRepository(defaultEditorApi: null, api: api);
       await repository.loadSettings();
@@ -329,7 +326,7 @@ void main() {
       expect((written['plugins'] as Map)['future-plugin'], {'futureOption': 'kept'});
     });
 
-    test('release track, yolo, and warm-up updates preserve plugin policy', () async {
+    test('release track and yolo updates preserve plugin policy', () async {
       final api = FakeBridgeSettingsApi(
         readResult: '{"plugins":{"disabled":["cursor"]}}',
       );
@@ -344,11 +341,6 @@ void main() {
       final afterYolo = jsonDecode(api.writtenConfig) as Map<String, dynamic>;
       expect(afterYolo['yolo'], isTrue);
       expect((afterYolo['plugins'] as Map)['disabled'], ['cursor']);
-
-      await repository.updateWarmUpPluginsOnSessionOpen(enabled: false);
-      final afterWarmup = jsonDecode(api.writtenConfig) as Map<String, dynamic>;
-      expect(afterWarmup['warmUpPluginsOnSessionOpen'], isFalse);
-      expect((afterWarmup['plugins'] as Map)['disabled'], ['cursor']);
     });
 
     test('reports unavailable default editor explicitly', () async {
@@ -372,7 +364,7 @@ void main() {
 }
 
 const _defaultJson =
-    '{\n  "sleepPrevention": "always",\n  "yolo": false,\n  "releaseTrack": "stable",\n  "pullRequestRefreshIntervalSeconds": 30,\n  "warmUpPluginsOnSessionOpen": true,\n  "agentTools": true,\n  "checkIns": {\n    "cadenceMinutes": 120,\n    "quietHours": {\n      "startMinute": 1200,\n      "endMinute": 480\n    },\n    "dailyCheckInCap": 24\n  }\n}';
+    '{\n  "sleepPrevention": "always",\n  "yolo": false,\n  "releaseTrack": "stable",\n  "pullRequestRefreshIntervalSeconds": 30,\n  "agentTools": true,\n  "checkIns": {\n    "cadenceMinutes": 120,\n    "quietHours": {\n      "startMinute": 1200,\n      "endMinute": 480\n    },\n    "dailyCheckInCap": 24\n  }\n}';
 
 class FakeBridgeSettingsApi({
   required var String? readResult,

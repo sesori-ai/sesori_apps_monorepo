@@ -389,16 +389,6 @@ class ConfigCommand() extends cli.Command<void> {
     );
     addSubcommand(
       ConfigSwitchCommand(
-        name: 'warmup',
-        description: 'Show or set session-open plugin warm-up (on|off)',
-        label: 'Session-open plugin warm-up',
-        read: (settings) => settings.warmUpPluginsOnSessionOpen,
-        write: (repository, {required enabled}) => repository.updateWarmUpPluginsOnSessionOpen(enabled: enabled),
-        enabledWarning: null,
-      ),
-    );
-    addSubcommand(
-      ConfigSwitchCommand(
         name: 'agent-tools',
         description: "Show or set Sesori's tools for agents in harness sessions (on|off)",
         label: 'Agent tools',

@@ -2,7 +2,6 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../repositories/models/sesori_tool_group_ids.dart";
 import "../services/check_in_service.dart";
-import "../services/plugin_warmup_settings_service.dart";
 import "../services/pull_request_refresh_settings_service.dart";
 import "../services/release_track_settings_service.dart";
 import "../services/sleep_prevention_service.dart";
@@ -13,7 +12,6 @@ import "request_handler.dart";
 class PatchBridgeSettingsHandler({
   required final PullRequestRefreshSettingsService _pullRequestRefreshSettingsService,
   required final YoloSettingsService _yoloSettingsService,
-  required final PluginWarmupSettingsService _pluginWarmupSettingsService,
   required final ToolGroupSettingsService _toolGroupSettingsService,
   required final ReleaseTrackSettingsService _releaseTrackSettingsService,
   required final SleepPreventionService _sleepPreventionService,
@@ -55,9 +53,10 @@ class PatchBridgeSettingsHandler({
       case YoloSettingUpdate(:final enabled):
         final committed = await _yoloSettingsService.update(enabled: enabled);
         return BridgeSettingUpdate.yolo(enabled: committed.enabled);
-      case WarmUpPluginsOnSessionOpenSettingUpdate(:final enabled):
-        final committed = await _pluginWarmupSettingsService.update(enabled: enabled);
-        return BridgeSettingUpdate.warmUpPluginsOnSessionOpen(enabled: committed);
+      // COMPATIBILITY 2026-12-10 (v2.0.0): v1.16 apps still flip the session-open warm-up switch. Warm-up always
+      // runs now, so the switch stays on. Remove once public apps older than v2.0.0 are unsupported.
+      case WarmUpPluginsOnSessionOpenSettingUpdate():
+        return const BridgeSettingUpdate.warmUpPluginsOnSessionOpen(enabled: true);
       case AgentToolsSettingUpdate(:final enabled):
         final committed = await _toolGroupSettingsService.updateAgentTools(enabled: enabled);
         return BridgeSettingUpdate.agentTools(enabled: committed);

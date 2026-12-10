@@ -600,7 +600,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsYoloDescription =>
-      'Sesori approves every permission request for you, so the agent never stops to ask.';
+      'Approves tool permissions in sessions started outside Sesori, unless a session is set to ask. Sesori and its agents automatically approve tool permissions regardless of this setting.';
 
   @override
   String get settingsYoloUnsupported => 'Update the connected bridge to configure this setting.';
@@ -616,30 +616,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsYoloRetry => 'Retry YOLO setting';
-
-  @override
-  String get settingsPluginWarmupTitle => 'Warm harness on session open';
-
-  @override
-  String get settingsPluginWarmupDescription =>
-      'Starts the session\'s harness when you open it to reduce delays on your first action.';
-
-  @override
-  String get settingsPluginWarmupUnsupported => 'Update the connected bridge to configure this setting.';
-
-  @override
-  String get settingsPluginWarmupLoadFailed =>
-      'Couldn\'t load the bridge setting. Check your connection and try again.';
-
-  @override
-  String get settingsPluginWarmupUncertain => 'The update status is unknown. Refresh before trying again.';
-
-  @override
-  String get settingsPluginWarmupUpdateFailed =>
-      'Couldn\'t update the bridge setting. Check your connection and try again.';
-
-  @override
-  String get settingsPluginWarmupRetry => 'Retry harness warm-up setting';
 
   @override
   String get settingsPreventSleepTitle => 'Keep computer awake';

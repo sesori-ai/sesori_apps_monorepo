@@ -20,6 +20,9 @@ sealed class BridgeSettingsResponse with _$BridgeSettingsResponse {
     required YoloSettingsResponse yolo,
     // COMPATIBILITY 2026-09-03 (v1.8.3): Public v1.8.2 bridges omit this setting; remove null handling
     // once those bridges are no longer supported.
+    // COMPATIBILITY 2026-12-10 (v2.0.0): Session-open warm-up has no switch any more and current apps ignore this.
+    // Bridges still send true because v1.16 apps show the switch and read a missing value as an outdated bridge.
+    // Remove once public apps older than v2.0.0 are unsupported.
     required bool? warmUpPluginsOnSessionOpen,
 
     /// The master switch for Sesori's tools: while it is off, sessions get

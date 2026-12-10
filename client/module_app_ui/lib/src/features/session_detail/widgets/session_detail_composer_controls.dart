@@ -368,7 +368,8 @@ class _SessionDetailComposerControlsState() extends State<SessionDetailComposerC
   }
 
   /// Quiet session states beside the pickers: the session's approval mode, and
-  /// auto-continuation while it is enabled but not due.
+  /// auto-continuation while it is enabled but not due. Sesori's chat has no
+  /// approval mode to show or change.
   List<Widget> _statusChips({
     required SessionDetailLoaded state,
     required PregoComposerSurfaceStyle surfaceStyle,
@@ -382,6 +383,7 @@ class _SessionDetailComposerControlsState() extends State<SessionDetailComposerC
     return [
       // Touch status chips stay glyphs so the shared-width pickers keep their labels.
       ?switch (state.approvalControl) {
+        _ when SesoriChatActions.maybeOf(context) != null => null,
         SessionApprovalHidden() => null,
         SessionApprovalBridgeWideYolo() => YoloChip(
           surfaceStyle: surfaceStyle,

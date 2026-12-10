@@ -28,22 +28,6 @@ class BridgeSettingsRepository({required final BridgeSettingsApi _bridgeSettings
     };
   }
 
-  Future<PluginWarmupSettingsMutationResult> updatePluginWarmup({required bool enabled}) async {
-    return switch (await _bridgeSettingsApi.update(
-      update: BridgeSettingUpdate.warmUpPluginsOnSessionOpen(enabled: enabled),
-    )) {
-      BridgeSettingUpdateApiCommitted(
-        update: WarmUpPluginsOnSessionOpenSettingUpdate(:final enabled),
-      ) =>
-        PluginWarmupSettingsMutationCommitted(enabled: enabled),
-      BridgeSettingUpdateApiCommitted() => const PluginWarmupSettingsMutationUncertain(),
-      BridgeSettingUpdateApiFailure(error: NonSuccessCodeError(errorCode: 404)) =>
-        const PluginWarmupSettingsMutationUnsupported(),
-      BridgeSettingUpdateApiFailure(isCommitUncertain: true) => const PluginWarmupSettingsMutationUncertain(),
-      BridgeSettingUpdateApiFailure(:final error) => PluginWarmupSettingsMutationFailure(error: error),
-    };
-  }
-
   /// Turns Sesori's tools on or off as a whole.
   Future<AgentToolsSettingsMutationResult> updateAgentTools({required bool enabled}) async {
     return switch (await _bridgeSettingsApi.update(update: BridgeSettingUpdate.agentTools(enabled: enabled))) {

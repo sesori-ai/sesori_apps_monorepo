@@ -1117,7 +1117,7 @@ abstract class AppLocalizations {
   /// Plain statement of what YOLO mode does, under its Settings toggle and in the session page's YOLO explanation.
   ///
   /// In en, this message translates to:
-  /// **'Sesori approves every permission request for you, so the agent never stops to ask.'**
+  /// **'Approves tool permissions in sessions started outside Sesori, unless a session is set to ask. Sesori and its agents automatically approve tool permissions regardless of this setting.'**
   String get settingsYoloDescription;
 
   /// No description provided for @settingsYoloUnsupported.
@@ -1149,48 +1149,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Retry YOLO setting'**
   String get settingsYoloRetry;
-
-  /// No description provided for @settingsPluginWarmupTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Warm harness on session open'**
-  String get settingsPluginWarmupTitle;
-
-  /// No description provided for @settingsPluginWarmupDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'Starts the session\'s harness when you open it to reduce delays on your first action.'**
-  String get settingsPluginWarmupDescription;
-
-  /// No description provided for @settingsPluginWarmupUnsupported.
-  ///
-  /// In en, this message translates to:
-  /// **'Update the connected bridge to configure this setting.'**
-  String get settingsPluginWarmupUnsupported;
-
-  /// No description provided for @settingsPluginWarmupLoadFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t load the bridge setting. Check your connection and try again.'**
-  String get settingsPluginWarmupLoadFailed;
-
-  /// No description provided for @settingsPluginWarmupUncertain.
-  ///
-  /// In en, this message translates to:
-  /// **'The update status is unknown. Refresh before trying again.'**
-  String get settingsPluginWarmupUncertain;
-
-  /// No description provided for @settingsPluginWarmupUpdateFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t update the bridge setting. Check your connection and try again.'**
-  String get settingsPluginWarmupUpdateFailed;
-
-  /// No description provided for @settingsPluginWarmupRetry.
-  ///
-  /// In en, this message translates to:
-  /// **'Retry harness warm-up setting'**
-  String get settingsPluginWarmupRetry;
 
   /// Settings toggle that stops the connected bridge's computer from going to sleep while the bridge runs.
   ///

@@ -89,6 +89,7 @@ Widget _buildApp({
   PendingPageCubitFactory? createPendingPageCubit,
   SessionDetailPageChrome? pageChrome,
   SideChatOpener? openSideChat,
+  bool inSesoriChat = false,
 }) {
   final imageClipboard = GetIt.instance<ImageClipboard>();
   final router = GoRouter(
@@ -134,21 +135,24 @@ Widget _buildApp({
             canShareImages: true,
             openExternalLink: ({required url, required mode}) async => false,
             openSession: ({required projectId, required sessionId, required sessionTitle, required readOnly}) {},
-            child: SessionDetailBody(
-              projectId: "project-1",
-              sessionId: "session-1",
-              sessionTitle: "Session",
-              readOnly: readOnly,
-              banner: null,
-              onBack: context.pop,
-              pageChrome: pageChrome,
-              menuEntriesBuilder: menuEntriesBuilder,
-              bottomControlsBuilder: ({required context, required projectId, required sessionId, required source}) =>
-                  MobileSessionDetailComposerControls(
-                    projectId: projectId,
-                    sessionId: sessionId,
-                    source: source,
-                  ),
+            child: _maybeInSesoriChat(
+              inSesoriChat: inSesoriChat,
+              child: SessionDetailBody(
+                projectId: "project-1",
+                sessionId: "session-1",
+                sessionTitle: "Session",
+                readOnly: readOnly,
+                banner: null,
+                onBack: context.pop,
+                pageChrome: pageChrome,
+                menuEntriesBuilder: menuEntriesBuilder,
+                bottomControlsBuilder: ({required context, required projectId, required sessionId, required source}) =>
+                    MobileSessionDetailComposerControls(
+                      projectId: projectId,
+                      sessionId: sessionId,
+                      source: source,
+                    ),
+              ),
             ),
           ),
         ),
@@ -228,6 +232,18 @@ SessionDetailLoaded _loadedState({
     namesCommandInvocations: false,
   );
 }
+
+/// The session page as Sesori's chat hosts it, or as the 1.x session page.
+Widget _maybeInSesoriChat({required bool inSesoriChat, required Widget child}) => !inSesoriChat
+    ? child
+    : SesoriChatActions(
+        openAnsweredPages: ({required pageIds}) {},
+        openTodo: ({required todoId}) {},
+        openSettledTodos: ({required todoIds}) {},
+        undoSkillShare: ({required skillId}) => throw UnimplementedError("Skill shares are not under test"),
+        composerTakesKeyboard: false,
+        child: child,
+      );
 
 /// Tabler's `shield-exclamation`, the YOLO glyph (see `YoloChip.icon`).
 const _yoloIcon = IconData(0xF9C6, fontFamily: "TablerRegular", fontPackage: "theme_prego");
@@ -1518,7 +1534,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text("YOLO mode is on"), findsOneWidget);
     expect(
-      find.text("Sesori approves every permission request for you, so the agent never stops to ask."),
+      find.text(
+        "Approves tool permissions in sessions started outside Sesori, unless a session is set to ask. Sesori and its agents automatically approve tool permissions regardless of this setting.",
+      ),
       findsOneWidget,
     );
 
@@ -1568,6 +1586,27 @@ void main() {
     expect(tester.widget<Icon>(find.byIcon(_yoloIcon)).color, prego.colors.fgWarningPrimary);
     expect(find.bySemanticsLabel("YOLO"), findsOneWidget);
     expect(find.byIcon(TablerRegular.shield), findsNothing);
+  });
+
+  testWidgets("Sesori's chat shows no approval mode, whatever the session's mode", (tester) async {
+    for (final bridgeYolo in const [
+      YoloSettingsResponse(enabled: true),
+      YoloSettingsResponse(enabled: false, supportsSessionOverride: true),
+    ]) {
+      final state = _loadedState(pendingQuestions: const [], pendingPermissions: const []).copyWith(
+        bridgeYolo: bridgeYolo,
+        session: testConstSession.copyWith(approvalOverride: SessionApprovalMode.yolo),
+      );
+      when(() => cubit.state).thenReturn(state);
+      whenListen(cubit, const Stream<SessionDetailState>.empty(), initialState: state);
+      await tester.pumpWidget(_buildApp(cubit: cubit, inSesoriChat: true));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PromptInput), findsOneWidget);
+      expect(find.byIcon(_yoloIcon), findsNothing, reason: "$bridgeYolo");
+      expect(find.byIcon(TablerRegular.shield), findsNothing, reason: "$bridgeYolo");
+      expect(find.byKey(const Key("session-approval-chip")), findsNothing, reason: "$bridgeYolo");
+    }
   });
 
   testWidgets("enabled auto continuation shows a model-row chip until a continuation is due", (tester) async {

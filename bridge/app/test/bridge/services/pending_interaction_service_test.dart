@@ -3,6 +3,7 @@ import "dart:async";
 import "package:sesori_bridge/src/repositories/bridge_settings_repository.dart";
 import "package:sesori_bridge/src/repositories/external_action_repository.dart";
 import "package:sesori_bridge/src/repositories/form_repository.dart";
+import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/session_operation.dart";
 import "package:sesori_bridge/src/repositories/models/stored_session.dart";
 import "package:sesori_bridge/src/repositories/permission_repository.dart";
@@ -16,6 +17,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
 import "../../helpers/in_memory_bridge_settings_api.dart";
+import "../../helpers/sesori_roster_test_support.dart";
 
 void main() {
   group("PendingInteractionService", () {
@@ -26,8 +28,10 @@ void main() {
     late PendingInteractionService service;
     late PermissionAutoApprovalService autoApproval;
     late BridgeSettingsRepository settingsRepository;
+    late Map<String, SesoriAgentRole> pivotRoles;
 
     setUp(() async {
+      pivotRoles = {};
       sessionRepository = _FamilyRepository({
         "session-one": (rootSessionId: "root-one", pluginId: "legacy"),
         "session-two": (rootSessionId: "root-two", pluginId: "legacy"),
@@ -53,6 +57,7 @@ void main() {
         permissionRepository: permissionRepository,
         pendingInteractionService: service,
         bridgeSettingsRepository: settingsRepository,
+        sesoriAgents: FakeSesoriAgents(roles: pivotRoles),
       );
     });
 
@@ -352,6 +357,18 @@ void main() {
         expect(permissionRepository.requestIds, ["first"]);
       });
 
+      test("an orchestrator's or agent's session runs in YOLO whatever its stored override", () async {
+        await settingsRepository.updateYolo(enabled: false);
+        sessionRepository.approvalOverrides["session-two"] = SessionApprovalMode.ask;
+        pivotRoles["session-two"] = SesoriAgentRole.agent;
+
+        expect(await autoApproval.isYolo(sessionId: "session-two"), isTrue);
+        await autoApproval.approvePending();
+
+        expect(permissionRepository.requestIds, ["second"]);
+        expect(await autoApproval.resolveSnapshot(permissions: const [first]), [first]);
+      });
+
       test("with no session in YOLO the sweep reads nothing", () async {
         await settingsRepository.updateYolo(enabled: false);
         sessionRepository.approvalOverrides["session-one"] = SessionApprovalMode.ask;
@@ -381,8 +398,10 @@ class _FamilyRepository(final Map<String, SessionFamilyScope> scopes) implements
   final Map<String, SessionApprovalMode> approvalOverrides = {};
 
   @override
-  Future<SessionApprovalMode?> resolveApprovalOverride({required String sessionId}) async =>
-      approvalOverrides[sessionId];
+  Future<SessionApprovalMode?> resolveApprovalOverride({
+    required String sessionId,
+    required bool Function({required String sessionId}) alwaysYolo,
+  }) async => approvalOverrides[sessionId];
 
   @override
   Future<bool> hasYoloApprovalOverride() async => approvalOverrides.containsValue(SessionApprovalMode.yolo);

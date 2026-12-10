@@ -66,8 +66,7 @@ class const _AgentToolsCard({
         ready != null &&
         mutation is! AgentToolsMutationInProgress &&
         mutation is! AgentToolsMutationUncertain &&
-        ready.yoloMutation is! YoloMutationInProgress &&
-        ready.pluginWarmupMutation is! PluginWarmupMutationInProgress;
+        ready.yoloMutation is! YoloMutationInProgress;
     final cubit = context.read<BridgeSettingsCubit>();
 
     String? failedSubtitle(AgentToolsSwitch target) => switch (mutation) {

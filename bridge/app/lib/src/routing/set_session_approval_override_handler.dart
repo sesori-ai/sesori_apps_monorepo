@@ -31,6 +31,12 @@ class SetSessionApprovalOverrideHandler({
         sessionId: body.sessionId,
         approvalOverride: body.approvalOverride,
       );
+    } on SesoriSessionApprovalLockedException {
+      throw buildErrorResponse(
+        request: request,
+        status: 409,
+        message: "Sesori and its agents automatically approve tool permissions, so their approval mode can't change.",
+      );
     } on PluginOperationException catch (error) {
       if (!error.isNotFound) rethrow;
       // A body, unlike the bare 404 an older bridge returns for this unknown

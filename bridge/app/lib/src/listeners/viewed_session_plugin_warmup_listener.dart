@@ -5,14 +5,12 @@ import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 
 import "../services/plugin_warmup_service.dart";
-import "../services/plugin_warmup_settings_service.dart";
 import "../services/session_view_tracker.dart";
 
-/// Warms the plugin behind each session while session-open warm-up is enabled.
+/// Warms the plugin behind each session a client starts viewing.
 class ViewedSessionPluginWarmupListener({
   required final SessionViewTracker _tracker,
   required final PluginWarmupService _warmupService,
-  required final PluginWarmupSettingsService _settingsService,
 }) {
   final CompositeSubscription _subscriptions = CompositeSubscription();
   final PendingOperations _activeWarmups = PendingOperations();
@@ -36,7 +34,7 @@ class ViewedSessionPluginWarmupListener({
   }
 
   void _admit({required String sessionId}) {
-    if (_disposed || !_settingsService.isEnabled) return;
+    if (_disposed) return;
     unawaited(
       _activeWarmups.track(
         operation: _warm(sessionId: sessionId),

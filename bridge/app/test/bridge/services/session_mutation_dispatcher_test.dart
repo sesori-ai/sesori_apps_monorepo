@@ -379,16 +379,37 @@ void main() {
       await insertSession();
       await insertChild();
 
-      expect(await repository.resolveApprovalOverride(sessionId: "child"), isNull);
+      expect(await repository.resolveApprovalOverride(sessionId: "child", alwaysYolo: _never), isNull);
       expect(await repository.hasYoloApprovalOverride(), isFalse);
 
       await dispatcher.setApprovalOverride(sessionId: "s1", approvalOverride: SessionApprovalMode.yolo);
-      expect(await repository.resolveApprovalOverride(sessionId: "child"), SessionApprovalMode.yolo);
+      expect(
+        await repository.resolveApprovalOverride(sessionId: "child", alwaysYolo: _never),
+        SessionApprovalMode.yolo,
+      );
       expect(await repository.hasYoloApprovalOverride(), isTrue);
 
       await dispatcher.setApprovalOverride(sessionId: "child", approvalOverride: SessionApprovalMode.ask);
-      expect(await repository.resolveApprovalOverride(sessionId: "child"), SessionApprovalMode.ask);
-      expect(await repository.resolveApprovalOverride(sessionId: "missing"), isNull);
+      expect(await repository.resolveApprovalOverride(sessionId: "child", alwaysYolo: _never), SessionApprovalMode.ask);
+      expect(await repository.resolveApprovalOverride(sessionId: "missing", alwaysYolo: _never), isNull);
+    });
+
+    test("an always-YOLO ancestor wins over its own stored override, but not over a child's own", () async {
+      await insertSession();
+      await insertChild();
+      await dispatcher.setApprovalOverride(sessionId: "s1", approvalOverride: SessionApprovalMode.ask);
+      bool parentAlwaysYolo({required String sessionId}) => sessionId == "s1";
+
+      expect(
+        await repository.resolveApprovalOverride(sessionId: "child", alwaysYolo: parentAlwaysYolo),
+        SessionApprovalMode.yolo,
+      );
+
+      await dispatcher.setApprovalOverride(sessionId: "child", approvalOverride: SessionApprovalMode.ask);
+      expect(
+        await repository.resolveApprovalOverride(sessionId: "child", alwaysYolo: parentAlwaysYolo),
+        SessionApprovalMode.ask,
+      );
     });
 
     test("acknowledging an interruption announces it once", () async {
@@ -470,3 +491,5 @@ class _FakeDerivedPlugin() extends FakeDerivedBridgePlugin {
     if (releaseDelete case final release?) await release;
   }
 }
+
+bool _never({required String sessionId}) => false;

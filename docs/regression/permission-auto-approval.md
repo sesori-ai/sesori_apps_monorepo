@@ -49,13 +49,19 @@ user present. It is a bridge policy, not a client feature.
 - Setting an override on a session the bridge does not know fails with a
   structured "session not found" error. A bridge that predates overrides
   reports that it does not support them, so clients never offer the choice.
+- Sesori's and every agent's sessions always run in YOLO, whatever override is
+  stored for them, and their pending permissions are approved even with the
+  bridge setting off. Changing their override fails with a 409 and a plain
+  message, which a v1.16 app shows as a failed change; a same-session scheduled
+  task that continues in one still sends its prompt.
 - A current client paired with a bridge that predates the setting still works and
   shows the capability as unsupported rather than pretending to control it.
-- The client settings surface describes the setting in one plain sentence
-  ("Sesori approves every permission request for you, so the agent never stops
-  to ask."), with no warning tone. Its row and the YOLO chip share one YOLO
-  icon, a shield with an x, distinct from the fast-mode bolt.
-- On a bridge that supports overrides, every session page shows the session's
+- The client settings surface describes the setting plainly ("Approves tool
+  permissions in sessions started outside Sesori, unless a session is set to
+  ask. Sesori and its agents automatically approve tool permissions regardless
+  of this setting."), with no warning tone. Its row and the YOLO chip share
+  one YOLO icon, a shield with an x, distinct from the fast-mode bolt.
+- On a bridge that supports overrides, every 1.x session page shows the session's
   approval mode in the composer's model row: a warning-coloured shield with
   "YOLO" while the session is effectively YOLO, and a quiet outline shield,
   named "Ask for approval", while it asks. Touch rows show only the glyph.
@@ -69,6 +75,8 @@ user present. It is a bridge policy, not a client feature.
 - On a bridge that predates overrides, the session page shows a "YOLO" chip
   only while the setting is on. Tapping it explains the setting and opens the
   settings surface that holds the toggle; it offers no per-session choice.
+- Sesori's chat, on phone and desktop, shows no approval chip of either kind:
+  its session always runs in YOLO, which the user cannot change.
 - The client loads the setting on every bridge connect, and a change saved from
   this client's Settings updates open session pages at once.
 
@@ -108,6 +116,9 @@ in the same run.
   surface keeps showing the old value.
 - The session page's approval chip disagrees with the session's acknowledged
   mode, or picking the bridge's default leaves an override stored.
+- Sesori's chat shows an approval chip or a YOLO chip.
+- Sesori or an agent stops to ask for a permission, or its override can be
+  changed.
 - An older bridge shows a per-session menu, shows no YOLO chip after a connect
   while the setting is on, or keeps showing it after this client turned the
   setting off.

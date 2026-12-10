@@ -544,7 +544,7 @@ void main() {
     expect(find.text("Desktop updates"), findsOneWidget);
     expect(find.text("Development build"), findsOneWidget);
     expect(find.text("alex"), findsNothing);
-    expect(find.text("Warm harness on session open"), findsNothing);
+    expect(find.text("YOLO mode"), findsNothing);
     expect(find.text("AI interactions"), findsNothing);
     verify(bridgeControl.refreshLaunchAtLogin).called(1);
     verifyNever(bridgeSettingsService.load);
@@ -567,7 +567,8 @@ void main() {
     expect(find.text("This computer"), findsOneWidget);
     expect(find.text("Local bridge"), findsOneWidget);
     expect(find.text("Off"), findsOneWidget);
-    expect(find.text("Warm harness on session open"), findsOneWidget);
+    expect(find.text("YOLO mode"), findsOneWidget);
+    expect(find.text("Warm harness on session open"), findsNothing);
     // A bridge the desktop app runs does not update itself, so it has no track.
     expect(find.text("Internal builds"), findsNothing);
     expect(find.text("Launch Sesori at login"), findsNothing);
@@ -664,7 +665,7 @@ void main() {
     expect(find.text("Tasks"), findsOneWidget);
     expect(
       tester.getTopLeft(find.text("Agent tools")).dy,
-      greaterThan(tester.getTopLeft(find.text("Warm harness on session open")).dy),
+      greaterThan(tester.getTopLeft(find.text("YOLO mode")).dy),
     );
     await tester.ensureVisible(find.byKey(const Key("agent_tools_setting")));
     await tester.pumpAndSettle();
@@ -677,7 +678,7 @@ void main() {
     when(bridgeSettingsService.load).thenAnswer((_) async => const BridgeSettingsLoadUnsupported());
     await open(tester: tester, tab: DesktopSettingsTab.bridge);
 
-    expect(find.text("Update the connected bridge to configure this setting."), findsNWidgets(2));
+    expect(find.text("Update the connected bridge to configure this setting."), findsOneWidget);
   });
 
   testWidgets("Bridge opens with the computer entry, and a switch closes the window", (tester) async {

@@ -3,6 +3,7 @@ import "package:sesori_shared/sesori_shared.dart" show PendingPermission, Permis
 
 import "../repositories/bridge_settings_repository.dart";
 import "../repositories/permission_repository.dart";
+import "../repositories/sesori_agent_repository.dart";
 import "../repositories/session_repository.dart";
 import "pending_interaction_service.dart";
 
@@ -13,6 +14,7 @@ class PermissionAutoApprovalService({
   required final PermissionRepository _permissionRepository,
   required final PendingInteractionService _pendingInteractionService,
   required final BridgeSettingsRepository _bridgeSettingsRepository,
+  required final SesoriAgentRepository _sesoriAgents,
 }) {
   final Set<({String requestId, String sessionId})> _approvedPermissions = {};
 
@@ -22,11 +24,18 @@ class PermissionAutoApprovalService({
     return _approvedPermissions.remove((requestId: requestId, sessionId: sessionId));
   }
 
+  /// Whether [sessionId] is an orchestrator's or an agent's session. Those
+  /// always run in YOLO, whatever override is stored for them.
+  bool isAlwaysYolo({required String sessionId}) => _sesoriAgents.isPivotSession(sessionId: sessionId);
+
   /// Whether [sessionId]'s permission requests are approved automatically:
-  /// the session's own override, or its nearest ancestor's, when one is set;
-  /// otherwise the bridge-wide YOLO setting.
+  /// always for an orchestrator or agent, and for a child of one with no
+  /// override of its own, which inherits YOLO through the ancestor walk;
+  /// otherwise the session's own override, or its nearest ancestor's, when
+  /// one is set; otherwise the bridge-wide YOLO setting.
   Future<bool> isYolo({required String sessionId}) async {
-    return switch (await _sessionRepository.resolveApprovalOverride(sessionId: sessionId)) {
+    if (isAlwaysYolo(sessionId: sessionId)) return true;
+    return switch (await _sessionRepository.resolveApprovalOverride(sessionId: sessionId, alwaysYolo: isAlwaysYolo)) {
       SessionApprovalMode.yolo => true,
       SessionApprovalMode.ask => false,
       null => _bridgeSettingsRepository.currentSettings.yolo,
@@ -151,7 +160,9 @@ class PermissionAutoApprovalService({
   /// A cheap gate that skips the pending-permission sweep while no session can
   /// be in YOLO.
   Future<bool> _anySessionMayBeYolo() async {
-    return _bridgeSettingsRepository.currentSettings.yolo || await _sessionRepository.hasYoloApprovalOverride();
+    return _bridgeSettingsRepository.currentSettings.yolo ||
+        _sesoriAgents.hasPivotSessions ||
+        await _sessionRepository.hasYoloApprovalOverride();
   }
 
   void dispose() {

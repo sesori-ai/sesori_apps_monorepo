@@ -27,7 +27,6 @@ final class const ReportedOptionalSettings({required final bool releaseTrack, re
 final class const BridgeSettingsReady({
   required final bool yoloEnabled,
   required final YoloMutationState yoloMutation,
-  required final PluginWarmupMutationState pluginWarmupMutation,
 
   /// Null for a bridge without agent-tools settings, which leaves the
   /// section out.
@@ -52,24 +51,6 @@ final class const YoloMutationFailed({required final ApiError error}) extends Yo
 final class const YoloMutationUncertain({required final ApiError refreshError}) extends YoloMutationState;
 
 final class const YoloMutationUnsupported() extends YoloMutationState;
-
-sealed class const PluginWarmupMutationState();
-
-final class const PluginWarmupMutationIdle({required final bool enabled}) extends PluginWarmupMutationState;
-
-final class const PluginWarmupMutationInProgress({required final bool enabled}) extends PluginWarmupMutationState;
-
-final class const PluginWarmupMutationFailed({
-  required final bool enabled,
-  required final ApiError error,
-}) extends PluginWarmupMutationState;
-
-final class const PluginWarmupMutationUncertain({
-  required final bool enabled,
-  required final ApiError refreshError,
-}) extends PluginWarmupMutationState;
-
-final class const PluginWarmupMutationUnsupported() extends PluginWarmupMutationState;
 
 /// Sesori's tools on the bridge: the master switch, and each group's own
 /// switch, which keeps its state while the master is off.

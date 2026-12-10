@@ -246,12 +246,6 @@ void main() {
       final enabled = invocation.namedArguments[#enabled] as bool;
       return YoloSettingsMutationCommitted(response: YoloSettingsResponse(enabled: enabled));
     });
-    when(() => bridgeSettingsService.updatePluginWarmup(enabled: any(named: "enabled"))).thenAnswer(
-      (invocation) async {
-        final enabled = invocation.namedArguments[#enabled] as bool;
-        return PluginWarmupSettingsMutationCommitted(enabled: enabled);
-      },
-    );
     when(() => bridgeSettingsService.savedCheckIns).thenAnswer((_) => const Stream.empty());
     GetIt.instance.registerSingleton<BridgeSettingsService>(bridgeSettingsService);
     final sesoriProfiles = _MockSesoriProfileService();
@@ -330,7 +324,7 @@ void main() {
     final group = find.ancestor(of: find.text("Notifications"), matching: find.byType(PregoGroupedRows));
     expect(find.descendant(of: group, matching: find.text("Default input")), findsOneWidget);
     expect(
-      tester.getTopLeft(find.text("Warm harness on session open")).dy,
+      tester.getTopLeft(find.text("YOLO mode")).dy,
       lessThan(tester.getTopLeft(find.text("Preferences")).dy),
     );
     expect(
@@ -477,7 +471,9 @@ void main() {
 
     expect(find.text("YOLO mode"), findsOneWidget);
     expect(
-      find.text("Sesori approves every permission request for you, so the agent never stops to ask."),
+      find.text(
+        "Approves tool permissions in sessions started outside Sesori, unless a session is set to ask. Sesori and its agents automatically approve tool permissions regardless of this setting.",
+      ),
       findsOneWidget,
     );
     expect(tester.widget<PregoSwitch>(find.byKey(const Key("yolo_switch"))).value, isFalse);
@@ -489,23 +485,13 @@ void main() {
     expect(tester.widget<PregoSwitch>(find.byKey(const Key("yolo_switch"))).value, isTrue);
   });
 
-  testWidgets("toggles session-open harness warm-up from the authoritative value", (tester) async {
+  testWidgets("Bridge settings have no harness warm-up switch, since warm-up always runs", (tester) async {
     _useTallSurface(tester);
     await tester.pumpWidget(_app(appearance: appearance));
     await tester.pumpAndSettle();
 
-    expect(find.text("Warm harness on session open"), findsOneWidget);
-    expect(
-      find.text("Starts the session's harness when you open it to reduce delays on your first action."),
-      findsOneWidget,
-    );
-    expect(tester.widget<PregoSwitch>(find.byKey(const Key("plugin_warmup_switch"))).value, isTrue);
-
-    await tester.tap(find.byKey(const Key("plugin_warmup_switch")));
-    await tester.pumpAndSettle();
-
-    verify(() => bridgeSettingsService.updatePluginWarmup(enabled: false)).called(1);
-    expect(tester.widget<PregoSwitch>(find.byKey(const Key("plugin_warmup_switch"))).value, isFalse);
+    expect(find.byKey(const Key("yolo_switch")), findsOneWidget);
+    expect(find.text("Warm harness on session open"), findsNothing);
   });
 
   testWidgets("a bridge that predates the setting has no Keep computer awake row", (tester) async {
@@ -513,7 +499,7 @@ void main() {
     await tester.pumpWidget(_app(appearance: appearance));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key("plugin_warmup_switch")), findsOneWidget);
+    expect(find.byKey(const Key("yolo_switch")), findsOneWidget);
     expect(find.byKey(const Key("prevent_sleep_setting")), findsNothing);
   });
 
@@ -581,7 +567,7 @@ void main() {
     await tester.pumpWidget(_app(appearance: appearance));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key("plugin_warmup_switch")), findsOneWidget);
+    expect(find.byKey(const Key("yolo_switch")), findsOneWidget);
     expect(find.byKey(const Key("release_track_setting")), findsNothing);
   });
 
@@ -766,7 +752,6 @@ void main() {
 
     expect(find.byKey(const Key("yolo_switch")), findsNothing);
     expect(find.byType(PregoActivityIndicator), findsOneWidget);
-    expect(tester.widget<PregoSwitch>(find.byKey(const Key("plugin_warmup_switch"))).onChanged, isNull);
     await tester.tap(find.text("YOLO mode"));
     verify(() => bridgeSettingsService.updateYolo(enabled: true)).called(1);
 
@@ -774,48 +759,6 @@ void main() {
       const YoloSettingsMutationCommitted(response: YoloSettingsResponse(enabled: true)),
     );
     await tester.pumpAndSettle();
-  });
-
-  testWidgets("YOLO disables interaction while a warm-up update is in progress", (tester) async {
-    _useTallSurface(tester);
-    final mutation = Completer<PluginWarmupSettingsMutationResult>();
-    when(() => bridgeSettingsService.updatePluginWarmup(enabled: false)).thenAnswer((_) => mutation.future);
-    await tester.pumpWidget(_app(appearance: appearance));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.byKey(const Key("plugin_warmup_switch")));
-    await tester.pump();
-
-    expect(find.byKey(const Key("plugin_warmup_switch")), findsNothing);
-    expect(tester.widget<PregoSwitch>(find.byKey(const Key("yolo_switch"))).onChanged, isNull);
-    await tester.tap(find.text("YOLO mode"));
-    verifyNever(() => bridgeSettingsService.updateYolo(enabled: any(named: "enabled")));
-
-    mutation.complete(const PluginWarmupSettingsMutationCommitted(enabled: false));
-    await tester.pumpAndSettle();
-  });
-
-  testWidgets("a v1.8.2 bridge leaves only session-open warm-up unsupported", (tester) async {
-    _useTallSurface(tester);
-    when(bridgeSettingsService.load).thenAnswer(
-      (_) async => const BridgeSettingsLoadSupported(
-        response: BridgeSettingsResponse(
-          checkIns: null,
-          pullRequestRefresh: PullRequestRefreshSettingsResponse(intervalSeconds: 30),
-          yolo: YoloSettingsResponse(enabled: false),
-          warmUpPluginsOnSessionOpen: null,
-          agentToolsEnabled: null,
-          releaseTrack: null,
-          preventSleep: null,
-        ),
-      ),
-    );
-    await tester.pumpWidget(_app(appearance: appearance));
-    await tester.pumpAndSettle();
-
-    expect(find.byKey(const Key("plugin_warmup_switch")), findsNothing);
-    expect(find.byKey(const Key("yolo_switch")), findsOneWidget);
-    expect(find.text("Update the connected bridge to configure this setting."), findsOneWidget);
   });
 
   testWidgets("uncertain YOLO mutation reloads and displays the authoritative value", (tester) async {
@@ -895,7 +838,9 @@ void main() {
     expect(find.text("Connect to a bridge to change these settings."), findsOneWidget);
     expect(find.text("Offline"), findsNothing);
     expect(
-      find.text("Sesori approves every permission request for you, so the agent never stops to ask."),
+      find.text(
+        "Approves tool permissions in sessions started outside Sesori, unless a session is set to ask. Sesori and its agents automatically approve tool permissions regardless of this setting.",
+      ),
       findsOneWidget,
     );
     expect(
@@ -913,17 +858,16 @@ void main() {
     verifyNever(bridgeSettingsService.load);
   });
 
-  testWidgets("a bridge without /settings shows YOLO and warm-up as unsupported", (tester) async {
+  testWidgets("a bridge without /settings shows YOLO as unsupported", (tester) async {
     _useTallSurface(tester);
     when(bridgeSettingsService.load).thenAnswer((_) async => const BridgeSettingsLoadUnsupported());
 
     await tester.pumpWidget(_app(appearance: appearance));
     await tester.pumpAndSettle();
 
-    expect(find.text("Update the connected bridge to configure this setting."), findsNWidgets(2));
-    expect(find.text("How to update"), findsNWidgets(2));
+    expect(find.text("Update the connected bridge to configure this setting."), findsOneWidget);
+    expect(find.text("How to update"), findsOneWidget);
     expect(find.byKey(const Key("yolo_switch")), findsNothing);
-    expect(find.byKey(const Key("plugin_warmup_switch")), findsNothing);
 
     await tester.tap(find.byKey(const Key("yolo_setting")));
     await tester.pumpAndSettle();
@@ -952,14 +896,12 @@ void main() {
 
     await tester.pumpWidget(_app(appearance: appearance));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key("plugin_warmup_retry")), findsOneWidget);
     expect(tester.widget<IconButton>(find.byKey(const Key("yolo_retry"))).tooltip, "Retry YOLO setting");
 
     await tester.tap(find.byKey(const Key("yolo_retry")));
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key("yolo_switch")), findsOneWidget);
-    expect(find.byKey(const Key("plugin_warmup_switch")), findsOneWidget);
     expect(loadCalls, 2);
   });
 

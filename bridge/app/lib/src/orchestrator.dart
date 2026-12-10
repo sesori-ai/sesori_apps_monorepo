@@ -60,7 +60,6 @@ import "listeners/first_session_turn_listener.dart";
 import "listeners/interrupted_turn_listener.dart";
 import "listeners/plugin_catalog_hydration_listener.dart";
 import "listeners/plugin_event_listener.dart";
-import "listeners/plugin_warmup_setting_listener.dart";
 import "listeners/running_turn_listener.dart";
 import "listeners/scheduled_task_timer_listener.dart";
 import "listeners/sesori_skill_bundle_listener.dart";
@@ -293,7 +292,6 @@ import "services/pending_interaction_service.dart";
 import "services/permission_auto_approval_service.dart";
 import "services/plugin_lifecycle_service.dart";
 import "services/plugin_warmup_service.dart";
-import "services/plugin_warmup_settings_service.dart";
 import "services/project_activity_service.dart";
 import "services/project_details_service.dart";
 import "services/project_glossary_population_service.dart";
@@ -454,23 +452,13 @@ class Orchestrator({
       projectCatalogIdentityCalculator: projectCatalogIdentityCalculator,
     );
     final sessionViewTracker = SessionViewTracker();
-    final pluginWarmupSettingsService = PluginWarmupSettingsService(
-      bridgeSettingsRepository: _bridgeSettingsRepository,
-    );
     final pluginWarmupService = PluginWarmupService(
       sessionRepository: sessionRepository,
       pluginLifecycleRepository: _pluginLifecycleRepository,
-      settingsService: pluginWarmupSettingsService,
-    );
-    final pluginWarmupSettingListener = PluginWarmupSettingListener(
-      tracker: sessionViewTracker,
-      warmupService: pluginWarmupService,
-      settingsService: pluginWarmupSettingsService,
     );
     final viewedSessionPluginWarmupListener = ViewedSessionPluginWarmupListener(
       tracker: sessionViewTracker,
       warmupService: pluginWarmupService,
-      settingsService: pluginWarmupSettingsService,
     );
     final filesystemRepository = FilesystemRepository(
       filesystemApi: const FilesystemApi(),
@@ -897,6 +885,7 @@ class Orchestrator({
       permissionRepository: permissionRepository,
       pendingInteractionService: pendingInteractionService,
       bridgeSettingsRepository: _bridgeSettingsRepository,
+      sesoriAgents: _sesoriAgents,
     );
     final yoloSettingsService = YoloSettingsService(
       bridgeSettingsRepository: _bridgeSettingsRepository,
@@ -1255,7 +1244,6 @@ class Orchestrator({
         PatchBridgeSettingsHandler(
           pullRequestRefreshSettingsService: pullRequestRefreshSettingsService,
           yoloSettingsService: yoloSettingsService,
-          pluginWarmupSettingsService: pluginWarmupSettingsService,
           toolGroupSettingsService: toolGroupSettingsService,
           releaseTrackSettingsService: releaseTrackSettingsService,
           sleepPreventionService: _sleepPreventionService,
@@ -1469,7 +1457,6 @@ class Orchestrator({
       bytesSentController: bytesSentController,
       failureReporter: _failureReporter,
       sessionRepository: sessionRepository,
-      pluginWarmupSettingListener: pluginWarmupSettingListener,
       viewedSessionPluginWarmupListener: viewedSessionPluginWarmupListener,
       projectGlossaryPopulationService: projectGlossaryPopulationService,
       sessionUnseenService: sessionUnseenService,
@@ -1641,7 +1628,6 @@ class OrchestratorSession._({
   required final StreamController<SesoriSseEvent> _localWireEventsController,
   required final FailureReporter _failureReporter,
   required final SessionRepository _sessionRepository,
-  required final PluginWarmupSettingListener _pluginWarmupSettingListener,
   required final ViewedSessionPluginWarmupListener _viewedSessionPluginWarmupListener,
   required final ProjectGlossaryPopulationService _projectGlossaryPopulationService,
   required final SessionUnseenService _sessionUnseenService,
@@ -1857,7 +1843,6 @@ class OrchestratorSession._({
     _pluginEventListener.start();
     _sessionOptionsCreationRefreshListener.start();
     _sessionOptionsChangedRefreshListener.start();
-    _pluginWarmupSettingListener.start();
     _viewedSessionPluginWarmupListener.start();
     _chatHistoryActivityListener.start();
     _sessionContinuationTimer.start();
@@ -2232,7 +2217,6 @@ class OrchestratorSession._({
     Log.v("[shutdown] completion listener disposed (+${teardownSw.elapsedMilliseconds}ms)");
     await attempt(_maintenanceListener.dispose);
     await Future.wait([
-      attempt(_pluginWarmupSettingListener.dispose),
       attempt(_viewedSessionPluginWarmupListener.dispose),
       attempt(_skillBundleListener.dispose),
     ]);

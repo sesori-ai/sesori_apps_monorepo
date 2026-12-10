@@ -5,7 +5,6 @@ import "package:sesori_bridge/src/routing/get_pull_request_refresh_settings_hand
 import "package:sesori_bridge/src/routing/patch_bridge_settings_handler.dart";
 import "package:sesori_bridge/src/routing/request_handler.dart";
 import "package:sesori_bridge/src/services/permission_auto_approval_service.dart";
-import "package:sesori_bridge/src/services/plugin_warmup_settings_service.dart";
 import "package:sesori_bridge/src/services/pull_request_refresh_settings_service.dart";
 import "package:sesori_bridge/src/services/release_track_settings_service.dart";
 import "package:sesori_bridge/src/services/session_mutation_dispatcher.dart";
@@ -25,13 +24,12 @@ void main() {
     late BridgeSettingsRepository repository;
     late PullRequestRefreshSettingsService service;
     late YoloSettingsService yoloService;
-    late PluginWarmupSettingsService pluginWarmupSettingsService;
     late ToolGroupSettingsService toolGroupSettingsService;
     late ReleaseTrackSettingsService releaseTrackSettingsService;
 
     setUp(() async {
       api = InMemoryBridgeSettingsApi(
-        config: '{"pullRequestRefreshIntervalSeconds":30,"warmUpPluginsOnSessionOpen":true}',
+        config: '{"pullRequestRefreshIntervalSeconds":30}',
       );
       repository = BridgeSettingsRepository(defaultEditorApi: null, api: api);
       await repository.loadSettings();
@@ -43,9 +41,6 @@ void main() {
       );
       toolGroupSettingsService = ToolGroupSettingsService(settings: repository, groups: const []);
       releaseTrackSettingsService = ReleaseTrackSettingsService(settings: repository, updatesItself: true);
-      pluginWarmupSettingsService = PluginWarmupSettingsService(
-        bridgeSettingsRepository: repository,
-      );
     });
 
     tearDown(() => repository.dispose());
@@ -66,7 +61,6 @@ void main() {
       final handler = PatchBridgeSettingsHandler(
         pullRequestRefreshSettingsService: service,
         yoloSettingsService: yoloService,
-        pluginWarmupSettingsService: pluginWarmupSettingsService,
         toolGroupSettingsService: toolGroupSettingsService,
         releaseTrackSettingsService: releaseTrackSettingsService,
         checkInService: settingsOnlyCheckIns(settings: repository),
@@ -92,7 +86,6 @@ void main() {
           await PatchBridgeSettingsHandler(
             pullRequestRefreshSettingsService: service,
             yoloSettingsService: yoloService,
-            pluginWarmupSettingsService: pluginWarmupSettingsService,
             toolGroupSettingsService: toolGroupSettingsService,
             releaseTrackSettingsService: releaseTrackSettingsService,
             checkInService: settingsOnlyCheckIns(settings: repository),
@@ -126,7 +119,6 @@ void main() {
           await PatchBridgeSettingsHandler(
             pullRequestRefreshSettingsService: service,
             yoloSettingsService: yoloService,
-            pluginWarmupSettingsService: pluginWarmupSettingsService,
             toolGroupSettingsService: toolGroupSettingsService,
             releaseTrackSettingsService: releaseTrackSettingsService,
             checkInService: settingsOnlyCheckIns(settings: repository),
@@ -161,7 +153,6 @@ void main() {
           await PatchBridgeSettingsHandler(
             pullRequestRefreshSettingsService: service,
             yoloSettingsService: yoloService,
-            pluginWarmupSettingsService: pluginWarmupSettingsService,
             toolGroupSettingsService: toolGroupSettingsService,
             releaseTrackSettingsService: releaseTrackSettingsService,
             checkInService: settingsOnlyCheckIns(settings: repository),
@@ -189,7 +180,6 @@ void main() {
           await PatchBridgeSettingsHandler(
             pullRequestRefreshSettingsService: service,
             yoloSettingsService: yoloService,
-            pluginWarmupSettingsService: pluginWarmupSettingsService,
             toolGroupSettingsService: toolGroupSettingsService,
             releaseTrackSettingsService: releaseTrackSettingsService,
             checkInService: settingsOnlyCheckIns(settings: repository),

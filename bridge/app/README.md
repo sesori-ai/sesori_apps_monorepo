@@ -102,7 +102,6 @@ In addition to flags, the bridge supports subcommands:
 | `help` | Show the help message (also available via `--help` or `-h`) |
 | `config track [stable\|internal]` | Show or set the update track. With no argument, prints the current track. A self-updating bridge also shows it in the app's bridge settings as "Internal builds". Either way, a change applies from the next bridge start. |
 | `config yolo [on\|off]` | Show or set automatic permission approval. With no argument, prints the current mode. |
-| `config warmup [on\|off]` | Show or set plugin warm-up when a session screen opens. With no argument, prints the current mode. |
 | `config agent-tools [on\|off]` | Show or set whether harness sessions get Sesori's own tools for agents. With no argument, prints the current mode. |
 | `config tool-group [<id> [on\|off]]` | Show or set one group of Sesori's agent tools (`tasks`, `pages`, `wake_ups`, `pr_monitor`). With no id, lists every group's state. Restart the bridge to apply. |
 | `config plugins` | List known plugin eligibility and preserved unknown disabled IDs. |
@@ -118,7 +117,6 @@ In addition to flags, the bridge supports subcommands:
   "sleepPrevention": "always",
   "yolo": false,
   "releaseTrack": "stable",
-  "warmUpPluginsOnSessionOpen": true,
   "agentTools": true
 }
 ```
@@ -133,12 +131,9 @@ without sending the request to connected clients. The bridge prints a warning
 at startup whenever this mode is active. Use `sesori-bridge config yolo on` or
 `sesori-bridge config yolo off` to change it without editing the file directly.
 
-`"warmUpPluginsOnSessionOpen"` defaults to `true`. When enabled, opening a
-session screen asks the bridge to start that session's plugin in the background,
-so the first later operation is less likely to pay the cold-start delay. Use
-`sesori-bridge config warmup on` or `sesori-bridge config warmup off` to change
-it from the CLI; restart a running bridge after a CLI change. Changes made
-through app settings take effect immediately on the connected bridge.
+Opening a session, including Sesori's chat, asks the bridge to start that
+session's harness in the background, so the first later operation is less
+likely to pay the cold-start delay. This always happens and has no setting.
 
 `"agentTools"` defaults to `true`. When enabled, the bridge serves Sesori's own
 MCP tools, such as reading scheduled tasks and their runs, to agents in harness

@@ -1,31 +1,12 @@
-import "dart:async";
-
 import "package:sesori_bridge/src/repositories/models/stored_session.dart";
 import "package:sesori_bridge/src/repositories/plugin_lifecycle_repository.dart";
 import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/runtime/plugin_runtime.dart";
 import "package:sesori_bridge/src/services/plugin_warmup_service.dart";
-import "package:sesori_bridge/src/services/plugin_warmup_settings_service.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:test/test.dart";
 
 void main() {
-  test("does nothing while session-open warm-up is disabled", () async {
-    final sessionRepository = _FakeSessionRepository();
-    final pluginRuntime = _FakePluginRuntime();
-    final settingsService = _FakePluginWarmupSettingsService(resolveEnabled: () => false);
-    final service = PluginWarmupService(
-      sessionRepository: sessionRepository,
-      pluginLifecycleRepository: PluginLifecycleRepository(runtime: pluginRuntime),
-      settingsService: settingsService,
-    );
-
-    await service.warmForSession(sessionId: "session-one");
-
-    expect(sessionRepository.lookups, isEmpty);
-    expect(pluginRuntime.startedPluginIds, isEmpty);
-  });
-
   test("starts the plugin owning the viewed session", () async {
     final sessionRepository = _FakeSessionRepository(
       lookup: ({required sessionId}) async => _storedSession(id: sessionId),
@@ -34,32 +15,22 @@ void main() {
     final service = PluginWarmupService(
       sessionRepository: sessionRepository,
       pluginLifecycleRepository: PluginLifecycleRepository(runtime: pluginRuntime),
-      settingsService: _FakePluginWarmupSettingsService(resolveEnabled: () => true),
     );
 
     await service.warmForSession(sessionId: "session-one");
 
+    expect(sessionRepository.lookups, ["session-one"]);
     expect(pluginRuntime.startedPluginIds, ["opencode"]);
   });
 
-  test("a disable committed during lookup prevents the pending start", () async {
-    final pluginLookup = Completer<StoredSession?>();
-    final sessionRepository = _FakeSessionRepository(
-      lookup: ({required sessionId}) => pluginLookup.future,
-    );
+  test("starts nothing for a session the bridge does not store", () async {
     final pluginRuntime = _FakePluginRuntime();
-    var enabled = true;
-    final settingsService = _FakePluginWarmupSettingsService(resolveEnabled: () => enabled);
     final service = PluginWarmupService(
-      sessionRepository: sessionRepository,
+      sessionRepository: _FakeSessionRepository(lookup: ({required sessionId}) async => null),
       pluginLifecycleRepository: PluginLifecycleRepository(runtime: pluginRuntime),
-      settingsService: settingsService,
     );
 
-    final warmup = service.warmForSession(sessionId: "session-one");
-    enabled = false;
-    pluginLookup.complete(_storedSession(id: "session-one"));
-    await warmup;
+    await service.warmForSession(sessionId: "missing");
 
     expect(pluginRuntime.startedPluginIds, isEmpty);
   });
@@ -91,19 +62,6 @@ class _FakePluginRuntime() implements PluginRuntime {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _FakePluginWarmupSettingsService({
-  required final bool Function() resolveEnabled,
-}) implements PluginWarmupSettingsService {
-  @override
-  bool get isEnabled => resolveEnabled();
-
-  @override
-  Stream<bool> get states => Stream<bool>.value(isEnabled);
-
-  @override
-  Future<bool> update({required bool enabled}) async => enabled;
 }
 
 StoredSession _storedSession({required String id}) => StoredSession(

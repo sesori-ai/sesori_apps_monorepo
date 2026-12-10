@@ -5,7 +5,6 @@ import "package:sesori_bridge/src/repositories/models/sesori_tool_group_ids.dart
 import "package:sesori_bridge/src/routing/get_bridge_settings_handler.dart";
 import "package:sesori_bridge/src/routing/patch_bridge_settings_handler.dart";
 import "package:sesori_bridge/src/services/permission_auto_approval_service.dart";
-import "package:sesori_bridge/src/services/plugin_warmup_settings_service.dart";
 import "package:sesori_bridge/src/services/pull_request_refresh_settings_service.dart";
 import "package:sesori_bridge/src/services/release_track_settings_service.dart";
 import "package:sesori_bridge/src/services/session_mutation_dispatcher.dart";
@@ -54,9 +53,6 @@ void main() {
           bridgeSettingsRepository: repository,
         ),
         yoloSettingsService: service,
-        pluginWarmupSettingsService: PluginWarmupSettingsService(
-          bridgeSettingsRepository: repository,
-        ),
         toolGroupSettingsService: toolGroups,
         releaseTrackSettingsService: releaseTrack,
         sleepPreventionService: sleepPrevention,
@@ -109,11 +105,10 @@ void main() {
       expect(jsonDecodeMap(api.config ?? fail("missing stored settings"))["yolo"], isTrue);
     });
 
-    test("PATCH applies session-open plugin warm-up without a bridge restart", () async {
-      final changes = <bool>[];
-      final subscription = repository.settingsChanges.listen(
-        (change) => changes.add(change.current.warmUpPluginsOnSessionOpen),
-      );
+    test("PATCH from a v1.16 app turning warm-up off answers on and stores nothing", () async {
+      final changes = <BridgeSettingsChange>[];
+      final subscription = repository.settingsChanges.listen(changes.add);
+      final storedBefore = api.config;
 
       final response = await patchHandler.routeForTest(
         makeRequest(
@@ -128,11 +123,10 @@ void main() {
       expect(response.status, 200);
       expect(
         BridgeSettingUpdate.fromJson(jsonDecodeMap(response.body ?? fail("missing body"))),
-        const BridgeSettingUpdate.warmUpPluginsOnSessionOpen(enabled: false),
+        const BridgeSettingUpdate.warmUpPluginsOnSessionOpen(enabled: true),
       );
-      expect(repository.currentSettings.warmUpPluginsOnSessionOpen, isFalse);
-      expect(jsonDecodeMap(api.config ?? fail("missing stored settings"))["warmUpPluginsOnSessionOpen"], isFalse);
-      expect(changes, [false]);
+      expect(api.config, storedBefore);
+      expect(changes, isEmpty);
       await subscription.cancel();
     });
 

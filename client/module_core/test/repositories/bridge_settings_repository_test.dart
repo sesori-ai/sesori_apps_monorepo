@@ -149,19 +149,15 @@ void main() {
     when(() => api.update(update: const BridgeSettingUpdate.yolo(enabled: true))).thenAnswer(
       (_) async => const BridgeSettingUpdateApiCommitted(update: BridgeSettingUpdate.yolo(enabled: true)),
     );
-    when(
-      () => api.update(update: const BridgeSettingUpdate.warmUpPluginsOnSessionOpen(enabled: false)),
-    ).thenAnswer(
-      (_) async => const BridgeSettingUpdateApiCommitted(
-        update: BridgeSettingUpdate.warmUpPluginsOnSessionOpen(enabled: false),
-      ),
+    when(() => api.update(update: const BridgeSettingUpdate.preventSleep(enabled: false))).thenAnswer(
+      (_) async => const BridgeSettingUpdateApiCommitted(update: BridgeSettingUpdate.preventSleep(enabled: false)),
     );
 
     final yolo = await repository.updateYolo(enabled: true);
-    final warmup = await repository.updatePluginWarmup(enabled: false);
+    final preventSleep = await repository.updatePreventSleep(enabled: false);
 
     expect((yolo as YoloSettingsMutationCommitted).response.enabled, isTrue);
-    expect((warmup as PluginWarmupSettingsMutationCommitted).enabled, isFalse);
+    expect((preventSleep as PreventSleepSettingsMutationCommitted).enabled, isFalse);
   });
 
   test("maps uncertain transport outcomes and failures", () async {
@@ -170,13 +166,13 @@ void main() {
       (_) async => BridgeSettingUpdateApiFailure(error: ApiError.emptyResponse()),
     );
     when(
-      () => api.update(update: const BridgeSettingUpdate.warmUpPluginsOnSessionOpen(enabled: false)),
+      () => api.update(update: const BridgeSettingUpdate.preventSleep(enabled: false)),
     ).thenAnswer((_) async => BridgeSettingUpdateApiFailure(error: rejected));
 
     final yolo = await repository.updateYolo(enabled: true);
-    final warmup = await repository.updatePluginWarmup(enabled: false);
+    final preventSleep = await repository.updatePreventSleep(enabled: false);
 
     expect(yolo, isA<YoloSettingsMutationUncertain>());
-    expect((warmup as PluginWarmupSettingsMutationFailure).error, same(rejected));
+    expect((preventSleep as PreventSleepSettingsMutationFailure).error, same(rejected));
   });
 }

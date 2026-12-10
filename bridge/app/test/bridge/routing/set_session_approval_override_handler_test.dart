@@ -67,6 +67,17 @@ void main() {
         SessionApprovalOverrideErrorCode.sessionNotFound,
       );
     });
+
+    test("an orchestrator's or agent's session is a 409 with a message an older app can show", () async {
+      yoloSettingsService.error = const SesoriSessionApprovalLockedException();
+
+      final response = await handler.routeForTest(
+        makeRequest("PATCH", "/session/approval-override", body: body(approvalOverride: SessionApprovalMode.ask)),
+      );
+
+      expect(response.status, 409);
+      expect(response.body, contains("Sesori and its agents automatically approve tool permissions"));
+    });
   });
 }
 

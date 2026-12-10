@@ -144,9 +144,10 @@ and picked in the session composer, which Sesori's chat uses on phone and deskto
   the agent pill, shown only when the harness lists more than one selectable agent (Claude, Codex, Copilot, Cursor and
   OMP list only their default mode; OpenCode lists its real agents), the model and effort control, the fast-mode
   control, and trailing status chips. A released mode name such as Plan that still arrives is honoured by the plugin.
-- Status chips: the approval chip, YOLO under a bridge-wide YOLO setting on a bridge without per-session override (it
-  opens settings), otherwise the session's approval mode, which Sesori's sessions start in as YOLO (see
-  [Permission auto-approval](permission-auto-approval.md)); auto-continuation while enabled but not due (see
+- Status chips: on a 1.x session page the approval chip, YOLO under a bridge-wide YOLO setting on a bridge without
+  per-session override (it opens settings), otherwise the session's approval mode (see
+  [Permission auto-approval](permission-auto-approval.md)); Sesori's chat shows no approval chip on phone or desktop,
+  though its session still runs as YOLO; auto-continuation while enabled but not due (see
   [Quota auto continuation](quota-auto-continuation.md)); and an alarm chip while agents have set wake-ups (see
   [Sesori MCP](sesori-mcp.md)).
 - A session with sub-agents shows a pill at the strip's trailing edge: a spinner and the running count while any

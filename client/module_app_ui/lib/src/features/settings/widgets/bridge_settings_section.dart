@@ -74,7 +74,6 @@ class const BridgeSettingsSection({
           ),
         ),
       ("yolo", const _YoloSettingsRow()),
-      ("plugin_warmup", const _PluginWarmupSettingsRow()),
       if (showPreventSleep) ("prevent_sleep", const _PreventSleepSettingsRow()),
       if (showReleaseTrack) ("release_track", const _ReleaseTrackSettingsRow()),
     ];
@@ -123,7 +122,6 @@ class const _YoloSettingsRow() extends StatelessWidget {
         ready.yoloMutation is! YoloMutationInProgress &&
         ready.yoloMutation is! YoloMutationUncertain &&
         ready.yoloMutation is! YoloMutationUnsupported &&
-        ready.pluginWarmupMutation is! PluginWarmupMutationInProgress &&
         ready.releaseTrack?.mutation is! ReleaseTrackMutationInProgress &&
         ready.preventSleep?.mutation is! PreventSleepMutationInProgress;
     final bridgeOutdated = switch (state) {
@@ -174,83 +172,6 @@ class const _YoloSettingsRow() extends StatelessWidget {
   }
 }
 
-class const _PluginWarmupSettingsRow() extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final state = context.watch<BridgeSettingsCubit>().state;
-    final ready = state is BridgeSettingsReady ? state : null;
-    final enabled = switch (ready?.pluginWarmupMutation) {
-      PluginWarmupMutationIdle(:final enabled) || PluginWarmupMutationFailed(:final enabled) => enabled,
-      PluginWarmupMutationInProgress() ||
-      PluginWarmupMutationUncertain() ||
-      PluginWarmupMutationUnsupported() ||
-      null => null,
-    };
-    final interactive =
-        ready != null &&
-        enabled != null &&
-        ready.yoloMutation is! YoloMutationInProgress &&
-        ready.releaseTrack?.mutation is! ReleaseTrackMutationInProgress &&
-        ready.preventSleep?.mutation is! PreventSleepMutationInProgress;
-    final bridgeOutdated = switch (state) {
-      BridgeSettingsReady(pluginWarmupMutation: PluginWarmupMutationUnsupported()) ||
-      BridgeSettingsUnsupported() => true,
-      BridgeSettingsReady() ||
-      BridgeSettingsLoading() ||
-      BridgeSettingsDisconnected() ||
-      BridgeSettingsFailure() => false,
-    };
-
-    void toggle({required bool enabled}) {
-      final current = ready;
-      if (current == null || !interactive) return;
-      unawaited(
-        context.read<BridgeSettingsCubit>().updatePluginWarmup(
-          enabled: enabled,
-          expectedState: current,
-        ),
-      );
-    }
-
-    return MergeSemantics(
-      child: PregoGroupedRow(
-        key: const Key("plugin_warmup_setting"),
-        icon: TablerRegular.rocket,
-        title: Text(context.loc.settingsPluginWarmupTitle),
-        subtitle: Text(_pluginWarmupDescription(context: context, state: state)),
-        trailing: switch (state) {
-          BridgeSettingsLoading() || BridgeSettingsReady(pluginWarmupMutation: PluginWarmupMutationInProgress()) =>
-            PregoActivityIndicator(color: context.prego.colors.fgBrandPrimary),
-          BridgeSettingsReady(pluginWarmupMutation: PluginWarmupMutationUnsupported()) ||
-          BridgeSettingsUnsupported() => const BridgeUpdateRowTrailing(),
-          BridgeSettingsReady(
-            pluginWarmupMutation: PluginWarmupMutationIdle(:final enabled) ||
-                PluginWarmupMutationFailed(:final enabled),
-          ) =>
-            PregoSwitch(
-              key: const Key("plugin_warmup_switch"),
-              value: enabled,
-              onChanged: interactive ? (enabled) => toggle(enabled: enabled) : null,
-            ),
-          BridgeSettingsDisconnected() => null,
-          BridgeSettingsFailure() ||
-          BridgeSettingsReady(pluginWarmupMutation: PluginWarmupMutationUncertain()) => IconButton(
-            key: const Key("plugin_warmup_retry"),
-            tooltip: context.loc.settingsPluginWarmupRetry,
-            onPressed: context.read<BridgeSettingsCubit>().refresh,
-            icon: const Icon(TablerRegular.refresh),
-          ),
-        },
-        onTap: bridgeOutdated
-            ? () => unawaited(showBridgeUpdateSheet(context: context))
-            : enabled == null || !interactive
-            ? null
-            : () => toggle(enabled: !enabled),
-      ),
-    );
-  }
-}
-
 /// Whether the bridge keeps its computer awake. Shown only for a bridge that
 /// reports the setting; it waits out a reload or a dropped connection like the
 /// rows above it.
@@ -263,7 +184,6 @@ class const _PreventSleepSettingsRow() extends StatelessWidget {
     final interactive =
         ready != null &&
         ready.yoloMutation is! YoloMutationInProgress &&
-        ready.pluginWarmupMutation is! PluginWarmupMutationInProgress &&
         ready.releaseTrack?.mutation is! ReleaseTrackMutationInProgress &&
         switch (preventSleep?.mutation) {
           PreventSleepMutationIdle() || PreventSleepMutationFailed() => true,
@@ -339,7 +259,6 @@ class const _ReleaseTrackSettingsRow() extends StatelessWidget {
     final interactive =
         ready != null &&
         ready.yoloMutation is! YoloMutationInProgress &&
-        ready.pluginWarmupMutation is! PluginWarmupMutationInProgress &&
         ready.preventSleep?.mutation is! PreventSleepMutationInProgress &&
         switch (releaseTrack?.mutation) {
           ReleaseTrackMutationIdle() || ReleaseTrackMutationFailed() => true,
@@ -402,23 +321,6 @@ class const _ReleaseTrackSettingsRow() extends StatelessWidget {
       ),
     );
   }
-}
-
-String _pluginWarmupDescription({required BuildContext context, required BridgeSettingsState state}) {
-  return switch (state) {
-    BridgeSettingsUnsupported() ||
-    BridgeSettingsReady(
-      pluginWarmupMutation: PluginWarmupMutationUnsupported(),
-    ) => context.loc.settingsPluginWarmupUnsupported,
-    BridgeSettingsFailure() => context.loc.settingsPluginWarmupLoadFailed,
-    BridgeSettingsReady(pluginWarmupMutation: PluginWarmupMutationUncertain()) =>
-      context.loc.settingsPluginWarmupUncertain,
-    BridgeSettingsReady(pluginWarmupMutation: PluginWarmupMutationFailed()) =>
-      context.loc.settingsPluginWarmupUpdateFailed,
-    BridgeSettingsLoading() ||
-    BridgeSettingsReady() ||
-    BridgeSettingsDisconnected() => context.loc.settingsPluginWarmupDescription,
-  };
 }
 
 String _yoloDescription({required BuildContext context, required BridgeSettingsState state}) {
