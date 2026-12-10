@@ -12107,8 +12107,12 @@ mixin $SesoriDutiesTableTableToColumns implements Insertable<SesoriDutyDto> {
   String? get ownerAgentId;
   String get name;
 
-  /// A short tag the orchestrator gives the duty, if any.
-  String? get label;
+  /// The generic kind of work the duty is, such as Maintenance or SEO, if
+  /// the orchestrator gave one.
+  String? get category;
+
+  /// A JSON list of the project folders the duty targets; possibly empty.
+  String get projectsJson;
   String get cadenceJson;
   String get workTemplateJson;
   bool get enabled;
@@ -12135,9 +12139,10 @@ mixin $SesoriDutiesTableTableToColumns implements Insertable<SesoriDutyDto> {
       map['owner_agent_id'] = Variable<String>(ownerAgentId);
     }
     map['name'] = Variable<String>(name);
-    if (!nullToAbsent || label != null) {
-      map['label'] = Variable<String>(label);
+    if (!nullToAbsent || category != null) {
+      map['category'] = Variable<String>(category);
     }
+    map['projects_json'] = Variable<String>(projectsJson);
     map['cadence_json'] = Variable<String>(cadenceJson);
     map['work_template_json'] = Variable<String>(workTemplateJson);
     map['enabled'] = Variable<bool>(enabled);
@@ -12203,14 +12208,28 @@ class $SesoriDutiesTableTable extends SesoriDutiesTable
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _labelMeta = const VerificationMeta('label');
+  static const VerificationMeta _categoryMeta = const VerificationMeta(
+    'category',
+  );
   @override
-  late final GeneratedColumn<String> label = GeneratedColumn<String>(
-    'label',
+  late final GeneratedColumn<String> category = GeneratedColumn<String>(
+    'category',
     aliasedName,
     true,
     type: DriftSqlType.string,
     requiredDuringInsert: false,
+  );
+  static const VerificationMeta _projectsJsonMeta = const VerificationMeta(
+    'projectsJson',
+  );
+  @override
+  late final GeneratedColumn<String> projectsJson = GeneratedColumn<String>(
+    'projects_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant("[]"),
   );
   static const VerificationMeta _cadenceJsonMeta = const VerificationMeta(
     'cadenceJson',
@@ -12301,7 +12320,8 @@ class $SesoriDutiesTableTable extends SesoriDutiesTable
     profileId,
     ownerAgentId,
     name,
-    label,
+    category,
+    projectsJson,
     cadenceJson,
     workTemplateJson,
     enabled,
@@ -12352,10 +12372,19 @@ class $SesoriDutiesTableTable extends SesoriDutiesTable
     } else if (isInserting) {
       context.missing(_nameMeta);
     }
-    if (data.containsKey('label')) {
+    if (data.containsKey('category')) {
       context.handle(
-        _labelMeta,
-        label.isAcceptableOrUnknown(data['label']!, _labelMeta),
+        _categoryMeta,
+        category.isAcceptableOrUnknown(data['category']!, _categoryMeta),
+      );
+    }
+    if (data.containsKey('projects_json')) {
+      context.handle(
+        _projectsJsonMeta,
+        projectsJson.isAcceptableOrUnknown(
+          data['projects_json']!,
+          _projectsJsonMeta,
+        ),
       );
     }
     if (data.containsKey('cadence_json')) {
@@ -12446,10 +12475,14 @@ class $SesoriDutiesTableTable extends SesoriDutiesTable
         DriftSqlType.string,
         data['${effectivePrefix}name'],
       )!,
-      label: attachedDatabase.typeMapping.read(
+      category: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
-        data['${effectivePrefix}label'],
+        data['${effectivePrefix}category'],
       ),
+      projectsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}projects_json'],
+      )!,
       cadenceJson: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}cadence_json'],
@@ -12503,9 +12536,14 @@ class SesoriDutyDto extends DataClass with $SesoriDutiesTableTableToColumns {
   @override
   final String name;
 
-  /// A short tag the orchestrator gives the duty, if any.
+  /// The generic kind of work the duty is, such as Maintenance or SEO, if
+  /// the orchestrator gave one.
   @override
-  final String? label;
+  final String? category;
+
+  /// A JSON list of the project folders the duty targets; possibly empty.
+  @override
+  final String projectsJson;
   @override
   final String cadenceJson;
   @override
@@ -12535,7 +12573,8 @@ class SesoriDutyDto extends DataClass with $SesoriDutiesTableTableToColumns {
     required this.profileId,
     this.ownerAgentId,
     required this.name,
-    this.label,
+    this.category,
+    required this.projectsJson,
     required this.cadenceJson,
     required this.workTemplateJson,
     required this.enabled,
@@ -12552,9 +12591,10 @@ class SesoriDutyDto extends DataClass with $SesoriDutiesTableTableToColumns {
           ? const Value.absent()
           : Value(ownerAgentId),
       name: Value(name),
-      label: label == null && nullToAbsent
+      category: category == null && nullToAbsent
           ? const Value.absent()
-          : Value(label),
+          : Value(category),
+      projectsJson: Value(projectsJson),
       cadenceJson: Value(cadenceJson),
       workTemplateJson: Value(workTemplateJson),
       enabled: Value(enabled),
@@ -12577,7 +12617,8 @@ class SesoriDutyDto extends DataClass with $SesoriDutiesTableTableToColumns {
       profileId: serializer.fromJson<String>(json['profileId']),
       ownerAgentId: serializer.fromJson<String?>(json['ownerAgentId']),
       name: serializer.fromJson<String>(json['name']),
-      label: serializer.fromJson<String?>(json['label']),
+      category: serializer.fromJson<String?>(json['category']),
+      projectsJson: serializer.fromJson<String>(json['projectsJson']),
       cadenceJson: serializer.fromJson<String>(json['cadenceJson']),
       workTemplateJson: serializer.fromJson<String>(json['workTemplateJson']),
       enabled: serializer.fromJson<bool>(json['enabled']),
@@ -12595,7 +12636,8 @@ class SesoriDutyDto extends DataClass with $SesoriDutiesTableTableToColumns {
       'profileId': serializer.toJson<String>(profileId),
       'ownerAgentId': serializer.toJson<String?>(ownerAgentId),
       'name': serializer.toJson<String>(name),
-      'label': serializer.toJson<String?>(label),
+      'category': serializer.toJson<String?>(category),
+      'projectsJson': serializer.toJson<String>(projectsJson),
       'cadenceJson': serializer.toJson<String>(cadenceJson),
       'workTemplateJson': serializer.toJson<String>(workTemplateJson),
       'enabled': serializer.toJson<bool>(enabled),
@@ -12611,7 +12653,8 @@ class SesoriDutyDto extends DataClass with $SesoriDutiesTableTableToColumns {
     String? profileId,
     Value<String?> ownerAgentId = const Value.absent(),
     String? name,
-    Value<String?> label = const Value.absent(),
+    Value<String?> category = const Value.absent(),
+    String? projectsJson,
     String? cadenceJson,
     String? workTemplateJson,
     bool? enabled,
@@ -12624,7 +12667,8 @@ class SesoriDutyDto extends DataClass with $SesoriDutiesTableTableToColumns {
     profileId: profileId ?? this.profileId,
     ownerAgentId: ownerAgentId.present ? ownerAgentId.value : this.ownerAgentId,
     name: name ?? this.name,
-    label: label.present ? label.value : this.label,
+    category: category.present ? category.value : this.category,
+    projectsJson: projectsJson ?? this.projectsJson,
     cadenceJson: cadenceJson ?? this.cadenceJson,
     workTemplateJson: workTemplateJson ?? this.workTemplateJson,
     enabled: enabled ?? this.enabled,
@@ -12641,7 +12685,10 @@ class SesoriDutyDto extends DataClass with $SesoriDutiesTableTableToColumns {
           ? data.ownerAgentId.value
           : this.ownerAgentId,
       name: data.name.present ? data.name.value : this.name,
-      label: data.label.present ? data.label.value : this.label,
+      category: data.category.present ? data.category.value : this.category,
+      projectsJson: data.projectsJson.present
+          ? data.projectsJson.value
+          : this.projectsJson,
       cadenceJson: data.cadenceJson.present
           ? data.cadenceJson.value
           : this.cadenceJson,
@@ -12665,7 +12712,8 @@ class SesoriDutyDto extends DataClass with $SesoriDutiesTableTableToColumns {
           ..write('profileId: $profileId, ')
           ..write('ownerAgentId: $ownerAgentId, ')
           ..write('name: $name, ')
-          ..write('label: $label, ')
+          ..write('category: $category, ')
+          ..write('projectsJson: $projectsJson, ')
           ..write('cadenceJson: $cadenceJson, ')
           ..write('workTemplateJson: $workTemplateJson, ')
           ..write('enabled: $enabled, ')
@@ -12683,7 +12731,8 @@ class SesoriDutyDto extends DataClass with $SesoriDutiesTableTableToColumns {
     profileId,
     ownerAgentId,
     name,
-    label,
+    category,
+    projectsJson,
     cadenceJson,
     workTemplateJson,
     enabled,
@@ -12700,7 +12749,8 @@ class SesoriDutyDto extends DataClass with $SesoriDutiesTableTableToColumns {
           other.profileId == this.profileId &&
           other.ownerAgentId == this.ownerAgentId &&
           other.name == this.name &&
-          other.label == this.label &&
+          other.category == this.category &&
+          other.projectsJson == this.projectsJson &&
           other.cadenceJson == this.cadenceJson &&
           other.workTemplateJson == this.workTemplateJson &&
           other.enabled == this.enabled &&
@@ -12715,7 +12765,8 @@ class SesoriDutiesTableCompanion extends UpdateCompanion<SesoriDutyDto> {
   final Value<String> profileId;
   final Value<String?> ownerAgentId;
   final Value<String> name;
-  final Value<String?> label;
+  final Value<String?> category;
+  final Value<String> projectsJson;
   final Value<String> cadenceJson;
   final Value<String> workTemplateJson;
   final Value<bool> enabled;
@@ -12728,7 +12779,8 @@ class SesoriDutiesTableCompanion extends UpdateCompanion<SesoriDutyDto> {
     this.profileId = const Value.absent(),
     this.ownerAgentId = const Value.absent(),
     this.name = const Value.absent(),
-    this.label = const Value.absent(),
+    this.category = const Value.absent(),
+    this.projectsJson = const Value.absent(),
     this.cadenceJson = const Value.absent(),
     this.workTemplateJson = const Value.absent(),
     this.enabled = const Value.absent(),
@@ -12742,7 +12794,8 @@ class SesoriDutiesTableCompanion extends UpdateCompanion<SesoriDutyDto> {
     required String profileId,
     this.ownerAgentId = const Value.absent(),
     required String name,
-    this.label = const Value.absent(),
+    this.category = const Value.absent(),
+    this.projectsJson = const Value.absent(),
     required String cadenceJson,
     required String workTemplateJson,
     required bool enabled,
@@ -12764,7 +12817,8 @@ class SesoriDutiesTableCompanion extends UpdateCompanion<SesoriDutyDto> {
     Expression<String>? profileId,
     Expression<String>? ownerAgentId,
     Expression<String>? name,
-    Expression<String>? label,
+    Expression<String>? category,
+    Expression<String>? projectsJson,
     Expression<String>? cadenceJson,
     Expression<String>? workTemplateJson,
     Expression<bool>? enabled,
@@ -12778,7 +12832,8 @@ class SesoriDutiesTableCompanion extends UpdateCompanion<SesoriDutyDto> {
       if (profileId != null) 'profile_id': profileId,
       if (ownerAgentId != null) 'owner_agent_id': ownerAgentId,
       if (name != null) 'name': name,
-      if (label != null) 'label': label,
+      if (category != null) 'category': category,
+      if (projectsJson != null) 'projects_json': projectsJson,
       if (cadenceJson != null) 'cadence_json': cadenceJson,
       if (workTemplateJson != null) 'work_template_json': workTemplateJson,
       if (enabled != null) 'enabled': enabled,
@@ -12794,7 +12849,8 @@ class SesoriDutiesTableCompanion extends UpdateCompanion<SesoriDutyDto> {
     Value<String>? profileId,
     Value<String?>? ownerAgentId,
     Value<String>? name,
-    Value<String?>? label,
+    Value<String?>? category,
+    Value<String>? projectsJson,
     Value<String>? cadenceJson,
     Value<String>? workTemplateJson,
     Value<bool>? enabled,
@@ -12808,7 +12864,8 @@ class SesoriDutiesTableCompanion extends UpdateCompanion<SesoriDutyDto> {
       profileId: profileId ?? this.profileId,
       ownerAgentId: ownerAgentId ?? this.ownerAgentId,
       name: name ?? this.name,
-      label: label ?? this.label,
+      category: category ?? this.category,
+      projectsJson: projectsJson ?? this.projectsJson,
       cadenceJson: cadenceJson ?? this.cadenceJson,
       workTemplateJson: workTemplateJson ?? this.workTemplateJson,
       enabled: enabled ?? this.enabled,
@@ -12834,8 +12891,11 @@ class SesoriDutiesTableCompanion extends UpdateCompanion<SesoriDutyDto> {
     if (name.present) {
       map['name'] = Variable<String>(name.value);
     }
-    if (label.present) {
-      map['label'] = Variable<String>(label.value);
+    if (category.present) {
+      map['category'] = Variable<String>(category.value);
+    }
+    if (projectsJson.present) {
+      map['projects_json'] = Variable<String>(projectsJson.value);
     }
     if (cadenceJson.present) {
       map['cadence_json'] = Variable<String>(cadenceJson.value);
@@ -12868,7 +12928,8 @@ class SesoriDutiesTableCompanion extends UpdateCompanion<SesoriDutyDto> {
           ..write('profileId: $profileId, ')
           ..write('ownerAgentId: $ownerAgentId, ')
           ..write('name: $name, ')
-          ..write('label: $label, ')
+          ..write('category: $category, ')
+          ..write('projectsJson: $projectsJson, ')
           ..write('cadenceJson: $cadenceJson, ')
           ..write('workTemplateJson: $workTemplateJson, ')
           ..write('enabled: $enabled, ')
@@ -23706,7 +23767,8 @@ typedef $$SesoriDutiesTableTableCreateCompanionBuilder =
       required String profileId,
       Value<String?> ownerAgentId,
       required String name,
-      Value<String?> label,
+      Value<String?> category,
+      Value<String> projectsJson,
       required String cadenceJson,
       required String workTemplateJson,
       required bool enabled,
@@ -23721,7 +23783,8 @@ typedef $$SesoriDutiesTableTableUpdateCompanionBuilder =
       Value<String> profileId,
       Value<String?> ownerAgentId,
       Value<String> name,
-      Value<String?> label,
+      Value<String?> category,
+      Value<String> projectsJson,
       Value<String> cadenceJson,
       Value<String> workTemplateJson,
       Value<bool> enabled,
@@ -23796,8 +23859,13 @@ class $$SesoriDutiesTableTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<String> get label => $composableBuilder(
-    column: $table.label,
+  ColumnFilters<String> get category => $composableBuilder(
+    column: $table.category,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get projectsJson => $composableBuilder(
+    column: $table.projectsJson,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -23902,8 +23970,13 @@ class $$SesoriDutiesTableTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<String> get label => $composableBuilder(
-    column: $table.label,
+  ColumnOrderings<String> get category => $composableBuilder(
+    column: $table.category,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get projectsJson => $composableBuilder(
+    column: $table.projectsJson,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -24005,8 +24078,13 @@ class $$SesoriDutiesTableTableAnnotationComposer
   GeneratedColumn<String> get name =>
       $composableBuilder(column: $table.name, builder: (column) => column);
 
-  GeneratedColumn<String> get label =>
-      $composableBuilder(column: $table.label, builder: (column) => column);
+  GeneratedColumn<String> get category =>
+      $composableBuilder(column: $table.category, builder: (column) => column);
+
+  GeneratedColumn<String> get projectsJson => $composableBuilder(
+    column: $table.projectsJson,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<String> get cadenceJson => $composableBuilder(
     column: $table.cadenceJson,
@@ -24121,7 +24199,8 @@ class $$SesoriDutiesTableTableTableManager
                 Value<String> profileId = const Value.absent(),
                 Value<String?> ownerAgentId = const Value.absent(),
                 Value<String> name = const Value.absent(),
-                Value<String?> label = const Value.absent(),
+                Value<String?> category = const Value.absent(),
+                Value<String> projectsJson = const Value.absent(),
                 Value<String> cadenceJson = const Value.absent(),
                 Value<String> workTemplateJson = const Value.absent(),
                 Value<bool> enabled = const Value.absent(),
@@ -24134,7 +24213,8 @@ class $$SesoriDutiesTableTableTableManager
                 profileId: profileId,
                 ownerAgentId: ownerAgentId,
                 name: name,
-                label: label,
+                category: category,
+                projectsJson: projectsJson,
                 cadenceJson: cadenceJson,
                 workTemplateJson: workTemplateJson,
                 enabled: enabled,
@@ -24149,7 +24229,8 @@ class $$SesoriDutiesTableTableTableManager
                 required String profileId,
                 Value<String?> ownerAgentId = const Value.absent(),
                 required String name,
-                Value<String?> label = const Value.absent(),
+                Value<String?> category = const Value.absent(),
+                Value<String> projectsJson = const Value.absent(),
                 required String cadenceJson,
                 required String workTemplateJson,
                 required bool enabled,
@@ -24162,7 +24243,8 @@ class $$SesoriDutiesTableTableTableManager
                 profileId: profileId,
                 ownerAgentId: ownerAgentId,
                 name: name,
-                label: label,
+                category: category,
+                projectsJson: projectsJson,
                 cadenceJson: cadenceJson,
                 workTemplateJson: workTemplateJson,
                 enabled: enabled,

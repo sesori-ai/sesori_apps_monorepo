@@ -60,7 +60,8 @@ SesoriCalendarDuty calendarDuty({
 }) => SesoriCalendarDuty(
   id: id,
   name: id,
-  label: label,
+  category: label,
+  projects: const [],
   ownerAgentId: owner,
   cadence: cadence,
   itemName: id,

@@ -14,7 +14,13 @@ final class const SesoriDuty({
   /// does. The list a fire adds to is the owner's at the time it fires.
   required final String? ownerAgentId,
   required final String name,
-  required final String? label,
+
+  /// The generic kind of work the duty is, such as Maintenance or SEO.
+  required final String? category,
+
+  /// The project folders the duty targets, from its profile's known
+  /// projects; possibly empty.
+  required final List<String> projects,
   required final DutyCadence cadence,
   required final WorkTemplate template,
   required final bool enabled,
@@ -81,7 +87,8 @@ final class const DutyOwnerAgent({required final String agentId}) extends DutyOw
 /// What an edit of a duty changes; a null field keeps its value.
 final class const DutyEdit({
   required final String? name,
-  required final String? label,
+  required final String? category,
+  required final List<String>? projects,
   required final DutyOwner? owner,
   required final DutyCadenceEdit? cadence,
   required final String? itemName,

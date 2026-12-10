@@ -59,6 +59,12 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
       );
     } on DutyRefusedException catch (error) {
       return SesoriToolFailure(text: _refusal(reason: error.reason));
+    } on UnknownDutyProjectException catch (error) {
+      return SesoriToolFailure(
+        text:
+            "${error.project} is not a known project. Known projects: "
+            "${error.knownProjects.isEmpty ? "none yet, as no agent works in a project folder" : error.knownProjects.join(", ")}.",
+      );
     }
   }
 
@@ -73,15 +79,21 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
           throw InvalidToolArguments(reason: "list_duties takes no arguments, but got $unknown.");
         }
         final duties = await _duties.listDuties(caller: caller);
-        if (duties.isEmpty) return "No duties.";
-        return [for (final duty in duties) _dutyText(duty: duty)].join("\n");
+        final projects = await _duties.knownProjects(caller: caller);
+        final categories = {for (final duty in duties) ?duty.category};
+        return [
+          if (duties.isEmpty) "No duties." else ...[for (final duty in duties) _dutyText(duty: duty)],
+          "Categories in use: ${categories.isEmpty ? "none" : categories.join(", ")}.",
+          "Known projects: ${projects.isEmpty ? "none" : projects.join(", ")}.",
+        ].join("\n");
       case DutyTool.createDuty:
         final args = _arguments.parse(json: arguments, fromJson: CreateDutyArguments.fromJson);
         final name = requiredToolText(value: args.name, field: "name");
         final created = await _duties.createDuty(
           caller: caller,
           name: name,
-          label: optionalToolText(value: args.label),
+          category: optionalToolText(value: args.category),
+          projects: args.projects,
           owner: switch (optionalToolText(value: args.owner)) {
             final owner? => _owner(value: owner),
             null => const DutyOwnerSesori(),
@@ -118,7 +130,8 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
           dutyId: args.dutyId,
           edit: DutyEdit(
             name: optionalToolText(value: args.name),
-            label: optionalToolText(value: args.label),
+            category: optionalToolText(value: args.category),
+            projects: args.projects,
             owner: switch (optionalToolText(value: args.owner)) {
               final owner? => _owner(value: owner),
               null => null,
@@ -177,7 +190,8 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
     final template = duty.template;
     return [
       "- ${duty.name} (id: ${duty.id})",
-      if (duty.label case final label?) "  label: $label",
+      if (duty.category case final category?) "  category: $category",
+      if (duty.projects.isNotEmpty) "  projects: ${duty.projects.join(", ")}",
       "  owner: ${duty.ownerAgentId ?? "Sesori"}",
       switch (duty.cadence) {
         DutyCadenceScheduled(:final schedule, :final timeZone) =>
@@ -199,7 +213,7 @@ class DutyToolGroup({required final DutyService _duties}) implements SesoriToolG
       DutyRefusal.unknownDuty => "No duty of that id is yours to change. Find ids with list_duties.",
       DutyRefusal.blankName => "name is empty.",
       DutyRefusal.nameTooLong => "name is longer than ${DutyService.maxNameLength} characters.",
-      DutyRefusal.labelTooLong => "label is longer than ${DutyService.maxLabelLength} characters.",
+      DutyRefusal.categoryTooLong => "category is longer than ${DutyService.maxCategoryLength} characters.",
       DutyRefusal.blankItemName => "item_name is empty.",
       DutyRefusal.itemNameTooLong => "item_name is longer than ${WorkListService.maxNameLength} characters.",
       DutyRefusal.summaryTooLong => "item_summary is longer than ${WorkListService.maxSummaryLength} characters.",

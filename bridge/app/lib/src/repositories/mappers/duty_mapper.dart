@@ -11,7 +11,8 @@ extension SesoriDutyMapper on SesoriDuty {
   SesoriCalendarDuty toCalendarDuty() => SesoriCalendarDuty(
     id: id,
     name: name,
-    label: label,
+    category: category,
+    projects: projects,
     ownerAgentId: ownerAgentId,
     cadence: switch (cadence) {
       DutyCadenceScheduled(:final schedule, :final timeZone) => SesoriDutyCadence.scheduled(

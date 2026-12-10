@@ -32,7 +32,12 @@ sealed class SesoriCalendarDuty with _$SesoriCalendarDuty {
   const factory({
     required String id,
     required String name,
-    required String? label,
+
+    /// The generic kind of work the duty is, such as Maintenance or SEO.
+    required String? category,
+
+    /// The project folders the duty targets; possibly empty.
+    required List<String> projects,
 
     /// The agent the duty's work goes to; null for Sesori, the profile's
     /// orchestrator.

@@ -34,7 +34,10 @@ _SesoriCalendarDuty _$SesoriCalendarDutyFromJson(Map json) =>
     _SesoriCalendarDuty(
       id: json['id'] as String,
       name: json['name'] as String,
-      label: json['label'] as String?,
+      category: json['category'] as String?,
+      projects: (json['projects'] as List<dynamic>)
+          .map((e) => e as String)
+          .toList(),
       ownerAgentId: json['ownerAgentId'] as String?,
       cadence: SesoriDutyCadence.fromJson(
         Map<String, dynamic>.from(json['cadence'] as Map),
@@ -48,7 +51,8 @@ Map<String, dynamic> _$SesoriCalendarDutyToJson(_SesoriCalendarDuty instance) =>
     <String, dynamic>{
       'id': instance.id,
       'name': instance.name,
-      'label': ?instance.label,
+      'category': ?instance.category,
+      'projects': instance.projects,
       'ownerAgentId': ?instance.ownerAgentId,
       'cadence': instance.cadence.toJson(),
       'itemName': instance.itemName,

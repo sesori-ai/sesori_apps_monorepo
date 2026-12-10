@@ -1128,6 +1128,8 @@ class Orchestrator({
     );
     final dutyService = DutyService(
       agents: _sesoriAgents,
+      sessions: sessionRepository,
+      projectIdentity: projectCatalogIdentityCalculator,
       duties: dutyRepository,
       workList: workListService,
       notices: sessionNoticeService,

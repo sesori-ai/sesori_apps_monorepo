@@ -12,7 +12,8 @@ void main() {
         SesoriCalendarDuty(
           id: "duty-1",
           name: "Daily audit",
-          label: null,
+          category: "Maintenance",
+          projects: ["/projects/site", "/projects/app"],
           ownerAgentId: null,
           cadence: SesoriDutyCadence.scheduled(
             schedule: TaskSchedule.daily(time: TaskTimeOfDay(hour: 9, minute: 0)),
@@ -25,7 +26,8 @@ void main() {
         SesoriCalendarDuty(
           id: "duty-2",
           name: "Price watch",
-          label: null,
+          category: null,
+          projects: [],
           ownerAgentId: "agent-1",
           cadence: SesoriDutyCadence.script(everyMinutes: 5),
           itemName: "Check the new prices",

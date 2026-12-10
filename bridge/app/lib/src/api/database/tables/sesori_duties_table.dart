@@ -21,8 +21,12 @@ class SesoriDutiesTable() extends Table {
   TextColumn get ownerAgentId => text().nullable().references(SesoriAgentsTable, #id, onDelete: KeyAction.setNull)();
   TextColumn get name => text()();
 
-  /// A short tag the orchestrator gives the duty, if any.
-  TextColumn get label => text().nullable()();
+  /// The generic kind of work the duty is, such as Maintenance or SEO, if
+  /// the orchestrator gave one.
+  TextColumn get category => text().nullable()();
+
+  /// A JSON list of the project folders the duty targets; possibly empty.
+  TextColumn get projectsJson => text().withDefault(const Constant("[]"))();
   TextColumn get cadenceJson => text()();
   TextColumn get workTemplateJson => text()();
   BoolColumn get enabled => boolean()();

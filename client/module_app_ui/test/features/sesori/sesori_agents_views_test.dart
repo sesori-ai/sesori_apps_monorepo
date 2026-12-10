@@ -46,7 +46,8 @@ SesoriCalendarDuty _duty({required String id, required SesoriDutyCadence cadence
     SesoriCalendarDuty(
       id: id,
       name: "Duty $id",
-      label: label,
+      category: label,
+      projects: const [],
       ownerAgentId: "seo",
       cadence: cadence,
       itemName: id,

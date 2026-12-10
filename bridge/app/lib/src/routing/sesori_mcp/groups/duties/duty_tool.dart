@@ -6,10 +6,15 @@ import "../schedule_tool_schema.dart";
 const String sesoriOwner = "sesori";
 
 const Map<String, Object?> _dutyId = {"type": "string"};
-const Map<String, Object?> _label = {
+const Map<String, Object?> _category = {
   "type": "string",
-  "description": "A short tag shown beside the duty in the user's Calendar, up to 40 characters.",
+  "description":
+      "The generic, reusable kind of work the duty is, such as Development, Maintenance, Monitoring, Support, SEO, "
+      "Marketing or Growth; never the task's name. Reuse a category list_duties shows. Up to 40 characters.",
 };
+const String _projectsDescription =
+    "The projects the duty targets, each a folder from the known projects list_duties shows: the folders of your "
+    "agents' sessions.";
 const String _ownerDescription = 'An agent id from list_agents, or "$sesoriOwner" for yourself.';
 const Map<String, Object?> _owner = {"type": "string", "description": _ownerDescription};
 const Map<String, Object?> _itemSummary = {
@@ -58,9 +63,9 @@ enum DutyTool({
     wireName: "list_duties",
     readOnly: true,
     description:
-        "List duties with their ids, owners, schedules or scripts and next fire: every duty of your profile for "
-        "Sesori, the "
-        "duties you own for an agent.",
+        "List duties with their ids, categories, projects, owners, schedules or scripts and next fire: every duty of "
+        "your profile for Sesori, the duties you own for an agent. Also lists the categories in use and the known "
+        "projects.",
     inputSchema: {"type": "object", "properties": {}, "additionalProperties": false},
   ),
   createDuty(
@@ -74,7 +79,12 @@ enum DutyTool({
       "type": "object",
       "properties": {
         "name": {"type": "string", "description": "The duty's name, up to 200 characters."},
-        "label": _label,
+        "category": _category,
+        "projects": {
+          "type": "array",
+          "items": {"type": "string"},
+          "description": "$_projectsDescription Defaults to the owner's project, or none for a duty you own.",
+        },
         "owner": {"type": "string", "description": "$_ownerDescription Defaults to yourself."},
         "schedule": {...scheduleSchema, "description": "$scheduleDescription Give schedule or script."},
         "time_zone": {"type": "string", "description": "$timeZoneDescription Required with schedule."},
@@ -105,7 +115,12 @@ enum DutyTool({
       "properties": {
         "duty_id": _dutyId,
         "name": {"type": "string"},
-        "label": _label,
+        "category": _category,
+        "projects": {
+          "type": "array",
+          "items": {"type": "string"},
+          "description": "$_projectsDescription Replaces every project; an empty list clears them.",
+        },
         "owner": _owner,
         "schedule": {...scheduleSchema, "description": "Same as create_duty."},
         "time_zone": {"type": "string"},
