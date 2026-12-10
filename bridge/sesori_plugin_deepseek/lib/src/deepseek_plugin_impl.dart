@@ -21,7 +21,7 @@ class DeepSeekPlugin({
   required super.commandTracker,
   required super.processFactory,
   required super.sesoriMcp,
-}) extends AcpPlugin {
+}) extends AcpPlugin implements SesoriToolsPluginApi {
   this
     : super(
         id: mapper.pluginId,
@@ -53,6 +53,16 @@ class DeepSeekPlugin({
     required String sessionId,
     required String childSessionId,
   }) => deepSeekSessionService.cancelChild(client: client, sessionId: sessionId, childSessionId: childSessionId);
+
+  /// Adapters before 0.3.0 reject `mcpServers`, so only newer ones get Sesori's tools.
+  @override
+  bool get carriesSesoriTools => switch (initializeResult) {
+    final result? => deepSeekSessionService.carriesSesoriTools(result),
+    null => false,
+  };
+
+  @override
+  bool get acceptsSesoriMcp => carriesSesoriTools;
 
   @override
   void captureLiveInitializeResult(AcpInitializeResult result) => mapper.resetLiveState();

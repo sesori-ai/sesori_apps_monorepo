@@ -9,6 +9,15 @@ class const DeepSeekSessionService({
   required final AcpChildSessionTracker childSessions,
   required final SemanticVersion minimumAdapterVersion,
 }) {
+  /// The first adapter release that accepts per-session `mcpServers`.
+  static const String sesoriToolsAdapterVersion = "0.3.0";
+
+  bool carriesSesoriTools(AcpInitializeResult initializeResult) {
+    final adapterVersion = repository.parseInitializeAdapterVersion(initializeResult);
+    return adapterVersion != null &&
+        adapterVersion.compareTo(SemanticVersion.parse(value: sesoriToolsAdapterVersion)) >= 0;
+  }
+
   void validateInitializeResult(AcpInitializeResult initializeResult) {
     final adapterVersion = repository.parseInitializeAdapterVersion(initializeResult);
     if (adapterVersion == null) {

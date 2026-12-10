@@ -3,6 +3,7 @@ import "dart:convert";
 import "dart:io";
 
 import "package:acp_plugin/acp_plugin.dart";
+import "package:acp_plugin/acp_testing.dart";
 import "package:deepseek_plugin/deepseek_plugin.dart";
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "package:test/test.dart";
@@ -309,6 +310,26 @@ void main() {
     );
   });
 
+  test("descriptor declares Sesori tools", () {
+    expect(const DeepSeekPluginDescriptor().injectsSesoriTools, isTrue);
+  });
+
+  for (final (adapterVersion, carries) in [("0.2.5", false), ("0.3.0", true), ("0.3.1", true)]) {
+    test("adapter $adapterVersion ${carries ? "carries" : "does not carry"} Sesori tools", () async {
+      final processes = _ProcessService(serveAcp: true, adapterVersion: adapterVersion);
+      final plugin = await const DeepSeekPluginDescriptor().start(
+        _PluginHost(processes: processes, config: config, provisionedRuntimePath: "/resolved/deepseek"),
+      );
+      final api = plugin.api;
+      if (api is! DeepSeekPlugin) fail("expected the DeepSeek plugin api");
+
+      expect(plugin.currentStatus, isA<PluginReady>());
+      expect(api.carriesSesoriTools, carries);
+      expect(api.acceptsSesoriMcp, carries);
+      await plugin.shutdown(budget: null);
+    });
+  }
+
   test("missing extension metadata leaves production composition degraded", () async {
     final processes = _ProcessService(serveAcp: true, omitInitializeMetadata: true);
     final plugin = await const DeepSeekPluginDescriptor().start(
@@ -346,6 +367,9 @@ class _PluginHost({
   StartAbortSignal get startAborted => StartAbortSignal.never;
 
   @override
+  SesoriMcpAccess get sesoriMcp => RecordingSesoriMcpAccess(enabled: true);
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
@@ -359,6 +383,7 @@ class _ProcessService({
   final Object? spawnError,
   final bool serveAcp = false,
   final bool omitInitializeMetadata = false,
+  final String adapterVersion = DeepSeekPluginDescriptor.targetVersion,
 }) implements HostProcessService {
   int _nextProbe = 0;
   int _nextAcpPid = 100;
@@ -381,7 +406,11 @@ class _ProcessService({
     spawnedArguments.add(List.of(arguments));
     if (spawnError case final error?) throw error;
     if (serveAcp && arguments.isNotEmpty && arguments.first == "serve") {
-      final process = _AcpProcess(pid: _nextAcpPid++, omitInitializeMetadata: omitInitializeMetadata);
+      final process = _AcpProcess(
+        pid: _nextAcpPid++,
+        omitInitializeMetadata: omitInitializeMetadata,
+        adapterVersion: adapterVersion,
+      );
       acpProcesses.add(process);
       return process;
     }
@@ -440,8 +469,11 @@ class _ProbeProcess({
   ProcessIdentity get identity => throw UnimplementedError();
 }
 
-class _AcpProcess({@override required final int pid, required final bool omitInitializeMetadata})
-    implements SpawnedProcess {
+class _AcpProcess({
+  @override required final int pid,
+  required final bool omitInitializeMetadata,
+  required final String adapterVersion,
+}) implements SpawnedProcess {
   this {
     stdin = IOSink(_InputSink(onLine: _handleLine));
   }
@@ -468,7 +500,7 @@ class _AcpProcess({@override required final int pid, required final bool omitIni
           "_meta": {
             "sesori.ai/deepseek": {
               "extensionProtocolVersion": 2,
-              "adapterVersion": DeepSeekPluginDescriptor.targetVersion,
+              "adapterVersion": adapterVersion,
               "harnessVersion": "0.1.5-rc.2",
               "persistenceOwner": "sesori",
             },

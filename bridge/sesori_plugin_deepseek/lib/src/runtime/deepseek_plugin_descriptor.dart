@@ -64,6 +64,10 @@ class const DeepSeekPluginDescriptor() extends BridgePluginDescriptor {
   @override
   bool get supportsPromptAttachments => true;
 
+  /// Gated per connection on the adapter version; see [DeepSeekPlugin.carriesSesoriTools].
+  @override
+  bool get injectsSesoriTools => true;
+
   @override
   bool get namesCommandInvocations => true;
 

@@ -15,11 +15,13 @@ void main() {
       required bool replaysOnLiveProcess,
       bool takesSesoriServer = true,
       String? launchServerName,
+      bool acceptsSesoriServer = true,
     }) {
       final configurationTracker = AcpSessionConfigurationTracker();
       final childSessionTracker = AcpChildSessionTracker();
       return _SesoriMcpTestPlugin(
         replaysOnLiveProcess: replaysOnLiveProcess,
+        acceptsSesoriServer: acceptsSesoriServer,
         id: "acp",
         agentDisplayName: "ACP",
         launchSpec: const AcpLaunchSpec(includeParentEnvironment: true, command: "agent", args: ["acp"]),
@@ -811,11 +813,25 @@ void main() {
       expect(params, isNot(contains("_meta")));
       expect(access.binds, isEmpty);
     });
+
+    test("an agent that does not accept the server gets none, and nothing is minted or held", () async {
+      plugin = buildPlugin(replaysOnLiveProcess: false, acceptsSesoriServer: false);
+      await connect();
+
+      final params = await create("s1");
+
+      expect(params["mcpServers"], isEmpty);
+      expect(params, isNot(contains("_meta")));
+      expect(access.minted, 0);
+      expect(plugin.holdsSesoriServer(sessionId: "s1"), isFalse);
+      expect(await plugin.releaseSession(sessionId: "s1"), PluginSessionRelease.notHeld);
+    });
   });
 }
 
 class _SesoriMcpTestPlugin({
   required final bool replaysOnLiveProcess,
+  required final bool acceptsSesoriServer,
   required super.id,
   required super.agentDisplayName,
   required super.launchSpec,
@@ -853,6 +869,9 @@ class _SesoriMcpTestPlugin({
 
   @override
   bool get replaysResidentHistoryOnLiveProcess => replaysOnLiveProcess;
+
+  @override
+  bool get acceptsSesoriMcp => acceptsSesoriServer;
 
   @override
   void captureSessionConfig(AcpNewSessionResult result, {required String? sessionId, required bool fromNewSession}) {
