@@ -6,6 +6,7 @@ import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
+import "../../helpers/sesori_inbox_fixture.dart";
 import "../../helpers/test_helpers.dart";
 
 class _MockSesoriProfileService() extends Mock implements SesoriProfileService;
@@ -149,21 +150,13 @@ void main() {
     status = BehaviorSubject.seeded(_connected());
     countChanges = StreamController<InboxCounts>.broadcast();
     inboxes = {
-      "main": SesoriInbox(
+      "main": completeInbox(
         pages: [_normalOld, _answered, _urgentNew, _normalNew],
         todos: [_whenever, _settled, _high, _withdrawn],
-        settledPageCount: 0,
-        settledTodoCount: 0,
-        olderPages: null,
-        olderTodos: null,
       ),
-      "work": const SesoriInbox(
+      "work": completeInbox(
         pages: [],
         todos: [],
-        settledPageCount: 0,
-        settledTodoCount: 0,
-        olderPages: null,
-        olderTodos: null,
       ),
     };
     when(() => profileService.computer).thenAnswer((_) => computer.stream);
@@ -244,25 +237,17 @@ void main() {
 
     countChanges.add(const InboxCounts(profileId: "main", questions: 0, todos: 0));
     await pumpEventQueue();
-    inboxes["main"] = const SesoriInbox(
+    inboxes["main"] = completeInbox(
       pages: [],
       todos: [],
-      settledPageCount: 0,
-      settledTodoCount: 0,
-      olderPages: null,
-      olderTodos: null,
     );
     countChanges.add(const InboxCounts(profileId: "main", questions: 0, todos: 0));
     await pumpEventQueue();
     slow.complete(
       ApiResponse.success(
-        SesoriInbox(
+        completeInbox(
           pages: [_normalOld],
           todos: const [],
-          settledPageCount: 0,
-          settledTodoCount: 0,
-          olderPages: null,
-          olderTodos: null,
         ),
       ),
     );
@@ -281,13 +266,9 @@ void main() {
     await pumpEventQueue();
     slow.complete(
       ApiResponse.success(
-        SesoriInbox(
+        completeInbox(
           pages: [_normalOld],
           todos: const [],
-          settledPageCount: 0,
-          settledTodoCount: 0,
-          olderPages: null,
-          olderTodos: null,
         ),
       ),
     );
@@ -308,13 +289,9 @@ void main() {
       () => inboxRepository.loadInbox(profileId: "main"),
     ).thenAnswer(
       (_) async => ApiResponse.success(
-        const SesoriInbox(
+        completeInbox(
           pages: [],
           todos: [],
-          settledPageCount: 0,
-          settledTodoCount: 0,
-          olderPages: null,
-          olderTodos: null,
         ),
       ),
     );
@@ -341,13 +318,9 @@ void main() {
       unawaited(cubit.quickAnswer(page: _normalOld, questionId: "q", optionId: "yes"));
       expect((cubit.state as InboxLoaded).quickAnswers, {"normal-old": const InboxSending(choice: "yes")});
 
-      inboxes["main"] = SesoriInbox(
+      inboxes["main"] = completeInbox(
         pages: [_urgentNew],
         todos: const [],
-        settledPageCount: 0,
-        settledTodoCount: 0,
-        olderPages: null,
-        olderTodos: null,
       );
       reply.complete(ApiResponse.success(const PageSubmitResult.accepted()));
       await pumpEventQueue();
@@ -413,13 +386,9 @@ void main() {
       await pumpEventQueue();
 
       final changed = _normalOld.copyWith(revision: 1);
-      inboxes["main"] = SesoriInbox(
+      inboxes["main"] = completeInbox(
         pages: [changed],
         todos: const [],
-        settledPageCount: 0,
-        settledTodoCount: 0,
-        olderPages: null,
-        olderTodos: null,
       );
       await cubit.quickAnswer(page: _normalOld, questionId: "q", optionId: "no");
       await pumpEventQueue();
@@ -464,16 +433,12 @@ void main() {
       await pumpEventQueue();
 
       final done = cubit.markDone(todoId: "high", note: "");
-      inboxes["main"] = SesoriInbox(
+      inboxes["main"] = completeInbox(
         pages: const [],
         todos: [
           _whenever,
           _high.copyWith(state: const SesoriInboxTodoState.done(note: null, settledAt: 9)),
         ],
-        settledPageCount: 0,
-        settledTodoCount: 0,
-        olderPages: null,
-        olderTodos: null,
       );
       countChanges.add(const InboxCounts(profileId: "main", questions: 0, todos: 1));
       await pumpEventQueue();
@@ -549,16 +514,12 @@ void main() {
         ),
       ).thenAnswer((_) async {
         // Sesori withdrew it before the user's outcome reached the computer.
-        inboxes["main"] = SesoriInbox(
+        inboxes["main"] = completeInbox(
           pages: const [],
           todos: [
             _whenever,
             _high.copyWith(state: const SesoriInboxTodoState.withdrawn(reason: "Fixed it", settledAt: 9)),
           ],
-          settledPageCount: 0,
-          settledTodoCount: 0,
-          olderPages: null,
-          olderTodos: null,
         );
         return ApiResponse.success(const TodoSettleResult.alreadySettled());
       });
@@ -644,16 +605,12 @@ void main() {
         reply: "The blue one",
         answeredAt: 4,
       );
-      inboxes["main"] = SesoriInbox(
+      inboxes["main"] = completeInbox(
         pages: const [],
         todos: [
           _whenever,
           _high.copyWith(question: answer),
         ],
-        settledPageCount: 0,
-        settledTodoCount: 0,
-        olderPages: null,
-        olderTodos: null,
       );
       countChanges.add(const InboxCounts(profileId: "main", questions: 0, todos: 2));
       await pumpEventQueue();
@@ -666,16 +623,12 @@ void main() {
 
     test("Refine again after Sesori answered the same request shows it waiting, not the old answer", () async {
       const earlier = SesoriInboxTodoQuestion.answered(question: "", askedAt: 1, reply: "Clearer now", answeredAt: 2);
-      final first = SesoriInbox(
+      final first = completeInbox(
         pages: const [],
         todos: [
           _whenever,
           _high.copyWith(question: earlier),
         ],
-        settledPageCount: 0,
-        settledTodoCount: 0,
-        olderPages: null,
-        olderTodos: null,
       );
       final reload = Completer<ApiResponse<SesoriInbox>>();
       var calls = 0;

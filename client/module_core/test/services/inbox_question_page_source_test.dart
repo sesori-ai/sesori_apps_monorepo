@@ -3,6 +3,7 @@ import "package:sesori_dart_core/sesori_dart_core.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
+import "../helpers/sesori_inbox_fixture.dart";
 import "../helpers/test_helpers.dart";
 
 class _MockInboxRepository() extends Mock implements InboxRepository;
@@ -78,13 +79,9 @@ void main() {
         () => repository.loadInbox(profileId: "main"),
       ).thenAnswer(
         (_) async => ApiResponse.success(
-          SesoriInbox(
+          completeInbox(
             pages: pages,
             todos: const [],
-            settledPageCount: 0,
-            settledTodoCount: 0,
-            olderPages: null,
-            olderTodos: null,
           ),
         ),
       );
@@ -124,13 +121,9 @@ void main() {
       loads++;
       return loads == 1
           ? ApiResponse.success(
-              SesoriInbox(
+              completeInbox(
                 pages: [_entry(openedAt: null, state: const SesoriInboxPageState.pending())],
                 todos: const [],
-                settledPageCount: 0,
-                settledTodoCount: 0,
-                olderPages: null,
-                olderTodos: null,
               ),
             )
           : ApiResponse.error(ApiError.generic());
@@ -172,13 +165,9 @@ void main() {
     ];
     when(() => repository.loadInbox(profileId: "main")).thenAnswer(
       (_) async => ApiResponse.success(
-        SesoriInbox(
+        completeInbox(
           pages: [loads.removeAt(0)],
           todos: const [],
-          settledPageCount: 0,
-          settledTodoCount: 0,
-          olderPages: null,
-          olderTodos: null,
         ),
       ),
     );

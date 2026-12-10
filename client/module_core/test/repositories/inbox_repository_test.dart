@@ -6,6 +6,8 @@ import "package:sesori_dart_core/testing.dart";
 import "package:sesori_shared/sesori_shared.dart";
 import "package:test/test.dart";
 
+import "../helpers/sesori_inbox_fixture.dart";
+
 class _MockInboxApi() extends Mock implements InboxApi;
 
 SesoriInboxPage _page({required String id, required SesoriInboxPageState state}) => SesoriInboxPage(
@@ -58,7 +60,7 @@ void main() {
   test("counts the pages and To-dos that still wait", () async {
     when(() => api.getInbox(profileId: "main")).thenAnswer(
       (_) async => ApiResponse.success(
-        SesoriInbox(
+        completeInbox(
           pages: [
             _page(id: "p1", state: const SesoriInboxPageState.pending()),
             _page(id: "p2", state: const SesoriInboxPageState.pending()),
@@ -75,10 +77,6 @@ void main() {
               state: const SesoriInboxTodoState.cantDo(note: "No access", settledAt: 2),
             ),
           ],
-          settledPageCount: 0,
-          settledTodoCount: 0,
-          olderPages: null,
-          olderTodos: null,
         ),
       ),
     );

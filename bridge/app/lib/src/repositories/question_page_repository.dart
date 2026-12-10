@@ -87,17 +87,13 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
     required InboxSettledCursor? before,
     required int limit,
   }) async {
-    // One row past the limit tells whether older ones exist.
     final rows = await _dao.listSettled(profileId: profileId, before: before?.key, limit: limit + 1);
-    return (
-      items: [for (final row in rows.take(limit)) _fromRow(row: row)],
-      older: switch (rows.length > limit && limit > 0 ? rows[limit - 1] : null) {
-        SesoriQuestionPageDto(:final id, settledAt: final settledAt?) => InboxSettledCursor(
-          settledAt: settledAt,
-          id: id,
-        ),
-        _ => null,
-      },
+    return settledSlice(
+      rows: rows,
+      limit: limit,
+      item: (row) => _fromRow(row: row),
+      settledAt: (row) => row.settledAt,
+      id: (row) => row.id,
     );
   }
 

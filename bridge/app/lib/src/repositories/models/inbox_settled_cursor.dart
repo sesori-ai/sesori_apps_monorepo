@@ -31,3 +31,22 @@ class const InboxSettledCursor({required final int settledAt, required final Str
 /// Up to a limit of settled items, newest first, and where the older ones
 /// continue; null after the oldest.
 typedef SettledSlice<T> = ({List<T> items, InboxSettledCursor? older});
+
+/// The first [limit] of [rows], read one past the limit, each turned into an
+/// item, with the cursor after the last one kept when a row past it came back.
+SettledSlice<T> settledSlice<R extends Object, T>({
+  required List<R> rows,
+  required int limit,
+  required T Function(R row) item,
+  required int? Function(R row) settledAt,
+  required String Function(R row) id,
+}) {
+  final last = rows.length > limit && limit > 0 ? rows[limit - 1] : null;
+  return (
+    items: [for (final row in rows.take(limit)) item(row)],
+    older: switch ((last, last == null ? null : settledAt(last))) {
+      (final row?, final settled?) => InboxSettledCursor(settledAt: settled, id: id(row)),
+      _ => null,
+    },
+  );
+}
