@@ -220,12 +220,16 @@ Map<String, dynamic> _catalog({
   ],
 };
 
-class _Harness({required final Directory directory, required final List<_Process> processes}) {
+class _Harness({
+  required final Directory directory,
+  required final List<_Process> processes,
+  required final SesoriMcpAccess? sesoriMcp,
+}) {
   Completer<void>? spawnGate;
   final specs = <AcpLaunchSpec>[];
   final events = <BridgeSseEvent>[];
   late final plugin = const AntigravityPluginComposer().compose(
-    sesoriMcp: null,
+    sesoriMcp: sesoriMcp,
     pair: const AntigravityRuntimePair(
       serverPath: "/synthetic/antigravity-acp",
       harnessPath: "/synthetic/localharness_external",
@@ -283,10 +287,11 @@ class _Harness({required final Directory directory, required final List<_Process
   }
 }
 
-Future<_Harness> _harness({required List<_Process> processes}) async {
+Future<_Harness> _harness({required List<_Process> processes, required SesoriMcpAccess? sesoriMcp}) async {
   final harness = _Harness(
     directory: await Directory.systemTemp.createTemp("antigravity-composed-"),
     processes: processes,
+    sesoriMcp: sesoriMcp,
   );
   addTearDown(harness.close);
   return harness;
@@ -315,9 +320,67 @@ void _question({required _Process process, required String session, required Str
 );
 
 void main() {
+  group("Sesori's MCP server", () {
+    Map<dynamic, dynamic> sessionNewFor({required _Process process, required String cwd}) =>
+        process.stdin.frames.singleWhere(
+              (frame) => frame["method"] == "session/new" && (frame["params"] as Map)["cwd"] == cwd,
+            )["params"]
+            as Map;
+
+    test("a session gets the server and names it eager, so no lazy config read asks first", () async {
+      final process = _Process();
+      final h = await _harness(processes: [process], sesoriMcp: RecordingSesoriMcpAccess(enabled: true));
+      await h.start();
+      await h.create();
+
+      final params = sessionNewFor(process: process, cwd: "/new-cwd");
+      expect(params["mcpServers"], [
+        {
+          "type": "http",
+          "name": sesoriMcpServerName,
+          "url": RecordingSesoriMcpAccess.url,
+          "headers": [
+            {"name": "Authorization", "value": "Bearer token-1"},
+          ],
+        },
+      ]);
+      expect(params["_meta"], {
+        "antigravity": {
+          "eagerMcpServers": [sesoriMcpServerName],
+        },
+      });
+    });
+
+    test("the hidden catalog discovery session gets neither the server nor the meta", () async {
+      final process = _Process();
+      final h = await _harness(processes: [process], sesoriMcp: RecordingSesoriMcpAccess(enabled: true));
+      await h.plugin.getProviders(projectId: "/launch");
+
+      final params = sessionNewFor(process: process, cwd: "${h.directory.path}/antigravity-acp/conversations");
+      expect(params["mcpServers"], isEmpty);
+      expect(params.containsKey("_meta"), isFalse);
+    });
+
+    test("with agent tools off, a session gets no server and the eager name stays harmless", () async {
+      final process = _Process();
+      final h = await _harness(processes: [process], sesoriMcp: RecordingSesoriMcpAccess(enabled: false));
+      await h.start();
+      await h.create();
+
+      final params = sessionNewFor(process: process, cwd: "/new-cwd");
+      expect(params["mcpServers"], isEmpty);
+      // 1.5.2 skips an eager name missing from `mcpServers` (checked live).
+      expect(params["_meta"], {
+        "antigravity": {
+          "eagerMcpServers": [sesoriMcpServerName],
+        },
+      });
+    });
+  });
+
   test("cold provider discovery failures are surfaced instead of returning an empty catalog", () async {
     final process = _Process()..auth = _Auth.failure;
-    final h = await _harness(processes: [process]);
+    final h = await _harness(processes: [process], sesoriMcp: null);
     await expectLater(
       h.plugin.getProviders(projectId: "/launch"),
       throwsA(isA<PluginOperationException>().having((error) => error.operation, "operation", "getProviders")),
@@ -327,7 +390,7 @@ void main() {
 
   test("cold discovery resumes the stable reserved session reported by ACP", () async {
     final process = _Process();
-    final h = await _harness(processes: [process]);
+    final h = await _harness(processes: [process], sesoriMcp: null);
     final reservedDirectory = "${h.directory.path}/antigravity-acp/conversations";
     process.listedSessions.addAll([
       {"sessionId": "z", "cwd": reservedDirectory},
@@ -348,7 +411,7 @@ void main() {
 
   test("cold options use one hidden no-prompt discovery session and refresh resumes it", () async {
     final process = _Process();
-    final h = await _harness(processes: [process]);
+    final h = await _harness(processes: [process], sesoriMcp: null);
     final providers = await h.plugin.getProviders(projectId: "/launch");
     expect(providers.providers.single.defaultModelID, "default");
     expect((await h.plugin.getAgents(projectId: "/launch")).single.name, "antigravity");
@@ -439,7 +502,7 @@ void main() {
     final replay = _Process()
       ..defaultModelId = live.defaultModelId
       ..otherModelId = live.otherModelId;
-    final h = await _harness(processes: [live, replay]);
+    final h = await _harness(processes: [live, replay], sesoriMcp: null);
     await h.start();
     final session = await h.create();
 
@@ -492,7 +555,7 @@ void main() {
       ..defaultModelName = live.defaultModelName
       ..otherModelId = live.otherModelId
       ..otherModelName = live.otherModelName;
-    final h = await _harness(processes: [live, replay]);
+    final h = await _harness(processes: [live, replay], sesoriMcp: null);
     final provider = (await h.plugin.getProviders(projectId: "/launch")).providers.single;
     expect(provider.models.single.id, "gemini-3.7-flash");
     expect(provider.models.single.variants, ["high", "low"]);
@@ -538,7 +601,7 @@ void main() {
       () async {
         final live = _Process()..resume = resume;
         final replay = _Process();
-        final h = await _harness(processes: [live, replay]);
+        final h = await _harness(processes: [live, replay], sesoriMcp: null);
         final metadata = File("${h.directory.path}/antigravity-acp/conversations/$_old.meta");
         await metadata.create(recursive: true);
         await metadata.writeAsString(jsonEncode({"cwd": "/recovered-cwd"}));
@@ -581,7 +644,7 @@ void main() {
   test("two sessions and long replay share native normalization without replay events leaking live", () async {
     final live = _Process();
     final replay = _Process();
-    final h = await _harness(processes: [live, replay]);
+    final h = await _harness(processes: [live, replay], sesoriMcp: null);
     await h.start();
     final first = await h.create();
     final second = await h.create();
@@ -628,7 +691,7 @@ void main() {
     "question answer uses exact advertised ID and cancellation/delete clear connection-owned pending state",
     () async {
       final process = _Process();
-      final h = await _harness(processes: [process]);
+      final h = await _harness(processes: [process], sesoriMcp: null);
       await h.start();
       final first = await h.create();
       final second = await h.create();
@@ -677,7 +740,7 @@ void main() {
   test("crash clears catalog/pending input; reconnect resumes and global interruption settles held turns", () async {
     final old = _Process();
     final replacement = _Process()..holdPrompts = true;
-    final h = await _harness(processes: [old, replacement]);
+    final h = await _harness(processes: [old, replacement], sesoriMcp: null);
     await h.start();
     final first = await h.create();
     final second = await h.create();
@@ -717,7 +780,7 @@ void main() {
         addTearDown(() => Log.level = previous);
         await IOOverrides.runZoned(() async {
           final process = _Process()..auth = _Auth.challenge;
-          final h = await _harness(processes: [process]);
+          final h = await _harness(processes: [process], sesoriMcp: null);
           h.plugin.primeSessionDirectory(sessionId: _old, directory: "/known");
           final failure = replay ? null : h.plugin.onAuthenticationFailure.first;
           final Future<Object?> operation = replay ? h.plugin.getSessionMessages(_old) : h.create();
@@ -750,7 +813,7 @@ void main() {
 
   test("dispose during a pending spawn fences initialization and reaps the late process", () async {
     final process = _Process();
-    final h = await _harness(processes: [process]);
+    final h = await _harness(processes: [process], sesoriMcp: null);
     final gate = Completer<void>();
     h.spawnGate = gate;
     final connecting = h.plugin.ensureConnected();
@@ -764,7 +827,7 @@ void main() {
 
   test("ordinary replay initialize failure remains a protocol cause, not authentication", () async {
     final process = _Process()..auth = _Auth.failure;
-    final h = await _harness(processes: [process]);
+    final h = await _harness(processes: [process], sesoriMcp: null);
     h.plugin.primeSessionDirectory(sessionId: _old, directory: "/known");
     await expectLater(
       h.plugin.getSessionMessages(_old),
@@ -777,13 +840,13 @@ void main() {
   test("enterprise-only initialize cannot launch invisible login and non-auth failure remains non-auth", () async {
     for (final auth in [_Auth.enterprise, _Auth.failure]) {
       final process = _Process()..auth = auth;
-      final h = await _harness(processes: [process]);
+      final h = await _harness(processes: [process], sesoriMcp: null);
       expect(await h.plugin.ensureConnected(), isFalse);
       expect(process.stdin.frames.where((f) => f["method"] == "authenticate"), isEmpty);
       expect(process.kills, 1);
     }
     const error = FormatException("synthetic ordinary failure");
-    final h = await _harness(processes: []);
+    final h = await _harness(processes: [], sesoriMcp: null);
     expect(h.plugin.mapInitializationFailure(error: error), same(error));
     final stock = composeTestAcpPlugin(processFactory: (_) async => _Process());
     expect(stock.mapInitializationFailure(error: error), same(error));

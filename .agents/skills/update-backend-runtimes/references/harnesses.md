@@ -148,6 +148,29 @@ concrete problem can justify a documented temporary hold with a resolution path.
 - **Telemetry:** 1.5.0 and 1.5.2 (`telemetry.py` and `settings.py` unchanged) send telemetry only for business (Gemini Enterprise)
   OAuth with a project; Sesori allows only `oauth-personal`, and the parsed
   `telemetry.*` settings block is unused. Recheck both on each bump.
+- **Sesori tools:** sessions get Sesori's MCP server with no version gate, since
+  the bridge accepts only the exact pin. Verified live on 1.5.2, 2026-12-10, for
+  live sessions only: the server, the eager meta, Sesori tool calls and the
+  live tool title (`docs/HARNESS_CAPABILITIES.md`). The title on a replayed
+  session and the takeover reload are not checked live. Re-check on each bump that the runtime still
+  takes a streamable HTTP `mcpServers` entry, still honors
+  `_meta.antigravity.eagerMcpServers` (otherwise a lazy MCP config read adds a
+  permission prompt; grep `eagerMcpServers` in the `strings` dump), still skips
+  an eager name missing from `mcpServers`, and still titles MCP calls
+  `<server>_<tool>` (the Sesori-tool mark). That title has one underscore and
+  no server field, so the plugin marks only a title whose rest is exactly one
+  of `sesoriToolNames`. A user or repository server named `sesori_bridge`, or
+  one whose name and tool join into such a title, still reads as Sesori's. The mark is for display
+  only; it grants no permission. If a bump adds a server field to `tool_call`,
+  mark by that field instead. A live run needs no Google sign-in:
+  the par has no `AGY_LLM_GATEWAY_WIRE_PROTOCOL`, so it speaks only the genai
+  wire, and `auth.type: "gateway"` in `$GEMINI_HOME/antigravity-acp/settings.json`
+  plus `AGY_LLM_GATEWAY_URL/_API_KEY/_MODELS` select it. The plugin strips
+  `AGY_*`, rewrites `settings.json` and always sends `authenticate(oauth-personal)`,
+  so a bridge-level test needs a throwaway `--antigravity-bin` wrapper that sets
+  both and answers `authenticate` itself, plus a placeholder `acp_token.json` for
+  the setup check. Point the gateway at a genai endpoint that keeps
+  `functionDeclarations`; the local test proxy's own genai path drops them.
 
 ## Codex
 

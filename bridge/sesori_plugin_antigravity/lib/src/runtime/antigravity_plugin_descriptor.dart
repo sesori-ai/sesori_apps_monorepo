@@ -85,6 +85,11 @@ class const AntigravityPluginDescriptor({
 
   @override
   bool get namesCommandInvocations => true;
+
+  /// Every runtime the bridge accepts is the exact pinned release, which takes
+  /// Sesori's server as a streamable HTTP `mcpServers` entry, so no version gate.
+  @override
+  bool get injectsSesoriTools => true;
   @override
   List<PluginOption> get options => cliOptions;
 
