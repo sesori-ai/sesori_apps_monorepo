@@ -47,6 +47,18 @@ class AntigravityPlugin({
       _interactions.compose(client: client, emit: emitActivityEvent);
   @override
   void onConnectionReset() => _options.resetConnection();
+
+  /// Antigravity loads an MCP server lazily, reading its config file first,
+  /// which asks the user for one more permission. Naming Sesori's server under
+  /// `_meta.antigravity.eagerMcpServers` connects it with the session instead.
+  /// Naming it when the session got no Sesori server (agent tools off) is
+  /// harmless: 1.5.2 skips an eager name that is not in `mcpServers`.
+  @override
+  Map<String, dynamic>? sessionActivationMeta({required SesoriSkillBundle? skills}) => const {
+    "antigravity": {
+      "eagerMcpServers": [sesoriMcpServerName],
+    },
+  };
   @override
   void captureSessionConfig(AcpNewSessionResult result, {required String? sessionId, required bool fromNewSession}) {
     _options.capture(

@@ -45,6 +45,25 @@ void main() {
     });
   });
 
+  test("Sesori and its agents can run on every harness that gives its sessions Sesori's tools", () {
+    // list_harnesses, Sesori setup and create_agent accept exactly these.
+    final carrying = knownPlugins.where((plugin) => plugin.injectsSesoriTools).map((plugin) => plugin.id);
+
+    expect(
+      carrying,
+      unorderedEquals([
+        "opencode",
+        AntigravityIdentity.pluginId,
+        "codex",
+        "copilot",
+        "claude",
+        "pi",
+        "omp",
+        "grok",
+      ]),
+    );
+  });
+
   test("registered descriptors remain inert declarations", () {
     for (final plugin in knownPlugins) {
       expect(plugin.id, isNotEmpty);

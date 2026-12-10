@@ -212,6 +212,8 @@ class _Host({
   @override
   ServerClock get clock => const ServerClock();
   @override
+  SesoriMcpAccess get sesoriMcp => RecordingSesoriMcpAccess(enabled: false);
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
@@ -313,6 +315,10 @@ void main() {
 
   test("defers history imports while a turn runs", () {
     expect(descriptor(http: null).replaysHistoryDuringTurn, isFalse);
+  });
+
+  test("gives its sessions Sesori's tools, so Sesori and its agents can run on it", () {
+    expect(descriptor(http: null).injectsSesoriTools, isTrue);
   });
 
   test("inspection validates the explicit version without starting ACP or reading token contents", () async {

@@ -208,7 +208,7 @@ send an empty list.
 | Oh My Pi | ✅ No native prompt before a Sesori tool. One OMP process serves every session, and two concurrent runs each got their own task. ACP mode does not load OMP's configured MCP servers in any session, with or without Sesori's. OMP's config is unchanged and its session files hold only the transcript. Verified live on 18.21.0, 2026-11-17. |
 | Grok | ✅ Grok asks its own permission before every MCP tool. The plugin answers allow-once for a `use_tool` call named `sesori_bridge__<tool>` in a session it gave the server, so only the bridge asks, once per proposal. Two concurrent runs each got their own task. Sesori's server replaces a user server of the same name for the session. Grok's `events.jsonl` keeps the server URL but not the header, and its config is unchanged. Verified live on 1.0.30, 2026-11-17. |
 | GitHub Copilot | ✅ Read tools run without a prompt. Copilot asks its own permission before each proposing tool and then the bridge asks too, so an unattended run waits for the user twice: Copilot's permission request names only the bare tool and its arguments, with no server, so the plugin cannot tell Sesori's tool from another server's. Two concurrent runs each got their own task. A user server of the same name wins over Sesori's. With an OpenAI-compatible test provider, `update_task` now raises the Sesori approval, and Allow changed the prompt the next run sent. That model still fills every field: empty strings read as left out, but it also guessed a schedule and a model (the bridge now refuses a model the harness does not offer), and the errors it got named the field (`model must be provider/model`, `schedule.at must be in the future`). Unverified with a GitHub-hosted model. Verified live on 1.0.113, 2026-11-17. |
-| Antigravity | ⬜ The plugin can pass the server, but it stays off until a live tool call passes; that needs a signed-in Google account. |
+| Antigravity | ✅ Every runtime the bridge accepts is the pinned 1.5.2, which takes the `mcpServers` entry, so there is no version gate. `session/new`, `session/load` and `session/resume` also send `_meta.antigravity.eagerMcpServers: ["sesori_bridge"]`, so Antigravity connects the server with the session instead of first reading an MCP config file, which would ask one more permission; a name missing from `mcpServers` (agent tools off) is skipped. Antigravity asks its own permission before every MCP tool and the bridge answers it for Sesori's tools, so the user sees no prompt for them. Verified live on 1.5.2, 2026-12-10, with no Google sign-in: the runtime reached a test model through its `gateway` auth (`auth.type: gateway` plus `AGY_LLM_GATEWAY_*`, set only by the test wrapper; the plugin itself still signs in with Google). Sesori setup on Antigravity started the orchestrator, which called `get_brief`, `list_harnesses` (listing Antigravity as startable) and `create_agent` on Antigravity; the new agent's own Antigravity session called `get_brief` and `pause_self`. All 11 tool permissions were answered by the bridge. |
 | Hermes | ⬜ Gap: Hermes now keeps each session's MCP servers separate, but adding Sesori's server breaks the user's own. Since 0.22.1 `hermes acp` scopes each ACP session's MCP servers to that session, and since 0.22.3 a load with a changed entry rebinds it. Live on 0.23.4, two concurrent sessions each reached Sesori with their own token, a reload after a bridge restart used the new token, and neither token nor URL was stored under the Hermes home. It stays off because on 0.23.4 and older a session that gets any `mcpServers` entry breaks the user's own `config.yaml` MCP servers: their tools stay listed, but every call fails with `MCP server '<name>' is not connected` ([hermes-agent#143502](https://github.com/NousResearch/hermes-agent/issues/143502), fix in [#154438](https://github.com/NousResearch/hermes-agent/pull/154438)). Forwarding the user's servers in `mcpServers` does not help: Hermes adds a working copy under an `editor_` name, and the original stays listed and broken. Verified live on 0.23.4, 2026-11-25. Retire this gap when a Hermes release includes #154438: revive branch `feat/hermes-sesori-mcp-code` (injection gated on the probed version) and have the running Hermes plugin implement `SesoriToolsPluginApi` from the probed version, as OpenCode does, so an older Hermes's scheduled runs get no tool note. |
 | Cursor | ⬜ Unverified: `session/new` needs a signed-in account. |
 | DeepSeek | 🚫 The adapter rejects any MCP server ("MCP servers are not supported"). Checked on 0.2.3. |
@@ -230,8 +230,8 @@ rather than none.
 Question pages: every harness that gets the server can call `send_page`, with
 no harness-specific code; the answer arrives with the same notice timing, so a
 steering harness hears it in its running turn and the others after the turn.
-Antigravity, Hermes and Cursor stay off until verified, DeepSeek is
-unsupported, and OpenCode is unverified. Verified live on 2026-11-18
+Hermes and Cursor stay off until verified, DeepSeek is unsupported, and
+OpenCode and Antigravity are unverified. Verified live on 2026-11-18
 through a test model: Claude Code 2.1.325, Codex 0.169.0, Pi 1.5.2, Oh My Pi
 18.21.0, Grok 1.0.30 and GitHub Copilot 1.0.113 all accepted a large nested page,
 including options whose empty image fields the model filled in, and each heard
@@ -303,9 +303,9 @@ too.
 | Harness | Message reaches a busy recipient |
 |---|---|
 | Claude Code, Codex, OpenCode, Pi, Oh My Pi | ✅ Steered into the running turn. |
-| Grok, GitHub Copilot | ⬜ After the turn ends, because a prompt there would stop the turn. |
+| Grok, GitHub Copilot, Antigravity | ⬜ After the turn ends, because a prompt there would stop the turn. |
 | Hermes | ⬜ Waits on Hermes getting the server (above); it would then hear messages after the turn. |
-| Antigravity, Cursor, DeepSeek | Not applicable: they get no Sesori server. |
+| Cursor, DeepSeek | Not applicable: they get no Sesori server. |
 
 Tool-group guides: a group with a long how-to (today the PR monitor) gives
 agents two ways to read it. Every harness that gets the server can call
@@ -323,7 +323,8 @@ directory while the group is on.
 | GitHub Copilot | ✅ `--plugin-dir <pluginRoot>` on every spawn, read at spawn time, including the catalog probe, so the command list shows `sesori:pr-monitor`. Verified live on 1.0.115, 2026-11-25: on "watch this PR", the agent invoked the skill and then called `watch_pr`. |
 | OpenCode | 🚫 No seam: one OpenCode server is shared with the user's own OpenCode apps and Sesori adds nothing to its configuration, so it cannot add a skill for its sessions. `get_guide` is the only guide path, and its own description says when to read it, since OpenCode also gives the socket-attached server no `instructions`. Checked on 2.4.1, 2026-11-25. |
 | Hermes | ⬜ No skill seam is wired. Once Hermes gets the server (above), `get_guide` will be its only guide path. |
-| Antigravity, Cursor, DeepSeek | Not applicable: they get no Sesori server. |
+| Antigravity | ⬜ No skill seam is wired, so `get_guide` is its only guide path. Not checked live. |
+| Cursor, DeepSeek | Not applicable: they get no Sesori server. |
 
 Sesori tool calls in transcripts: the bridge marks a tool part that calls one
 of Sesori's own tools with the tool's bare name (`sesoriTool`, such as
@@ -333,7 +334,7 @@ naming comes from the live runs recorded above (Claude Code 2.1.325, Codex
 0.169.0 and a 0.174 rollout, Pi 1.5.2, Grok 1.0.30, Oh My Pi 18.21.0 and
 19.1.1) or from harness source where marked; the marking itself is checked by
 mapper tests, not yet in a live run. Where a harness puts one underscore
-between server and tool (OpenCode, Oh My Pi), a user server whose name starts
+between server and tool (OpenCode, Oh My Pi, Antigravity), a user server whose name starts
 with `sesori_bridge_` would also read as Sesori's.
 
 | Harness | Sesori availability |
@@ -346,7 +347,8 @@ with `sesori_bridge_` would also read as Sesori's.
 | Grok | ✅ A `use_tool` call whose `rawInput.tool_name` is `sesori_bridge__<tool>`. |
 | GitHub Copilot | ⬜ Copilot's ACP tool calls name only the bare tool, with no server, so another server's tool of the same name cannot be told apart. Needs a live capture of what its tool calls carry. |
 | Hermes | ⬜ Waits on Hermes getting the server (the gap above); its tool calls then need their naming checked. |
-| Antigravity, Cursor, DeepSeek | Not applicable: they get no Sesori server. |
+| Antigravity | ✅ A tool call titled `sesori_bridge_<tool>` (one underscore before the tool); its completing update has no title and keeps the mark. Seen live on 1.5.2, 2026-12-10; the replayed title is unchecked. |
+| Cursor, DeepSeek | Not applicable: they get no Sesori server. |
 
 A marked `message_agent` or `share_skill` part can also carry `sesoriDetail`
 (the agent and message, or the shared skill), read from the first line of the

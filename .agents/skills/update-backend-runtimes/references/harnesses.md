@@ -148,6 +148,22 @@ concrete problem can justify a documented temporary hold with a resolution path.
 - **Telemetry:** 1.5.0 and 1.5.2 (`telemetry.py` and `settings.py` unchanged) send telemetry only for business (Gemini Enterprise)
   OAuth with a project; Sesori allows only `oauth-personal`, and the parsed
   `telemetry.*` settings block is unused. Recheck both on each bump.
+- **Sesori tools:** sessions get Sesori's MCP server with no version gate, since
+  the bridge accepts only the exact pin. Verified live on 1.5.2, 2026-12-10
+  (`docs/HARNESS_CAPABILITIES.md`). Re-check on each bump that the runtime still
+  takes a streamable HTTP `mcpServers` entry, still honors
+  `_meta.antigravity.eagerMcpServers` (otherwise a lazy MCP config read adds a
+  permission prompt; grep `eagerMcpServers` in the `strings` dump), still skips
+  an eager name missing from `mcpServers`, and still titles MCP calls
+  `<server>_<tool>` (the Sesori-tool mark). A live run needs no Google sign-in:
+  the par has no `AGY_LLM_GATEWAY_WIRE_PROTOCOL`, so it speaks only the genai
+  wire, and `auth.type: "gateway"` in `$GEMINI_HOME/antigravity-acp/settings.json`
+  plus `AGY_LLM_GATEWAY_URL/_API_KEY/_MODELS` select it. The plugin strips
+  `AGY_*`, rewrites `settings.json` and always sends `authenticate(oauth-personal)`,
+  so a bridge-level test needs a throwaway `--antigravity-bin` wrapper that sets
+  both and answers `authenticate` itself, plus a placeholder `acp_token.json` for
+  the setup check. Point the gateway at a genai endpoint that keeps
+  `functionDeclarations`; the local test proxy's own genai path drops them.
 
 ## Codex
 

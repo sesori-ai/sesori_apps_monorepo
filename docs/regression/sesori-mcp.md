@@ -13,8 +13,10 @@ The server is streamable HTTP on `127.0.0.1` with an ephemeral port, JSON respon
 that names the calling session. The `agent-tools` master switch (default on, "Sesori tools" in the app) decides
 whether launches get a token at all.
 
-Claude Code sessions, Codex threads and Pi, Oh My Pi, Grok, GitHub Copilot and OpenCode (2.2.0 and newer) sessions
-get the server. Antigravity and Cursor stay off until a live check passes, Hermes stays off until a Hermes release
+Claude Code sessions, Codex threads and Pi, Oh My Pi, Grok, GitHub Copilot, Antigravity and OpenCode (2.2.0 and newer)
+sessions get the server. Antigravity's `session/new`, `session/load` and `session/resume` also name it under
+`_meta.antigravity.eagerMcpServers`, so no lazy MCP config read asks an extra permission. Cursor stays off until a live
+check passes, Hermes stays off until a Hermes release
 fixes the user's own MCP servers in sessions that get one ([hermes-agent#143502](https://github.com/NousResearch/hermes-agent/issues/143502)), and DeepSeek has no
 seam for it; their checks run headlessly against the endpoint. Per-harness status is in [harness capabilities](../HARNESS_CAPABILITIES.md).
 
@@ -186,7 +188,7 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   nothing to release. The close fallback drops the session's residency before it closes, and handles an "already
   loaded" refusal whether or not the session still counts as resident, so a
   close that fails leaves the next try to load it again, closing it once more if the agent still holds it. A session with a turn running or queued, an autonomous turn, a question waiting for an answer, or a
-  sub-agent still working answers `kept`; a harness that takes no Sesori server (Antigravity, Cursor, DeepSeek,
+  sub-agent still working answers `kept`; a harness that takes no Sesori server (Cursor, DeepSeek,
   Hermes), an agent that can neither load nor resume a session, and a session the process never activated answer
   `notHeld`.
   OpenCode v2 lists Sesori's tools per folder on an unbound grant, which carries the agent tools when Sesori already
@@ -666,8 +668,8 @@ task to its start and compare it with the app's view of the session. Use fixture
 
 ## Known Limitations
 
-- Only Claude Code, Codex, Pi, Oh My Pi, Grok, GitHub Copilot and OpenCode inject the server, as recorded in
-  [harness capabilities](../HARNESS_CAPABILITIES.md). Antigravity and Cursor stay off until a live check passes;
+- Only Claude Code, Codex, Pi, Oh My Pi, Grok, GitHub Copilot, Antigravity and OpenCode inject the server, as
+  recorded in [harness capabilities](../HARNESS_CAPABILITIES.md). Cursor stays off until a live check passes;
   Hermes stays off because a session given Sesori's server loses the user's own `config.yaml` MCP servers on 0.23.4
   and older ([hermes-agent#143502](https://github.com/NousResearch/hermes-agent/issues/143502)); DeepSeek's adapter rejects MCP servers.
 - Sesori tool marks are checked only by mapper tests. OpenCode's names and code-mode `execute` record and Oh My Pi's
@@ -691,7 +693,8 @@ task to its start and compare it with the app's view of the session. Use fixture
 - A toggle reaches a running harness only at its next launch or resume. A skill loaded per process stays until the
   process restarts (Oh My Pi, GitHub Copilot) or the app-server's next thread start, resume or fork (Codex); its text
   says to skip tools that are missing.
-- OpenCode and Hermes have no skill seam, so `get_guide` is their only guide path (Hermes once it gets the server).
+- OpenCode, Antigravity and Hermes have no skill seam, so `get_guide` is their only guide path (Hermes once it gets
+  the server).
 - A bridge restart drops waiting task requests; the phone's modal for one then fails to reply. Pages are kept in the
   bridge database and survive it. It also drops an outcome
   notice still waiting for its session to go quiet.

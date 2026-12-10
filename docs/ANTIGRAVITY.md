@@ -121,6 +121,10 @@ needs no browser of its own, but does need a current connected client for initia
   parent-local tool calls. It supplies no trustworthy child identity or lifecycle, and live versus replayed invocation
   status disagrees. Sesori therefore does not show Antigravity inline subtask tiles or child transcripts and cannot
   offer sub-agent-scoped stop. Normal turn-wide cancellation still applies.
+- **Sesori's tools:** sessions get Sesori's MCP server, so Sesori and its agents can run on Antigravity. Each session
+  also names it under `_meta.antigravity.eagerMcpServers`, so no lazy MCP config read asks an extra permission; the
+  bridge answers Antigravity's own permission for Sesori's tools. See
+  [harness capabilities](HARNESS_CAPABILITIES.md) for the live evidence.
 - **Deletion:** the pinned runtime has no standard close/delete capability. Deleting in Sesori removes its own catalog
   and transcript data and retains a tombstone against re-import; it does not erase Google's conversation/profile files.
 - **Presentation:** shared harness settings and chooser surfaces show **Antigravity** with Google's official full-colour
