@@ -17,7 +17,8 @@ sealed class CreateDutyArguments with _$CreateDutyArguments {
   @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
   const factory({
     required String name,
-    required String? label,
+    required String? category,
+    required List<String>? projects,
     required String? owner,
     required TaskSchedule? schedule,
     @JsonKey(name: "time_zone") required String? timeZone,
@@ -38,7 +39,8 @@ sealed class UpdateDutyArguments with _$UpdateDutyArguments {
   const factory({
     @JsonKey(name: "duty_id") required String dutyId,
     required String? name,
-    required String? label,
+    required String? category,
+    required List<String>? projects,
     required String? owner,
     required TaskSchedule? schedule,
     @JsonKey(name: "time_zone") required String? timeZone,

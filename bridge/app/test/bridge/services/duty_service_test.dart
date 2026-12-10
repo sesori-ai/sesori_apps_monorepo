@@ -12,7 +12,10 @@ import "package:sesori_bridge/src/repositories/duty_repository.dart";
 import "package:sesori_bridge/src/repositories/learning_repository.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_duty.dart";
+import "package:sesori_bridge/src/repositories/models/stored_session.dart";
+import "package:sesori_bridge/src/repositories/project_catalog_identity_calculator.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
+import "package:sesori_bridge/src/repositories/session_repository.dart";
 import "package:sesori_bridge/src/repositories/work_list_repository.dart";
 import "package:sesori_bridge/src/routing/get_calendar_handler.dart";
 import "package:sesori_bridge/src/routing/sesori_mcp/groups/duties/duty_tool_group.dart";
@@ -47,9 +50,13 @@ const WorkTemplate _audit = WorkTemplate(
   command: null,
 );
 
+/// The SEO agent's project.
+const String _site = "/projects/site";
+
 const DutyEdit _noEdit = DutyEdit(
   name: null,
-  label: null,
+  category: null,
+  projects: null,
   owner: null,
   cadence: null,
   itemName: null,
@@ -94,7 +101,8 @@ void main() {
   Future<SesoriDuty> createDaily({required DutyOwner owner}) => service.createDuty(
     caller: _sesori,
     name: "Daily audit",
-    label: null,
+    category: null,
+    projects: null,
     owner: owner,
     cadence: const DutyCadence.scheduled(schedule: _daily, timeZone: _zone),
     template: _audit,
@@ -141,6 +149,15 @@ void main() {
     );
     service = DutyService(
       agents: agents,
+      sessions: const _Sessions(
+        directories: {
+          "orchestrator-a": "/scratch/orchestrator-a",
+          "orchestrator-b": "/scratch/orchestrator-b",
+          "seo": _site,
+          "billing": "/projects/billing",
+        },
+      ),
+      projectIdentity: ProjectCatalogIdentityCalculator(scratchRoot: "/scratch", pathContext: p.context),
       duties: duties,
       workList: workList,
       notices: notices,
@@ -190,7 +207,8 @@ void main() {
     final ownDuty = await service.createDuty(
       caller: _sesori,
       name: "  Weekly review ",
-      label: "ops",
+      category: "ops",
+      projects: null,
       owner: const DutyOwnerSesori(),
       cadence: const DutyCadence.scheduled(
         schedule: TaskSchedule.weekly(days: {TaskWeekday.monday}, time: TaskTimeOfDay(hour: 8, minute: 30)),
@@ -213,7 +231,8 @@ void main() {
       dutyId: seoDuty.id,
       edit: const DutyEdit(
         name: "Morning audit",
-        label: null,
+        category: null,
+        projects: null,
         owner: null,
         cadence: null,
         itemName: null,
@@ -240,7 +259,8 @@ void main() {
           dutyId: seoDuty.id,
           edit: const DutyEdit(
             name: null,
-            label: null,
+            category: null,
+            projects: null,
             owner: DutyOwnerSesori(),
             cadence: null,
             itemName: null,
@@ -259,7 +279,8 @@ void main() {
         () => service.createDuty(
           caller: _seoCaller,
           name: "Mine",
-          label: null,
+          category: null,
+          projects: null,
           owner: const DutyOwnerSesori(),
           cadence: const DutyCadence.scheduled(schedule: _daily, timeZone: _zone),
           template: _audit,
@@ -300,7 +321,8 @@ void main() {
       () => service.createDuty(
         caller: _sesori,
         name: name,
-        label: null,
+        category: null,
+        projects: null,
         owner: const DutyOwnerSesori(),
         cadence: DutyCadence.scheduled(schedule: schedule, timeZone: timeZone),
         template: template,
@@ -390,7 +412,8 @@ void main() {
       profileId: orchestrator.profileId,
       ownerAgentId: null,
       name: "Triage CI",
-      label: null,
+      category: null,
+      projects: const [],
       cadence: const DutyCadence.scheduled(schedule: _daily, timeZone: _zone),
       template: const WorkTemplate(
         name: "Triage CI",
@@ -436,7 +459,8 @@ void main() {
       profileId: orchestrator.profileId,
       ownerAgentId: null,
       name: "Triage CI",
-      label: null,
+      category: null,
+      projects: const [],
       cadence: const DutyCadence.scheduled(schedule: _daily, timeZone: _zone),
       template: const WorkTemplate(
         name: "Triage CI",
@@ -467,7 +491,8 @@ void main() {
     final once = await service.createDuty(
       caller: _sesori,
       name: "Renew the domain",
-      label: null,
+      category: null,
+      projects: null,
       owner: const DutyOwnerSesori(),
       cadence: DutyCadence.scheduled(
         schedule: TaskSchedule.once(at: _local(day: 8, hour: 10)),
@@ -481,7 +506,8 @@ void main() {
       dutyId: daily.id,
       edit: const DutyEdit(
         name: null,
-        label: null,
+        category: null,
+        projects: null,
         owner: null,
         cadence: null,
         itemName: null,
@@ -505,7 +531,8 @@ void main() {
       dutyId: daily.id,
       edit: const DutyEdit(
         name: null,
-        label: null,
+        category: null,
+        projects: null,
         owner: null,
         cadence: null,
         itemName: null,
@@ -525,7 +552,8 @@ void main() {
       dutyId: duty.id,
       edit: const DutyEdit(
         name: null,
-        label: null,
+        category: null,
+        projects: null,
         owner: DutyOwnerSesori(),
         cadence: null,
         itemName: null,
@@ -546,7 +574,8 @@ void main() {
       dutyId: duty.id,
       edit: DutyEdit(
         name: null,
-        label: null,
+        category: null,
+        projects: null,
         owner: DutyOwnerAgent(agentId: seo.id),
         cadence: null,
         itemName: null,
@@ -637,6 +666,85 @@ void main() {
     expect((await duties.get(dutyId: duty.id))?.nextDueAt, DateTime.utc(2026, 12, 9, 7));
   });
 
+  test("a duty targets its owner's project unless given projects, and an update keeps what it leaves out", () async {
+    final seoDuty = await createDaily(owner: DutyOwnerAgent(agentId: seo.id));
+    expect(seoDuty.projects, [_site]);
+    expect((await createDaily(owner: const DutyOwnerSesori())).projects, isEmpty);
+
+    final given = await service.createDuty(
+      caller: _sesori,
+      name: "Weekly SEO",
+      category: " SEO ",
+      projects: [_site, _site],
+      owner: const DutyOwnerSesori(),
+      cadence: const DutyCadence.scheduled(schedule: _daily, timeZone: _zone),
+      template: _audit,
+    );
+    expect(given.category, "SEO");
+    expect(given.projects, [_site]);
+
+    final recategorized = await service.updateDuty(
+      caller: _sesori,
+      dutyId: given.id,
+      edit: const DutyEdit(
+        name: null,
+        category: "Growth",
+        projects: null,
+        owner: null,
+        cadence: null,
+        itemName: null,
+        itemSummary: null,
+        itemDetails: null,
+        itemSubtasks: null,
+        enabled: null,
+      ),
+    );
+    expect(recategorized.category, "Growth");
+    expect(recategorized.projects, [_site]);
+    final cleared = await service.updateDuty(
+      caller: _sesori,
+      dutyId: given.id,
+      edit: const DutyEdit(
+        name: null,
+        category: null,
+        projects: [],
+        owner: null,
+        cadence: null,
+        itemName: null,
+        itemSummary: null,
+        itemDetails: null,
+        itemSubtasks: null,
+        enabled: null,
+      ),
+    );
+    expect(cleared.category, "Growth");
+    expect(cleared.projects, isEmpty);
+    final stored = await duties.get(dutyId: given.id);
+    expect(stored?.category, "Growth");
+    expect(stored?.projects, isEmpty);
+
+    // The billing agent is of another profile, so its project is unknown here.
+    await expectLater(
+      service.createDuty(
+        caller: _sesori,
+        name: "Billing check",
+        category: null,
+        projects: ["/projects/billing"],
+        owner: const DutyOwnerSesori(),
+        cadence: const DutyCadence.scheduled(schedule: _daily, timeZone: _zone),
+        template: _audit,
+      ),
+      throwsA(
+        isA<UnknownDutyProjectException>().having((error) => error.project, "project", "/projects/billing").having(
+          (error) => error.knownProjects,
+          "knownProjects",
+          [_site],
+        ),
+      ),
+    );
+    expect(await service.knownProjects(caller: _sesori), [_site]);
+  });
+
   test("the tools create, list, update and delete a duty; only Sesori reassigns or deletes one", () async {
     final group = DutyToolGroup(duties: service);
     Future<SesoriToolResult> call({
@@ -676,6 +784,46 @@ void main() {
     expect(listed.text, contains("- Daily audit (id: ${duty.id})"));
     expect(listed.text, contains("owner: ${seo.id}"));
     expect(listed.text, contains("item: Daily audit (1 subtasks)"));
+    expect(listed.text, contains("projects: $_site"));
+    expect(listed.text, contains("Categories in use: none."));
+    expect(listed.text, contains("Known projects: $_site."));
+
+    // An empty list, as a caller that fills every field sends, keeps the
+    // stored projects.
+    await call(
+      caller: _sesori,
+      tool: "update_duty",
+      arguments: {
+        "duty_id": duty.id,
+        "schedule": {
+          "kind": "daily",
+          "time": {"hour": 10, "minute": 0},
+        },
+        "time_zone": _zone,
+        "projects": <String>[],
+      },
+    );
+    expect((await duties.get(dutyId: duty.id))?.projects, [_site]);
+
+    final categorized = await call(
+      caller: _sesori,
+      tool: "update_duty",
+      arguments: {"duty_id": duty.id, "category": "Maintenance"},
+    );
+    expect(categorized, isA<SesoriToolSuccess>());
+    final relisted = await call(caller: _sesori, tool: "list_duties", arguments: {});
+    expect(relisted.text, contains("category: Maintenance"));
+    expect(relisted.text, contains("Categories in use: Maintenance."));
+    final unknownProject = await call(
+      caller: _sesori,
+      tool: "update_duty",
+      arguments: {
+        "duty_id": duty.id,
+        "projects": ["/projects/elsewhere"],
+      },
+    );
+    expect(unknownProject, isA<SesoriToolFailure>());
+    expect(unknownProject.text, "/projects/elsewhere is not a known project. Known projects: $_site.");
 
     final reassigned = await call(
       caller: _seoCaller,
@@ -711,7 +859,8 @@ void main() {
     final once = await service.createDuty(
       caller: _sesori,
       name: "Launch check",
-      label: "launch",
+      category: "launch",
+      projects: null,
       owner: const DutyOwnerSesori(),
       cadence: DutyCadence.scheduled(
         schedule: TaskSchedule.once(at: _local(day: 10, hour: 12)),
@@ -726,7 +875,8 @@ void main() {
       dutyId: off.id,
       edit: const DutyEdit(
         name: null,
-        label: null,
+        category: null,
+        projects: null,
         owner: null,
         cadence: null,
         itemName: null,
@@ -739,7 +889,8 @@ void main() {
     await service.createDuty(
       caller: const SesoriToolCaller(sessionId: "orchestrator-b"),
       name: "Other profile",
-      label: null,
+      category: null,
+      projects: null,
       owner: const DutyOwnerSesori(),
       cadence: const DutyCadence.scheduled(schedule: _daily, timeZone: _zone),
       template: _audit,
@@ -761,7 +912,10 @@ void main() {
     expect([for (final duty in calendar.duties) duty.id], [daily.id, once.id, off.id]);
     expect(calendar.duties[0].ownerAgentId, seo.id);
     expect(calendar.duties[0].cadence, const SesoriDutyCadence.scheduled(schedule: _daily, timeZone: _zone));
+    expect(calendar.duties[0].projects, [_site]);
     expect(calendar.duties[1].itemName, "Audit pricing");
+    expect(calendar.duties[1].category, "launch");
+    expect(calendar.duties[1].projects, isEmpty);
     expect(calendar.duties[2].enabled, isFalse);
     expect(calendar.duties[2].nextDueAt, isNull);
     // Daily at 07:00 UTC from today, through Dec 21, and the one-off on
@@ -798,3 +952,29 @@ void main() {
 
 TaskLocalDateTime _local({required int day, required int hour}) =>
     TaskLocalDateTime(year: 2026, month: 12, day: day, hour: hour, minute: 0);
+
+/// Each session in its own folder.
+class const _Sessions({required final Map<String, String> directories}) implements SessionRepository {
+  @override
+  Future<StoredSession?> getStoredSession({required String sessionId}) async => StoredSession(
+    id: sessionId,
+    backendSessionId: "backend-$sessionId",
+    pluginId: "fake",
+    projectId: directories[sessionId] ?? "/scratch",
+    parentSessionId: null,
+    directory: directories[sessionId] ?? "/scratch/$sessionId",
+    worktreePath: null,
+    branchName: null,
+    isDedicated: false,
+    archivedAt: null,
+    baseBranch: null,
+    baseCommit: null,
+  );
+
+  /// Project ids here are their paths.
+  @override
+  Future<String?> getProjectPath({required String projectId}) async => projectId;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}

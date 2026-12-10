@@ -2216,7 +2216,7 @@
     },
     {
       "name": "list_duties",
-      "description": "List duties with their ids, owners, schedules or scripts and next fire: every duty of your profile for Sesori, the duties you own for an agent.",
+      "description": "List duties with their ids, categories, projects, owners, schedules or scripts and next fire: every duty of your profile for Sesori, the duties you own for an agent. Also lists the categories in use and the known projects.",
       "inputSchema": {
         "type": "object",
         "properties": {},
@@ -2236,9 +2236,16 @@
             "type": "string",
             "description": "The duty's name, up to 200 characters."
           },
-          "label": {
+          "category": {
             "type": "string",
-            "description": "A short tag shown beside the duty in the user's Calendar, up to 40 characters."
+            "description": "The generic, reusable kind of work the duty is, such as Development, Maintenance, Monitoring, Support, SEO, Marketing or Growth; never the task's name. Reuse a category list_duties shows. Up to 40 characters."
+          },
+          "projects": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The projects the duty targets, each a folder from the known projects list_duties shows: the folders of your agents' sessions. Defaults to the owner's project, or none for a duty you own."
           },
           "owner": {
             "type": "string",
@@ -2410,9 +2417,16 @@
           "name": {
             "type": "string"
           },
-          "label": {
+          "category": {
             "type": "string",
-            "description": "A short tag shown beside the duty in the user's Calendar, up to 40 characters."
+            "description": "The generic, reusable kind of work the duty is, such as Development, Maintenance, Monitoring, Support, SEO, Marketing or Growth; never the task's name. Reuse a category list_duties shows. Up to 40 characters."
+          },
+          "projects": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The projects the duty targets, each a folder from the known projects list_duties shows: the folders of your agents' sessions. Replaces every project; an empty list changes nothing."
           },
           "owner": {
             "type": "string",

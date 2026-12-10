@@ -155,7 +155,8 @@ class LegacyTaskAdoptionService({
       profileId: profileId,
       ownerAgentId: null,
       name: name,
-      label: null,
+      category: null,
+      projects: const [],
       cadence: DutyCadence.scheduled(schedule: definition.schedule, timeZone: definition.timeZone),
       template: WorkTemplate(
         name: name,

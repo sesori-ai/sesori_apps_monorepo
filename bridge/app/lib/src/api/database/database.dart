@@ -74,7 +74,7 @@ class AppDatabase(super.e) extends _$AppDatabase {
   static const _readPoolSize = 4;
 
   @override
-  int get schemaVersion => 41;
+  int get schemaVersion => 42;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -506,6 +506,13 @@ class AppDatabase(super.e) extends _$AppDatabase {
         // Every agent so far was sent its opening notice or lost it to a
         // restart, which nothing recorded, so none waits for one.
         await m.addColumn(schema.sesoriAgents, schema.sesoriAgents.pendingOpeningNotice);
+      },
+      from41To42: (m, schema) async {
+        // Sesori already relabelled its duties to categories, so each label
+        // carries over as the category, and a duty without one stays without.
+        // Every duty starts with no project.
+        await m.renameColumn(schema.sesoriDuties, "label", schema.sesoriDuties.category);
+        await m.addColumn(schema.sesoriDuties, schema.sesoriDuties.projectsJson);
       },
     ),
     beforeOpen: (details) async {

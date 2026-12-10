@@ -18,6 +18,7 @@ import "package:sesori_bridge/src/repositories/models/scheduled_command_result.d
 import "package:sesori_bridge/src/repositories/models/sesori_agent.dart";
 import "package:sesori_bridge/src/repositories/models/sesori_duty.dart";
 import "package:sesori_bridge/src/repositories/models/stored_session.dart";
+import "package:sesori_bridge/src/repositories/project_catalog_identity_calculator.dart";
 import "package:sesori_bridge/src/repositories/prompt_upload_repository.dart";
 import "package:sesori_bridge/src/repositories/scheduled_command_repository.dart";
 import "package:sesori_bridge/src/repositories/sesori_agent_repository.dart";
@@ -91,7 +92,8 @@ void main() {
   Future<SesoriDuty> createScript({required String script, required int everyMinutes}) => dutyService.createDuty(
     caller: _sesori,
     name: "Price watch",
-    label: null,
+    category: null,
+    projects: null,
     owner: DutyOwnerAgent(agentId: seo.id),
     cadence: DutyCadence.script(script: script, everyMinutes: everyMinutes),
     template: _watch,
@@ -119,6 +121,8 @@ void main() {
     autoApproval = FakeAutoApproval()..yoloSessionIds.addAll(["orchestrator-a", "seo"]);
     dutyService = DutyService(
       agents: agents,
+      sessions: _Sessions(directoryOf: (sessionId) => p.join(root.path, "work", sessionId)),
+      projectIdentity: ProjectCatalogIdentityCalculator(scratchRoot: "/scratch", pathContext: p.context),
       duties: duties,
       workList: WorkListService(agents: agents, work: work, notices: notices, clock: testClock),
       notices: notices,
@@ -313,7 +317,8 @@ void main() {
       profileId: orchestrator.profileId,
       ownerAgentId: null,
       name: "Daily audit",
-      label: null,
+      category: null,
+      projects: const [],
       cadence: const DutyCadence.scheduled(
         schedule: TaskSchedule.daily(time: TaskTimeOfDay(hour: 9, minute: 0)),
         timeZone: "Europe/Bucharest",
@@ -594,6 +599,10 @@ class _Sessions({required final String Function(String sessionId) _directoryOf})
     baseBranch: null,
     baseCommit: null,
   );
+
+  /// Project ids here are their paths.
+  @override
+  Future<String?> getProjectPath({required String projectId}) async => projectId;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

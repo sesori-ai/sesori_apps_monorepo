@@ -194,7 +194,9 @@ as List<SesoriDutyOccurrence>,
 /// @nodoc
 mixin _$SesoriCalendarDuty {
 
- String get id; String get name; String? get label;/// The agent the duty's work goes to; null for Sesori, the profile's
+ String get id; String get name;/// The generic kind of work the duty is, such as Maintenance or SEO.
+ String? get category;/// The project folders the duty targets; possibly empty.
+ List<String> get projects;/// The agent the duty's work goes to; null for Sesori, the profile's
 /// orchestrator.
  String? get ownerAgentId; SesoriDutyCadence get cadence;/// The name of the work item each fire adds.
  String get itemName; bool get enabled;/// UTC milliseconds; null once a one-off duty has fired or while the
@@ -213,20 +215,20 @@ $SesoriCalendarDutyCopyWith<SesoriCalendarDuty> get copyWith => _$SesoriCalendar
 @override
 bool operator ==(Object other) {
   final _this = this as SesoriCalendarDuty;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriCalendarDuty&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.label, _this.label) || other.label == _this.label)&&(identical(other.ownerAgentId, _this.ownerAgentId) || other.ownerAgentId == _this.ownerAgentId)&&(identical(other.cadence, _this.cadence) || other.cadence == _this.cadence)&&(identical(other.itemName, _this.itemName) || other.itemName == _this.itemName)&&(identical(other.enabled, _this.enabled) || other.enabled == _this.enabled)&&(identical(other.nextDueAt, _this.nextDueAt) || other.nextDueAt == _this.nextDueAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriCalendarDuty&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.category, _this.category) || other.category == _this.category)&&const DeepCollectionEquality().equals(other.projects, _this.projects)&&(identical(other.ownerAgentId, _this.ownerAgentId) || other.ownerAgentId == _this.ownerAgentId)&&(identical(other.cadence, _this.cadence) || other.cadence == _this.cadence)&&(identical(other.itemName, _this.itemName) || other.itemName == _this.itemName)&&(identical(other.enabled, _this.enabled) || other.enabled == _this.enabled)&&(identical(other.nextDueAt, _this.nextDueAt) || other.nextDueAt == _this.nextDueAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as SesoriCalendarDuty;
-  return Object.hash(runtimeType,_this.id,_this.name,_this.label,_this.ownerAgentId,_this.cadence,_this.itemName,_this.enabled,_this.nextDueAt);
+  return Object.hash(runtimeType,_this.id,_this.name,_this.category,const DeepCollectionEquality().hash(_this.projects),_this.ownerAgentId,_this.cadence,_this.itemName,_this.enabled,_this.nextDueAt);
 }
 
 @override
 String toString() {
   final _this = this as SesoriCalendarDuty;
-  return 'SesoriCalendarDuty(id: ${_this.id}, name: ${_this.name}, label: ${_this.label}, ownerAgentId: ${_this.ownerAgentId}, cadence: ${_this.cadence}, itemName: ${_this.itemName}, enabled: ${_this.enabled}, nextDueAt: ${_this.nextDueAt})';
+  return 'SesoriCalendarDuty(id: ${_this.id}, name: ${_this.name}, category: ${_this.category}, projects: ${_this.projects}, ownerAgentId: ${_this.ownerAgentId}, cadence: ${_this.cadence}, itemName: ${_this.itemName}, enabled: ${_this.enabled}, nextDueAt: ${_this.nextDueAt})';
 }
 
 
@@ -237,7 +239,7 @@ abstract mixin class $SesoriCalendarDutyCopyWith<$Res>  {
   factory $SesoriCalendarDutyCopyWith(SesoriCalendarDuty value, $Res Function(SesoriCalendarDuty) _then) = _$SesoriCalendarDutyCopyWithImpl;
 @useResult
 $Res call({
- String id, String name, String? label, String? ownerAgentId, SesoriDutyCadence cadence, String itemName, bool enabled, int? nextDueAt
+ String id, String name, String? category, List<String> projects, String? ownerAgentId, SesoriDutyCadence cadence, String itemName, bool enabled, int? nextDueAt
 });
 
 
@@ -254,12 +256,13 @@ class _$SesoriCalendarDutyCopyWithImpl<$Res>
 
 /// Create a copy of SesoriCalendarDuty
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? label = freezed,Object? ownerAgentId = freezed,Object? cadence = null,Object? itemName = null,Object? enabled = null,Object? nextDueAt = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? category = freezed,Object? projects = null,Object? ownerAgentId = freezed,Object? cadence = null,Object? itemName = null,Object? enabled = null,Object? nextDueAt = freezed,}) {
   return _then(SesoriCalendarDuty(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
-as String,label: freezed == label ? _self.label : label // ignore: cast_nullable_to_non_nullable
-as String?,ownerAgentId: freezed == ownerAgentId ? _self.ownerAgentId : ownerAgentId // ignore: cast_nullable_to_non_nullable
+as String,category: freezed == category ? _self.category : category // ignore: cast_nullable_to_non_nullable
+as String?,projects: null == projects ? _self.projects : projects // ignore: cast_nullable_to_non_nullable
+as List<String>,ownerAgentId: freezed == ownerAgentId ? _self.ownerAgentId : ownerAgentId // ignore: cast_nullable_to_non_nullable
 as String?,cadence: null == cadence ? _self.cadence : cadence // ignore: cast_nullable_to_non_nullable
 as SesoriDutyCadence,itemName: null == itemName ? _self.itemName : itemName // ignore: cast_nullable_to_non_nullable
 as String,enabled: null == enabled ? _self.enabled : enabled // ignore: cast_nullable_to_non_nullable
@@ -276,12 +279,22 @@ as int?,
 @JsonSerializable()
 
 class _SesoriCalendarDuty implements SesoriCalendarDuty {
-  const _SesoriCalendarDuty({required this.id, required this.name, required this.label, required this.ownerAgentId, required this.cadence, required this.itemName, required this.enabled, required this.nextDueAt});
+  const _SesoriCalendarDuty({required this.id, required this.name, required this.category, required  List<String> projects, required this.ownerAgentId, required this.cadence, required this.itemName, required this.enabled, required this.nextDueAt}): _projects = projects;
   factory _SesoriCalendarDuty.fromJson(Map<String, dynamic> json) => _$SesoriCalendarDutyFromJson(json);
 
 @override final  String id;
 @override final  String name;
-@override final  String? label;
+/// The generic kind of work the duty is, such as Maintenance or SEO.
+@override final  String? category;
+/// The project folders the duty targets; possibly empty.
+ final  List<String> _projects;
+/// The project folders the duty targets; possibly empty.
+@override List<String> get projects {
+  if (_projects is EqualUnmodifiableListView) return _projects;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_projects);
+}
+
 /// The agent the duty's work goes to; null for Sesori, the profile's
 /// orchestrator.
 @override final  String? ownerAgentId;
@@ -306,18 +319,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriCalendarDuty&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.label, label) || other.label == label)&&(identical(other.ownerAgentId, ownerAgentId) || other.ownerAgentId == ownerAgentId)&&(identical(other.cadence, cadence) || other.cadence == cadence)&&(identical(other.itemName, itemName) || other.itemName == itemName)&&(identical(other.enabled, enabled) || other.enabled == enabled)&&(identical(other.nextDueAt, nextDueAt) || other.nextDueAt == nextDueAt));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriCalendarDuty&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.category, category) || other.category == category)&&const DeepCollectionEquality().equals(other.projects, _projects)&&(identical(other.ownerAgentId, ownerAgentId) || other.ownerAgentId == ownerAgentId)&&(identical(other.cadence, cadence) || other.cadence == cadence)&&(identical(other.itemName, itemName) || other.itemName == itemName)&&(identical(other.enabled, enabled) || other.enabled == enabled)&&(identical(other.nextDueAt, nextDueAt) || other.nextDueAt == nextDueAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,name,label,ownerAgentId,cadence,itemName,enabled,nextDueAt);
+    return Object.hash(runtimeType,id,name,category,const DeepCollectionEquality().hash(_projects),ownerAgentId,cadence,itemName,enabled,nextDueAt);
 }
 
 @override
 String toString() {
-    return 'SesoriCalendarDuty(id: $id, name: $name, label: $label, ownerAgentId: $ownerAgentId, cadence: $cadence, itemName: $itemName, enabled: $enabled, nextDueAt: $nextDueAt)';
+    return 'SesoriCalendarDuty(id: $id, name: $name, category: $category, projects: $projects, ownerAgentId: $ownerAgentId, cadence: $cadence, itemName: $itemName, enabled: $enabled, nextDueAt: $nextDueAt)';
 }
 
 
@@ -328,7 +341,7 @@ abstract mixin class _$SesoriCalendarDutyCopyWith<$Res> implements $SesoriCalend
   factory _$SesoriCalendarDutyCopyWith(_SesoriCalendarDuty value, $Res Function(_SesoriCalendarDuty) _then) = __$SesoriCalendarDutyCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String name, String? label, String? ownerAgentId, SesoriDutyCadence cadence, String itemName, bool enabled, int? nextDueAt
+ String id, String name, String? category, List<String> projects, String? ownerAgentId, SesoriDutyCadence cadence, String itemName, bool enabled, int? nextDueAt
 });
 
 
@@ -345,12 +358,13 @@ class __$SesoriCalendarDutyCopyWithImpl<$Res>
 
 /// Create a copy of SesoriCalendarDuty
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? label = freezed,Object? ownerAgentId = freezed,Object? cadence = null,Object? itemName = null,Object? enabled = null,Object? nextDueAt = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? category = freezed,Object? projects = null,Object? ownerAgentId = freezed,Object? cadence = null,Object? itemName = null,Object? enabled = null,Object? nextDueAt = freezed,}) {
   return _then(_SesoriCalendarDuty(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
-as String,label: freezed == label ? _self.label : label // ignore: cast_nullable_to_non_nullable
-as String?,ownerAgentId: freezed == ownerAgentId ? _self.ownerAgentId : ownerAgentId // ignore: cast_nullable_to_non_nullable
+as String,category: freezed == category ? _self.category : category // ignore: cast_nullable_to_non_nullable
+as String?,projects: null == projects ? _self._projects : projects // ignore: cast_nullable_to_non_nullable
+as List<String>,ownerAgentId: freezed == ownerAgentId ? _self.ownerAgentId : ownerAgentId // ignore: cast_nullable_to_non_nullable
 as String?,cadence: null == cadence ? _self.cadence : cadence // ignore: cast_nullable_to_non_nullable
 as SesoriDutyCadence,itemName: null == itemName ? _self.itemName : itemName // ignore: cast_nullable_to_non_nullable
 as String,enabled: null == enabled ? _self.enabled : enabled // ignore: cast_nullable_to_non_nullable

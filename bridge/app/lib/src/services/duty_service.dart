@@ -12,7 +12,9 @@ import "../repositories/models/sesori_agent.dart";
 import "../repositories/models/sesori_duty.dart";
 import "../repositories/models/session_notice.dart";
 import "../repositories/models/work_item.dart";
+import "../repositories/project_catalog_identity_calculator.dart";
 import "../repositories/sesori_agent_repository.dart";
+import "../repositories/session_repository.dart";
 import "learning_service.dart";
 import "permission_auto_approval_service.dart";
 import "scheduled_command_service.dart";
@@ -36,7 +38,7 @@ enum DutyRefusal() {
   unknownDuty,
   blankName,
   nameTooLong,
-  labelTooLong,
+  categoryTooLong,
   blankItemName,
   itemNameTooLong,
   summaryTooLong,
@@ -76,6 +78,14 @@ class const DutyRefusedException({required final DutyRefusal reason}) implements
   String toString() => "DutyRefusedException: ${reason.name}";
 }
 
+/// A duty was given [project], which is not one of its profile's
+/// [knownProjects].
+class const UnknownDutyProjectException({required final String project, required final List<String> knownProjects})
+    implements Exception {
+  @override
+  String toString() => "UnknownDutyProjectException: $project";
+}
+
 /// The duties of each profile: the `duties` tool group, the calendar, and
 /// their fires.
 ///
@@ -91,6 +101,8 @@ class const DutyRefusedException({required final DutyRefusal reason}) implements
 /// and adds the item.
 class DutyService({
   required final SesoriAgentRepository _agents,
+  required final SessionRepository _sessions,
+  required final ProjectCatalogIdentityCalculator _projectIdentity,
   required final DutyRepository _duties,
   required final WorkListService _workList,
   required final SessionNoticeService _notices,
@@ -101,7 +113,7 @@ class DutyService({
   required final Clock _clock,
 }) {
   static const int maxNameLength = 200;
-  static const int maxLabelLength = 40;
+  static const int maxCategoryLength = 40;
   static const int maxScriptLength = 16000;
 
   /// A week; longer waits suit a schedule better.
@@ -116,27 +128,38 @@ class DutyService({
   bool _disposing = false;
 
   /// Creates a duty of the calling orchestrator's profile, given to [owner].
+  /// Without [projects], it targets an agent owner's project, or none.
   Future<SesoriDuty> createDuty({
     required SesoriToolCaller caller,
     required String name,
-    required String? label,
+    required String? category,
+    required List<String>? projects,
     required DutyOwner owner,
     required DutyCadence cadence,
     required WorkTemplate template,
   }) async {
     final orchestrator = await _orchestrator(caller: caller);
     final checkedName = _name(text: name);
-    final checkedLabel = _label(text: label);
+    final checkedCategory = _category(text: category);
     final checkedTemplate = _template(template: template);
     final checkedCadence = _checkedCadence(cadence: cadence);
     if (checkedCadence is DutyCadenceScript) await _checkMayScript(caller: caller);
     final ownerAgentId = await _ownerAgentId(profileId: orchestrator.profileId, owner: owner);
+    final checkedProjects = switch ((projects, ownerAgentId)) {
+      (final given?, _) => await _checkedProjects(profileId: orchestrator.profileId, projects: given),
+      (null, final agentId?) => switch (await _agents.agentById(agentId: agentId)) {
+        final agent? => [?await _projectOf(sessionId: agent.sessionId)],
+        null => const <String>[],
+      },
+      (null, null) => const <String>[],
+    };
     final now = _now();
     return await _duties.create(
       profileId: orchestrator.profileId,
       ownerAgentId: ownerAgentId,
       name: checkedName,
-      label: checkedLabel,
+      category: checkedCategory,
+      projects: checkedProjects,
       cadence: checkedCadence,
       template: checkedTemplate,
       enabled: true,
@@ -163,7 +186,11 @@ class DutyService({
       final name? => _name(text: name),
       null => null,
     };
-    final newLabel = _label(text: edit.label);
+    final newCategory = _category(text: edit.category);
+    final newProjects = switch (edit.projects) {
+      final projects? => await _checkedProjects(profileId: member.profileId, projects: projects),
+      null => null,
+    };
     if (edit.cadence is DutyCadenceEditScript) await _checkMayScript(caller: caller);
     return await _duties.transaction(
       action: () async {
@@ -191,7 +218,8 @@ class DutyService({
           profileId: current.profileId,
           ownerAgentId: ownerAgentId,
           name: newName ?? current.name,
-          label: newLabel ?? current.label,
+          category: newCategory ?? current.category,
+          projects: newProjects ?? current.projects,
           cadence: cadence,
           template: _template(
             template: WorkTemplate(
@@ -231,6 +259,13 @@ class DutyService({
       for (final duty in await _duties.ofProfile(profileId: member.profileId))
         if (_canEdit(member: member, duty: duty)) duty,
     ];
+  }
+
+  /// The project folders a duty of the caller's profile can target: those of
+  /// its agents' sessions, sorted.
+  Future<List<String>> knownProjects({required SesoriToolCaller caller}) async {
+    final member = await _member(caller: caller);
+    return await _knownProjects(profileId: member.profileId);
   }
 
   /// The duties of [profileId] and every time they fire within
@@ -658,11 +693,39 @@ class DutyService({
   }
 
   /// [text] trimmed, or null when it is absent or blank.
-  String? _label({required String? text}) {
+  String? _category({required String? text}) {
     final trimmed = text?.trim();
     if (trimmed == null || trimmed.isEmpty) return null;
-    if (trimmed.length > maxLabelLength) throw const DutyRefusedException(reason: DutyRefusal.labelTooLong);
+    if (trimmed.length > maxCategoryLength) throw const DutyRefusedException(reason: DutyRefusal.categoryTooLong);
     return trimmed;
+  }
+
+  /// [projects] without repeats, each one of [profileId]'s known projects.
+  Future<List<String>> _checkedProjects({required String profileId, required List<String> projects}) async {
+    final known = await _knownProjects(profileId: profileId);
+    for (final project in projects) {
+      if (!known.contains(project)) throw UnknownDutyProjectException(project: project, knownProjects: known);
+    }
+    return projects.toSet().toList();
+  }
+
+  /// The project folders of [profileId]'s agents' sessions, sorted.
+  Future<List<String>> _knownProjects({required String profileId}) async {
+    final projects = <String>{
+      for (final member in await _agents.membersOfProfile(profileId: profileId))
+        if (member.role == SesoriAgentRole.agent) ?await _projectOf(sessionId: member.sessionId),
+    };
+    return projects.toList()..sort();
+  }
+
+  /// The project folder of the session [sessionId], not its worktree; null
+  /// for a session in a scratch folder of its own.
+  Future<String?> _projectOf({required String sessionId}) async {
+    final session = await _sessions.getStoredSession(sessionId: sessionId);
+    if (session == null) return null;
+    final path = await _sessions.getProjectPath(projectId: session.projectId);
+    if (path == null || _projectIdentity.isWithinScratch(path: path)) return null;
+    return path;
   }
 
   /// [template] trimmed and checked by the work list's own limits, so every
