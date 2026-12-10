@@ -82,6 +82,13 @@ class PullRequestMonitorToolGroup({
               enabled: requested,
             );
           }
+          // An existing watch answers from memory too, so a reviewer-only change needs no GitHub call.
+          if (_watches.statusOfWatch(sessionId: sessionId, target: target) case final status?) {
+            return _watchResult(
+              target: target,
+              result: PullRequestAlreadyWatched(status: status),
+            );
+          }
           final result = await _watches.watch(
             sessionId: sessionId,
             target: target,

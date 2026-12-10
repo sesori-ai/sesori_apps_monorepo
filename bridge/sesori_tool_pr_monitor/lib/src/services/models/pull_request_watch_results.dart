@@ -76,7 +76,8 @@ final class const PullRequestWatchDetail({
   /// Whether auto-merge applies to the PR, and which choice decides it.
   required final PullRequestEffectiveAutoMerge autoMerge,
 
-  /// The logins whose approval of the head readiness waits for.
+  /// The logins whose approval of the PR's head commit automatic readiness
+  /// requires.
   required final List<String> requiredReviewers,
 });
 

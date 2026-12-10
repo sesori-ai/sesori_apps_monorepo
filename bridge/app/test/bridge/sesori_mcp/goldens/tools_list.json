@@ -811,7 +811,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Only when the user asked for this PR: GitHub logins whose approval of the PR's head commit automatic readiness waits for, replacing the default from configure_pr_monitor; a GitHub App is name[bot]. On a PR this session already watches, it replaces that watch's list. Leave it out, or send an empty list, for the default."
+            "description": "Only when the user asked for this PR: GitHub logins whose approval of the PR's head commit automatic readiness waits for, replacing the default from configure_pr_monitor; a GitHub App is name[bot]. On a PR this session already watches, it replaces that watch's list. Leave it out, or send an empty list, to keep the watch's current list: the default for a new watch."
           }
         },
         "required": [
@@ -991,7 +991,7 @@
     },
     {
       "name": "configure_pr_monitor",
-      "description": "Change the PR monitor's settings on this computer, only when the user asks: whether PRs watched without choosing auto_merge get auto-merge, for every repository or one, the report timings, which accounts' prefixed replies count as answers, and whose approval of the head commit readiness waits for. Timings, reply logins and required reviewers apply to every watch from its next poll; the auto-merge default applies to watches started afterwards. Turning auto-merge on by default asks the user to allow it, and the result says whether it waits for their answer. pr_watch_status shows the current settings.",
+      "description": "Change the PR monitor's settings on this computer, only when the user asks: whether PRs watched without choosing auto_merge get auto-merge, for every repository or one, the report timings, which accounts' prefixed replies count as answers, and whose approval of the head commit readiness waits for. Timings and reply logins apply to every watch from its next poll, and required reviewers to every watch without its own list from watch_pr; the auto-merge default applies to watches started afterwards. Turning auto-merge on by default asks the user to allow it, and the result says whether it waits for their answer. pr_watch_status shows the current settings.",
       "inputSchema": {
         "type": "object",
         "properties": {

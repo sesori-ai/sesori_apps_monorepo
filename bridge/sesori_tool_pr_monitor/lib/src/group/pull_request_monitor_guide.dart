@@ -112,7 +112,7 @@ Required reviewers come from `configure_pr_monitor` (by default none) or the wat
 `required_reviewers`; a new push needs a new approval. It ignores the unresolved-thread count, stale change requests,
 other pending reviewers and draft state. A new commit, a new relevant comment or review, a CI regression or a conflict
 withdraws readiness; resolving a thread does not. While a report says "waiting for <login> approval", don't call
-`mark_pr_ready`: the review arrives on its own.
+`mark_pr_ready` on your own: the review arrives by itself. Call it only when the user asks to go ahead without it.
 
 `mark_pr_ready` accepts everything the watch has seen so far and adds the label; only later activity withdraws it.
 Claim the handoff only after it confirms success. With auto-merge on it also makes one squash merge pinned to the
