@@ -18,6 +18,7 @@ import "package:sesori_shared/sesori_shared.dart"
 import "../api/database/daos/sesori_question_page_dao.dart";
 import "../api/database/database.dart";
 import "../api/database/tables/sesori_question_pages_table.dart";
+import "models/inbox_settled_cursor.dart";
 import "models/question_page.dart";
 import "random_hex_id.dart";
 
@@ -79,10 +80,28 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
     ];
   }
 
-  /// [profileId]'s [limit] most recently settled pages, newest first.
-  Future<List<QuestionPage>> settled({required String profileId, required int limit}) async {
-    return [for (final row in await _dao.listSettled(profileId: profileId, limit: limit)) _fromRow(row: row)];
+  /// [profileId]'s [limit] most recently settled pages older than [before],
+  /// or the newest when it is null, newest first.
+  Future<SettledSlice<QuestionPage>> settled({
+    required String profileId,
+    required InboxSettledCursor? before,
+    required int limit,
+  }) async {
+    // One row past the limit tells whether older ones exist.
+    final rows = await _dao.listSettled(profileId: profileId, before: before?.key, limit: limit + 1);
+    return (
+      items: [for (final row in rows.take(limit)) _fromRow(row: row)],
+      older: switch (rows.length > limit && limit > 0 ? rows[limit - 1] : null) {
+        SesoriQuestionPageDto(:final id, settledAt: final settledAt?) => InboxSettledCursor(
+          settledAt: settledAt,
+          id: id,
+        ),
+        _ => null,
+      },
+    );
   }
+
+  Future<int> countSettled({required String profileId}) => _dao.countSettled(profileId: profileId);
 
   /// [profileId]'s [limit] most recently settled pages that mention [query]
   /// (see [_mentions]), or of all its settled pages when it is null, newest
@@ -94,14 +113,14 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
   }) async {
     if (query == null) {
       final (pages, total) = await (
-        settled(profileId: profileId, limit: limit),
-        _dao.countSettled(profileId: profileId),
+        settled(profileId: profileId, before: null, limit: limit),
+        countSettled(profileId: profileId),
       ).wait;
-      return (pages: pages, total: total);
+      return (pages: pages.items, total: total);
     }
     final needle = query.toLowerCase();
     final matches = [
-      for (final row in await _dao.listSettled(profileId: profileId, limit: null))
+      for (final row in await _dao.listSettled(profileId: profileId, before: null, limit: null))
         if (_fromRow(row: row) case final page when _mentions(page: page, needle: needle)) page,
     ];
     return (pages: matches.take(limit).toList(), total: matches.length);

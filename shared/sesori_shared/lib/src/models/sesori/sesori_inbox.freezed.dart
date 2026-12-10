@@ -16,7 +16,12 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$SesoriInbox {
 
- List<SesoriInboxPage> get pages; List<SesoriInboxTodo> get todos;
+ List<SesoriInboxPage> get pages; List<SesoriInboxTodo> get todos;/// How many settled pages and To-dos the profile has in all, for the
+/// "Answered" header.
+ int get settledPageCount; int get settledTodoCount;/// Opaque cursors for `GET /inbox/pages/settled` and
+/// `GET /inbox/todos/settled`: where the older settled items continue.
+/// Null when the lists already hold every settled item of that kind.
+ String? get olderPages; String? get olderTodos;
 /// Create a copy of SesoriInbox
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -30,20 +35,20 @@ $SesoriInboxCopyWith<SesoriInbox> get copyWith => _$SesoriInboxCopyWithImpl<Seso
 @override
 bool operator ==(Object other) {
   final _this = this as SesoriInbox;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriInbox&&const DeepCollectionEquality().equals(other.pages, _this.pages)&&const DeepCollectionEquality().equals(other.todos, _this.todos));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriInbox&&const DeepCollectionEquality().equals(other.pages, _this.pages)&&const DeepCollectionEquality().equals(other.todos, _this.todos)&&(identical(other.settledPageCount, _this.settledPageCount) || other.settledPageCount == _this.settledPageCount)&&(identical(other.settledTodoCount, _this.settledTodoCount) || other.settledTodoCount == _this.settledTodoCount)&&(identical(other.olderPages, _this.olderPages) || other.olderPages == _this.olderPages)&&(identical(other.olderTodos, _this.olderTodos) || other.olderTodos == _this.olderTodos));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as SesoriInbox;
-  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.pages),const DeepCollectionEquality().hash(_this.todos));
+  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.pages),const DeepCollectionEquality().hash(_this.todos),_this.settledPageCount,_this.settledTodoCount,_this.olderPages,_this.olderTodos);
 }
 
 @override
 String toString() {
   final _this = this as SesoriInbox;
-  return 'SesoriInbox(pages: ${_this.pages}, todos: ${_this.todos})';
+  return 'SesoriInbox(pages: ${_this.pages}, todos: ${_this.todos}, settledPageCount: ${_this.settledPageCount}, settledTodoCount: ${_this.settledTodoCount}, olderPages: ${_this.olderPages}, olderTodos: ${_this.olderTodos})';
 }
 
 
@@ -54,7 +59,7 @@ abstract mixin class $SesoriInboxCopyWith<$Res>  {
   factory $SesoriInboxCopyWith(SesoriInbox value, $Res Function(SesoriInbox) _then) = _$SesoriInboxCopyWithImpl;
 @useResult
 $Res call({
- List<SesoriInboxPage> pages, List<SesoriInboxTodo> todos
+ List<SesoriInboxPage> pages, List<SesoriInboxTodo> todos, int settledPageCount, int settledTodoCount, String? olderPages, String? olderTodos
 });
 
 
@@ -71,11 +76,15 @@ class _$SesoriInboxCopyWithImpl<$Res>
 
 /// Create a copy of SesoriInbox
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? pages = null,Object? todos = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? pages = null,Object? todos = null,Object? settledPageCount = null,Object? settledTodoCount = null,Object? olderPages = freezed,Object? olderTodos = freezed,}) {
   return _then(SesoriInbox(
 pages: null == pages ? _self.pages : pages // ignore: cast_nullable_to_non_nullable
 as List<SesoriInboxPage>,todos: null == todos ? _self.todos : todos // ignore: cast_nullable_to_non_nullable
-as List<SesoriInboxTodo>,
+as List<SesoriInboxTodo>,settledPageCount: null == settledPageCount ? _self.settledPageCount : settledPageCount // ignore: cast_nullable_to_non_nullable
+as int,settledTodoCount: null == settledTodoCount ? _self.settledTodoCount : settledTodoCount // ignore: cast_nullable_to_non_nullable
+as int,olderPages: freezed == olderPages ? _self.olderPages : olderPages // ignore: cast_nullable_to_non_nullable
+as String?,olderTodos: freezed == olderTodos ? _self.olderTodos : olderTodos // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 
@@ -87,7 +96,7 @@ as List<SesoriInboxTodo>,
 @JsonSerializable()
 
 class _SesoriInbox implements SesoriInbox {
-  const _SesoriInbox({required  List<SesoriInboxPage> pages, required  List<SesoriInboxTodo> todos}): _pages = pages,_todos = todos;
+  const _SesoriInbox({required  List<SesoriInboxPage> pages, required  List<SesoriInboxTodo> todos, required this.settledPageCount, required this.settledTodoCount, required this.olderPages, required this.olderTodos}): _pages = pages,_todos = todos;
   factory _SesoriInbox.fromJson(Map<String, dynamic> json) => _$SesoriInboxFromJson(json);
 
  final  List<SesoriInboxPage> _pages;
@@ -104,6 +113,15 @@ class _SesoriInbox implements SesoriInbox {
   return EqualUnmodifiableListView(_todos);
 }
 
+/// How many settled pages and To-dos the profile has in all, for the
+/// "Answered" header.
+@override final  int settledPageCount;
+@override final  int settledTodoCount;
+/// Opaque cursors for `GET /inbox/pages/settled` and
+/// `GET /inbox/todos/settled`: where the older settled items continue.
+/// Null when the lists already hold every settled item of that kind.
+@override final  String? olderPages;
+@override final  String? olderTodos;
 
 /// Create a copy of SesoriInbox
 /// with the given fields replaced by the non-null parameter values.
@@ -118,18 +136,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriInbox&&const DeepCollectionEquality().equals(other.pages, _pages)&&const DeepCollectionEquality().equals(other.todos, _todos));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriInbox&&const DeepCollectionEquality().equals(other.pages, _pages)&&const DeepCollectionEquality().equals(other.todos, _todos)&&(identical(other.settledPageCount, settledPageCount) || other.settledPageCount == settledPageCount)&&(identical(other.settledTodoCount, settledTodoCount) || other.settledTodoCount == settledTodoCount)&&(identical(other.olderPages, olderPages) || other.olderPages == olderPages)&&(identical(other.olderTodos, olderTodos) || other.olderTodos == olderTodos));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_pages),const DeepCollectionEquality().hash(_todos));
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_pages),const DeepCollectionEquality().hash(_todos),settledPageCount,settledTodoCount,olderPages,olderTodos);
 }
 
 @override
 String toString() {
-    return 'SesoriInbox(pages: $pages, todos: $todos)';
+    return 'SesoriInbox(pages: $pages, todos: $todos, settledPageCount: $settledPageCount, settledTodoCount: $settledTodoCount, olderPages: $olderPages, olderTodos: $olderTodos)';
 }
 
 
@@ -140,7 +158,7 @@ abstract mixin class _$SesoriInboxCopyWith<$Res> implements $SesoriInboxCopyWith
   factory _$SesoriInboxCopyWith(_SesoriInbox value, $Res Function(_SesoriInbox) _then) = __$SesoriInboxCopyWithImpl;
 @override @useResult
 $Res call({
- List<SesoriInboxPage> pages, List<SesoriInboxTodo> todos
+ List<SesoriInboxPage> pages, List<SesoriInboxTodo> todos, int settledPageCount, int settledTodoCount, String? olderPages, String? olderTodos
 });
 
 
@@ -157,11 +175,319 @@ class __$SesoriInboxCopyWithImpl<$Res>
 
 /// Create a copy of SesoriInbox
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? pages = null,Object? todos = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? pages = null,Object? todos = null,Object? settledPageCount = null,Object? settledTodoCount = null,Object? olderPages = freezed,Object? olderTodos = freezed,}) {
   return _then(_SesoriInbox(
 pages: null == pages ? _self._pages : pages // ignore: cast_nullable_to_non_nullable
 as List<SesoriInboxPage>,todos: null == todos ? _self._todos : todos // ignore: cast_nullable_to_non_nullable
-as List<SesoriInboxTodo>,
+as List<SesoriInboxTodo>,settledPageCount: null == settledPageCount ? _self.settledPageCount : settledPageCount // ignore: cast_nullable_to_non_nullable
+as int,settledTodoCount: null == settledTodoCount ? _self.settledTodoCount : settledTodoCount // ignore: cast_nullable_to_non_nullable
+as int,olderPages: freezed == olderPages ? _self.olderPages : olderPages // ignore: cast_nullable_to_non_nullable
+as String?,olderTodos: freezed == olderTodos ? _self.olderTodos : olderTodos // ignore: cast_nullable_to_non_nullable
+as String?,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
+mixin _$SesoriInboxSettledPages {
+
+ List<SesoriInboxPage> get pages;/// Where the next older settled pages start, or null after the oldest.
+ String? get older;
+/// Create a copy of SesoriInboxSettledPages
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriInboxSettledPagesCopyWith<SesoriInboxSettledPages> get copyWith => _$SesoriInboxSettledPagesCopyWithImpl<SesoriInboxSettledPages>(this as SesoriInboxSettledPages, _$identity);
+
+  /// Serializes this SesoriInboxSettledPages to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as SesoriInboxSettledPages;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriInboxSettledPages&&const DeepCollectionEquality().equals(other.pages, _this.pages)&&(identical(other.older, _this.older) || other.older == _this.older));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as SesoriInboxSettledPages;
+  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.pages),_this.older);
+}
+
+@override
+String toString() {
+  final _this = this as SesoriInboxSettledPages;
+  return 'SesoriInboxSettledPages(pages: ${_this.pages}, older: ${_this.older})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriInboxSettledPagesCopyWith<$Res>  {
+  factory $SesoriInboxSettledPagesCopyWith(SesoriInboxSettledPages value, $Res Function(SesoriInboxSettledPages) _then) = _$SesoriInboxSettledPagesCopyWithImpl;
+@useResult
+$Res call({
+ List<SesoriInboxPage> pages, String? older
+});
+
+
+
+
+}
+/// @nodoc
+class _$SesoriInboxSettledPagesCopyWithImpl<$Res>
+    implements $SesoriInboxSettledPagesCopyWith<$Res> {
+  _$SesoriInboxSettledPagesCopyWithImpl(this._self, this._then);
+
+  final SesoriInboxSettledPages _self;
+  final $Res Function(SesoriInboxSettledPages) _then;
+
+/// Create a copy of SesoriInboxSettledPages
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? pages = null,Object? older = freezed,}) {
+  return _then(SesoriInboxSettledPages(
+pages: null == pages ? _self.pages : pages // ignore: cast_nullable_to_non_nullable
+as List<SesoriInboxPage>,older: freezed == older ? _self.older : older // ignore: cast_nullable_to_non_nullable
+as String?,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class _SesoriInboxSettledPages implements SesoriInboxSettledPages {
+  const _SesoriInboxSettledPages({required  List<SesoriInboxPage> pages, required this.older}): _pages = pages;
+  factory _SesoriInboxSettledPages.fromJson(Map<String, dynamic> json) => _$SesoriInboxSettledPagesFromJson(json);
+
+ final  List<SesoriInboxPage> _pages;
+@override List<SesoriInboxPage> get pages {
+  if (_pages is EqualUnmodifiableListView) return _pages;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_pages);
+}
+
+/// Where the next older settled pages start, or null after the oldest.
+@override final  String? older;
+
+/// Create a copy of SesoriInboxSettledPages
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$SesoriInboxSettledPagesCopyWith<_SesoriInboxSettledPages> get copyWith => __$SesoriInboxSettledPagesCopyWithImpl<_SesoriInboxSettledPages>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriInboxSettledPagesToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriInboxSettledPages&&const DeepCollectionEquality().equals(other.pages, _pages)&&(identical(other.older, older) || other.older == older));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_pages),older);
+}
+
+@override
+String toString() {
+    return 'SesoriInboxSettledPages(pages: $pages, older: $older)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$SesoriInboxSettledPagesCopyWith<$Res> implements $SesoriInboxSettledPagesCopyWith<$Res> {
+  factory _$SesoriInboxSettledPagesCopyWith(_SesoriInboxSettledPages value, $Res Function(_SesoriInboxSettledPages) _then) = __$SesoriInboxSettledPagesCopyWithImpl;
+@override @useResult
+$Res call({
+ List<SesoriInboxPage> pages, String? older
+});
+
+
+
+
+}
+/// @nodoc
+class __$SesoriInboxSettledPagesCopyWithImpl<$Res>
+    implements _$SesoriInboxSettledPagesCopyWith<$Res> {
+  __$SesoriInboxSettledPagesCopyWithImpl(this._self, this._then);
+
+  final _SesoriInboxSettledPages _self;
+  final $Res Function(_SesoriInboxSettledPages) _then;
+
+/// Create a copy of SesoriInboxSettledPages
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? pages = null,Object? older = freezed,}) {
+  return _then(_SesoriInboxSettledPages(
+pages: null == pages ? _self._pages : pages // ignore: cast_nullable_to_non_nullable
+as List<SesoriInboxPage>,older: freezed == older ? _self.older : older // ignore: cast_nullable_to_non_nullable
+as String?,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
+mixin _$SesoriInboxSettledTodos {
+
+ List<SesoriInboxTodo> get todos;/// Where the next older settled To-dos start, or null after the oldest.
+ String? get older;
+/// Create a copy of SesoriInboxSettledTodos
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SesoriInboxSettledTodosCopyWith<SesoriInboxSettledTodos> get copyWith => _$SesoriInboxSettledTodosCopyWithImpl<SesoriInboxSettledTodos>(this as SesoriInboxSettledTodos, _$identity);
+
+  /// Serializes this SesoriInboxSettledTodos to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as SesoriInboxSettledTodos;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriInboxSettledTodos&&const DeepCollectionEquality().equals(other.todos, _this.todos)&&(identical(other.older, _this.older) || other.older == _this.older));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as SesoriInboxSettledTodos;
+  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.todos),_this.older);
+}
+
+@override
+String toString() {
+  final _this = this as SesoriInboxSettledTodos;
+  return 'SesoriInboxSettledTodos(todos: ${_this.todos}, older: ${_this.older})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SesoriInboxSettledTodosCopyWith<$Res>  {
+  factory $SesoriInboxSettledTodosCopyWith(SesoriInboxSettledTodos value, $Res Function(SesoriInboxSettledTodos) _then) = _$SesoriInboxSettledTodosCopyWithImpl;
+@useResult
+$Res call({
+ List<SesoriInboxTodo> todos, String? older
+});
+
+
+
+
+}
+/// @nodoc
+class _$SesoriInboxSettledTodosCopyWithImpl<$Res>
+    implements $SesoriInboxSettledTodosCopyWith<$Res> {
+  _$SesoriInboxSettledTodosCopyWithImpl(this._self, this._then);
+
+  final SesoriInboxSettledTodos _self;
+  final $Res Function(SesoriInboxSettledTodos) _then;
+
+/// Create a copy of SesoriInboxSettledTodos
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? todos = null,Object? older = freezed,}) {
+  return _then(SesoriInboxSettledTodos(
+todos: null == todos ? _self.todos : todos // ignore: cast_nullable_to_non_nullable
+as List<SesoriInboxTodo>,older: freezed == older ? _self.older : older // ignore: cast_nullable_to_non_nullable
+as String?,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class _SesoriInboxSettledTodos implements SesoriInboxSettledTodos {
+  const _SesoriInboxSettledTodos({required  List<SesoriInboxTodo> todos, required this.older}): _todos = todos;
+  factory _SesoriInboxSettledTodos.fromJson(Map<String, dynamic> json) => _$SesoriInboxSettledTodosFromJson(json);
+
+ final  List<SesoriInboxTodo> _todos;
+@override List<SesoriInboxTodo> get todos {
+  if (_todos is EqualUnmodifiableListView) return _todos;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_todos);
+}
+
+/// Where the next older settled To-dos start, or null after the oldest.
+@override final  String? older;
+
+/// Create a copy of SesoriInboxSettledTodos
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$SesoriInboxSettledTodosCopyWith<_SesoriInboxSettledTodos> get copyWith => __$SesoriInboxSettledTodosCopyWithImpl<_SesoriInboxSettledTodos>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SesoriInboxSettledTodosToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SesoriInboxSettledTodos&&const DeepCollectionEquality().equals(other.todos, _todos)&&(identical(other.older, older) || other.older == older));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_todos),older);
+}
+
+@override
+String toString() {
+    return 'SesoriInboxSettledTodos(todos: $todos, older: $older)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$SesoriInboxSettledTodosCopyWith<$Res> implements $SesoriInboxSettledTodosCopyWith<$Res> {
+  factory _$SesoriInboxSettledTodosCopyWith(_SesoriInboxSettledTodos value, $Res Function(_SesoriInboxSettledTodos) _then) = __$SesoriInboxSettledTodosCopyWithImpl;
+@override @useResult
+$Res call({
+ List<SesoriInboxTodo> todos, String? older
+});
+
+
+
+
+}
+/// @nodoc
+class __$SesoriInboxSettledTodosCopyWithImpl<$Res>
+    implements _$SesoriInboxSettledTodosCopyWith<$Res> {
+  __$SesoriInboxSettledTodosCopyWithImpl(this._self, this._then);
+
+  final _SesoriInboxSettledTodos _self;
+  final $Res Function(_SesoriInboxSettledTodos) _then;
+
+/// Create a copy of SesoriInboxSettledTodos
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? todos = null,Object? older = freezed,}) {
+  return _then(_SesoriInboxSettledTodos(
+todos: null == todos ? _self._todos : todos // ignore: cast_nullable_to_non_nullable
+as List<SesoriInboxTodo>,older: freezed == older ? _self.older : older // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 

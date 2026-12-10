@@ -2,6 +2,7 @@ import "package:drift/drift.dart";
 
 import "../database.dart";
 import "../tables/sesori_todos_table.dart";
+import "settled_key.dart";
 
 part "sesori_todo_dao.g.dart";
 
@@ -26,12 +27,35 @@ class SesoriTodoDao({required AppDatabase database}) extends DatabaseAccessor<Ap
   }
 
   /// [profileId]'s newest [limit] settled To-dos, most recently settled first.
-  Future<List<SesoriTodoDto>> listSettled({required String profileId, required int limit}) {
-    return (select(sesoriTodosTable)
-          ..where((row) => row.profileId.equals(profileId) & row.status.equalsValue(SesoriTodoStatus.open).not())
-          ..orderBy([(row) => OrderingTerm.desc(row.settledAt), (row) => OrderingTerm.desc(row.id)])
-          ..limit(limit))
-        .get();
+  Future<List<SesoriTodoDto>> listSettled({
+    required String profileId,
+    required SettledKey? before,
+    required int limit,
+  }) {
+    final query = select(sesoriTodosTable)
+      ..where((row) => row.profileId.equals(profileId) & row.status.equalsValue(SesoriTodoStatus.open).not())
+      ..orderBy([(row) => OrderingTerm.desc(row.settledAt), (row) => OrderingTerm.desc(row.id)])
+      ..limit(limit);
+    if (before case (:final settledAt, :final id)) {
+      query.where(
+        (row) =>
+            row.settledAt.isSmallerThanValue(settledAt) |
+            (row.settledAt.equals(settledAt) & row.id.isSmallerThanValue(id)),
+      );
+    }
+    return query.get();
+  }
+
+  Future<int> countSettled({required String profileId}) async {
+    final count = sesoriTodosTable.id.count();
+    final query = selectOnly(sesoriTodosTable)
+      ..addColumns([count])
+      ..where(
+        sesoriTodosTable.profileId.equals(profileId) & sesoriTodosTable.status.equalsValue(SesoriTodoStatus.open).not(),
+      );
+    final row = await query.getSingle();
+    final value = row.read(count);
+    return value ?? 0;
   }
 
   /// [profileId]'s settled To-dos whose orchestrator has not been told,

@@ -13,13 +13,57 @@ _SesoriInbox _$SesoriInboxFromJson(Map json) => _SesoriInbox(
   todos: (json['todos'] as List<dynamic>)
       .map((e) => SesoriInboxTodo.fromJson(Map<String, dynamic>.from(e as Map)))
       .toList(),
+  settledPageCount: (json['settledPageCount'] as num).toInt(),
+  settledTodoCount: (json['settledTodoCount'] as num).toInt(),
+  olderPages: json['olderPages'] as String?,
+  olderTodos: json['olderTodos'] as String?,
 );
 
 Map<String, dynamic> _$SesoriInboxToJson(_SesoriInbox instance) =>
     <String, dynamic>{
       'pages': instance.pages.map((e) => e.toJson()).toList(),
       'todos': instance.todos.map((e) => e.toJson()).toList(),
+      'settledPageCount': instance.settledPageCount,
+      'settledTodoCount': instance.settledTodoCount,
+      'olderPages': ?instance.olderPages,
+      'olderTodos': ?instance.olderTodos,
     };
+
+_SesoriInboxSettledPages _$SesoriInboxSettledPagesFromJson(Map json) =>
+    _SesoriInboxSettledPages(
+      pages: (json['pages'] as List<dynamic>)
+          .map(
+            (e) =>
+                SesoriInboxPage.fromJson(Map<String, dynamic>.from(e as Map)),
+          )
+          .toList(),
+      older: json['older'] as String?,
+    );
+
+Map<String, dynamic> _$SesoriInboxSettledPagesToJson(
+  _SesoriInboxSettledPages instance,
+) => <String, dynamic>{
+  'pages': instance.pages.map((e) => e.toJson()).toList(),
+  'older': ?instance.older,
+};
+
+_SesoriInboxSettledTodos _$SesoriInboxSettledTodosFromJson(Map json) =>
+    _SesoriInboxSettledTodos(
+      todos: (json['todos'] as List<dynamic>)
+          .map(
+            (e) =>
+                SesoriInboxTodo.fromJson(Map<String, dynamic>.from(e as Map)),
+          )
+          .toList(),
+      older: json['older'] as String?,
+    );
+
+Map<String, dynamic> _$SesoriInboxSettledTodosToJson(
+  _SesoriInboxSettledTodos instance,
+) => <String, dynamic>{
+  'todos': instance.todos.map((e) => e.toJson()).toList(),
+  'older': ?instance.older,
+};
 
 _SesoriInboxAgentTag _$SesoriInboxAgentTagFromJson(Map json) =>
     _SesoriInboxAgentTag(

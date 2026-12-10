@@ -152,8 +152,19 @@ void main() {
       "main": SesoriInbox(
         pages: [_normalOld, _answered, _urgentNew, _normalNew],
         todos: [_whenever, _settled, _high, _withdrawn],
+        settledPageCount: 0,
+        settledTodoCount: 0,
+        olderPages: null,
+        olderTodos: null,
       ),
-      "work": const SesoriInbox(pages: [], todos: []),
+      "work": const SesoriInbox(
+        pages: [],
+        todos: [],
+        settledPageCount: 0,
+        settledTodoCount: 0,
+        olderPages: null,
+        olderTodos: null,
+      ),
     };
     when(() => profileService.computer).thenAnswer((_) => computer.stream);
     when(() => connectionService.status).thenAnswer((_) => status.stream);
@@ -233,10 +244,28 @@ void main() {
 
     countChanges.add(const InboxCounts(profileId: "main", questions: 0, todos: 0));
     await pumpEventQueue();
-    inboxes["main"] = const SesoriInbox(pages: [], todos: []);
+    inboxes["main"] = const SesoriInbox(
+      pages: [],
+      todos: [],
+      settledPageCount: 0,
+      settledTodoCount: 0,
+      olderPages: null,
+      olderTodos: null,
+    );
     countChanges.add(const InboxCounts(profileId: "main", questions: 0, todos: 0));
     await pumpEventQueue();
-    slow.complete(ApiResponse.success(SesoriInbox(pages: [_normalOld], todos: const [])));
+    slow.complete(
+      ApiResponse.success(
+        SesoriInbox(
+          pages: [_normalOld],
+          todos: const [],
+          settledPageCount: 0,
+          settledTodoCount: 0,
+          olderPages: null,
+          olderTodos: null,
+        ),
+      ),
+    );
     await pumpEventQueue();
 
     expect((cubit.state as InboxLoaded).waitingPages, isEmpty);
@@ -250,7 +279,18 @@ void main() {
 
     computer.add(const SesoriComputerState.pending());
     await pumpEventQueue();
-    slow.complete(ApiResponse.success(SesoriInbox(pages: [_normalOld], todos: const [])));
+    slow.complete(
+      ApiResponse.success(
+        SesoriInbox(
+          pages: [_normalOld],
+          todos: const [],
+          settledPageCount: 0,
+          settledTodoCount: 0,
+          olderPages: null,
+          olderTodos: null,
+        ),
+      ),
+    );
     await pumpEventQueue();
 
     expect(cubit.state, const InboxState.loading());
@@ -266,7 +306,18 @@ void main() {
 
     when(
       () => inboxRepository.loadInbox(profileId: "main"),
-    ).thenAnswer((_) async => ApiResponse.success(const SesoriInbox(pages: [], todos: [])));
+    ).thenAnswer(
+      (_) async => ApiResponse.success(
+        const SesoriInbox(
+          pages: [],
+          todos: [],
+          settledPageCount: 0,
+          settledTodoCount: 0,
+          olderPages: null,
+          olderTodos: null,
+        ),
+      ),
+    );
     final refresh = cubit.refresh();
     expect(cubit.state, const InboxState.loading());
     await refresh;
@@ -290,7 +341,14 @@ void main() {
       unawaited(cubit.quickAnswer(page: _normalOld, questionId: "q", optionId: "yes"));
       expect((cubit.state as InboxLoaded).quickAnswers, {"normal-old": const InboxSending(choice: "yes")});
 
-      inboxes["main"] = SesoriInbox(pages: [_urgentNew], todos: const []);
+      inboxes["main"] = SesoriInbox(
+        pages: [_urgentNew],
+        todos: const [],
+        settledPageCount: 0,
+        settledTodoCount: 0,
+        olderPages: null,
+        olderTodos: null,
+      );
       reply.complete(ApiResponse.success(const PageSubmitResult.accepted()));
       await pumpEventQueue();
 
@@ -355,7 +413,14 @@ void main() {
       await pumpEventQueue();
 
       final changed = _normalOld.copyWith(revision: 1);
-      inboxes["main"] = SesoriInbox(pages: [changed], todos: const []);
+      inboxes["main"] = SesoriInbox(
+        pages: [changed],
+        todos: const [],
+        settledPageCount: 0,
+        settledTodoCount: 0,
+        olderPages: null,
+        olderTodos: null,
+      );
       await cubit.quickAnswer(page: _normalOld, questionId: "q", optionId: "no");
       await pumpEventQueue();
 
@@ -405,6 +470,10 @@ void main() {
           _whenever,
           _high.copyWith(state: const SesoriInboxTodoState.done(note: null, settledAt: 9)),
         ],
+        settledPageCount: 0,
+        settledTodoCount: 0,
+        olderPages: null,
+        olderTodos: null,
       );
       countChanges.add(const InboxCounts(profileId: "main", questions: 0, todos: 1));
       await pumpEventQueue();
@@ -486,6 +555,10 @@ void main() {
             _whenever,
             _high.copyWith(state: const SesoriInboxTodoState.withdrawn(reason: "Fixed it", settledAt: 9)),
           ],
+          settledPageCount: 0,
+          settledTodoCount: 0,
+          olderPages: null,
+          olderTodos: null,
         );
         return ApiResponse.success(const TodoSettleResult.alreadySettled());
       });
@@ -577,6 +650,10 @@ void main() {
           _whenever,
           _high.copyWith(question: answer),
         ],
+        settledPageCount: 0,
+        settledTodoCount: 0,
+        olderPages: null,
+        olderTodos: null,
       );
       countChanges.add(const InboxCounts(profileId: "main", questions: 0, todos: 2));
       await pumpEventQueue();
@@ -595,6 +672,10 @@ void main() {
           _whenever,
           _high.copyWith(question: earlier),
         ],
+        settledPageCount: 0,
+        settledTodoCount: 0,
+        olderPages: null,
+        olderTodos: null,
       );
       final reload = Completer<ApiResponse<SesoriInbox>>();
       var calls = 0;

@@ -5,6 +5,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolCaller;
 
 import "../repositories/mappers/inbox_mapper.dart";
+import "../repositories/models/inbox_settled_cursor.dart";
 import "../repositories/models/question_page.dart";
 import "../repositories/models/sesori_agent.dart";
 import "../repositories/models/todo.dart";
@@ -130,8 +131,9 @@ class InboxService({
   /// rejected, once trimmed; the same as a refine message.
   static const int maxTodoNoteLength = maxTodoQuestionLength;
 
-  /// How many settled items of each kind [inbox] returns.
-  static const int settledLimit = 50;
+  /// How many settled items of each kind [inbox] returns when the request
+  /// names no limit, and the most a request may ask for.
+  static const int maxSettledLimit = 50;
 
   final StreamController<InboxCounts> _countChanges = StreamController.broadcast();
   final StreamController<InboxUrgentPush> _urgentItems = StreamController.broadcast();
@@ -403,32 +405,78 @@ class InboxService({
     return withdrawn;
   }
 
-  /// `GET /inbox`: [profileId]'s waiting items, then its recently settled
-  /// ones.
-  Future<SesoriInbox> inbox({required String profileId}) async {
-    final (pending, answered, open, settled, members) = await (
+  /// `GET /inbox`: [profileId]'s waiting items, then its [settledLimit] most
+  /// recently settled ones of each kind.
+  Future<SesoriInbox> inbox({required String profileId, required int settledLimit}) async {
+    final (pending, answered, open, settled, pageCount, todoCount, tag) = await (
       _pages.pending(profileId: profileId, query: null),
-      _pages.settled(profileId: profileId, limit: settledLimit),
+      _pages.settled(profileId: profileId, before: null, limit: settledLimit),
       _todos.open(profileId: profileId),
-      _todos.settled(profileId: profileId, limit: settledLimit),
-      _agents.membersOfProfile(profileId: profileId),
+      _todos.settled(profileId: profileId, before: null, limit: settledLimit),
+      _pages.countSettled(profileId: profileId),
+      _todos.countSettled(profileId: profileId),
+      _agentTagger(profileId: profileId),
     ).wait;
+    return SesoriInbox(
+      pages: [
+        for (final page in [...pending, ...answered.items]) page.toInboxPage(forAgent: tag(page.forAgentId)),
+      ],
+      todos: [
+        for (final todo in [...open, ...settled.items]) todo.toInboxTodo(forAgent: tag(todo.forAgentId)),
+      ],
+      settledPageCount: pageCount,
+      settledTodoCount: todoCount,
+      olderPages: answered.older?.encode(),
+      olderTodos: settled.older?.encode(),
+    );
+  }
+
+  /// `GET /inbox/pages/settled`: [profileId]'s [limit] settled pages older
+  /// than [before], newest first.
+  Future<SesoriInboxSettledPages> olderSettledPages({
+    required String profileId,
+    required InboxSettledCursor before,
+    required int limit,
+  }) async {
+    final (slice, tag) = await (
+      _pages.settled(profileId: profileId, before: before, limit: limit),
+      _agentTagger(profileId: profileId),
+    ).wait;
+    return SesoriInboxSettledPages(
+      pages: [for (final page in slice.items) page.toInboxPage(forAgent: tag(page.forAgentId))],
+      older: slice.older?.encode(),
+    );
+  }
+
+  /// `GET /inbox/todos/settled`: [profileId]'s [limit] settled To-dos older
+  /// than [before], newest first.
+  Future<SesoriInboxSettledTodos> olderSettledTodos({
+    required String profileId,
+    required InboxSettledCursor before,
+    required int limit,
+  }) async {
+    final (slice, tag) = await (
+      _todos.settled(profileId: profileId, before: before, limit: limit),
+      _agentTagger(profileId: profileId),
+    ).wait;
+    return SesoriInboxSettledTodos(
+      todos: [for (final todo in slice.items) todo.toInboxTodo(forAgent: tag(todo.forAgentId))],
+      older: slice.older?.encode(),
+    );
+  }
+
+  /// Turns an item's agent id into its display tag; null for no agent, or an
+  /// agent no longer in [profileId].
+  Future<SesoriInboxAgentTag? Function(String? agentId)> _agentTagger({required String profileId}) async {
+    final members = await _agents.membersOfProfile(profileId: profileId);
     final names = {for (final member in members) member.id: member.name};
-    SesoriInboxAgentTag? tag(String? agentId) => switch (agentId) {
+    return (String? agentId) => switch (agentId) {
       final id? => switch (names[id]) {
         final name? => SesoriInboxAgentTag(id: id, name: name),
         null => null,
       },
       null => null,
     };
-    return SesoriInbox(
-      pages: [
-        for (final page in [...pending, ...answered]) page.toInboxPage(forAgent: tag(page.forAgentId)),
-      ],
-      todos: [
-        for (final todo in [...open, ...settled]) todo.toInboxTodo(forAgent: tag(todo.forAgentId)),
-      ],
-    );
   }
 
   /// The user opened page [pageId], so Sesori can no longer add questions.

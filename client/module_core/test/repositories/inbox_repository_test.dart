@@ -75,6 +75,10 @@ void main() {
               state: const SesoriInboxTodoState.cantDo(note: "No access", settledAt: 2),
             ),
           ],
+          settledPageCount: 0,
+          settledTodoCount: 0,
+          olderPages: null,
+          olderTodos: null,
         ),
       ),
     );

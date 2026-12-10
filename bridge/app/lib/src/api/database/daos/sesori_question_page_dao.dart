@@ -3,6 +3,7 @@ import "package:sesori_shared/sesori_shared.dart" show PendingPage;
 
 import "../database.dart";
 import "../tables/sesori_question_pages_table.dart";
+import "settled_key.dart";
 
 part "sesori_question_page_dao.g.dart";
 
@@ -32,10 +33,21 @@ class SesoriQuestionPageDao({required AppDatabase database})
 
   /// [profileId]'s newest [limit] settled pages, or all of them when [limit]
   /// is null, most recently settled first.
-  Future<List<SesoriQuestionPageDto>> listSettled({required String profileId, required int? limit}) {
+  Future<List<SesoriQuestionPageDto>> listSettled({
+    required String profileId,
+    required SettledKey? before,
+    required int? limit,
+  }) {
     final query = select(sesoriQuestionPagesTable)
       ..where((row) => row.profileId.equals(profileId) & row.status.equalsValue(SesoriQuestionPageStatus.pending).not())
       ..orderBy([(row) => OrderingTerm.desc(row.settledAt), (row) => OrderingTerm.desc(row.id)]);
+    if (before case (:final settledAt, :final id)) {
+      query.where(
+        (row) =>
+            row.settledAt.isSmallerThanValue(settledAt) |
+            (row.settledAt.equals(settledAt) & row.id.isSmallerThanValue(id)),
+      );
+    }
     if (limit != null) query.limit(limit);
     return query.get();
   }
