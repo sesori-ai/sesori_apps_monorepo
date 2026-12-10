@@ -337,8 +337,10 @@ naming comes from the live runs recorded above (Claude Code 2.1.325, Codex
 mapper tests, and live only on Antigravity 1.5.2 (row below). Where a harness
 puts one underscore between server and tool (OpenCode, Oh My Pi, Antigravity),
 a user server whose name starts with `sesori_bridge_` would also read as
-Sesori's. On Antigravity, whose tool call names no server, a user or repository
-server named `sesori_bridge` would also read as Sesori's. The mark only changes
+Sesori's. Antigravity, whose tool call names no server, narrows this by
+marking only a title whose rest is exactly one of Sesori's tool names
+(`sesoriToolNames`); a user or repository server named `sesori_bridge`, or one
+whose name and tool join into such a title, still reads as Sesori's. The mark only changes
 how a client shows the call; it grants nothing, since approvals go by session.
 
 | Harness | Sesori availability |
@@ -351,7 +353,7 @@ how a client shows the call; it grants nothing, since approvals go by session.
 | Grok | ✅ A `use_tool` call whose `rawInput.tool_name` is `sesori_bridge__<tool>`. |
 | GitHub Copilot | ⬜ Copilot's ACP tool calls name only the bare tool, with no server, so another server's tool of the same name cannot be told apart. Needs a live capture of what its tool calls carry. |
 | Hermes | ⬜ Waits on Hermes getting the server (the gap above); its tool calls then need their naming checked. |
-| Antigravity | ✅ A tool call titled `sesori_bridge_<tool>` (one underscore before the tool); its completing update has no title and keeps the mark. Seen live on 1.5.2, 2026-12-10; the replayed title is unchecked. |
+| Antigravity | ✅ A tool call titled `sesori_bridge_<tool>` (one underscore before the tool), where `<tool>` is exactly one of Sesori's tool names; its completing update has no title and keeps the mark. Seen live on 1.5.2, 2026-12-10; the replayed title is unchecked. |
 | Cursor, DeepSeek | Not applicable: they get no Sesori server. |
 
 A marked `message_agent` or `share_skill` part can also carry `sesoriDetail`

@@ -125,9 +125,9 @@ needs no browser of its own, but does need a current connected client for initia
   session also names it under `_meta.antigravity.eagerMcpServers`, so no lazy MCP config read asks an extra
   permission. The hidden catalog-discovery session gets neither. Antigravity still asks its own permission per tool
   call. Sesori's and its agents' sessions always run in YOLO, so the bridge approves those requests by session, not by
-  tool name. A tool call titled `sesori_bridge_<tool>` is marked as Sesori's only for transcript display: the title
-  cannot tell Sesori's server from a user or repository server named `sesori_bridge` or starting with
-  `sesori_bridge_`, and the mark grants nothing. See [harness capabilities](HARNESS_CAPABILITIES.md) for the live
+  tool name. A tool call titled `sesori_bridge_<tool>`, where `<tool>` is exactly one of Sesori's tool names, is
+  marked as Sesori's, only for transcript display. The title names no server, so a user or repository server named
+  `sesori_bridge`, or one whose name and tool join into such a title, is marked too. The mark grants nothing. See [harness capabilities](HARNESS_CAPABILITIES.md) for the live
   evidence.
 - **Deletion:** the pinned runtime has no standard close/delete capability. Deleting in Sesori removes its own catalog
   and transcript data and retains a tombstone against re-import; it does not erase Google's conversation/profile files.

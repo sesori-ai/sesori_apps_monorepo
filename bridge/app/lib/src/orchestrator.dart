@@ -5,7 +5,7 @@ import "dart:math";
 import "dart:typed_data";
 
 import "package:clock/clock.dart";
-import "package:collection/collection.dart" show ListEquality;
+import "package:collection/collection.dart" show ListEquality, SetEquality;
 import "package:cryptography/cryptography.dart";
 import "package:http/http.dart" as http;
 import "package:path/path.dart" as p;
@@ -1214,6 +1214,15 @@ class Orchestrator({
         for (final group in toolGroups) group.id,
       ], SesoriToolGroupIds.all),
       "The orchestrator's tool groups must match SesoriToolGroupIds.all, in order.",
+    );
+    // Plugins mark Sesori tool calls by sesoriToolNames, which cannot see these.
+    assert(
+      const SetEquality<String>().equals({
+        SesoriMcpRequestDispatcher.getGuideTool,
+        for (final group in toolGroups)
+          for (final tool in group.tools) tool.name,
+      }, sesoriToolNames),
+      "The orchestrator's tool groups must offer exactly sesoriToolNames.",
     );
     final toolGroupSettingsService = ToolGroupSettingsService(settings: _bridgeSettingsRepository, groups: toolGroups);
     final releaseTrackSettingsService = ReleaseTrackSettingsService(

@@ -158,8 +158,9 @@ concrete problem can justify a documented temporary hold with a resolution path.
   permission prompt; grep `eagerMcpServers` in the `strings` dump), still skips
   an eager name missing from `mcpServers`, and still titles MCP calls
   `<server>_<tool>` (the Sesori-tool mark). That title has one underscore and
-  no server field, so a user or repository server named `sesori_bridge` or
-  starting with `sesori_bridge_` reads as Sesori's. The mark is for display
+  no server field, so the plugin marks only a title whose rest is exactly one
+  of `sesoriToolNames`. A user or repository server named `sesori_bridge`, or
+  one whose name and tool join into such a title, still reads as Sesori's. The mark is for display
   only; it grants no permission. If a bump adds a server field to `tool_call`,
   mark by that field instead. A live run needs no Google sign-in:
   the par has no `AGY_LLM_GATEWAY_WIRE_PROTOCOL`, so it speaks only the genai

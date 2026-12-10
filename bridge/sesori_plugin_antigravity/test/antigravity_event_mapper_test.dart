@@ -57,6 +57,9 @@ void main() {
       ("sesori_bridgex_get_brief", null),
       ("sesori_bridge2_list_agents", null),
       ("my_sesori_bridge_get_brief", null),
+      // A server `sesori_bridge_reports` calling `list`: the rest is no Sesori tool.
+      ("sesori_bridge_reports_list", null),
+      ("sesori_bridge_get_guide", "get_guide"),
       (null, null),
     ]) {
       expect(mapper.sesoriToolForToolUpdate(update: {"title": title}), expected, reason: "$title");

@@ -678,8 +678,9 @@ task to its start and compare it with the app's view of the session. Use fixture
 - Sesori tool marks are checked only by mapper tests. OpenCode's names and code-mode `execute` record and Oh My Pi's
   direct tool name are read from harness source, not a live run, and GitHub Copilot's calls are not marked (see
   [harness capabilities](../HARNESS_CAPABILITIES.md)). Antigravity's live mark was seen on 1.5.2. Its title names no
-  server, so a user or repository server named `sesori_bridge` or starting with `sesori_bridge_` is marked as
-  Sesori's too. The mark is for display only; approvals go by session.
+  server, so only a title whose rest after `sesori_bridge_` is exactly one of Sesori's tool names (`sesoriToolNames`)
+  is marked. A user or repository server named `sesori_bridge`, or one whose name and tool join into such a title, is
+  still marked as Sesori's. The mark is for display only; approvals go by session.
 - OpenCode older than 2.2.0, including OpenCode 1, has no client-MCP socket: its sessions get no tools, and its
   running plugin reports so through `SesoriToolsPluginApi`, so its scheduled runs get no tool note either.
 - On OpenCode, the socket rides an experimental endpoint and carries no MCP `instructions`. A folder idle for an hour lets its socket go, so the first step of a turn started
