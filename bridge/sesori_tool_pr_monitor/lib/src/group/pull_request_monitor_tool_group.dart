@@ -66,6 +66,11 @@ class PullRequestMonitorToolGroup({
         arguments: arguments,
         run: (target) async {
           final requested = _flag(value: arguments["auto_merge"], field: "auto_merge");
+          final requiredReviewers = _logins(value: arguments["required_reviewers"], field: "required_reviewers");
+          // A list given for an existing watch replaces that watch's own.
+          if (requiredReviewers != null) {
+            await _watches.setRequiredReviewers(sessionId: sessionId, target: target, reviewers: requiredReviewers);
+          }
           // An explicit choice on an existing watch skips the identity lookup in watch(), so turning
           // auto-merge off needs no GitHub call and works while GitHub or its sign-in is unavailable.
           // Turning it on still goes through GitHub.
@@ -77,7 +82,12 @@ class PullRequestMonitorToolGroup({
               enabled: requested,
             );
           }
-          final result = await _watches.watch(sessionId: sessionId, target: target, requested: requested);
+          final result = await _watches.watch(
+            sessionId: sessionId,
+            target: target,
+            requested: requested,
+            requiredReviewers: requiredReviewers,
+          );
           switch ((requested, result)) {
             case (true, PullRequestWatchStarted()):
               final request = await _requestAutoMerge(
@@ -320,6 +330,7 @@ class PullRequestMonitorToolGroup({
         },
       },
       replyLogins: _logins(value: arguments["reply_logins"], field: "reply_logins"),
+      requiredReviewers: _logins(value: arguments["required_reviewers"], field: "required_reviewers"),
     );
   }
 
@@ -500,7 +511,7 @@ class PullRequestMonitorToolGroup({
     return [for (final status in statuses.watches) _statusLine(status: status), polled, settings].join("\n");
   }
 
-  /// `owner/repo#N — watching, quiet, last report 3m ago, ready: no`.
+  /// `owner/repo#N — watching, quiet, last report 3m ago, ready: no, required approvals: …, auto-merge: …`.
   String _statusLine({required PullRequestWatchDetail status}) => [
     "${status.target.displayKey} — ${status.ciHold ? "ci-hold" : "watching"}",
     if (status.activityBuffered) "activity buffered" else "quiet",
@@ -511,6 +522,7 @@ class PullRequestMonitorToolGroup({
       true => "ready: yes",
       false => "ready: no",
     },
+    "required approvals: ${status.requiredReviewers.isEmpty ? "none" : status.requiredReviewers.join(", ")}",
     "auto-merge: ${_reports.autoMergeStateText(autoMerge: status.autoMerge)}",
   ].join(", ");
 }

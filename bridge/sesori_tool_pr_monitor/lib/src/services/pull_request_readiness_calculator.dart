@@ -42,6 +42,7 @@ class const PullRequestReadinessCalculator({required final PullRequestActivityCa
         PullRequestMergeable.conflicting => "the PR has a merge conflict",
         PullRequestMergeable.unknown => "mergeability is still unknown",
       },
+      for (final login in snapshot.awaitingApprovalFrom) "waiting for $login approval",
     ];
 
     final awaitingThreadReplies = snapshot.reviewThreads

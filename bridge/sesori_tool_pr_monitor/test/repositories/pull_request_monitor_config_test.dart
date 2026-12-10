@@ -8,12 +8,18 @@ void main() {
     expect(PullRequestMonitorConfig.fromJson(saved).replyLogins, ["sesori-bot[bot]"]);
   });
 
-  test("saved reply logins round-trip, an empty list included", () {
+  test("settings saved before required reviewers existed wait for the Sesori Bot's approval", () {
+    final saved = PullRequestMonitorConfig.defaults.toJson()..remove("requiredReviewers");
+
+    expect(PullRequestMonitorConfig.fromJson(saved).requiredReviewers, ["sesori-bot[bot]"]);
+  });
+
+  test("saved reply logins and required reviewers round-trip, an empty list included", () {
     for (final logins in [
       <String>[],
       ["octocat", "review-app[bot]"],
     ]) {
-      final config = PullRequestMonitorConfig.defaults.copyWith(replyLogins: logins);
+      final config = PullRequestMonitorConfig.defaults.copyWith(replyLogins: logins, requiredReviewers: logins);
 
       expect(PullRequestMonitorConfig.fromJson(config.toJson()), config);
     }

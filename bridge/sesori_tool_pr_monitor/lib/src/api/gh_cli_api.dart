@@ -346,6 +346,7 @@ const String _latestReviewNodes = """
         nodes {
           id author { login __typename } state submittedAt body
           comments(first: 1) { totalCount }
+          commit { oid }
         }""";
 
 const String _reviewThreadNodes = """

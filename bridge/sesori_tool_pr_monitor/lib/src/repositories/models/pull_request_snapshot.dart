@@ -76,6 +76,10 @@ sealed class PullRequestSnapshot with _$PullRequestSnapshot {
     /// Requested reviewers (user and bot logins, team slugs) who have not
     /// reviewed yet.
     required List<String> pendingReviewers,
+
+    /// Required reviewers, as configured, whose latest review is not an
+    /// approval of [headSha]; readiness waits for them.
+    required List<String> awaitingApprovalFrom,
     required List<PullRequestReviewThread> reviewThreads,
 
     /// GitHub's issue-comment count minus the agent replies in the fetched

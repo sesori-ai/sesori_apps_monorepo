@@ -2220,7 +2220,8 @@ $GhPageInfoDtoCopyWith<$Res> get pageInfo {
 /// @nodoc
 mixin _$GhReviewDto {
 
- String get id; GhActorDto? get author;@JsonKey(unknownEnumValue: GhReviewStateDto.unknown) GhReviewStateDto get state; DateTime? get submittedAt; String get body; GhTotalCountDto get comments;
+ String get id; GhActorDto? get author;@JsonKey(unknownEnumValue: GhReviewStateDto.unknown) GhReviewStateDto get state; DateTime? get submittedAt; String get body; GhTotalCountDto get comments;/// The commit the review was submitted on; null once that commit is gone.
+ GhReviewCommitDto? get commit;
 /// Create a copy of GhReviewDto
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -2232,20 +2233,20 @@ $GhReviewDtoCopyWith<GhReviewDto> get copyWith => _$GhReviewDtoCopyWithImpl<GhRe
 @override
 bool operator ==(Object other) {
   final _this = this as GhReviewDto;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is GhReviewDto&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.author, _this.author) || other.author == _this.author)&&(identical(other.state, _this.state) || other.state == _this.state)&&(identical(other.submittedAt, _this.submittedAt) || other.submittedAt == _this.submittedAt)&&(identical(other.body, _this.body) || other.body == _this.body)&&(identical(other.comments, _this.comments) || other.comments == _this.comments));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is GhReviewDto&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.author, _this.author) || other.author == _this.author)&&(identical(other.state, _this.state) || other.state == _this.state)&&(identical(other.submittedAt, _this.submittedAt) || other.submittedAt == _this.submittedAt)&&(identical(other.body, _this.body) || other.body == _this.body)&&(identical(other.comments, _this.comments) || other.comments == _this.comments)&&(identical(other.commit, _this.commit) || other.commit == _this.commit));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as GhReviewDto;
-  return Object.hash(runtimeType,_this.id,_this.author,_this.state,_this.submittedAt,_this.body,_this.comments);
+  return Object.hash(runtimeType,_this.id,_this.author,_this.state,_this.submittedAt,_this.body,_this.comments,_this.commit);
 }
 
 @override
 String toString() {
   final _this = this as GhReviewDto;
-  return 'GhReviewDto(id: ${_this.id}, author: ${_this.author}, state: ${_this.state}, submittedAt: ${_this.submittedAt}, body: ${_this.body}, comments: ${_this.comments})';
+  return 'GhReviewDto(id: ${_this.id}, author: ${_this.author}, state: ${_this.state}, submittedAt: ${_this.submittedAt}, body: ${_this.body}, comments: ${_this.comments}, commit: ${_this.commit})';
 }
 
 
@@ -2256,11 +2257,11 @@ abstract mixin class $GhReviewDtoCopyWith<$Res>  {
   factory $GhReviewDtoCopyWith(GhReviewDto value, $Res Function(GhReviewDto) _then) = _$GhReviewDtoCopyWithImpl;
 @useResult
 $Res call({
- String id, GhActorDto? author,@JsonKey(unknownEnumValue: GhReviewStateDto.unknown) GhReviewStateDto state, DateTime? submittedAt, String body, GhTotalCountDto comments
+ String id, GhActorDto? author,@JsonKey(unknownEnumValue: GhReviewStateDto.unknown) GhReviewStateDto state, DateTime? submittedAt, String body, GhTotalCountDto comments, GhReviewCommitDto? commit
 });
 
 
-$GhActorDtoCopyWith<$Res>? get author;$GhTotalCountDtoCopyWith<$Res> get comments;
+$GhActorDtoCopyWith<$Res>? get author;$GhTotalCountDtoCopyWith<$Res> get comments;$GhReviewCommitDtoCopyWith<$Res>? get commit;
 
 }
 /// @nodoc
@@ -2273,7 +2274,7 @@ class _$GhReviewDtoCopyWithImpl<$Res>
 
 /// Create a copy of GhReviewDto
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? author = freezed,Object? state = null,Object? submittedAt = freezed,Object? body = null,Object? comments = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? author = freezed,Object? state = null,Object? submittedAt = freezed,Object? body = null,Object? comments = null,Object? commit = freezed,}) {
   return _then(GhReviewDto(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,author: freezed == author ? _self.author : author // ignore: cast_nullable_to_non_nullable
@@ -2281,7 +2282,8 @@ as GhActorDto?,state: null == state ? _self.state : state // ignore: cast_nullab
 as GhReviewStateDto,submittedAt: freezed == submittedAt ? _self.submittedAt : submittedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,body: null == body ? _self.body : body // ignore: cast_nullable_to_non_nullable
 as String,comments: null == comments ? _self.comments : comments // ignore: cast_nullable_to_non_nullable
-as GhTotalCountDto,
+as GhTotalCountDto,commit: freezed == commit ? _self.commit : commit // ignore: cast_nullable_to_non_nullable
+as GhReviewCommitDto?,
   ));
 }
 /// Create a copy of GhReviewDto
@@ -2305,6 +2307,18 @@ $GhTotalCountDtoCopyWith<$Res> get comments {
   return $GhTotalCountDtoCopyWith<$Res>(_self.comments, (value) {
     return _then(_self.copyWith(comments: value));
   });
+}/// Create a copy of GhReviewDto
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$GhReviewCommitDtoCopyWith<$Res>? get commit {
+    if (_self.commit == null) {
+    return null;
+  }
+
+  return $GhReviewCommitDtoCopyWith<$Res>(_self.commit!, (value) {
+    return _then(_self.copyWith(commit: value));
+  });
 }
 }
 
@@ -2314,7 +2328,7 @@ $GhTotalCountDtoCopyWith<$Res> get comments {
 @JsonSerializable(createToJson: false)
 
 class _GhReviewDto implements GhReviewDto {
-  const _GhReviewDto({required this.id, required this.author, @JsonKey(unknownEnumValue: GhReviewStateDto.unknown) required this.state, required this.submittedAt, required this.body, required this.comments});
+  const _GhReviewDto({required this.id, required this.author, @JsonKey(unknownEnumValue: GhReviewStateDto.unknown) required this.state, required this.submittedAt, required this.body, required this.comments, required this.commit});
   factory _GhReviewDto.fromJson(Map<String, dynamic> json) => _$GhReviewDtoFromJson(json);
 
 @override final  String id;
@@ -2323,6 +2337,8 @@ class _GhReviewDto implements GhReviewDto {
 @override final  DateTime? submittedAt;
 @override final  String body;
 @override final  GhTotalCountDto comments;
+/// The commit the review was submitted on; null once that commit is gone.
+@override final  GhReviewCommitDto? commit;
 
 /// Create a copy of GhReviewDto
 /// with the given fields replaced by the non-null parameter values.
@@ -2334,18 +2350,18 @@ _$GhReviewDtoCopyWith<_GhReviewDto> get copyWith => __$GhReviewDtoCopyWithImpl<_
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _GhReviewDto&&(identical(other.id, id) || other.id == id)&&(identical(other.author, author) || other.author == author)&&(identical(other.state, state) || other.state == state)&&(identical(other.submittedAt, submittedAt) || other.submittedAt == submittedAt)&&(identical(other.body, body) || other.body == body)&&(identical(other.comments, comments) || other.comments == comments));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _GhReviewDto&&(identical(other.id, id) || other.id == id)&&(identical(other.author, author) || other.author == author)&&(identical(other.state, state) || other.state == state)&&(identical(other.submittedAt, submittedAt) || other.submittedAt == submittedAt)&&(identical(other.body, body) || other.body == body)&&(identical(other.comments, comments) || other.comments == comments)&&(identical(other.commit, commit) || other.commit == commit));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,author,state,submittedAt,body,comments);
+    return Object.hash(runtimeType,id,author,state,submittedAt,body,comments,commit);
 }
 
 @override
 String toString() {
-    return 'GhReviewDto(id: $id, author: $author, state: $state, submittedAt: $submittedAt, body: $body, comments: $comments)';
+    return 'GhReviewDto(id: $id, author: $author, state: $state, submittedAt: $submittedAt, body: $body, comments: $comments, commit: $commit)';
 }
 
 
@@ -2356,11 +2372,11 @@ abstract mixin class _$GhReviewDtoCopyWith<$Res> implements $GhReviewDtoCopyWith
   factory _$GhReviewDtoCopyWith(_GhReviewDto value, $Res Function(_GhReviewDto) _then) = __$GhReviewDtoCopyWithImpl;
 @override @useResult
 $Res call({
- String id, GhActorDto? author,@JsonKey(unknownEnumValue: GhReviewStateDto.unknown) GhReviewStateDto state, DateTime? submittedAt, String body, GhTotalCountDto comments
+ String id, GhActorDto? author,@JsonKey(unknownEnumValue: GhReviewStateDto.unknown) GhReviewStateDto state, DateTime? submittedAt, String body, GhTotalCountDto comments, GhReviewCommitDto? commit
 });
 
 
-@override $GhActorDtoCopyWith<$Res>? get author;@override $GhTotalCountDtoCopyWith<$Res> get comments;
+@override $GhActorDtoCopyWith<$Res>? get author;@override $GhTotalCountDtoCopyWith<$Res> get comments;@override $GhReviewCommitDtoCopyWith<$Res>? get commit;
 
 }
 /// @nodoc
@@ -2373,7 +2389,7 @@ class __$GhReviewDtoCopyWithImpl<$Res>
 
 /// Create a copy of GhReviewDto
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? author = freezed,Object? state = null,Object? submittedAt = freezed,Object? body = null,Object? comments = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? author = freezed,Object? state = null,Object? submittedAt = freezed,Object? body = null,Object? comments = null,Object? commit = freezed,}) {
   return _then(_GhReviewDto(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,author: freezed == author ? _self.author : author // ignore: cast_nullable_to_non_nullable
@@ -2381,7 +2397,8 @@ as GhActorDto?,state: null == state ? _self.state : state // ignore: cast_nullab
 as GhReviewStateDto,submittedAt: freezed == submittedAt ? _self.submittedAt : submittedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,body: null == body ? _self.body : body // ignore: cast_nullable_to_non_nullable
 as String,comments: null == comments ? _self.comments : comments // ignore: cast_nullable_to_non_nullable
-as GhTotalCountDto,
+as GhTotalCountDto,commit: freezed == commit ? _self.commit : commit // ignore: cast_nullable_to_non_nullable
+as GhReviewCommitDto?,
   ));
 }
 
@@ -2405,6 +2422,18 @@ $GhTotalCountDtoCopyWith<$Res> get comments {
   
   return $GhTotalCountDtoCopyWith<$Res>(_self.comments, (value) {
     return _then(_self.copyWith(comments: value));
+  });
+}/// Create a copy of GhReviewDto
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$GhReviewCommitDtoCopyWith<$Res>? get commit {
+    if (_self.commit == null) {
+    return null;
+  }
+
+  return $GhReviewCommitDtoCopyWith<$Res>(_self.commit!, (value) {
+    return _then(_self.copyWith(commit: value));
   });
 }
 }
@@ -3493,6 +3522,142 @@ class __$GhActorDtoCopyWithImpl<$Res>
 login: null == login ? _self.login : login // ignore: cast_nullable_to_non_nullable
 as String,kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
 as GhActorKindDto,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
+mixin _$GhReviewCommitDto {
+
+ String get oid;
+/// Create a copy of GhReviewCommitDto
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$GhReviewCommitDtoCopyWith<GhReviewCommitDto> get copyWith => _$GhReviewCommitDtoCopyWithImpl<GhReviewCommitDto>(this as GhReviewCommitDto, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as GhReviewCommitDto;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is GhReviewCommitDto&&(identical(other.oid, _this.oid) || other.oid == _this.oid));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as GhReviewCommitDto;
+  return Object.hash(runtimeType,_this.oid);
+}
+
+@override
+String toString() {
+  final _this = this as GhReviewCommitDto;
+  return 'GhReviewCommitDto(oid: ${_this.oid})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $GhReviewCommitDtoCopyWith<$Res>  {
+  factory $GhReviewCommitDtoCopyWith(GhReviewCommitDto value, $Res Function(GhReviewCommitDto) _then) = _$GhReviewCommitDtoCopyWithImpl;
+@useResult
+$Res call({
+ String oid
+});
+
+
+
+
+}
+/// @nodoc
+class _$GhReviewCommitDtoCopyWithImpl<$Res>
+    implements $GhReviewCommitDtoCopyWith<$Res> {
+  _$GhReviewCommitDtoCopyWithImpl(this._self, this._then);
+
+  final GhReviewCommitDto _self;
+  final $Res Function(GhReviewCommitDto) _then;
+
+/// Create a copy of GhReviewCommitDto
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? oid = null,}) {
+  return _then(GhReviewCommitDto(
+oid: null == oid ? _self.oid : oid // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+@JsonSerializable(createToJson: false)
+
+class _GhReviewCommitDto implements GhReviewCommitDto {
+  const _GhReviewCommitDto({required this.oid});
+  factory _GhReviewCommitDto.fromJson(Map<String, dynamic> json) => _$GhReviewCommitDtoFromJson(json);
+
+@override final  String oid;
+
+/// Create a copy of GhReviewCommitDto
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$GhReviewCommitDtoCopyWith<_GhReviewCommitDto> get copyWith => __$GhReviewCommitDtoCopyWithImpl<_GhReviewCommitDto>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _GhReviewCommitDto&&(identical(other.oid, oid) || other.oid == oid));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,oid);
+}
+
+@override
+String toString() {
+    return 'GhReviewCommitDto(oid: $oid)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$GhReviewCommitDtoCopyWith<$Res> implements $GhReviewCommitDtoCopyWith<$Res> {
+  factory _$GhReviewCommitDtoCopyWith(_GhReviewCommitDto value, $Res Function(_GhReviewCommitDto) _then) = __$GhReviewCommitDtoCopyWithImpl;
+@override @useResult
+$Res call({
+ String oid
+});
+
+
+
+
+}
+/// @nodoc
+class __$GhReviewCommitDtoCopyWithImpl<$Res>
+    implements _$GhReviewCommitDtoCopyWith<$Res> {
+  __$GhReviewCommitDtoCopyWithImpl(this._self, this._then);
+
+  final _GhReviewCommitDto _self;
+  final $Res Function(_GhReviewCommitDto) _then;
+
+/// Create a copy of GhReviewCommitDto
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? oid = null,}) {
+  return _then(_GhReviewCommitDto(
+oid: null == oid ? _self.oid : oid // ignore: cast_nullable_to_non_nullable
+as String,
   ));
 }
 

@@ -26,6 +26,10 @@ sealed class StoredPullRequestWatch with _$StoredPullRequestWatch {
     // PullRequestAutoMergeSource.unrecorded value and its case in PullRequestReportBuilder.
     @JsonKey(defaultValue: PullRequestAutoMergeSource.unrecorded) required PullRequestAutoMergeSource autoMergeSource,
 
+    /// This watch's own required reviewers, set with `watch_pr`; null follows
+    /// the settings' default, as watches saved before the field do.
+    required List<String>? requiredReviewers,
+
     /// What the last report to this session covered.
     required PullRequestBaseline baseline,
     required DateTime lastReportAt,

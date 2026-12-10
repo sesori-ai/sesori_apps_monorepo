@@ -106,10 +106,13 @@ Every report says `Ready: YES` or `Ready: NO`.
   `unmark_pr_ready`.
 - `NO`: keep working, or call `mark_pr_ready` when inspection shows nothing actionable remains.
 
-Sesori marks a PR ready by itself when CI passes or there is none, the PR is definitely mergeable, and a prefixed
-reply from your account or a reply login follows the latest feedback. It ignores the unresolved-thread count, stale
-change requests, pending reviewers and draft state. A new commit, a new relevant comment or review, a CI regression or
-a conflict withdraws readiness; resolving a thread does not.
+Sesori marks a PR ready by itself when CI passes or there is none, the PR is definitely mergeable, a prefixed reply
+from your account or a reply login follows the latest feedback, and every required reviewer approved the head commit.
+Required reviewers come from `configure_pr_monitor` (by default `sesori-bot[bot]`) or the watch's own
+`required_reviewers`; a new push needs a new approval. It ignores the unresolved-thread count, stale change requests,
+other pending reviewers and draft state. A new commit, a new relevant comment or review, a CI regression or a conflict
+withdraws readiness; resolving a thread does not. While a report says "waiting for <login> approval", don't call
+`mark_pr_ready`: the review arrives on its own.
 
 `mark_pr_ready` accepts everything the watch has seen so far and adds the label; only later activity withdraws it.
 Claim the handoff only after it confirms success. With auto-merge on it also makes one squash merge pinned to the
@@ -139,6 +142,6 @@ is never your job: no `sleep`, delayed commands, cron, background loops, repeate
   about 60 GitHub GraphQL points an hour of the user's 5,000.
 - `unwatch_pr`: stop this session's watch without waiting for the merge, when the user asks. Other sessions watching
   the PR keep theirs.
-- `configure_pr_monitor`: change the auto-merge default (for every repository or one), the report timings and the
-  reply logins, only when the user asks. Turning auto-merge on asks the user to allow it first.
+- `configure_pr_monitor`: change the auto-merge default (for every repository or one), the report timings, the
+  reply logins and the required reviewers, only when the user asks. Turning auto-merge on asks the user to allow it first.
 """;

@@ -36,6 +36,7 @@ class PullRequestSnapshotRepository({required final GhCliApi _api}) {
     required PullRequestTarget target,
     required String selfLogin,
     required List<String> replyLogins,
+    required List<String> requiredReviewers,
   }) async {
     final pullRequest = await _api.fetchPullRequest(target: target);
     final firstCommit = pullRequest.commits.nodes.firstOrNull;
@@ -90,6 +91,7 @@ class PullRequestSnapshotRepository({required final GhCliApi _api}) {
       labels: labels,
       selfLogin: selfLogin,
       replyLogins: replyLogins,
+      requiredReviewers: requiredReviewers,
     );
   }
 
@@ -133,6 +135,7 @@ class PullRequestSnapshotRepository({required final GhCliApi _api}) {
     required List<GhLabelDto> labels,
     required String selfLogin,
     required List<String> replyLogins,
+    required List<String> requiredReviewers,
   }) {
     final commentMapper = _PullRequestCommentMapper(selfLogin: selfLogin, replyLogins: replyLogins);
     // GitHub sets submittedAt on every submitted review, so a review without
@@ -150,6 +153,11 @@ class PullRequestSnapshotRepository({required final GhCliApi _api}) {
         .where((comment) => comment.origin == PullRequestCommentOrigin.agentReply)
         .length;
     final issueCommentsTotal = pullRequest.comments.totalCount - agentReplyCount;
+    final approvedHead = {
+      for (final (:review, :author, submittedAt: _) in submittedReviews)
+        if (review.state == GhReviewStateDto.approved && review.commit?.oid == pullRequest.headRefOid)
+          _restLogin(author: author),
+    };
 
     return PullRequestSnapshot(
       title: pullRequest.title,
@@ -199,6 +207,10 @@ class PullRequestSnapshotRepository({required final GhCliApi _api}) {
               }
               case final String name)
             name,
+      ],
+      awaitingApprovalFrom: [
+        for (final login in requiredReviewers)
+          if (!approvedHead.contains(login.toLowerCase())) login,
       ],
       reviewThreads: [
         for (final thread in threads)
@@ -266,15 +278,20 @@ PullRequestReviewState _reviewState({required GhReviewStateDto state}) => switch
   GhReviewStateDto.unknown => PullRequestReviewState.unknown,
 };
 
+/// [author]'s lowercased login in REST form, as the settings hold it. GraphQL
+/// drops the `[bot]` suffix that REST uses for an app's login.
+String _restLogin({required GhActorDto author}) {
+  final login = author.login.toLowerCase();
+  return author.kind == GhActorKindDto.bot && !login.endsWith("[bot]") ? "$login[bot]" : login;
+}
+
 class _PullRequestCommentMapper({required final String _selfLogin, required final List<String> _replyLogins}) {
   static const String _ghostLogin = "ghost";
 
-  /// Whether a [_replyLogins] account wrote it. GraphQL drops the `[bot]`
-  /// suffix that REST, and so the setting, uses for an app's login.
+  /// Whether a [_replyLogins] account wrote it.
   bool _isReplyAccount({required GhActorDto author}) {
-    final login = author.login.toLowerCase();
-    final restLogin = author.kind == GhActorKindDto.bot && !login.endsWith("[bot]") ? "$login[bot]" : login;
-    return _replyLogins.any((replyLogin) => replyLogin.toLowerCase() == restLogin);
+    final login = _restLogin(author: author);
+    return _replyLogins.any((replyLogin) => replyLogin.toLowerCase() == login);
   }
 
   PullRequestComment mapComment({required GhCommentDto comment}) => map(

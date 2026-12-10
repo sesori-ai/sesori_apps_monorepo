@@ -18,7 +18,9 @@ mixin _$StoredPullRequestWatch {
 
  String get owner; String get repo; int get number;/// The PR's title at the last report, for lists.
  String get title; bool get autoMerge;/// Where [autoMerge] came from.
-@JsonKey(defaultValue: PullRequestAutoMergeSource.unrecorded) PullRequestAutoMergeSource get autoMergeSource;/// What the last report to this session covered.
+@JsonKey(defaultValue: PullRequestAutoMergeSource.unrecorded) PullRequestAutoMergeSource get autoMergeSource;/// This watch's own required reviewers, set with `watch_pr`; null follows
+/// the settings' default, as watches saved before the field do.
+ List<String>? get requiredReviewers;/// What the last report to this session covered.
  PullRequestBaseline get baseline; DateTime get lastReportAt;/// What the app shows for the watch, as of the PR's last poll. A merged
 /// watch stops polling once its last report is sent, and stays as long
 /// as its session.
@@ -38,20 +40,20 @@ $StoredPullRequestWatchCopyWith<StoredPullRequestWatch> get copyWith => _$Stored
 @override
 bool operator ==(Object other) {
   final _this = this as StoredPullRequestWatch;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is StoredPullRequestWatch&&(identical(other.owner, _this.owner) || other.owner == _this.owner)&&(identical(other.repo, _this.repo) || other.repo == _this.repo)&&(identical(other.number, _this.number) || other.number == _this.number)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.autoMerge, _this.autoMerge) || other.autoMerge == _this.autoMerge)&&(identical(other.autoMergeSource, _this.autoMergeSource) || other.autoMergeSource == _this.autoMergeSource)&&(identical(other.baseline, _this.baseline) || other.baseline == _this.baseline)&&(identical(other.lastReportAt, _this.lastReportAt) || other.lastReportAt == _this.lastReportAt)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.readinessGrant, _this.readinessGrant) || other.readinessGrant == _this.readinessGrant));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is StoredPullRequestWatch&&(identical(other.owner, _this.owner) || other.owner == _this.owner)&&(identical(other.repo, _this.repo) || other.repo == _this.repo)&&(identical(other.number, _this.number) || other.number == _this.number)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.autoMerge, _this.autoMerge) || other.autoMerge == _this.autoMerge)&&(identical(other.autoMergeSource, _this.autoMergeSource) || other.autoMergeSource == _this.autoMergeSource)&&const DeepCollectionEquality().equals(other.requiredReviewers, _this.requiredReviewers)&&(identical(other.baseline, _this.baseline) || other.baseline == _this.baseline)&&(identical(other.lastReportAt, _this.lastReportAt) || other.lastReportAt == _this.lastReportAt)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.readinessGrant, _this.readinessGrant) || other.readinessGrant == _this.readinessGrant));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as StoredPullRequestWatch;
-  return Object.hash(runtimeType,_this.owner,_this.repo,_this.number,_this.title,_this.autoMerge,_this.autoMergeSource,_this.baseline,_this.lastReportAt,_this.status,_this.readinessGrant);
+  return Object.hash(runtimeType,_this.owner,_this.repo,_this.number,_this.title,_this.autoMerge,_this.autoMergeSource,const DeepCollectionEquality().hash(_this.requiredReviewers),_this.baseline,_this.lastReportAt,_this.status,_this.readinessGrant);
 }
 
 @override
 String toString() {
   final _this = this as StoredPullRequestWatch;
-  return 'StoredPullRequestWatch(owner: ${_this.owner}, repo: ${_this.repo}, number: ${_this.number}, title: ${_this.title}, autoMerge: ${_this.autoMerge}, autoMergeSource: ${_this.autoMergeSource}, baseline: ${_this.baseline}, lastReportAt: ${_this.lastReportAt}, status: ${_this.status}, readinessGrant: ${_this.readinessGrant})';
+  return 'StoredPullRequestWatch(owner: ${_this.owner}, repo: ${_this.repo}, number: ${_this.number}, title: ${_this.title}, autoMerge: ${_this.autoMerge}, autoMergeSource: ${_this.autoMergeSource}, requiredReviewers: ${_this.requiredReviewers}, baseline: ${_this.baseline}, lastReportAt: ${_this.lastReportAt}, status: ${_this.status}, readinessGrant: ${_this.readinessGrant})';
 }
 
 
@@ -62,7 +64,7 @@ abstract mixin class $StoredPullRequestWatchCopyWith<$Res>  {
   factory $StoredPullRequestWatchCopyWith(StoredPullRequestWatch value, $Res Function(StoredPullRequestWatch) _then) = _$StoredPullRequestWatchCopyWithImpl;
 @useResult
 $Res call({
- String owner, String repo, int number, String title, bool autoMerge,@JsonKey(defaultValue: PullRequestAutoMergeSource.unrecorded) PullRequestAutoMergeSource autoMergeSource, PullRequestBaseline baseline, DateTime lastReportAt, PullRequestWatchStatus status, PullRequestReadinessGrant? readinessGrant
+ String owner, String repo, int number, String title, bool autoMerge,@JsonKey(defaultValue: PullRequestAutoMergeSource.unrecorded) PullRequestAutoMergeSource autoMergeSource, List<String>? requiredReviewers, PullRequestBaseline baseline, DateTime lastReportAt, PullRequestWatchStatus status, PullRequestReadinessGrant? readinessGrant
 });
 
 
@@ -79,7 +81,7 @@ class _$StoredPullRequestWatchCopyWithImpl<$Res>
 
 /// Create a copy of StoredPullRequestWatch
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? owner = null,Object? repo = null,Object? number = null,Object? title = null,Object? autoMerge = null,Object? autoMergeSource = null,Object? baseline = null,Object? lastReportAt = null,Object? status = null,Object? readinessGrant = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? owner = null,Object? repo = null,Object? number = null,Object? title = null,Object? autoMerge = null,Object? autoMergeSource = null,Object? requiredReviewers = freezed,Object? baseline = null,Object? lastReportAt = null,Object? status = null,Object? readinessGrant = freezed,}) {
   return _then(StoredPullRequestWatch(
 owner: null == owner ? _self.owner : owner // ignore: cast_nullable_to_non_nullable
 as String,repo: null == repo ? _self.repo : repo // ignore: cast_nullable_to_non_nullable
@@ -87,7 +89,8 @@ as String,number: null == number ? _self.number : number // ignore: cast_nullabl
 as int,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
 as String,autoMerge: null == autoMerge ? _self.autoMerge : autoMerge // ignore: cast_nullable_to_non_nullable
 as bool,autoMergeSource: null == autoMergeSource ? _self.autoMergeSource : autoMergeSource // ignore: cast_nullable_to_non_nullable
-as PullRequestAutoMergeSource,baseline: null == baseline ? _self.baseline : baseline // ignore: cast_nullable_to_non_nullable
+as PullRequestAutoMergeSource,requiredReviewers: freezed == requiredReviewers ? _self.requiredReviewers : requiredReviewers // ignore: cast_nullable_to_non_nullable
+as List<String>?,baseline: null == baseline ? _self.baseline : baseline // ignore: cast_nullable_to_non_nullable
 as PullRequestBaseline,lastReportAt: null == lastReportAt ? _self.lastReportAt : lastReportAt // ignore: cast_nullable_to_non_nullable
 as DateTime,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as PullRequestWatchStatus,readinessGrant: freezed == readinessGrant ? _self.readinessGrant : readinessGrant // ignore: cast_nullable_to_non_nullable
@@ -133,7 +136,7 @@ $PullRequestReadinessGrantCopyWith<$Res>? get readinessGrant {
 @JsonSerializable()
 
 class _StoredPullRequestWatch implements StoredPullRequestWatch {
-  const _StoredPullRequestWatch({required this.owner, required this.repo, required this.number, required this.title, required this.autoMerge, @JsonKey(defaultValue: PullRequestAutoMergeSource.unrecorded) required this.autoMergeSource, required this.baseline, required this.lastReportAt, required this.status, required this.readinessGrant});
+  const _StoredPullRequestWatch({required this.owner, required this.repo, required this.number, required this.title, required this.autoMerge, @JsonKey(defaultValue: PullRequestAutoMergeSource.unrecorded) required this.autoMergeSource, required  List<String>? requiredReviewers, required this.baseline, required this.lastReportAt, required this.status, required this.readinessGrant}): _requiredReviewers = requiredReviewers;
   factory _StoredPullRequestWatch.fromJson(Map<String, dynamic> json) => _$StoredPullRequestWatchFromJson(json);
 
 @override final  String owner;
@@ -144,6 +147,19 @@ class _StoredPullRequestWatch implements StoredPullRequestWatch {
 @override final  bool autoMerge;
 /// Where [autoMerge] came from.
 @override@JsonKey(defaultValue: PullRequestAutoMergeSource.unrecorded) final  PullRequestAutoMergeSource autoMergeSource;
+/// This watch's own required reviewers, set with `watch_pr`; null follows
+/// the settings' default, as watches saved before the field do.
+ final  List<String>? _requiredReviewers;
+/// This watch's own required reviewers, set with `watch_pr`; null follows
+/// the settings' default, as watches saved before the field do.
+@override List<String>? get requiredReviewers {
+  final value = _requiredReviewers;
+  if (value == null) return null;
+  if (_requiredReviewers is EqualUnmodifiableListView) return _requiredReviewers;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(value);
+}
+
 /// What the last report to this session covered.
 @override final  PullRequestBaseline baseline;
 @override final  DateTime lastReportAt;
@@ -168,18 +184,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _StoredPullRequestWatch&&(identical(other.owner, owner) || other.owner == owner)&&(identical(other.repo, repo) || other.repo == repo)&&(identical(other.number, number) || other.number == number)&&(identical(other.title, title) || other.title == title)&&(identical(other.autoMerge, autoMerge) || other.autoMerge == autoMerge)&&(identical(other.autoMergeSource, autoMergeSource) || other.autoMergeSource == autoMergeSource)&&(identical(other.baseline, baseline) || other.baseline == baseline)&&(identical(other.lastReportAt, lastReportAt) || other.lastReportAt == lastReportAt)&&(identical(other.status, status) || other.status == status)&&(identical(other.readinessGrant, readinessGrant) || other.readinessGrant == readinessGrant));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _StoredPullRequestWatch&&(identical(other.owner, owner) || other.owner == owner)&&(identical(other.repo, repo) || other.repo == repo)&&(identical(other.number, number) || other.number == number)&&(identical(other.title, title) || other.title == title)&&(identical(other.autoMerge, autoMerge) || other.autoMerge == autoMerge)&&(identical(other.autoMergeSource, autoMergeSource) || other.autoMergeSource == autoMergeSource)&&const DeepCollectionEquality().equals(other.requiredReviewers, _requiredReviewers)&&(identical(other.baseline, baseline) || other.baseline == baseline)&&(identical(other.lastReportAt, lastReportAt) || other.lastReportAt == lastReportAt)&&(identical(other.status, status) || other.status == status)&&(identical(other.readinessGrant, readinessGrant) || other.readinessGrant == readinessGrant));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,owner,repo,number,title,autoMerge,autoMergeSource,baseline,lastReportAt,status,readinessGrant);
+    return Object.hash(runtimeType,owner,repo,number,title,autoMerge,autoMergeSource,const DeepCollectionEquality().hash(_requiredReviewers),baseline,lastReportAt,status,readinessGrant);
 }
 
 @override
 String toString() {
-    return 'StoredPullRequestWatch(owner: $owner, repo: $repo, number: $number, title: $title, autoMerge: $autoMerge, autoMergeSource: $autoMergeSource, baseline: $baseline, lastReportAt: $lastReportAt, status: $status, readinessGrant: $readinessGrant)';
+    return 'StoredPullRequestWatch(owner: $owner, repo: $repo, number: $number, title: $title, autoMerge: $autoMerge, autoMergeSource: $autoMergeSource, requiredReviewers: $requiredReviewers, baseline: $baseline, lastReportAt: $lastReportAt, status: $status, readinessGrant: $readinessGrant)';
 }
 
 
@@ -190,7 +206,7 @@ abstract mixin class _$StoredPullRequestWatchCopyWith<$Res> implements $StoredPu
   factory _$StoredPullRequestWatchCopyWith(_StoredPullRequestWatch value, $Res Function(_StoredPullRequestWatch) _then) = __$StoredPullRequestWatchCopyWithImpl;
 @override @useResult
 $Res call({
- String owner, String repo, int number, String title, bool autoMerge,@JsonKey(defaultValue: PullRequestAutoMergeSource.unrecorded) PullRequestAutoMergeSource autoMergeSource, PullRequestBaseline baseline, DateTime lastReportAt, PullRequestWatchStatus status, PullRequestReadinessGrant? readinessGrant
+ String owner, String repo, int number, String title, bool autoMerge,@JsonKey(defaultValue: PullRequestAutoMergeSource.unrecorded) PullRequestAutoMergeSource autoMergeSource, List<String>? requiredReviewers, PullRequestBaseline baseline, DateTime lastReportAt, PullRequestWatchStatus status, PullRequestReadinessGrant? readinessGrant
 });
 
 
@@ -207,7 +223,7 @@ class __$StoredPullRequestWatchCopyWithImpl<$Res>
 
 /// Create a copy of StoredPullRequestWatch
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? owner = null,Object? repo = null,Object? number = null,Object? title = null,Object? autoMerge = null,Object? autoMergeSource = null,Object? baseline = null,Object? lastReportAt = null,Object? status = null,Object? readinessGrant = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? owner = null,Object? repo = null,Object? number = null,Object? title = null,Object? autoMerge = null,Object? autoMergeSource = null,Object? requiredReviewers = freezed,Object? baseline = null,Object? lastReportAt = null,Object? status = null,Object? readinessGrant = freezed,}) {
   return _then(_StoredPullRequestWatch(
 owner: null == owner ? _self.owner : owner // ignore: cast_nullable_to_non_nullable
 as String,repo: null == repo ? _self.repo : repo // ignore: cast_nullable_to_non_nullable
@@ -215,7 +231,8 @@ as String,number: null == number ? _self.number : number // ignore: cast_nullabl
 as int,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
 as String,autoMerge: null == autoMerge ? _self.autoMerge : autoMerge // ignore: cast_nullable_to_non_nullable
 as bool,autoMergeSource: null == autoMergeSource ? _self.autoMergeSource : autoMergeSource // ignore: cast_nullable_to_non_nullable
-as PullRequestAutoMergeSource,baseline: null == baseline ? _self.baseline : baseline // ignore: cast_nullable_to_non_nullable
+as PullRequestAutoMergeSource,requiredReviewers: freezed == requiredReviewers ? _self._requiredReviewers : requiredReviewers // ignore: cast_nullable_to_non_nullable
+as List<String>?,baseline: null == baseline ? _self.baseline : baseline // ignore: cast_nullable_to_non_nullable
 as PullRequestBaseline,lastReportAt: null == lastReportAt ? _self.lastReportAt : lastReportAt // ignore: cast_nullable_to_non_nullable
 as DateTime,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as PullRequestWatchStatus,readinessGrant: freezed == readinessGrant ? _self.readinessGrant : readinessGrant // ignore: cast_nullable_to_non_nullable

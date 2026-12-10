@@ -8,6 +8,7 @@ final class const PullRequestConfigChange({
   required final int? ciWaitMinutes,
   required final PullRequestIdleReminderChange? idleReminder,
   required final List<String>? replyLogins,
+  required final List<String>? requiredReviewers,
 }) {
   /// Everything but the auto-merge default, which may need the user's Allow.
   PullRequestMonitorConfig settingsAppliedTo({required PullRequestMonitorConfig config}) => config.copyWith(
@@ -19,6 +20,7 @@ final class const PullRequestConfigChange({
       PullRequestIdleRemindersAfter(:final minutes) => minutes,
     },
     replyLogins: replyLogins ?? config.replyLogins,
+    requiredReviewers: requiredReviewers ?? config.requiredReviewers,
   );
 }
 

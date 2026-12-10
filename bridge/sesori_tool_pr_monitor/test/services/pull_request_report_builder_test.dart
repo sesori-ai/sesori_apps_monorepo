@@ -174,6 +174,7 @@ void main() {
         ),
       ],
       pendingReviewers: ["carol"],
+      awaitingApprovalFrom: ["sesori-bot[bot]"],
       reviewThreads: [
         thread(
           id: "thread-1",
@@ -184,6 +185,9 @@ void main() {
       labels: ["bug"],
     );
 
+    const blockers =
+        "- Automatic readiness blocked by: waiting for sesori-bot[bot] approval; 1 review thread awaits "
+        "$_prefixedReply.";
     const nextStep =
         '- Required next step: Do more work until the PR is ready, or use `mark_pr_ready(pr: "sesori/example#42")` '
         "if you believe nothing else is required. Local agent replies count only when they begin with "
@@ -201,7 +205,7 @@ void main() {
         "- [comment:issue] 0 total (0 new since last flush)",
         '- Ready: NO — label "agent-ready" is absent.',
         _autoMergeOffLine,
-        "- Automatic readiness blocked by: 1 review thread awaits $_prefixedReply.",
+        blockers,
         nextStep,
         "- Labels: bug",
       ].join("\n"),

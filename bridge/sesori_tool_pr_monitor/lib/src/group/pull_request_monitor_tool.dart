@@ -47,6 +47,15 @@ enum PullRequestMonitorTool({
               "this session already watches, it changes that watch as set_pr_auto_merge does. Every report shows "
               "the auto-merge in effect and where it came from.",
         },
+        "required_reviewers": {
+          "type": "array",
+          "items": {"type": "string"},
+          "description":
+              "Only when the user asked for this PR: GitHub logins whose approval of the PR's head commit "
+              "automatic readiness waits for, replacing the default from configure_pr_monitor; a GitHub App is "
+              "name[bot]. On a PR this session already watches, it replaces that watch's list. Leave it out, or "
+              "send an empty list, for the default.",
+        },
       },
       "required": ["pr"],
       "additionalProperties": false,
@@ -146,9 +155,10 @@ enum PullRequestMonitorTool({
     readOnly: false,
     description:
         "Change the PR monitor's settings on this computer, only when the user asks: whether PRs watched without "
-        "choosing auto_merge get auto-merge, for every repository or one, the report timings, and which accounts' "
-        "prefixed replies count as answers. Timings and reply logins apply to every watch from its next poll; the "
-        "auto-merge default applies to watches started afterwards. Turning "
+        "choosing auto_merge get auto-merge, for every repository or one, the report timings, which accounts' "
+        "prefixed replies count as answers, and whose approval of the head commit readiness waits for. Timings, "
+        "reply logins and required reviewers apply to every watch from its next poll; the auto-merge default "
+        "applies to watches started afterwards. Turning "
         "auto-merge on by default asks the user to allow it, and the result says whether it waits for their "
         "answer. pr_watch_status shows the current settings.",
     inputSchema: {
@@ -192,6 +202,14 @@ enum PullRequestMonitorTool({
               "GitHub logins whose replies starting with [Sesori reply] count as answers, besides the local "
               "account; a GitHub App is name[bot]. Replaces the list; an empty list leaves it unchanged. "
               "Default: sesori-bot[bot].",
+        },
+        "required_reviewers": {
+          "type": "array",
+          "items": {"type": "string"},
+          "description":
+              "GitHub logins whose approval of the PR's head commit automatic readiness waits for, unless a watch "
+              "set its own with watch_pr; a new push needs a new approval. A GitHub App is name[bot]. Replaces "
+              "the list; an empty list leaves it unchanged. Default: sesori-bot[bot].",
         },
       },
       "additionalProperties": false,
