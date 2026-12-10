@@ -9,7 +9,7 @@ import "desktop_session_signals.dart";
 typedef DesktopBreadcrumb = ({String label, VoidCallback onPressed});
 
 /// The one toolbar anatomy of a desktop page: what the page is on the left,
-/// what it can do on the right, over a hairline. Every page starts its content
+/// what it can do on the right, over the page's scroll-edge fade. Every page starts its content
 /// at the same left edge; a pushed page goes back with Cmd/Ctrl+[, not a
 /// toolbar arrow.
 ///
@@ -171,7 +171,8 @@ class const DesktopPageToolbar({
 }
 
 /// The band of a desktop page's toolbar around a page's own [child], for a
-/// page whose title is a control rather than text.
+/// page whose title is a control rather than text. It is transparent: its page
+/// lays it over the content with a [PregoTopBarOverlay].
 class const DesktopToolbarBand({super.key, required final Widget child}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
@@ -179,10 +180,6 @@ class const DesktopToolbarBand({super.key, required final Widget child}) extends
     constraints: const BoxConstraints(minHeight: DesktopPageToolbar.height),
     // Its content's middle is the title line, one point above the bar's.
     padding: const EdgeInsetsDirectional.fromSTEB(PregoSpacing.xl, 0, PregoSpacing.xl, 2),
-    decoration: BoxDecoration(
-      color: Theme.of(context).scaffoldBackgroundColor,
-      border: Border(bottom: BorderSide(color: context.prego.colors.borderSecondary)),
-    ),
     // The band is the window's drag area: a drag on its title or breadcrumb
     // moves the window rather than selecting the text.
     child: SelectionContainer.disabled(

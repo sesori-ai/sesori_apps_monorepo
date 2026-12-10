@@ -862,39 +862,46 @@ class _SessionDetailBodyState() extends State<SessionDetailBody> with SingleTick
       _ => const <PregoMenuEntry>[],
     };
     if (pageChrome != null) {
-      final hostInset = MediaQuery.paddingOf(context).top;
       return _PageFocus(
         child: Scaffold(
-          body: Column(
-            children: [
-              pageChrome.headerBuilder(
-                context: context,
-                title: title,
-                isBusy: isBusy,
-                session: session,
-                onShowPrompts: openPrompts,
-              ),
-              // What the host lays over the page's top, such as Sesori's header
-              // on a phone, insets the banner when there is one, otherwise the
-              // transcript, which then scrolls under it.
-              if (banner != null)
-                Padding(
-                  padding: EdgeInsets.only(top: hostInset),
-                  child: banner,
-                ),
-              // The header sits above the transcript. Clipped, so a pinned prompt
-              // pushed out over the top edge, and its halo, slide under the header
-              // as they slide under the phone's glass bar, instead of painting over it.
-              Expanded(
-                child: ClipRect(
-                  child: PregoTopBarInsetScope(
-                    baseInset: banner == null ? hostInset : 0,
-                    bannerHeight: const AlwaysStoppedAnimation<double>(0),
-                    child: content,
-                  ),
-                ),
-              ),
-            ],
+          // The transcript scrolls under the header, which fades it out there.
+          body: PregoTopBarOverlay(
+            fadeColor: Theme.of(context).scaffoldBackgroundColor,
+            bar: pageChrome.headerBuilder(
+              context: context,
+              title: title,
+              isBusy: isBusy,
+              session: session,
+              onShowPrompts: openPrompts,
+            ),
+            child: Builder(
+              builder: (context) {
+                // The header's height, or what the host lays over the page's top,
+                // such as Sesori's header on a phone: it insets the banner when
+                // there is one, otherwise the transcript, which then scrolls under it.
+                final topInset = MediaQuery.paddingOf(context).top;
+                return Column(
+                  children: [
+                    if (banner != null)
+                      Padding(
+                        padding: EdgeInsets.only(top: topInset),
+                        child: banner,
+                      ),
+                    // Clipped, so a pinned prompt pushed out over the top edge, and
+                    // its halo, slide under the header instead of painting over it.
+                    Expanded(
+                      child: ClipRect(
+                        child: PregoTopBarInsetScope(
+                          baseInset: banner == null ? topInset : 0,
+                          bannerHeight: const AlwaysStoppedAnimation<double>(0),
+                          child: content,
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
           ),
         ),
       );

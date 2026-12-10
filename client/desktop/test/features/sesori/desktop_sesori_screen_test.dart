@@ -176,51 +176,54 @@ void main() {
                       // Stands in for a talk with SEO in the chat.
                       return SizedBox.expand(
                         key: const Key("orchestrator-chat"),
-                        child: Align(
-                          alignment: Alignment.topLeft,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              TextButton(
-                                key: const Key("talk-with-seo"),
-                                onPressed: () => SesoriAgentLinks.maybeOf(
-                                  context,
-                                )?.openAgentMessages(agentId: "seo", agentName: "SEO"),
-                                child: const Text("Talk with SEO"),
-                              ),
-                              // Stands in for a card about the user's question on a To-do.
-                              TextButton(
-                                key: const Key("asked-about-dns"),
-                                onPressed: () => SesoriChatActions.maybeOf(context)?.openTodo(todoId: "dns"),
-                                child: const Text("You asked about DNS"),
-                              ),
-                              // Stands in for a refine card whose To-do the lists no longer hold.
-                              TextButton(
-                                key: const Key("asked-about-gone"),
-                                onPressed: () => SesoriChatActions.maybeOf(context)?.openTodo(todoId: "gone"),
-                                child: const Text("You asked about a gone To-do"),
-                              ),
-                              // Stand in for answers cards that name only To-dos.
-                              for (final todoIds in [
-                                ["dns"],
-                                ["mx"],
-                                ["gone"],
-                                ["dns", "mx"],
-                              ])
+                        // The real chat insets itself below the overlaid toolbar.
+                        child: SafeArea(
+                          child: Align(
+                            alignment: Alignment.topLeft,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
                                 TextButton(
-                                  key: Key("settled-${todoIds.join("-")}"),
-                                  onPressed: () =>
-                                      SesoriChatActions.maybeOf(context)?.openSettledTodos(todoIds: todoIds),
-                                  child: Text("You settled ${todoIds.join(", ")}"),
+                                  key: const Key("talk-with-seo"),
+                                  onPressed: () => SesoriAgentLinks.maybeOf(
+                                    context,
+                                  )?.openAgentMessages(agentId: "seo", agentName: "SEO"),
+                                  child: const Text("Talk with SEO"),
                                 ),
-                              // Stands in for an answers card whose page the Answered list no longer holds.
-                              TextButton(
-                                key: const Key("answered-gone"),
-                                onPressed: () =>
-                                    SesoriChatActions.maybeOf(context)?.openAnsweredPages(pageIds: ["gone"]),
-                                child: const Text("You answered a gone page"),
-                              ),
-                            ],
+                                // Stands in for a card about the user's question on a To-do.
+                                TextButton(
+                                  key: const Key("asked-about-dns"),
+                                  onPressed: () => SesoriChatActions.maybeOf(context)?.openTodo(todoId: "dns"),
+                                  child: const Text("You asked about DNS"),
+                                ),
+                                // Stands in for a refine card whose To-do the lists no longer hold.
+                                TextButton(
+                                  key: const Key("asked-about-gone"),
+                                  onPressed: () => SesoriChatActions.maybeOf(context)?.openTodo(todoId: "gone"),
+                                  child: const Text("You asked about a gone To-do"),
+                                ),
+                                // Stand in for answers cards that name only To-dos.
+                                for (final todoIds in [
+                                  ["dns"],
+                                  ["mx"],
+                                  ["gone"],
+                                  ["dns", "mx"],
+                                ])
+                                  TextButton(
+                                    key: Key("settled-${todoIds.join("-")}"),
+                                    onPressed: () =>
+                                        SesoriChatActions.maybeOf(context)?.openSettledTodos(todoIds: todoIds),
+                                    child: Text("You settled ${todoIds.join(", ")}"),
+                                  ),
+                                // Stands in for an answers card whose page the Answered list no longer holds.
+                                TextButton(
+                                  key: const Key("answered-gone"),
+                                  onPressed: () =>
+                                      SesoriChatActions.maybeOf(context)?.openAnsweredPages(pageIds: ["gone"]),
+                                  child: const Text("You answered a gone page"),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       );

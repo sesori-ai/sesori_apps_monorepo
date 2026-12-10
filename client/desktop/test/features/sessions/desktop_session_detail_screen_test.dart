@@ -647,17 +647,17 @@ void main() {
       expect(find.descendant(of: find.byType(ReadOnlyAgentModelPills), matching: find.byType(InkWell)), findsNothing);
     });
 
-    testWidgets("sits above a transcript column centred wider than its own", (tester) async {
+    testWidgets("lies over a transcript column centred wider than its own", (tester) async {
       await pumpPage(tester, session: _session);
 
       final toolbar = tester.getRect(find.byType(DesktopPageToolbar));
       final list = tester.widget<SessionDetailMessageList>(find.byType(SessionDetailMessageList));
-      expect(tester.getRect(find.byType(SessionDetailLoadedView)).top, toolbar.bottom);
-      // A pinned prompt pushed out over the transcript's top edge slides under
-      // the toolbar rather than painting over it.
-      final clip = find.ancestor(of: find.byType(SessionDetailLoadedView), matching: find.byType(ClipRect)).first;
-      expect(tester.getRect(clip).top, toolbar.bottom);
-      expect(list.topInset, 0);
+      // The transcript scrolls under the toolbar, starting below it.
+      expect(toolbar.top, 0);
+      expect(tester.getRect(find.byType(SessionDetailLoadedView)).top, 0);
+      expect(list.topInset, toolbar.bottom);
+      // The toolbar's scroll-edge fade lies between them.
+      expect(tester.getRect(find.byType(PregoTopBarFade)), toolbar);
       // The transcript reads in its own, wider column; the composer keeps the
       // narrower one, both centred in the same pane.
       expect(list.horizontalInset, (1400 - desktopTranscriptWidth) / 2);

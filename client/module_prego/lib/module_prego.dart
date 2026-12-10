@@ -37,6 +37,7 @@ export 'components/navigation/prego_sliver_refresh_control.dart';
 export 'components/navigation/prego_top_bar_fade.dart';
 export 'components/navigation/prego_top_bar_inset.dart'
     show PregoTopBarInsetBuilder, PregoTopBarInsetScope, pregoTopBarGeometryOf;
+export 'components/navigation/prego_top_bar_overlay.dart';
 export 'components/navigation/prego_top_navigation.dart';
 export 'components/navigation/prego_top_navigation_sheets.dart';
 export 'components/prego_ellipsis_text.dart';

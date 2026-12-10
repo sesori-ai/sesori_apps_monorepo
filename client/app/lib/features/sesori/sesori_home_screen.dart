@@ -312,7 +312,6 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
 
   /// The header's rendered height with the status bar and any banner, which
   /// the tabs scroll behind.
-  double _headerHeight = 0;
 
   @override
   void initState() {
@@ -411,13 +410,24 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
     showGone: () => showSesoriTodoGone(context: context),
   );
 
+  /// The tabs run under the floating tab bar, so they treat it as their
+  /// bottom safe area. The keyboard covers the bar; like the system's own
+  /// safe area, the padding shrinks as the keyboard grows, so the composer
+  /// rises smoothly instead of dropping by the bar's height first.
+  static MediaQueryData _tabsMedia({required MediaQueryData media}) {
+    final barViewPadding = math.max(media.viewPadding.bottom, SesoriTabBar.extentOf(media: media));
+    return media.copyWith(
+      padding: media.padding.copyWith(bottom: math.max(0, barViewPadding - media.viewInsets.bottom)),
+      viewPadding: media.viewPadding.copyWith(bottom: barViewPadding),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
     final profile = widget.profile;
     final counts = widget.counts;
     final orchestrator = profile.orchestrator;
-    final media = MediaQuery.of(context);
     // The PRs tab shows once the profile has pull requests. While it is
     // selected it stays, saying so when the last one ends, rather than
     // moving the user to another tab; it goes once they leave it, or as
@@ -426,177 +436,137 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
         context.select<SesoriPullRequestsCubit, bool>((cubit) => cubit.state.showsTab) ||
         _tab == SesoriTab.pullRequests;
     final tab = _tab;
-    // The tabs run under the floating tab bar, so they treat it as their
-    // bottom safe area. The keyboard covers the bar; like the system's own
-    // safe area, the padding shrinks as the keyboard grows, so the composer
-    // rises smoothly instead of dropping by the bar's height first. They
-    // scroll behind the header too, so it is their top safe area.
-    final barViewPadding = math.max(media.viewPadding.bottom, SesoriTabBar.extentOf(media: media));
-    final tabsMedia = media.copyWith(
-      padding: media.padding.copyWith(
-        top: _headerHeight,
-        bottom: math.max(0, barViewPadding - media.viewInsets.bottom),
-      ),
-      viewPadding: media.viewPadding.copyWith(top: _headerHeight, bottom: barViewPadding),
-    );
     return BlocListener<SesoriPullRequestsCubit, SesoriPullRequestsState>(
       listener: (_, state) => _onPullRequests(state: state),
-      child: Stack(
-        children: [
-          Positioned.fill(
-            // The header is measured after its first frame; until then the tabs
-            // stay hidden and inert rather than show under it and jump down.
-            child: Visibility(
-              visible: _headerHeight > 0,
-              maintainState: true,
-              maintainAnimation: true,
-              maintainSize: true,
-              child: MediaQuery(
-                data: tabsMedia,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    _TabPage(
-                      isSelected: tab == SesoriTab.chat,
-                      child: SessionDetailRouteVisibility(
-                        isVisible: tab == SesoriTab.chat,
-                        // A profile switch cross-fades to the other chat
-                        // rather than cutting to it.
-                        child: AnimatedSwitcher(
-                          duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 220),
-                          switchInCurve: Curves.easeOut,
-                          switchOutCurve: Curves.easeIn,
-                          layoutBuilder: (current, previous) =>
-                              Stack(fit: StackFit.expand, children: [...previous, ?current]),
-                          // The chat fading out takes no taps, says nothing
-                          // to screen readers and no longer counts as seen.
-                          transitionBuilder: (child, animation) => FadeTransition(
-                            opacity: animation,
-                            child: AnimatedBuilder(
-                              animation: animation,
-                              builder: (context, _) {
-                                final leaving = animation.status == AnimationStatus.reverse;
-                                return IgnorePointer(
-                                  ignoring: leaving,
-                                  child: ExcludeSemantics(
-                                    excluding: leaving,
-                                    child: SessionDetailRouteVisibility(
-                                      isVisible: !leaving && tab == SesoriTab.chat,
-                                      child: child,
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
-                          ),
-                          child: orchestrator == null
-                              ? SesoriStatusView(
-                                  key: ValueKey("restarting-${profile.id}"),
-                                  leading: const PregoActivityIndicator(color: null),
-                                  title: loc.sesoriRestartingTitle,
-                                  body: loc.sesoriRestartingBody,
-                                  actions: const [],
-                                )
-                              : KeyedSubtree(
-                                  key: ValueKey(orchestrator.sessionId),
-                                  child: SesoriChatActions(
-                                    openAnsweredPages: _openAnswered,
-                                    openTodo: _openTodoById,
-                                    openSettledTodos: _openSettledTodos,
-                                    undoSkillShare: context.read<SesoriHomeCubit>().undoSkillShare,
-                                    // Focusing would raise the keyboard over the chat.
-                                    composerTakesKeyboard: false,
-                                    child: widget.chatBuilder(
-                                      projectId: orchestrator.projectId,
-                                      sessionId: orchestrator.sessionId,
-                                    ),
-                                  ),
-                                ),
-                        ),
-                      ),
-                    ),
-                    _TabPage(
-                      isSelected: tab == SesoriTab.questions,
-                      child: SesoriQuestionsView(
-                        onOpenPage: _openPage,
-                        openExternalLink: openExternalLink,
-                        showsHeading: true,
-                      ),
-                    ),
-                    _TabPage(
-                      isSelected: tab == SesoriTab.todos,
-                      child: SesoriTodosView(onOpenTodo: _openTodo, showsHeading: true),
-                    ),
-                    _TabPage(
-                      isSelected: tab == SesoriTab.pullRequests,
-                      child: const SesoriPullRequestsView(openExternalLink: openExternalLink),
-                    ),
-                  ],
+      child: PregoTopBarOverlay(
+        fadeColor: context.prego.colors.bgSurface1,
+        bar: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SesoriHomeHeader(
+              profileName: profile.name,
+              othersWaiting: context.select<ProfileSwitcherCubit, bool>((cubit) => cubit.state.othersWaiting),
+              onProfiles: () => unawaited(
+                showSesoriProfileSheet(
+                  context: context,
+                  cubit: context.read<ProfileSwitcherCubit>(),
+                  onNewProfile: () {
+                    if (context.mounted) unawaited(context.pushRoute(const AppRoute.sesoriNewProfile()));
+                  },
                 ),
               ),
+              onAgents: () => unawaited(_openAgents()),
+              onCalendar: () => unawaited(context.pushRoute(const AppRoute.sesoriCalendar())),
+              onSwitchComputer: widget.onSwitchComputer,
+              onManageComputers: widget.onManageComputers,
+              onSettings: () => unawaited(_openSettings()),
             ),
-          ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: SesoriTabBar(
-              selected: tab,
-              counts: counts,
-              showsPullRequests: showsPullRequests,
-              onSelect: (tab) => _select(tab: tab),
-            ),
-          ),
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: PregoTopBarFade(color: context.prego.colors.bgSurface1, height: _headerHeight),
-          ),
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: PregoSizeObserver(
-              onSizeChanged: (size) {
-                if (mounted) setState(() => _headerHeight = size.height);
-              },
-              // The tabs scroll behind it, so a tap between its controls must
-              // not reach them, and its own surface keeps the title's press
-              // highlight above them.
-              child: Listener(
-                behavior: HitTestBehavior.opaque,
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
+            const _AnimatedBanner(),
+          ],
+        ),
+        // The tabs scroll behind the header, which gives them their top safe area.
+        child: Builder(
+          builder: (context) => Stack(
+            children: [
+              Positioned.fill(
+                child: MediaQuery(
+                  data: _tabsMedia(media: MediaQuery.of(context)),
+                  child: Stack(
+                    fit: StackFit.expand,
                     children: [
-                      SesoriHomeHeader(
-                        profileName: profile.name,
-                        othersWaiting: context.select<ProfileSwitcherCubit, bool>((cubit) => cubit.state.othersWaiting),
-                        onProfiles: () => unawaited(
-                          showSesoriProfileSheet(
-                            context: context,
-                            cubit: context.read<ProfileSwitcherCubit>(),
-                            onNewProfile: () {
-                              if (context.mounted) unawaited(context.pushRoute(const AppRoute.sesoriNewProfile()));
-                            },
+                      _TabPage(
+                        isSelected: tab == SesoriTab.chat,
+                        child: SessionDetailRouteVisibility(
+                          isVisible: tab == SesoriTab.chat,
+                          // A profile switch cross-fades to the other chat
+                          // rather than cutting to it.
+                          child: AnimatedSwitcher(
+                            duration: context.isReducedMotion ? Duration.zero : const Duration(milliseconds: 220),
+                            switchInCurve: Curves.easeOut,
+                            switchOutCurve: Curves.easeIn,
+                            layoutBuilder: (current, previous) =>
+                                Stack(fit: StackFit.expand, children: [...previous, ?current]),
+                            // The chat fading out takes no taps, says nothing
+                            // to screen readers and no longer counts as seen.
+                            transitionBuilder: (child, animation) => FadeTransition(
+                              opacity: animation,
+                              child: AnimatedBuilder(
+                                animation: animation,
+                                builder: (context, _) {
+                                  final leaving = animation.status == AnimationStatus.reverse;
+                                  return IgnorePointer(
+                                    ignoring: leaving,
+                                    child: ExcludeSemantics(
+                                      excluding: leaving,
+                                      child: SessionDetailRouteVisibility(
+                                        isVisible: !leaving && tab == SesoriTab.chat,
+                                        child: child,
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                            child: orchestrator == null
+                                ? SesoriStatusView(
+                                    key: ValueKey("restarting-${profile.id}"),
+                                    leading: const PregoActivityIndicator(color: null),
+                                    title: loc.sesoriRestartingTitle,
+                                    body: loc.sesoriRestartingBody,
+                                    actions: const [],
+                                  )
+                                : KeyedSubtree(
+                                    key: ValueKey(orchestrator.sessionId),
+                                    child: SesoriChatActions(
+                                      openAnsweredPages: _openAnswered,
+                                      openTodo: _openTodoById,
+                                      openSettledTodos: _openSettledTodos,
+                                      undoSkillShare: context.read<SesoriHomeCubit>().undoSkillShare,
+                                      // Focusing would raise the keyboard over the chat.
+                                      composerTakesKeyboard: false,
+                                      child: widget.chatBuilder(
+                                        projectId: orchestrator.projectId,
+                                        sessionId: orchestrator.sessionId,
+                                      ),
+                                    ),
+                                  ),
                           ),
                         ),
-                        onAgents: () => unawaited(_openAgents()),
-                        onCalendar: () => unawaited(context.pushRoute(const AppRoute.sesoriCalendar())),
-                        onSwitchComputer: widget.onSwitchComputer,
-                        onManageComputers: widget.onManageComputers,
-                        onSettings: () => unawaited(_openSettings()),
                       ),
-                      const _AnimatedBanner(),
+                      _TabPage(
+                        isSelected: tab == SesoriTab.questions,
+                        child: SesoriQuestionsView(
+                          onOpenPage: _openPage,
+                          openExternalLink: openExternalLink,
+                          showsHeading: true,
+                        ),
+                      ),
+                      _TabPage(
+                        isSelected: tab == SesoriTab.todos,
+                        child: SesoriTodosView(onOpenTodo: _openTodo, showsHeading: true),
+                      ),
+                      _TabPage(
+                        isSelected: tab == SesoriTab.pullRequests,
+                        child: const SesoriPullRequestsView(openExternalLink: openExternalLink),
+                      ),
                     ],
                   ),
                 ),
               ),
-            ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: SesoriTabBar(
+                  selected: tab,
+                  counts: counts,
+                  showsPullRequests: showsPullRequests,
+                  onSelect: (tab) => _select(tab: tab),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
