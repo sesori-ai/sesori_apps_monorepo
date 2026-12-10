@@ -61,7 +61,8 @@ class const DesktopDisconnectedPane({
     ),
   );
 
-  /// A status page under the file-access card, as the composer's page has it.
+  /// A status page under the file-access card, which the connected page docks
+  /// under the chat instead.
   static Widget _statusPage({required Key key, required Widget status}) => CustomScrollView(
     key: key,
     slivers: [

@@ -170,6 +170,23 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets("the local-access card sits one gap below the pane's top, which already clears the toolbar", (
+    tester,
+  ) async {
+    whenListen(
+      fileAccess,
+      const Stream<FileAccessState>.empty(),
+      initialState: const FileAccessState(status: FileAccessStatus.denied, dismissed: false),
+    );
+    await pumpPane(tester: tester);
+
+    expect(
+      tester.getTopLeft(find.byKey(const Key("desktop-file-access-card"))).dy -
+          tester.getTopLeft(find.byType(DesktopDisconnectedPane)).dy,
+      PregoSpacing.xl,
+    );
+  });
+
   testWidgets("never-registered recovery offers supervised Start without CLI guidance", (tester) async {
     await pumpPane(tester: tester);
 

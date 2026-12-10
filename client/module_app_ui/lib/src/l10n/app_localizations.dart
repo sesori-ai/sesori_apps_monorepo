@@ -7885,7 +7885,7 @@ abstract class AppLocalizations {
   /// No description provided for @sesoriConnectingBody.
   ///
   /// In en, this message translates to:
-  /// **'Sesori opens once your computer is connected. Not set up yet? Open sessions to connect it.'**
+  /// **'Sesori opens once your computer is connected. If it can\'t connect, this page shows how to set it up or bring it back.'**
   String get sesoriConnectingBody;
 
   /// No description provided for @sesoriUpdateTitle.

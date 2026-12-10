@@ -20,6 +20,7 @@ import "../../core/widgets/desktop_page_toolbar.dart";
 import "../../core/widgets/desktop_panel_resize_handle.dart";
 import "../../core/widgets/desktop_title_line.dart";
 import "desktop_disconnected_pane.dart";
+import "desktop_file_access_card.dart";
 import "desktop_sesori_side_panel.dart";
 
 /// Builds Sesori's chat with a profile's orchestrator session; the router
@@ -272,6 +273,9 @@ class const DesktopSesoriView({
                     child: body,
                   ),
                 ),
+                // Docked under the page rather than over it, so it never covers
+                // the composer. The lost-bridge pane shows its own.
+                if (!isDisconnected) const DesktopFileAccessCard(),
               ],
             ),
           );
