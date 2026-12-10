@@ -13,6 +13,12 @@ _StoredPullRequestWatch _$StoredPullRequestWatchFromJson(Map json) =>
       number: (json['number'] as num).toInt(),
       title: json['title'] as String,
       autoMerge: json['autoMerge'] as bool,
+      autoMergeSource:
+          $enumDecodeNullable(
+            _$PullRequestAutoMergeSourceEnumMap,
+            json['autoMergeSource'],
+          ) ??
+          PullRequestAutoMergeSource.unrecorded,
       baseline: PullRequestBaseline.fromJson(
         Map<String, dynamic>.from(json['baseline'] as Map),
       ),
@@ -35,8 +41,18 @@ Map<String, dynamic> _$StoredPullRequestWatchToJson(
   'number': instance.number,
   'title': instance.title,
   'autoMerge': instance.autoMerge,
+  'autoMergeSource':
+      _$PullRequestAutoMergeSourceEnumMap[instance.autoMergeSource]!,
   'baseline': instance.baseline.toJson(),
   'lastReportAt': instance.lastReportAt.toIso8601String(),
   'status': instance.status.toJson(),
   'readinessGrant': ?instance.readinessGrant?.toJson(),
+};
+
+const _$PullRequestAutoMergeSourceEnumMap = {
+  PullRequestAutoMergeSource.requested: 'requested',
+  PullRequestAutoMergeSource.repositorySetting: 'repositorySetting',
+  PullRequestAutoMergeSource.defaultSetting: 'defaultSetting',
+  PullRequestAutoMergeSource.appSwitch: 'appSwitch',
+  PullRequestAutoMergeSource.unrecorded: 'unrecorded',
 };

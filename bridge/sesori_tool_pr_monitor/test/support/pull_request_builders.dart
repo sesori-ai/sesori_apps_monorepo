@@ -1,5 +1,7 @@
 import "package:sesori_tool_pr_monitor/src/models/pull_request_target.dart";
+import "package:sesori_tool_pr_monitor/src/repositories/models/pull_request_auto_merge_source.dart";
 import "package:sesori_tool_pr_monitor/src/repositories/models/pull_request_snapshot.dart";
+import "package:sesori_tool_pr_monitor/src/services/models/pull_request_effective_auto_merge.dart";
 import "package:sesori_tool_pr_monitor/src/services/pull_request_activity_calculator.dart";
 import "package:sesori_tool_pr_monitor/src/services/pull_request_feedback_builder.dart";
 import "package:sesori_tool_pr_monitor/src/services/pull_request_readiness_calculator.dart";
@@ -13,6 +15,17 @@ const PullRequestActivityCalculator activity = PullRequestActivityCalculator();
 const PullRequestReadinessCalculator readiness = PullRequestReadinessCalculator(activity: activity);
 const PullRequestReportBuilder reports = PullRequestReportBuilder(activity: activity, readiness: readiness);
 const PullRequestFeedbackBuilder feedback = PullRequestFeedbackBuilder(readiness: readiness);
+
+const PullRequestEffectiveAutoMerge autoMergeOff = PullRequestEffectiveAutoMerge(
+  enabled: false,
+  source: PullRequestAutoMergeSource.defaultSetting,
+  fromOtherWatch: false,
+);
+const PullRequestEffectiveAutoMerge autoMergeOn = PullRequestEffectiveAutoMerge(
+  enabled: true,
+  source: PullRequestAutoMergeSource.requested,
+  fromOtherWatch: false,
+);
 
 /// An open, mergeable PR with no CI, reviews, comments or labels.
 const PullRequestSnapshot emptySnapshot = PullRequestSnapshot(

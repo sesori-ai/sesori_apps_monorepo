@@ -134,8 +134,18 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
   with an Allow card, unless that session approves everything. The call's timings and narrowing changes apply at once.
   Its root session hears the answer through a notice. If the auto-merge settings changed while the card was open, an
   Allow applies nothing and says so.
-  `watch_pr` without `auto_merge` takes the repository override, else the default; watches already running keep
-  their choice, while new timings and reply logins apply to them from their next poll.
+  `watch_pr` without `auto_merge` takes the repository override, else the default, whatever the case or form
+  (`owner/repo#N` or URL) of the PR reference; `auto_merge: false` turns it off whatever the settings say. Watches
+  already running keep their choice, while new timings and reply logins apply to them from their next poll.
+- `watch_pr` with `auto_merge` on a PR the session already watches changes that watch as `set_pr_auto_merge` does
+  (turning it on may ask for an Allow), and answers with the outcome and the watch's status line. Without
+  `auto_merge` it only says the PR is already watched.
+- Each watch stores where its auto-merge came from: an agent's choice (`watch_pr` with `auto_merge` or
+  `set_pr_auto_merge`), the repository's setting, the default setting, or the user's app switch. Every report, idle
+  reminder and stop notice has an `Auto-merge: ENABLED (source: …)` or `Auto-merge: OFF (source: …)` line, and
+  `pr_watch_status` and the `watch_pr` result show `auto-merge: on|off (source: …)`. When this session's watch is off
+  but another session's watch of the PR turns it on, the source names that other watch. Watches saved before sources
+  were recorded show "not recorded for this watch".
 - `reply_on_pr` adds the `[Sesori reply]` prefix once, and a thread reply goes to that thread. A prefixed reply makes
   its thread or comment count as answered when it comes from the local `gh` account or a reply login; matching
   takes both the REST `name[bot]` and the GraphQL `name` form of an app's login. An unprefixed comment from a reply
@@ -273,6 +283,9 @@ stand. Use only scratch repositories and fixture text.
 - Auto-merge turns on by default anywhere without the calling session's Allow outside Approve everything, an Allow
   applies after the auto-merge settings changed under its card, or a settings change alters an existing watch's
   auto-merge.
+- A new watch without `auto_merge` in a repository whose own setting is off gets auto-merge from the default, for any
+  case or URL form of the PR reference; `watch_pr` with `auto_merge` on an existing watch neither applies nor reports
+  it; or a report, idle reminder, stop notice or status line lacks the effective auto-merge and its source.
 - A failed label change hands off the PR, a resolution-only change withdraws readiness, or an idle reminder fires
   while a report waits, soon after a report, for a ready PR without auto-merge, or with reminders off.
 - An open watch outlives its archived or deleted session, or a merged PR stays Merges automatically while its report

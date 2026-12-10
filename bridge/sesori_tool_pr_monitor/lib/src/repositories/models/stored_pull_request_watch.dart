@@ -1,6 +1,7 @@
 import "package:freezed_annotation/freezed_annotation.dart";
 import "package:sesori_shared/sesori_shared.dart";
 
+import "pull_request_auto_merge_source.dart";
 import "pull_request_baseline.dart";
 import "pull_request_readiness_grant.dart";
 
@@ -18,6 +19,11 @@ sealed class StoredPullRequestWatch with _$StoredPullRequestWatch {
     /// The PR's title at the last report, for lists.
     required String title,
     required bool autoMerge,
+
+    /// Where [autoMerge] came from.
+    // COMPATIBILITY 2026-12-10 (v2.0.0): watches saved before this field lack it.
+    // Remove the JSON default once every saved watch has been rewritten with the field.
+    @JsonKey(defaultValue: PullRequestAutoMergeSource.unrecorded) required PullRequestAutoMergeSource autoMergeSource,
 
     /// What the last report to this session covered.
     required PullRequestBaseline baseline,

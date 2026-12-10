@@ -18,6 +18,11 @@ class FakeSnapshots() implements PullRequestSnapshotRepository {
 
   void enqueue(Object snapshotOrError) => _next.add(snapshotOrError);
 
+  /// Drops what is queued, so [snapshotOrError] is the next answer.
+  void replaceQueued(Object snapshotOrError) => _next
+    ..clear()
+    ..add(snapshotOrError);
+
   @override
   Future<PullRequestSnapshot> fetchSnapshot({
     required PullRequestTarget target,

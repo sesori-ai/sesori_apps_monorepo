@@ -11,12 +11,15 @@ String report({required PullRequestSnapshot snapshot, required PullRequestSnapsh
   snapshot: snapshot,
   baseline: baseline == null ? null : activity.baselineOf(snapshot: baseline),
   forcedHoldMinutes: null,
-  autoMergeEnabled: false,
+  autoMerge: autoMergeOff,
   readinessFailure: null,
   mergeAttempt: null,
   retargetedFrom: null,
   opening: PullRequestReportOpening.ongoing,
 );
+
+const _autoMergeOffLine =
+    "- Auto-merge: OFF (source: the PR monitor's default setting) — readiness hands the PR to a human, who merges it.";
 
 const _prefixedReply = "a prefixed reply from the local GitHub account or a configured reply login";
 
@@ -197,6 +200,7 @@ void main() {
         "- [comment:inline] 1 unresolved thread; 0 threads received new relevant comments since last flush",
         "- [comment:issue] 0 total (0 new since last flush)",
         '- Ready: NO — label "agent-ready" is absent.',
+        _autoMergeOffLine,
         "- Automatic readiness blocked by: 1 review thread awaits $_prefixedReply.",
         nextStep,
         "- Labels: bug",
@@ -211,7 +215,7 @@ void main() {
           snapshot: emptySnapshot.copyWith(checks: checks),
           baseline: null,
           forcedHoldMinutes: forcedHoldMinutes,
-          autoMergeEnabled: false,
+          autoMerge: autoMergeOff,
           readinessFailure: null,
           mergeAttempt: null,
           retargetedFrom: null,
@@ -308,7 +312,7 @@ void main() {
       snapshot: emptySnapshot,
       baseline: null,
       forcedHoldMinutes: null,
-      autoMergeEnabled: true,
+      autoMerge: autoMergeOn,
       readinessFailure: PullRequestReadinessRetry(ready: true, baseline: emptySnapshot, cause: Exception("boom")),
       mergeAttempt: const PullRequestMergeAttempt(headSha: "abc", outcome: PullRequestMerged(labelError: null)),
       retargetedFrom: null,
@@ -327,8 +331,9 @@ void main() {
     expect(
       text,
       contains(
-        "- Auto-merge: ENABLED — readiness (automatic or mark_pr_ready) makes one squash-merge attempt, as the user "
-        "wants; never hold mark_pr_ready back to wait for a human.",
+        "- Auto-merge: ENABLED (source: set by an agent with watch_pr or set_pr_auto_merge) — readiness (automatic or "
+        "mark_pr_ready) makes one squash-merge attempt, as the user wants; never hold mark_pr_ready back to wait for a "
+        "human.",
       ),
     );
   });
@@ -340,14 +345,14 @@ void main() {
       target: target,
       snapshot: ready,
       idleMinutes: 25,
-      autoMergeEnabled: true,
+      autoMerge: autoMergeOn,
       readinessFailure: null,
     );
     final unready = reports.buildIdleReminder(
       target: target,
       snapshot: emptySnapshot,
       idleMinutes: 25,
-      autoMergeEnabled: false,
+      autoMerge: autoMergeOff,
       readinessFailure: null,
     );
 

@@ -34,10 +34,13 @@ report. A watch belongs to this session (a sub-agent's belongs to its root sessi
 restarts, and ends by itself when the PR is merged or closed. Don't watch it again after a restart; use
 `pr_watch_status` once if you are unsure what this session watches.
 
-Auto-merge is off unless the user turned it on with `configure_pr_monitor` for every repository or this one. Pass
-`auto_merge` to `watch_pr`, or call `set_pr_auto_merge` on a watched PR, only when the user explicitly asks for it on
-this PR. Where the default is off, the user may be asked to allow it; the result says so. Until they answer, the PR
-has no auto-merge, and a message tells you their answer, so end your turn instead of waiting. With auto-merge on, the
+Auto-merge is off unless the user turned it on with `configure_pr_monitor` for every repository or this one; a
+repository's own setting wins over the default. Pass `auto_merge: true` to `watch_pr`, or call `set_pr_auto_merge` on
+a watched PR, only when the user explicitly asks for it on this PR. Where the default is off, the user may be asked to
+allow it; the result says so. Until they answer, the PR has no auto-merge, and a message tells you their answer, so
+end your turn instead of waiting. `auto_merge` on a PR you already watch changes that watch. Every report has an
+`Auto-merge: ENABLED` or `Auto-merge: OFF` line naming its source: an agent's choice, the repository's setting, the
+default setting, the user's switch in the app, or another session's watch of the PR. With auto-merge on, the
 user has chosen to merge without waiting for a human: `mark_pr_ready` is the merge approval. Call it once checks and
 automated reviews have settled, CI is green, the PR is mergeable and nothing actionable remains; never hold it back so
 that a human can look first.

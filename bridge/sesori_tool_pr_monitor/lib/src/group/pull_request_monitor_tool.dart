@@ -42,8 +42,10 @@ enum PullRequestMonitorTool({
           "description":
               "Only when the user asked for this PR to be merged without human review: marking it ready then "
               "squash-merges it once. Where the default is off, the watch starts without it and the user is asked "
-              "to allow it. Leave it out for the user's default from configure_pr_monitor, which is off unless "
-              "they changed it.",
+              "to allow it. false turns it off. Leave it out for the user's setting from configure_pr_monitor: the "
+              "repository's own when it has one, else the default, which is off unless they changed it. On a PR "
+              "this session already watches, it changes that watch as set_pr_auto_merge does. Every report shows "
+              "the auto-merge in effect and where it came from.",
         },
       },
       "required": ["pr"],
