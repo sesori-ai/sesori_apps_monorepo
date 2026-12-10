@@ -102,7 +102,7 @@ void main() {
     await agents.markOpeningNoticeSent(agentId: coder.id);
   }
 
-  Future<void> messageCoder(String text) async {
+  Future<void> messageCoder({required String text}) async {
     await messages.messageAgent(
       caller: const SesoriToolCaller(sessionId: "sesori"),
       agentId: coder.id,
@@ -111,7 +111,7 @@ void main() {
     await pumpEventQueue();
   }
 
-  Future<void> messageSesori(String text) async {
+  Future<void> messageSesori({required String text}) async {
     await messages.messageSesori(
       caller: const SesoriToolCaller(sessionId: "coder"),
       text: text,
@@ -142,7 +142,7 @@ void main() {
     await setUpProfile(sesoriPlugin: _steering, coderPlugin: _steering);
     sessions.quietness["coder"] = SessionQuietness.working;
 
-    await messageCoder("Fix the login bug.");
+    await messageCoder(text: "Fix the login bug.");
 
     final sent = prompts.sent.single;
     expect(sent.sessionId, "coder");
@@ -160,8 +160,8 @@ void main() {
       await setUpProfile(sesoriPlugin: _steering, coderPlugin: _stopping);
       sessions.quietness["coder"] = SessionQuietness.working;
 
-      await messageCoder("Fix the login bug.");
-      await messageCoder("Then run the tests.");
+      await messageCoder(text: "Fix the login bug.");
+      await messageCoder(text: "Then run the tests.");
 
       expect(prompts.sent, isEmpty);
       expect([for (final message in await conversation()) message.sentAt], [null, null]);
@@ -186,7 +186,7 @@ void main() {
       sessions.quietness["coder"] = SessionQuietness.working;
 
       // Sesori asks from inside its own turn.
-      await messageCoder("Audit the pricing page.");
+      await messageCoder(text: "Audit the pricing page.");
       final coderSteers = coderPlugin == _steering;
       expect([for (final sent in prompts.sent) sent.sessionId], coderSteers ? ["coder"] : isEmpty);
       if (!coderSteers) await endTurn(sessionId: "coder");
@@ -194,7 +194,7 @@ void main() {
 
       // The agent answers from its turn.
       sessions.quietness["coder"] = SessionQuietness.working;
-      await messageSesori("Done: 3 fixes.");
+      await messageSesori(text: "Done: 3 fixes.");
       final sesoriSteers = sesoriPlugin == _steering;
       expect([for (final sent in prompts.sent) sent.sessionId], sesoriSteers ? ["coder", "sesori"] : ["coder"]);
       if (!sesoriSteers) await endTurn(sessionId: "sesori");
@@ -213,7 +213,7 @@ void main() {
   test("a message still waiting on a turn when the bridge stops arrives after the restart, once", () async {
     await setUpProfile(sesoriPlugin: _steering, coderPlugin: _stopping);
     sessions.quietness["coder"] = SessionQuietness.working;
-    await messageCoder("Fix the login bug.");
+    await messageCoder(text: "Fix the login bug.");
 
     await events.close();
     await pumpEventQueue();
