@@ -74,8 +74,10 @@ This document covers the phone. The desktop `/sesori` page and its side panel ar
   folded agent talk (check-ins, duties, `dutyScriptFailing`, answered pages, shared-skill Undo) are in
   [session-turns.md](session-turns.md); in this shell an answered-pages card opens its page or the Questions tab.
 - A profile whose `orchestrator` is null shows "Sesori is restarting…" with "Sesori's chat comes back when the bridge
-  on your computer starts again." in place of the chat; the other tabs still work. The bridge gives it a new
-  orchestrator at its next start, and the chat shows "Sesori restarted on <harness>".
+  on your computer starts again." in place of the chat; the other tabs still work. At its next start the bridge
+  gives it a new orchestrator on the profile's harness, and the chat shows "Sesori restarted on <harness>". While that
+  harness is unavailable or cannot carry Sesori's tools, or the new orchestrator fails to start, the bridge logs it,
+  the profile stays restarting, and it tries again at the following start.
 
 ### Profiles
 
@@ -101,7 +103,7 @@ This document covers the phone. The desktop `/sesori` page and its side panel ar
 | L1 Smoke | Client end to end on a headless iOS simulator against a 2.0 bridge already set up, representative plugin: after login the home opens the open profile's chat, a prompt gets a reply, and Questions and To-dos switch and back. |
 | L2 Routine | Automated: `sesori_profile_service_test` (version gate, open profile per computer and across restarts, reconnects, superseded answers, load failures, `setUp` and `addProfile` including kept profiles), `sesori_home_cubit_test`, `profile_switcher_cubit_test`, `sesori_new_profile_cubit_test`, `inbox_repository_test`; widgets in `sesori_home_widgets_test` (tab bar badges and PRs tab, header, first run, profile sheet, new profile) and `sesori_home_screen_test` (header in failure states, Try again, disconnected page, PRs tab staying and leaving); bridge `sesori_setup_service_test` for setup, add, refusals and orchestrator repair. |
 | L3 Release | On a headless iOS simulator, every production plugin Sesori can run on: the first run on a computer without Sesori (`sesori_home_sim_test`), its busy and failed picks, the "now runs on" divider; Profiles (`sesori_profiles_sim_test`): add a profile, switch both ways and see counts, badges and the ▾ dot follow; a 1.x bridge's update page and its How to update sheet; a failed load and Try again; no computer ever paired, and a paired computer offline; badges updating live while another device files and answers items. |
-| L4 Extended | Kill the bridge during setup and during a new profile, then restart it: the kept profile opens and "Sesori is restarting…" turns into the chat once the bridge starts. Switch computers with different profiles and back; relaunch the app and check the remembered profile; reconnect after items changed while the app was away; very long profile names, the largest text size and reduced motion. |
+| L4 Extended | Kill the bridge during setup, then restart it: the home loads the kept profile and "Sesori is restarting…" turns into the chat once the bridge starts. Kill it during a new profile: the screen shows the failure, and after the restart the kept profile is listed in the Profiles sheet (it does not open by itself; see Known Limitations). Switch computers with different profiles and back; relaunch the app and check the remembered profile; reconnect after items changed while the app was away; very long profile names, the largest text size and reduced motion. |
 | L5 Full | No additional coverage. |
 
 ## Exploration Guidance
@@ -138,7 +140,10 @@ than deleting a real one. Two bridges signed in to the same account share a brid
 - The home header is a plain bar, not glass; the chat would have to scroll under a header whose height changes with
   the connection banner.
 - The no-computer state is read from the 1.x project list's disconnected state rather than from Sesori's own state
-  (tracked in `CLEANUP.md`).
+  (tracked in the pivot plan's `.plan/active/sesori-pivot/CLEANUP.md` while that plan is active).
+- A new profile opens by itself after a failure only when the reload right after it lists the kept profile. If the
+  connection drops before the bridge answers, the screen shows the failure and the kept profile appears in the
+  Profiles sheet after reconnecting; adding it again from the still-open screen makes a second profile.
 
 ## Sources
 

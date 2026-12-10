@@ -180,8 +180,6 @@ and another while a phone works on the local bridge.
   `services/sesori_profile_service.dart`; `client/module_app_ui/lib/src/widgets/home_computer_button.dart`;
   `client/desktop/lib/core/widgets/desktop_title_line.dart`;
   `client/app/lib/features/sesori/onboarding/bridge_offline_view.dart`; and their tests.
-- Plan: `.plan/active/sesori-pivot/TRACKER.md` rows 25 and 31 (the session-list home and the desktop sidebar went;
-  the computer menu moved to the title line).
 - Bridge: `bridge/app/lib/src/auth/machine_id_api.dart`, `bridge_registration_repository.dart`, and the push
   dispatcher and content builder with their tests.
 - Shared contracts: `bridge_summary_test.dart`, `relay_notice_message_test.dart`, `notification_data_test.dart`.

@@ -231,7 +231,7 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
 
 This run used a headless bridge, an isolated home, the local test proxy and a private scratch repository with no
 real code. Per-harness delivery timing is recorded in [harness capabilities](../HARNESS_CAPABILITIES.md). Its client
-checks covered the computer-wide list that step 30 of the pivot removed, so they are not repeated here.
+checks were run before the PRs tab existed, so they are not repeated here.
 
 - **Passed, bridge:** a comment reported after 2.5 to 3 minutes (the quiet window plus the next poll); a failing
   check and a merge at the next poll, or 4 seconds after a restart for a merge while the bridge was stopped. A
@@ -355,8 +355,8 @@ newer). Delivery timing and skill seams differ per harness; see [harness capabil
   [`sesori_pull_requests_view.dart`](../../client/module_app_ui/lib/src/features/sesori/sesori_pull_requests_view.dart),
   [`sesori_pull_request_detail.dart`](../../client/module_app_ui/lib/src/features/sesori/sesori_pull_request_detail.dart)
   and [`pull_request_watch_look.dart`](../../client/module_app_ui/lib/src/widgets/pull_request_watch_look.dart); the
-  tab hosts in `app/lib/features/sesori/sesori_home_screen.dart` and
-  `desktop/lib/features/sesori/desktop_sesori_side_panel.dart`.
+  tab hosts in `client/app/lib/features/sesori/sesori_home_screen.dart` and
+  `client/desktop/lib/features/sesori/desktop_sesori_side_panel.dart`.
 - Tests:
   [`sesori_pull_requests_cubit_test.dart`](../../client/module_core/test/cubits/sesori_pull_requests/sesori_pull_requests_cubit_test.dart),
   [`sesori_pull_requests_view_test.dart`](../../client/module_app_ui/test/features/sesori/sesori_pull_requests_view_test.dart),

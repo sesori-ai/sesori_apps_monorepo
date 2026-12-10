@@ -105,7 +105,7 @@ account and per-bridge ownership, and the connection states the app presents.
   detaches the previous computer's socket before announcing the new target, and
   reconnects; the single room key either resumes or is cleared by
   `rekey_required` and replaced through a fresh key exchange. Bridge-scoped
-  caches (the project inventory that carries computer status, live activity) reset from their
+  caches (the project inventory and live activity) reset from their
   connection-status subscription when the target moves from one known computer
   to another (learning the first target is not a change), and a late answer from the
   previous computer never repopulates them. The bar names the target by id from

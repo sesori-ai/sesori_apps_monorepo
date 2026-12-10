@@ -106,8 +106,9 @@ participates.
   entry instead of adding a duplicate. Without a readable identifier the bridge
   registers without a host key and logs the failure.
 - Signed-in launch opens Sesori's home (`/sesori`) on both apps (see
-  [Sesori home and first run](sesori-home-and-first-run.md)). Whenever no computer is connected it shows the
-  connect-a-computer onboarding instead, under the header's computer and Settings buttons, with pull to reconnect.
+  [Sesori home and first run](sesori-home-and-first-run.md)). With no computer ever registered it shows the
+  connect-a-computer onboarding instead, under the header's computer and Settings buttons, with pull to reconnect; a
+  registered computer that is offline shows its offline page.
 - With no bridge, the phone's home leads with Sesori Desktop: the `sesori.com/desktop`
   address above "Send link to my computer" (share sheet) and "Copy link", both handing off
   `https://sesori.com/desktop/`. The explainer and support links follow, and the install/start commands sit

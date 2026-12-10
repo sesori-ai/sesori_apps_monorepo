@@ -55,8 +55,8 @@ the profile, and a task a v1.16 app makes later is adopted the same way.
 
 - Presets: Once, Every day, Weekdays, Weekly (chosen days), Every few hours (1–12, from a start). Times are computed
   in the task's zone, so 09:00 stays 09:00 across DST. A time inside a spring-forward gap runs as far past the jump as
-  it was into the gap; a time that happens twice at fall-back runs once, at the first instant. Every few hours is a fixed
-  real-time interval.
+  it was into the gap; a time that happens twice at fall-back runs once, at the first instant. Every few hours is a
+  fixed real-time interval.
 - A fire within 2 minutes of its time is on time; later is "Ran late". A task first seen due later (bridge off,
   machine asleep) follows its policy: **Run when it's back** fires once, marked late; **Wait for the next time** writes
   one "Missed" row. Either way the next run is the first time after now, so downtime never piles up runs.
