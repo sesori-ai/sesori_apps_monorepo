@@ -615,7 +615,7 @@
   "settingsHarnessesTitle": "Harnesses",
   "settingsSectionBridge": "Bridge",
   "settingsYoloTitle": "YOLO mode",
-  "settingsYoloDescription": "Sesori approves every permission request for you, so the agent never stops to ask.",
+  "settingsYoloDescription": "Approves every permission request in sessions started outside Sesori. Sesori and its agents never stop to ask.",
   "@settingsYoloDescription": {"description": "Plain statement of what YOLO mode does, under its Settings toggle and in the session page's YOLO explanation."},
   "settingsYoloUnsupported": "Update the connected bridge to configure this setting.",
   "settingsYoloLoadFailed": "Couldn't load the bridge setting. Check your connection and try again.",

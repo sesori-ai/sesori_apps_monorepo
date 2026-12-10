@@ -1534,7 +1534,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text("YOLO mode is on"), findsOneWidget);
     expect(
-      find.text("Sesori approves every permission request for you, so the agent never stops to ask."),
+      find.text(
+        "Approves every permission request in sessions started outside Sesori. Sesori and its agents never stop to ask.",
+      ),
       findsOneWidget,
     );
 

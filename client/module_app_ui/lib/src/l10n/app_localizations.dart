@@ -1117,7 +1117,7 @@ abstract class AppLocalizations {
   /// Plain statement of what YOLO mode does, under its Settings toggle and in the session page's YOLO explanation.
   ///
   /// In en, this message translates to:
-  /// **'Sesori approves every permission request for you, so the agent never stops to ask.'**
+  /// **'Approves every permission request in sessions started outside Sesori. Sesori and its agents never stop to ask.'**
   String get settingsYoloDescription;
 
   /// No description provided for @settingsYoloUnsupported.

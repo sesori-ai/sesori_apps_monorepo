@@ -471,7 +471,9 @@ void main() {
 
     expect(find.text("YOLO mode"), findsOneWidget);
     expect(
-      find.text("Sesori approves every permission request for you, so the agent never stops to ask."),
+      find.text(
+        "Approves every permission request in sessions started outside Sesori. Sesori and its agents never stop to ask.",
+      ),
       findsOneWidget,
     );
     expect(tester.widget<PregoSwitch>(find.byKey(const Key("yolo_switch"))).value, isFalse);
@@ -836,7 +838,9 @@ void main() {
     expect(find.text("Connect to a bridge to change these settings."), findsOneWidget);
     expect(find.text("Offline"), findsNothing);
     expect(
-      find.text("Sesori approves every permission request for you, so the agent never stops to ask."),
+      find.text(
+        "Approves every permission request in sessions started outside Sesori. Sesori and its agents never stop to ask.",
+      ),
       findsOneWidget,
     );
     expect(
