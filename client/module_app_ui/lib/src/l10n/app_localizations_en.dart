@@ -4375,7 +4375,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sesoriCalendarChecks => 'Checks';
 
   @override
-  String get sesoriCalendarFooter => 'Agents create, move and label these. Ask Sesori in the chat to change them.';
+  String get sesoriCalendarFooter =>
+      'Agents create, move and sort these by category and project. Ask Sesori in the chat to change them.';
 
   @override
   String get sesoriCalendarLoadFailed => 'Couldn\'t load the calendar.';

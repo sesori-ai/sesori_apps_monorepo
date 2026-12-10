@@ -7441,7 +7441,7 @@ abstract class AppLocalizations {
   /// Note under the calendar.
   ///
   /// In en, this message translates to:
-  /// **'Agents create, move and label these. Ask Sesori in the chat to change them.'**
+  /// **'Agents create, move and sort these by category and project. Ask Sesori in the chat to change them.'**
   String get sesoriCalendarFooter;
 
   /// Calendar when its first load fails.
