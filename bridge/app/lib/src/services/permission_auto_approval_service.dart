@@ -34,7 +34,7 @@ class PermissionAutoApprovalService({
   /// bridge-wide YOLO setting.
   Future<bool> isYolo({required String sessionId}) async {
     if (isAlwaysYolo(sessionId: sessionId)) return true;
-    return switch (await _sessionRepository.resolveApprovalOverride(sessionId: sessionId)) {
+    return switch (await _sessionRepository.resolveApprovalOverride(sessionId: sessionId, alwaysYolo: isAlwaysYolo)) {
       SessionApprovalMode.yolo => true,
       SessionApprovalMode.ask => false,
       null => _bridgeSettingsRepository.currentSettings.yolo,

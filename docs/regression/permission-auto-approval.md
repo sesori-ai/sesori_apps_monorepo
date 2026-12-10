@@ -56,9 +56,9 @@ user present. It is a bridge policy, not a client feature.
   task that continues in one still sends its prompt.
 - A current client paired with a bridge that predates the setting still works and
   shows the capability as unsupported rather than pretending to control it.
-- The client settings surface describes the setting plainly ("Approves every
-  permission request in sessions started outside Sesori. Sesori and its agents
-  never stop to ask."), with no warning tone. Its row and the YOLO chip share
+- The client settings surface describes the setting plainly ("Approves tool
+  permissions in sessions started outside Sesori, unless a session is set to
+  ask. Sesori and its agents never wait for permission."), with no warning tone. Its row and the YOLO chip share
   one YOLO icon, a shield with an x, distinct from the fast-mode bolt.
 - On a bridge that supports overrides, every 1.x session page shows the session's
   approval mode in the composer's model row: a warning-coloured shield with

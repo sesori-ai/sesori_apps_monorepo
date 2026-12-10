@@ -1535,7 +1535,7 @@ void main() {
     expect(find.text("YOLO mode is on"), findsOneWidget);
     expect(
       find.text(
-        "Approves every permission request in sessions started outside Sesori. Sesori and its agents never stop to ask.",
+        "Approves tool permissions in sessions started outside Sesori, unless a session is set to ask. Sesori and its agents never wait for permission.",
       ),
       findsOneWidget,
     );

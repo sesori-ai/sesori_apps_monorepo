@@ -1359,11 +1359,16 @@ class SessionRepository({
 
   /// The override that governs [sessionId]'s permission requests: its own, or
   /// else its nearest ancestor's, so a sub-agent session follows the session
-  /// that started it. Null when none is set or the session is not stored.
-  Future<SessionApprovalMode?> resolveApprovalOverride({required String sessionId}) async {
+  /// that started it. A session for which [alwaysYolo] holds counts as YOLO
+  /// whatever it stores. Null when none is set or the session is not stored.
+  Future<SessionApprovalMode?> resolveApprovalOverride({
+    required String sessionId,
+    required bool Function({required String sessionId}) alwaysYolo,
+  }) async {
     const maxDepth = 256;
     String? currentSessionId = sessionId;
     for (var depth = 0; depth < maxDepth && currentSessionId != null; depth++) {
+      if (alwaysYolo(sessionId: currentSessionId)) return SessionApprovalMode.yolo;
       final row = await _sessionDao.getSession(sessionId: currentSessionId);
       if (row == null) return null;
       if (row.approvalOverride case final approvalOverride?) return approvalOverride;

@@ -398,8 +398,10 @@ class _FamilyRepository(final Map<String, SessionFamilyScope> scopes) implements
   final Map<String, SessionApprovalMode> approvalOverrides = {};
 
   @override
-  Future<SessionApprovalMode?> resolveApprovalOverride({required String sessionId}) async =>
-      approvalOverrides[sessionId];
+  Future<SessionApprovalMode?> resolveApprovalOverride({
+    required String sessionId,
+    required bool Function({required String sessionId}) alwaysYolo,
+  }) async => approvalOverrides[sessionId];
 
   @override
   Future<bool> hasYoloApprovalOverride() async => approvalOverrides.containsValue(SessionApprovalMode.yolo);

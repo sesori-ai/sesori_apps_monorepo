@@ -443,7 +443,10 @@ class FakeSessionRepository({
   Future<List<Session>?> movePin({required String sessionId, required String? afterSessionId}) async => null;
 
   @override
-  Future<SessionApprovalMode?> resolveApprovalOverride({required String sessionId}) async => null;
+  Future<SessionApprovalMode?> resolveApprovalOverride({
+    required String sessionId,
+    required bool Function({required String sessionId}) alwaysYolo,
+  }) async => null;
 
   @override
   Future<bool> hasYoloApprovalOverride() async => false;

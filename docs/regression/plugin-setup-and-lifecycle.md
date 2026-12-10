@@ -376,10 +376,11 @@ credentials; a completed helper must not hide failed load, replay or teardown.
   enable persisting eligibility, re-inspecting setup, then starting when ready.
 - Session-open plugin warm-up always runs and has no setting: the bridge starts the plugin
   owning a session when a client begins viewing that session, including Sesori's chat, so
-  the open profile's orchestrator harness is warm whenever its chat is on screen. Loading
+  the open profile's orchestrator harness starts when its chat comes on screen. Loading
   the session screen never waits for warm-up, and warm-up never stops an already-running
-  plugin; ordinary residency and idle-suspension policy still owns shutdown. Neither app
-  nor CLI offers a warm-up switch (the `config warmup` command is gone). A
+  plugin; ordinary residency and idle-suspension policy still owns shutdown, so an idle
+  harness can still be suspended while its chat stays open. The current app and CLI offer
+  no warm-up switch. A
   `warmUpPluginsOnSessionOpen` key left in `config.json` is ignored and dropped at the
   next settings write. For v1.16 apps the bridge still reports the setting as on, and
   answers their switch with on without storing anything.

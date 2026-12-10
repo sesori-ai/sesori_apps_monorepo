@@ -600,7 +600,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsYoloDescription =>
-      'Approves every permission request in sessions started outside Sesori. Sesori and its agents never stop to ask.';
+      'Approves tool permissions in sessions started outside Sesori, unless a session is set to ask. Sesori and its agents never wait for permission.';
 
   @override
   String get settingsYoloUnsupported => 'Update the connected bridge to configure this setting.';
