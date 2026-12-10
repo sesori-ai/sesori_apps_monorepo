@@ -254,7 +254,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get projectsOnboardingDesktopBody =>
-      'It runs on macOS, Windows and Linux. Sign in there and this phone connects.';
+      'It runs on macOS and Linux. On Windows, use the terminal bridge below. Sign in there and this phone connects.';
 
   @override
   String get projectsOnboardingDesktopSendLink => 'Send link to my computer';

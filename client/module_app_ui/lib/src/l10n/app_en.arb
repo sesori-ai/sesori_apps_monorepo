@@ -175,7 +175,7 @@
   "@projectsOnboardingDesktopTitle": {
     "description": "Title of the card that leads the connect-your-computer onboarding, recommending the Sesori Desktop app."
   },
-  "projectsOnboardingDesktopBody": "It runs on macOS, Windows and Linux. Sign in there and this phone connects.",
+  "projectsOnboardingDesktopBody": "It runs on macOS and Linux. On Windows, use the terminal bridge below. Sign in there and this phone connects.",
   "@projectsOnboardingDesktopBody": {
     "description": "One-line explanation under the Get Sesori Desktop title: which systems it supports, and that signing in to the desktop app connects the phone."
   },
