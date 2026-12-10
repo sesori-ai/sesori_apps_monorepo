@@ -24,12 +24,10 @@ import "api/models/cursor_mcp_tool_dto.dart";
 /// Cursor's request carries no structured server field, so the match is on its
 /// generated title `sesori_bridge-<tool>: <tool>`, re-checked on each runtime
 /// bump. The title cannot tell Sesori's server from a user or project
-/// `mcp.json` server of the same name, but the session's own server wins that
-/// clash: Cursor overlays the ACP `mcpServers` entries on the configured
-/// clients by name (read from the `2026.09.23` and `2026.12.04` bundles).
-/// NOTE: if Sesori's server fails to load, a same-named configured server
-/// stays and would be pre-allowed; switch to a structured field once Cursor
-/// sends one.
+/// `mcp.json` server of the same name. Cursor overlays the session's server on
+/// such a one only when it loads, and a failed load keeps the configured one,
+/// so the call is allowed only once Sesori's server answered the session's
+/// current launch (`holdsSesoriServer`); otherwise the user is asked.
 class CursorApprovalRegistry({
   required AcpStdioClient client,
   required super.emit,

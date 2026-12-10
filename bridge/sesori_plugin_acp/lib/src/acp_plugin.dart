@@ -237,9 +237,15 @@ abstract class AcpPlugin({
     return _lastTurnSessionId;
   }
 
-  /// Whether [sessionId] was given Sesori's MCP server, so a `sesori_bridge`
-  /// tool in it is Sesori's own rather than a user server of that name.
-  bool holdsSesoriServer({required String sessionId}) => _sesoriMcpLaunches.containsKey(sessionId);
+  /// Whether [sessionId] was given Sesori's MCP server and the harness
+  /// connected to it with the session's current launch, so a `sesori_bridge`
+  /// tool in it is Sesori's own. Sending the server is not enough: a harness
+  /// that fails to load it keeps a user server of that name.
+  bool holdsSesoriServer({required String sessionId}) {
+    final launch = _sesoriMcpLaunches[sessionId];
+    final sesoriMcp = _sesoriMcp;
+    return launch != null && sesoriMcp != null && sesoriMcp.connected(launch: launch);
+  }
 
   /// Sessions resident in the live agent process (created via `session/new` or
   /// resumed via `session/load` this run). ACP agents hold sessions in memory
@@ -1895,8 +1901,13 @@ abstract class AcpPlugin({
   SesoriMcpLaunch? _sesoriMcpLaunchFor({required String sessionId}) {
     final SesoriMcpLaunch? launch;
     if (_sesoriReloads.containsKey(sessionId)) {
+      // A retried reload hands the same launch over again.
       launch = _sesoriReloads[sessionId];
+      if (launch != null) _sesoriMcp?.resetConnection(launch: launch);
     } else if (_sesoriMcpLaunches[sessionId] case final existing?) {
+      // The harness loads the server anew, and may fail to: wait for it to
+      // connect again before trusting its tools.
+      _sesoriMcp?.resetConnection(launch: existing);
       return existing;
     } else {
       launch = _mintLaunch(sessionId: sessionId);

@@ -349,9 +349,12 @@ concrete problem can justify a documented temporary hold with a resolution path.
   MCP tool updates still carry `rawInput.providerIdentifier` and `toolName` (the
   transcript mark), and that ACP session servers still overlay same-named
   `mcp.json` servers (search the bundle for "Skipping duplicate ACP session MCP
-  server name"); the title pre-allow relies on it. A changed title makes every
-  Sesori call ask twice; a changed `rawInput` drops the mark. Live recipe: Cursor needs a signed-in account and has
-  no custom endpoint. Under `env -i` with an isolated HOME, pass the access token
+  server name"). A failed load of Sesori's server still keeps a same-named
+  configured one, so the pre-allow also needs Sesori's endpoint to have served
+  `initialize` for the session's launch; check that a normal session still
+  connects (no Cursor prompt for `list_tasks`). A changed title makes every
+  Sesori call ask twice; a changed `rawInput` drops the mark. Live recipe:
+  Cursor needs a signed-in account and has no custom endpoint. Under `env -i` with an isolated HOME, pass the access token
   as `CURSOR_AUTH_TOKEN` with `AGENT_CLI_CREDENTIAL_STORE=memory`, never copy the
   refresh token (newer builds rotate it), and delete the HOME afterwards. That
   token reaches the agent's shell environment, so keep test prompts away from

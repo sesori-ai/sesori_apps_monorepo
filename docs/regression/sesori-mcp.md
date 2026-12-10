@@ -576,12 +576,18 @@ seam for it; their checks run headlessly against the endpoint. Per-harness statu
   session's servers on each load. Catalog probes and the short-lived history process send an empty list. One agent
   process serves many sessions, and each call resolves to its own session.
 - Grok: the plugin answers Grok's own permission request allow-once for a `use_tool` call named
-  `sesori_bridge__<tool>` in a session it gave the server; every other tool, and the same name in a session without
-  Sesori's server, still asks the user.
+  `sesori_bridge__<tool>` in a session whose harness connected to Sesori's server; every other tool, and the same name
+  in any other session, still asks the user.
 - Cursor: Cursor asks its own permission before every MCP tool and names the tool only in the request title
-  `sesori_bridge-<tool>: <tool>`. The plugin answers allow-once for that title in a session it gave the server; every
-  other tool still asks the user. A same-named user or project `mcp.json` server cannot share that title in practice:
-  Cursor overlays the session's server on it by name. Tool parts are marked as Sesori's from `rawInput.providerIdentifier` and `toolName`.
+  `sesori_bridge-<tool>: <tool>`. The plugin answers allow-once for that title only in a session whose harness
+  connected to Sesori's server; every other tool still asks the user. A user or project `mcp.json` server named
+  `sesori_bridge` gets the same title, and Cursor replaces it with the session's only when Sesori's loads.
+- Both harnesses: "connected" means Sesori's endpoint answered `initialize` for the session's current launch, since
+  it was minted or last re-sent on a load or resume. Sending the server is not enough: when Sesori's fails to load
+  (endpoint down, timeout, a team policy blocking it), the harness keeps a same-named configured server, so the
+  plugin asks and the user sees the prompt twice. Cursor's tool parts are marked as Sesori's from
+  `rawInput.providerIdentifier` and `toolName`, which in that failure case would also mark the configured server's
+  calls; that mark is cosmetic and grants nothing.
 - Pi: the startup extension that every session process loads registers each listed tool with `pi.registerTool` as
   `mcp__sesori_bridge__<tool>` and forwards calls to the endpoint. Only the resident session process gets the URL and a
   fresh token, bound at once to its session id, through its environment; history, rename and catalog processes get

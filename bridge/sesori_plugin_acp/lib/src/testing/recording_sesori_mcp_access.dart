@@ -29,6 +29,22 @@ class RecordingSesoriMcpAccess({
     binds.add((launch.token, backendSessionId));
   }
 
+  /// Tokens a harness opened an MCP session with; tests add to it to stand in
+  /// for the bridge serving `initialize`.
+  final Set<String> connectedTokens = {};
+
+  /// Every token passed to [resetConnection], in order.
+  final List<String> resets = [];
+
+  @override
+  bool connected({required SesoriMcpLaunch launch}) => connectedTokens.contains(launch.token);
+
+  @override
+  void resetConnection({required SesoriMcpLaunch launch}) {
+    resets.add(launch.token);
+    connectedTokens.remove(launch.token);
+  }
+
   @override
   SesoriSkillBundle? get skillBundle => enabled ? skills : null;
 }

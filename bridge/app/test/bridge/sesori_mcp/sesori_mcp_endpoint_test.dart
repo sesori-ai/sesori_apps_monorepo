@@ -416,6 +416,17 @@ void main() {
       });
     });
 
+    test("initialize marks the token connected until it is reset; other requests do not", () async {
+      await rpc(method: "ping", params: {});
+      expect(grants.isConnected(token: token), isFalse);
+
+      await rpc(method: "initialize", params: {"protocolVersion": "2025-06-18"});
+      expect(grants.isConnected(token: token), isTrue);
+
+      grants.resetConnection(token: token);
+      expect(grants.isConnected(token: token), isFalse);
+    });
+
     test("initialize offers its newest version for an unknown one", () async {
       final response = await rpc(method: "initialize", params: {"protocolVersion": "1999-01-01"});
 
@@ -2156,4 +2167,7 @@ class _UnreadableAccess() implements SesoriMcpAccessService {
 
   @override
   Future<SesoriToolCaller?> resolve({required String token}) async => null;
+
+  @override
+  void recordConnected({required String token}) {}
 }

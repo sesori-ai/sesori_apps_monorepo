@@ -146,6 +146,18 @@ abstract class SesoriMcpAccess() {
   /// the session this launch serves.
   void bind({required SesoriMcpLaunch launch, required String backendSessionId});
 
+  /// Whether a harness opened an MCP session with [launch]'s token (Sesori's
+  /// server answered its `initialize`) since the launch was minted or last
+  /// passed to [resetConnection]. A harness that also loads same-named servers
+  /// from user configuration keeps those when Sesori's fails to load, so only
+  /// a confirmed connection shows that a `sesori_bridge` tool is Sesori's.
+  bool connected({required SesoriMcpLaunch launch});
+
+  /// Forgets [launch]'s connection before it is handed to the harness again,
+  /// as on a session load or resume, so [connected] waits for the harness to
+  /// connect anew.
+  void resetConnection({required SesoriMcpLaunch launch});
+
   /// The skills to load beside a launch's tools, or null when there are none:
   /// agent tools are off, or no enabled group has a guide. Read it at each
   /// launch, as [mint].

@@ -136,6 +136,35 @@ void main() {
       expect(access.minted, 1);
     });
 
+    test("a session holds Sesori's server only once its harness connected with the launch", () async {
+      plugin = buildPlugin(replaysOnLiveProcess: false);
+      await connect();
+      await create("s1");
+
+      // Sent but never initialized, as when the harness fails to load it.
+      expect(plugin.holdsSesoriServer(sessionId: "s1"), isFalse);
+
+      access.connectedTokens.add("token-1");
+      expect(plugin.holdsSesoriServer(sessionId: "s1"), isTrue);
+      expect(plugin.holdsSesoriServer(sessionId: "other"), isFalse);
+    });
+
+    test("a reload re-sending the same launch waits for the harness to connect again", () async {
+      plugin = buildPlugin(replaysOnLiveProcess: true);
+      await connect();
+      await create("s1");
+      access.connectedTokens.add("token-1");
+
+      final loading = plugin.getSessionMessages("s1");
+      await respond(live, "session/load", {"sessionId": "s1"});
+      await loading;
+
+      expect(access.resets, ["token-1"]);
+      expect(plugin.holdsSesoriServer(sessionId: "s1"), isFalse);
+      access.connectedTokens.add("token-1");
+      expect(plugin.holdsSesoriServer(sessionId: "s1"), isTrue);
+    });
+
     test("a prior-run session is loaded with a launch bound to it", () async {
       plugin = buildPlugin(replaysOnLiveProcess: false);
       await connect();

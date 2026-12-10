@@ -1603,6 +1603,12 @@ class _UnusedSesoriMcpAccess() implements SesoriMcpAccess {
   SesoriMcpLaunch? mint() => throw UnimplementedError();
 
   @override
+  bool connected({required SesoriMcpLaunch launch}) => throw UnimplementedError();
+
+  @override
+  void resetConnection({required SesoriMcpLaunch launch}) => throw UnimplementedError();
+
+  @override
   void bind({required SesoriMcpLaunch launch, required String backendSessionId}) => throw UnimplementedError();
 
   @override

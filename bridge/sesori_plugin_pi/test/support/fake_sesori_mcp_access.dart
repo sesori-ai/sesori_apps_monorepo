@@ -19,6 +19,12 @@ final class FakeSesoriMcpAccess({required final bool enabled}) implements Sesori
   }
 
   @override
+  bool connected({required SesoriMcpLaunch launch}) => false;
+
+  @override
+  void resetConnection({required SesoriMcpLaunch launch}) {}
+
+  @override
   void bind({required SesoriMcpLaunch launch, required String backendSessionId}) =>
       bound.add((launch: launch, backendSessionId: backendSessionId));
 
