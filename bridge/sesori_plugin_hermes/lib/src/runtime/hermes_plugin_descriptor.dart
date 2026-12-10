@@ -563,9 +563,6 @@ class const HermesPluginDescriptor({
   }
 }
 
-/// Outcome of the Hermes availability probe. Only [_HermesRuntimeReady]
-/// carries the selected runtime version, so a version can never accompany a
-/// rejected or unresolved runtime.
 /// Holds [HermesPluginDescriptor]'s last probed version, or null when no
 /// probe has found a usable one: descriptors are immutable declarations, so
 /// the one thing it learns lives here. Give each descriptor its own.
@@ -573,6 +570,9 @@ final class HermesProbedVersion() {
   SemanticVersion? version;
 }
 
+/// Outcome of the Hermes availability probe. Only [_HermesRuntimeReady]
+/// carries the selected runtime version, so a version can never accompany a
+/// rejected or unresolved runtime.
 sealed class const _HermesRuntimeProbe();
 
 final class const _HermesRuntimeReady({required final SemanticVersion version}) extends _HermesRuntimeProbe;
