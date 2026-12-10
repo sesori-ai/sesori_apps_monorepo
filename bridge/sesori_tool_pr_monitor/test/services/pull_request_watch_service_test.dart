@@ -449,6 +449,30 @@ void main() {
     expect(h.host.sent, hasLength(2));
   });
 
+  test(
+    "a merge while an idle reminder waits for a busy session is reported, and the stale reminder is dropped",
+    () async {
+      await h.watch(sessionId: "s1");
+      h.host.hold = true;
+      await h.poll(after: const Duration(minutes: 25));
+      expect(h.host.sent, isEmpty, reason: "the reminder waits for the session's next idle");
+
+      h.snapshots.enqueue(emptySnapshot.copyWith(state: PullRequestState.merged));
+      await h.poll();
+      expect(
+        h.service.statusOf(sessionId: "s1").watches.single.activityBuffered,
+        isFalse,
+        reason: "the merge report is queued, not held behind the reminder",
+      );
+
+      h.host.release();
+      await pumpEventQueue();
+      expect(h.host.outcomes, [SesoriToolNoticeOutcome.claimLost, SesoriToolNoticeOutcome.sent]);
+      expect(h.host.sent.single.guidance, contains("- Monitor stopped: PR merged"));
+      expect(h.service.statusOf(sessionId: "s1").watches, isEmpty);
+    },
+  );
+
   test("a merged PR cannot be watched, and a second watch from a session reports the first", () async {
     await h.watch(sessionId: "s1");
     expect(
