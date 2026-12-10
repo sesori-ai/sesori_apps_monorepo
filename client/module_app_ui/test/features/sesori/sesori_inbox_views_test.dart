@@ -928,19 +928,19 @@ void main() {
     }
   });
 
-  test("a card's To-do opens when the lists hold it, and the To-dos list otherwise", () {
+  test("a card's To-do opens when the lists hold it, and says it is gone otherwise", () {
     final opened = <String>[];
     void open({required InboxState inbox, required String todoId}) => openInboxTodo(
       inbox: inbox,
       todoId: todoId,
       openTodo: ({required todo}) => opened.add(todo.id),
-      showTodos: () => opened.add("list"),
+      showGone: () => opened.add("gone"),
     );
 
     open(inbox: loaded(), todoId: "dns");
-    open(inbox: loaded(), todoId: "gone");
+    open(inbox: loaded(), todoId: "missing");
     open(inbox: const InboxState.loading(), todoId: "dns");
-    expect(opened, ["dns", "list", "list"]);
+    expect(opened, ["dns", "gone", "gone"]);
   });
 
   test("an answers card's one To-do opens, a gone one says so, and several show the To-dos list", () {

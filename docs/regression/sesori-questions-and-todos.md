@@ -105,15 +105,17 @@ Questions use `InboxQuestionPageSource`, where session pages use `AgentQuestionP
   outcomes, it opens its one To-do the way the To-dos tab does (a sheet on the phone, the panel or a sheet on
   desktop), read-only from Closed once settled; several To-dos show the To-dos tab, and one the lists no longer hold
   answers with "This To-do is no longer in your lists". The "You sent “<title>” back to refine" card opens that
-  To-do, or the To-dos tab when the lists no longer hold it. The phone and desktop shells provide these through
-  `SesoriChatActions`; an ordinary session's chat shows the cards plain.
+  To-do, or gives the same answer when the lists no longer hold it. On desktop with the panel hidden for lack of
+  room, a card that falls back to the Questions or To-dos tab shows that list over the chat instead, and its rows
+  open as they would from the tab. The phone and desktop shells provide these through `SesoriChatActions`; an
+  ordinary session's chat shows the cards plain.
 
 ## Regression Levels
 
 | Level | Boundary | Plugins | Platforms | Added coverage |
 |---|---|---|---|---|
 | L1 Smoke | Client end to end | Representative | Headless iOS simulator | Sesori files a page and a To-do; both appear in their tabs with counts; answering the page in one tap moves it to Answered. |
-| L2 Routine | Automated | None | Not included | `inbox_cubit_test`, `inbox_question_page_source_test`, `inbox_repository_test`, `pending_page_cubit_test`, `sesori_inbox_views_test`, `question_page_screen_test`, `sesori_home_screen_test`, `desktop_sesori_screen_test`, `session_detail_message_list_test`, and the bridge's `inbox_service_test` and `sesori_inbox_migration_test`: ordering, reload triggers, one-tap eligibility and refusals, open-then-reload, revisions and changed pages, partial submit, To-do actions, note limit, stale and gone details, and the chat cards' fallbacks, including a To-do-only answers card opening its To-do or saying it is gone. |
+| L2 Routine | Automated | None | Not included | `inbox_cubit_test`, `inbox_question_page_source_test`, `inbox_repository_test`, `pending_page_cubit_test`, `sesori_inbox_views_test`, `question_page_screen_test`, `sesori_home_screen_test`, `desktop_sesori_screen_test`, `session_detail_message_list_test`, and the bridge's `inbox_service_test` and `sesori_inbox_migration_test`: ordering, reload triggers, one-tap eligibility and refusals, open-then-reload, revisions and changed pages, partial submit, To-do actions, note limit, stale and gone details, and the chat cards' fallbacks, including a To-do-only answers card opening its To-do or saying it is gone, a refine card's gone To-do, and the lists shown over the chat on a narrow desktop window. |
 | L3 Release | Client end to end | Representative | Headless iOS simulator | A multi-question page opened from Answer, submitted partially with the unanswered prompt; a page rejected with a note; a settled page reopened read-only from Answered and from the chat card; Done, Reject with a note, and Refine answered by Sesori's `update_todo`; urgent ordering. |
 | L4 Extended | Client end to end | Representative | Headless iOS simulator | Sesori updates a page while it is open (changed reload with kept answers) and while its card is shown (one-tap refused as changed); Sesori withdraws an open page and an open To-do; the same item settled on a second client first; bridge offline during a one-tap answer and a To-do send; profile switch with a To-do open; reconnect reloads. |
 | L5 Full | No additional coverage | Not included | Not included | No additional coverage. |

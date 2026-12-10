@@ -359,8 +359,18 @@ class _SesoriChatState() extends State<_SesoriChat> {
     inbox: context.read<InboxCubit>().state,
     pageIds: pageIds,
     openPage: _openPage,
-    showQuestions: () => unawaited(context.read<DesktopSidePanelCubit>().selectTab(tab: DesktopSidePanelTab.questions)),
+    showQuestions: _showQuestions,
   );
+
+  /// Shows the Questions tab, or the list over the chat when the page is too
+  /// narrow for the panel.
+  void _showQuestions() {
+    if (!_panelAutoHidden) {
+      unawaited(context.read<DesktopSidePanelCubit>().selectTab(tab: DesktopSidePanelTab.questions));
+      return;
+    }
+    unawaited(showSesoriQuestions(context: context, onOpenPage: _openPage, openExternalLink: openDesktopExternalLink));
+  }
 
   /// Opens the To-do [todoId] from a card in the chat: in the panel, beside
   /// the chat, or over it when the page is too narrow for the panel.
@@ -368,7 +378,7 @@ class _SesoriChatState() extends State<_SesoriChat> {
     inbox: context.read<InboxCubit>().state,
     todoId: todoId,
     openTodo: _showTodo,
-    showTodos: _showTodos,
+    showGone: () => showSesoriTodoGone(context: context),
   );
 
   /// Opens the To-dos [todoIds] the user settled, from a card in the chat.
@@ -390,7 +400,15 @@ class _SesoriChatState() extends State<_SesoriChat> {
     unawaited(showSesoriTodo(context: context, todo: todo, openExternalLink: openDesktopExternalLink));
   }
 
-  void _showTodos() => unawaited(context.read<DesktopSidePanelCubit>().selectTab(tab: DesktopSidePanelTab.todos));
+  /// Shows the To-dos tab, or the list over the chat when the page is too
+  /// narrow for the panel.
+  void _showTodos() {
+    if (!_panelAutoHidden) {
+      unawaited(context.read<DesktopSidePanelCubit>().selectTab(tab: DesktopSidePanelTab.todos));
+      return;
+    }
+    unawaited(showSesoriTodos(context: context, onOpenTodo: _showTodo));
+  }
 
   /// Opens an agent's page on its Messages tab from a talk in the chat: in the
   /// panel, beside the chat, or over the chat when the page is too narrow for

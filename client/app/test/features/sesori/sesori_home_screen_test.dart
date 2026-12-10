@@ -139,6 +139,12 @@ void main() {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     const Text("the chat"),
+                    // Stands in for a refine card whose To-do the lists no longer hold.
+                    TextButton(
+                      key: const Key("asked-about-gone"),
+                      onPressed: () => SesoriChatActions.maybeOf(context)?.openTodo(todoId: "gone"),
+                      child: const Text("You asked about a gone To-do"),
+                    ),
                     // Stand in for answers cards that name only To-dos.
                     for (final todoId in ["mx", "gone"])
                       TextButton(
@@ -372,6 +378,16 @@ void main() {
     await tester.pump();
     expect(find.text("This To-do is no longer in your lists"), findsOneWidget);
     expect(find.byType(SesoriTodoDetail), findsNothing);
+    await tester.pumpAndSettle(const Duration(seconds: 10));
+  });
+
+  testWidgets("a refine card whose To-do the lists no longer hold says so", (tester) async {
+    whenListen(inbox, const Stream<InboxState>.empty(), initialState: _withSettledMx);
+    await tester.pumpWidget(app);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key("asked-about-gone")));
+    await tester.pump();
+    expect(find.text("This To-do is no longer in your lists"), findsOneWidget);
     await tester.pumpAndSettle(const Duration(seconds: 10));
   });
 

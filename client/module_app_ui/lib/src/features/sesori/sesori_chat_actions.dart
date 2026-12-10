@@ -59,26 +59,26 @@ void openAnsweredInboxPages({
   showQuestions();
 }
 
-/// Opens the To-do [todoId] from [inbox]'s lists. One the lists no longer
-/// hold shows the To-dos tab through [showTodos].
+/// Opens the To-do [todoId] from [inbox]'s lists, where a closed one opens
+/// read-only. One the lists no longer hold says so through [showGone], so the
+/// tap still answers.
 void openInboxTodo({
   required InboxState inbox,
   required String todoId,
   required void Function({required SesoriInboxTodo todo}) openTodo,
-  required VoidCallback showTodos,
+  required VoidCallback showGone,
 }) {
   final todo = switch (inbox) {
     final InboxLoaded loaded => loaded.todoById(id: todoId),
     InboxLoading() || InboxLoadFailed() => null,
   };
   if (todo != null) return openTodo(todo: todo);
-  showTodos();
+  showGone();
 }
 
-/// Opens the To-do a settled-To-dos card names, from [inbox]'s lists, where a
-/// closed one opens read-only. Several show the To-dos tab through
-/// [showTodos], as several answered pages show the Questions tab. One the
-/// lists no longer hold says so through [showGone], so the tap still answers.
+/// Opens the To-do a settled-To-dos card names, as [openInboxTodo]. Several
+/// show the To-dos tab through [showTodos], as several answered pages show
+/// the Questions tab.
 void openSettledInboxTodos({
   required InboxState inbox,
   required List<String> todoIds,
@@ -87,12 +87,7 @@ void openSettledInboxTodos({
   required VoidCallback showGone,
 }) {
   if (todoIds case [final todoId]) {
-    final todo = switch (inbox) {
-      final InboxLoaded loaded => loaded.todoById(id: todoId),
-      InboxLoading() || InboxLoadFailed() => null,
-    };
-    if (todo != null) return openTodo(todo: todo);
-    return showGone();
+    return openInboxTodo(inbox: inbox, todoId: todoId, openTodo: openTodo, showGone: showGone);
   }
   showTodos();
 }

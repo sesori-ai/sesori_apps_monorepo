@@ -608,6 +608,44 @@ Future<void> showSesoriTodo({
   );
 }
 
+/// Shows the To-dos list in a sheet on touch and a dialog under a pointer,
+/// with the [InboxCubit] above [context], for a host whose To-dos tab is out
+/// of sight. A row opens its To-do through [onOpenTodo].
+Future<void> showSesoriTodos({
+  required BuildContext context,
+  required void Function({required SesoriInboxTodo todo}) onOpenTodo,
+}) {
+  final cubit = context.read<InboxCubit>();
+  return showPregoModal<void>(
+    context: context,
+    title: context.loc.sesoriTodosTitle,
+    bodySize: PregoBottomSheetBodySize.seventyPercent,
+    builder: (_) => BlocProvider.value(
+      value: cubit,
+      child: SesoriTodosView(onOpenTodo: onOpenTodo, showsHeading: false),
+    ),
+  );
+}
+
+/// Shows the Questions list as [showSesoriTodos] does the To-dos. A row opens
+/// its page through [onOpenPage].
+Future<void> showSesoriQuestions({
+  required BuildContext context,
+  required void Function({required SesoriInboxPage page}) onOpenPage,
+  required ExternalLinkOpener openExternalLink,
+}) {
+  final cubit = context.read<InboxCubit>();
+  return showPregoModal<void>(
+    context: context,
+    title: context.loc.sesoriTabQuestions,
+    bodySize: PregoBottomSheetBodySize.seventyPercent,
+    builder: (_) => BlocProvider.value(
+      value: cubit,
+      child: SesoriQuestionsView(onOpenPage: onOpenPage, openExternalLink: openExternalLink, showsHeading: false),
+    ),
+  );
+}
+
 /// A To-do as its own page, for a panel that stacks pages, with the
 /// [InboxCubit] above it.
 class const SesoriTodoPage({
