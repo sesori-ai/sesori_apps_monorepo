@@ -214,6 +214,11 @@ _GhReviewDto _$GhReviewDtoFromJson(Map json) => _GhReviewDto(
   comments: GhTotalCountDto.fromJson(
     Map<String, dynamic>.from(json['comments'] as Map),
   ),
+  commit: json['commit'] == null
+      ? null
+      : GhReviewCommitDto.fromJson(
+          Map<String, dynamic>.from(json['commit'] as Map),
+        ),
 );
 
 const _$GhReviewStateDtoEnumMap = {
@@ -297,6 +302,8 @@ const _$GhActorKindDtoEnumMap = {
   GhActorKindDto.bot: 'Bot',
   GhActorKindDto.other: 'other',
 };
+
+_GhReviewCommitDto _$GhReviewCommitDtoFromJson(Map json) => _GhReviewCommitDto(oid: json['oid'] as String);
 
 _GhTotalCountDto _$GhTotalCountDtoFromJson(Map json) =>
     _GhTotalCountDto(totalCount: (json['totalCount'] as num).toInt());

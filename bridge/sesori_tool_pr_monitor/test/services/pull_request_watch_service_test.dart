@@ -52,7 +52,7 @@ class _Harness() {
 
   Future<void> watch({required String sessionId, bool autoMerge = false}) async {
     expect(
-      await service.watch(sessionId: sessionId, target: target, requested: false),
+      await service.watch(sessionId: sessionId, target: target, requested: false, requiredReviewers: null),
       isA<PullRequestWatchStarted>(),
     );
     if (autoMerge) {
@@ -452,13 +452,13 @@ void main() {
   test("a merged PR cannot be watched, and a second watch from a session reports the first", () async {
     await h.watch(sessionId: "s1");
     expect(
-      await h.service.watch(sessionId: "s1", target: target, requested: false),
+      await h.service.watch(sessionId: "s1", target: target, requested: false, requiredReviewers: null),
       isA<PullRequestAlreadyWatched>(),
     );
 
     h.snapshots.enqueue(emptySnapshot.copyWith(state: PullRequestState.merged));
     expect(
-      await h.service.watch(sessionId: "s2", target: target, requested: false),
+      await h.service.watch(sessionId: "s2", target: target, requested: false, requiredReviewers: null),
       isA<PullRequestAlreadyEnded>(),
     );
     expect(h.store.sessionRecords["s2"], isNull);
@@ -1148,6 +1148,7 @@ void main() {
       int? ciWait,
       PullRequestIdleReminderChange? idle,
       List<String>? replyLogins,
+      List<String>? requiredReviewers,
     }) => h.service.configure(
       askingSessionId: askingSessionId ?? sessionId,
       sessionId: sessionId,
@@ -1157,6 +1158,7 @@ void main() {
         ciWaitMinutes: ciWait,
         idleReminder: idle,
         replyLogins: replyLogins,
+        requiredReviewers: requiredReviewers,
       ),
     );
 
@@ -1193,6 +1195,33 @@ void main() {
       await configure(replyLogins: ["review-app[bot]"]);
       await h.poll();
       expect(h.snapshots.lastReplyLogins, ["review-app[bot]"]);
+    });
+
+    test("a watch's own required reviewers replace the default, which applies from the next poll", () async {
+      await h.watch(sessionId: "s1");
+      expect(h.snapshots.lastRequiredReviewers, isEmpty);
+
+      await configure(requiredReviewers: ["octocat"]);
+      await h.poll();
+      expect(h.snapshots.lastRequiredReviewers, ["octocat"]);
+
+      await h.service.setRequiredReviewers(sessionId: "s1", target: target, reviewers: ["review-app[bot]"]);
+      await h.poll();
+      expect(h.snapshots.lastRequiredReviewers, ["review-app[bot]"]);
+      expect(h.service.statusOfWatch(sessionId: "s1", target: target)?.requiredReviewers, ["review-app[bot]"]);
+
+      h.service = h.build();
+      await h.service.resume();
+      expect(h.service.statusOfWatch(sessionId: "s1", target: target)?.requiredReviewers, ["review-app[bot]"]);
+    });
+
+    test("a watch started with its own required reviewers judges its first poll by them", () async {
+      h.snapshots.enqueue(emptySnapshot);
+      expect(
+        await h.service.watch(sessionId: "s1", target: target, requested: false, requiredReviewers: ["octocat"]),
+        isA<PullRequestWatchStarted>(),
+      );
+      expect(h.snapshots.lastRequiredReviewers, ["octocat"]);
     });
 
     test("new timings apply to an existing watch from its next poll", () async {
@@ -1243,7 +1272,7 @@ void main() {
           reason: "a watch keeps its choice",
         );
         expect(
-          await h.service.watch(sessionId: "s2", target: target, requested: null),
+          await h.service.watch(sessionId: "s2", target: target, requested: null, requiredReviewers: null),
           isA<PullRequestWatchStarted>().having((started) => started.autoMerge.enabled, "autoMerge", isTrue),
         );
       },
@@ -1351,6 +1380,7 @@ void main() {
         sessionId: "s1",
         target: PullRequestTarget.parse(input: pr),
         requested: requested,
+        requiredReviewers: null,
       );
       if (result case final PullRequestWatchStarted started) return started;
       fail("expected a started watch, got $result");

@@ -18,6 +18,7 @@ _StoredPullRequestWatch _$StoredPullRequestWatchFromJson(Map json) => _StoredPul
         json['autoMergeSource'],
       ) ??
       PullRequestAutoMergeSource.unrecorded,
+  requiredReviewers: (json['requiredReviewers'] as List<dynamic>?)?.map((e) => e as String).toList(),
   baseline: PullRequestBaseline.fromJson(
     Map<String, dynamic>.from(json['baseline'] as Map),
   ),
@@ -41,6 +42,7 @@ Map<String, dynamic> _$StoredPullRequestWatchToJson(
   'title': instance.title,
   'autoMerge': instance.autoMerge,
   'autoMergeSource': _$PullRequestAutoMergeSourceEnumMap[instance.autoMergeSource]!,
+  'requiredReviewers': ?instance.requiredReviewers,
   'baseline': instance.baseline.toJson(),
   'lastReportAt': instance.lastReportAt.toIso8601String(),
   'status': instance.status.toJson(),

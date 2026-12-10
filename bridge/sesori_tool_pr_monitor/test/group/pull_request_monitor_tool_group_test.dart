@@ -69,12 +69,14 @@ void main() {
     final status = await call(tool: "pr_watch_status", session: "root");
     expect(
       status.text,
-      "sesori/example#42 — watching, quiet, last report 0m ago, ready: no, auto-merge: off (source: the PR monitor's "
+      "sesori/example#42 — watching, quiet, last report 0m ago, ready: no, required approvals: none, "
+      "auto-merge: off (source: the PR monitor's "
       "default setting)\n"
       "This computer polls 1 watched PR once a minute.\n"
       "Auto-merge by default: off. Reports wait for 2 min of quiet, running CI holds them for up to 30 min, and an "
       "open PR that stays still for 25 min gets an idle reminder. Replies starting with [Sesori reply] count as "
-      "answers from the local GitHub account, sesori-bot[bot].",
+      "answers from the local GitHub account, sesori-bot[bot]. Readiness waits for no reviewer's approval by "
+      "default.",
     );
 
     expect(
@@ -115,6 +117,30 @@ void main() {
     );
   });
 
+  test("watch_pr with required_reviewers sets the watch's own list, also on an existing watch", () async {
+    snapshots.enqueue(emptySnapshot);
+    await call(
+      tool: "watch_pr",
+      session: "root",
+      pr: "sesori/example#42",
+      extra: {
+        "required_reviewers": ["Alice"],
+      },
+    );
+    expect(snapshots.lastRequiredReviewers, ["alice"]);
+
+    final again = await call(
+      tool: "watch_pr",
+      session: "root",
+      pr: "sesori/example#42",
+      extra: {
+        "required_reviewers": ["bob", "review-app[bot]"],
+      },
+    );
+
+    expect(again.text, contains("required approvals: bob, review-app[bot],"));
+  });
+
   test("watch_pr with auto_merge on an existing watch applies it and shows the result", () async {
     host.approvesEverything = true;
     snapshots.enqueue(emptySnapshot);
@@ -127,7 +153,8 @@ void main() {
       off.text,
       "Already watching Sesori/Example#42 in this session, so auto_merge: false applies to that watch:\n"
       "Auto-merge disabled for Sesori/Example#42: marking it ready hands it to a human reviewer.\n"
-      "sesori/example#42 — watching, quiet, last report 0m ago, ready: no, auto-merge: off (source: set by an agent "
+      "sesori/example#42 — watching, quiet, last report 0m ago, ready: no, required approvals: none, "
+      "auto-merge: off (source: set by an agent "
       "with watch_pr or set_pr_auto_merge)",
     );
 
@@ -315,19 +342,21 @@ void main() {
         "quiet_minutes": "",
         "repository": "",
         "reply_logins": <Object?>[],
+        "required_reviewers": <Object?>[],
       })).text,
       "Saved. Auto-merge by default: off. Reports wait for 2 min of quiet, running CI holds them for up to 30 min, "
       "and idle reminders are off. Replies starting with [Sesori reply] count as answers from the local GitHub "
-      "account, sesori-bot[bot].",
-      reason: "an empty reply_logins leaves the list unchanged",
+      "account, sesori-bot[bot]. Readiness waits for no reviewer's approval by default.",
+      reason: "empty reply_logins and required_reviewers leave the lists unchanged",
     );
     expect(
       (await configure({
         "reply_logins": [" Review-App[bot] ", "octocat", "octocat"],
+        "required_reviewers": ["Octocat"],
       })).text,
       endsWith(
         "Replies starting with [Sesori reply] count as answers from the local GitHub account, review-app[bot], "
-        "octocat.",
+        "octocat. Readiness waits by default for approval of the head commit from octocat.",
       ),
     );
 

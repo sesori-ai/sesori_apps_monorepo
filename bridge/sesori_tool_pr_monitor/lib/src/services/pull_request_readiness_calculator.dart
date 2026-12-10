@@ -42,6 +42,7 @@ class const PullRequestReadinessCalculator({required final PullRequestActivityCa
         PullRequestMergeable.conflicting => "the PR has a merge conflict",
         PullRequestMergeable.unknown => "mergeability is still unknown",
       },
+      for (final login in snapshot.awaitingApprovalFrom) "waiting for $login approval",
     ];
 
     final awaitingThreadReplies = snapshot.reviewThreads
@@ -121,7 +122,8 @@ class const PullRequestReadinessCalculator({required final PullRequestActivityCa
   /// A present ready label accepts the snapshot it was applied at. Only later
   /// negative activity withdraws it, so a manual mark overrides any current
   /// state without being undone on the next poll. A new head or base branch
-  /// withdraws it too. Resolution, approvals,
+  /// withdraws it too, and so does a required approval newly missing, as when
+  /// the required reviewers grow. Resolution, approvals,
   /// transient UNKNOWN, merge and close never withdraw it.
   bool hasReadinessInvalidation({
     required PullRequestSnapshot previous,
@@ -135,6 +137,7 @@ class const PullRequestReadinessCalculator({required final PullRequestActivityCa
         (ciIsReady(snapshot: previous) && !ciIsReady(snapshot: next)) ||
         _activity.hasNewCiFailure(previous: previous, next: next) ||
         hasAcknowledgementRegression(previous: previous, next: next) ||
+        next.awaitingApprovalFrom.any((login) => !previous.awaitingApprovalFrom.contains(login)) ||
         _activity.reviewThreadsReceivedNewComments(previous: previous.reviewThreads, next: next.reviewThreads) ||
         _activity.hasAddedRelevantComment(previous: previous.issueComments, next: next.issueComments) ||
         _activity.hasAddedRelevantComment(previous: previous.reviewSummaries, next: next.reviewSummaries);

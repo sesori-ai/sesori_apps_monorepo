@@ -100,8 +100,13 @@ class const PullRequestConfigDescriptionBuilder() {
     return "Auto-merge by default: ${_onOff(enabled: config.autoMerge)}"
         "${overrides.isEmpty ? "" : " (${overrides.join(", ")})"}. Reports wait for ${config.quietMinutes} min of "
         "quiet, running CI holds them for up to ${config.ciWaitMinutes} min, and $idle. Replies starting with "
-        "$sesoriReplyPrefix count as answers from $replyAccounts.";
+        "$sesoriReplyPrefix count as answers from $replyAccounts. "
+        "${_approvalsText(reviewers: config.requiredReviewers)}";
   }
+
+  String _approvalsText({required List<String> reviewers}) => reviewers.isEmpty
+      ? "Readiness waits for no reviewer's approval by default."
+      : "Readiness waits by default for approval of the head commit from ${reviewers.join(", ")}.";
 
   String _scope({required PullRequestAutoMergeDefaultChange change}) => switch (change) {
     PullRequestGlobalAutoMerge() => "every repository",

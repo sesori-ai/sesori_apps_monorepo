@@ -36,6 +36,13 @@ sealed class const PullRequestMonitorConfig._() with _$PullRequestMonitorConfig 
     // COMPATIBILITY 2026-12-09 (v2.0.0): settings saved before this field lack it.
     // Remove the JSON default once every saved config has been rewritten with the field.
     @JsonKey(defaultValue: <String>[sesoriBotLogin]) required List<String> replyLogins,
+
+    /// GitHub logins whose approval of the PR's head commit readiness waits
+    /// for, unless a watch sets its own; lowercased in REST form. Empty
+    /// waits for none.
+    // COMPATIBILITY 2026-12-10 (v2.0.0): settings saved before this field lack it.
+    // Remove the JSON default once every saved config has been rewritten with the field.
+    @JsonKey(defaultValue: <String>[]) required List<String> requiredReviewers,
   }) = _PullRequestMonitorConfig;
 
   /// The plugin's timings, with auto-merge off everywhere.
@@ -46,6 +53,7 @@ sealed class const PullRequestMonitorConfig._() with _$PullRequestMonitorConfig 
     ciWaitMinutes: 30,
     idleReminderMinutes: 25,
     replyLogins: [sesoriBotLogin],
+    requiredReviewers: [],
   );
 
   factory fromJson(Map<String, dynamic> json) => _$PullRequestMonitorConfigFromJson(json);

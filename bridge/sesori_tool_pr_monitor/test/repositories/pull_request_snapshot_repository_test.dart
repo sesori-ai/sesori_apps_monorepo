@@ -30,8 +30,12 @@ void main() {
       ..enqueueFixture(name: "labels_page_2.json");
   }
 
-  Future<PullRequestSnapshot> fetch() =>
-      repository.fetchSnapshot(target: _target, selfLogin: "sesori-dev", replyLogins: const ["sesori-bot[bot]"]);
+  Future<PullRequestSnapshot> fetch({List<String> requiredReviewers = const []}) => repository.fetchSnapshot(
+    target: _target,
+    selfLogin: "sesori-dev",
+    replyLogins: const ["sesori-bot[bot]"],
+    requiredReviewers: requiredReviewers,
+  );
 
   group("a full poll", () {
     test("follows every overflowing connection with its cursor", () async {
@@ -310,6 +314,70 @@ void main() {
 
       expect(await summaryAwaits(replyBody: "[Sesori reply] Split."), isFalse);
       expect(await summaryAwaits(replyBody: "Split."), isTrue);
+    });
+
+    test("readiness waits for each required reviewer's approval of the head commit", () async {
+      Future<List<String>> blockers({
+        required List<String> requiredReviewers,
+        required List<Map<String, Object?>> reviews,
+      }) async {
+        executor.enqueueStdout(
+          stdout: _pullRequestJson(
+            statusCheckRollup: null,
+            commentsTotal: 0,
+            mergeable: "MERGEABLE",
+            comments: const [],
+            reviews: reviews,
+          ),
+        );
+        return readiness.assess(snapshot: await fetch(requiredReviewers: requiredReviewers)).blockers;
+      }
+
+      Map<String, Object?> botReview({required String state, required String commit}) => {
+        "id": "R_$commit",
+        "author": {"login": "sesori-bot", "__typename": "Bot"},
+        "state": state,
+        "submittedAt": feedbackAt,
+        "body": "",
+        "comments": {"totalCount": 0},
+        "commit": {"oid": commit},
+      };
+      const bot = ["sesori-bot[bot]"];
+      const waiting = ["waiting for sesori-bot[bot] approval"];
+
+      expect(
+        await blockers(requiredReviewers: bot, reviews: []),
+        waiting,
+        reason: "no review yet",
+      );
+      expect(
+        await blockers(
+          requiredReviewers: bot,
+          reviews: [botReview(state: "APPROVED", commit: "older")],
+        ),
+        waiting,
+        reason: "an approval of an older head does not count",
+      );
+      expect(
+        await blockers(
+          requiredReviewers: bot,
+          reviews: [botReview(state: "COMMENTED", commit: "abc")],
+        ),
+        waiting,
+        reason: "only an approval counts",
+      );
+      expect(
+        await blockers(
+          requiredReviewers: bot,
+          reviews: [botReview(state: "APPROVED", commit: "abc")],
+        ),
+        isEmpty,
+      );
+      expect(
+        await blockers(requiredReviewers: const [], reviews: []),
+        isEmpty,
+        reason: "an empty list waits for none",
+      );
     });
 
     group("across polls", () {

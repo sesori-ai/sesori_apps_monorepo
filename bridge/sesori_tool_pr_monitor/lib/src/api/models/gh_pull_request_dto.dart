@@ -210,6 +210,9 @@ sealed class GhReviewDto with _$GhReviewDto {
     required DateTime? submittedAt,
     required String body,
     required GhTotalCountDto comments,
+
+    /// The commit the review was submitted on; null once that commit is gone.
+    required GhReviewCommitDto? commit,
   }) = _GhReviewDto;
 
   factory fromJson(Map<String, dynamic> json) => _$GhReviewDtoFromJson(json);
@@ -288,6 +291,13 @@ sealed class GhActorDto with _$GhActorDto {
   }) = _GhActorDto;
 
   factory fromJson(Map<String, dynamic> json) => _$GhActorDtoFromJson(json);
+}
+
+@Freezed(fromJson: true, toJson: false)
+sealed class GhReviewCommitDto with _$GhReviewCommitDto {
+  const factory({required String oid}) = _GhReviewCommitDto;
+
+  factory fromJson(Map<String, dynamic> json) => _$GhReviewCommitDtoFromJson(json);
 }
 
 @Freezed(fromJson: true, toJson: false)

@@ -102,6 +102,7 @@ class PullRequestWatchService({
     required String sessionId,
     required PullRequestTarget target,
     required bool? requested,
+    required List<String>? requiredReviewers,
   }) async {
     final repositoryKey = target.repositoryKey;
     final configured = _config.autoMergeFor(repositoryKey: repositoryKey);
@@ -131,6 +132,12 @@ class PullRequestWatchService({
             target: target,
             selfLogin: selfLogin,
             replyLogins: _config.replyLogins,
+            requiredReviewers: _requiredReviewersOf(
+              watchLists: [
+                for (final watch in runtime.watches.values) watch.stored.requiredReviewers,
+                requiredReviewers,
+              ],
+            ),
           );
         } on Exception catch (error) {
           return PullRequestFetchFailed(error: error);
@@ -156,6 +163,7 @@ class PullRequestWatchService({
           title: snapshot.title,
           autoMerge: autoMerge,
           autoMergeSource: autoMergeSource,
+          requiredReviewers: requiredReviewers,
           baseline: _activity.baselineOf(snapshot: snapshot),
           lastReportAt: _clock.now(),
           status: _readiness.watchStatus(
@@ -284,6 +292,7 @@ class PullRequestWatchService({
                     ciWaitMinutes: shown.ciWaitMinutes,
                     idleReminderMinutes: shown.idleReminderMinutes,
                     replyLogins: shown.replyLogins,
+                    requiredReviewers: shown.requiredReviewers,
                   ) !=
                   shown;
               return outdated ? config : autoMerge.appliedTo(config: config);
@@ -350,6 +359,7 @@ class PullRequestWatchService({
             target: runtime.target,
             selfLogin: await _actions.selfLogin(),
             replyLogins: _config.replyLogins,
+            requiredReviewers: _requiredReviewers(runtime: runtime),
           );
         } on Exception catch (error) {
           return switch (runtime.snapshot) {
@@ -639,6 +649,30 @@ class PullRequestWatchService({
     );
   }
 
+  /// `watch_pr` with `required_reviewers` on a PR [sessionId] already
+  /// watches: replaces that watch's list from the PR's next poll. Does
+  /// nothing without such a watch.
+  Future<void> setRequiredReviewers({
+    required String sessionId,
+    required PullRequestTarget target,
+    required List<String> reviewers,
+  }) async {
+    final runtime = _runtimes[target.registryKey];
+    if (runtime == null || !runtime.watches.containsKey(sessionId)) return;
+    await _run(
+      runtime: runtime,
+      operation: () async {
+        if (runtime.watches[sessionId] case final watch?) {
+          await _saveIfCurrent(
+            runtime: runtime,
+            watch: watch,
+            stored: watch.stored.copyWith(requiredReviewers: reviewers),
+          );
+        }
+      },
+    );
+  }
+
   /// `get_pr_feedback`: the PR's current feedback in full. Throws when the
   /// fetch fails.
   Future<String> feedback({required PullRequestTarget target}) async => _feedback.build(
@@ -647,6 +681,12 @@ class PullRequestWatchService({
       target: target,
       selfLogin: await _actions.selfLogin(),
       replyLogins: _config.replyLogins,
+      requiredReviewers: _requiredReviewersOf(
+        watchLists: [
+          for (final watch in _runtimes[target.registryKey]?.watches.values ?? const <_Watch>[])
+            watch.stored.requiredReviewers,
+        ],
+      ),
     ),
   );
 
@@ -704,6 +744,7 @@ class PullRequestWatchService({
         target: runtime.target,
         selfLogin: await _actions.selfLogin(),
         replyLogins: _config.replyLogins,
+        requiredReviewers: _requiredReviewers(runtime: runtime),
       );
     } on GhCliNotFoundException catch (error) {
       await _stopAll(
@@ -745,6 +786,7 @@ class PullRequestWatchService({
           target: runtime.target,
           selfLogin: await _actions.selfLogin(),
           replyLogins: _config.replyLogins,
+          requiredReviewers: _requiredReviewers(runtime: runtime),
         ),
       );
 
@@ -1209,8 +1251,20 @@ class PullRequestWatchService({
       consecutiveFailures: runtime.consecutiveFailures,
       ready: snapshot == null ? null : _readiness.hasReadyLabel(snapshot: snapshot),
       autoMerge: _effectiveAutoMerge(runtime: runtime, watch: watch),
+      requiredReviewers: _requiredReviewers(runtime: runtime),
     );
   }
+
+  /// The logins whose approval of the head [runtime]'s readiness waits for.
+  List<String> _requiredReviewers({required _PullRequestRuntime runtime}) => _requiredReviewersOf(
+    watchLists: [for (final watch in runtime.watches.values) watch.stored.requiredReviewers],
+  );
+
+  /// Every watch's own required reviewers, or the default for a watch
+  /// without its own list; the default alone when the PR has no watch.
+  List<String> _requiredReviewersOf({required List<List<String>?> watchLists}) => watchLists.isEmpty
+      ? _config.requiredReviewers
+      : {for (final list in watchLists) ...(list ?? _config.requiredReviewers)}.toList();
 
   /// A tool call changed the label, so the caller already knows that state.
   StoredPullRequestWatch _acknowledged({

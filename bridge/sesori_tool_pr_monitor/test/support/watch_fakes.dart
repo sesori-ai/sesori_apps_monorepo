@@ -14,6 +14,7 @@ class FakeSnapshots() implements PullRequestSnapshotRepository {
   final Queue<Object> _next = Queue<Object>();
   final List<PullRequestTarget> fetches = [];
   List<String>? lastReplyLogins;
+  List<String>? lastRequiredReviewers;
   Object? _last;
 
   void enqueue(Object snapshotOrError) => _next.add(snapshotOrError);
@@ -28,9 +29,11 @@ class FakeSnapshots() implements PullRequestSnapshotRepository {
     required PullRequestTarget target,
     required String selfLogin,
     required List<String> replyLogins,
+    required List<String> requiredReviewers,
   }) async {
     fetches.add(target);
     lastReplyLogins = replyLogins;
+    lastRequiredReviewers = requiredReviewers;
     final answer = _next.isEmpty ? _last : _last = _next.removeFirst();
     return switch (answer) {
       final PullRequestSnapshot snapshot => snapshot,

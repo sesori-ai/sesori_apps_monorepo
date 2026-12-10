@@ -37,6 +37,7 @@ const PullRequestSnapshot emptySnapshot = PullRequestSnapshot(
   reviews: [],
   reviewSummaries: [],
   pendingReviewers: [],
+  awaitingApprovalFrom: [],
   reviewThreads: [],
   issueCommentsTotal: 0,
   issueComments: [],

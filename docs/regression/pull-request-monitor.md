@@ -17,7 +17,7 @@ what to do ("Install it from https://cli.github.com, then run `gh auth login`", 
 
 | Tool | Read-only | Effect |
 |---|---|---|
-| `watch_pr` | no | Starts this session's watch of `owner/repo#N` or a PR URL, with optional `auto_merge`; the result is the PR's first report. |
+| `watch_pr` | no | Starts this session's watch of `owner/repo#N` or a PR URL, with optional `auto_merge` and `required_reviewers`; the result is the PR's first report. |
 | `unwatch_pr` | no | Ends this session's watch only. |
 | `pr_watch_status` | yes | This session's watches (buffered or held report, time since the last report, poll failures, readiness), the number of PRs this computer polls, and the settings. |
 | `get_pr_report` | yes | Fetches the PR now and returns this session's report, which then counts as reported to it. |
@@ -25,7 +25,7 @@ what to do ("Install it from https://cli.github.com, then run `gh auth login`", 
 | `reply_on_pr` | no | Posts a `[Sesori reply]` reply, in a thread with `thread_id`, else as a PR comment. Needs no watch. |
 | `mark_pr_ready`, `unmark_pr_ready` | no | Adds or removes `agent-ready`; on a watched PR with auto-merge, a mark is the merge approval. |
 | `set_pr_auto_merge` | no | Turns auto-merge on or off for this session's watch. |
-| `configure_pr_monitor` | no | The bridge-wide auto-merge default, per-repository overrides, report timings and reply logins. |
+| `configure_pr_monitor` | no | The bridge-wide auto-merge default, per-repository overrides, report timings, reply logins and required reviewers. |
 
 The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill where the harness takes one and through
 `get_guide` everywhere (see [Sesori MCP](sesori-mcp.md)).
@@ -86,7 +86,11 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
   bridge restarted; this covers changes since the last report." An unchanged PR stays quiet.
 - Readiness: a PR is eligible when it is open, its CI has no checks or all of them passed, it is mergeable, and every
   review thread and the PR's comments and review summaries since the last reply are answered with `[Sesori reply]`
-  from the local `gh` account or a reply login.
+  from the local `gh` account or a reply login, and every required reviewer's latest review is an APPROVE whose commit
+  is the PR's current head. A push therefore needs a new approval. Each missing one shows in the report's blockers as
+  "waiting for <login> approval". The required reviewers are the union of each watch's own `required_reviewers`, or
+  the default from `configure_pr_monitor` for a watch without them; an empty default, the built-in one, waits for
+  none. A required approval newly missing on an unchanged head, as when the list grows, withdraws a present label.
   An eligible PR gets `agent-ready` (created with its colour when the repository lacks it) only as a quiet report goes
   out. A push, a retarget to another base branch, a new conflict, a new failure or new feedback withdraws a present
   label at once with an urgent report, which names the old and new base for a retarget;
@@ -129,17 +133,22 @@ The how-to lives in the group's guide, served as the `sesori-pr-monitor` skill w
 - `configure_pr_monitor` sets the bridge-wide settings, stored in the group's bridge record and kept across restarts:
   auto-merge by default (off unless changed, with per-repository `owner/repo` overrides a call can set or clear), the
   quiet window (1–60 min, default 2), the CI wait (5–240 min, default 30), the idle reminder (5–240 min, default
-  25, or 0 for off) and the reply logins (default `sesori-bot[bot]`). A change that turns auto-merge on by default
+  25, or 0 for off), the reply logins (default `sesori-bot[bot]`) and the required reviewers (default
+  none). An empty `reply_logins` or `required_reviewers` leaves that list unchanged, so a set requirement cannot be
+  turned off again. A change that turns auto-merge on by default
   anywhere, including clearing a repository's off override while the default is on, asks the calling session's user
   with an Allow card, unless that session approves everything. The call's timings and narrowing changes apply at once.
   Its root session hears the answer through a notice. If the auto-merge settings changed while the card was open, an
   Allow applies nothing and says so.
   `watch_pr` without `auto_merge` takes the repository override, else the default, whatever the case or form
   (`owner/repo#N` or URL) of the PR reference; `auto_merge: false` turns it off whatever the settings say. Watches
-  already running keep their choice, while new timings and reply logins apply to them from their next poll.
+  already running keep their choice, while new timings, reply logins and required reviewers apply to them from their
+  next poll.
 - `watch_pr` with `auto_merge` on a PR the session already watches changes that watch as `set_pr_auto_merge` does
   (turning it on may ask for an Allow), and answers with the outcome and the watch's status line. Without
-  `auto_merge` it leaves the watch unchanged and returns its current status line.
+  `auto_merge` it leaves the watch's auto-merge unchanged and returns its current status line. A non-empty
+  `required_reviewers` replaces the watch's own list, new or existing, from the PR's next poll; the status line shows
+  the required approvals in effect.
 - Each watch stores where its auto-merge came from: an agent's choice (`watch_pr` with `auto_merge` or
   `set_pr_auto_merge`), the repository's setting, the default setting, or the user's app switch. Every report, idle
   reminder and stop notice has an `Auto-merge: ENABLED (source: …)` or `Auto-merge: OFF (source: …)` line, including
@@ -278,6 +287,8 @@ stand. Use only scratch repositories and fixture text.
 - A failed delivery advances the baseline, or a prefixed reply shows as new feedback.
 - A prefixed comment from an account that is neither the local one nor a reply login, including a user named like a
   reply login's app, counts as an answer; or an unprefixed comment from a reply login does not count as feedback.
+- A PR turns ready while a required reviewer has not approved its current head, an approval of an older head counts,
+  or a watch's own `required_reviewers` does not replace the default.
 - A merge is not pinned to the head, goes ahead after a poll saw the PR retargeted to another base, carries a body,
   is retried on an unchanged PR, or an unknown outcome is retried without reconciling.
 - An agent turns auto-merge on for a PR where the default is off without the calling session's Allow outside Approve
