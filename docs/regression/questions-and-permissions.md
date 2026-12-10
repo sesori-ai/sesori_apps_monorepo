@@ -385,6 +385,9 @@ for a sub-agent's page.
   questions lead below it. The intro and the section and question bodies are
   muted and smaller than a question's title at every text scale. A section
   heading is a small bold muted label that sits close to its content.
+  Markdown in a body keeps one size: paragraphs, inline runs, headings,
+  tables, quotes and checkboxes take the body's size, and inline code keeps
+  the chat's ratio to its text.
 - Each question title starts with its number in the accent colour. Each
   heading starts a section, and questions before the first heading form their
   own; sections holding questions are numbered 1, 2, 3 and their questions
