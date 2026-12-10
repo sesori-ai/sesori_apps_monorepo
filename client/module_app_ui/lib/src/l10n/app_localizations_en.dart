@@ -2943,7 +2943,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get projectsOnboardingWhyFaqReadAnswer =>
-      'No. Your chats between phone and computer are end-to-end encrypted: the relay only passes along sealed data it can\'t read. Your AI tool\'s provider sees what your agents send it.';
+      'Your chats between phone and computer are end-to-end encrypted: the relay only passes along sealed data it can\'t read. Notifications show a short preview, which passes through our push service and Apple or Google. Your AI tool\'s provider sees what your agents send it.';
 
   @override
   String get harnessManagementRefreshSetupDescription => 'Recheck installation, sign-in and runtime status.';

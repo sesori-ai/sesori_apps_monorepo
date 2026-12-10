@@ -5008,10 +5008,10 @@ abstract class AppLocalizations {
   /// **'Can Sesori\'s servers read my chats?'**
   String get projectsOnboardingWhyFaqReadQuestion;
 
-  /// Answer to the 'can Sesori's servers read my chats' FAQ question. Keep the distinction between the relay (which cannot read chats) and the AI tool's provider (which sees what agents send it).
+  /// Answer to the 'can Sesori's servers read my chats' FAQ question. Keep the distinctions: the relay cannot read chats, notification previews pass through Sesori's push service and Apple or Google, and the AI tool's provider sees what agents send it.
   ///
   /// In en, this message translates to:
-  /// **'No. Your chats between phone and computer are end-to-end encrypted: the relay only passes along sealed data it can\'t read. Your AI tool\'s provider sees what your agents send it.'**
+  /// **'Your chats between phone and computer are end-to-end encrypted: the relay only passes along sealed data it can\'t read. Notifications show a short preview, which passes through our push service and Apple or Google. Your AI tool\'s provider sees what your agents send it.'**
   String get projectsOnboardingWhyFaqReadAnswer;
 
   /// No description provided for @harnessManagementRefreshSetupDescription.
