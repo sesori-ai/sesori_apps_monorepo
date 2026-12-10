@@ -1,5 +1,5 @@
 // GENERATED FILE - DO NOT EDIT BY HAND
-// Source: anomalyco/opencode@v2.4.5 (891bb1ba27226896e237752663fa4d9e5067ed1d)
+// Source: anomalyco/opencode@v2.5.1 (d98c6c183c72d0f9aa66108721b2a27c04936df2)
 
 import 'package:collection/collection.dart';
 import 'package:json_annotation/json_annotation.dart';
@@ -40,6 +40,7 @@ final class ConnectionCredentialInfo implements ConnectionInfo {
     required this.label,
     required this.method,
     required this.status,
+    required this.experimental,
   });
 
   factory ConnectionCredentialInfo.fromJson(Map<String, dynamic> json) {
@@ -48,6 +49,7 @@ final class ConnectionCredentialInfo implements ConnectionInfo {
       label: json["label"] as String,
       method: json["method"] == null ? null : ConnectionCredentialInfoMethod.fromJson(json["method"] as String),
       status: json["status"] == null ? null : ConnectionStatus.fromJson(json["status"] as Map<String, dynamic>),
+      experimental: json["experimental"] == null ? null : ConnectionCredentialInfoExperimental.fromJson(json["experimental"] as Map<String, dynamic>),
     );
   }
 
@@ -59,6 +61,7 @@ final class ConnectionCredentialInfo implements ConnectionInfo {
       "label": label,
       "method": ?method?.toJson(),
       "status": ?status?.toJson(),
+      "experimental": ?experimental?.toJson(),
     };
   }
 
@@ -69,12 +72,14 @@ final class ConnectionCredentialInfo implements ConnectionInfo {
     String? label,
     ConnectionCredentialInfoMethod? method,
     ConnectionStatus? status,
+    ConnectionCredentialInfoExperimental? experimental,
   }) {
     return ConnectionCredentialInfo(
       id: id ?? this.id,
       label: label ?? this.label,
       method: method ?? this.method,
       status: status ?? this.status,
+      experimental: experimental ?? this.experimental,
     );
   }
 
@@ -85,15 +90,17 @@ final class ConnectionCredentialInfo implements ConnectionInfo {
           other.id == id &&
           other.label == label &&
           other.method == method &&
-          other.status == status);
+          other.status == status &&
+          other.experimental == experimental);
 
   @override
-  int get hashCode => Object.hash(id, label, method, status);
+  int get hashCode => Object.hash(id, label, method, status, experimental);
 
   final String id;
   final String label;
   final ConnectionCredentialInfoMethod? method;
   final ConnectionStatus? status;
+  final ConnectionCredentialInfoExperimental? experimental;
 }
 
 
@@ -167,6 +174,46 @@ final class ConnectionInfoUnknown implements ConnectionInfo {
 
   @override
   int get hashCode => const DeepCollectionEquality().hash(raw);
+}
+
+@immutable
+class ConnectionCredentialInfoExperimental {
+  const ConnectionCredentialInfoExperimental({
+    required this.identity,
+  });
+
+  factory ConnectionCredentialInfoExperimental.fromJson(Map<String, dynamic> json) {
+    return ConnectionCredentialInfoExperimental(
+      identity: json["identity"] as String?,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      "identity": ?identity,
+    };
+  }
+
+  /// Returns a copy with non-null arguments replacing existing values.
+  /// Nullable fields cannot be set to null through this helper; null means keep.
+  ConnectionCredentialInfoExperimental copyWith({
+    String? identity,
+  }) {
+    return ConnectionCredentialInfoExperimental(
+      identity: identity ?? this.identity,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ConnectionCredentialInfoExperimental &&
+          other.identity == identity);
+
+  @override
+  int get hashCode => identity.hashCode;
+
+  final String? identity;
 }
 
 enum ConnectionCredentialInfoMethod {

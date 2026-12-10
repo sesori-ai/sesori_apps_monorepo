@@ -550,6 +550,11 @@ concrete problem can justify a documented temporary hold with a resolution path.
   `runCommandInBackground`), and the cache warmer's default `auto` strategy can
   commit a bridge compaction mid-turn during a long tool call, through the same
   automatic start/end pair.
+- **Retry notices:** 19.4.10 adds `_omp/retry/start` (`attempt`,
+  `maxAttempts`, `delayMs`, `errorMessage`) and `_omp/retry/end` (`attempt`,
+  `success`, `finalError`), sent from `acp-agent.ts` around a provider retry
+  (from the source, not probed). The plugin ignores them through the shared unknown-extension path. Re-check
+  both payloads on each bump.
 - **Tool titles:** ACP tool titles prefer the model's intent field. From 19.0.0
   intent tracing is off by default outside the interactive TUI, so titles fall
   back to `<tool>: <subject>`. `OmpBinary.launchSpec` sets `PI_INTENT_TRACING=1`,
@@ -581,14 +586,16 @@ concrete problem can justify a documented temporary hold with a resolution path.
   `server/discover`; Sesori's `-32601` answer selects the handshake era.
   In 19.2.1 through 19.3.0 `bash.reapBackground` is on in ACP mode: a leftover
   `cmd &` process adds a `<system-reminder>` developer message and one more
-  turn, and session end kills unregistered `&` processes. From 19.4.0 OMP
-  forces it off in every non-interactive run (`main.ts`); re-check that
-  override on each bump with a loopback model fixture that runs `sleep N &`
-  (count the model requests). OMP replays developer messages
+  turn, and session end kills unregistered `&` processes. 19.4.0 through 19.4.9
+  force it off in every non-interactive run (`main.ts`). 19.4.10 removed the
+  setting: `main.ts` sets `backgroundLifecycle` to `externalHost` outside the
+  TUI, which skips the leftover reminder and session-end cleanup and hides
+  `o2ctl services`. Re-check that on each bump with a loopback model fixture
+  that runs `sleep N &` (count the model requests). OMP replays developer messages
   as plain `user_message_chunk`s; `OmpHarnessTurnMapper` hides whole
   harness-tag blocks (`session/harness-tags.ts`), so re-check that tag set on
-  each bump. A process adopted with `o2ctl services add` stays in `omp`'s tree,
-  so the bridge's stop still ends it.
+  each bump. In 18.x through 19.4.9 a process adopted with `o2ctl services add`
+  stays in `omp`'s tree, so the bridge's stop still ends it.
 
 ## DeepSeek
 

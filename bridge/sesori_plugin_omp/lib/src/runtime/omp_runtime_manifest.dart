@@ -10,7 +10,7 @@ class const OmpRuntimeManifest() extends RuntimeManifest {
   static final SemanticRuntimeVersion _minPathVersion = SemanticRuntimeVersion.parse(value: "17.2.13");
 
   /// The Oh My Pi release targeted by this plugin.
-  static const String targetVersion = "19.4.8";
+  static const String targetVersion = "19.4.10";
 
   static final SemanticRuntimeVersion _bundledVersion = SemanticRuntimeVersion.parse(value: targetVersion);
 
@@ -18,21 +18,21 @@ class const OmpRuntimeManifest() extends RuntimeManifest {
     PlatformOs.macos: {
       PlatformArch.arm64: DirectBinaryRuntimeAsset(
         assetName: "omp-darwin-arm64",
-        sha256: "706f3b77302adad31dae1ea86581927aa5e8e89aae45bff6a0306b824d14960f",
+        sha256: "d958bb3fa8719de2a32f58a62eb5403ac5a05fd77f90eb9dc14cb6d17bfd3539",
       ),
       PlatformArch.x64: DirectBinaryRuntimeAsset(
         assetName: "omp-darwin-x64",
-        sha256: "589c8da41ad2fbb28c943522e66ef6d4c0de5ae57fb9a3fe3e91fe38d85ba391",
+        sha256: "1f290e3e1e8193a0ff2abd4f66722a8a6ed5ff11c9e8526a9b3b59680caae17e",
       ),
     },
     PlatformOs.windows: {
       PlatformArch.arm64: DirectBinaryRuntimeAsset(
         assetName: "omp-windows-arm64.exe",
-        sha256: "0448b05747612ffc8fb03476bdfdbf0f58d03e63ab1d3471121d15afe663e057",
+        sha256: "d34ae8f90d4e13ea2492c167d22b6a2068bc8529e46fee2ae92671b5820c089b",
       ),
       PlatformArch.x64: DirectBinaryRuntimeAsset(
         assetName: "omp-windows-x64.exe",
-        sha256: "fee4d51814abe5202e044805afa394a76aa06d031936a75c0fe07973e10778a7",
+        sha256: "27b0b67841472c92d8708149e4e0e64f800035ad2ecb2d7f15bd581d3f3d5b42",
       ),
     },
   };
@@ -41,21 +41,21 @@ class const OmpRuntimeManifest() extends RuntimeManifest {
     OmpLinuxLibc.glibc: {
       PlatformArch.arm64: DirectBinaryRuntimeAsset(
         assetName: "omp-linux-arm64",
-        sha256: "d128c400158977a65a95f9de48f852ffd85e3d75ad96a3aa42c91acf4b3c0c7d",
+        sha256: "87facb00affa126b7e357272223ad080c835178f7ecdcd5bdd992b379d115bf2",
       ),
       PlatformArch.x64: DirectBinaryRuntimeAsset(
         assetName: "omp-linux-x64",
-        sha256: "b1e7f6ef160ff8db2795ea34086a4f147909baa7dc57752845edd3a5276b8631",
+        sha256: "1c96e9e542a88e4aa71af4b4c2c74066956b96b348a951199bbb437f94c41c18",
       ),
     },
     OmpLinuxLibc.musl: {
       PlatformArch.arm64: DirectBinaryRuntimeAsset(
         assetName: "omp-linux-musl-arm64",
-        sha256: "1b882b4a45eea41aa15d40a4188722df1dfd159d810bda0102994402df9849f0",
+        sha256: "73e81c341b9433417c0bee7f0bd6f51ef69e7b96014b002ec0961d92d0f734d6",
       ),
       PlatformArch.x64: DirectBinaryRuntimeAsset(
         assetName: "omp-linux-musl-x64",
-        sha256: "e0336b8203ea110a3050302d69aa15cf9a32edf456dc27b54b5f4015236642ee",
+        sha256: "35fa833cfa5fd599e303b83923a8561b311b4fa63364830061c2b6101b84d906",
       ),
     },
   };
