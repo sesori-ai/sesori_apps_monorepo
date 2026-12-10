@@ -12,6 +12,10 @@ sealed class SesoriAgentActivity with _$SesoriAgentActivity {
 
   /// A turn runs, with [backgroundTasks] sub-agents and commands beside it.
   const factory working({required int backgroundTasks}) = SesoriAgentWorking;
+
+  /// A turn waits for the user to answer a request, such as a permission the
+  /// harness asked for.
+  const factory awaitingInput() = SesoriAgentAwaitingInput;
 }
 
 extension SesoriAgentActivityLookup on Map<String, Map<String, SessionActivityInfo>> {
@@ -19,8 +23,13 @@ extension SesoriAgentActivityLookup on Map<String, Map<String, SessionActivityIn
   /// map, which lists only the sessions that are active.
   SesoriAgentActivity activityOf({required String sessionId}) {
     for (final sessions in values) {
-      if (sessions[sessionId] case final info? when info.isRunning) {
-        return SesoriAgentActivity.working(backgroundTasks: info.backgroundTaskCount);
+      switch (sessions[sessionId]) {
+        case final info? when info.awaitingInput:
+          return const SesoriAgentActivity.awaitingInput();
+        case final info? when info.isRunning:
+          return SesoriAgentActivity.working(backgroundTasks: info.backgroundTaskCount);
+        case _:
+          break;
       }
     }
     return const SesoriAgentActivity.idle();
@@ -33,7 +42,7 @@ extension SesoriAgentActivityLookup on Map<String, Map<String, SessionActivityIn
     required Iterable<String> sessionIds,
   }) => sessionIds.any(
     (sessionId) =>
-        previous.activityOf(sessionId: sessionId) is SesoriAgentWorking &&
+        previous.activityOf(sessionId: sessionId) is! SesoriAgentIdle &&
         activityOf(sessionId: sessionId) is SesoriAgentIdle,
   );
 }

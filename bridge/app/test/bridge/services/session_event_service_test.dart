@@ -908,6 +908,88 @@ void main() {
       expect(output, isEmpty);
     });
 
+    // #879: a sub-agent's permission or question names its child session. A
+    // child the bridge never bound must not hide a request that blocks the
+    // turn, so it is delivered under its bound display root.
+    test("delivers a child permission whose child is unbound under its bound display root (#879)", () async {
+      await _insertRoot(
+        database: database,
+        pluginId: plugin.id,
+        sessionId: "stable-root",
+        backendSessionId: "backend-root",
+      );
+
+      final output = await service.normalize(
+        allowDuringStop: false,
+        source: (
+          pluginId: plugin.id,
+          generation: 1,
+          projectionUpdatedAt: 7,
+          event: const BridgeSsePermissionAsked(
+            requestID: "permission",
+            sessionID: "backend-unbound-child",
+            displaySessionId: "backend-root",
+            tool: "bash",
+            description: "run",
+            allowAlways: true,
+          ),
+        ),
+      );
+
+      final permission = output.single as BridgeSsePermissionAsked;
+      expect(permission.requestID, "permission");
+      expect(permission.sessionID, "stable-root");
+      expect(permission.displaySessionId, "stable-root");
+    });
+
+    test("delivers a child question whose child is unbound under its bound display root (#879)", () async {
+      await _insertRoot(
+        database: database,
+        pluginId: plugin.id,
+        sessionId: "stable-root",
+        backendSessionId: "backend-root",
+      );
+
+      final output = await service.normalize(
+        allowDuringStop: false,
+        source: (
+          pluginId: plugin.id,
+          generation: 1,
+          projectionUpdatedAt: 7,
+          event: const BridgeSseQuestionRejected(
+            requestID: "question",
+            sessionID: "backend-unbound-child",
+            displaySessionId: "backend-root",
+          ),
+        ),
+      );
+
+      final rejected = output.single as BridgeSseQuestionRejected;
+      expect(rejected.sessionID, "stable-root");
+      expect(rejected.displaySessionId, "stable-root");
+    });
+
+    test("drops a permission whose session and display root are both unbound", () async {
+      final output = await service.normalize(
+        allowDuringStop: false,
+        source: (
+          pluginId: plugin.id,
+          generation: 1,
+          projectionUpdatedAt: 7,
+          event: const BridgeSsePermissionAsked(
+            requestID: "permission",
+            sessionID: "backend-unbound-child",
+            displaySessionId: "backend-unbound-root",
+            tool: "bash",
+            description: "run",
+            allowAlways: true,
+          ),
+        ),
+      );
+
+      expect(output, isEmpty);
+    });
+
     test("delivers a subtask part whose child reference is not bound yet, without it", () async {
       await _insertRoot(
         database: database,

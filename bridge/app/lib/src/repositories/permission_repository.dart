@@ -109,7 +109,7 @@ class PermissionRepository({
       pluginId: binding.pluginId,
       operation: SessionOperation.replyToPermission,
       body: (plugin) async {
-        await _pendingSupport.throwIfMutationTargetTombstoned(
+        final targetSessionId = await _pendingSupport.resolveMutationTarget(
           interactionId: requestId,
           backendSessionId: binding.backendSessionId,
           operation: SessionOperation.replyToPermission,
@@ -121,7 +121,7 @@ class PermissionRepository({
         );
         return await plugin.replyToPermission(
           requestId: requestId,
-          sessionId: binding.backendSessionId,
+          sessionId: targetSessionId,
           reply: _toPluginReply(reply),
         );
       },

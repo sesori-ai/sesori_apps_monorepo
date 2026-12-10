@@ -289,6 +289,7 @@ import "services/page_answer_text_builder.dart";
 import "services/page_draft_service.dart";
 import "services/page_submission_validator.dart";
 import "services/pending_interaction_service.dart";
+import "services/permission_approval_retry_service.dart";
 import "services/permission_auto_approval_service.dart";
 import "services/plugin_lifecycle_service.dart";
 import "services/plugin_warmup_service.dart";
@@ -971,6 +972,13 @@ class Orchestrator({
       plugins: _pluginLifecycleService,
       tasks: scheduledTaskRepository,
     );
+    final permissionApprovalRetryService = PermissionApprovalRetryService(
+      autoApproval: permissionAutoApprovalService,
+      agents: _sesoriAgents,
+      notices: sessionNoticeService,
+      plugins: _pluginLifecycleService,
+      retryDelays: PermissionApprovalRetryService.defaultRetryDelays,
+    );
     final sideChatMergeService = SideChatMergeService(
       archivedSessionValidator: archivedSessionValidator,
       sessionRepository: sessionRepository,
@@ -1463,6 +1471,7 @@ class Orchestrator({
       sessionViewTracker: sessionViewTracker,
       projectActivityService: projectActivityService,
       permissionAutoApprovalService: permissionAutoApprovalService,
+      permissionApprovalRetryService: permissionApprovalRetryService,
       pendingInteractionService: pendingInteractionService,
       sessionAbortService: sessionAbortService,
       sessionOperationDispatcher: sessionOperationDispatcher,
@@ -1634,6 +1643,7 @@ class OrchestratorSession._({
   required final SessionViewTracker _sessionViewTracker,
   required final ProjectActivityService _projectActivityService,
   required final PermissionAutoApprovalService _permissionAutoApprovalService,
+  required final PermissionApprovalRetryService _permissionApprovalRetryService,
   required final PendingInteractionService _pendingInteractionService,
   required final SessionAbortService _sessionAbortService,
   required final SessionOperationDispatcher _sessionOperationDispatcher,
@@ -2195,6 +2205,7 @@ class OrchestratorSession._({
     await attempt(() => _normalizedEventSubscription?.cancel());
     await Future.wait([
       attempt(_permissionAutoApprovalService.dispose),
+      attempt(_permissionApprovalRetryService.dispose),
       attempt(_sessionPromptService.dispose),
       attempt(_sessionAbortService.dispose),
     ]);
@@ -2555,6 +2566,7 @@ class OrchestratorSession._({
         );
       }
       if (event is BridgeSsePermissionReplied) {
+        _permissionApprovalRetryService.settled(requestId: event.requestID);
         final wasAutoApproved = _permissionAutoApprovalService.consumeReply(
           requestId: event.requestID,
           sessionId: event.sessionID,
@@ -2565,10 +2577,29 @@ class OrchestratorSession._({
       if (event is BridgeSsePermissionAsked &&
           await _permissionAutoApprovalService.isYolo(sessionId: event.sessionID)) {
         if (_cancelled) return;
-        await _permissionAutoApprovalService.approve(
-          requestId: event.requestID,
-          sessionId: event.sessionID,
-        );
+        try {
+          await _permissionAutoApprovalService.approve(
+            requestId: event.requestID,
+            sessionId: event.sessionID,
+          );
+        } on Object catch (error, stackTrace) {
+          Log.w("[permissions] auto-approving request ${event.requestID} failed; retrying", error, stackTrace);
+          _permissionApprovalRetryService.retry(
+            permission: UnapprovedPermission(
+              requestId: event.requestID,
+              sessionId: event.sessionID,
+              rootSessionId: event.displaySessionId ?? event.sessionID,
+              tool: event.tool,
+              description: event.description,
+            ),
+            surface: () => _deliverPluginEvent(
+              event: event,
+              pluginId: pluginId,
+              generation: generation,
+              allowDuringStop: allowDuringStop,
+            ),
+          );
+        }
         return;
       }
 
@@ -2677,6 +2708,23 @@ class OrchestratorSession._({
         information: [eventType.toString()],
       );
     }
+  }
+
+  /// Maps a plugin event and delivers it, after the current-source check.
+  Future<void> _deliverPluginEvent({
+    required BridgeSseEvent event,
+    required String pluginId,
+    required int? generation,
+    required bool allowDuringStop,
+  }) async {
+    final sesoriEvent = _mapper.map(event: event, pluginId: pluginId);
+    if (sesoriEvent == null) return;
+    await _deliverNormalized(
+      event: sesoriEvent,
+      pluginId: pluginId,
+      generation: generation,
+      allowDuringStop: allowDuringStop,
+    );
   }
 
   /// Delivers a public event built from an already-normalized shared value,

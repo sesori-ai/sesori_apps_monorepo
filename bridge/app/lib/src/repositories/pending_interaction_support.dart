@@ -48,14 +48,50 @@ class PendingInteractionSupport({required final SessionDao _sessionDao}) {
     required Future<List<({String id, String sessionID, String? displaySessionId})>> Function() readPending,
   }) async {
     if (plugin is! BridgeDerivedProjectsPluginApi) return;
-    final tombstones = await _sessionDao.getTombstonedSessionIds(pluginId: plugin.id);
+    await resolveMutationTarget(
+      interactionId: interactionId,
+      backendSessionId: backendSessionId,
+      operation: operation,
+      plugin: plugin,
+      readPending: readPending,
+    );
+  }
+
+  /// The backend session to answer interaction [interactionId] on: the session
+  /// that asked it, read from [backendSessionId]'s pending list (which holds
+  /// its descendants' too), or [backendSessionId] when the list lacks it.
+  ///
+  /// A sub-agent whose child session was never bound has its requests shown
+  /// under its root, so the reply arrives naming the root; harnesses that
+  /// address replies by session need the child. Throws like
+  /// [throwIfMutationTargetTombstoned].
+  Future<String> resolveMutationTarget({
+    required String interactionId,
+    required String backendSessionId,
+    required SessionOperation operation,
+    required BridgePluginApi plugin,
+    required Future<List<({String id, String sessionID, String? displaySessionId})>> Function() readPending,
+  }) async {
+    final tombstones = plugin is BridgeDerivedProjectsPluginApi
+        ? await _sessionDao.getTombstonedSessionIds(pluginId: plugin.id)
+        : const <String>{};
     if (tombstones.contains(backendSessionId)) {
       throw PluginOperationException.notFound(
         operation: operation.name,
         message: "session $backendSessionId was deleted",
       );
     }
-    for (final pending in await readPending()) {
+    final List<({String id, String sessionID, String? displaySessionId})> pendingInteractions;
+    try {
+      pendingInteractions = await readPending();
+    } on Object catch (error, stackTrace) {
+      // The tombstone check depends on this read; the target lookup alone
+      // does not, so answer on the named session as before.
+      if (plugin is BridgeDerivedProjectsPluginApi) rethrow;
+      Log.w("[pending] failed to read pending interactions for $interactionId", error, stackTrace);
+      return backendSessionId;
+    }
+    for (final pending in pendingInteractions) {
       if (pending.id != interactionId) continue;
       if (tombstones.contains(pending.sessionID)) {
         throw PluginOperationException.notFound(
@@ -69,8 +105,9 @@ class PendingInteractionSupport({required final SessionDao _sessionDao}) {
           message: "display session $displaySessionId was deleted",
         );
       }
-      break;
+      return pending.sessionID;
     }
+    return backendSessionId;
   }
 
   Future<List<PendingQuestion>> mapQuestions({
@@ -85,7 +122,12 @@ class PendingInteractionSupport({required final SessionDao _sessionDao}) {
     );
     return [
       for (final question in questions)
-        if (bindings[question.sessionID] case final session? when session.archivedAt == null)
+        if (_sessionBinding(
+              bindings: bindings,
+              sessionID: question.sessionID,
+              displaySessionId: question.displaySessionId,
+            )
+            case final session? when session.archivedAt == null)
           if (_displayBinding(bindings: bindings, displaySessionId: question.displaySessionId) case final display?)
             question.toSharedPendingQuestion(sessionId: session.sessionId, displaySessionId: display.sessionId),
     ];
@@ -137,7 +179,12 @@ class PendingInteractionSupport({required final SessionDao _sessionDao}) {
     );
     return [
       for (final permission in permissions)
-        if (bindings[permission.sessionID] case final session? when session.archivedAt == null)
+        if (_sessionBinding(
+              bindings: bindings,
+              sessionID: permission.sessionID,
+              displaySessionId: permission.displaySessionId,
+            )
+            case final session? when session.archivedAt == null)
           if (_displayBinding(bindings: bindings, displaySessionId: permission.displaySessionId) case final display?)
             permission.toSharedPendingPermission(sessionId: session.sessionId, displaySessionId: display.sessionId),
     ];
@@ -158,6 +205,20 @@ class PendingInteractionSupport({required final SessionDao _sessionDao}) {
       backendSessionIds: backendSessionIds.toList(growable: false),
     );
   }
+
+  /// The session a permission or question is shown under: its own, or its
+  /// display root's when a sub-agent's child session was never bound. The
+  /// request still blocks the turn, so it must stay visible and answerable.
+  SessionDto? _sessionBinding({
+    required Map<String, SessionDto> bindings,
+    required String sessionID,
+    required String? displaySessionId,
+  }) =>
+      bindings[sessionID] ??
+      switch (displaySessionId) {
+        final displayId? => bindings[displayId],
+        null => null,
+      };
 
   /// Resolves an interaction's optional display session to its bound session
   /// ID. Returns `null` when the display session has no binding, so the caller

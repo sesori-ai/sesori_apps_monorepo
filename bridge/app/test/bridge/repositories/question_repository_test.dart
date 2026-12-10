@@ -57,6 +57,35 @@ void main() {
       }
     }
 
+    // #879: a sub-agent whose child session was never bound has its requests
+    // shown under its root, and the answer reaches the child that asked.
+    test("shows an unbound child's question under its root and answers it on the child", () async {
+      await recordSession(stableId: "stable-dialog", backendId: "dialog", projectId: "/repo", parentStableId: null);
+      final plugin = _FakeDerivedQuestionPlugin(
+        launchDirectory: "/repo",
+        allSessions: [_session("/repo", id: "dialog")],
+        questionsBySession: const {
+          "dialog": [
+            PluginPendingQuestion(
+              interactionKind: PluginQuestionInteractionKind.question,
+              id: "child-question",
+              sessionID: "unbound-child",
+              displaySessionId: "dialog",
+              questions: [],
+            ),
+          ],
+        },
+      );
+      final repository = singlePluginQuestionRepository(plugin: plugin, sessionDao: db.sessionDao);
+
+      final pending = (await repository.getPendingQuestions(sessionId: "stable-dialog")).single;
+      expect(pending.sessionID, "stable-dialog");
+
+      await repository.replyToQuestion(questionId: pending.id, sessionId: pending.sessionID, answers: const []);
+      await repository.rejectQuestion(questionId: pending.id, sessionId: pending.sessionID);
+      expect(plugin.mutatedSessionIds, ["unbound-child", "unbound-child"]);
+    });
+
     test("preserves checkbox, custom, and omitted answer slots through the shared contract", () async {
       await recordSession(
         stableId: "stable-dialog",
@@ -336,6 +365,7 @@ class _FakeDerivedQuestionPlugin({
 
   final List<String> queriedSessionIds = [];
   int questionMutationCalls = 0;
+  final List<String?> mutatedSessionIds = [];
   List<List<String>>? receivedAnswers;
 
   @override
@@ -351,11 +381,13 @@ class _FakeDerivedQuestionPlugin({
     required List<List<String>> answers,
   }) async {
     questionMutationCalls++;
+    mutatedSessionIds.add(sessionId);
     receivedAnswers = answers;
   }
 
   @override
   Future<void> rejectQuestion({required String questionId, required String? sessionId}) async {
     questionMutationCalls++;
+    mutatedSessionIds.add(sessionId);
   }
 }

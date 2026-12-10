@@ -143,4 +143,36 @@ as int,
 
 }
 
+/// @nodoc
+
+
+class SesoriAgentAwaitingInput implements SesoriAgentActivity {
+  const SesoriAgentAwaitingInput();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SesoriAgentAwaitingInput);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'SesoriAgentActivity.awaitingInput()';
+}
+
+
+}
+
+
+
+
 // dart format on
