@@ -436,6 +436,17 @@ concrete problem can justify a documented temporary hold with a resolution path.
   Patch release notes can be a roll-up that defers details to the next minor;
   then diff the two tags' source, starting with `acp_adapter/` and the strings
   Sesori matches.
+- **Sesori's tools:** Hermes gets Sesori's MCP server only when its active profile
+  has no MCP servers of its own, because a session given `mcpServers` breaks the
+  profile's own servers
+  ([hermes-agent#143502](https://github.com/NousResearch/hermes-agent/issues/143502)).
+  On each refresh, check whether the target release contains the fix
+  ([hermes-agent#166305](https://github.com/NousResearch/hermes-agent/pull/166305), or
+  any later PR that closes #143502). If it does, verify live that a session given
+  Sesori's server still calls a `config.yaml` server's tool and an enabled Agent
+  Plugin's `mcp.json` server's tool, then set
+  `HermesPluginDescriptor.sessionMcpKeepsProfileServersVersion` to the first release
+  with the fix, so that release and newer skip the own-servers check.
 
 ## Pi
 

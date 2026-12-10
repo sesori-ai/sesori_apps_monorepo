@@ -4,6 +4,7 @@ import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 import "hermes_event_mapper.dart";
 import "hermes_identity.dart";
 import "repositories/hermes_session_replay_collector.dart";
+import "services/hermes_sesori_tools_gate.dart";
 import "services/hermes_session_options_service.dart";
 
 /// Hermes Agent backend over ACP.
@@ -26,7 +27,8 @@ class HermesPlugin({
   required super.processFactory,
   required super.sesoriMcp,
   required final HermesSessionOptionsService _hermesSessionOptionsService,
-}) extends AcpPlugin {
+  required final HermesSesoriToolsGate _sesoriToolsGate,
+}) extends AcpPlugin implements SesoriToolsPluginApi {
   this
     : super(
         id: HermesPluginIdentity.id,
@@ -41,6 +43,14 @@ class HermesPlugin({
   /// this bound only has to cover one full update run.
   @override
   Duration get initializeTimeout => const Duration(minutes: 10);
+
+  /// Asked again at every Sesori setup, harness list and agent creation, so a
+  /// server the user adds to the Hermes profile takes Hermes off the list.
+  @override
+  bool get carriesSesoriTools => _sesoriToolsGate.open;
+
+  @override
+  bool get offersSesoriServer => _sesoriToolsGate.open;
 
   @override
   void captureSessionConfig(

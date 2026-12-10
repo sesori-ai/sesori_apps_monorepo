@@ -7,16 +7,22 @@ import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart"
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart";
 
 import "../api/hermes_acp_api.dart";
+import "../api/hermes_profile_api.dart";
 import "../hermes_binary.dart";
 import "../hermes_event_mapper.dart";
 import "../hermes_identity.dart";
 import "../hermes_plugin_impl.dart";
 import "../repositories/hermes_catalog_repository.dart";
+import "../services/hermes_sesori_tools_gate.dart";
 import "../services/hermes_session_options_service.dart";
 
 const int _setupProbeOutputLimit = 64 * 1024;
 
-/// The const Hermes Agent plugin descriptor.
+/// The bridge process's environment, which `hermes acp` inherits: the
+/// profile [HermesPluginDescriptor] reads before Hermes runs.
+Map<String, String> hermesProcessEnvironment() => io.Platform.environment;
+
+/// The Hermes Agent plugin descriptor.
 ///
 /// Hermes drives a `hermes acp` stdio subprocess over the generic ACP
 /// machinery, so it needs no managed-runtime supervisor and no managed
@@ -25,7 +31,16 @@ const int _setupProbeOutputLimit = 64 * 1024;
 /// configured model/provider, and on [start] spawns the agent through the
 /// [PluginHost] process seam and returns an [AcpBridgePlugin].
 ///
-class const HermesPluginDescriptor() extends BridgePluginDescriptor {
+class const HermesPluginDescriptor({
+  /// The environment `hermes acp` starts with, read while Hermes is not
+  /// running to find its active profile.
+  required final Map<String, String> Function() _profileEnvironment,
+
+  /// The Hermes version the last `acp --version` probe found. The bridge
+  /// probes every enabled plugin at startup, and again at each setup check
+  /// and start.
+  required final HermesProbedVersion _probed,
+}) extends BridgePluginDescriptor {
   static const Duration _connectBudget = Duration(seconds: 15);
   static const Duration _versionProbeTimeout = Duration(seconds: 10);
   static const IoHostExecutableLocator _executableLocator = IoHostExecutableLocator(platformIsWindows: null);
@@ -36,7 +51,26 @@ class const HermesPluginDescriptor() extends BridgePluginDescriptor {
   /// Latest stable Hermes Agent release targeted by this plugin.
   static const String targetVersion = "0.23.6";
 
+  /// Oldest Hermes Agent release that scopes each ACP session's MCP servers
+  /// to that session (0.22.1) and rebinds them when a load sends a changed
+  /// entry (0.22.3), so every session reaches Sesori with its own token.
+  static const String sesoriToolsMinVersion = "0.22.3";
+
+  /// First Hermes Agent release containing NousResearch/hermes-agent#166305,
+  /// the fix for #143502: before it, an ACP session that gets any MCP server
+  /// loses the profile's own MCP servers ("not connected"), so Sesori's server
+  /// goes only to a profile without servers of its own. Null until a release
+  /// ships the fix; the harness refresh sets it
+  /// (`.agents/skills/update-backend-runtimes/references/harnesses.md`).
+  static const String? sessionMcpKeepsProfileServersVersion = null;
+
   static final SemanticVersion _minHermesVersion = SemanticVersion.parse(value: minVersion);
+  static final SemanticVersion _sesoriToolsMinHermesVersion = SemanticVersion.parse(value: sesoriToolsMinVersion);
+  static final SemanticVersion? _sessionMcpKeepsProfileServersHermesVersion =
+      switch (sessionMcpKeepsProfileServersVersion) {
+        final String version => SemanticVersion.parse(value: version),
+        null => null,
+      };
 
   /// CLI option naming the Hermes CLI binary (path or PATH name). Declared
   /// as the bare local name; the bridge's [PluginCliOptionsMapper] namespaces
@@ -86,6 +120,24 @@ class const HermesPluginDescriptor() extends BridgePluginDescriptor {
 
   @override
   bool get namesCommandInvocations => true;
+
+  /// While Hermes is not running, the last probed version and the active
+  /// profile decide, as [HermesSesoriToolsGate] does once it runs: an
+  /// unprobed install or one older than [sesoriToolsMinVersion] stays off
+  /// Sesori's harness list, as does a profile with MCP servers of its own
+  /// until a release with the upstream fix is known. Once Hermes runs,
+  /// [HermesPlugin.carriesSesoriTools] decides.
+  @override
+  bool get injectsSesoriTools => switch (HermesSesoriToolsSupport.forVersion(
+    version: _probed.version,
+    minVersion: _sesoriToolsMinHermesVersion,
+    fixedVersion: _sessionMcpKeepsProfileServersHermesVersion,
+  )) {
+    HermesSesoriToolsSupport.none => false,
+    HermesSesoriToolsSupport.full => true,
+    HermesSesoriToolsSupport.withoutOwnMcpServers =>
+      HermesSesoriToolsGate.ownMcpServerCount(profile: HermesProfileApi(environment: _profileEnvironment())) == 0,
+  };
 
   @override
   List<PluginOption> get options => cliOptions;
@@ -178,7 +230,7 @@ class const HermesPluginDescriptor() extends BridgePluginDescriptor {
           actionHint: "Hermes setup could not be determined. Verify the local install and retry.",
         );
       case _HermesRuntimeReady(:final version):
-        runtimeVersion = version;
+        runtimeVersion = version.toString();
     }
 
     final statusResult = await _probeHermesStatus(
@@ -259,6 +311,23 @@ class const HermesPluginDescriptor() extends BridgePluginDescriptor {
     required HostProcessService processes,
     required Map<String, String> environment,
   }) async {
+    final runtime = await _runVersionProbe(
+      executablePath: executablePath,
+      processes: processes,
+      environment: environment,
+    );
+    _probed.version = switch (runtime) {
+      _HermesRuntimeReady(:final version) => version,
+      _ => null,
+    };
+    return runtime;
+  }
+
+  Future<_HermesRuntimeProbe> _runVersionProbe({
+    required String executablePath,
+    required HostProcessService processes,
+    required Map<String, String> environment,
+  }) async {
     final executor = HostProcessCommandExecutor(
       includeParentEnvironment: true,
       processes: processes,
@@ -332,9 +401,8 @@ class const HermesPluginDescriptor() extends BridgePluginDescriptor {
       );
       return _HermesRuntimeOutdated(version: parsed.toString());
     }
-    final version = parsed.toString();
-    Log.d("[hermes] available: '$executablePath acp --version' -> $version");
-    return _HermesRuntimeReady(version: version);
+    Log.d("[hermes] available: '$executablePath acp --version' -> ${parsed.toString()}");
+    return _HermesRuntimeReady(version: parsed);
   }
 
   SemanticVersion? _tryParseVersion({required String value}) {
@@ -380,6 +448,32 @@ class const HermesPluginDescriptor() extends BridgePluginDescriptor {
     }
 
     final binaryPath = _explicitBin(config: host.config) ?? host.provisionedRuntimePath ?? HermesBinary.defaultBinary;
+    final runtime = await _probeHermesRuntime(
+      executablePath: binaryPath,
+      processes: host.processes,
+      environment: host.environment,
+    );
+    if (host.startAborted.isAborted) {
+      throw const PluginStartAbortedException();
+    }
+    final sesoriToolsSupport = HermesSesoriToolsSupport.forVersion(
+      version: switch (runtime) {
+        _HermesRuntimeReady(:final version) => version,
+        _ => null,
+      },
+      minVersion: _sesoriToolsMinHermesVersion,
+      fixedVersion: _sessionMcpKeepsProfileServersHermesVersion,
+    );
+    if (sesoriToolsSupport == HermesSesoriToolsSupport.none) {
+      Log.i(
+        "[hermes] Hermes Agent is older than $sesoriToolsMinVersion or unverified, so its sessions get no Sesori tools",
+      );
+    }
+    final sesoriToolsGate = HermesSesoriToolsGate(
+      support: sesoriToolsSupport,
+      profile: HermesProfileApi(environment: host.environment),
+    );
+
     final statusResult = await _probeHermesStatus(
       executablePath: binaryPath,
       processes: host.processes,
@@ -456,7 +550,10 @@ class const HermesPluginDescriptor() extends BridgePluginDescriptor {
       commandTracker: commandTracker,
       processFactory: processFactory,
       hermesSessionOptionsService: sessionOptionsService,
-      sesoriMcp: injectsSesoriTools ? host.sesoriMcp : null,
+      sesoriMcp: sesoriToolsSupport == HermesSesoriToolsSupport.none
+          ? null
+          : HermesSesoriMcpAccess(access: host.sesoriMcp, gate: sesoriToolsGate),
+      sesoriToolsGate: sesoriToolsGate,
     );
     // Eagerly spawns the agent and runs the ACP handshake (bounded), so the
     // first mobile request is fast and the status reflects reality; a
@@ -466,12 +563,19 @@ class const HermesPluginDescriptor() extends BridgePluginDescriptor {
   }
 }
 
+/// Holds [HermesPluginDescriptor]'s last probed version, or null when no
+/// probe has found a usable one: descriptors are immutable declarations, so
+/// the one thing it learns lives here. Give each descriptor its own.
+final class HermesProbedVersion() {
+  SemanticVersion? version;
+}
+
 /// Outcome of the Hermes availability probe. Only [_HermesRuntimeReady]
 /// carries the selected runtime version, so a version can never accompany a
 /// rejected or unresolved runtime.
 sealed class const _HermesRuntimeProbe();
 
-final class const _HermesRuntimeReady({required final String version}) extends _HermesRuntimeProbe;
+final class const _HermesRuntimeReady({required final SemanticVersion version}) extends _HermesRuntimeProbe;
 
 final class const _HermesRuntimeMissing() extends _HermesRuntimeProbe;
 
