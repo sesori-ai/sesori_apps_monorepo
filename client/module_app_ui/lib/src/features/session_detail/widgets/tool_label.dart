@@ -2,11 +2,16 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../../../l10n/app_localizations.dart";
 
-/// The label a tool row shows: what one of Sesori's own tools did, an MCP
+/// The label a tool row shows: what one of Sesori's own tools did once it
+/// completed (until then `Sesori › tool`, beside the row's status), an MCP
 /// tool as `server › tool`, or any other tool's name as the harness gave it.
 String toolLabel({required AppLocalizations loc, required MessagePartTool part}) {
   final sesoriTool = part.sesoriTool;
-  if (sesoriTool != null) return _sesoriToolLabel(loc: loc, tool: sesoriTool, detail: part.sesoriDetail);
+  if (sesoriTool != null) {
+    return part.state.status == ToolStatus.completed
+        ? _sesoriToolLabel(loc: loc, tool: sesoriTool, detail: part.sesoriDetail)
+        : "Sesori › ${_inWords(name: sesoriTool)}";
+  }
   if (part.tool.isEmpty) return loc.sessionDetailToolUnknown;
   final mcp = parseMcpToolName(name: part.tool);
   return switch (mcp) {

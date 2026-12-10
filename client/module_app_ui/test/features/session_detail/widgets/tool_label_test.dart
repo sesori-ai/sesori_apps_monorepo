@@ -72,6 +72,14 @@ void main() {
       expect(label(tool: "sesori_bridge__create_duty", sesoriTool: "create_duty", detail: null), "Created a duty");
     });
 
+    test("names a Sesori tool without claiming its outcome until it completes", () {
+      for (final status in [ToolStatus.pending, ToolStatus.running, ToolStatus.error, ToolStatus.cancelled]) {
+        final part = _part(tool: "mcp__sesori_bridge__send_page", sesoriTool: "send_page", detail: null);
+        final unfinished = part.copyWith(state: part.state.copyWith(status: status));
+        expect(toolLabel(loc: loc, part: unfinished), "Sesori › send page");
+      }
+    });
+
     test("reads any other Sesori tool in words", () {
       expect(
         label(tool: "mcp__sesori_bridge__list_work", sesoriTool: "list_work", detail: null),
