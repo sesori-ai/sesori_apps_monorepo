@@ -8,8 +8,9 @@ import "package:sesori_mobile/main.dart" as app;
 /// The release walk through Sesori's home that the other simulator walks
 /// leave out. Needs a running 2.0 bridge signed in to the same account whose
 /// open profile has:
-/// - the answered page `SESORI_TEST_ANSWERED`, low enough in Questions to sit
-///   under the tab bar;
+/// - the answered page `SESORI_TEST_ANSWERED`, titled `SESORI_TEST_ANSWERED_TITLE`, whose saved answer picked
+///   the option `SESORI_TEST_ANSWERED_OPTION`, low enough in Questions to sit under the tab bar;
+/// - at least one urgent and one other waiting page;
 /// - the waiting page `SESORI_TEST_REJECT`, titled `SESORI_TEST_REJECT_TITLE`;
 /// - the open To-dos `SESORI_TEST_TODO_DONE` and `SESORI_TEST_TODO_REFINE`;
 /// - the agent `SESORI_TEST_AGENT`, named `SESORI_TEST_AGENT_NAME`.
@@ -20,6 +21,8 @@ import "package:sesori_mobile/main.dart" as app;
 const _email = String.fromEnvironment("SESORI_TEST_EMAIL");
 const _password = String.fromEnvironment("SESORI_TEST_PASSWORD");
 const _answered = String.fromEnvironment("SESORI_TEST_ANSWERED");
+const _answeredTitle = String.fromEnvironment("SESORI_TEST_ANSWERED_TITLE");
+const _answeredOption = String.fromEnvironment("SESORI_TEST_ANSWERED_OPTION");
 const _reject = String.fromEnvironment("SESORI_TEST_REJECT");
 const _rejectTitle = String.fromEnvironment("SESORI_TEST_REJECT_TITLE");
 const _todoDone = String.fromEnvironment("SESORI_TEST_TODO_DONE");
@@ -68,13 +71,34 @@ void main() {
       );
       await _pumpUntil(tester, () => _shows(anyWaiting), "the waiting pages");
       await _step("questions");
+      // Every urgent row sits above every other waiting row.
+      Finder rowFinder(Element row) => find.byElementPredicate((element) => element == row);
+      final waitingRows = anyWaiting.evaluate().toList()
+        ..sort((a, b) => tester.getTopLeft(rowFinder(a)).dy.compareTo(tester.getTopLeft(rowFinder(b)).dy));
+      final urgency = [
+        for (final row in waitingRows)
+          _shows(find.descendant(of: rowFinder(row), matching: find.text(loc.sesoriPriorityUrgent))),
+      ];
+      expect(urgency, contains(true), reason: "the fixture needs an urgent waiting page");
+      expect(urgency, contains(false), reason: "the fixture needs a non-urgent waiting page");
+      expect(urgency.skipWhile((isUrgent) => isUrgent), everyElement(isFalse), reason: "urgent pages list first");
       await tester.scrollUntilVisible(answered, 200, scrollable: find.byType(Scrollable).last);
       await tester.drag(find.byType(Scrollable).last, const Offset(0, -400));
       await tester.pump(const Duration(milliseconds: 500));
       await _step("questions-scrolled");
       await tester.tap(answered);
       final close = find.byKey(const Key("question-page-close"));
-      await _pumpUntil(tester, () => _shows(close), "the answered page, read-only");
+      final settledBar = find.byKey(const Key("question-page-settled"));
+      await _pumpUntil(tester, () => _shows(settledBar), "the answered page, read-only");
+      _expectSettledPage(tester, title: _answeredTitle, settled: loc.questionPageAnswered);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key("question-page-option-$_answeredOption")),
+          matching: find.byWidgetPredicate((widget) => widget is Semantics && (widget.properties.selected ?? false)),
+        ),
+        findsWidgets,
+        reason: "the saved answer stays picked",
+      );
       await _step("answered-reopened");
       await tester.tap(close);
       await _pumpUntil(tester, () => !_shows(close), "the page to close");
@@ -102,6 +126,7 @@ void main() {
       await _step("rejected");
 
       // A page filed while the app is open shows at once and moves the badge.
+      final badgeBefore = _badgeCount(tester, questionsTab);
       _action("file-page");
       final live = find.text(_livePage);
       // The list builds lazily, so search it from the top until the new page shows.
@@ -115,6 +140,11 @@ void main() {
           await tester.pump(const Duration(milliseconds: 300));
         }
       }
+      await _pumpUntil(
+        tester,
+        () => _badgeCount(tester, questionsTab) == badgeBefore + 1,
+        "the Questions badge to grow",
+      );
       await _step("live-page");
 
       // To-dos: Done, Refine answered by Sesori, then Reject with a note.
@@ -212,7 +242,8 @@ void main() {
       await Scrollable.ensureVisible(tester.element(card.first), alignment: 0.5);
       await tester.pump(const Duration(milliseconds: 500));
       await tester.tap(card.first);
-      await _pumpUntil(tester, () => _shows(close), "the page the card names, read-only");
+      await _pumpUntil(tester, () => _shows(settledBar), "the page the card names, read-only");
+      _expectSettledPage(tester, title: _rejectTitle, settled: "${loc.questionPageDismissed} · Fixture: not needed.");
       await _step("card-opened");
       await tester.tap(close);
       await _pumpUntil(tester, () => !_shows(close), "the page to close");
@@ -227,8 +258,21 @@ void main() {
       await _pumpUntil(tester, () => !_shows(offline) && _shows(chatTab), "the computer back", seconds: 240);
       await _step("back-online");
     },
-    skip: !sesoriTestMode || _email.isEmpty || _password.isEmpty || _answered.isEmpty,
+    skip: !sesoriTestMode || _email.isEmpty || _password.isEmpty || _answered.isEmpty || _answeredTitle.isEmpty,
   );
+}
+
+/// The open question page is [title], settled as [settled], with nothing left to submit.
+void _expectSettledPage(WidgetTester tester, {required String title, required String settled}) {
+  expect(tester.widget<Text>(find.byKey(const Key("question-page-title"))).data, title);
+  expect(tester.widget<Text>(find.byKey(const Key("question-page-settled"))).data, settled);
+  expect(find.byKey(const Key("question-page-submit")), findsNothing);
+}
+
+/// The count on the Questions tab's badge, or 0 when it shows none.
+int _badgeCount(WidgetTester tester, Finder questionsTab) {
+  final badge = find.descendant(of: questionsTab.first, matching: find.byType(SesoriCountBadge));
+  return _shows(badge) ? tester.widget<SesoriCountBadge>(badge.first).count : 0;
 }
 
 void _action(String name) {
