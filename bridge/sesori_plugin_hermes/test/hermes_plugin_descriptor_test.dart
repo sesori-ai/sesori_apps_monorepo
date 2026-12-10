@@ -10,7 +10,7 @@ import "package:test/test.dart";
 /// No Hermes profile: the descriptor tests never read a real `~/.hermes`.
 Map<String, String> _noProfileEnvironment() => const {"HOME": "/nonexistent/hermes-descriptor-test-home"};
 
-const _descriptor = HermesPluginDescriptor(profileEnvironment: _noProfileEnvironment);
+final _descriptor = HermesPluginDescriptor(profileEnvironment: _noProfileEnvironment);
 
 Map<String, String> _environmentWithHermesShim() {
   final pathDirectory = Directory.systemTemp.createTempSync("hermes-path-shim");
@@ -54,7 +54,7 @@ void main() {
     });
 
     test("declares only the binary option and no install capability", () {
-      const descriptor = _descriptor;
+      final descriptor = _descriptor;
       expect(descriptor.options, hasLength(1));
       expect(descriptor.options.single.name, HermesPluginDescriptor.binOption);
       expect(
@@ -557,7 +557,7 @@ void main() {
     });
 
     test("start discovers models before the user creates a session", () async {
-      const descriptor = _descriptor;
+      final descriptor = _descriptor;
       final processes = _ProbeProcessService(
         spawnError: null,
         processSequence: [
@@ -687,9 +687,51 @@ void main() {
         expect(api.carriesSesoriTools, isTrue, reason: "removing it opens the gate again");
       });
 
-      test("while Hermes is not running, a profile with its own MCP servers keeps it off the list", () {
+      /// Runs the setup check, as the bridge does for every enabled plugin at
+      /// startup, so [descriptor] knows Hermes [version].
+      Future<void> probe({required HermesPluginDescriptor descriptor, required String version}) async {
+        final processes = _ProbeProcessService(
+          spawnError: null,
+          processSequence: [
+            _ProbeProcess(
+              pid: 1,
+              stdoutBytes: utf8.encode("hermes-acp v$version\n"),
+              stderrBytes: const [],
+              exitCode: Future<int>.value(0),
+            ),
+            _ProbeProcess(
+              pid: 2,
+              stdoutBytes: utf8.encode("Model: deepseek-v4-flash\nProvider: OpenCode Go\n"),
+              stderrBytes: const [],
+              exitCode: Future<int>.value(0),
+            ),
+          ],
+          servesAcp: false,
+        );
+        await descriptor.inspectSetup(
+          config: config,
+          processes: processes,
+          environment: const <String, String>{},
+          stateDirectory: stateDirectory,
+        );
+      }
+
+      test("while Hermes is not running, only a probed release that supports them gets on the list", () async {
+        final (home: _, :environment) = _emptyHomeAt();
+        final descriptor = HermesPluginDescriptor(profileEnvironment: () => environment);
+        expect(descriptor.injectsSesoriTools, isFalse, reason: "an unprobed install has no known version");
+
+        await probe(descriptor: descriptor, version: "0.22.2");
+        expect(descriptor.injectsSesoriTools, isFalse, reason: "older than the Sesori tools minimum");
+
+        await probe(descriptor: descriptor, version: HermesPluginDescriptor.sesoriToolsMinVersion);
+        expect(descriptor.injectsSesoriTools, isTrue);
+      });
+
+      test("while Hermes is not running, a profile with its own MCP servers keeps it off the list", () async {
         final (:home, :environment) = _emptyHomeAt();
         final descriptor = HermesPluginDescriptor(profileEnvironment: () => environment);
+        await probe(descriptor: descriptor, version: "1.0.0");
         expect(descriptor.injectsSesoriTools, isTrue);
 
         _writeConfig(home: home, yaml: "mcp_servers:\n  local:\n    command: echo-server\n");

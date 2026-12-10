@@ -69,14 +69,10 @@ void main() {
       hermesEnvironment: () => {"HOME": home.path},
     ).where((plugin) => plugin.injectsSesoriTools).map((plugin) => plugin.id);
 
-    test("including Hermes while its profile has no MCP servers of its own", () {
-      expect(carrying(), unorderedEquals([...carryingWithoutHermes, "hermes"]));
-    });
-
-    test("excluding Hermes once its profile has an MCP server of its own", () {
-      io.Directory("${home.path}/.hermes").createSync();
-      io.File("${home.path}/.hermes/config.yaml").writeAsStringSync("mcp_servers:\n  own:\n    command: own-server\n");
-
+    // Hermes joins only once a probe finds a release that supports them, and
+    // then only while its profile has no MCP servers of its own; its
+    // descriptor tests cover both.
+    test("excluding Hermes before its version is probed", () {
       expect(carrying(), unorderedEquals(carryingWithoutHermes));
     });
   });

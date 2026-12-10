@@ -22,7 +22,7 @@ const int _setupProbeOutputLimit = 64 * 1024;
 /// profile [HermesPluginDescriptor] reads before Hermes runs.
 Map<String, String> hermesProcessEnvironment() => io.Platform.environment;
 
-/// The const Hermes Agent plugin descriptor.
+/// The Hermes Agent plugin descriptor.
 ///
 /// Hermes drives a `hermes acp` stdio subprocess over the generic ACP
 /// machinery, so it needs no managed-runtime supervisor and no managed
@@ -31,7 +31,8 @@ Map<String, String> hermesProcessEnvironment() => io.Platform.environment;
 /// configured model/provider, and on [start] spawns the agent through the
 /// [PluginHost] process seam and returns an [AcpBridgePlugin].
 ///
-class const HermesPluginDescriptor({
+// ignore: prefer_const_constructors_in_immutables, it keeps the last probed Hermes version for the dormant harness list
+class HermesPluginDescriptor({
   /// The environment `hermes acp` starts with, read while Hermes is not
   /// running to find its active profile.
   required final Map<String, String> Function() _profileEnvironment,
@@ -116,13 +117,28 @@ class const HermesPluginDescriptor({
   @override
   bool get namesCommandInvocations => true;
 
-  /// While Hermes is not running, a profile with MCP servers of its own
-  /// keeps it off Sesori's harness list until a release with the upstream fix
-  /// is known; once it runs, [HermesPlugin.carriesSesoriTools] decides.
+  /// The Hermes version the last `acp --version` probe found, or null when
+  /// none has found a usable one. The bridge probes every enabled plugin at
+  /// startup, and again at each setup check and start.
+  final _ProbedHermesVersion _probed = _ProbedHermesVersion();
+
+  /// While Hermes is not running, the last probed version and the active
+  /// profile decide, as [HermesSesoriToolsGate] does once it runs: an
+  /// unprobed install or one older than [sesoriToolsMinVersion] stays off
+  /// Sesori's harness list, as does a profile with MCP servers of its own
+  /// until a release with the upstream fix is known. Once Hermes runs,
+  /// [HermesPlugin.carriesSesoriTools] decides.
   @override
-  bool get injectsSesoriTools =>
-      sessionMcpKeepsProfileServersVersion != null ||
-      HermesSesoriToolsGate.ownMcpServerCount(profile: HermesProfileApi(environment: _profileEnvironment())) == 0;
+  bool get injectsSesoriTools => switch (HermesSesoriToolsSupport.forVersion(
+    version: _probed.version,
+    minVersion: _sesoriToolsMinHermesVersion,
+    fixedVersion: _sessionMcpKeepsProfileServersHermesVersion,
+  )) {
+    HermesSesoriToolsSupport.none => false,
+    HermesSesoriToolsSupport.full => true,
+    HermesSesoriToolsSupport.withoutOwnMcpServers =>
+      HermesSesoriToolsGate.ownMcpServerCount(profile: HermesProfileApi(environment: _profileEnvironment())) == 0,
+  };
 
   @override
   List<PluginOption> get options => cliOptions;
@@ -292,6 +308,23 @@ class const HermesPluginDescriptor({
   }
 
   Future<_HermesRuntimeProbe> _probeHermesRuntime({
+    required String executablePath,
+    required HostProcessService processes,
+    required Map<String, String> environment,
+  }) async {
+    final runtime = await _runVersionProbe(
+      executablePath: executablePath,
+      processes: processes,
+      environment: environment,
+    );
+    _probed.version = switch (runtime) {
+      _HermesRuntimeReady(:final version) => version,
+      _ => null,
+    };
+    return runtime;
+  }
+
+  Future<_HermesRuntimeProbe> _runVersionProbe({
     required String executablePath,
     required HostProcessService processes,
     required Map<String, String> environment,
@@ -535,6 +568,12 @@ class const HermesPluginDescriptor({
 /// carries the selected runtime version, so a version can never accompany a
 /// rejected or unresolved runtime.
 sealed class const _HermesRuntimeProbe();
+
+/// Holds [HermesPluginDescriptor]'s last probed version: descriptors are
+/// immutable declarations, so the one thing it learns lives here.
+final class _ProbedHermesVersion() {
+  SemanticVersion? version;
+}
 
 final class const _HermesRuntimeReady({required final SemanticVersion version}) extends _HermesRuntimeProbe;
 
