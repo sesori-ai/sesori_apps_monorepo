@@ -1348,6 +1348,55 @@ String toString() {
 
 
 /// @nodoc
+mixin _$ListQuestionPagesArguments {
+
+ QuestionPageListStatusArgument get status; String? get query;
+
+
+
+
+
+@override
+String toString() {
+  final _this = this as ListQuestionPagesArguments;
+  return 'ListQuestionPagesArguments(status: ${_this.status}, query: ${_this.query})';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
+
+@JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+class _ListQuestionPagesArguments implements ListQuestionPagesArguments {
+  const _ListQuestionPagesArguments({this.status = QuestionPageListStatusArgument.waiting, required this.query});
+  factory _ListQuestionPagesArguments.fromJson(Map<String, dynamic> json) => _$ListQuestionPagesArgumentsFromJson(json);
+
+@override@JsonKey() final  QuestionPageListStatusArgument status;
+@override final  String? query;
+
+
+
+
+
+
+@override
+String toString() {
+    return 'ListQuestionPagesArguments(status: $status, query: $query)';
+}
+
+
+}
+
+
+
+
+
+/// @nodoc
 mixin _$AddToQuestionPageArguments {
 
 @JsonKey(name: "page_id") String get pageId; List<PageSectionArgument> get sections;

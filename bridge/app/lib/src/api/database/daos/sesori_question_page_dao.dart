@@ -30,15 +30,14 @@ class SesoriQuestionPageDao({required AppDatabase database})
         .get();
   }
 
-  /// [profileId]'s newest [limit] settled pages, most recently settled first.
-  Future<List<SesoriQuestionPageDto>> listSettled({required String profileId, required int limit}) {
-    return (select(sesoriQuestionPagesTable)
-          ..where(
-            (row) => row.profileId.equals(profileId) & row.status.equalsValue(SesoriQuestionPageStatus.pending).not(),
-          )
-          ..orderBy([(row) => OrderingTerm.desc(row.settledAt), (row) => OrderingTerm.desc(row.id)])
-          ..limit(limit))
-        .get();
+  /// [profileId]'s newest [limit] settled pages, or all of them when [limit]
+  /// is null, most recently settled first.
+  Future<List<SesoriQuestionPageDto>> listSettled({required String profileId, required int? limit}) {
+    final query = select(sesoriQuestionPagesTable)
+      ..where((row) => row.profileId.equals(profileId) & row.status.equalsValue(SesoriQuestionPageStatus.pending).not())
+      ..orderBy([(row) => OrderingTerm.desc(row.settledAt), (row) => OrderingTerm.desc(row.id)]);
+    if (limit != null) query.limit(limit);
+    return query.get();
   }
 
   /// [profileId]'s settled pages whose orchestrator has not been told,

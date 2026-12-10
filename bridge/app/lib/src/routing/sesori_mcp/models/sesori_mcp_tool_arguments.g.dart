@@ -526,6 +526,26 @@ const _$SesoriInboxPriorityEnumMap = {
   SesoriInboxPriority.unknown: 'unknown',
 };
 
+_ListQuestionPagesArguments _$ListQuestionPagesArgumentsFromJson(Map json) =>
+    $checkedCreate('_ListQuestionPagesArguments', json, ($checkedConvert) {
+      $checkKeys(json, allowedKeys: const ['status', 'query']);
+      final val = _ListQuestionPagesArguments(
+        status: $checkedConvert(
+          'status',
+          (v) =>
+              $enumDecodeNullable(_$QuestionPageListStatusArgumentEnumMap, v) ?? QuestionPageListStatusArgument.waiting,
+        ),
+        query: $checkedConvert('query', (v) => v as String?),
+      );
+      return val;
+    });
+
+const _$QuestionPageListStatusArgumentEnumMap = {
+  QuestionPageListStatusArgument.waiting: 'waiting',
+  QuestionPageListStatusArgument.settled: 'settled',
+  QuestionPageListStatusArgument.all: 'all',
+};
+
 _AddToQuestionPageArguments _$AddToQuestionPageArgumentsFromJson(Map json) =>
     $checkedCreate('_AddToQuestionPageArguments', json, ($checkedConvert) {
       $checkKeys(json, allowedKeys: const ['page_id', 'sections']);

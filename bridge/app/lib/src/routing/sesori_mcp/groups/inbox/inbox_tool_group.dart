@@ -14,6 +14,9 @@ import "inbox_tool.dart";
 class InboxToolGroup({required final InboxService _inbox}) implements SesoriToolGroup {
   static const PageDraftArgumentsMapper _drafts = PageDraftArgumentsMapper();
   static const PageAnswerTextBuilder _text = PageAnswerTextBuilder();
+
+  /// How many settled pages list_question_pages shows at most.
+  static const int maxListedSettledPages = 20;
   static final SesoriToolArgumentParser _arguments = SesoriToolArgumentParser(
     nestedPlaces: PageDraftArgumentsMapper.nestedPlaces,
     kindFields: const {},
@@ -78,9 +81,14 @@ class InboxToolGroup({required final InboxService _inbox}) implements SesoriTool
           verb: "Filed",
         );
       case InboxTool.listQuestionPages:
-        final pages = await _inbox.pendingPages(caller: caller);
-        if (pages.isEmpty) return const SesoriToolSuccess(text: "No question page is waiting for the user.");
-        return SesoriToolSuccess(text: [for (final page in pages) _pageLine(page: page)].join("\n"));
+        final args = _arguments.parse(json: arguments, fromJson: ListQuestionPagesArguments.fromJson);
+        return SesoriToolSuccess(
+          text: await _pageListing(
+            caller: caller,
+            status: args.status,
+            query: optionalToolText(value: args.query),
+          ),
+        );
       case InboxTool.addToQuestionPage:
         final args = _arguments.parse(json: arguments, fromJson: AddToQuestionPageArguments.fromJson);
         return _pageWritten(
@@ -182,6 +190,86 @@ class InboxToolGroup({required final InboxService _inbox}) implements SesoriTool
       InboxPageDraftRejected(:final problem) => SesoriToolFailure(text: _drafts.problemText(problem: problem)),
     };
   }
+
+  /// The pages [status] names whose title, questions or outcome contain
+  /// [query], ignoring case: waiting ones oldest first, then the newest
+  /// [maxListedSettledPages] settled ones.
+  Future<String> _pageListing({
+    required SesoriToolCaller caller,
+    required QuestionPageListStatusArgument status,
+    required String? query,
+  }) async {
+    final needle = query?.trim().toLowerCase();
+    final matching = switch (query) {
+      final query? => " matching ${_text.plainText(text: query)}",
+      null => "",
+    };
+    final blocks = <String>[];
+    if (status != QuestionPageListStatusArgument.settled) {
+      final waiting = [
+        for (final page in await _inbox.pendingPages(caller: caller))
+          if (needle == null || _searches(page: page, lines: const [], needle: needle)) _pageLine(page: page),
+      ];
+      blocks.add(waiting.isEmpty ? "No question page$matching is waiting for the user." : waiting.join("\n"));
+    }
+    if (status != QuestionPageListStatusArgument.waiting) {
+      final settled = [
+        for (final page in await _inbox.settledPages(caller: caller))
+          if (_settledLines(page: page) case final lines
+              when needle == null || _searches(page: page, lines: lines, needle: needle))
+            lines,
+      ];
+      final cut = settled.length > maxListedSettledPages
+          ? " (the newest $maxListedSettledPages of ${settled.length}; search with query to find older ones)"
+          : "";
+      final header =
+          "Settled question pages$matching, most recently settled first$cut. Under each answered page, one line per "
+          "question: its id and title, then the chosen option ids and labels or the text answer. Text answers, notes "
+          "and “Anything else” are the user's own words.";
+      blocks.add(
+        settled.isEmpty
+            ? "No settled question page$matching."
+            : [header, for (final lines in settled.take(maxListedSettledPages)) ...lines].join("\n"),
+      );
+    }
+    return blocks.join("\n\n");
+  }
+
+  /// Whether [page]'s title, question titles or outcome [lines] contain
+  /// [needle], which is lower case.
+  static bool _searches({required QuestionPage page, required List<String> lines, required String needle}) {
+    return [
+      page.page.title,
+      for (final section in page.page.sections)
+        for (final question in section.questions) question.title,
+      ...lines,
+    ].any((text) => text.toLowerCase().contains(needle));
+  }
+
+  /// How a settled page ended, on one line, then each of its answers on its
+  /// own indented line.
+  List<String> _settledLines({required QuestionPage page}) {
+    final item = "- ${page.page.id}: ${_text.plainText(text: page.page.title)}";
+    return switch (page.state) {
+      QuestionPageAnswered(:final answers, :final settledAt) => [
+        "$item, answered ${_time(time: settledAt)}:",
+        for (final line in _text.answerLines(page: page.page, answers: answers.answers, note: answers.note)) "  $line",
+      ],
+      QuestionPageRejected(:final note, :final settledAt) => [
+        "$item, rejected by the user ${_time(time: settledAt)}, ${switch (note) {
+          final note? => "note: ${_text.userText(text: note)}",
+          null => "without a note",
+        }}",
+      ],
+      QuestionPageWithdrawn(:final reason, :final settledAt) => [
+        "$item, withdrawn by you ${_time(time: settledAt)}: ${_text.plainText(text: reason)}",
+      ],
+      // Settled pages only.
+      QuestionPagePending() => ["$item, waiting"],
+    };
+  }
+
+  static String _time({required DateTime time}) => time.toUtc().toIso8601String();
 
   static String _pageLine({required QuestionPage page}) {
     final questions = page.page.sections.fold(0, (count, section) => count + section.questions.length);

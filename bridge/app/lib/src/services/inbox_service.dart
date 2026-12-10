@@ -184,6 +184,13 @@ class InboxService({
     return await _pages.pending(profileId: orchestrator.profileId);
   }
 
+  /// All the calling orchestrator's settled pages, most recently settled
+  /// first.
+  Future<List<QuestionPage>> settledPages({required SesoriToolCaller caller}) async {
+    final orchestrator = await _orchestrator(caller: caller);
+    return await _pages.settled(profileId: orchestrator.profileId, limit: null);
+  }
+
   /// Adds [sections] to the calling orchestrator's page [pageId], refused
   /// once the user has opened or answered it.
   Future<InboxPageWriteResult> addToPage({

@@ -314,6 +314,26 @@ sealed class FileQuestionPageArguments with _$FileQuestionPageArguments {
 }
 
 @Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
+sealed class ListQuestionPagesArguments with _$ListQuestionPagesArguments {
+  @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
+  const factory({
+    @Default(QuestionPageListStatusArgument.waiting) QuestionPageListStatusArgument status,
+    required String? query,
+  }) = _ListQuestionPagesArguments;
+
+  factory fromJson(Map<String, dynamic> json) => _$ListQuestionPagesArgumentsFromJson(json);
+}
+
+/// Which question pages list_question_pages lists.
+enum QuestionPageListStatusArgument() {
+  waiting,
+
+  /// Answered, rejected or withdrawn.
+  settled,
+  all,
+}
+
+@Freezed(fromJson: true, toJson: false, copyWith: false, equal: false)
 sealed class AddToQuestionPageArguments with _$AddToQuestionPageArguments {
   @JsonSerializable(checked: true, disallowUnrecognizedKeys: true, createToJson: false)
   const factory({

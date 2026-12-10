@@ -703,6 +703,76 @@ void main() {
     );
   });
 
+  test("list_question_pages finds settled pages and their answers by status and query", () async {
+    final group = InboxToolGroup(inbox: service);
+    Future<String> list(Map<String, Object?> arguments) async {
+      final result = await group.call(tool: "list_question_pages", caller: _orchestrator, arguments: arguments);
+      expect(result, isA<SesoriToolSuccess>(), reason: result.text);
+      return result.text;
+    }
+
+    final waiting = await filePage(questions: [_question(id: "q1", isRequired: false)]);
+    final answered = await filePage(questions: [_question(id: "q1", isRequired: false)]);
+    await service.submitPage(
+      pageId: answered,
+      revision: 0,
+      answers: const [
+        PageAnswer(
+          questionId: "q1",
+          value: PageAnswerValue.text(text: "Use Postgres"),
+          note: "for now",
+        ),
+      ],
+      note: "Ship it Friday",
+    );
+    final rejected = await filePage(questions: [_question(id: "q1", isRequired: false)]);
+    await service.rejectPage(pageId: rejected, note: "Wrong project");
+    final withdrawn = await filePage(questions: [_question(id: "q1", isRequired: false)]);
+    await service.withdrawPage(caller: _orchestrator, pageId: withdrawn, reason: "Answered in chat");
+
+    // The default, and empty values from strict-schema providers, list only waiting pages, as before.
+    expect(await list({}), startsWith("- $waiting: “Launch”"));
+    expect(await list({"status": "", "query": ""}), await list({}));
+
+    final settled = await list({"status": "settled"});
+    expect(settled, isNot(contains(waiting)));
+    expect(
+      settled.split("\n").skip(1).toList(),
+      [
+        "- $withdrawn: “Launch”, withdrawn by you 2026-12-08T09:00:09.000Z: “Answered in chat”",
+        "- $rejected: “Launch”, rejected by the user 2026-12-08T09:00:06.000Z, note: “Wrong project”",
+        "- $answered: “Launch”, answered 2026-12-08T09:00:03.000Z:",
+        "  - q1 “Question q1”: “Use Postgres”; note: “for now”",
+        "  Anything else: “Ship it Friday”",
+      ],
+      reason: settled,
+    );
+
+    final search = await list({"status": "all", "query": "postgres"});
+    expect(search, startsWith("No question page matching “postgres” is waiting for the user.\n\n"));
+    expect(search, contains(answered));
+    expect(search, isNot(contains(rejected)));
+    expect(await list({"status": "settled", "query": "wrong PROJECT"}), contains(rejected));
+    expect(await list({"query": "question q1"}), startsWith("- $waiting:"));
+    expect(await list({"status": "settled", "query": "mysql"}), "No settled question page matching “mysql”.");
+    await expectLater(
+      group.call(tool: "list_question_pages", caller: _orchestrator, arguments: {"status": "answered"}),
+      throwsA(isA<InvalidToolArguments>()),
+    );
+
+    for (var i = 0; i < InboxToolGroup.maxListedSettledPages; i++) {
+      await service.rejectPage(
+        pageId: await filePage(questions: [_question(id: "q1", isRequired: false)]),
+        note: null,
+      );
+    }
+    final capped = await list({"status": "settled"});
+    expect(capped, contains("(the newest 20 of 23; search with query to find older ones)"));
+    expect(capped, isNot(contains(answered)));
+    expect(capped.split("\n").where((line) => line.startsWith("- ")), hasLength(20));
+    expect(await list({"status": "settled", "query": "Postgres"}), contains(answered));
+  });
+
   test("Sesori lists, updates and withdraws waiting To-dos with the tools, until they settle", () async {
     final group = InboxToolGroup(inbox: service);
     Future<SesoriToolResult> call(String tool, Map<String, Object?> arguments) =>

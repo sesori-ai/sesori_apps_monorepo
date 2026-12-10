@@ -64,8 +64,9 @@ class QuestionPageRepository({required final SesoriQuestionPageDao _dao, require
     return [for (final row in await _dao.listPending(profileId: profileId)) _fromRow(row: row)];
   }
 
-  /// [profileId]'s [limit] most recently settled pages, newest first.
-  Future<List<QuestionPage>> settled({required String profileId, required int limit}) async {
+  /// [profileId]'s [limit] most recently settled pages, or all of them when
+  /// [limit] is null, newest first.
+  Future<List<QuestionPage>> settled({required String profileId, required int? limit}) async {
     return [for (final row in await _dao.listSettled(profileId: profileId, limit: limit)) _fromRow(row: row)];
   }
 
