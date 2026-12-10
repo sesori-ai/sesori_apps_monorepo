@@ -297,7 +297,7 @@ class const _QuestionList({
 /// (with their note), or that Sesori withdrew it (with its reason).
 String? _outcome({required SesoriInboxPage page, required AppLocalizations loc}) => switch (page.state) {
   SesoriInboxPageAnswered(:final answers) => _answerSummary(page: page.page, answers: answers, loc: loc),
-  SesoriInboxPageRejected(:final note) => [loc.questionPageDismissed, ?note].join(" · "),
+  SesoriInboxPageRejected(:final note) => [loc.questionPageRejected, ?note].join(" · "),
   SesoriInboxPageWithdrawn(:final reason) => loc.questionPageWithdrawn(reason),
   SesoriInboxPagePending() || SesoriInboxPageUnknown() => null,
 };

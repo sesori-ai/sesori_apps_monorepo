@@ -6758,19 +6758,19 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Reject page'**
-  String get questionPageDismiss;
+  String get questionPageReject;
 
   /// Title of the confirmation shown when the user taps Reject page on a question page where they have already picked or written something. Rejecting tells whoever asked that the page was turned down and discards those picks.
   ///
   /// In en, this message translates to:
   /// **'Reject without sending your answers?'**
-  String get questionPageDismissConfirmTitle;
+  String get questionPageRejectConfirmTitle;
 
   /// Destructive button of the reject confirmation on a question page. It closes the page without answering and tells whoever asked so.
   ///
   /// In en, this message translates to:
   /// **'Reject'**
-  String get questionPageDismissConfirmAction;
+  String get questionPageRejectConfirmAction;
 
   /// Title of the sheet shown when the user taps Reject page on one of Sesori's question pages and has not picked or written anything yet. The sheet has an optional note for Sesori.
   ///
@@ -6814,11 +6814,11 @@ abstract class AppLocalizations {
   /// **'Withdrawn by Sesori · {reason}'**
   String questionPageWithdrawn(String reason);
 
-  /// Button of the dismiss confirmation on a question page that keeps the page open with everything the user entered.
+  /// Button of the reject confirmation on a question page that keeps the page open with everything the user entered.
   ///
   /// In en, this message translates to:
   /// **'Cancel'**
-  String get questionPageDismissConfirmCancel;
+  String get questionPageRejectConfirmCancel;
 
   /// Second header line of an agent's question page, naming the session that sent it, such as 'From Claude Code · Fix the login'.
   ///
@@ -6892,11 +6892,11 @@ abstract class AppLocalizations {
   /// **'Closed on another device'**
   String get questionPageClosedElsewhere;
 
-  /// No description provided for @questionPageDismissed.
+  /// No description provided for @questionPageRejected.
   ///
   /// In en, this message translates to:
   /// **'Rejected'**
-  String get questionPageDismissed;
+  String get questionPageRejected;
 
   /// No description provided for @questionPageMissing.
   ///
@@ -6994,11 +6994,11 @@ abstract class AppLocalizations {
   /// **'Couldn\'t send your answers. Try again.'**
   String get questionPageSubmitFailed;
 
-  /// No description provided for @questionPageDismissFailed.
+  /// No description provided for @questionPageRejectFailed.
   ///
   /// In en, this message translates to:
   /// **'Couldn\'t reject the page. Try again.'**
-  String get questionPageDismissFailed;
+  String get questionPageRejectFailed;
 
   /// Shown when sending a question page's answers failed and the page also changed meanwhile; the page now shows the new version with the answers kept.
   ///
@@ -7010,7 +7010,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Couldn\'t reject the page, and it was updated. Check it before you try again.'**
-  String get questionPageDismissFailedChanged;
+  String get questionPageRejectFailedChanged;
 
   /// No description provided for @questionPageUnknownResult.
   ///

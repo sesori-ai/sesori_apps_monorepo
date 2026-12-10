@@ -24,7 +24,7 @@ class InboxQuestionPageSource({
   required final ProductAnalyticsService _productAnalyticsService,
   @factoryParam required final String profileId,
   @factoryParam @override required final String pageId,
-}) implements DismissibleQuestionPageSource {
+}) implements RejectableQuestionPageSource {
   /// The revision of each version of the page a lookup returned, by its
   /// content. A submit sends the revision of the version it answers, which
   /// need not be the newest: a lookup may land while the user still sees an
@@ -114,7 +114,7 @@ class InboxQuestionPageSource({
   bool get takesRejectNote => true;
 
   @override
-  Future<PageSubmitResult> dismiss({required PendingPage page, required String? note}) async {
+  Future<PageSubmitResult> reject({required PendingPage page, required String? note}) async {
     final result = switch (await _repository.rejectPage(pageId: pageId, note: note)) {
       SuccessResponse(:final data) => data,
       ErrorResponse(:final error) => throw error,

@@ -39,7 +39,7 @@ const _wideOverlayGap = PregoSpacing.x4l;
 /// answer or has settled: its cubit's lookup decides how it opens. Its cubit
 /// comes from [scope] and lives as long as the route. The page names the
 /// session [context] shows as its source, and [title] until its lookup names
-/// it. Once its own Submit or dismiss is accepted, the page tells that session's cubit
+/// it. Once its own Submit or Reject is accepted, the page tells that session's cubit
 /// the request settled, so its needs-you card never comes back while the page
 /// leaves, and slides down. Open it through
 /// [SessionDetailPresentationScope.openPage].
@@ -222,7 +222,7 @@ class const QuestionPageScreen({
   required final String? source,
   required final VoidCallback onClose,
 
-  /// Closes the page once the bridge accepts its Submit or dismiss.
+  /// Closes the page once the bridge accepts its Submit or Reject.
   required final VoidCallback onSettledHere,
 }) extends StatefulWidget {
   @override
@@ -260,7 +260,7 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
   /// Rejects the page. A page whose reject carries a note asks for one
   /// first; otherwise it asks only when the user has picked or written
   /// something that rejecting would throw away.
-  Future<void> _dismiss() async {
+  Future<void> _reject() async {
     final cubit = context.read<PendingPageCubit>();
     final hasInput = switch (cubit.state) {
       PageEditing(:final draft) => draft.hasInput,
@@ -275,11 +275,11 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
         context: context,
         builder: (_) => _RejectSheet(
           topInset: topInset,
-          title: hasInput ? loc.questionPageDismissConfirmTitle : loc.questionPageRejectTitle,
+          title: hasInput ? loc.questionPageRejectConfirmTitle : loc.questionPageRejectTitle,
         ),
       );
       if (!mounted || reject == null) return;
-      await cubit.dismiss(note: reject.note);
+      await cubit.reject(note: reject.note);
       return;
     }
     if (hasInput) {
@@ -287,16 +287,16 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
         context: context,
         builder: (_) => _DecisionSheet(
           topInset: topInset,
-          title: loc.questionPageDismissConfirmTitle,
+          title: loc.questionPageRejectConfirmTitle,
           body: null,
-          secondary: (key: const Key("question-page-dismiss-cancel"), label: loc.questionPageDismissConfirmCancel),
-          primary: (key: const Key("question-page-dismiss-confirm"), label: loc.questionPageDismissConfirmAction),
+          secondary: (key: const Key("question-page-reject-cancel"), label: loc.questionPageRejectConfirmCancel),
+          primary: (key: const Key("question-page-reject-confirm"), label: loc.questionPageRejectConfirmAction),
           primaryType: PregoButtonsSolidType.destructive,
         ),
       );
       if (!mounted || confirmed != true) return;
     }
-    await cubit.dismiss(note: null);
+    await cubit.reject(note: null);
   }
 
   /// Submits the page, asking first when a question is left unanswered. Where
@@ -367,7 +367,7 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
           (previous is PageSubmitting && current is PageEditing && current.feedback is PageFeedbackInvalid),
       listener: (_, state) {
         switch (state) {
-          // Only an accepted Submit or dismiss closes the page; any other
+          // Only an accepted Submit or Reject closes the page; any other
           // outcome keeps it open to say why.
           case PageSettledHere():
             widget.onSettledHere();
@@ -393,12 +393,12 @@ class _QuestionPageScreenState() extends State<QuestionPageScreen> {
                   title: title,
                   source: widget.source,
                   onClose: widget.onClose,
-                  onDismiss: switch (state) {
-                    PageEditing() => _dismiss,
+                  onReject: switch (state) {
+                    PageEditing() => _reject,
                     _ => null,
                   },
                   showsMenu:
-                      context.read<PendingPageCubit>().canDismiss &&
+                      context.read<PendingPageCubit>().canReject &&
                       (state is PageEditing || state is PageSubmitting || state is PageSettledHere),
                 ),
                 Divider(height: 1, thickness: 1, color: prego.colors.borderSecondary),
@@ -465,7 +465,7 @@ class const _Header({
   required final VoidCallback onClose,
 
   /// Null while the page can't be dismissed, such as during a submit.
-  required final VoidCallback? onDismiss,
+  required final VoidCallback? onReject,
   required final bool showsMenu,
 }) extends StatelessWidget {
   @override
@@ -544,14 +544,14 @@ class const _Header({
                       placement: PregoMenuPlacement.belowRightAligned,
                       entriesBuilder: () => [
                         PregoMenuItem(
-                          key: const Key("question-page-dismiss"),
-                          title: loc.questionPageDismiss,
+                          key: const Key("question-page-reject"),
+                          title: loc.questionPageReject,
                           subtitle: null,
                           isSelected: false,
-                          isEnabled: onDismiss != null,
+                          isEnabled: onReject != null,
                           leadingIcon: TablerRegular.circle_x,
                           shortcutLabel: null,
-                          onTap: () => onDismiss?.call(),
+                          onTap: () => onReject?.call(),
                         ),
                       ],
                       triggerBuilder: (context, openMenu) => PregoButtonsSolid.iconOnly(
@@ -650,16 +650,16 @@ class _RejectSheetState() extends State<_RejectSheet> {
       topInset: widget.topInset,
       actions: PregoSheetActions(
         secondary: PregoButtonsSolid(
-          key: const Key("question-page-dismiss-cancel"),
-          label: loc.questionPageDismissConfirmCancel,
+          key: const Key("question-page-reject-cancel"),
+          label: loc.questionPageRejectConfirmCancel,
           hierarchy: PregoButtonsSolidHierarchy.secondary,
           size: PregoButtonsSolidSize.lg,
           fullWidth: true,
           onPressed: () => Navigator.of(context).pop(),
         ),
         primary: PregoButtonsSolid(
-          key: const Key("question-page-dismiss-confirm"),
-          label: loc.questionPageDismissConfirmAction,
+          key: const Key("question-page-reject-confirm"),
+          label: loc.questionPageRejectConfirmAction,
           hierarchy: PregoButtonsSolidHierarchy.primary,
           type: PregoButtonsSolidType.destructive,
           size: PregoButtonsSolidSize.lg,
@@ -966,9 +966,9 @@ class const _Bar({
       ),
       PageReadOnly(reason: PageRejected(:final note)) => (
         TablerRegular.circle_x,
-        [loc.questionPageDismissed, ?note].join(" · "),
+        [loc.questionPageRejected, ?note].join(" · "),
         switch (note) {
-          final note? => (title: loc.questionPageDismissed, text: note),
+          final note? => (title: loc.questionPageRejected, text: note),
           null => null,
         },
       ),
@@ -1094,10 +1094,10 @@ class const _Bar({
       loc.questionPageSubmitFailed,
     PageEditing(feedback: PageFeedbackFailed(action: PageAction.submit, pageChanged: true)) =>
       loc.questionPageSubmitFailedChanged,
-    PageEditing(feedback: PageFeedbackFailed(action: PageAction.dismiss, pageChanged: false)) =>
-      loc.questionPageDismissFailed,
-    PageEditing(feedback: PageFeedbackFailed(action: PageAction.dismiss, pageChanged: true)) =>
-      loc.questionPageDismissFailedChanged,
+    PageEditing(feedback: PageFeedbackFailed(action: PageAction.reject, pageChanged: false)) =>
+      loc.questionPageRejectFailed,
+    PageEditing(feedback: PageFeedbackFailed(action: PageAction.reject, pageChanged: true)) =>
+      loc.questionPageRejectFailedChanged,
     PageEditing(feedback: PageFeedbackUnknownResult()) => loc.questionPageUnknownResult,
     PageEditing(feedback: PageFeedbackChanged()) => loc.questionPageChanged,
     PageEditing(feedback: PageFeedbackInvalid(:final questionIds)) when questionIds.isNotEmpty =>

@@ -81,11 +81,11 @@ class PendingPageCubit({
   bool get requiresAnswers => _source.requiresAnswers;
 
   /// Whether the user may reject the page without answering.
-  bool get canDismiss => _source is DismissibleQuestionPageSource;
+  bool get canReject => _source is RejectableQuestionPageSource;
 
   /// Whether a reject carries a note from the user.
   bool get takesRejectNote => switch (_source) {
-    final DismissibleQuestionPageSource source => source.takesRejectNote,
+    final RejectableQuestionPageSource source => source.takesRejectNote,
     _ => false,
   };
 
@@ -131,17 +131,17 @@ class PendingPageCubit({
 
   /// Rejects the page with the user's [note], which is dropped unless
   /// [takesRejectNote].
-  Future<void> dismiss({required String? note}) async {
+  Future<void> reject({required String? note}) async {
     final current = state;
     final source = _source;
-    if (current is! PageEditing || source is! DismissibleQuestionPageSource) return;
-    emit(PageSubmitting(page: current.page, draft: current.draft, action: PageAction.dismiss));
+    if (current is! PageEditing || source is! RejectableQuestionPageSource) return;
+    emit(PageSubmitting(page: current.page, draft: current.draft, action: PageAction.reject));
     try {
-      final result = await source.dismiss(page: current.page, note: source.takesRejectNote ? note : null);
+      final result = await source.reject(page: current.page, note: source.takesRejectNote ? note : null);
       if (isClosed) return;
       switch (result) {
         case PageSubmitAccepted():
-          _settleHere(from: current, action: PageAction.dismiss);
+          _settleHere(from: current, action: PageAction.reject);
         case PageSubmitAlreadySettled():
           await _settledElsewhere(from: current);
         // A reject names no questions, so neither is an answer the reject
@@ -159,7 +159,7 @@ class PendingPageCubit({
       if (isClosed) return;
       await _recover(
         from: current,
-        feedback: PageFeedbackFailed(action: PageAction.dismiss, cause: error, pageChanged: false),
+        feedback: PageFeedbackFailed(action: PageAction.reject, cause: error, pageChanged: false),
       );
     }
   }
@@ -206,7 +206,7 @@ class PendingPageCubit({
   }
 
   /// Looks the page up again, showing [feedback] on what it finds. After a
-  /// failed submit or dismiss the page may have settled meanwhile (the bridge
+  /// failed submit or reject the page may have settled meanwhile (the bridge
   /// refuses a settled page), and a reconnect during the request was not
   /// acted on. The page stays submitting until then, so a page settled
   /// elsewhere turns read-only without flashing the feedback first.

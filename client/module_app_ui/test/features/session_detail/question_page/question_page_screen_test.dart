@@ -23,7 +23,7 @@ class _MockSessionDetailCubit() extends MockCubit<SessionDetailState> implements
 /// agent's page does.
 void _stubUnanswered(_MockPendingPageCubit cubit) {
   when(() => cubit.requiresAnswers).thenReturn(true);
-  when(() => cubit.canDismiss).thenReturn(true);
+  when(() => cubit.canReject).thenReturn(true);
   when(() => cubit.takesRejectNote).thenReturn(false);
   when(
     () => cubit.unanswered(
@@ -145,7 +145,7 @@ void main() {
     states = StreamController<PendingPageState>.broadcast();
     addTearDown(states.close);
     when(() => cubit.submit()).thenAnswer((_) async {});
-    when(() => cubit.dismiss(note: any(named: "note"))).thenAnswer((_) async {});
+    when(() => cubit.reject(note: any(named: "note"))).thenAnswer((_) async {});
     when(() => cubit.retry()).thenAnswer((_) async {});
     _stubUnanswered(cubit);
   });
@@ -781,7 +781,7 @@ void main() {
     await tester.tap(find.text("Reject page"));
     await emit(
       tester,
-      PageSubmitting(page: _questionsPage, draft: PageDraft.empty, action: PageAction.dismiss),
+      PageSubmitting(page: _questionsPage, draft: PageDraft.empty, action: PageAction.reject),
       animating: true,
     );
     // Empty notes stay while the request is in flight, so nothing moves.
@@ -896,7 +896,7 @@ void main() {
 
   for (final (action, message) in [
     (PageAction.submit, "Couldn't send your answers, and this page was updated. Check them before you send."),
-    (PageAction.dismiss, "Couldn't reject the page, and it was updated. Check it before you try again."),
+    (PageAction.reject, "Couldn't reject the page, and it was updated. Check it before you try again."),
   ]) {
     testWidgets("a failed ${action.name} on a page Sesori changed meanwhile says both", (tester) async {
       await pumpScreen(
@@ -953,8 +953,8 @@ void main() {
 
   testWidgets("an accepted dismiss closes the page once", (tester) async {
     await pumpScreen(tester, state: editing(draft: PageDraft.empty));
-    await emit(tester, PageSubmitting(page: _questionsPage, draft: PageDraft.empty, action: PageAction.dismiss));
-    await emit(tester, PageSettledHere(page: _questionsPage, draft: PageDraft.empty, action: PageAction.dismiss));
+    await emit(tester, PageSubmitting(page: _questionsPage, draft: PageDraft.empty, action: PageAction.reject));
+    await emit(tester, PageSettledHere(page: _questionsPage, draft: PageDraft.empty, action: PageAction.reject));
 
     expect(settledHere, 1);
     expect(find.byKey(const Key("question-page-settled")), findsNothing);
@@ -990,7 +990,7 @@ void main() {
 
     await tapDismiss(tester);
     expect(find.text("Reject without sending your answers?"), findsNothing);
-    verify(() => cubit.dismiss(note: null)).called(1);
+    verify(() => cubit.reject(note: null)).called(1);
   });
 
   for (final (name, draft) in [
@@ -1002,12 +1002,12 @@ void main() {
 
       await tapDismiss(tester);
       expect(find.text("Reject without sending your answers?"), findsOneWidget);
-      verifyNever(() => cubit.dismiss(note: null));
+      verifyNever(() => cubit.reject(note: null));
 
-      await tester.tap(find.byKey(const Key("question-page-dismiss-cancel")));
+      await tester.tap(find.byKey(const Key("question-page-reject-cancel")));
       await tester.pumpAndSettle();
       expect(find.text("Reject without sending your answers?"), findsNothing);
-      verifyNever(() => cubit.dismiss(note: null));
+      verifyNever(() => cubit.reject(note: null));
       verifyNever(() => cubit.setNote(note: any(named: "note")));
       verifyNever(
         () => cubit.setChoice(
@@ -1017,9 +1017,9 @@ void main() {
       );
 
       await tapDismiss(tester);
-      await tester.tap(find.byKey(const Key("question-page-dismiss-confirm")));
+      await tester.tap(find.byKey(const Key("question-page-reject-confirm")));
       await tester.pumpAndSettle();
-      verify(() => cubit.dismiss(note: null)).called(1);
+      verify(() => cubit.reject(note: null)).called(1);
     });
   }
 
@@ -1029,12 +1029,12 @@ void main() {
 
     await tapDismiss(tester);
     expect(find.text("Reject this page?"), findsOneWidget);
-    verifyNever(() => cubit.dismiss(note: any(named: "note")));
+    verifyNever(() => cubit.reject(note: any(named: "note")));
 
     await tester.enterText(find.byKey(const Key("question-page-reject-note")), "  Not this week  ");
-    await tester.tap(find.byKey(const Key("question-page-dismiss-confirm")));
+    await tester.tap(find.byKey(const Key("question-page-reject-confirm")));
     await tester.pumpAndSettle();
-    verify(() => cubit.dismiss(note: "Not this week")).called(1);
+    verify(() => cubit.reject(note: "Not this week")).called(1);
   });
 
   testWidgets("Reject page refuses a note longer than the bridge accepts and says why", (tester) async {
@@ -1043,10 +1043,10 @@ void main() {
 
     await tapDismiss(tester);
     await tester.enterText(find.byKey(const Key("question-page-reject-note")), "x" * (maxRejectNoteLength + 1));
-    await tester.tap(find.byKey(const Key("question-page-dismiss-confirm")));
+    await tester.tap(find.byKey(const Key("question-page-reject-confirm")));
     await tester.pumpAndSettle();
     expect(find.text("Keep the note to 4000 characters or fewer (4001 now)"), findsOneWidget);
-    verifyNever(() => cubit.dismiss(note: any(named: "note")));
+    verifyNever(() => cubit.reject(note: any(named: "note")));
     expect(
       tester
           .widget<EditableText>(
@@ -1061,9 +1061,9 @@ void main() {
     );
 
     await tester.enterText(find.byKey(const Key("question-page-reject-note")), "x" * maxRejectNoteLength);
-    await tester.tap(find.byKey(const Key("question-page-dismiss-confirm")));
+    await tester.tap(find.byKey(const Key("question-page-reject-confirm")));
     await tester.pumpAndSettle();
-    verify(() => cubit.dismiss(note: "x" * maxRejectNoteLength)).called(1);
+    verify(() => cubit.reject(note: "x" * maxRejectNoteLength)).called(1);
   });
 
   testWidgets("Reject page on one of Sesori's pages sends no note when it is left empty", (tester) async {
@@ -1077,9 +1077,9 @@ void main() {
 
     await tapDismiss(tester);
     expect(find.text("Reject without sending your answers?"), findsOneWidget);
-    await tester.tap(find.byKey(const Key("question-page-dismiss-confirm")));
+    await tester.tap(find.byKey(const Key("question-page-reject-confirm")));
     await tester.pumpAndSettle();
-    verify(() => cubit.dismiss(note: null)).called(1);
+    verify(() => cubit.reject(note: null)).called(1);
   });
 
   for (final (reason, label, full) in [

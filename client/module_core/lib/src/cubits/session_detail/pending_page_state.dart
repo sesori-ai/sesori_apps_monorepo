@@ -26,7 +26,7 @@ final class const PageClosedElsewhere() extends PageReadOnlyReason;
 
 enum PageAction() {
   submit,
-  dismiss,
+  reject,
 }
 
 sealed class const PendingPageState();
@@ -54,7 +54,7 @@ final class const PageSubmitting({
   required final PageAction action,
 }) extends PendingPageState;
 
-/// The bridge accepted this surface's submit or dismiss. The page leaves as it
+/// The bridge accepted this surface's submit or reject. The page leaves as it
 /// was, so nothing on it moves while it goes.
 final class const PageSettledHere({
   required final PendingPage page,
@@ -70,7 +70,7 @@ final class const PageReadOnly({
   required final PageReadOnlyReason reason,
 }) extends PendingPageState;
 
-/// What the last submit or dismiss left to tell the user.
+/// What the last submit or reject left to tell the user.
 sealed class const PageFeedback();
 
 final class const PageFeedbackNone() extends PageFeedback;

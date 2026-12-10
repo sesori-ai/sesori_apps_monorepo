@@ -25,14 +25,14 @@ abstract interface class QuestionPageSource() {
 }
 
 /// A page the user may reject without answering.
-abstract interface class DismissibleQuestionPageSource() implements QuestionPageSource {
+abstract interface class RejectableQuestionPageSource() implements QuestionPageSource {
   /// Whether a reject carries the user's note to whoever asked.
   bool get takesRejectNote;
 
   /// [note] is null unless [takesRejectNote], and at most
   /// [maxRejectNoteLength] characters once trimmed. Throws the [ApiError] when
   /// the request fails.
-  Future<PageSubmitResult> dismiss({required PendingPage page, required String? note});
+  Future<PageSubmitResult> reject({required PendingPage page, required String? note});
 }
 
 /// The longest reject note the bridge accepts, once trimmed.
