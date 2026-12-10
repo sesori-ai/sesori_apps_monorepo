@@ -143,5 +143,6 @@ is never your job: no `sleep`, delayed commands, cron, background loops, repeate
 - `unwatch_pr`: stop this session's watch without waiting for the merge, when the user asks. Other sessions watching
   the PR keep theirs.
 - `configure_pr_monitor`: change the auto-merge default (for every repository or one), the report timings, the
-  reply logins and the required reviewers, only when the user asks. Turning auto-merge on asks the user to allow it first.
+  reply logins and the required reviewers, only when the user asks. Turning auto-merge on asks the user to allow it
+  first.
 """;
