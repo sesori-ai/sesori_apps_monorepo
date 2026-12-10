@@ -378,6 +378,13 @@ class _SesoriChatState() extends State<_SesoriChat> {
     unawaited(showSesoriQuestions(context: context, onOpenPage: _openPage, openExternalLink: openDesktopExternalLink));
   }
 
+  /// Shows the To-dos with Closed unfolded, for a card whose To-do is in the
+  /// older history not loaded yet.
+  void _showClosedTodos() {
+    context.read<InboxCubit>().setExpanded(section: InboxSettledSection.closedTodos, expanded: true);
+    _showTodos();
+  }
+
   /// Opens the To-do [todoId] from a card in the chat: in the panel, beside
   /// the chat, or over it when the page is too narrow for the panel.
   void _openTodo({required String todoId}) => openInboxTodo(
@@ -385,6 +392,7 @@ class _SesoriChatState() extends State<_SesoriChat> {
     todoId: todoId,
     openTodo: ({required todo}) => _showTodo(todo: todo, knownClosed: false),
     showTodos: _showTodos,
+    showClosedTodos: _showClosedTodos,
     showGone: () => showSesoriTodoGone(context: context),
   );
 
@@ -395,6 +403,7 @@ class _SesoriChatState() extends State<_SesoriChat> {
     // The card is about its outcome: closed even while the lists catch up.
     openTodo: ({required todo}) => _showTodo(todo: todo, knownClosed: true),
     showTodos: _showTodos,
+    showClosedTodos: _showClosedTodos,
     showGone: () => showSesoriTodoGone(context: context),
   );
 

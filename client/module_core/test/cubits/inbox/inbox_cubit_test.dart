@@ -830,6 +830,58 @@ void main() {
       expect(loaded.olderPages, const InboxOlder.available(cursor: "pages-2"));
     });
 
+    test("a reload sharing nothing with the shown list starts over, so no settled item is skipped", () async {
+      when(() => inboxRepository.loadOlderPages(profileId: "main", before: "pages-1")).thenAnswer(
+        (_) async => ApiResponse.success(SesoriInboxSettledPages(pages: [older], older: null)),
+      );
+      final cubit = createCubit();
+      await pumpEventQueue();
+      await cubit.showOlder(section: InboxSettledSection.answeredPages);
+      expect((cubit.state as InboxLoaded).olderPages, const InboxOlder.none());
+
+      // More than a slice settled while away: the newest slice no longer reaches the shown ones.
+      final newer = _page(
+        id: "newer",
+        priority: SesoriInboxPriority.normal,
+        createdAt: 0,
+        state: const SesoriInboxPageState.answered(answers: [], note: null, settledAt: 30),
+      );
+      inboxes["main"] = SesoriInbox(
+        pages: [newer],
+        todos: [_settled],
+        settledPageCount: 30,
+        settledTodoCount: 3,
+        olderPages: "pages-new",
+        olderTodos: "todos-1",
+      );
+      countChanges.add(const InboxCounts(profileId: "main", questions: 0, todos: 0));
+      await pumpEventQueue();
+
+      final loaded = cubit.state as InboxLoaded;
+      expect(loaded.answeredPages, [newer]);
+      expect(loaded.olderPages, const InboxOlder.available(cursor: "pages-new"));
+    });
+
+    test("items settled in the same millisecond keep the bridge's order, highest id first", () async {
+      SesoriInboxTodo at({required String id}) => _todo(
+        id: id,
+        priority: SesoriInboxPriority.normal,
+        createdAt: 0,
+        state: const SesoriInboxTodoState.done(note: null, settledAt: 7),
+      );
+      inboxes["main"] = completeInbox(
+        pages: const [],
+        todos: [
+          at(id: "a"),
+          at(id: "c"),
+          at(id: "b"),
+        ],
+      );
+      final cubit = createCubit();
+      await pumpEventQueue();
+      expect([for (final todo in (cubit.state as InboxLoaded).settledTodos) todo.id], ["c", "b", "a"]);
+    });
+
     test("a slice landing after another profile opened is dropped", () async {
       final pages = Completer<ApiResponse<SesoriInboxSettledPages>>();
       when(

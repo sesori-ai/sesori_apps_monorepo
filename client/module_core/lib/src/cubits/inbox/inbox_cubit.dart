@@ -566,7 +566,9 @@ InboxLoaded _loaded({
 /// had [shown] kept below them, and where the list continues. Settled items
 /// never change, so what was shown stays true; a reload only adds newly
 /// settled items on top. A list that reached further back than [fresh] keeps
-/// its own [shownOlder], which marks where its oldest item ends.
+/// its own [shownOlder], which marks where its oldest item ends. A [fresh]
+/// slice that shares no item with [shown] and continues elsewhere leaves a
+/// gap between them, so the list starts over from [fresh].
 (List<T>, InboxOlder) _settledAfterReload<T>({
   required List<T> fresh,
   required String? freshOlder,
@@ -578,14 +580,20 @@ InboxLoaded _loaded({
   if (shown == null || shownOlder == null) {
     return (_newestFirst(items: fresh, idOf: idOf, settledAtOf: settledAtOf), InboxOlder.of(cursor: freshOlder));
   }
-  final merged = _newestFirst(items: [...fresh, ...shown], idOf: idOf, settledAtOf: settledAtOf);
   // A slice still loading from the same cursor follows on from either list.
-  final keepsShownOlder = merged.length > fresh.length || _cursorOf(older: shownOlder) == freshOlder;
+  final sameCursor = _cursorOf(older: shownOlder) == freshOlder;
+  final shownIds = {for (final item in shown) idOf(item)};
+  if (!sameCursor && !fresh.any((item) => shownIds.contains(idOf(item)))) {
+    return (_newestFirst(items: fresh, idOf: idOf, settledAtOf: settledAtOf), InboxOlder.of(cursor: freshOlder));
+  }
+  final merged = _newestFirst(items: [...fresh, ...shown], idOf: idOf, settledAtOf: settledAtOf);
+  final keepsShownOlder = merged.length > fresh.length || sameCursor;
   return (merged, keepsShownOlder ? shownOlder : InboxOlder.of(cursor: freshOlder));
 }
 
 /// [items] newest settled first, each id once: the first of [items] to carry
-/// it wins.
+/// it wins. Items settled in the same millisecond keep the bridge's order,
+/// highest id first.
 List<T> _newestFirst<T>({
   required List<T> items,
   required String Function(T item) idOf,
@@ -595,7 +603,12 @@ List<T> _newestFirst<T>({
   return [
     for (final item in items)
       if (seen.add(idOf(item))) item,
-  ]..sort((a, b) => (settledAtOf(b) ?? 0).compareTo(settledAtOf(a) ?? 0));
+  ]..sort(
+    (a, b) => switch ((settledAtOf(b) ?? 0).compareTo(settledAtOf(a) ?? 0)) {
+      0 => idOf(b).compareTo(idOf(a)),
+      final order => order,
+    },
+  );
 }
 
 String? _cursorOf({required InboxOlder older}) => switch (older) {

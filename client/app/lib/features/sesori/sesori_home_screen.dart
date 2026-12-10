@@ -391,11 +391,17 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
     showSesoriTodo(context: context, todo: todo, openExternalLink: openExternalLink, knownClosed: knownClosed),
   );
 
+  void _showClosedTodos() {
+    context.read<InboxCubit>().setExpanded(section: InboxSettledSection.closedTodos, expanded: true);
+    _select(tab: SesoriTab.todos);
+  }
+
   void _openTodoById({required String todoId}) => openInboxTodo(
     inbox: context.read<InboxCubit>().state,
     todoId: todoId,
     openTodo: _openTodo,
     showTodos: () => _select(tab: SesoriTab.todos),
+    showClosedTodos: _showClosedTodos,
     showGone: () => showSesoriTodoGone(context: context),
   );
 
@@ -405,6 +411,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
     // The card is about its outcome: closed even while the lists catch up.
     openTodo: ({required todo}) => _showTodo(todo: todo, knownClosed: true),
     showTodos: () => _select(tab: SesoriTab.todos),
+    showClosedTodos: _showClosedTodos,
     showGone: () => showSesoriTodoGone(context: context),
   );
 

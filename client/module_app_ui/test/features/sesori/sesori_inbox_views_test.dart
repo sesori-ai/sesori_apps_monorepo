@@ -151,20 +151,23 @@ void main() {
     return state;
   }
 
-  InboxLoaded loaded({List<SesoriInboxTodo> open = const [_dns], List<SesoriInboxTodo> settled = const []}) =>
-      InboxLoaded(
-        settledPageCount: 0,
-        olderPages: const InboxOlder.none(),
-        settledTodoCount: 0,
-        olderTodos: const InboxOlder.none(),
-        expandedSections: const {InboxSettledSection.answeredPages, InboxSettledSection.closedTodos},
-        waitingPages: const [],
-        answeredPages: const [],
-        openTodos: open,
-        settledTodos: settled,
-        quickAnswers: const {},
-        todoOutcomes: const {},
-      );
+  InboxLoaded loaded({
+    List<SesoriInboxTodo> open = const [_dns],
+    List<SesoriInboxTodo> settled = const [],
+    InboxOlder olderTodos = const InboxOlder.none(),
+  }) => InboxLoaded(
+    settledPageCount: 0,
+    olderPages: const InboxOlder.none(),
+    settledTodoCount: 0,
+    olderTodos: olderTodos,
+    expandedSections: const {InboxSettledSection.answeredPages, InboxSettledSection.closedTodos},
+    waitingPages: const [],
+    answeredPages: const [],
+    openTodos: open,
+    settledTodos: settled,
+    quickAnswers: const {},
+    todoOutcomes: const {},
+  );
 
   final home = find.text("home");
   final detail = find.byType(SesoriTodoDetail);
@@ -1075,15 +1078,21 @@ void main() {
       todoId: todoId,
       openTodo: ({required todo}) => opened.add(todo.id),
       showTodos: () => opened.add("list"),
+      showClosedTodos: () => opened.add("closed"),
       showGone: () => opened.add("gone"),
     );
 
     open(inbox: loaded(), todoId: "dns");
     open(inbox: loaded(), todoId: "missing");
+    // Older closed To-dos still to load may hold it: Closed unfolds with Show older.
+    open(
+      inbox: loaded(olderTodos: const InboxOlder.available(cursor: "c")),
+      todoId: "missing",
+    );
     // Lists not loaded yet cannot say the To-do is gone: the list shows its spinner or Retry.
     open(inbox: const InboxState.loading(), todoId: "dns");
     open(inbox: const InboxState.loadFailed(), todoId: "dns");
-    expect(opened, ["dns", "gone", "list", "list"]);
+    expect(opened, ["dns", "gone", "closed", "list", "list"]);
   });
 
   test("an answers card's one To-do opens, a gone one says so, and several show the To-dos list", () {
@@ -1093,6 +1102,7 @@ void main() {
       todoIds: todoIds,
       openTodo: ({required todo}) => opened.add(todo.id),
       showTodos: () => opened.add("list"),
+      showClosedTodos: () => opened.add("closed"),
       showGone: () => opened.add("gone"),
     );
 
@@ -1100,6 +1110,6 @@ void main() {
     open(inbox: loaded(), todoIds: ["missing"]);
     open(inbox: const InboxState.loading(), todoIds: ["dns"]);
     open(inbox: loaded(), todoIds: ["dns", "missing"]);
-    expect(opened, ["dns", "gone", "list", "list"]);
+    expect(opened, ["dns", "gone", "list", "closed"]);
   });
 }

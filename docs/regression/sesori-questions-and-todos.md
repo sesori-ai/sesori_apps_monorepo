@@ -63,10 +63,13 @@ to Sesori's chat. On desktop the side panel hosts the same views without their h
   shown rows; it spins while loading, reads "Couldn't load older ones. Try again" after a failure, and goes once the
   oldest item is shown.
 - A reload keeps the older rows already shown, with newly settled items on top, and keeps the cursor of the list
-  that reaches further back. A slice that lands after a reload moved the cursor, or after a profile switch, is
-  dropped. A profile switch starts from the newest 20 again.
+  that reaches further back. A reload whose newest 20 share no row with the shown list (more than a slice settled
+  meanwhile) starts over from the newest 20 and their cursor, so no item between them is skipped. Rows settled in the
+  same millisecond keep the bridge's order, highest id first. A slice that lands after a reload moved the cursor, or
+  after a profile switch, is dropped. A profile switch starts from the newest 20 again.
 - In Sesori's chat, an answers card naming several pages, or one no longer loaded, unfolds Answered before showing
-  the Questions tab.
+  the Questions tab. A card naming several To-dos, or one not loaded while older closed To-dos remain, unfolds Closed
+  before showing the To-dos tab; one missing with nothing older left says it is gone.
 
 ### The question page from Questions
 
