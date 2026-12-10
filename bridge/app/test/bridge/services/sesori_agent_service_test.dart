@@ -507,6 +507,55 @@ void main() {
     );
   });
 
+  test("get_brief lists the caller's own open work, and leaves the section out when there is none", () async {
+    const sesori = SesoriToolCaller(sessionId: "orchestrator-a");
+    final seo = await createAgent(name: "SEO");
+
+    expect(await succeeded(tool: "get_brief", sessionId: seo.sessionId), isNot(contains("Your open work:")));
+
+    final ship = await work.addItem(
+      caller: sesori,
+      agentId: seo.id,
+      draft: const WorkItemDraft(name: "Ship the fix", summary: null, details: null, subtasks: ["Test", "Merge"]),
+    );
+    await work.completeSubtask(
+      caller: sesori,
+      agentId: seo.id,
+      itemId: ship.item.id,
+      subtaskId: ship.item.subtasks.first.id,
+    );
+    final audit = await work.addItem(
+      caller: sesori,
+      agentId: seo.id,
+      draft: const WorkItemDraft(name: "Audit links", summary: null, details: null, subtasks: []),
+    );
+    final done = await work.addItem(
+      caller: sesori,
+      agentId: seo.id,
+      draft: const WorkItemDraft(name: "Old step", summary: null, details: null, subtasks: []),
+    );
+    await work.completeItem(caller: sesori, agentId: seo.id, itemId: done.item.id, note: null);
+    await work.addItem(
+      caller: sesori,
+      agentId: null,
+      draft: const WorkItemDraft(name: "Plan the week", summary: null, details: null, subtasks: []),
+    );
+
+    expect(
+      await succeeded(tool: "get_brief", sessionId: seo.sessionId),
+      endsWith(
+        "Your open work:\n"
+        "- Ship the fix (id: ${ship.item.id}), 1 of 2 subtasks open\n"
+        "- Audit links (id: ${audit.item.id})\n\n"
+        "You have no skills yet.",
+      ),
+    );
+    expect(
+      await succeeded(tool: "get_brief", sessionId: "orchestrator-a"),
+      allOf(contains("Your open work:\n- Plan the week (id: "), isNot(contains("Ship the fix"))),
+    );
+  });
+
   test("GET /agents lists one profile's agents, and needs the profile", () async {
     final seo = await createAgent(name: "SEO");
     await succeeded(tool: "pause_self", sessionId: seo.sessionId, arguments: {"reason": "Done for now"});

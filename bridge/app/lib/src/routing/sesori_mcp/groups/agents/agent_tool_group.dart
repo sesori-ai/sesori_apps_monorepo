@@ -3,6 +3,7 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart";
 import "../../../../repositories/learning_repository.dart";
 import "../../../../repositories/models/sesori_agent.dart";
 import "../../../../repositories/models/sesori_tool_group_ids.dart";
+import "../../../../repositories/models/work_item.dart";
 import "../../../../services/outside_session_service.dart";
 import "../../../../services/sesori_agent_service.dart";
 import "../../models/sesori_mcp_tool_arguments.dart";
@@ -141,8 +142,16 @@ class AgentToolGroup({
       if (member.role == SesoriAgentRole.orchestrator) sesoriPlaybook,
       if (member.pause case final pause?) "You are paused (${pause.reason}). Do nothing until Sesori resumes you.",
       if (instructions == null) "You have no instructions yet." else "Your instructions:\n\n$instructions",
+      if (brief.openWork.isNotEmpty)
+        ["Your open work:", for (final item in brief.openWork) _openWorkLine(item: item)].join("\n"),
       brief.skillIndex ?? "You have no skills yet.",
     ].join("\n\n");
+  }
+
+  String _openWorkLine({required WorkItem item}) {
+    final open = item.subtasks.where((subtask) => subtask.completedAt == null).length;
+    return "- ${item.name} (id: ${item.id})"
+        "${item.subtasks.isEmpty ? "" : ", $open of ${item.subtasks.length} subtasks open"}";
   }
 
   String _agentLine({required SesoriAgent agent}) {

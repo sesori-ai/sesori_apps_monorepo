@@ -18,8 +18,8 @@ enum AgentTool({
     wireName: sesoriMcpBriefToolName,
     readOnly: true,
     description:
-        "Who you are in Sesori and your instructions. Call it when your conversation starts and again after every "
-        "compaction, because a compaction drops what the brief told you. Sesori and its agents only.",
+        "Who you are in Sesori, your instructions and your open work. Call it when your conversation starts and "
+        "again after every compaction, because a compaction drops what the brief told you. Sesori and its agents only.",
     inputSchema: _noArguments,
   ),
   listHarnesses(
