@@ -47,7 +47,7 @@ If you send private feedback from the app, the Sesori auth server stores it with
 
 ## Push notifications
 
-If you enable push notifications, our backend builds a notification payload that may contain a short preview of the event (for example, a question summary or the latest assistant message). That payload is sent to Apple or Google push services, so it leaves the end-to-end encrypted channel between your phone and the Bridge. The full code, prompts, and responses stay on your machine; only the preview needed for the notification travels through the push provider.
+If you enable push notifications, the Bridge sends Sesori's push service a notification with a short preview of the event: for example the text of a question an agent asks you, the description of a permission request, a To-do's title, a scheduled task's name, or a short preview when an agent finishes. The push service passes it to Apple or Google. These previews are not end-to-end encrypted: they leave the encrypted channel between your phone and the Bridge and travel in plaintext through Sesori's push service and Apple or Google. Your chats themselves, along with your code and prompts, stay end-to-end encrypted; only the preview needed for the notification goes this way.
 
 ## Account deletion
 

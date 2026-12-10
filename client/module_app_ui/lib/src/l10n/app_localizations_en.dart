@@ -2897,17 +2897,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionDetailMessageCopied => 'Copied to clipboard';
 
   @override
-  String get projectsOnboardingWhyLede => 'Your LLM of choice runs on your computer.';
+  String get projectsOnboardingWhyLede => 'Your AI agents run on your computer.';
 
   @override
   String get projectsOnboardingWhyBody =>
-      'The Bridge securely connects it to Sesori on your phone. It comes with Sesori Desktop, or you can install it from the terminal.';
+      'The Bridge securely connects them to Sesori on your phone. It comes with Sesori Desktop, or you can install it from the terminal.';
 
   @override
   String get projectsOnboardingWhySecureTitle => 'Secure access';
 
   @override
-  String get projectsOnboardingWhySecureSubtitle => 'Your sessions are end-to-end encrypted.';
+  String get projectsOnboardingWhySecureSubtitle => 'Your chats are end-to-end encrypted.';
 
   @override
   String get projectsOnboardingWhyAnywhereTitle => 'Connect from anywhere';
@@ -2919,7 +2919,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get projectsOnboardingWhyNotifiedTitle => 'Get notified';
 
   @override
-  String get projectsOnboardingWhyNotifiedSubtitle => 'Know when a session needs you.';
+  String get projectsOnboardingWhyNotifiedSubtitle => 'Know when an agent needs you.';
 
   @override
   String get projectsOnboardingWhyFaqHeader => 'FAQs';
@@ -2929,21 +2929,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get projectsOnboardingWhyFaqDirectAnswer =>
-      'Your AI assistant runs on your computer, not our servers. The Bridge is the secure link that lets your phone reach it from anywhere.';
+      'Sesori and its agents run on your computer, not our servers. The Bridge is the secure link that lets your phone reach them from anywhere.';
 
   @override
-  String get projectsOnboardingWhyFaqPcOnQuestion => 'Does my PC stay on?';
+  String get projectsOnboardingWhyFaqPcOnQuestion => 'Does my computer stay on?';
 
   @override
   String get projectsOnboardingWhyFaqPcOnAnswer =>
-      'Your computer needs to be on and running Sesori for live sessions. You can start or stop it whenever you like.';
+      'Your computer needs to be on and running Sesori for your agents to keep working. You can start or stop it whenever you like.';
 
   @override
-  String get projectsOnboardingWhyFaqReadQuestion => 'Can Sesori read my sessions?';
+  String get projectsOnboardingWhyFaqReadQuestion => 'Can Sesori\'s servers read my chats?';
 
   @override
   String get projectsOnboardingWhyFaqReadAnswer =>
-      'No. Everything between your phone and computer is end-to-end encrypted — the relay only passes along sealed data it can\'t read.';
+      'Your chats between phone and computer are end-to-end encrypted: the relay only passes along sealed data it can\'t read. Notifications show a short preview, which passes through our push service and Apple or Google. Your AI tool\'s provider sees what your agents send it.';
 
   @override
   String get harnessManagementRefreshSetupDescription => 'Recheck installation, sign-in and runtime status.';
