@@ -461,17 +461,18 @@ class PullRequestWatchService({
     return result.change;
   }
 
-  /// A failed read falls back to the last head this monitor saw.
+  /// A failed read leaves the hold unbound: a head pushed meanwhile must not
+  /// end it at the next poll.
   Future<String> _liveHeadSha({required _PullRequestRuntime runtime}) async {
     try {
       return await _actions.headSha(target: runtime.target);
     } on Exception catch (error, stackTrace) {
       Log.w(
-        "PR monitor: reading ${runtime.target.displayKey}'s head failed; holding the last known one",
+        "PR monitor: reading ${runtime.target.displayKey}'s head failed; holding at the next polled head",
         error,
         stackTrace,
       );
-      return runtime.snapshot?.headSha ?? runtime.watches.values.first.stored.baseline.headSha;
+      return unboundHold;
     }
   }
 

@@ -1187,7 +1187,7 @@ void main() {
       expect(h.actions.calls, ["remove label"]);
     });
 
-    test("an unmark reads only the head, and a failed read still removes the label and holds the last head", () async {
+    test("an unmark reads only the head, and a failed read still removes the label and holds the next head", () async {
       await h.watch(sessionId: "s1", autoMerge: true);
       h.service = h.build();
       await h.service.resume();
@@ -1196,11 +1196,20 @@ void main() {
       await h.service.setReady(sessionId: "s1", target: target, ready: false);
       expect(h.snapshots.fetches.length, fetchesBefore, reason: "no full fetch before the label comes off");
       expect(h.actions.calls, ["remove label"]);
-      expect(h.store.sessionRecords["s1"]?.values.single["readinessHeldAtHead"], "head-1");
+      expect(h.store.sessionRecords["s1"]?.values.single["readinessHeldAtHead"], unboundHold);
 
+      // head-2 was pushed before the unmark; the recovery poll binds the hold to it.
+      h.snapshots.enqueue(passing.copyWith(headSha: "head-2"));
       await h.poll();
       await h.poll(after: const Duration(minutes: 2));
+      await h.poll(after: const Duration(minutes: 30));
       expect(h.actions.calls, ["remove label"]);
+      expect(h.store.sessionRecords["s1"]?.values.single["readinessHeldAtHead"], "head-2");
+
+      h.snapshots.enqueue(passing.copyWith(headSha: "head-3"));
+      await h.poll();
+      await h.poll(after: const Duration(minutes: 2));
+      expect(h.actions.calls, ["remove label", "add label", "merge head-3"]);
     });
 
     test("a hold ends at the first new head, even when the branch returns to the held commit", () async {

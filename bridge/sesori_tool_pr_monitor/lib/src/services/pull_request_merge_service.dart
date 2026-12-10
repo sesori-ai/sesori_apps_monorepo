@@ -34,7 +34,10 @@ class PullRequestMergeService({
     required bool autoMerge,
     required PullRequestMergeState state,
   }) async {
-    var current = activity ? _afterActivity(state: state) : state;
+    var current = _bindHold(
+      state: activity ? _afterActivity(state: state) : state,
+      snapshot: next,
+    );
     // A new head ends an unmark's hold for good, even if the branch later
     // returns to the held commit.
     if (current.heldAtHead case final held? when held != next.headSha) current = current.copyWith(heldAtHead: null);
@@ -133,24 +136,25 @@ class PullRequestMergeService({
     required bool activity,
     required PullRequestMergeState state,
   }) async {
-    final grant = state.grant;
-    if (grant == null || snapshot.state != PullRequestState.open) return _step(snapshot: snapshot, state: state);
+    final bound = _bindHold(state: state, snapshot: snapshot);
+    final grant = bound.grant;
+    if (grant == null || snapshot.state != PullRequestState.open) return _step(snapshot: snapshot, state: bound);
     if (!_readiness.hasReadyLabel(snapshot: snapshot)) {
       return _step(
         snapshot: snapshot,
-        state: _cleared(state: state),
+        state: _cleared(state: bound),
       );
     }
     if (grant.headSha == snapshot.headSha &&
         grant.baseBranch == snapshot.baseBranch &&
         !_readiness.hasFailedCheckOrConflict(snapshot: snapshot) &&
         !(activity && grant.failedMerge != null)) {
-      return _step(snapshot: snapshot, state: state);
+      return _step(snapshot: snapshot, state: bound);
     }
     return await _withdraw(
       target: target,
       snapshot: snapshot,
-      state: state.copyWith(
+      state: bound.copyWith(
         grant: null,
         retargetedFrom: grant.baseBranch != snapshot.baseBranch ? grant.baseBranch : null,
       ),
@@ -409,7 +413,10 @@ class PullRequestMergeService({
 
   /// Whether `unmark_pr_ready` holds readiness off for [snapshot]'s head.
   bool _isHeld({required PullRequestMergeState state, required PullRequestSnapshot snapshot}) =>
-      state.heldAtHead == snapshot.headSha;
+      state.heldAtHead == snapshot.headSha || state.heldAtHead == unboundHold;
+
+  PullRequestMergeState _bindHold({required PullRequestMergeState state, required PullRequestSnapshot snapshot}) =>
+      state.heldAtHead == unboundHold ? state.copyWith(heldAtHead: snapshot.headSha) : state;
 
   /// A label change starts over: its failures and its grant go.
   PullRequestMergeState _cleared({required PullRequestMergeState state}) =>
