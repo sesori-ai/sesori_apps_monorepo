@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:bloc_test/bloc_test.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 import "package:flutter_test/flutter_test.dart";
@@ -402,22 +404,26 @@ void main() {
   });
 
   group("SesoriNewProfileView", () {
-    Future<_MockSesoriNewProfileCubit> pumpView(WidgetTester tester) async {
+    const picking = SesoriNewProfileState.picking(eligibleHarnesses: [_codex], setup: SesoriFirstRunSetup.idle());
+
+    Future<_MockSesoriNewProfileCubit> pumpView(
+      WidgetTester tester, {
+      Stream<SesoriNewProfileState> states = const Stream.empty(),
+      VoidCallback? onAdded,
+    }) async {
       final cubit = _MockSesoriNewProfileCubit();
-      when(() => cubit.state).thenReturn(
-        const SesoriNewProfileState.picking(eligibleHarnesses: [_codex], setup: SesoriFirstRunSetup.idle()),
-      );
+      whenListen(cubit, states, initialState: picking);
       when(
         () => cubit.create(
           profileName: any(named: "profileName"),
           pluginId: any(named: "pluginId"),
         ),
-      ).thenAnswer((_) async => true);
+      ).thenAnswer((_) async {});
       await tester.pumpWidget(
         _app(
           child: BlocProvider<SesoriNewProfileCubit>.value(
             value: cubit,
-            child: SesoriNewProfileView(onOpenHarnessSettings: () {}, onAdded: () {}),
+            child: SesoriNewProfileView(onOpenHarnessSettings: () {}, onAdded: onAdded ?? () {}),
           ),
         ),
       );
@@ -447,6 +453,30 @@ void main() {
       await tester.pump();
 
       verify(() => cubit.create(profileName: "Game idea", pluginId: "codex")).called(1);
+    });
+
+    testWidgets("closes once when the profile is added, even long after the pick failed", (tester) async {
+      final states = StreamController<SesoriNewProfileState>();
+      addTearDown(states.close);
+      var closes = 0;
+      await pumpView(tester, states: states.stream, onAdded: () => closes++);
+
+      states.add(
+        const SesoriNewProfileState.picking(
+          eligibleHarnesses: [_codex],
+          setup: SesoriFirstRunSetup.failed(pluginId: "codex"),
+        ),
+      );
+      await tester.pump();
+      expect(closes, 0);
+
+      const added = SesoriNewProfileState.added(eligibleHarnesses: [_codex], pluginId: "codex");
+      states.add(added);
+      await tester.pump();
+      states.add(added);
+      await tester.pump();
+
+      expect(closes, 1);
     });
   });
 }

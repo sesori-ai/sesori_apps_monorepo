@@ -18,4 +18,11 @@ sealed class SesoriNewProfileState with _$SesoriNewProfileState {
     required List<SesoriEligibleHarness> eligibleHarnesses,
     required SesoriFirstRunSetup setup,
   }) = SesoriNewProfilePicking;
+
+  /// The profile picked on [pluginId] is added and open, so the screen
+  /// closes; the picker holds still meanwhile.
+  const factory added({
+    required List<SesoriEligibleHarness> eligibleHarnesses,
+    required String pluginId,
+  }) = SesoriNewProfileAdded;
 }
