@@ -1179,8 +1179,25 @@ void main() {
 
     test("an unmark holds the head GitHub shows now, even one pushed since the last poll", () async {
       await h.watch(sessionId: "s1");
+      h.actions.liveHeadSha = "head-2";
       h.snapshots.enqueue(passing.copyWith(headSha: "head-2"));
       await h.service.setReady(sessionId: "s1", target: target, ready: false);
+      await h.poll();
+      await h.poll(after: const Duration(minutes: 2));
+      expect(h.actions.calls, ["remove label"]);
+    });
+
+    test("an unmark reads only the head, and a failed read still removes the label and holds the last head", () async {
+      await h.watch(sessionId: "s1", autoMerge: true);
+      h.service = h.build();
+      await h.service.resume();
+      h.actions.headFailure = const GhCliCommandFailedException(exitCode: 1, httpStatus: 502, detail: "bad gateway");
+      final fetchesBefore = h.snapshots.fetches.length;
+      await h.service.setReady(sessionId: "s1", target: target, ready: false);
+      expect(h.snapshots.fetches.length, fetchesBefore, reason: "no full fetch before the label comes off");
+      expect(h.actions.calls, ["remove label"]);
+      expect(h.store.sessionRecords["s1"]?.values.single["readinessHeldAtHead"], "head-1");
+
       await h.poll();
       await h.poll(after: const Duration(minutes: 2));
       expect(h.actions.calls, ["remove label"]);

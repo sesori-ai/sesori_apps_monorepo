@@ -408,16 +408,10 @@ class PullRequestWatchService({
       runtime: runtime,
       operation: () async {
         if (runtime.watches.isEmpty) return await _merges.setStandaloneReady(target: target, ready: ready);
-        final current = await _currentSnapshot(runtime: runtime);
-        final result = await _merges.setReady(
+        if (!ready) return await _unmark(runtime: runtime, sessionId: sessionId);
+        final result = await _merges.markReady(
           target: target,
-          snapshot: current,
-          // An unmark holds readiness at the head GitHub shows now, not at a
-          // head pushed over since the last poll. Only the head is read: the
-          // next poll applies everything else, so no readiness automation
-          // runs before the label comes off.
-          liveHeadSha: ready ? current.headSha : (await _fetch(runtime: runtime)).headSha,
-          ready: ready,
+          snapshot: await _currentSnapshot(runtime: runtime),
           autoMerge: _autoMerge(runtime: runtime),
           state: runtime.merge,
         );
@@ -437,6 +431,48 @@ class PullRequestWatchService({
         return result.change;
       },
     );
+  }
+
+  /// Removes the label and holds readiness at the head GitHub shows now, not
+  /// at one pushed over since the last poll. Only the head is read, so a
+  /// failing full fetch never keeps the label on; the next poll applies the
+  /// rest, and no readiness automation runs before the label comes off.
+  Future<PullRequestReadyChange> _unmark({required _PullRequestRuntime runtime, required String sessionId}) async {
+    final result = await _merges.unmarkReady(
+      target: runtime.target,
+      snapshot: runtime.snapshot,
+      headSha: await _liveHeadSha(runtime: runtime),
+      state: runtime.merge,
+    );
+    runtime
+      ..merge = result.state
+      ..snapshot = result.snapshot;
+    // Saved here, not by the status sync, which waits for a polled snapshot.
+    for (final watch in [...runtime.watches.values]) {
+      final stored = watch.stored.copyWith(readinessGrant: null, readinessHeldAtHead: result.state.heldAtHead);
+      await _saveIfCurrent(
+        runtime: runtime,
+        watch: watch,
+        stored: watch.sessionId == sessionId
+            ? stored.copyWith(baseline: stored.baseline.copyWith(ready: false), lastReportAt: _clock.now())
+            : stored,
+      );
+    }
+    return result.change;
+  }
+
+  /// A failed read falls back to the last head this monitor saw.
+  Future<String> _liveHeadSha({required _PullRequestRuntime runtime}) async {
+    try {
+      return await _actions.headSha(target: runtime.target);
+    } on Exception catch (error, stackTrace) {
+      Log.w(
+        "PR monitor: reading ${runtime.target.displayKey}'s head failed; holding the last known one",
+        error,
+        stackTrace,
+      );
+      return runtime.snapshot?.headSha ?? runtime.watches.values.first.stored.baseline.headSha;
+    }
   }
 
   /// An agent's request to turn auto-merge on for [sessionId]'s watch. Where

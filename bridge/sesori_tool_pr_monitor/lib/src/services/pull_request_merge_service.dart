@@ -212,43 +212,52 @@ class PullRequestMergeService({
     );
   }
 
-  /// `mark_pr_ready` or `unmark_pr_ready` on a watched PR. It accepts the
-  /// current state as it is, and with [autoMerge] a mark merges at the last
-  /// polled head. An unmark holds readiness at [liveHeadSha], the head
-  /// GitHub shows now, until a new head or the next mark. A failed label
+  /// `mark_pr_ready` on a watched PR. It accepts the current state as it is,
+  /// and with [autoMerge] merges at the last polled head. A failed label
   /// change throws.
-  Future<({PullRequestMergeStep step, PullRequestReadyChange change})> setReady({
+  Future<({PullRequestMergeStep step, PullRequestReadyChange change})> markReady({
     required PullRequestTarget target,
     required PullRequestSnapshot snapshot,
-    required String liveHeadSha,
-    required bool ready,
     required bool autoMerge,
     required PullRequestMergeState state,
   }) async {
-    final change = await setStandaloneReady(target: target, ready: ready);
-    final changed = _withReadyLabel(snapshot: snapshot, ready: ready);
-    final next = _cleared(state: state).copyWith(
-      mergeAttempt: null,
-      resetPending: false,
-      restoreAfterReport: false,
-      heldAtHead: ready ? null : liveHeadSha,
-    );
-    if (ready) {
-      final attempt = autoMerge ? await _merge(target: target, snapshot: changed) : null;
-      return (
-        step: _step(
-          snapshot: changed,
-          state: next.copyWith(
-            grant: _grantFor(
-              snapshot: changed,
-              failedMerge: attempt == null ? null : _failed(attempt: attempt),
-            ),
+    await setStandaloneReady(target: target, ready: true);
+    final changed = _withReadyLabel(snapshot: snapshot, ready: true);
+    final attempt = autoMerge ? await _merge(target: target, snapshot: changed) : null;
+    final next = _cleared(state: state).copyWith(mergeAttempt: null, resetPending: false, restoreAfterReport: false);
+    return (
+      step: _step(
+        snapshot: changed,
+        state: next.copyWith(
+          heldAtHead: null,
+          grant: _grantFor(
+            snapshot: changed,
+            failedMerge: attempt == null ? null : _failed(attempt: attempt),
           ),
         ),
-        change: PullRequestMarkedReady(mergeAttempt: attempt),
-      );
-    }
-    return (step: _step(snapshot: changed, state: next), change: change);
+      ),
+      change: PullRequestMarkedReady(mergeAttempt: attempt),
+    );
+  }
+
+  /// `unmark_pr_ready` on a watched PR: removes the label and holds readiness
+  /// at [headSha] until a new head or the next mark. [snapshot] is null when
+  /// nothing was polled yet; the next poll fills it in. A failed label change
+  /// throws.
+  Future<({PullRequestSnapshot? snapshot, PullRequestMergeState state, PullRequestReadyChange change})> unmarkReady({
+    required PullRequestTarget target,
+    required PullRequestSnapshot? snapshot,
+    required String headSha,
+    required PullRequestMergeState state,
+  }) async {
+    final change = await setStandaloneReady(target: target, ready: false);
+    return (
+      snapshot: snapshot == null ? null : _withReadyLabel(snapshot: snapshot, ready: false),
+      state: _cleared(
+        state: state,
+      ).copyWith(mergeAttempt: null, resetPending: false, restoreAfterReport: false, heldAtHead: headSha),
+      change: change,
+    );
   }
 
   /// The label change alone, for a PR nobody watches. Throws on failure.

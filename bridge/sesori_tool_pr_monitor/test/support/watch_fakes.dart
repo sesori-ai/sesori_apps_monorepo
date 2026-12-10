@@ -58,6 +58,16 @@ class FakeActions() implements PullRequestActionRepository {
   /// Thrown by [selfLogin] while set.
   Exception? selfLoginFailure;
 
+  /// What [headSha] answers, and what it throws while set.
+  String liveHeadSha = "head-1";
+  Exception? headFailure;
+
+  @override
+  Future<String> headSha({required PullRequestTarget target}) async {
+    if (headFailure case final failure?) throw failure;
+    return liveHeadSha;
+  }
+
   @override
   Future<String> selfLogin() async {
     if (selfLoginFailure case final failure?) throw failure;

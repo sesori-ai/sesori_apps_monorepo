@@ -45,6 +45,10 @@ class PullRequestActionRepository({required final GhCliApi _api}) {
     }
   }
 
+  /// The PR's head commit, from one REST read.
+  Future<String> headSha({required PullRequestTarget target}) async =>
+      (await _api.fetchRestPullRequest(target: target)).head.sha;
+
   /// One squash merge of [headSha] titled [title] with an empty body, then
   /// [mergedLabel]. A call without a usable answer is settled by reading the
   /// PR back once, so a merge that did happen is never retried as unknown.
