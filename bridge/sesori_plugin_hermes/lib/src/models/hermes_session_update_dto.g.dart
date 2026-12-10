@@ -69,3 +69,43 @@ _HermesSessionProvenanceDto _$HermesSessionProvenanceDtoFromJson(Map json) =>
 Map<String, dynamic> _$HermesSessionProvenanceDtoToJson(
   _HermesSessionProvenanceDto instance,
 ) => <String, dynamic>{'reason': ?instance.reason};
+
+_HermesToolUpdateDto _$HermesToolUpdateDtoFromJson(Map json) => _HermesToolUpdateDto(
+  title: json['title'] as String?,
+  rawInput: (json['rawInput'] as Map?)?.map(
+    (k, e) => MapEntry(k as String, e),
+  ),
+);
+
+Map<String, dynamic> _$HermesToolUpdateDtoToJson(
+  _HermesToolUpdateDto instance,
+) => <String, dynamic>{
+  'title': ?instance.title,
+  'rawInput': ?instance.rawInput,
+};
+
+_HermesToolCallInputDto _$HermesToolCallInputDtoFromJson(Map json) => _HermesToolCallInputDto(
+  name: json['name'] as String?,
+  arguments: json['arguments'],
+  calls: _callsFromJson(json['calls']),
+);
+
+Map<String, dynamic> _$HermesToolCallInputDtoToJson(
+  _HermesToolCallInputDto instance,
+) => <String, dynamic>{
+  'name': ?instance.name,
+  'arguments': ?instance.arguments,
+  'calls': ?instance.calls?.map((e) => e.toJson()).toList(),
+};
+
+_HermesToolCallEntryDto _$HermesToolCallEntryDtoFromJson(Map json) => _HermesToolCallEntryDto(
+  name: json['name'] as String?,
+  arguments: json['arguments'],
+);
+
+Map<String, dynamic> _$HermesToolCallEntryDtoToJson(
+  _HermesToolCallEntryDto instance,
+) => <String, dynamic>{
+  'name': ?instance.name,
+  'arguments': ?instance.arguments,
+};
