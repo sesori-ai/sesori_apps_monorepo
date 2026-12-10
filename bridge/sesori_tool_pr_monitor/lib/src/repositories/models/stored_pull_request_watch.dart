@@ -22,7 +22,8 @@ sealed class StoredPullRequestWatch with _$StoredPullRequestWatch {
 
     /// Where [autoMerge] came from.
     // COMPATIBILITY 2026-12-10 (v2.0.0): watches saved before this field lack it.
-    // Remove the JSON default once every saved watch has been rewritten with the field.
+    // Once every saved watch has been rewritten with the field, remove the JSON default, the
+    // PullRequestAutoMergeSource.unrecorded value and its case in PullRequestReportBuilder.
     @JsonKey(defaultValue: PullRequestAutoMergeSource.unrecorded) required PullRequestAutoMergeSource autoMergeSource,
 
     /// What the last report to this session covered.

@@ -237,16 +237,19 @@ class const PullRequestReportBuilder({
         : "- Auto-merge: OFF $source — readiness hands the PR to a human, who merges it.";
   }
 
-  String _autoMergeSourceText({required PullRequestEffectiveAutoMerge autoMerge}) {
-    final source = switch (autoMerge.source) {
-      PullRequestAutoMergeSource.requested => "set by an agent with watch_pr or set_pr_auto_merge",
-      PullRequestAutoMergeSource.repositorySetting => "this repository's PR monitor setting",
-      PullRequestAutoMergeSource.defaultSetting => "the PR monitor's default setting",
-      PullRequestAutoMergeSource.appSwitch => "set by the user with the app's auto-merge switch",
-      PullRequestAutoMergeSource.unrecorded => "not recorded for this watch",
-    };
-    return autoMerge.fromOtherWatch ? "another session's watch of this PR, $source" : source;
-  }
+  String _autoMergeSourceText({required PullRequestEffectiveAutoMerge autoMerge}) => switch (autoMerge) {
+    PullRequestOwnAutoMerge(:final source) => _sourceText(source: source),
+    PullRequestOtherWatchAutoMerge(:final source) =>
+      "another session's watch of this PR, ${_sourceText(source: source)}",
+  };
+
+  String _sourceText({required PullRequestAutoMergeSource source}) => switch (source) {
+    PullRequestAutoMergeSource.requested => "set by an agent with watch_pr or set_pr_auto_merge",
+    PullRequestAutoMergeSource.repositorySetting => "this repository's PR monitor setting",
+    PullRequestAutoMergeSource.defaultSetting => "the PR monitor's default setting",
+    PullRequestAutoMergeSource.appSwitch => "set by the user with the app's auto-merge switch",
+    PullRequestAutoMergeSource.unrecorded => "not recorded for this watch",
+  };
 
   String _reviewSummaryLine({required List<PullRequestComment> fresh}) =>
       "- [comment:review] ACTION REQUIRED: ${_countLabel(count: fresh.length, singular: "new relevant review summary")} "

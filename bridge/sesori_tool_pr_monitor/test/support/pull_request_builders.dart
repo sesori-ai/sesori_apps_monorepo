@@ -16,15 +16,13 @@ const PullRequestReadinessCalculator readiness = PullRequestReadinessCalculator(
 const PullRequestReportBuilder reports = PullRequestReportBuilder(activity: activity, readiness: readiness);
 const PullRequestFeedbackBuilder feedback = PullRequestFeedbackBuilder(readiness: readiness);
 
-const PullRequestEffectiveAutoMerge autoMergeOff = PullRequestEffectiveAutoMerge(
+const PullRequestEffectiveAutoMerge autoMergeOff = PullRequestOwnAutoMerge(
   enabled: false,
   source: PullRequestAutoMergeSource.defaultSetting,
-  fromOtherWatch: false,
 );
-const PullRequestEffectiveAutoMerge autoMergeOn = PullRequestEffectiveAutoMerge(
+const PullRequestEffectiveAutoMerge autoMergeOn = PullRequestOwnAutoMerge(
   enabled: true,
   source: PullRequestAutoMergeSource.requested,
-  fromOtherWatch: false,
 );
 
 /// An open, mergeable PR with no CI, reviews, comments or labels.

@@ -797,11 +797,7 @@ void main() {
       );
       expect(
         h.service.statusOf(sessionId: "s1").watches.single.autoMerge,
-        const PullRequestEffectiveAutoMerge(
-          enabled: true,
-          source: PullRequestAutoMergeSource.requested,
-          fromOtherWatch: true,
-        ),
+        const PullRequestOtherWatchAutoMerge(source: PullRequestAutoMergeSource.requested),
         reason: "s1's status shows that s2's watch keeps it on",
       );
       expect(
@@ -1372,10 +1368,9 @@ void main() {
 
         final started = await start(pr: pr);
 
-        const repositoryOff = PullRequestEffectiveAutoMerge(
+        const repositoryOff = PullRequestOwnAutoMerge(
           enabled: false,
           source: PullRequestAutoMergeSource.repositorySetting,
-          fromOtherWatch: false,
         );
         expect(started.autoMerge, repositoryOff);
         expect(started.report, contains("- Auto-merge: OFF (source: this repository's PR monitor setting)"));
@@ -1409,11 +1404,7 @@ void main() {
 
       expect(
         started.autoMerge,
-        const PullRequestEffectiveAutoMerge(
-          enabled: true,
-          source: PullRequestAutoMergeSource.defaultSetting,
-          fromOtherWatch: false,
-        ),
+        const PullRequestOwnAutoMerge(enabled: true, source: PullRequestAutoMergeSource.defaultSetting),
       );
       expect(started.report, contains("- Auto-merge: ENABLED (source: the PR monitor's default setting)"));
     });
@@ -1425,11 +1416,7 @@ void main() {
 
       expect(
         started.autoMerge,
-        const PullRequestEffectiveAutoMerge(
-          enabled: false,
-          source: PullRequestAutoMergeSource.requested,
-          fromOtherWatch: false,
-        ),
+        const PullRequestOwnAutoMerge(enabled: false, source: PullRequestAutoMergeSource.requested),
       );
     });
 
@@ -1441,8 +1428,8 @@ void main() {
       await h.service.resume();
 
       expect(
-        h.service.statusOf(sessionId: "s1").watches.single.autoMerge.source,
-        PullRequestAutoMergeSource.unrecorded,
+        h.service.statusOf(sessionId: "s1").watches.single.autoMerge,
+        isA<PullRequestOwnAutoMerge>().having((a) => a.source, "source", PullRequestAutoMergeSource.unrecorded),
       );
     });
   });

@@ -1231,14 +1231,14 @@ class PullRequestWatchService({
   PullRequestEffectiveAutoMerge _effectiveAutoMerge({required _PullRequestRuntime runtime, required _Watch watch}) {
     final own = watch.stored;
     if (own.autoMerge && _host.serves(sessionId: watch.sessionId)) {
-      return PullRequestEffectiveAutoMerge(enabled: true, source: own.autoMergeSource, fromOtherWatch: false);
+      return PullRequestOwnAutoMerge(enabled: true, source: own.autoMergeSource);
     }
     for (final MapEntry(key: sessionId, value: other) in runtime.watches.entries) {
       if (sessionId != watch.sessionId && other.stored.autoMerge && _host.serves(sessionId: sessionId)) {
-        return PullRequestEffectiveAutoMerge(enabled: true, source: other.stored.autoMergeSource, fromOtherWatch: true);
+        return PullRequestOtherWatchAutoMerge(source: other.stored.autoMergeSource);
       }
     }
-    return PullRequestEffectiveAutoMerge(enabled: false, source: own.autoMergeSource, fromOtherWatch: false);
+    return PullRequestOwnAutoMerge(enabled: false, source: own.autoMergeSource);
   }
 
   bool _isCurrent({required _PullRequestRuntime runtime, required _Watch watch}) =>
