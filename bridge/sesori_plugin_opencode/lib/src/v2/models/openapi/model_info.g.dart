@@ -1,5 +1,5 @@
 // GENERATED FILE - DO NOT EDIT BY HAND
-// Source: anomalyco/opencode@v2.4.5 (891bb1ba27226896e237752663fa4d9e5067ed1d)
+// Source: anomalyco/opencode@v2.5.1 (d98c6c183c72d0f9aa66108721b2a27c04936df2)
 
 import 'package:collection/collection.dart';
 import 'package:json_annotation/json_annotation.dart';
@@ -7,6 +7,7 @@ import 'package:meta/meta.dart';
 import 'model_capabilities.g.dart';
 import 'model_compatibility.g.dart';
 import 'model_cost.g.dart';
+import 'model_promotion.g.dart';
 import 'model_settings.g.dart';
 import 'model_speed.g.dart';
 import 'model_variant.g.dart';
@@ -188,17 +189,20 @@ class ModelInfo {
 class ModelInfoExperimental {
   const ModelInfoExperimental({
     required this.speed,
+    required this.promotion,
   });
 
   factory ModelInfoExperimental.fromJson(Map<String, dynamic> json) {
     return ModelInfoExperimental(
       speed: json["speed"] == null ? null : ModelSpeed.fromJson(json["speed"] as Map<String, dynamic>),
+      promotion: json["promotion"] == null ? null : ModelPromotion.fromJson(json["promotion"] as Map<String, dynamic>),
     );
   }
 
   Map<String, dynamic> toJson() {
     return <String, dynamic>{
       "speed": ?speed?.toJson(),
+      "promotion": ?promotion?.toJson(),
     };
   }
 
@@ -206,9 +210,11 @@ class ModelInfoExperimental {
   /// Nullable fields cannot be set to null through this helper; null means keep.
   ModelInfoExperimental copyWith({
     ModelSpeed? speed,
+    ModelPromotion? promotion,
   }) {
     return ModelInfoExperimental(
       speed: speed ?? this.speed,
+      promotion: promotion ?? this.promotion,
     );
   }
 
@@ -216,12 +222,14 @@ class ModelInfoExperimental {
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is ModelInfoExperimental &&
-          other.speed == speed);
+          other.speed == speed &&
+          other.promotion == promotion);
 
   @override
-  int get hashCode => speed.hashCode;
+  int get hashCode => Object.hash(speed, promotion);
 
   final ModelSpeed? speed;
+  final ModelPromotion? promotion;
 }
 
 @immutable

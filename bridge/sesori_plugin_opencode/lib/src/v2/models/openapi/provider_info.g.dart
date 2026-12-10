@@ -1,5 +1,5 @@
 // GENERATED FILE - DO NOT EDIT BY HAND
-// Source: anomalyco/opencode@v2.4.5 (891bb1ba27226896e237752663fa4d9e5067ed1d)
+// Source: anomalyco/opencode@v2.5.1 (d98c6c183c72d0f9aa66108721b2a27c04936df2)
 
 import 'package:collection/collection.dart';
 import 'package:json_annotation/json_annotation.dart';
@@ -20,6 +20,7 @@ class ProviderInfo {
     required this.settings,
     required this.headers,
     required this.body,
+    required this.experimental,
   });
 
   factory ProviderInfo.fromJson(Map<String, dynamic> json) {
@@ -34,6 +35,7 @@ class ProviderInfo {
       settings: json["settings"] == null ? null : ProviderSettings.fromJson(json["settings"] as Map<String, dynamic>),
       headers: (json["headers"] as Map<String, dynamic>?)?.map((k, v) => MapEntry(k, v as String)),
       body: json["body"] as Map<String, dynamic>?,
+      experimental: json["experimental"] == null ? null : ProviderInfoExperimental.fromJson(json["experimental"] as Map<String, dynamic>),
     );
   }
 
@@ -49,6 +51,7 @@ class ProviderInfo {
       "settings": ?settings?.toJson(),
       "headers": ?headers,
       "body": ?body,
+      "experimental": ?experimental?.toJson(),
     };
   }
 
@@ -65,6 +68,7 @@ class ProviderInfo {
     ProviderSettings? settings,
     Map<String, String>? headers,
     Map<String, dynamic>? body,
+    ProviderInfoExperimental? experimental,
   }) {
     return ProviderInfo(
       id: id ?? this.id,
@@ -77,6 +81,7 @@ class ProviderInfo {
       settings: settings ?? this.settings,
       headers: headers ?? this.headers,
       body: body ?? this.body,
+      experimental: experimental ?? this.experimental,
     );
   }
 
@@ -93,10 +98,11 @@ class ProviderInfo {
           other.compatibility == compatibility &&
           other.settings == settings &&
           const DeepCollectionEquality().equals(other.headers, headers) &&
-          const DeepCollectionEquality().equals(other.body, body));
+          const DeepCollectionEquality().equals(other.body, body) &&
+          other.experimental == experimental);
 
   @override
-  int get hashCode => Object.hash(id, canonical, integrationID, name, activation, package, compatibility, settings, const DeepCollectionEquality().hash(headers), const DeepCollectionEquality().hash(body));
+  int get hashCode => Object.hash(id, canonical, integrationID, name, activation, package, compatibility, settings, const DeepCollectionEquality().hash(headers), const DeepCollectionEquality().hash(body), experimental);
 
   final String id;
   final String? canonical;
@@ -108,6 +114,47 @@ class ProviderInfo {
   final ProviderSettings? settings;
   final Map<String, String>? headers;
   final Map<String, dynamic>? body;
+  final ProviderInfoExperimental? experimental;
+}
+
+@immutable
+class ProviderInfoExperimental {
+  const ProviderInfoExperimental({
+    required this.identity,
+  });
+
+  factory ProviderInfoExperimental.fromJson(Map<String, dynamic> json) {
+    return ProviderInfoExperimental(
+      identity: json["identity"] as String?,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      "identity": ?identity,
+    };
+  }
+
+  /// Returns a copy with non-null arguments replacing existing values.
+  /// Nullable fields cannot be set to null through this helper; null means keep.
+  ProviderInfoExperimental copyWith({
+    String? identity,
+  }) {
+    return ProviderInfoExperimental(
+      identity: identity ?? this.identity,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ProviderInfoExperimental &&
+          other.identity == identity);
+
+  @override
+  int get hashCode => identity.hashCode;
+
+  final String? identity;
 }
 
 enum ProviderInfoActivation {
