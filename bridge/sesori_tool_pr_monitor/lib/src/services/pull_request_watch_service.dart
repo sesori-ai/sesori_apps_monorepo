@@ -963,6 +963,8 @@ class PullRequestWatchService({
     _deliver(
       runtime: runtime,
       watch: watch,
+      reminder: false,
+      stillDue: () => true,
       summary: _reports.buildReportSummary(target: runtime.target, snapshot: snapshot, baseline: watch.stored.baseline),
       guidance: _render(runtime: runtime, watch: watch, snapshot: snapshot, forcedHoldMinutes: forcedHoldMinutes),
       timing: SesoriToolNoticeTiming.derived,
@@ -991,19 +993,26 @@ class PullRequestWatchService({
     required DateTime now,
   }) {
     final delay = _config.idleReminderDelay;
-    final autoMerge = _autoMerge(runtime: runtime);
-    if (delay == null ||
-        snapshot.state != PullRequestState.open ||
-        (!autoMerge && _readiness.hasReadyLabel(snapshot: snapshot))) {
-      return;
-    }
+    if (delay == null || !_awaitsAgent(runtime: runtime, snapshot: snapshot)) return;
     for (final watch in [...runtime.watches.values]) {
       final lastReportAt = watch.stored.lastReportAt;
       final idle = now.difference(lastReportAt.isAfter(runtime.lastActivityAt) ? lastReportAt : runtime.lastActivityAt);
-      if (watch.delivering || idle < delay) continue;
+      if (watch.delivering || watch.reminding || idle < delay) continue;
+      final activityAt = runtime.lastActivityAt;
       _deliver(
         runtime: runtime,
         watch: watch,
+        reminder: true,
+        // Activity, a merge or a close since it was queued makes it stale, and
+        // so does a report on its way or a hand-off to a human.
+        stillDue: () => switch (runtime.snapshot) {
+          final current? =>
+            runtime.lastActivityAt == activityAt &&
+                !runtime.dirty &&
+                !watch.delivering &&
+                _awaitsAgent(runtime: runtime, snapshot: current),
+          null => false,
+        },
         summary: _reports.buildIdleReminderSummary(target: runtime.target),
         guidance: _reports.buildIdleReminder(
           target: runtime.target,
@@ -1025,20 +1034,33 @@ class PullRequestWatchService({
     }
   }
 
+  /// An open PR not handed to a human, which a ready label with auto-merge
+  /// off is: idle reminders apply to it.
+  bool _awaitsAgent({required _PullRequestRuntime runtime, required PullRequestSnapshot snapshot}) =>
+      snapshot.state == PullRequestState.open &&
+      (_autoMerge(runtime: runtime) || !_readiness.hasReadyLabel(snapshot: snapshot));
+
   void _deliver({
     required _PullRequestRuntime runtime,
     required _Watch watch,
+    required bool reminder,
+    required bool Function() stillDue,
     required String summary,
     required String guidance,
     required SesoriToolNoticeTiming timing,
     required Future<bool> Function() onSent,
     required void Function() onDropped,
   }) {
-    watch.delivering = true;
+    if (reminder) {
+      watch.reminding = true;
+    } else {
+      watch.delivering = true;
+    }
     // A get_pr_report or a label change while this waited already told the
     // session more.
     final queued = watch.stored.baseline;
-    bool unchanged() => _isCurrent(runtime: runtime, watch: watch) && identical(watch.stored.baseline, queued);
+    bool unchanged() =>
+        _isCurrent(runtime: runtime, watch: watch) && identical(watch.stored.baseline, queued) && stillDue();
     unawaited(
       () async {
         try {
@@ -1068,7 +1090,11 @@ class PullRequestWatchService({
             },
           );
         } finally {
-          watch.delivering = false;
+          if (reminder) {
+            watch.reminding = false;
+          } else {
+            watch.delivering = false;
+          }
         }
       }().catchError((Object error, StackTrace stackTrace) {
         Log.w("PR monitor: settling a notice for ${runtime.target.displayKey} failed", error, stackTrace);
@@ -1374,8 +1400,13 @@ class _Watch({
   required var StoredPullRequestWatch stored,
   required var bool resumed,
 }) {
-  /// A report or reminder is waiting for the session.
+  /// A report is waiting for the session.
   bool delivering = false;
+
+  /// An idle reminder is waiting for the session. It never holds a report
+  /// back: it can wait for the session's next idle for as long as the
+  /// session stays busy.
+  bool reminding = false;
 
   /// How many times auto-merge was set for this watch; an Allow card shown
   /// before a later setting is outdated.
