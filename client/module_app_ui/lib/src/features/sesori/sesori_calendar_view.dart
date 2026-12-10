@@ -95,6 +95,7 @@ class const _FilterChips({required final CalendarLoaded loaded, required final C
     extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    final loc = context.loc;
     final CalendarLoaded(:categories, :category, :projects, :project) = loaded;
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -105,7 +106,8 @@ class const _FilterChips({required final CalendarLoaded loaded, required final C
           _FilterChip(
             key: const Key("sesori-calendar-filter-all"),
             icon: null,
-            text: context.loc.sesoriCalendarAll,
+            text: loc.sesoriCalendarAll,
+            semanticsLabel: null,
             isSelected: category == null && project == null,
             onTap: cubit.showAll,
           ),
@@ -114,6 +116,7 @@ class const _FilterChips({required final CalendarLoaded loaded, required final C
               key: Key("sesori-calendar-category-$each"),
               icon: null,
               text: each,
+              semanticsLabel: loc.sesoriCalendarCategoryFilter(each),
               isSelected: category == each,
               onTap: () => cubit.selectCategory(category: category == each ? null : each),
             ),
@@ -122,6 +125,7 @@ class const _FilterChips({required final CalendarLoaded loaded, required final C
               key: Key("sesori-calendar-project-$each"),
               icon: TablerRegular.folder,
               text: hostPathBasename(path: each),
+              semanticsLabel: loc.sesoriCalendarProjectFilter(hostPathBasename(path: each)),
               isSelected: project == each,
               onTap: () => cubit.selectProject(project: project == each ? null : each),
             ),
@@ -135,6 +139,9 @@ class const _FilterChip({
   super.key,
   required final IconData? icon,
   required final String text,
+
+  /// What a screen reader says instead of [text]; null reads [text].
+  required final String? semanticsLabel,
   required final bool isSelected,
   required final VoidCallback onTap,
 }) extends StatelessWidget {
@@ -170,7 +177,7 @@ class const _FilterChip({
                   spacing: PregoSpacing.xs,
                   children: [
                     if (icon case final icon?) Icon(icon, size: PregoIconSize.sm, color: foreground),
-                    Text(text),
+                    Text(text, semanticsLabel: semanticsLabel),
                   ],
                 ),
               ),

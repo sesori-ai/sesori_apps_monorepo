@@ -21,8 +21,8 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
   `GET /agents/:id/skills` and `GET /calendar?profile=<id>`; their bridge contract is in
   [Sesori MCP for agents](sesori-mcp.md). An agent page also reads the profile's watched pull requests.
 - Each screen follows the open profile: another profile opening clears it to loading and loads that profile's data
-  (the Calendar also clears its category and project filters). With no open profile nothing loads, and a load still in flight for the old
-  profile never lands. An agent page left open when its profile closes shows "This agent is gone."
+  (the Calendar also clears its category and project filters). With no open profile nothing loads, and a load still
+  in flight for the old profile never lands. An agent page left open when its profile closes shows "This agent is gone."
 - Each screen loads again on every reconnect (changes made while the app was away are not replayed) and on pull to
   refresh. A failed first load shows a status page with Retry; a later failed refresh keeps the last data and shows an
   error popup, "Your computer didn't answer. Showing what loaded last." Only the newest load's outcome shows.
@@ -103,7 +103,7 @@ panel (see [Desktop cockpit shell](desktop-cockpit-shell.md)).
 | L1 Smoke | Not included | Not included | Not included | Not included |
 | L2 Routine | Automated | None | None | Cubits: `agents_cubit_test`, `agent_detail_cubit_test`, `calendar_cubit_test` (activity, turn-end reloads, profile switch, failed first load versus kept data, Ask Sesori unless restarting, PR-only reloads, day grouping and checks). Views: `sesori_agents_views_test`, `duty_schedule_formatter_test`. Wire: `sesori_calendar_test`. Bridge routes and counts: `sesori_agent_service_test`, `duty_service_test`, `learning_service_test`, `sesori_message_service_test`, `work_list_service_test`, `sesori_setup_service_test`. Entry points: `sesori_settings_views_test`, `desktop_sesori_screen_test`, `sesori_home_widgets_test`. |
 | L3 Release | Client end to end | Representative | Headless iOS simulator; macOS for the desktop panel | With a profile that has two agents (one paused, one with a label), scheduled and script duties, work with sub-tasks, a watched PR and skills: open Agents, an agent page on each tab and Calendar and check the rows above; let an agent finish a turn and see Agents and its page update; Ask Sesori lands "About <name>: " after an existing draft and returns to Chat; open a PR row's card and Open on GitHub. On macOS: the agent page in the panel's Agents tab, Ask Sesori focusing the composer, and a chat talk fold opening the page. |
-| L4 Extended | Client end to end | Representative | Headless iOS simulator | Switch profiles with each screen open; reconnect after changing duties while the app was away; a failed refresh keeping data; Ask Sesori while Sesori restarts; a duty in a far time zone and across a daylight saving change; a label that disappears while selected; an agent retired while its page is open; long names and the largest text size. |
+| L4 Extended | Client end to end | Representative | Headless iOS simulator | Switch profiles with each screen open; reconnect after changing duties while the app was away; a failed refresh keeping data; Ask Sesori while Sesori restarts; a duty in a far time zone and across a daylight saving change; a chosen category or project that disappears; an agent retired while its page is open; long names and the largest text size. |
 | L5 Full | No additional coverage | No additional coverage | No additional coverage | No additional coverage |
 
 ## Exploration Guidance

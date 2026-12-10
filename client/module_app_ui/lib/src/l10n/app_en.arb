@@ -2793,7 +2793,17 @@
   "sesoriSkillSharedWith": "{count, plural, =1{shared with 1 other agent} other{shared with {count} other agents}}",
   "@sesoriSkillSharedWith": {"description": "An own skill that other agents load too.", "placeholders": {"count": {"type": "int"}}},
   "sesoriCalendarAll": "All",
-  "@sesoriCalendarAll": {"description": "Calendar chip that shows every label."},
+  "@sesoriCalendarAll": {"description": "Calendar chip that shows every duty."},
+  "sesoriCalendarCategoryFilter": "Category: {name}",
+  "@sesoriCalendarCategoryFilter": {
+    "description": "Screen reader label of a Calendar chip that shows only one category's duties.",
+    "placeholders": {"name": {"type": "String"}}
+  },
+  "sesoriCalendarProjectFilter": "Project: {name}",
+  "@sesoriCalendarProjectFilter": {
+    "description": "Screen reader label of a Calendar chip that shows only the duties of one project folder.",
+    "placeholders": {"name": {"type": "String"}}
+  },
   "sesoriCalendarToday": "Today · {day}",
   "@sesoriCalendarToday": {"description": "Calendar heading for today.", "placeholders": {"day": {"type": "String"}}},
   "sesoriCalendarTomorrow": "Tomorrow · {day}",
@@ -2802,7 +2812,7 @@
   "@sesoriCalendarEmpty": {"description": "Calendar with no fires."},
   "sesoriCalendarChecks": "Checks",
   "@sesoriCalendarChecks": {"description": "Calendar heading over duties that run a script on a short interval instead of at set times."},
-  "sesoriCalendarFooter": "Agents create, move and sort these by category and project. Ask Sesori in the chat to change them.",
+  "sesoriCalendarFooter": "Agents create, move and tag these. Ask Sesori in the chat to change them.",
   "@sesoriCalendarFooter": {"description": "Note under the calendar."},
   "sesoriCalendarLoadFailed": "Couldn't load the calendar.",
   "@sesoriCalendarLoadFailed": {"description": "Calendar when its first load fails."},

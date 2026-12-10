@@ -361,6 +361,32 @@ void main() {
     verify(cubit.showAll).called(1);
   });
 
+  testWidgets("a duty's long project name ends in an ellipsis instead of overflowing its row", (tester) async {
+    final cubit = _MockCalendarCubit();
+    final long = _duty(
+      id: "long",
+      cadence: const SesoriDutyCadence.script(everyMinutes: 15),
+      label: null,
+      projects: ["/work/${"a-very-long-project-folder-name" * 8}"],
+    );
+    when(() => cubit.state).thenReturn(
+      CalendarState.loaded(
+        days: const [],
+        checks: [long],
+        agentNames: const {"seo": "SEO"},
+        categories: const [],
+        category: null,
+        projects: const [],
+        project: null,
+      ),
+    );
+    await tester.pumpWidget(_app(child: SesoriCalendarView(createCubit: () => cubit)));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(const Key("sesori-calendar-check-long")), findsOneWidget);
+  });
+
   testWidgets("tapping the Calendar's chosen category or project clears it", (tester) async {
     final cubit = _MockCalendarCubit();
     when(() => cubit.state).thenReturn(
@@ -376,6 +402,10 @@ void main() {
     );
     await tester.pumpWidget(_app(child: SesoriCalendarView(createCubit: () => cubit)));
     await tester.pumpAndSettle();
+
+    // A screen reader hears which kind of filter a chip is.
+    expect(find.bySemanticsLabel("Category: Website"), findsOneWidget);
+    expect(find.bySemanticsLabel("Project: sesori"), findsOneWidget);
 
     await tester.tap(find.byKey(const Key("sesori-calendar-category-Website")));
     verify(() => cubit.selectCategory(category: null)).called(1);
