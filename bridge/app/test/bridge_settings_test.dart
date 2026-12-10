@@ -14,7 +14,6 @@ void main() {
       expect(settings.yolo, isFalse);
       expect(settings.releaseTrack, ReleaseTrack.stable);
       expect(settings.pullRequestRefreshIntervalSeconds, defaultPullRequestRefreshIntervalSeconds);
-      expect(settings.warmUpPluginsOnSessionOpen, isTrue);
       expect(settings.agentTools, isTrue);
       expect(settings.plugins.disabledPluginIds, isEmpty);
       expect(settings.plugins.idleTimeoutMinsFor(pluginId: 'opencode'), 45);
@@ -23,7 +22,6 @@ void main() {
         'yolo': false,
         'releaseTrack': 'stable',
         'pullRequestRefreshIntervalSeconds': defaultPullRequestRefreshIntervalSeconds,
-        'warmUpPluginsOnSessionOpen': true,
         'agentTools': true,
         'checkIns': CheckInSettings.defaults.toJson(),
       });
@@ -35,7 +33,6 @@ void main() {
         'yolo': true,
         'releaseTrack': 'internal',
         'pullRequestRefreshIntervalSeconds': 45,
-        'warmUpPluginsOnSessionOpen': false,
         'agentTools': false,
       });
 
@@ -43,7 +40,6 @@ void main() {
       expect(settings.yolo, isTrue);
       expect(settings.releaseTrack, ReleaseTrack.internal);
       expect(settings.pullRequestRefreshIntervalSeconds, 45);
-      expect(settings.warmUpPluginsOnSessionOpen, isFalse);
       expect(settings.agentTools, isFalse);
     });
 
@@ -121,11 +117,12 @@ void main() {
       expect(settings.releaseTrack, ReleaseTrack.stable);
     });
 
-    test('rejects a non-boolean session-open warm-up value', () {
-      expect(
-        () => BridgeSettings.fromJson({'warmUpPluginsOnSessionOpen': 'true'}),
-        throwsA(isA<WarmUpPluginsOnSessionOpenFormatException>()),
-      );
+    test('ignores and drops the retired session-open warm-up switch', () {
+      for (final value in [false, 'true']) {
+        final settings = BridgeSettings.fromJson({'warmUpPluginsOnSessionOpen': value});
+
+        expect(settings.toJson().containsKey('warmUpPluginsOnSessionOpen'), isFalse);
+      }
     });
 
     test('parses denylist and inherited numeric idle timeouts', () {
@@ -306,7 +303,6 @@ void main() {
       expect(updated.releaseTrack, ReleaseTrack.internal);
       expect(updated.yolo, isTrue);
       expect(updated.pullRequestRefreshIntervalSeconds, defaultPullRequestRefreshIntervalSeconds);
-      expect(updated.warmUpPluginsOnSessionOpen, isTrue);
     });
   });
 }

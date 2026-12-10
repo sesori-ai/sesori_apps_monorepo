@@ -67,9 +67,6 @@ class BridgeSettingsService({
     return result;
   }
 
-  Future<PluginWarmupSettingsMutationResult> updatePluginWarmup({required bool enabled}) =>
-      _repository.updatePluginWarmup(enabled: enabled);
-
   Future<AgentToolsSettingsMutationResult> updateAgentTools({required bool enabled}) =>
       _repository.updateAgentTools(enabled: enabled);
 

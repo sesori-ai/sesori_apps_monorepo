@@ -89,7 +89,7 @@ participates.
   current computer, and grow in without a jump (with reduced motion they appear
   at once); no empty card shows while it loads. The whole card, its edges
   included, opens the menu.
-  Offline, Harnesses and the YOLO and warm-up rows dim and do not respond to taps.
+  Offline, Harnesses and the YOLO row dim and do not respond to taps.
 - The desktop Bridge settings tab shows the same entry above its description;
   switching closes the settings window and then switches. Its card leads with the
   same Harnesses row, which opens harness management inside the tab.

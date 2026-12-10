@@ -12,7 +12,6 @@ const int defaultPluginIdleTimeoutMins = 45;
 const int defaultPullRequestRefreshIntervalSeconds = 30;
 const int minimumPullRequestRefreshIntervalSeconds = 15;
 const int maximumPullRequestRefreshIntervalSeconds = 3600;
-const bool defaultWarmUpPluginsOnSessionOpen = true;
 
 enum SleepPreventionMode() {
   off,
@@ -217,9 +216,6 @@ class const BridgeSettings({
   // it is still persisted. Remove once public apps older than v1.10.1 are unsupported.
   final int pullRequestRefreshIntervalSeconds = defaultPullRequestRefreshIntervalSeconds,
 
-  /// Whether opening a session should start its plugin before the first operation needs it.
-  final bool warmUpPluginsOnSessionOpen = defaultWarmUpPluginsOnSessionOpen,
-
   /// Whether harness sessions get Sesori's own MCP tools. Read at each launch.
   final bool agentTools = true,
 
@@ -245,10 +241,6 @@ class const BridgeSettings({
         isPresent: json.containsKey('pullRequestRefreshIntervalSeconds'),
         rawValue: json['pullRequestRefreshIntervalSeconds'],
       ),
-      warmUpPluginsOnSessionOpen: _parseWarmUpPluginsOnSessionOpen(
-        isPresent: json.containsKey('warmUpPluginsOnSessionOpen'),
-        rawValue: json['warmUpPluginsOnSessionOpen'],
-      ),
       agentTools: json['agentTools'] != false,
       agentToolGroups: switch (json['agentToolGroups']) {
         final Map<String, dynamic> groups => BridgeAgentToolGroupSettings.fromJson(groups),
@@ -267,7 +259,6 @@ class const BridgeSettings({
       'yolo': yolo,
       'releaseTrack': releaseTrack.wireValue,
       'pullRequestRefreshIntervalSeconds': pullRequestRefreshIntervalSeconds,
-      'warmUpPluginsOnSessionOpen': warmUpPluginsOnSessionOpen,
       'agentTools': agentTools,
       if (agentToolGroups.disabledIds.isNotEmpty) 'agentToolGroups': agentToolGroups.toJson(),
       if (!plugins.isEmpty) 'plugins': plugins.toJson(),
@@ -282,7 +273,6 @@ class const BridgeSettings({
     BridgePluginSettings? plugins,
     ReleaseTrack? releaseTrack,
     int? pullRequestRefreshIntervalSeconds,
-    bool? warmUpPluginsOnSessionOpen,
     bool? agentTools,
     BridgeAgentToolGroupSettings? agentToolGroups,
     CheckInSettings? checkIns,
@@ -293,7 +283,6 @@ class const BridgeSettings({
       plugins: plugins ?? this.plugins,
       releaseTrack: releaseTrack ?? this.releaseTrack,
       pullRequestRefreshIntervalSeconds: pullRequestRefreshIntervalSeconds ?? this.pullRequestRefreshIntervalSeconds,
-      warmUpPluginsOnSessionOpen: warmUpPluginsOnSessionOpen ?? this.warmUpPluginsOnSessionOpen,
       agentTools: agentTools ?? this.agentTools,
       agentToolGroups: agentToolGroups ?? this.agentToolGroups,
       checkIns: checkIns ?? this.checkIns,
@@ -344,12 +333,6 @@ class const BridgeSettings({
     if (!settings.isValid) throw const CheckInSettingsFormatException(cause: null);
     return settings;
   }
-
-  static bool _parseWarmUpPluginsOnSessionOpen({required bool isPresent, required Object? rawValue}) {
-    if (!isPresent) return defaultWarmUpPluginsOnSessionOpen;
-    if (rawValue is! bool) throw const WarmUpPluginsOnSessionOpenFormatException();
-    return rawValue;
-  }
 }
 
 class const PluginSettingsFormatException({required String message}) extends FormatException {
@@ -366,10 +349,6 @@ class const PullRequestRefreshIntervalFormatException() extends FormatException 
         '"pullRequestRefreshIntervalSeconds" must be an integer between '
         '$minimumPullRequestRefreshIntervalSeconds and $maximumPullRequestRefreshIntervalSeconds',
       );
-}
-
-class const WarmUpPluginsOnSessionOpenFormatException() extends FormatException {
-  this : super('"warmUpPluginsOnSessionOpen" must be a boolean');
 }
 
 /// [cause] is the decoding error, when the block did not decode at all.

@@ -99,67 +99,6 @@ class BridgeSettingsCubit({
     }
   }
 
-  Future<void> updatePluginWarmup({required bool enabled, required BridgeSettingsReady expectedState}) async {
-    if (_operationInProgress || !_connected || isClosed) return;
-    final current = state;
-    if (current is! BridgeSettingsReady || !identical(current, expectedState)) return;
-    final currentEnabled = switch (current.pluginWarmupMutation) {
-      PluginWarmupMutationIdle(:final enabled) || PluginWarmupMutationFailed(:final enabled) => enabled,
-      PluginWarmupMutationInProgress() || PluginWarmupMutationUncertain() || PluginWarmupMutationUnsupported() => null,
-    };
-    if (currentEnabled == null || currentEnabled == enabled) return;
-
-    _operationInProgress = true;
-    final operationEpoch = _connectionEpoch;
-    emit(
-      _withPluginWarmup(
-        state: current,
-        mutation: PluginWarmupMutationInProgress(enabled: currentEnabled),
-      ),
-    );
-    try {
-      final result = await _service.updatePluginWarmup(enabled: enabled);
-      if (!_canPublish(operationEpoch: operationEpoch)) return;
-      switch (result) {
-        case PluginWarmupSettingsMutationCommitted(:final enabled):
-          emit(
-            _withPluginWarmup(
-              state: current,
-              mutation: PluginWarmupMutationIdle(enabled: enabled),
-            ),
-          );
-        case PluginWarmupSettingsMutationUnsupported():
-          emit(_withPluginWarmup(state: current, mutation: const PluginWarmupMutationUnsupported()));
-        case PluginWarmupSettingsMutationFailure(:final error):
-          emit(
-            _withPluginWarmup(
-              state: current,
-              mutation: PluginWarmupMutationFailed(enabled: currentEnabled, error: error),
-            ),
-          );
-        case PluginWarmupSettingsMutationUncertain():
-          await _reconcilePluginWarmup(
-            current: current,
-            currentEnabled: currentEnabled,
-            operationEpoch: operationEpoch,
-          );
-      }
-    } on Object catch (error) {
-      if (!_canPublish(operationEpoch: operationEpoch)) return;
-      emit(
-        _withPluginWarmup(
-          state: current,
-          mutation: PluginWarmupMutationFailed(
-            enabled: currentEnabled,
-            error: ApiError.dartHttpClient(error),
-          ),
-        ),
-      );
-    } finally {
-      _finishOperation();
-    }
-  }
-
   /// Turns Sesori's tools on or off as a whole.
   Future<void> updateAgentTools({required bool enabled, required BridgeSettingsReady expectedState}) =>
       _updateAgentTools(
@@ -544,38 +483,6 @@ class BridgeSettingsCubit({
     }
   }
 
-  Future<void> _reconcilePluginWarmup({
-    required BridgeSettingsReady current,
-    required bool currentEnabled,
-    required int operationEpoch,
-  }) async {
-    try {
-      final result = await _service.load();
-      if (!_canPublish(operationEpoch: operationEpoch)) return;
-      if (result case BridgeSettingsLoadFailure(:final error)) {
-        emit(
-          _withPluginWarmup(
-            state: current,
-            mutation: PluginWarmupMutationUncertain(enabled: currentEnabled, refreshError: error),
-          ),
-        );
-      } else {
-        _publishLoad(result: result);
-      }
-    } on Object catch (error) {
-      if (!_canPublish(operationEpoch: operationEpoch)) return;
-      emit(
-        _withPluginWarmup(
-          state: current,
-          mutation: PluginWarmupMutationUncertain(
-            enabled: currentEnabled,
-            refreshError: ApiError.dartHttpClient(error),
-          ),
-        ),
-      );
-    }
-  }
-
   void _publishLoad({required BridgeSettingsLoadResult result}) {
     switch (result) {
       case BridgeSettingsLoadSupported(:final response, :final releaseTrackInternalBuilds, :final preventSleepStatus):
@@ -583,10 +490,6 @@ class BridgeSettingsCubit({
           BridgeSettingsReady(
             yoloEnabled: response.yolo.enabled,
             yoloMutation: const YoloMutationIdle(),
-            pluginWarmupMutation: switch (response.warmUpPluginsOnSessionOpen) {
-              final bool enabled => PluginWarmupMutationIdle(enabled: enabled),
-              null => const PluginWarmupMutationUnsupported(),
-            },
             agentTools: switch (response) {
               BridgeSettingsResponse(agentToolsEnabled: final bool enabled, :final toolGroups)
                   when toolGroups.isNotEmpty =>
@@ -624,21 +527,6 @@ class BridgeSettingsCubit({
     return BridgeSettingsReady(
       yoloEnabled: enabled,
       yoloMutation: mutation,
-      pluginWarmupMutation: state.pluginWarmupMutation,
-      agentTools: state.agentTools,
-      releaseTrack: state.releaseTrack,
-      preventSleep: state.preventSleep,
-    );
-  }
-
-  BridgeSettingsReady _withPluginWarmup({
-    required BridgeSettingsReady state,
-    required PluginWarmupMutationState mutation,
-  }) {
-    return BridgeSettingsReady(
-      yoloEnabled: state.yoloEnabled,
-      yoloMutation: state.yoloMutation,
-      pluginWarmupMutation: mutation,
       agentTools: state.agentTools,
       releaseTrack: state.releaseTrack,
       preventSleep: state.preventSleep,
@@ -649,7 +537,6 @@ class BridgeSettingsCubit({
     return BridgeSettingsReady(
       yoloEnabled: state.yoloEnabled,
       yoloMutation: state.yoloMutation,
-      pluginWarmupMutation: state.pluginWarmupMutation,
       agentTools: agentTools,
       releaseTrack: state.releaseTrack,
       preventSleep: state.preventSleep,
@@ -664,7 +551,6 @@ class BridgeSettingsCubit({
     return BridgeSettingsReady(
       yoloEnabled: state.yoloEnabled,
       yoloMutation: state.yoloMutation,
-      pluginWarmupMutation: state.pluginWarmupMutation,
       agentTools: state.agentTools,
       releaseTrack: ReleaseTrackSettings(internalBuilds: internalBuilds, mutation: mutation),
       preventSleep: state.preventSleep,
@@ -679,7 +565,6 @@ class BridgeSettingsCubit({
     return BridgeSettingsReady(
       yoloEnabled: state.yoloEnabled,
       yoloMutation: state.yoloMutation,
-      pluginWarmupMutation: state.pluginWarmupMutation,
       agentTools: state.agentTools,
       releaseTrack: state.releaseTrack,
       preventSleep: PreventSleepSettings(status: status, mutation: mutation),

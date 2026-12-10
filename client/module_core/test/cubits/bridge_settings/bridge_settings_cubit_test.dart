@@ -35,33 +35,7 @@ void main() {
     final state = cubit.state as BridgeSettingsReady;
     expect(state.yoloEnabled, isTrue);
     expect(state.yoloMutation, isA<YoloMutationIdle>());
-    expect((state.pluginWarmupMutation as PluginWarmupMutationIdle).enabled, isTrue);
     verify(service.load).called(1);
-  });
-
-  test("treats session-open warm-up as unsupported when an older aggregate omits it", () async {
-    when(service.load).thenAnswer(
-      (_) async => const BridgeSettingsLoadSupported(
-        response: BridgeSettingsResponse(
-          checkIns: null,
-          pullRequestRefresh: PullRequestRefreshSettingsResponse(intervalSeconds: 30),
-          yolo: YoloSettingsResponse(enabled: false),
-          warmUpPluginsOnSessionOpen: null,
-          agentToolsEnabled: null,
-          releaseTrack: null,
-          preventSleep: null,
-        ),
-      ),
-    );
-    final cubit = BridgeSettingsCubit(service: service, connectionService: connection);
-    addTearDown(cubit.close);
-
-    await _waitForState<BridgeSettingsReady>(cubit);
-
-    expect(
-      (cubit.state as BridgeSettingsReady).pluginWarmupMutation,
-      isA<PluginWarmupMutationUnsupported>(),
-    );
   });
 
   group("agent tools", () {
@@ -430,8 +404,8 @@ void main() {
     when(() => service.updateYolo(enabled: true)).thenAnswer(
       (_) async => YoloSettingsMutationFailure(error: ApiError.generic()),
     );
-    when(() => service.updatePluginWarmup(enabled: false)).thenAnswer(
-      (_) async => const PluginWarmupSettingsMutationCommitted(enabled: false),
+    when(() => service.updatePreventSleep(enabled: false)).thenAnswer(
+      (_) async => const PreventSleepSettingsMutationCommitted(enabled: false),
     );
     final cubit = BridgeSettingsCubit(service: service, connectionService: connection);
     addTearDown(cubit.close);
@@ -440,32 +414,12 @@ void main() {
     await cubit.updateYolo(enabled: true, expectedState: cubit.state as BridgeSettingsReady);
     final afterYolo = cubit.state as BridgeSettingsReady;
     expect(afterYolo.yoloMutation, isA<YoloMutationFailed>());
-    expect((afterYolo.pluginWarmupMutation as PluginWarmupMutationIdle).enabled, isTrue);
+    expect(afterYolo.preventSleep?.mutation, isA<PreventSleepMutationIdle>());
 
-    await cubit.updatePluginWarmup(enabled: false, expectedState: afterYolo);
-    final afterWarmup = cubit.state as BridgeSettingsReady;
-    expect((afterWarmup.pluginWarmupMutation as PluginWarmupMutationIdle).enabled, isFalse);
-    expect(afterWarmup.yoloMutation, isA<YoloMutationFailed>());
-  });
-
-  test("commits session-open warm-up without reloading the bridge", () async {
-    _stubLoad(service, yoloEnabled: false);
-    when(() => service.updatePluginWarmup(enabled: false)).thenAnswer(
-      (_) async => const PluginWarmupSettingsMutationCommitted(enabled: false),
-    );
-    final cubit = BridgeSettingsCubit(service: service, connectionService: connection);
-    addTearDown(cubit.close);
-    await _waitForState<BridgeSettingsReady>(cubit);
-
-    await cubit.updatePluginWarmup(
-      enabled: false,
-      expectedState: cubit.state as BridgeSettingsReady,
-    );
-
-    final mutation = (cubit.state as BridgeSettingsReady).pluginWarmupMutation;
-    expect((mutation as PluginWarmupMutationIdle).enabled, isFalse);
-    verify(() => service.updatePluginWarmup(enabled: false)).called(1);
-    verify(service.load).called(1);
+    await cubit.updatePreventSleep(enabled: false, expectedState: afterYolo);
+    final afterPreventSleep = cubit.state as BridgeSettingsReady;
+    expect(afterPreventSleep.preventSleep?.mutation, isA<PreventSleepMutationIdle>());
+    expect(afterPreventSleep.yoloMutation, isA<YoloMutationFailed>());
   });
 
   test("unexpected load failures remain retryable", () async {
@@ -500,7 +454,7 @@ void main() {
 
     final state = cubit.state as BridgeSettingsReady;
     expect(state.yoloMutation, isA<YoloMutationUncertain>());
-    expect((state.pluginWarmupMutation as PluginWarmupMutationIdle).enabled, isTrue);
+    expect(state.preventSleep?.mutation, isA<PreventSleepMutationIdle>());
   });
 
   test("closing during an aggregate load suppresses its late result", () async {
@@ -589,7 +543,6 @@ void main() {
       expectedState: const BridgeSettingsReady(
         yoloEnabled: true,
         yoloMutation: YoloMutationIdle(),
-        pluginWarmupMutation: PluginWarmupMutationIdle(enabled: true),
         agentTools: null,
         releaseTrack: null,
         preventSleep: null,

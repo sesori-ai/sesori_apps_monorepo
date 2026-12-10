@@ -55,7 +55,10 @@ class BridgeSettingsRepository({
         intervalSeconds: settings.pullRequestRefreshIntervalSeconds,
       ),
       yolo: YoloSettingsResponse(enabled: settings.yolo, supportsSessionOverride: true),
-      warmUpPluginsOnSessionOpen: settings.warmUpPluginsOnSessionOpen,
+      // COMPATIBILITY 2026-12-10 (v2.0.0): Session-open warm-up always runs now. v1.16 apps show its switch and treat
+      // a missing value as an outdated bridge, so bridges report it on. Remove once public apps older than v2.0.0 are
+      // unsupported.
+      warmUpPluginsOnSessionOpen: true,
       agentToolsEnabled: settings.agentTools,
       // ReleaseTrackSettingsService adds it for an install that updates itself.
       releaseTrack: null,
@@ -89,9 +92,7 @@ class BridgeSettingsRepository({
     final json = jsonDecodeMap(storedConfig);
     final parsed = _parseSettings(json);
     final settings = parsed.settings;
-    if (parsed.repairErrors.isNotEmpty ||
-        parsed.missingPullRequestRefreshInterval ||
-        parsed.missingWarmUpPluginsOnSessionOpen) {
+    if (parsed.repairErrors.isNotEmpty || parsed.missingPullRequestRefreshInterval) {
       for (final repairError in parsed.repairErrors) {
         Log.w(
           '[bridge-settings] invalid config at $configFilePath',
@@ -164,14 +165,6 @@ class BridgeSettingsRepository({
     );
   }
 
-  Future<BridgeSettings> updateWarmUpPluginsOnSessionOpen({required bool enabled}) async {
-    return await mutateSettings(
-      mutation: ({required current}) => current.warmUpPluginsOnSessionOpen == enabled
-          ? current
-          : current.copyWith(warmUpPluginsOnSessionOpen: enabled),
-    );
-  }
-
   /// Replaces the check-in settings.
   Future<BridgeSettings> updateCheckIns({required CheckInSettings checkIns}) {
     return mutateSettings(
@@ -199,7 +192,6 @@ class BridgeSettingsRepository({
     BridgeSettings settings,
     List<({FormatException error, StackTrace stackTrace})> repairErrors,
     bool missingPullRequestRefreshInterval,
-    bool missingWarmUpPluginsOnSessionOpen,
   })
   _parseSettings(
     Map<String, dynamic> json,
@@ -208,10 +200,6 @@ class BridgeSettingsRepository({
     final missingPullRequestRefreshInterval = !repaired.containsKey('pullRequestRefreshIntervalSeconds');
     if (missingPullRequestRefreshInterval) {
       repaired['pullRequestRefreshIntervalSeconds'] = defaultPullRequestRefreshIntervalSeconds;
-    }
-    final missingWarmUpPluginsOnSessionOpen = !repaired.containsKey('warmUpPluginsOnSessionOpen');
-    if (missingWarmUpPluginsOnSessionOpen) {
-      repaired['warmUpPluginsOnSessionOpen'] = defaultWarmUpPluginsOnSessionOpen;
     }
     final rawPlugins = repaired['plugins'];
     if (rawPlugins is Map) {
@@ -227,7 +215,6 @@ class BridgeSettingsRepository({
           settings: BridgeSettings.fromJson(repaired),
           repairErrors: List.unmodifiable(errors),
           missingPullRequestRefreshInterval: missingPullRequestRefreshInterval,
-          missingWarmUpPluginsOnSessionOpen: missingWarmUpPluginsOnSessionOpen,
         );
       } on PluginIdleTimeoutFormatException catch (error, stackTrace) {
         final plugins = repaired['plugins'];
@@ -242,9 +229,6 @@ class BridgeSettingsRepository({
         errors.add((error: error, stackTrace: stackTrace));
       } on CheckInSettingsFormatException catch (error, stackTrace) {
         repaired.remove('checkIns');
-        errors.add((error: error, stackTrace: stackTrace));
-      } on WarmUpPluginsOnSessionOpenFormatException catch (error, stackTrace) {
-        repaired['warmUpPluginsOnSessionOpen'] = defaultWarmUpPluginsOnSessionOpen;
         errors.add((error: error, stackTrace: stackTrace));
       }
     }

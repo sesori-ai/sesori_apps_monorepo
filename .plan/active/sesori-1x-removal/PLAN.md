@@ -28,10 +28,11 @@ with steps, PR boundaries and a verification matrix, when it starts.
    still feeds `SessionDetailCubit` until the 1.x session page goes. Why first: client-only, no version gate, and it
    shrinks the code later phases have to reason about.
 2. **Approved feature removals that had no pivot step.** The pivot's "Later phases" item 4 lists them by audit
-   number: approval mode for Sesori sessions (30; its shield still showed in Sesori's composer in the step-33 run),
-   session question pages (32), PR tracking other than the PR monitor (46), the YOLO setting (56, removed only in
-   the same verified change that lands its replacement: auto mode or auto-approve per harness, with refusals
-   routed to the phone), the warm-harness toggle (57) and 67. Check each against `main` first, since steps 25–31
+   number: approval mode for Sesori sessions (30, done: Sesori's composer no longer shows the shield), session
+   question pages (32), PR tracking other than the PR monitor (46), the YOLO setting (56, removed only in the same
+   verified change that lands its replacement: auto mode or auto-approve per harness, with refusals routed to the
+   phone), the warm-harness toggle (57, done: warm-up always runs; its wire stays for v1.16 apps) and 67. CLEANUP.md
+   records each one's state. Check each against `main` first, since steps 25–31
    may have taken part of one. Why: the user already said yes, and some still show in 2.0 screens.
 3. **Bridge routes, fields and events kept for v1.16 apps.** Session, project, folder, fork, search, scheduled-task
    and profile-less PR-watch routes, the `session.unseen_changed` event, session metadata generation, push paths for

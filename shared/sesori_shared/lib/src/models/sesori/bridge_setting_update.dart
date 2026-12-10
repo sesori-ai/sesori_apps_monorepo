@@ -23,6 +23,8 @@ sealed class BridgeSettingUpdate with _$BridgeSettingUpdate {
   @FreezedUnionValue("yolo")
   const factory yolo({required bool enabled}) = YoloSettingUpdate;
 
+  // COMPATIBILITY 2026-12-10 (v2.0.0): Only v1.16 apps send this; bridges answer it with true, since warm-up always
+  // runs. Remove once public apps older than v2.0.0 are unsupported.
   @FreezedUnionValue("warmUpPluginsOnSessionOpen")
   const factory warmUpPluginsOnSessionOpen({required bool enabled}) = WarmUpPluginsOnSessionOpenSettingUpdate;
 

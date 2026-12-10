@@ -115,6 +115,14 @@ Each entry: what it is, where it lives, and why it is still needed.
   per-session completion and immediate question/permission pushes, gated by role
   for Sesori's sessions): 1.x sessions the user drives directly still push.
 
+- Session-open warm-up's wire (audit 57, toggle removed in phase 2): the
+  bridge no longer stores or reads the switch and always warms the viewed
+  session's harness, but `BridgeSettingsResponse.warmUpPluginsOnSessionOpen`
+  (always `true`) and the `warmUpPluginsOnSessionOpen` `BridgeSettingUpdate`
+  variant (answered with `true`, nothing stored) stay: v1.16 apps show the
+  switch and read a missing value as an outdated bridge. No 2.0 client reads
+  or sends either. Both go with phase 3.
+
 ## Client
 
 - Client `COMPATIBILITY` defaults and fallbacks for bridges older than 2.0:
@@ -351,3 +359,26 @@ Each entry: what it is, where it lives, and why it is still needed.
     `projectListRunning` and `projectListNewActivity` strings it still uses.
   - The `autoMerged` flag on a pull request watch: still on the wire, read by
     no 2.0 screen since the Pull requests list went (v1.16 apps show it).
+
+## Approved feature removals (phase 2)
+
+- Audit 30, approval mode for Sesori sessions: done. Sesori's chat shows no
+  approval chip (neither the per-session shield menu nor the older bridge's
+  read-only YOLO chip) on phone or desktop; `SessionDetailComposerControls`
+  skips it under `SesoriChatActions`. The chip itself (`SessionApprovalChip`,
+  `YoloChip`, `SessionApprovalCalculator`, `SessionApprovalService`,
+  `SessionDetailCubit.setApprovalMode`) and the bridge's
+  `/session/approval-override` route stay: the 1.x session page, which still
+  opens from a notification, shows and changes the mode, and v1.16 apps call the
+  route. They go with that page and with phase 3.
+- Audit 56, the YOLO setting: stays until the change that lands its
+  replacement (auto mode for Claude Code and equivalents, auto-approve for the
+  other harnesses, refusals routed to the phone), as PLAN.md says. Sesori and
+  its agents run on the per-session YOLO override whatever the setting says.
+- Audit 57, the warm-harness toggle: done. The app's Bridge settings row, its
+  cubit and repository paths and strings, the bridge's stored
+  `warmUpPluginsOnSessionOpen` setting, `PluginWarmupSettingsService`,
+  `PluginWarmupSettingListener` and the `config warmup` CLI command are gone.
+  Warm-up always runs for each session a client views, so Sesori's chat keeps
+  the open profile's orchestrator harness warm. Only the wire kept for v1.16
+  apps remains (see Bridge).

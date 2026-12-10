@@ -19,7 +19,7 @@ void main() {
 
     setUp(() async {
       api = InMemoryBridgeSettingsApi(
-        config: '{"yolo":false,"pullRequestRefreshIntervalSeconds":30,"warmUpPluginsOnSessionOpen":true}',
+        config: '{"yolo":false,"pullRequestRefreshIntervalSeconds":30}',
       );
       repository = BridgeSettingsRepository(defaultEditorApi: null, api: api);
       await repository.loadSettings();
