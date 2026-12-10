@@ -122,7 +122,8 @@ Firebase Analytics support. Desktop does not use Singular; the bridge is exclude
   `sesori_first_reply_received`. `session_message_sent` and `session_created_with_message` stay plain product events.
 - Sesori's inbox reports four events, each only once the bridge confirms the action. `inbox_question_page_opened` with
   `question_count` (`0`, `1`, `2_5`, `6_plus`) when opening a waiting page the first time succeeds; reopening it, or a
-  failed open, reports nothing. `inbox_question_page_finished` with `outcome` (`answered`, `dismissed`), `surface`
+  failed open, reports nothing. An open before the analytics preference resolves is deferred and sent once it
+  resolves; only the first such open is kept. `inbox_question_page_finished` with `outcome` (`answered`, `dismissed`), `surface`
   (`one_tap` for the one-tap answer on a Questions card, `page` for the full page) and `question_count` when the bridge
   accepts the answers or the rejection. `inbox_todo_finished` with `outcome` (`done`, `dismissed`) when the bridge
   accepts Done or Reject. `inbox_todo_refine_requested`, with no parameters, when it accepts a request to refine an open

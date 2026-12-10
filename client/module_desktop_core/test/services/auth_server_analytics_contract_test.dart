@@ -40,6 +40,24 @@ void main() {
     );
   });
 
+  test("the schema parser rejects a param declaration it can't read", () {
+    const fixture = """
+export enum ProductAnalyticsEventName {
+  Fixture = "fixture",
+}
+export const productAnalyticsEventBodySchema = z.discriminatedUnion("name", [
+  eventBodySchema({
+    name: ProductAnalyticsEventName.Fixture,
+    params: z.strictObject({ kind: z.literal("a") }),
+  }),
+]);
+""";
+    expect(
+      () => _ServerSchema.parse(source: fixture),
+      throwsA(isA<StateError>().having((error) => error.message, "message", contains("kind:z.literal"))),
+    );
+  });
+
   test("the auth server accepts every product event the desktop sends", () {
     final problems = <String>{};
     for (final event in _everyEvent()) {
@@ -98,7 +116,8 @@ class _ServerSchema({required final Map<String, Map<String, _ServerParam>> event
   /// Reads the TypeScript source textually: its string enums, its top-level
   /// consts, and each `eventBodySchema({ name, params })` in the union. A param
   /// is accepted when it is written `key: z.enum(SomeEnum)`, directly or
-  /// through a const, and required unless `.optional()` follows.
+  /// through a const, and required unless `.optional()` follows. Any other
+  /// param declaration throws, so the guard never skips one silently.
   factory parse({required String source}) {
     final enums = <String, Map<String, String>>{
       for (final [name, body] in _groups(pattern: RegExp(r"export enum (\w+) \{([^}]*)\}"), text: source))
@@ -130,7 +149,12 @@ class _ServerSchema({required final Map<String, Map<String, _ServerParam>> event
     };
 
     final eventNames = enums["ProductAnalyticsEventName"] ?? const {};
-    final union = source.substring(source.indexOf("productAnalyticsEventBodySchema"));
+    final unionStart = source.indexOf("productAnalyticsEventBodySchema");
+    final unionEnd = source.indexOf("\n]);", unionStart);
+    if (unionStart < 0 || unionEnd < 0) {
+      throw StateError("Could not find productAnalyticsEventBodySchema's union in the server's schema");
+    }
+    final union = source.substring(unionStart, unionEnd);
     final events = <String, Map<String, _ServerParam>>{};
     for (final block in union.split("eventBodySchema({").skip(1)) {
       final name = switch (_groups(pattern: RegExp(r"name: ProductAnalyticsEventName\.(\w+)"), text: block)) {
@@ -138,12 +162,26 @@ class _ServerSchema({required final Map<String, Map<String, _ServerParam>> event
         _ => null,
       };
       if (name == null) throw StateError("Could not read an event name in the server's schema: $block");
-      final params = expand(text: block.substring(block.indexOf("params:")), depth: 0);
+      final params = expand(text: block.substring(block.indexOf("params:") + "params:".length), depth: 0);
+      final declarations = _groups(pattern: RegExp(r"(\w+): z\.enum\((\w+)\)(\.optional\(\))?"), text: params);
+      // Anything else (z.literal, z.string, a spread, a shape that isn't
+      // z.strictObject) would otherwise be skipped silently.
+      final unread = params
+          .replaceAll(RegExp(r"(\w+): z\.enum\((\w+)\)(\.optional\(\))?"), "")
+          .replaceFirst(RegExp(r"z\s*\.strictObject\("), "")
+          // ponytail: cross-param `.refine(check)` rules aren't evaluated; the
+          // catalogue's combinations are trusted to satisfy them.
+          .replaceAll(RegExp(r"\s*\.refine\(\w+\)"), "")
+          .replaceAll("...", "")
+          .replaceAll(RegExp(r"[\s{}(),]"), "");
+      if (unread.isNotEmpty) {
+        throw StateError(
+          "The guard can't read event `$name`'s params (`$unread`); it only understands "
+          "`key: z.enum(SomeEnum)` with optional `.optional()`. Update _ServerSchema.parse in this test.",
+        );
+      }
       events[name] = {
-        for (final [key, enumName, optional] in _groups(
-          pattern: RegExp(r"(\w+): z\.enum\((\w+)\)(\.optional\(\))?"),
-          text: params,
-        ))
+        for (final [key, enumName, optional] in declarations)
           key: _ServerParam(
             values: enumValues(enumName: enumName),
             isRequired: optional.isEmpty,

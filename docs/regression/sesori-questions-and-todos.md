@@ -69,7 +69,11 @@ Questions use `InboxQuestionPageSource`, where session pages use `AgentQuestionP
   bridge keeps the page editable with its draft and asks to update the app; a failed send keeps the page and says so.
 - There is no live settled-elsewhere signal: a page answered on another surface or withdrawn while open shows so
   only when a submit or reject is refused, or the page is looked up again (for example after a reconnect).
-- Inbox pages report no product analytics; `question_page_finished` is for agent session pages only.
+- Inbox pages report their own product analytics, never content: `inbox_question_page_opened` (question count
+  bucket) on a page's first open, and `inbox_question_page_finished` (answered or rejected, `one_tap` or `page`,
+  question count bucket) when the bridge accepts an answer or rejection. `question_page_finished` stays for agent
+  session pages. To-dos report `inbox_todo_finished` (`done` or `dismissed`) when the bridge accepts the outcome and
+  `inbox_todo_refine_requested` when a refine request is sent. See [analytics](analytics.md).
 
 ### To-dos tab
 
@@ -149,7 +153,7 @@ Questions use `InboxQuestionPageSource`, where session pages use `AgentQuestionP
 - An open inbox page has no live settled-elsewhere or updated signal; it learns on a refused send or its next
   lookup.
 - Answered and Closed are not collapsed or paged; they show the bridge's 50 newest settled items of each kind.
-- Inbox pages and To-dos report no product analytics events.
+- Opening a To-do reports no analytics event; only finishing or refining one does.
 
 ## Sources
 

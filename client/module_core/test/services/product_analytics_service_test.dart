@@ -388,6 +388,36 @@ void main() {
     expect(analyticsRepository.calls.last.envelope.event, shown);
   });
 
+  test("delivers the first inbox question page opened before the preference resolved", () async {
+    createService();
+    final enabled = _record(
+      userId: _userA.id,
+      userKey: _userKeyA,
+      preference: ProductAnalyticsPreference.enabled,
+    );
+    preferenceRepository.reconcileHandlers.add(
+      (_, _) async => ProductAnalyticsPreferenceSynchronized(record: enabled),
+    );
+    await service.start();
+    const opened = ProductAnalyticsEvent.inboxQuestionPageOpened(questionCount: AnalyticsQuestionCountBucket.one);
+    const second = ProductAnalyticsEvent.inboxQuestionPageOpened(
+      questionCount: AnalyticsQuestionCountBucket.twoToFive,
+    );
+
+    expect(
+      await service.logEvent(event: opened, occurredAtUtc: DateTime.utc(2026, 10, 30)),
+      AnalyticsDeliveryResult.deferredUntilPreference,
+    );
+    expect(
+      await service.logEvent(event: second, occurredAtUtc: DateTime.utc(2026, 10, 30)),
+      AnalyticsDeliveryResult.failed,
+    );
+    await service.markPostSplashReady();
+    await waitForAnalyticsCalls(count: 3);
+
+    expect(analyticsRepository.calls.last.envelope.event, opened);
+  });
+
   test("retains deferred outcomes until schema readiness is accepted", () async {
     createService();
     final enabled = _record(
