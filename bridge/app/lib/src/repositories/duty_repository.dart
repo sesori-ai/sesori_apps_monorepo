@@ -106,7 +106,10 @@ class DutyRepository({required final SesoriDutyDao _dao}) {
     ownerAgentId: row.ownerAgentId,
     name: row.name,
     category: row.category,
-    projects: List<String>.from(jsonDecode(row.projectsJson) as List<Object?>),
+    projects: switch (jsonDecode(row.projectsJson)) {
+      final List<Object?> projects => projects.whereType<String>().toList(),
+      _ => throw FormatException("A duty's projects are not a JSON list: ${row.projectsJson}"),
+    },
     cadence: DutyCadence.fromJson(jsonDecodeMap(row.cadenceJson)),
     template: WorkTemplate.fromJson(jsonDecodeMap(row.workTemplateJson)),
     enabled: row.enabled,

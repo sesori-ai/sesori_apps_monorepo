@@ -147,7 +147,10 @@ class DutyService({
     final ownerAgentId = await _ownerAgentId(profileId: orchestrator.profileId, owner: owner);
     final checkedProjects = switch ((projects, ownerAgentId)) {
       (final given?, _) => await _checkedProjects(profileId: orchestrator.profileId, projects: given),
-      (null, final agentId?) => [?await _projectOf(agentId: agentId)],
+      (null, final agentId?) => switch (await _agents.agentById(agentId: agentId)) {
+        final agent? => [?await _projectOf(sessionId: agent.sessionId)],
+        null => const <String>[],
+      },
       (null, null) => const <String>[],
     };
     final now = _now();
@@ -710,17 +713,15 @@ class DutyService({
   Future<List<String>> _knownProjects({required String profileId}) async {
     final projects = <String>{
       for (final member in await _agents.membersOfProfile(profileId: profileId))
-        if (member.role == SesoriAgentRole.agent) ?await _projectOf(agentId: member.id),
+        if (member.role == SesoriAgentRole.agent) ?await _projectOf(sessionId: member.sessionId),
     };
     return projects.toList()..sort();
   }
 
-  /// The project folder of the agent [agentId]'s session; null for a session
-  /// in a scratch folder of its own.
-  Future<String?> _projectOf({required String agentId}) async {
-    final agent = await _agents.agentById(agentId: agentId);
-    if (agent == null) return null;
-    final session = await _sessions.getStoredSession(sessionId: agent.sessionId);
+  /// The project folder of the session [sessionId]; null for a session in a
+  /// scratch folder of its own.
+  Future<String?> _projectOf({required String sessionId}) async {
+    final session = await _sessions.getStoredSession(sessionId: sessionId);
     if (session == null || _projectIdentity.isWithinScratch(path: session.directory)) return null;
     return session.directory;
   }
