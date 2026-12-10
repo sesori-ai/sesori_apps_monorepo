@@ -378,6 +378,7 @@ class _SesoriChatState() extends State<_SesoriChat> {
     inbox: context.read<InboxCubit>().state,
     todoId: todoId,
     openTodo: _showTodo,
+    showTodos: _showTodos,
     showGone: () => showSesoriTodoGone(context: context),
   );
 
@@ -404,10 +405,17 @@ class _SesoriChatState() extends State<_SesoriChat> {
   /// narrow for the panel.
   void _showTodos() {
     if (!_panelAutoHidden) {
-      unawaited(context.read<DesktopSidePanelCubit>().selectTab(tab: DesktopSidePanelTab.todos));
+      _panel.currentState?.showTodoList();
       return;
     }
-    unawaited(showSesoriTodos(context: context, onOpenTodo: _showTodo));
+    unawaited(
+      showSesoriTodos(
+        context: context,
+        // Over the list, wherever the panel is by then: the list sits over the chat.
+        onOpenTodo: ({required todo}) =>
+            unawaited(showSesoriTodo(context: context, todo: todo, openExternalLink: openDesktopExternalLink)),
+      ),
+    );
   }
 
   /// Opens an agent's page on its Messages tab from a talk in the chat: in the

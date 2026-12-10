@@ -128,6 +128,13 @@ class DesktopSesoriSidePanelState() extends State<DesktopSesoriSidePanel> {
     navigator.pushAndRemoveUntil(route, (route) => route.isFirst);
   }
 
+  /// Shows the To-dos tab's list, closing any To-do open over it.
+  void showTodoList() {
+    unawaited(context.read<DesktopSidePanelCubit>().selectTab(tab: DesktopSidePanelTab.todos));
+    _firstTodoRoute = null;
+    _todosNavigator.currentState?.popUntil((route) => route.isFirst);
+  }
+
   Widget _page({required DesktopSidePanelTab tab}) {
     final content = widget.content;
     return switch (tab) {

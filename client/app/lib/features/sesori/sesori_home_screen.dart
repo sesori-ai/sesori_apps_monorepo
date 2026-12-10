@@ -389,6 +389,7 @@ class _SesoriChatShellState() extends State<_SesoriChatShell> {
     inbox: context.read<InboxCubit>().state,
     todoId: todoId,
     openTodo: _openTodo,
+    showTodos: () => _select(tab: SesoriTab.todos),
     showGone: () => showSesoriTodoGone(context: context),
   );
 

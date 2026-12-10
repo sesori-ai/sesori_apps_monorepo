@@ -103,11 +103,12 @@ Questions use `InboxQuestionPageSource`, where session pages use `AgentQuestionP
 - In Sesori's chat, the "Your answers went to Sesori" card opens the one page it names from the Answered list; for
   several pages, or one the list no longer holds, it shows the Questions tab. When it names no page, only To-do
   outcomes, it opens its one To-do the way the To-dos tab does (a sheet on the phone, the panel or a sheet on
-  desktop), read-only from Closed once settled; several To-dos show the To-dos tab, and one the lists no longer hold
-  answers with "This To-do is no longer in your lists". The "You sent “<title>” back to refine" card opens that
+  desktop), read-only from Closed once settled; several To-dos show the To-dos tab (closing a To-do open over its list), and
+  one the loaded lists no longer hold answers with "This To-do is no longer in your lists"; while the lists load or
+  after they failed, the To-dos tab shows with its spinner or Retry instead. The "You sent “<title>” back to refine" card opens that
   To-do, or gives the same answer when the lists no longer hold it. On desktop with the panel hidden for lack of
   room, a card that falls back to the Questions or To-dos tab shows that list over the chat instead, and its rows
-  open as they would from the tab. The phone and desktop shells provide these through `SesoriChatActions`; an
+  open over it, also once the window is wide again. The phone and desktop shells provide these through `SesoriChatActions`; an
   ordinary session's chat shows the cards plain.
 
 ## Regression Levels

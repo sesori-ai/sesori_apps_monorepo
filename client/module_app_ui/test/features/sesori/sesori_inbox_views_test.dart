@@ -928,19 +928,22 @@ void main() {
     }
   });
 
-  test("a card's To-do opens when the lists hold it, and says it is gone otherwise", () {
+  test("a card's To-do opens when the lists hold it, says it is gone when loaded without it, else shows the list", () {
     final opened = <String>[];
     void open({required InboxState inbox, required String todoId}) => openInboxTodo(
       inbox: inbox,
       todoId: todoId,
       openTodo: ({required todo}) => opened.add(todo.id),
+      showTodos: () => opened.add("list"),
       showGone: () => opened.add("gone"),
     );
 
     open(inbox: loaded(), todoId: "dns");
     open(inbox: loaded(), todoId: "missing");
+    // Lists not loaded yet cannot say the To-do is gone: the list shows its spinner or Retry.
     open(inbox: const InboxState.loading(), todoId: "dns");
-    expect(opened, ["dns", "gone", "gone"]);
+    open(inbox: const InboxState.loadFailed(), todoId: "dns");
+    expect(opened, ["dns", "gone", "list", "list"]);
   });
 
   test("an answers card's one To-do opens, a gone one says so, and several show the To-dos list", () {
@@ -957,6 +960,6 @@ void main() {
     open(inbox: loaded(), todoIds: ["missing"]);
     open(inbox: const InboxState.loading(), todoIds: ["dns"]);
     open(inbox: loaded(), todoIds: ["dns", "missing"]);
-    expect(opened, ["dns", "gone", "gone", "list"]);
+    expect(opened, ["dns", "gone", "list", "list"]);
   });
 }

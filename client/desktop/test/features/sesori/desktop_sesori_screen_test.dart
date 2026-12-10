@@ -631,6 +631,48 @@ void main() {
     expect(find.byType(SesoriTodoDetail), findsOneWidget);
   });
 
+  testWidgets("an answers card naming several To-dos closes a To-do open in the panel to show the list", (
+    tester,
+  ) async {
+    whenListen(inbox, const Stream<InboxState>.empty(), initialState: _withDns);
+    await pumpPage(tester);
+    await tester.tap(find.byKey(const Key("asked-about-dns")));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: panel, matching: find.byType(SesoriTodoPage)).hitTestable(), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key("settled-dns-mx")));
+    await tester.pumpAndSettle();
+    expect(find.byType(SesoriTodoPage, skipOffstage: false), findsNothing);
+    expect(find.descendant(of: panel, matching: find.byType(SesoriTodosView)).hitTestable(), findsOneWidget);
+  });
+
+  testWidgets("a row in the To-dos list over the chat opens over it, even once the page is wide again", (tester) async {
+    whenListen(inbox, const Stream<InboxState>.empty(), initialState: _withDns);
+    await pumpPage(tester, width: 600);
+    await tester.tap(find.byKey(const Key("settled-dns-mx")));
+    await tester.pumpAndSettle();
+    expect(find.byType(SesoriTodosView).hitTestable(), findsOneWidget);
+
+    tester.view.physicalSize = const Size(1200, 800);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key("sesori-todo-dns")).hitTestable().first);
+    await tester.pumpAndSettle();
+    expect(find.byType(SesoriTodoDetail), findsOneWidget);
+    expect(find.byType(SesoriTodoPage, skipOffstage: false), findsNothing, reason: "not behind the list, in the panel");
+  });
+
+  testWidgets("a card's To-do while the lists still load shows the To-dos tab rather than calling it gone", (
+    tester,
+  ) async {
+    whenListen(inbox, const Stream<InboxState>.empty(), initialState: const InboxState.loading());
+    await pumpPage(tester);
+    await tester.tap(find.byKey(const Key("asked-about-gone")));
+    await tester.pump();
+    expect(find.text("This To-do is no longer in your lists"), findsNothing);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.descendant(of: panel, matching: find.byType(SesoriTodosView)).hitTestable(), findsOneWidget);
+  });
+
   testWidgets("a page too narrow for the panel shows a card's Questions over the chat", (tester) async {
     whenListen(inbox, const Stream<InboxState>.empty(), initialState: _withDns);
     await pumpPage(tester, width: 600);
