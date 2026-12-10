@@ -65,13 +65,22 @@ class const DesktopTitleLineInset({super.key, required final Widget child}) exte
 /// for the controls and for the pages that keep clear of them. The cockpit puts
 /// it above both.
 class const DesktopTitleLineScope({super.key, required final Widget child}) extends StatelessWidget {
+  /// How long the controls and the pages' clearance take to follow a new width
+  /// together, as the title line's status dot fades.
+  static const Duration resize = Duration(milliseconds: 220);
+
   @override
   Widget build(BuildContext context) {
     final computer = _titleLineComputer(context);
-    return _TitleLineExtent(
-      computer: computer,
-      nameWidth: _ComputerButton.nameWidth(context: context, name: computer.name),
-      child: child,
+    // One animation that the controls and every page's clearance read, so a
+    // name arriving or a rename slides the toolbar rather than snapping it.
+    return TweenAnimationBuilder<double>(
+      tween: Tween(
+        end: _ComputerButton.nameWidth(context: context, name: computer.name),
+      ),
+      duration: context.isReducedMotion ? Duration.zero : resize,
+      curve: Curves.easeOut,
+      builder: (context, nameWidth, _) => _TitleLineExtent(computer: computer, nameWidth: nameWidth, child: child),
     );
   }
 }
@@ -201,14 +210,25 @@ class const _ComputerButton({
   static TextStyle _nameStyle(BuildContext context) =>
       context.prego.textTheme.textSm.medium.copyWith(color: context.prego.colors.textSecondary);
 
+  /// The window's text scaling, up to the app's largest text size: the title
+  /// line is fixed chrome on the traffic lights' line, so a larger system scale
+  /// would clip the name in the [DesktopTitleLineInset.buttonSize]-high button.
+  static TextScaler _nameScaler(BuildContext context) =>
+      MediaQuery.textScalerOf(context).clamp(maxScaleFactor: DesktopTextSize.larger.scale);
+
   /// How wide [name] is drawn: its own width, capped by [maxNameWidth]. The
   /// pages' clearance follows it before the button is laid out, so it is
   /// measured here rather than read back from layout.
   static double nameWidth({required BuildContext context, required String name}) {
     final painter = TextPainter(
-      text: TextSpan(text: name, style: DefaultTextStyle.of(context).style.merge(_nameStyle(context))),
+      // Resolved as the Text resolves it (bold text, spacing overrides), so
+      // the measured width is the drawn one.
+      text: TextSpan(
+        text: name,
+        style: resolveTextStyle(context: context, style: _nameStyle(context)),
+      ),
       textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
+      textScaler: _nameScaler(context),
       maxLines: 1,
     )..layout();
     final width = painter.width.ceilToDouble();
@@ -278,6 +298,7 @@ class const _ComputerButton({
                         maxLines: 1,
                         softWrap: false,
                         overflow: TextOverflow.ellipsis,
+                        textScaler: _nameScaler(context),
                         style: _nameStyle(context),
                       ),
                     ),

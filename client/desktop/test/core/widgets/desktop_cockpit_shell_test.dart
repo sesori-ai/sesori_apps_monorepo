@@ -142,6 +142,9 @@ void main() {
   final computerButton = find.byKey(const Key("desktop-title-computer"));
   final settingsButton = find.byKey(const Key("desktop-title-settings"));
   final computerName = find.byKey(const Key("desktop-title-computer-name"));
+  // The name's full drawn width, as the label lays it out.
+  double nameFullWidth(WidgetTester tester) =>
+      tester.renderObject<RenderParagraph>(computerName).getMaxIntrinsicWidth(double.infinity).ceilToDouble();
   // As in the router, a page's top bar clears the title line's controls.
   const toolbarPage = TopBarLeadingClearance(
     wrap: DesktopTitleLineInset.new,
@@ -232,15 +235,99 @@ void main() {
       expect(tester.widget<Text>(computerName).data, "Studio Mac");
       final shortClearance = DesktopTitleLineInset.clearanceOf(tester.element(toolbarTitle));
 
-      final renamed = _computer(id: "studio", name: "Studio Mac Pro", status: BridgeRegistrationStatus.active);
+      final renamed = _computer(id: "studio", name: "Studio Mac 2", status: BridgeRegistrationStatus.active);
       states.add(ComputerSwitcherState(computers: [local, renamed], targetId: studio.id, localId: local.id));
+      // The rebuild starts the slide, and its first frame is still at the start.
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(DesktopTitleLineScope.resize ~/ 2);
+      expect(tester.widget<Text>(computerName).data, "Studio Mac 2");
+      expect(computerTooltip(tester), "Studio Mac 2, Online");
+      // Mid-slide, the controls and the page's toolbar move together: it stays past them.
+      final midClearance = DesktopTitleLineInset.clearanceOf(tester.element(toolbarTitle));
+      expect(midClearance, greaterThan(shortClearance));
+      expect(tester.getRect(settingsButton).right, lessThanOrEqualTo(midClearance));
+      expect(tester.getTopLeft(toolbarTitle).dx, greaterThanOrEqualTo(midClearance));
+
       await tester.pumpAndSettle();
-      expect(tester.widget<Text>(computerName).data, "Studio Mac Pro");
-      expect(computerTooltip(tester), "Studio Mac Pro, Online");
-      // The longer name widens the controls, and the page's toolbar moves past them.
+      // The longer name settles on its drawn width, and the page's toolbar past the controls.
       final clearance = DesktopTitleLineInset.clearanceOf(tester.element(toolbarTitle));
-      expect(clearance, greaterThan(shortClearance));
+      expect(clearance, greaterThan(midClearance));
+      expect(tester.getRect(computerName).width, nameFullWidth(tester));
       expect(tester.getTopLeft(toolbarTitle).dx, greaterThanOrEqualTo(clearance));
+      expect(tester.getTopLeft(toolbarTitle).dx, greaterThan(tester.getRect(settingsButton).right));
+    });
+
+    testWidgets("with reduced motion, a rename resizes the controls and the page at once", (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(reduceMotion: true);
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      final states = StreamController<ComputerSwitcherState>();
+      addTearDown(states.close);
+      whenListen(
+        computerSwitcher,
+        states.stream,
+        initialState: ComputerSwitcherState(computers: [local, studio], targetId: studio.id, localId: local.id),
+      );
+      await tester.pumpWidget(
+        app(
+          state: running,
+          child: shell(child: toolbarPage),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final before = DesktopTitleLineInset.clearanceOf(tester.element(toolbarTitle));
+
+      final renamed = _computer(id: "studio", name: "Studio Mac 2", status: BridgeRegistrationStatus.active);
+      states.add(ComputerSwitcherState(computers: [local, renamed], targetId: studio.id, localId: local.id));
+      await tester.pump();
+      await tester.pump();
+      final after = DesktopTitleLineInset.clearanceOf(tester.element(toolbarTitle));
+      expect(after, greaterThan(before));
+      expect(tester.getRect(computerName).width, nameFullWidth(tester));
+      await tester.pumpAndSettle();
+      expect(DesktopTitleLineInset.clearanceOf(tester.element(toolbarTitle)), after);
+    });
+
+    testWidgets("its name is measured as drawn, with bold text on", (tester) async {
+      seedComputers(computers: [local, studio], targetId: studio.id, localId: local.id);
+      await tester.pumpWidget(
+        app(
+          state: running,
+          child: Builder(
+            builder: (context) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(boldText: true),
+              child: shell(child: toolbarPage),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      // Fits in full: the clearance counted the bold name the label draws.
+      expect(tester.renderObject<RenderParagraph>(computerName).didExceedMaxLines, isFalse);
+      expect(tester.getRect(computerName).width, nameFullWidth(tester));
+    });
+
+    testWidgets("a large text scale stops at the app's largest text size, so the name never clips", (tester) async {
+      seedComputers(computers: [local, studio], targetId: studio.id, localId: local.id);
+      await tester.pumpWidget(
+        app(
+          state: running,
+          child: Builder(
+            builder: (context) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(3)),
+              child: shell(child: toolbarPage),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final paragraph = tester.renderObject<RenderParagraph>(computerName);
+      expect(paragraph.textScaler, TextScaler.linear(DesktopTextSize.larger.scale));
+      // The whole line fits the title line's button, which stays on the lights' line.
+      expect(paragraph.size.height, lessThanOrEqualTo(DesktopTitleLineInset.buttonSize));
+      expect(paragraph.didExceedMaxLines, isFalse);
+      expect(tester.getRect(computerButton).height, DesktopTitleLineInset.buttonSize);
       expect(tester.getTopLeft(toolbarTitle).dx, greaterThan(tester.getRect(settingsButton).right));
     });
 
