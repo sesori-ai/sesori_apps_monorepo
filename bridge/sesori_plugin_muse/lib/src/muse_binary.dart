@@ -13,10 +13,6 @@ abstract final class MuseBinary() {
   static const String acpEnvironmentKey = "MUSE_EXPERIMENTAL_ACP";
   static const String acpEnvironmentValue = "on";
 
-  /// JSON-RPC code Muse answers `session/new` with while logged out. It is the
-  /// ACP `auth_required` error.
-  static const int authRequiredErrorCode = -32000;
-
   static const String loginActionHint = "Run `muse login` on the bridge machine, then retry Muse Code.";
 
   static AcpLaunchSpec launchSpec({

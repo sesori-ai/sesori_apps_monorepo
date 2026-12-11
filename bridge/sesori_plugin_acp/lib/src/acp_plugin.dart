@@ -297,7 +297,9 @@ abstract class AcpPlugin({
 
   /// Whether the handshake sends `authenticate` when the agent advertises auth
   /// methods. An agent whose only method is an interactive sign-in turns this
-  /// off: it checks its own login and refuses `session/new` while logged out.
+  /// off: it checks its own login and refuses `session/new` with
+  /// [AcpRpcException.isAuthRequired] while logged out. The plugin that turns
+  /// this off owns mapping that refusal to its local-login state.
   bool get authenticatesOnConnect => true;
 
   /// Standard client identity used consistently by live and replay connections.

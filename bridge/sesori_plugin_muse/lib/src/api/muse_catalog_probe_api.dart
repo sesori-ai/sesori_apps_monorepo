@@ -34,7 +34,7 @@ class MuseCatalogProbeApi({required final AcpStdioClient _client}) {
     try {
       return await _api().newSession(cwd: cwd, sesoriMcp: null, meta: null, timeout: timeout);
     } on AcpRpcException catch (error) {
-      if (error.method != "<response>" || error.code != MuseBinary.authRequiredErrorCode) rethrow;
+      if (!error.isAuthRequired) rethrow;
       throw PluginAuthenticationRequiredException(
         operation: AcpMethods.sessionNew,
         actionHint: MuseBinary.loginActionHint,

@@ -14,6 +14,12 @@ class AcpRpcException({
   required final String message,
   final Object? data,
 }) implements Exception {
+  /// The ACP `auth_required` error code.
+  static const int authRequiredCode = -32000;
+
+  /// Whether the agent answered a request with ACP `auth_required`.
+  bool get isAuthRequired => method == "<response>" && code == authRequiredCode;
+
   @override
   String toString() => "AcpRpcException($method, code=$code, $message)";
 }
