@@ -172,7 +172,7 @@ class const BridgeRuntimeRunner._() {
     Future<void> shutdownStartedPlugins() => pluginRuntime?.shutdownStartedPlugins() ?? Future<void>.value();
     final shutdownCoordinator = BridgeShutdownCoordinator(
       startAbortSignal: startAbortController.signal,
-      backstopExitCode: () => requestedSupervisedExit?.code ?? 0,
+      backstopExitCode: () => resolveBackstopExitCode(requestedExit: requestedSupervisedExit),
       // Last resort before a forced exit: stop plugin backends so their agent
       // processes are not orphaned when the teardown (or a phase) hangs.
       emergencyDisposal: shutdownStartedPlugins,
@@ -1050,6 +1050,12 @@ class const BridgeRuntimeRunner._() {
       }
     }
   }
+
+  /// Exit code when the shutdown backstop forces the exit. A teardown that had
+  /// to be forced did not finish, so without a decided supervised outcome it
+  /// reports the runner's generic failure (1), never success.
+  @visibleForTesting
+  static int resolveBackstopExitCode({required BridgeSupervisedExitCode? requestedExit}) => requestedExit?.code ?? 1;
 
   @visibleForTesting
   static BridgeSupervisedExitCode resolveSupervisedTokenUnavailableExit({
