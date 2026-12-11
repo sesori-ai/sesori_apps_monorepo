@@ -30,6 +30,7 @@ import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
 import "package:test/test.dart";
 
+import "../../helpers/fake_pull_request_watch_service.dart";
 import "../../helpers/sesori_roster_test_support.dart";
 import "../../helpers/test_database.dart";
 
@@ -78,6 +79,7 @@ void main() {
           dao: SesoriTodoDao(database: db),
           clock: clock,
         ),
+        pullRequests: FakePullRequestWatchService(),
         notices: notices,
         clock: clock,
       ),

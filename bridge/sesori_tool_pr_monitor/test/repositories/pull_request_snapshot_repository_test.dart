@@ -421,6 +421,67 @@ void main() {
       );
     });
 
+    test("the head counts as approved once it has an approval and no required reviewer is awaited", () async {
+      Future<bool> headApproved({
+        required List<String> requiredReviewers,
+        required List<Map<String, Object?>> opinionatedReviews,
+      }) async {
+        executor.enqueueStdout(
+          stdout: _pullRequestJson(
+            statusCheckRollup: null,
+            commentsTotal: 0,
+            mergeable: "MERGEABLE",
+            comments: const [],
+            reviews: const [],
+            opinionatedReviews: opinionatedReviews,
+          ),
+        );
+        return (await fetch(requiredReviewers: requiredReviewers)).headApproved;
+      }
+
+      Map<String, Object?> approval({required String login, required String commit}) => {
+        "id": "R_${login}_$commit",
+        "author": {"login": login, "__typename": "User"},
+        "state": "APPROVED",
+        "submittedAt": feedbackAt,
+        "body": "",
+        "comments": {"totalCount": 0},
+        "commit": {"oid": commit},
+      };
+
+      expect(await headApproved(requiredReviewers: const [], opinionatedReviews: []), isFalse);
+      expect(
+        await headApproved(
+          requiredReviewers: const [],
+          opinionatedReviews: [approval(login: "dev", commit: "older")],
+        ),
+        isFalse,
+        reason: "an approval of an older head does not count",
+      );
+      expect(
+        await headApproved(
+          requiredReviewers: const [],
+          opinionatedReviews: [approval(login: "dev", commit: "abc")],
+        ),
+        isTrue,
+      );
+      expect(
+        await headApproved(
+          requiredReviewers: const ["lead"],
+          opinionatedReviews: [approval(login: "dev", commit: "abc")],
+        ),
+        isFalse,
+        reason: "a required reviewer is still awaited",
+      );
+      expect(
+        await headApproved(
+          requiredReviewers: const ["lead"],
+          opinionatedReviews: [approval(login: "lead", commit: "abc")],
+        ),
+        isTrue,
+      );
+    });
+
     group("across polls", () {
       final feedback = node(id: "feedback", login: "reviewer", type: "User", body: "Rename it.");
       final botReply = node(id: "reply", login: "sesori-bot", type: "Bot", body: "[Sesori reply] Renamed.");

@@ -1,4 +1,5 @@
 import "package:sesori_tool_interface/sesori_tool_interface.dart";
+import "package:sesori_tool_pr_monitor/sesori_tool_pr_monitor.dart" show PullRequestTarget;
 
 import "../../../../repositories/models/sesori_agent.dart";
 import "../../../../repositories/models/sesori_tool_group_ids.dart";
@@ -19,6 +20,7 @@ class WorkToolGroup({required final WorkListService _work}) implements SesoriToo
         "work_item": ["item_id"],
         "todo": ["todo_id"],
         "question_page": ["page_id"],
+        "pull_request": ["pr"],
         "time": ["at"],
       },
     },
@@ -205,7 +207,7 @@ class WorkToolGroup({required final WorkListService _work}) implements SesoriToo
     return " ${owner.name} is told.";
   }
 
-  /// [link] as the service takes it; a time must parse.
+  /// [link] as the service takes it; a time and a PR must parse.
   WorkLinkRequest _linkRequest({required WorkLinkArgument link}) => switch (link) {
     WorkItemLinkArgument(:final agentId, :final itemId) => WorkLinkRequestWorkItem(
       agentId: optionalToolText(value: agentId),
@@ -224,7 +226,16 @@ class WorkToolGroup({required final WorkListService _work}) implements SesoriToo
             reason: "waiting_on.at is not an ISO 8601 date-time, such as 2026-12-14T09:00:00+02:00.",
           )),
     ),
+    PullRequestLinkArgument(:final pr) => WorkLinkRequestPullRequest(target: _pullRequest(pr: pr)),
   };
+
+  static PullRequestTarget _pullRequest({required String pr}) {
+    try {
+      return PullRequestTarget.parse(input: pr);
+    } on FormatException catch (error) {
+      throw InvalidToolArguments(reason: "waiting_on.pr: ${error.message}");
+    }
+  }
 
   String _itemLine({required WorkItem item}) {
     final done = item.subtasks.where((subtask) => subtask.completedAt != null).length;

@@ -5,6 +5,8 @@ import "package:sesori_bridge_foundation/sesori_bridge_foundation.dart" show con
 import "package:sesori_plugin_interface/sesori_plugin_interface.dart" show Log;
 import "package:sesori_shared/sesori_shared.dart";
 import "package:sesori_tool_interface/sesori_tool_interface.dart" show SesoriToolCaller;
+import "package:sesori_tool_pr_monitor/sesori_tool_pr_monitor.dart"
+    show PullRequestTarget, PullRequestWatchService, PullRequestWatchState;
 
 import "../repositories/mappers/work_item_mapper.dart";
 import "../repositories/models/question_page.dart";
@@ -80,6 +82,16 @@ enum WorkListRefusal() {
   linkedPageAnswered,
   linkedPageRejected,
   linkedPageWithdrawn,
+
+  /// A link names a PR no session of the profile watches, so nothing would
+  /// see it settle.
+  pullRequestNotWatched,
+
+  /// A link names a PR that already settled, so the wait would never end;
+  /// each says how it settled.
+  linkedPullRequestApproved,
+  linkedPullRequestMerged,
+  linkedPullRequestClosed,
 }
 
 /// A link a block asks for, before it is checked and titled.
@@ -95,6 +107,8 @@ final class const WorkLinkRequestTodo({required final String todoId}) extends Wo
 final class const WorkLinkRequestQuestionPage({required final String pageId}) extends WorkLinkRequest;
 
 final class const WorkLinkRequestTime({required final DateTime at}) extends WorkLinkRequest;
+
+final class const WorkLinkRequestPullRequest({required final PullRequestTarget target}) extends WorkLinkRequest;
 
 /// An item on [owner]'s list that waits on something.
 typedef WorkWaiter = ({SesoriAgent owner, WorkItem item});
@@ -117,7 +131,7 @@ class const WorkListRefusedException({required final WorkListRefusal reason}) im
 /// items its duties added meanwhile.
 ///
 /// An item can be blocked until links resolve: work items, To-dos, question
-/// pages and times. The events that resolve them come through [resolveLinks]
+/// pages, watched PRs and times. The events that resolve them come through [resolveLinks]
 /// and [resolveDueTimes]. When a wait ends, or a link ends in a refusal, the
 /// item's owner is told, the orchestrator included.
 class WorkListService({
@@ -125,6 +139,7 @@ class WorkListService({
   required final WorkListRepository _work,
   required final QuestionPageRepository _pages,
   required final TodoRepository _todos,
+  required final PullRequestWatchService _pullRequests,
   required final SessionNoticeService _notices,
   required final Clock _clock,
 }) {
@@ -793,6 +808,22 @@ class WorkListService({
         };
         if (settled != null) throw WorkListRefusedException(reason: settled);
         return WorkLinkQuestionPage(pageId: page.page.id, title: page.page.title, resolution: null);
+      case WorkLinkRequestPullRequest(:final target):
+        final members = await _agents.membersOfProfile(profileId: owner.profileId);
+        final state = await _pullRequests.watchStateIn(
+          sessionIds: {for (final member in members) member.sessionId},
+          target: target,
+        );
+        final refusal = switch (state) {
+          PullRequestWatchState.open => null,
+          PullRequestWatchState.none => WorkListRefusal.pullRequestNotWatched,
+          PullRequestWatchState.approved => WorkListRefusal.linkedPullRequestApproved,
+          PullRequestWatchState.merged => WorkListRefusal.linkedPullRequestMerged,
+          PullRequestWatchState.closed => WorkListRefusal.linkedPullRequestClosed,
+        };
+        if (refusal != null) throw WorkListRefusedException(reason: refusal);
+        // Lowercased, as the events that resolve it name it.
+        return WorkLinkPullRequest(repo: target.repositoryKey, number: target.number, resolution: null);
     }
   }
 

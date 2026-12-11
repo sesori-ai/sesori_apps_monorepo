@@ -46,6 +46,15 @@ class const WorkListRefusalFormatter() {
             "what happens instead.",
       WorkListRefusal.linkedPageWithdrawn =>
         "waiting_on names a withdrawn question page; link the page that replaced it, if any.",
+      WorkListRefusal.pullRequestNotWatched =>
+        "waiting_on names a PR no session of your profile watches, so nothing would see it settle; watch it with "
+            "watch_pr first.",
+      WorkListRefusal.linkedPullRequestApproved =>
+        "waiting_on names a PR whose current head is already approved, so there is nothing to wait for; go ahead.",
+      WorkListRefusal.linkedPullRequestMerged =>
+        "waiting_on names a PR that is already merged, so there is nothing to wait for; go ahead.",
+      WorkListRefusal.linkedPullRequestClosed =>
+        "waiting_on names a PR that was closed without merging; decide what happens instead.",
     };
   }
 }

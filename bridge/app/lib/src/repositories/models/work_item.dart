@@ -93,6 +93,7 @@ sealed class WorkUnblock with _$WorkUnblock {
 /// when the block was set, for display.
 @Freezed(unionKey: "kind", fromJson: true, toJson: true)
 sealed class const WorkLink._() with _$WorkLink {
+  /// A watched PR; [repo] is its lowercased `owner/repo`.
   const factory pullRequest({
     required String repo,
     required int number,

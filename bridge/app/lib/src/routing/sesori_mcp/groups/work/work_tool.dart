@@ -131,7 +131,9 @@ enum WorkTool({
           "description":
               'Each of {"kind":"work_item","agent_id":ID,"item_id":ID}, another open item (agent_id: whose list, '
               'left out for the same list); {"kind":"todo","todo_id":ID}, an open To-do; '
-              '{"kind":"question_page","page_id":ID}, a waiting question page; or {"kind":"time","at":DATE_TIME}, '
+              '{"kind":"question_page","page_id":ID}, a waiting question page; {"kind":"pull_request","pr":PR}, '
+              "a PR as owner/repo#123 or its URL that a session of your profile watches with watch_pr, which resolves "
+              'when its current head is approved, or it is merged or closed; or {"kind":"time","at":DATE_TIME}, '
               "an ISO 8601 date-time with its UTC offset in the future, such as 2026-12-14T09:00:00+02:00. An agent's "
               "item may wait only on a To-do or page filed for that agent. The item unblocks when all resolved; a "
               "rejected page or a To-do the user can't do keeps it blocked until Sesori decides. A withdrawn page or "
@@ -141,12 +143,13 @@ enum WorkTool({
             "properties": {
               "kind": {
                 "type": "string",
-                "enum": ["work_item", "todo", "question_page", "time"],
+                "enum": ["work_item", "todo", "question_page", "pull_request", "time"],
               },
               "agent_id": {"type": "string", "description": "work_item: whose list it is on."},
               "item_id": {"type": "string", "description": "work_item: the item."},
               "todo_id": {"type": "string", "description": "todo: the To-do."},
               "page_id": {"type": "string", "description": "question_page: the page."},
+              "pr": {"type": "string", "description": "pull_request: the PR, as owner/repo#123 or its URL."},
               "at": {"type": "string", "description": "time: when the wait ends."},
             },
             "required": ["kind"],
