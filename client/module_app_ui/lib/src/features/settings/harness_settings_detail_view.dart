@@ -42,7 +42,7 @@ class const HarnessSettingsDetailView({
                 blocked: state.harnessControlsBlocked(pluginId: pluginId),
                 globalActionBlocked: state.globalAction.blocksControls,
                 authentication: state.authentication,
-                install: state.installs[pluginId],
+                install: state.installFor(plugin: plugin),
               ),
             if (plugin == null)
               switch (state) {

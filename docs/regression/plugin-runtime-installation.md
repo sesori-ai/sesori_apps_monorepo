@@ -110,6 +110,11 @@ from the app or management API, or at bridge start when Sesori manages an older 
 - A failed upgrade changes nothing: an older supported runtime stays selected and ready,
   and a harness whose only managed runtime was below the minimum stays runtime-missing
   with its install hint. Failure detail stays in the bridge log.
+- While an install runs, the management row reports it as in progress, so a client that
+  connected after its progress events still shows the harness as installing with no
+  Install action. A startup upgrade of a harness that is already ready stays silent: no
+  progress events and no in-progress row, so the harness keeps reading as ready while its
+  replacement downloads. An explicit Install that joins it makes it visible from then on.
 
 - The client marks a requested installation busy immediately, before its command response or
   first progress event. Only reported download percentage is determinate; verification,
@@ -189,6 +194,9 @@ home directory: managed runtimes install under `~/.local/share/sesori/`
   restarted.
 - A failed upgrade downgrading a harness that was ready on an older supported runtime, or
   its failure detail reaching the client instead of the log.
+- A harness reading as runtime-missing with an Install action while an upgrade is already
+  installing it, or a ready harness reading as installing (or as a failed install) during
+  a background update.
 
 ## Known Limitations
 

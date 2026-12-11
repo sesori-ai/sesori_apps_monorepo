@@ -1286,6 +1286,42 @@ void main() {
     expect(find.text("Installing…"), findsOneWidget);
   });
 
+  testWidgets("an install the bridge reports running shows as installing without an Install action", (tester) async {
+    _useTallSurface(tester);
+    // A startup upgrade the bridge began before this app connected: no progress
+    // event reached this connection, only the management row says so.
+    snapshots.add(
+      PluginManagementLoadResult.supported(
+        response: _response.copyWith(
+          plugins: [
+            _managed.copyWith(
+              setup: _managed.setup.copyWith(state: PluginSetupState.runtimeMissing, actionHint: null),
+              runtimeState: PluginRuntimeState.blocked,
+              managementCapabilities: {..._managed.managementCapabilities, PluginManagementCapability.install},
+              installActivity: PluginInstallActivity.inProgress,
+            ),
+          ],
+        ),
+        refreshError: null,
+      ),
+    );
+
+    await tester.pumpWidget(_app());
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const Key("harness_management_install_future-harness")), findsNothing);
+    expect(find.text("Installing"), findsOneWidget);
+
+    // The progress indicator animates continuously, so never settle here.
+    final row = find.byKey(const Key("harnesses_card_future-harness"));
+    await tester.tap(find.descendant(of: row, matching: find.byType(Text)).first);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(HarnessSettingsDetailView), findsOneWidget);
+    expect(find.text("Installing…"), findsOneWidget);
+    expect(find.byKey(const Key("harness_management_install_future-harness")), findsNothing);
+  });
+
   testWidgets("direct detail keeps invalid-runtime guidance visible before install", (tester) async {
     _useTallSurface(tester);
     const guidance = "The local pair is invalid. Review https://example.test/terms and https://example.test/docs.";

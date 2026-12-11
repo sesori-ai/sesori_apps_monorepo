@@ -63,6 +63,14 @@ enum PluginAuthenticationState() {
   unknown,
 }
 
+/// Whether the bridge is installing the harness' managed runtime right now,
+/// including a startup upgrade the bridge began on its own.
+enum PluginInstallActivity() {
+  idle,
+  inProgress,
+  unknown,
+}
+
 enum PluginStopMode() {
   safe,
   force,
@@ -112,6 +120,16 @@ sealed class PluginManagementMetadata with _$PluginManagementMetadata {
     @JsonKey(unknownEnumValue: PluginAuthenticationState.unknown)
     @Default(PluginAuthenticationState.idle)
     PluginAuthenticationState authenticationState,
+
+    /// An install the bridge is running for this harness, so a client that
+    /// joined after its progress events still shows it as installing. A
+    /// background update of a harness that is already ready reports idle.
+    // COMPATIBILITY 2026-12-11 (v2.0.0): Older bridge payloads omit
+    // installActivity; they report installs only through progress events, which
+    // reads as idle here. Remove @Default once the minimum supported bridge sends it.
+    @JsonKey(unknownEnumValue: PluginInstallActivity.unknown)
+    @Default(PluginInstallActivity.idle)
+    PluginInstallActivity installActivity,
     required int idleTimeoutMins,
     required bool hasIdleTimeoutOverride,
     @JsonKey(unknownEnumValue: PluginManagementCapability.unknown)
