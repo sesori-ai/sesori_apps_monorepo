@@ -13,6 +13,22 @@ sealed class OmpUserMcpConfigDto with _$OmpUserMcpConfigDto {
   factory fromJson(Map<String, dynamic> json) => _$OmpUserMcpConfigDtoFromJson(json);
 }
 
+/// The user's global `~/.omp/agent/config.yml`, read only for
+/// `mcp.acpServers`.
+@Freezed(toJson: false)
+sealed class OmpUserSettingsDto with _$OmpUserSettingsDto {
+  const factory({required OmpUserMcpSettingsDto? mcp}) = _OmpUserSettingsDto;
+
+  factory fromJson(Map<String, dynamic> json) => _$OmpUserSettingsDtoFromJson(json);
+}
+
+@Freezed(toJson: false)
+sealed class OmpUserMcpSettingsDto with _$OmpUserMcpSettingsDto {
+  const factory({required List<String>? acpServers}) = _OmpUserMcpSettingsDto;
+
+  factory fromJson(Map<String, dynamic> json) => _$OmpUserMcpSettingsDtoFromJson(json);
+}
+
 /// An `omp acp --config` overlay. JSON is valid YAML, so it is written as JSON.
 @Freezed(fromJson: false, toJson: true)
 sealed class OmpConfigOverlay with _$OmpConfigOverlay {

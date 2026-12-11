@@ -12,6 +12,18 @@ _OmpUserMcpConfigDto _$OmpUserMcpConfigDtoFromJson(Map json) => _OmpUserMcpConfi
   ),
 );
 
+_OmpUserSettingsDto _$OmpUserSettingsDtoFromJson(Map json) => _OmpUserSettingsDto(
+  mcp: json['mcp'] == null
+      ? null
+      : OmpUserMcpSettingsDto.fromJson(
+          Map<String, dynamic>.from(json['mcp'] as Map),
+        ),
+);
+
+_OmpUserMcpSettingsDto _$OmpUserMcpSettingsDtoFromJson(Map json) => _OmpUserMcpSettingsDto(
+  acpServers: (json['acpServers'] as List<dynamic>?)?.map((e) => e as String).toList(),
+);
+
 Map<String, dynamic> _$OmpConfigOverlayToJson(_OmpConfigOverlay instance) => <String, dynamic>{
   'mcp': instance.mcp.toJson(),
 };

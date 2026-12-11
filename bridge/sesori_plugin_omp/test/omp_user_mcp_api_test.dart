@@ -46,6 +46,40 @@ void main() {
       });
     });
 
+    test("keeps the user's own mcp.acpServers and adds ours without duplicates", () async {
+      writeUserConfig(
+        jsonEncode({
+          "mcpServers": {"probe": <String, dynamic>{}, "linear": <String, dynamic>{}},
+        }),
+      );
+      File("${home.path}/.omp/agent/config.yml").writeAsStringSync("""
+modelRoles:
+  default: nine/test-oai
+mcp:
+  acpServers:
+    - project-only
+    - probe
+""");
+
+      await api.overlayArguments();
+
+      expect(jsonDecode(File("${home.path}/state/omp-acp-mcp.yml").readAsStringSync()), {
+        "mcp": {
+          "acpServers": ["project-only", "probe", "linear"],
+        },
+      });
+    });
+
+    test("adds nothing when the user's config.yml is unreadable, so their setting is never overridden", () async {
+      writeUserConfig(
+        jsonEncode({
+          "mcpServers": {"probe": <String, dynamic>{}},
+        }),
+      );
+      File("${home.path}/.omp/agent/config.yml").writeAsStringSync("mcp: [unclosed");
+      expect(await api.overlayArguments(), isEmpty);
+    });
+
     test("adds nothing when the user has no MCP servers", () async {
       expect(await api.overlayArguments(), isEmpty);
       writeUserConfig(jsonEncode({"mcpServers": <String, dynamic>{}}));

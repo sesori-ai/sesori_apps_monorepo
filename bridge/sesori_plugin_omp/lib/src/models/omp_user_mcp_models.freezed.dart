@@ -156,6 +156,310 @@ as Map<String, Object?>?,
 
 }
 
+
+/// @nodoc
+mixin _$OmpUserSettingsDto {
+
+ OmpUserMcpSettingsDto? get mcp;
+/// Create a copy of OmpUserSettingsDto
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$OmpUserSettingsDtoCopyWith<OmpUserSettingsDto> get copyWith => _$OmpUserSettingsDtoCopyWithImpl<OmpUserSettingsDto>(this as OmpUserSettingsDto, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as OmpUserSettingsDto;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is OmpUserSettingsDto&&(identical(other.mcp, _this.mcp) || other.mcp == _this.mcp));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as OmpUserSettingsDto;
+  return Object.hash(runtimeType,_this.mcp);
+}
+
+@override
+String toString() {
+  final _this = this as OmpUserSettingsDto;
+  return 'OmpUserSettingsDto(mcp: ${_this.mcp})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $OmpUserSettingsDtoCopyWith<$Res>  {
+  factory $OmpUserSettingsDtoCopyWith(OmpUserSettingsDto value, $Res Function(OmpUserSettingsDto) _then) = _$OmpUserSettingsDtoCopyWithImpl;
+@useResult
+$Res call({
+ OmpUserMcpSettingsDto? mcp
+});
+
+
+$OmpUserMcpSettingsDtoCopyWith<$Res>? get mcp;
+
+}
+/// @nodoc
+class _$OmpUserSettingsDtoCopyWithImpl<$Res>
+    implements $OmpUserSettingsDtoCopyWith<$Res> {
+  _$OmpUserSettingsDtoCopyWithImpl(this._self, this._then);
+
+  final OmpUserSettingsDto _self;
+  final $Res Function(OmpUserSettingsDto) _then;
+
+/// Create a copy of OmpUserSettingsDto
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? mcp = freezed,}) {
+  return _then(OmpUserSettingsDto(
+mcp: freezed == mcp ? _self.mcp : mcp // ignore: cast_nullable_to_non_nullable
+as OmpUserMcpSettingsDto?,
+  ));
+}
+/// Create a copy of OmpUserSettingsDto
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$OmpUserMcpSettingsDtoCopyWith<$Res>? get mcp {
+    if (_self.mcp == null) {
+    return null;
+  }
+
+  return $OmpUserMcpSettingsDtoCopyWith<$Res>(_self.mcp!, (value) {
+    return _then(_self.copyWith(mcp: value));
+  });
+}
+}
+
+
+
+/// @nodoc
+@JsonSerializable(createToJson: false)
+
+class _OmpUserSettingsDto implements OmpUserSettingsDto {
+  const _OmpUserSettingsDto({required this.mcp});
+  factory _OmpUserSettingsDto.fromJson(Map<String, dynamic> json) => _$OmpUserSettingsDtoFromJson(json);
+
+@override final  OmpUserMcpSettingsDto? mcp;
+
+/// Create a copy of OmpUserSettingsDto
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$OmpUserSettingsDtoCopyWith<_OmpUserSettingsDto> get copyWith => __$OmpUserSettingsDtoCopyWithImpl<_OmpUserSettingsDto>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _OmpUserSettingsDto&&(identical(other.mcp, mcp) || other.mcp == mcp));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,mcp);
+}
+
+@override
+String toString() {
+    return 'OmpUserSettingsDto(mcp: $mcp)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$OmpUserSettingsDtoCopyWith<$Res> implements $OmpUserSettingsDtoCopyWith<$Res> {
+  factory _$OmpUserSettingsDtoCopyWith(_OmpUserSettingsDto value, $Res Function(_OmpUserSettingsDto) _then) = __$OmpUserSettingsDtoCopyWithImpl;
+@override @useResult
+$Res call({
+ OmpUserMcpSettingsDto? mcp
+});
+
+
+@override $OmpUserMcpSettingsDtoCopyWith<$Res>? get mcp;
+
+}
+/// @nodoc
+class __$OmpUserSettingsDtoCopyWithImpl<$Res>
+    implements _$OmpUserSettingsDtoCopyWith<$Res> {
+  __$OmpUserSettingsDtoCopyWithImpl(this._self, this._then);
+
+  final _OmpUserSettingsDto _self;
+  final $Res Function(_OmpUserSettingsDto) _then;
+
+/// Create a copy of OmpUserSettingsDto
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? mcp = freezed,}) {
+  return _then(_OmpUserSettingsDto(
+mcp: freezed == mcp ? _self.mcp : mcp // ignore: cast_nullable_to_non_nullable
+as OmpUserMcpSettingsDto?,
+  ));
+}
+
+/// Create a copy of OmpUserSettingsDto
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$OmpUserMcpSettingsDtoCopyWith<$Res>? get mcp {
+    if (_self.mcp == null) {
+    return null;
+  }
+
+  return $OmpUserMcpSettingsDtoCopyWith<$Res>(_self.mcp!, (value) {
+    return _then(_self.copyWith(mcp: value));
+  });
+}
+}
+
+
+/// @nodoc
+mixin _$OmpUserMcpSettingsDto {
+
+ List<String>? get acpServers;
+/// Create a copy of OmpUserMcpSettingsDto
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$OmpUserMcpSettingsDtoCopyWith<OmpUserMcpSettingsDto> get copyWith => _$OmpUserMcpSettingsDtoCopyWithImpl<OmpUserMcpSettingsDto>(this as OmpUserMcpSettingsDto, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as OmpUserMcpSettingsDto;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is OmpUserMcpSettingsDto&&const DeepCollectionEquality().equals(other.acpServers, _this.acpServers));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as OmpUserMcpSettingsDto;
+  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.acpServers));
+}
+
+@override
+String toString() {
+  final _this = this as OmpUserMcpSettingsDto;
+  return 'OmpUserMcpSettingsDto(acpServers: ${_this.acpServers})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $OmpUserMcpSettingsDtoCopyWith<$Res>  {
+  factory $OmpUserMcpSettingsDtoCopyWith(OmpUserMcpSettingsDto value, $Res Function(OmpUserMcpSettingsDto) _then) = _$OmpUserMcpSettingsDtoCopyWithImpl;
+@useResult
+$Res call({
+ List<String>? acpServers
+});
+
+
+
+
+}
+/// @nodoc
+class _$OmpUserMcpSettingsDtoCopyWithImpl<$Res>
+    implements $OmpUserMcpSettingsDtoCopyWith<$Res> {
+  _$OmpUserMcpSettingsDtoCopyWithImpl(this._self, this._then);
+
+  final OmpUserMcpSettingsDto _self;
+  final $Res Function(OmpUserMcpSettingsDto) _then;
+
+/// Create a copy of OmpUserMcpSettingsDto
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? acpServers = freezed,}) {
+  return _then(OmpUserMcpSettingsDto(
+acpServers: freezed == acpServers ? _self.acpServers : acpServers // ignore: cast_nullable_to_non_nullable
+as List<String>?,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+@JsonSerializable(createToJson: false)
+
+class _OmpUserMcpSettingsDto implements OmpUserMcpSettingsDto {
+  const _OmpUserMcpSettingsDto({required  List<String>? acpServers}): _acpServers = acpServers;
+  factory _OmpUserMcpSettingsDto.fromJson(Map<String, dynamic> json) => _$OmpUserMcpSettingsDtoFromJson(json);
+
+ final  List<String>? _acpServers;
+@override List<String>? get acpServers {
+  final value = _acpServers;
+  if (value == null) return null;
+  if (_acpServers is EqualUnmodifiableListView) return _acpServers;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(value);
+}
+
+
+/// Create a copy of OmpUserMcpSettingsDto
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$OmpUserMcpSettingsDtoCopyWith<_OmpUserMcpSettingsDto> get copyWith => __$OmpUserMcpSettingsDtoCopyWithImpl<_OmpUserMcpSettingsDto>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _OmpUserMcpSettingsDto&&const DeepCollectionEquality().equals(other.acpServers, _acpServers));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_acpServers));
+}
+
+@override
+String toString() {
+    return 'OmpUserMcpSettingsDto(acpServers: $acpServers)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$OmpUserMcpSettingsDtoCopyWith<$Res> implements $OmpUserMcpSettingsDtoCopyWith<$Res> {
+  factory _$OmpUserMcpSettingsDtoCopyWith(_OmpUserMcpSettingsDto value, $Res Function(_OmpUserMcpSettingsDto) _then) = __$OmpUserMcpSettingsDtoCopyWithImpl;
+@override @useResult
+$Res call({
+ List<String>? acpServers
+});
+
+
+
+
+}
+/// @nodoc
+class __$OmpUserMcpSettingsDtoCopyWithImpl<$Res>
+    implements _$OmpUserMcpSettingsDtoCopyWith<$Res> {
+  __$OmpUserMcpSettingsDtoCopyWithImpl(this._self, this._then);
+
+  final _OmpUserMcpSettingsDto _self;
+  final $Res Function(_OmpUserMcpSettingsDto) _then;
+
+/// Create a copy of OmpUserMcpSettingsDto
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? acpServers = freezed,}) {
+  return _then(_OmpUserMcpSettingsDto(
+acpServers: freezed == acpServers ? _self._acpServers : acpServers // ignore: cast_nullable_to_non_nullable
+as List<String>?,
+  ));
+}
+
+
+}
+
 /// @nodoc
 mixin _$OmpConfigOverlay {
 
