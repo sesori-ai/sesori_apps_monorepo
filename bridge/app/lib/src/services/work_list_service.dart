@@ -13,6 +13,7 @@ import "../repositories/models/work_item.dart";
 import "../repositories/sesori_agent_repository.dart";
 import "../repositories/work_list_repository.dart";
 import "session_notice_service.dart";
+import "work_link_text_builder.dart";
 
 /// Why [WorkListService] refused a call.
 enum WorkListRefusal() {
@@ -59,6 +60,16 @@ enum WorkListRefusal() {
   timeNotInFuture,
 }
 
+/// A link a block asks for, before it is checked and titled.
+sealed class const WorkLinkRequest();
+
+/// The item [itemId] on the list of the member [agentId], or on the blocked
+/// item's own list when that is null.
+final class const WorkLinkRequestWorkItem({required final String? agentId, required final String itemId})
+    extends WorkLinkRequest;
+
+final class const WorkLinkRequestTime({required final DateTime at}) extends WorkLinkRequest;
+
 class const WorkListRefusedException({required final WorkListRefusal reason}) implements Exception {
   @override
   String toString() => "WorkListRefusedException: ${reason.name}";
@@ -92,6 +103,8 @@ class WorkListService({
   static const int maxNoteLength = 4000;
   static const int maxSubtaskLength = 500;
   static const int maxReasonLength = 500;
+
+  static const WorkLinkTextBuilder _linkText = WorkLinkTextBuilder();
 
   /// The list of [agentId], or of the caller when null: its open items, and
   /// its completed ones too when [includeCompleted].
@@ -559,13 +572,13 @@ class WorkListService({
       owner: owner,
       item: item.copyWith(state: cleared ? const WorkItemState.open() : WorkItemState.blocked(block: kept)),
     );
-    if (cleared) return "unblocked “${item.name}”: ${[for (final link in links) link.statusLine].join("; ")}";
+    if (cleared) return "unblocked “${item.name}”: ${_linkText.statuses(links: links)}";
     final refusals = [
       for (final link in resolvedNow)
-        if (link.resolution?.outcome.keepsBlock ?? false) link.statusLine,
+        if (link.resolution?.outcome.keepsBlock ?? false) link,
     ];
     if (refusals.isEmpty) return null;
-    return "“${item.name}” stays blocked: ${refusals.join("; ")}; Sesori decides";
+    return "“${item.name}” stays blocked: ${_linkText.statuses(links: refusals)}; Sesori decides";
   }
 
   /// Checks [request] for a block on [owner]'s list and makes its link.

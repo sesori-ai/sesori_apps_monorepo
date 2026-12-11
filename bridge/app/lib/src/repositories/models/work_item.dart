@@ -127,22 +127,6 @@ sealed class const WorkLink._() with _$WorkLink {
     WorkLinkQuestionPage(:final pageId) => WorkLinkTarget.questionPage(pageId: pageId),
     WorkLinkTime() => null,
   };
-
-  /// How notices and tool results name it.
-  String get label => switch (this) {
-    WorkLinkPullRequest(:final repo, :final number) => "PR $repo#$number",
-    WorkLinkWorkItem(:final itemName, :final itemId) => "work item “$itemName” ($itemId)",
-    WorkLinkTodo(:final title) => "To-do “$title”",
-    WorkLinkQuestionPage(:final title) => "question page “$title”",
-    WorkLinkTime(:final at) => "the time ${at.toIso8601String()}",
-  };
-
-  /// "PR sesori-ai/x#2: merged", "To-do “Keys”: can't do: the note", or, while
-  /// unresolved, "PR sesori-ai/x#2: waiting".
-  String get statusLine => switch (resolution) {
-    null => "$label: waiting",
-    WorkLinkResolution(:final outcome, :final detail) => [label, outcome.label, ?detail].join(": "),
-  };
 }
 
 @Freezed(fromJson: true, toJson: true)
@@ -159,17 +143,17 @@ sealed class WorkLinkResolution with _$WorkLinkResolution {
 }
 
 /// How a link resolved, across every kind of link.
-enum WorkLinkOutcome({required final String label}) {
-  approved(label: "approved"),
-  merged(label: "merged"),
-  closed(label: "closed"),
-  completed(label: "completed"),
-  deleted(label: "deleted"),
-  done(label: "done"),
-  cantDo(label: "can't do"),
-  answered(label: "answered"),
-  rejected(label: "rejected"),
-  reached(label: "reached");
+enum WorkLinkOutcome() {
+  approved,
+  merged,
+  closed,
+  completed,
+  deleted,
+  done,
+  cantDo,
+  answered,
+  rejected,
+  reached;
 
   /// A refusal resolves the link but keeps the block, so Sesori decides
   /// what comes next.
@@ -184,16 +168,6 @@ sealed class WorkLinkTarget with _$WorkLinkTarget {
   const factory todo({required String todoId}) = WorkLinkTargetTodo;
   const factory questionPage({required String pageId}) = WorkLinkTargetQuestionPage;
 }
-
-/// A link a block asks for, before it is checked and titled.
-sealed class const WorkLinkRequest();
-
-/// The item [itemId] on the list of the member [agentId], or on the blocked
-/// item's own list when that is null.
-final class const WorkLinkRequestWorkItem({required final String? agentId, required final String itemId})
-    extends WorkLinkRequest;
-
-final class const WorkLinkRequestTime({required final DateTime at}) extends WorkLinkRequest;
 
 /// A change to a member's work list that it has not been told about yet: one
 /// the orchestrator made to an agent's list, one a duty made while the agent

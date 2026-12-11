@@ -3,6 +3,7 @@ import "package:sesori_tool_interface/sesori_tool_interface.dart";
 import "../../../../repositories/models/sesori_agent.dart";
 import "../../../../repositories/models/sesori_tool_group_ids.dart";
 import "../../../../repositories/models/work_item.dart";
+import "../../../../services/work_link_text_builder.dart";
 import "../../../../services/work_list_service.dart";
 import "../../models/work_tool_arguments.dart";
 import "work_tool.dart";
@@ -19,6 +20,8 @@ class WorkToolGroup({required final WorkListService _work}) implements SesoriToo
       },
     },
   );
+
+  static const WorkLinkTextBuilder _linkText = WorkLinkTextBuilder();
 
   @override
   SesoriToolGroupId get id => SesoriToolGroupIds.work;
@@ -236,8 +239,8 @@ class WorkToolGroup({required final WorkListService _work}) implements SesoriToo
   String _waits({required WorkBlock block}) => switch (block.until) {
     WorkUnblockSesoriDecides() => "Sesori decides",
     WorkUnblockLinks(:final links) when block.waitsOnSesori =>
-      "Sesori decides after ${[for (final link in links) link.statusLine].join("; ")}",
-    WorkUnblockLinks(:final links) => "waiting on ${[for (final link in links) link.statusLine].join("; ")}",
+      "Sesori decides after ${_linkText.statuses(links: links)}",
+    WorkUnblockLinks(:final links) => "waiting on ${_linkText.statuses(links: links)}",
   };
 
   String _itemText({required WorkItem item}) {
@@ -253,7 +256,7 @@ class WorkToolGroup({required final WorkListService _work}) implements SesoriToo
               block.waitsOnSesori
                   ? "A wait ended in a refusal, so it waits for Sesori to decide:"
                   : "It unblocks when all of these resolve:",
-              for (final link in links) "- ${link.statusLine}",
+              for (final link in links) "- ${_linkText.status(link: link)}",
             ].join("\n"),
           },
         ].join("\n"),
