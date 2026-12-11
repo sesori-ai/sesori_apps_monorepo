@@ -23,7 +23,9 @@ import "agent_detail_state.dart";
 /// The page of agent [_agentId] in the open profile. It loads again on every
 /// connect, when another profile opens, each time a turn of the agent or of
 /// Sesori ends, since a turn is what changes its work and skills,
-/// and when a watched pull request changes.
+/// and when a watched pull request changes. Its work alone loads again when
+/// the bridge says its list changed, such as a wait that ended or an edit
+/// mid-turn; older bridges never say so.
 class AgentDetailCubit({
   required final String _agentId,
   required final SesoriProfileService _profileService,
@@ -36,6 +38,7 @@ class AgentDetailCubit({
   late final StreamSubscription<Map<String, Map<String, SessionActivityInfo>>> _activitySubscription;
   late final StreamSubscription<ConnectionStatus> _statusSubscription;
   late final StreamSubscription<SseEvent> _pullRequestsSubscription;
+  late final StreamSubscription<SseEvent> _workSubscription;
 
   /// The open profile's id, or null while the computer has none.
   String? _profileId;
@@ -46,6 +49,10 @@ class AgentDetailCubit({
   /// Bumped by every load of the pull requests alone, and by every full load,
   /// so an older list never replaces a newer one.
   int _pullRequestLoads = 0;
+
+  /// Bumped by every load of the work alone, and by every full load, so an
+  /// older list never replaces a newer one.
+  int _workLoads = 0;
 
   /// Bumped by every full load and every cancelled wake-up, so a load that
   /// read the wake-ups before a cancel never brings the cancelled one back.
@@ -69,6 +76,14 @@ class AgentDetailCubit({
     _pullRequestsSubscription = _connectionService.events
         .where((event) => event.data is SesoriPullRequestWatchesChanged)
         .listen((_) => unawaited(_loadPullRequests()));
+    _workSubscription = _connectionService.events
+        .where(
+          (event) => switch (event.data) {
+            SesoriWorkListChanged(:final agentId) => agentId == _agentId,
+            _ => false,
+          },
+        )
+        .listen((_) => unawaited(_loadWork()));
   }
 
   /// Loads the page again, such as after a failed first load. A failed first
@@ -169,6 +184,7 @@ class AgentDetailCubit({
     if (profileId == null) return AgentDetailRefresh.refreshed;
     final load = ++_loads;
     final pullRequestLoad = ++_pullRequestLoads;
+    final workLoad = ++_workLoads;
     final wakeUpLoad = ++_wakeUpLoads;
     final agentLoad = ++_agentLoads;
     final page = await _agentsService.loadAgentPage(profileId: profileId, agentId: _agentId);
@@ -191,6 +207,16 @@ class AgentDetailCubit({
         if (pullRequests case ErrorResponse(:final error)) {
           logw("Could not load the pull requests of Sesori's agent $_agentId", error);
         }
+        // Work that a newer load of the work alone already changed keeps
+        // showing as it is.
+        final items = switch (current) {
+          AgentDetailLoaded(:final openItems, :final blockedItems, :final doneItems) when workLoad != _workLoads => (
+            open: openItems,
+            blocked: blockedItems,
+            done: doneItems,
+          ),
+          _ => _split(work: work),
+        };
         emit(
           AgentDetailState.loaded(
             // An agent a newer pause or resume already changed keeps showing
@@ -200,18 +226,9 @@ class AgentDetailCubit({
               _ => agent,
             },
             activity: _sseEventTracker.currentSessionActivity.activityOf(sessionId: agent.sessionId),
-            openItems: [
-              for (final item in work)
-                if (item.state is SesoriWorkItemOpen) item,
-            ],
-            blockedItems: [
-              for (final item in work)
-                if (item.state is SesoriWorkItemBlocked) item,
-            ],
-            doneItems: [
-              for (final item in work)
-                if (item.state is SesoriWorkItemCompleted) item,
-            ],
+            openItems: items.open,
+            blockedItems: items.blocked,
+            doneItems: items.done,
             // Wake-ups that a newer cancel already changed keep showing as
             // they are.
             wakeUps: switch (current) {
@@ -266,12 +283,45 @@ class AgentDetailCubit({
     }
   }
 
+  /// A list change touches only the work, so only it loads again.
+  Future<void> _loadWork() async {
+    final load = ++_workLoads;
+    final response = await _agentsService.loadWork(agentId: _agentId);
+    final current = state;
+    if (isClosed || load != _workLoads || current is! AgentDetailLoaded) return;
+    switch (response) {
+      case SuccessResponse(data: final work):
+        final items = _split(work: work);
+        emit(current.copyWith(openItems: items.open, blockedItems: items.blocked, doneItems: items.done));
+      case ErrorResponse(:final error):
+        logw("Could not load the work of Sesori's agent $_agentId", error);
+    }
+  }
+
+  static ({List<SesoriWorkItem> open, List<SesoriWorkItem> blocked, List<SesoriWorkItem> done}) _split({
+    required List<SesoriWorkItem> work,
+  }) => (
+    open: [
+      for (final item in work)
+        if (item.state is SesoriWorkItemOpen) item,
+    ],
+    blocked: [
+      for (final item in work)
+        if (item.state is SesoriWorkItemBlocked) item,
+    ],
+    done: [
+      for (final item in work)
+        if (item.state is SesoriWorkItemCompleted) item,
+    ],
+  );
+
   @override
   Future<void> close() async {
     await _computerSubscription.cancel();
     await _activitySubscription.cancel();
     await _statusSubscription.cancel();
     await _pullRequestsSubscription.cancel();
+    await _workSubscription.cancel();
     await super.close();
   }
 }

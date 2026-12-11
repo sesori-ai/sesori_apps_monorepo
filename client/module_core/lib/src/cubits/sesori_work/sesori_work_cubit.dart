@@ -6,6 +6,7 @@ import "package:sesori_shared/sesori_shared.dart";
 
 import "../../capabilities/server_connection/connection_service.dart";
 import "../../capabilities/server_connection/models/connection_status.dart";
+import "../../capabilities/server_connection/models/sse_event.dart";
 import "../../logging/logging.dart";
 import "../../repositories/agents_repository.dart";
 import "../../services/models/sesori_agent_activity.dart";
@@ -16,8 +17,9 @@ import "../../services/sse_event_tracker.dart";
 import "sesori_work_state.dart";
 
 /// The open profile's Sesori's own work list, read-only. It loads again on
-/// every connect, when another profile or a new Sesori opens, and each time a
-/// turn of Sesori ends, since its turns are what change the list.
+/// every connect, when another profile or a new Sesori opens, each time a
+/// turn of Sesori ends, and when the bridge says the list changed, such as a
+/// wait that ended or an edit mid-turn. Older bridges never say so.
 class SesoriWorkCubit({
   required final SesoriProfileService _profileService,
   required final AgentsRepository _agentsRepository,
@@ -27,6 +29,7 @@ class SesoriWorkCubit({
   late final StreamSubscription<SesoriComputerState> _computerSubscription;
   late final StreamSubscription<Map<String, Map<String, SessionActivityInfo>>> _activitySubscription;
   late final StreamSubscription<ConnectionStatus> _statusSubscription;
+  late final StreamSubscription<SseEvent> _workSubscription;
 
   /// The open profile's Sesori, or null while there is none to load.
   SesoriOrchestratorSummary? _sesori;
@@ -44,6 +47,14 @@ class SesoriWorkCubit({
     _statusSubscription = _connectionService.status
         .skip(1)
         .where((status) => status is ConnectionConnected)
+        .listen((_) => unawaited(_load()));
+    _workSubscription = _connectionService.events
+        .where(
+          (event) => switch (event.data) {
+            SesoriWorkListChanged(:final agentId) => agentId == _sesori?.agentId,
+            _ => false,
+          },
+        )
         .listen((_) => unawaited(_load()));
   }
 
@@ -128,6 +139,7 @@ class SesoriWorkCubit({
     await _computerSubscription.cancel();
     await _activitySubscription.cancel();
     await _statusSubscription.cancel();
+    await _workSubscription.cancel();
     await super.close();
   }
 }

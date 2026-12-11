@@ -132,6 +132,10 @@ class SesoriAgentsService({
         ErrorResponse(:final error) => ApiResponse.error(error),
       };
 
+  /// The work list of the orchestrator or agent [agentId], oldest first.
+  Future<ApiResponse<List<SesoriWorkItem>>> loadWork({required String agentId}) =>
+      _agentsRepository.loadWork(agentId: agentId);
+
   /// The pull requests [profileId]'s orchestrator and agents watch, each
   /// with who watches it.
   Future<ApiResponse<List<SesoriPullRequest>>> loadPullRequests({required String profileId}) async {
